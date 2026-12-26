@@ -122,7 +122,7 @@ test('home prices can be read, and match the areas they are drawn on', async () 
 });
 
 test('school districts have believable figures and shapes, and every city zone sits in a named school', () => {
-  const { measures, states, city, districts, zones } = json('schools.json'), keys = measures.map(m => m.key); assert.equal(city, 32); assert.ok(districts.length > 630 && zones.length > 730);
+  const { measures, states, city, districts, zones, private: schools, links } = json('schools.json'), keys = measures.filter(m => !m.spot).map(m => m.key); assert.equal(city, 32); assert.ok(districts.length > 630 && zones.length > 730);
   assert.deepEqual(states.map(s => s[0]), ['New York', 'New Jersey', 'Connecticut']);
   districts.forEach(([name, title, state, , layer, grades, year, x, y, values, tests, shape], i) => {
     assert.ok(name && title && states[state] && layer < 3 && /^(PK|KG|\d\d)-\d\d$/.test(grades) && /^202\d-2\d$/.test(year), title); assert.equal(i < city, /^School District \d+$/.test(title), title);
@@ -132,6 +132,13 @@ test('school districts have believable figures and shapes, and every city zone s
   });
   for (const layer of [1, 2]) assert.ok(districts.some(d => d[4] === layer)); assert.ok(districts.findIndex(d => d[4] === 2) > districts.findLastIndex(d => d[4] === 1));   // lower grades are painted over upper ones
   for (const [schools, , shape] of zones) { assert.ok(shape.length); for (const [code, name] of schools) assert.ok(/^\d\d[MXKQR]\d{3}$/.test(code) && name, code); }
+  const spots = measures.filter(m => m.spot).map(m => m.key); assert.deepEqual(spots, ['income', 'wealth', 'ivy', 'fees']); assert.ok(schools.length > 1900);
+  for (const [name, x, y, place, type, , grades, pupils, , [income, wealth, ivy, fees], basis, range, low, , aid, , from] of schools) {
+    assert.ok(name && place && type && Math.abs(x) < 220000 && Math.abs(y) < 200000, name); assert.ok(/^(ungraded|(PK|K|\d+)(-(K|\d+))?)$/.test(grades), `${name} ${grades}`);
+    if (income === null) assert.ok(wealth === null && (basis === null || basis === 4) && range === null, name); else assert.ok(basis >= 0 && basis < 4 && range[0] <= income && income <= range[1] && range[2] <= wealth && wealth <= range[3] && (pupils === null || pupils >= 30), name);   // an estimate always comes with its range
+    if (ivy !== null) assert.ok(ivy > 0 && ivy < 60, name); if (from) assert.ok(/^https:/.test(links[from[4]]) && /^20\d\d/.test(from[2]), name); else assert.equal(ivy, null, name);   // never a share without its source
+    assert.ok(aid === null || aid >= 0 && aid <= 100, name); assert.ok(fees === null || low === null || low <= fees && fees < 200000, name);
+  }
 });
 
 test('home pictures ask the right state for the right place', () => {

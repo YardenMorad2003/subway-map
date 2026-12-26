@@ -19,6 +19,8 @@ export const minutes = s => s < 30 ? 'Now' : Math.max(1, Math.round(s / 60)) + '
 
 const num = n => n.toLocaleString('en-US'), clock = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`, time = s => { const m = Math.floor(s / 60) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }, DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+const grade = g => ({ PK: 'pre-K', KG: 'K', K: 'K' })[g] || String(+g), grades = g => g === 'ungraded' ? 'Ungraded' : `Grades ${g.split('-').map(grade).join(' to ')}`;
+
 export class Sheet {
   constructor(root, net, act) { this.root = root; this.net = net; this.act = act; this.key = ''; }
   badge(route, small) {
@@ -248,18 +250,36 @@ export class Sheet {
   /** A school district, its results beside the state's, and in the city the elementary school of that spot. */
   district({ list: [d, ...others], spot }, p) {
     this.show(`d${d.i},${d.city ? [spot.x, spot.y] : ''}#${p.at}`, () => {
-      const COUNTY = { Kings: 'Brooklyn', Richmond: 'Staten Island', 'New York': 'Manhattan', Bronx: 'The Bronx', Queens: 'Queens' }, state = d.state.name, scored = state === 'Connecticut', grade = g => ({ PK: 'pre-K', KG: 'K' })[g] || String(+g);
+      const COUNTY = { Kings: 'Brooklyn', Richmond: 'Staten Island', 'New York': 'Manhattan', Bronx: 'The Bronx', Queens: 'Queens' }, state = d.state.name, scored = state === 'Connecticut';
       const [reading, math, tested] = d.tests || [], [better] = d.values, zone = d.city && p.zone(spot.x, spot.y), pct = v => v === null || v === undefined ? 'Not published' : scored ? String(Math.round(v)) : Math.round(v) + '%';
       const row = (key, title, here, there = '') => { const i = p.measures.findIndex(m => m.key === key); return el('button', { class: 'row' + (i === p.at && title === p.measures[i].title ? ' on' : ''), onclick: () => this.act.measure(key) }, el('span', {}, title), el('b', {}, here), el('b', {}, there)); };
       const figure = (key, there) => { const i = p.measures.findIndex(m => m.key === key), m = p.measures[i], v = d.values[i]; return v === null ? null : row(key, m.title, m.unit === 'num' ? num(v) : say(m, v), there); };
-      return [this.head(null, d.title), el('p', { class: 'now' }, `${COUNTY[d.county] && d.city ? COUNTY[d.county] : d.county ? `${d.county} County, ${state}` : state}. Grades ${d.grades.split('-').map(grade).join(' to ')}.`),
+      return [this.head(null, d.title), el('p', { class: 'now' }, `${COUNTY[d.county] && d.city ? COUNTY[d.county] : d.county ? `${d.county} County, ${state}` : state}. ${grades(d.grades)}.`),
         better === null ? null : el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `Beats ${better > 99 ? 'over 99%' : better < 1 ? 'under 1%' : better + '%'}`), el('span', {}, `of ${state} districts on tests`))),
         el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, 'State')),
           d.tests ? row('better', scored ? 'Reading score, out of 100' : 'Meet the state’s standard in reading', pct(reading), pct(d.state.reading)) : null, d.tests ? row('better', scored ? 'Math score, out of 100' : 'Meet the state’s standard in math', pct(math), pct(d.state.math)) : null,
-          figure('graduate', Math.round(d.state.graduate) + '%'), figure('spend'), figure('poor'), figure('pupils')),
+          figure('graduate', Math.round(d.state.graduate) + '%'), figure('spend'), figure('poor'), figure('pupils'), row('income', 'Private schools here', num(p.within(d)))),
         ...(zone ? [el('div', { class: 'stats table' }, el('h3', {}, 'Elementary school zone at this spot'), ...zone.schools.map(s => el('div', { class: 'row two' }, el('span', {}, s.name), el('b', {}, s.reading === null || s.math === null ? '' : `${s.reading}% reading, ${s.math}% math`))), zone.note ? el('p', {}, zone.note) : zone.schools.length ? null : el('p', {}, 'No school is zoned here, so families choose one.'))] : []),
         ...others.map(o => this.action('find', `${o.layer === 1 ? 'Upper' : 'Lower'} grades: ${o.name}`, false, () => this.act.district([o, d], spot))),
         el('div', { class: 'stats' }, el('p', {}, `${tested !== null && tested < 80 ? `Only ${tested}% of students took the tests, so the results may not describe this district. ` : ''}Students and tests are from the school year ${d.year.replace('-', ' to 20')}. Each state has its own test, so compare reading and math only within a state.${d.city ? ' Zones are from 2024 to 2025. Check with the city before you rely on one.' : ''}`))].filter(Boolean);
+    });
+  }
+
+  /** A private school. What its families earn and own is always our estimate, with its range and how weak it is. */
+  school(s, p) {
+    this.show(`k${s.name},${s.x},${s.y},${s.grades}#${p.at}`, () => {
+      const [income, wealth, ivy, fees] = s.values, dollar = v => '$' + num(v), ivyFrom = s.ivy && p.links[s.ivy[4]], upper = /12$|ungraded/.test(s.grades), near = p.spots.filter(o => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 15);
+      const row = (key, title, small, here) => { const i = p.measures.findIndex(m => m.key === key), inside = [el('span', {}, title, small ? el('small', {}, small) : null), el('b', {}, here)]; return i < 0 ? el('div', { class: 'row two' }, ...inside) : el('button', { class: 'row two' + (i === p.at ? ' on' : ''), onclick: () => this.act.measure(key) }, ...inside); };
+      const why = ['It rests on the school’s tuition and on where its students probably live, so it’s rough.', 'It rests on the average fees in the school’s tax filing and on where its students probably live, so it’s rough.', 'We found no price for this school, so this mostly reflects the area. It’s very rough.', 'This is a special education or tuition-free school, so this mostly reflects the area. It’s very rough.'][s.basis];
+      return [this.head(null, s.name), el('p', { class: 'now' }, `${s.special ? 'Private special education' : `${s.type} private`} school, ${s.place}. ${grades(s.grades)}.`),
+        el('div', { class: 'stats' }, ...(income ? [el('div', { class: 'big' }, el('b', {}, `About ${dollar(income)}`), el('span', {}, 'Our estimate')), el('p', {}, `Yearly income of a typical family at this school. The likely range is ${dollar(s.range[0])} to ${dollar(s.range[1])}. ${why}`)] : [el('p', {}, `We don’t estimate family income or wealth here, because ${s.basis === 4 ? 'donations pay for most of this school, so its low fees say little about the families' : 'the school is very small or its number of students isn’t published'}.`)])),
+        el('div', { class: 'stats table' },
+          wealth ? row('wealth', 'Family wealth, our estimate', `After debts, likely ${tag(s.range[2])} to ${tag(s.range[3])}`, `About ${tag(wealth)}`) : null,
+          s.ivy || upper ? row('ivy', 'Go to an Ivy League college', !s.ivy ? null : s.ivy[0] === null ? `Classes of ${s.ivy[2].replace('-', ' to ')}` : `${num(s.ivy[0])}${s.ivy[1] ? ` of ${num(s.ivy[1])}` : ''} students, ${s.ivy[2].replace('-', ' to ')}`, ivy !== null ? `${s.ivy[3] ? 'At least ' : ''}${Math.round(ivy)}%` : s.ivy ? 'Share unknown' : 'Not published') : null,
+          fees !== null ? row('fees', 'Tuition', s.priced, fees === 0 ? 'Free' : s.low !== null && s.low < fees ? `${dollar(s.low)} to ${dollar(fees)}` : dollar(fees)) : s.fee ? row('', 'Average fees paid', 'From its tax filing', dollar(s.fee)) : row('', 'Tuition', null, 'Not found'),
+          s.aid !== null ? row('', 'Students on financial aid', null, Math.round(s.aid) + '%') : null, s.pupils ? row('', 'Students', s.year, num(s.pupils)) : null),
+        ...near.slice(0, 4).map(o => this.action('find', `Same address: ${o.name}, ${grades(o.grades).toLowerCase()}`, false, () => this.act.school(o, false))),
+        el('div', { class: 'stats' }, el('p', {}, 'No school publishes what its families earn or own. These figures describe a typical family, never a real one. ', ivyFrom ? el('a', { href: ivyFrom, target: '_blank', rel: 'noopener noreferrer' }, 'Where the Ivy League figure comes from') : null))];
     });
   }
 

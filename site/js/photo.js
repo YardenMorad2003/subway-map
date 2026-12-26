@@ -22,9 +22,9 @@ let blocked = false; globalThis.document?.addEventListener('securitypolicyviolat
 
 /** The picture with its credit, and a link to see the front of the home. */
 export function photo(l, county, el) {
-  const { src, credit, street } = aerial(l.x, l.y, l.homes || (l.kind > 3 ? 7 : 1), county), out = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  const { src, credit, street } = aerial((l.spot || l).x, (l.spot || l).y, l.homes || (l.kind > 3 ? 7 : 1), county), out = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
   const img = el('img', { alt: `${l.address || 'This home'} seen from above`, width: WIDE, height: HIGH, referrerpolicy: 'no-referrer', onload: () => frame.classList.add('ready'),
     onerror: () => setTimeout(() => { frame.remove(); note.replaceChildren(...(blocked ? ['Pictures only show on ', out(WEBSITE, 'the website version of this map'), '. '] : ['The picture couldn’t load. ']), out(street, 'See the front on Google Street View')); }) });
-  const frame = el('div', { class: 'frame' }, img, el('i', { 'aria-hidden': 'true' }), el('small', {}, credit)), note = el('figcaption', {}, 'From above. The ring marks the middle of the lot. ', out(street, 'See the front on Google Street View'));
+  const frame = el('div', { class: 'frame' }, img, el('i', { 'aria-hidden': 'true' }), el('small', {}, credit)), note = el('figcaption', {}, 'From above. The ring marks the building closest to the middle of the lot. ', out(street, 'See the front on Google Street View'));
   img.src = src; return el('figure', { class: 'photo' }, frame, note);
 }

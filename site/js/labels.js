@@ -82,7 +82,7 @@ export class Labels {
     }
     // Neighborhood names and figures, when census colours are showing.
     let names = 0; for (const p of places) {
-      const q = this.project(p.x, 2, -p.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue;
+      const q = this.project(p.x, 2, -p.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue; q[1] += p.drop || 0;   // below a dot
       const f1 = `600 13px ${FONT}`, f2 = `700 14px ${FONT}`, W = Math.max(this.text(p.name, f1), this.text(p.value, f2)), box = [q[0] - W / 2, q[1] - 17, q[0] + W / 2, q[1] + 17]; if (!free(box, 7)) continue;
       taken.push(box); drawText(p.name, q[0] - this.text(p.name, f1) / 2, q[1] - 8, f1); drawText(p.value, q[0] - this.text(p.value, f2) / 2, q[1] + 9, f2); if (++names > (w < 700 ? 14 : 34)) break;
     }

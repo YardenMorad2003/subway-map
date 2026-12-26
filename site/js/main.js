@@ -13,7 +13,7 @@ import { Week } from './week.js';
 import { Riders, hourOfWeek } from './riders.js';
 import { People, say, widen } from './people.js';
 import { Schools } from './schools.js';
-import { Homes, touch as touched } from './homes.js';
+import { Homes, house, touch as touched } from './homes.js';
 import { Firms, SIZES } from './firms.js';
 import { TwoFingers } from './fingers.js';
 import { Keys } from './keys.js';
@@ -125,7 +125,7 @@ const act = {
   street(s) {
     if (S.plane) { S.plane = null; planes.follow(null); } S.airport = null;
     if (S.walker) { S.walker.end(); S.walker = S.person = null; S.follow = false; }
-    S.dock = null; S.area = S.home = S.site = S.firm = S.district = null; people?.pick(null); schools?.pick(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
+    S.dock = null; S.area = S.home = S.site = S.firm = S.district = S.school = null; people?.pick(null); schools?.pick(null); schools?.mark(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
     S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.panel = 0;
     const D = Math.min(dist(), 900); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) }));
   },
@@ -140,13 +140,18 @@ const act = {
   },
   /** One home, or a building of homes. */
   home(l) {
-    act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.home = l; S.panel = 0;
+    act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); l.spot ??= house(l, new THREE.Raycaster(), city); S.home = l; S.panel = 0;
     const D = Math.min(dist(), 700); fly(() => ({ x: l.x, y: l.y, D, polar: Math.min(controls.getPolarAngle(), 1) }));
   },
   /** A school district, first in the list of those at one spot. */
   district(list, spot, move = false) {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.district = { list, spot }; schools.pick(list[0]); S.panel = 0;
     if (move) { const D = Math.max(dist(), 9000); fly(() => ({ ...spot, D, polar: Math.min(controls.getPolarAngle(), 1) })); }
+  },
+  /** A private school. */
+  school(s, move = true) {
+    act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.school = s; schools.mark(s); S.panel = 0;
+    if (move) { const D = Math.min(dist(), 9000); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); }
   },
   /** The companies in one building, or one of them. */
   site(s, firm = null, move = true) {
@@ -202,6 +207,7 @@ function panel(now) {
   else if (S.site) sheet.site(S.site, S.firm, firms);
   else if (S.home) sheet.home(S.home, people.find(S.home.x, S.home.y)?.hood, people, homes, schools);
   else if (S.district) sheet.district(S.district, schools);
+  else if (S.school) sheet.school(S.school, schools);
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
   else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
   else if (S.only) sheet.line(S.only, S.list, now);
@@ -274,7 +280,7 @@ function frame(ms, force) {
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
   labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, tag,
-    blocks: S.blocks, places: painted() && D > 2200 && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
+    blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
 }
@@ -289,7 +295,7 @@ const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => k
 /** Show or hide the colours of one such layer. */
 function paint(kind, on) {
   const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.lit = null; S.panel = 0; S.still = performance.now();
-  top(kind, on); if (!on) { if (S.area || S.home || S.district) act.clear(); return; } legend();
+  top(kind, on); if (!on) { if (S.area || S.home || S.district || S.school) act.clear(); return; } legend();
   if (dist() < 9000 && kind === 'people' && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
 }
 /** Show or hide the company circles. */
@@ -308,7 +314,7 @@ function choices(title, groups) {
 function legend() {
   const p = painter(), m = p.measure, [a, b, c] = p.ramp(S.night), box = $(painted() + '-scale'); box.querySelector('b').textContent = m.title; box.querySelector('i').style.background = `linear-gradient(90deg, ${a}, ${b}, ${c})`;
   box.querySelector('.ends2').replaceChildren(...[p.lo, (p.lo + p.hi) / 2, p.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && !/\+$|^100%/.test(say(m, v, true)) ? '+' : ''); return s; }));
-  S.places = p.hoods.filter(h => (h.values?.[p.at] ?? null) !== null && !(h.layer === 1 && m.key !== 'graduate'))   // upper grades are painted under lower ones
+  S.places = m.spot ? p.tags(v => say(m, v, true)) : p.hoods.filter(h => (h.values?.[p.at] ?? null) !== null && !(h.layer === 1 && m.key !== 'graduate'))   // upper grades are painted under lower ones
     .sort((a, b) => b.pop - a.pop).map(h => ({ name: p === schools ? h.name : h.name.split('-')[0].trim(), value: say(m, h.values[p.at], true), x: h.x, y: h.y }));
 }
 /** Which layer's colour key a phone shows: the one switched on last. */
@@ -347,6 +353,7 @@ function tapStreet(px, py) {
   const homely = people?.on && people.homes; if (homely && dist() < 3000) {
     const p = touched(ray, city) || at, lot = homes.nearest(p.x, -p.z, 38); if (lot) return act.home(lot);
   }
+  const school = schools?.on && schools.nearest(at.x, -at.z, reach * .4); if (school) return act.school(school, dist() > 3000);
   if (schools?.on) { const spot = { x: at.x, y: -at.z }, list = schools.over(spot.x, spot.y); return list.length ? act.district(list, spot) : null; }
   const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (homely) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 3000) : toast(`We don’t have home prices for ${a.hood.name}.`); if (a.hood.mix) return act.area(a);
   toast(a.hood.kind === 'beyond' ? `${a.hood.name} is outside the Census Bureau’s New York metro area, so it only has home prices.` : a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
@@ -381,7 +388,7 @@ async function layer(kind, on) {
 function colours(kind, on) {
   const p = painter(kind), now = painted(); if (!p || !on && now !== kind) return;
   if (on && now !== kind) {
-    if (S.area || S.home || S.district) act.clear(); S.last ??= {};
+    if (S.area || S.home || S.district || S.school) act.clear(); S.last ??= {};
     if (now) { S.last[now] = painter(now).measure.key; painter(now).object.visible = false; $(now).setAttribute('aria-pressed', 'false'); }
     p.choose(S.last[kind] || (kind === 'homes' ? homes.raw : p).measures[0].key);
   }
@@ -443,12 +450,15 @@ function input() {
     list.replaceChildren(...hit.slice(0, 12).map(g => { const li = document.createElement('li'), b = document.createElement('button'), r = document.createElement('span'); r.className = 'bullets'; r.append(...g.routes.map(k => sheet.badge(k === 'S' ? 'GS' : k === 'SIR' ? 'SI' : k, true))); b.append(g.name, r); b.onclick = () => { $('search').close(); act.station(g); }; li.append(b); return li; }));
     const found = s.length > 1 && firms?.on ? firms.search(q.value.trim().toLowerCase()) : [];
     list.append(...found.map(f => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = firms.industries[f.trade]; b.append(f.name, t); b.onclick = () => { $('search').close(); if (firms.trade !== null) { firms.choose(null, null); key(); } act.site(f.site, f); }; li.append(b); return li; }));
+    const taught = s.length > 1 && schools?.on ? schools.search(q.value.trim().toLowerCase()) : [];
+    list.append(...taught.map(v => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = v.title ? 'School district' : v.place; b.append(v.title || v.name, t); b.onclick = () => { $('search').close(); v.title ? act.district([v], { x: v.x, y: v.y }, true) : act.school(v); }; li.append(b); return li; }));
     const ports = s && planes ? Object.values(planes.airports).filter(a => `${a.name} ${a.code}`.toLowerCase().includes(s)) : [];
     list.prepend(...ports.map(a => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = 'Planes'; b.append(a.name, t); b.onclick = () => { $('search').close(); if (!planes.object.visible) $('planes').click(); act.airport(a); }; li.append(b); return li; }));
-    if (s && !hit.length && !found.length && !ports.length) { const li = document.createElement('li'); li.textContent = firms?.on ? 'No station, airport or company by that name.' : 'No station or airport by that name.'; list.append(li); }
+    if (s && !hit.length && !found.length && !taught.length && !ports.length) { const li = document.createElement('li'); li.textContent = `No ${sought()} by that name.`; list.append(li); }
   };
+  const sought = () => ['station', 'airport', firms?.on && 'company', schools?.on && 'school'].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' or ');
   // On a phone the keyboard would cover the lines and views, so it waits for a tap on the box.
-  const search = () => { q.placeholder = firms?.on ? 'Station, airport or company' : 'Station or airport'; q.value = ''; fill(); $('search').showModal(); (touch ? $('search') : q).focus(); $('search').scrollTop = 0; };
+  const search = () => { q.placeholder = sought().replace(/^s/, 'S'); q.value = ''; fill(); $('search').showModal(); (touch ? $('search') : q).focus(); $('search').scrollTop = 0; };
   const room = () => { $('search').style.maxHeight = visualViewport && innerHeight - visualViewport.height > 120 ? Math.max(180, visualViewport.height - $('search').offsetTop - 8) + 'px' : ''; }; visualViewport?.addEventListener('resize', room); q.addEventListener('blur', () => scrollTo(0, 0));
   $('find').onclick = search; q.oninput = fill; q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } };
   $('views').append(...Object.entries(VIEWS).map(([n, [la, lo, D, az, polar]]) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = n; b.onclick = () => { $('search').close(); act.clear(); const [x, y] = toXY(la, lo); fly(() => ({ x, y, D: D * (camera.aspect < 1 && D > 9000 ? 1.6 : 1), az, polar }), 1900); }; return b; }));

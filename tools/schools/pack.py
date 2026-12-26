@@ -1,4 +1,4 @@
-"""Pack school districts and the city's elementary zones for the page.
+"""Pack school districts, the city's elementary zones and private schools for the page.
 
 Run from the app folder, after tools/metro (the map's own land says where water and lakes are left out):
     python3 tools/schools/pack.py <data/schools> site/data
@@ -18,12 +18,24 @@ CITIES = ('Jersey City', 'Union City')   # 'City' belongs to these names
 ENDINGS = r' (Union Free|Central|Common|City|Town|Township|Borough|Village|Regional|Public)$'
 
 MEASURES = [
-    ('better', 'pct', 'Share of the state it beats on tests', 'Tests', 'better_than_pct_of_state'),
-    ('graduate', 'pct', 'Finish high school in 4 years', 'Tests', 'graduation_pct'),
-    ('spend', 'usd', 'Spending per student in a year', 'Money', 'spending_per_student'),
-    ('poor', 'pct', 'Students from low-income homes', 'Students', 'low_income_pct'),
-    ('pupils', 'num', 'Students', 'Students', 'students'),
+    ('better', 'pct', 'Share of the state it beats on tests', 'School districts', 'better_than_pct_of_state'),
+    ('graduate', 'pct', 'Finish high school in 4 years', 'School districts', 'graduation_pct'),
+    ('spend', 'usd', 'Spending per student in a year', 'School districts', 'spending_per_student'),
+    ('poor', 'pct', 'Students from low-income homes', 'School districts', 'low_income_pct'),
+    ('pupils', 'num', 'Students', 'School districts', 'students'),
 ]
+
+# Figures for private schools only. The page colours their dots by them.
+PRIVATE = [
+    ('income', 'usd', 'Family income, our estimate', 'Private schools', 'income'),
+    ('wealth', 'price', 'Family wealth, our estimate', 'Private schools', 'wealth'),
+    ('ivy', 'pct', 'Go to an Ivy League college', 'Private schools', 'ivy_pct'),
+    ('fees', 'usd', 'Tuition for a year', 'Private schools', 'tuition_high'),
+]
+BASES = ['tuition', 'fee', 'typical', 'special', 'gifts']   # how an income was estimated, best first, or why there is none
+GIFTS = 5000   # below this price donations pay for most of a school, so the price says little about its families
+BOROUGHS = {'New York': 'Manhattan', 'Kings': 'Brooklyn', 'Bronx': 'The Bronx', 'Richmond': 'Staten Island', 'Queens': 'Queens'}
+LAT0, LON0, KX, KY = 40.73, -73.95, 84478, 111049   # the map's middle, and metres in a degree there
 
 
 def ring(steps, scale):
@@ -89,13 +101,38 @@ def school(name):
         return None
     small = {'of', 'the', 'and', 'for', 'at', 'in', 'on', 'de', 'la'}
     words = name.split()
-    plain = [w.lower() if i and w.lower() in small and not words[i - 1].isdigit() else w if re.match(r'(PS|IS|MS|JHS|HS|PK|II|III|IV|STEM|STEAM|[A-Z]\.)', w) or not w.isupper() else w.capitalize() for i, w in enumerate(words)]
+    plain = [w.lower() if i and w.lower() in small and not words[i - 1].isdigit() else w if re.match(r'(PS|IS|MS|JHS|HS|PK|II|III|IV|STEM|STEAM|[A-Z]\.)([/-].*)?$', w) or not w.isupper() else w.capitalize() for i, w in enumerate(words)]
     text = re.sub(r"([-/(.'’])([a-z])(?=[a-z])", lambda m: m[1] + m[2].upper(), ' '.join(plain))
     return re.sub(r'\bMc([a-z])', lambda m: 'Mc' + m[1].upper(), text)
 
 
+def private(raw):
+    """Private schools, largest first, with their estimates, and the addresses of the college lists they cite."""
+    rows = [dict(zip(raw['fields'], r)) for r in raw['rows']]
+    rows.sort(key=lambda r: -(r['students'] or 0))
+    links, packed = [], []
+    for r in rows:
+        price = {'tuition': r['tuition_high'], 'fee': r['fee_income_per_student']}.get(r['estimate_basis'])
+        if price and price < GIFTS:
+            r.update(estimate_basis='gifts', income=None, wealth=None)
+        ivy = None
+        if r['ivy_pct'] is not None or r['ivy_count'] is not None:
+            link = raw['sources'][r['ivy_source']]
+            if link not in links:
+                links.append(link)
+            ivy = [r['ivy_count'], r['ivy_of'], r['ivy_years'], bool(r['ivy_is_minimum']), links.index(link)]
+        place = BOROUGHS.get(r['county'], r['county']) if r['state'] == 'NY' and r['county'] in {*BOROUGHS, *BOROUGHS.values()} else f"{r['town']}, {FULL[r['state']]}"
+        # Without a price the estimate mostly shows the area, so those schools stay uncoloured.
+        packed.append([r['name'], round((r['lon'] - LON0) * KX), round((r['lat'] - LAT0) * KY), place, r['type'], int(r['special_education']), r['grades'],
+                       r['students'], r['students_year'], [r[field] for *_, field in PRIVATE], BASES.index(r['estimate_basis']) if r['estimate_basis'] else None,
+                       [r['income_low'], r['income_high'], r['wealth_low'], r['wealth_high']] if r['income'] else None,
+                       r['tuition_low'], r['tuition_year'], r['aid_pct'], r['fee_income_per_student'], ivy])
+    return packed, links
+
+
 def main(source, target):
     raw = json.loads((source / 'districts.json').read_text())
+    schools, links = private(json.loads((source / 'private_schools.json').read_text()))
     zones = json.loads((source / 'nyc_elementary_zones.json').read_text())
     land = unary_union([shape(json.loads((target / f).read_text())['land'], .1) for f in ('base.json', 'wide.json')])
 
@@ -119,15 +156,17 @@ def main(source, target):
     packed = [[[[code, school(name) or f'School {code}', *rest] for code, name, *rest in r[where['schools']]], r[where['remarks']], pack(shape(r[where['polygons']], .1).simplify(3), 500)] for r in zones['rows']]
     packed = [z for z in packed if z[2]]
     out = {
-        'measures': [dict(key=k, unit=u, title=t, group=g) for k, u, t, g, _ in MEASURES],
+        'measures': [dict(key=k, unit=u, title=t, group=g) for k, u, t, g, _ in MEASURES] + [dict(key=k, unit=u, title=t, group=g, spot=True) for k, u, t, g, _ in PRIVATE],
         'states': [[FULL[s], raw['state_average'][s]['ela'], raw['state_average'][s]['math'], raw['state_average'][s]['grad']] for s in STATES],
         'city': sum(r['id'].startswith('NYC') for r in rows),
         'districts': districts,
         'zones': packed,
+        'private': schools,
+        'links': links,
     }
     text = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
     (target / 'schools.json').write_text(text)
-    print(len(districts), 'districts,', len(packed), 'zones,', len(text) // 1000, 'kB')
+    print(len(districts), 'districts,', len(packed), 'zones,', len(schools), 'private schools,', len(text) // 1000, 'kB')
 
 
 if __name__ == '__main__':
