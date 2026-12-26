@@ -5,11 +5,11 @@ import { createServer } from 'node:http';
 import { unstable_dev } from 'wrangler';
 
 const SITE = 'https://yardenmorad2003.github.io', calls = []; let helper, source, answer = 200;
-const sample = { now: 1, count: 6, ac: [
-  { hex: 'aa7f01', flight: 'UAL1826 ', t: 'B39M', alt_baro: 16275, baro_rate: 3264, gs: 318.2, track: 283.8, lat: 40.85, lon: -74.79, seen_pos: .4, dbFlags: 0, route: { from_iata: 'EWR', to_iata: 'DEN' } },
+const sample = { now: 1, count: 7, ac: [
+  { hex: 'aa7f01', flight: 'UAL1826 ', t: 'B39M', alt_baro: 16275, alt_geom: 16325, baro_rate: 3264, gs: 318.2, track: 283.8, lat: 40.85, lon: -74.79, seen_pos: .4, dbFlags: 0, route: { from_iata: 'EWR', to_iata: 'DEN' } },
   { hex: 'a41e90', flight: 'JBU1 ', t: 'A320', alt_baro: 'ground', lat: 40.64, lon: -73.78 },
   { hex: 'ae0001', lat: 40.7, lon: -74, dbFlags: 1 }, { hex: 'a00004', lat: 40.7, lon: -74, dbFlags: 4 }, { hex: 'a00008', lat: 40.7, lon: -74, dbFlags: 8 },
-  { hex: 'a00000', flight: 'NOPLACE' }] };
+  { hex: 'a0c1c1', lat: 40.64, lon: -73.78, alt_baro: 'ground', category: 'C2' }, { hex: 'a00000', flight: 'NOPLACE' }] };
 const ask = (origin = SITE, path = '/planes') => helper.fetch(path, { headers: origin ? { Origin: origin } : {} });
 
 before(async () => {
@@ -30,7 +30,7 @@ test('fifty visitors at once cost one request, and the key stays inside', async 
 });
 test('only drawable planes that did not ask for privacy are passed on', async () => {
   const { planes, credit } = await (await ask()).json(); assert.deepEqual(planes.map(p => p.id), ['aa7f01', 'a41e90']);
-  assert.deepEqual([planes[0].flight, planes[0].feet, planes[0].from, planes[0].to], ['UAL1826', 16275, 'EWR', 'DEN']); assert.equal(planes[1].ground, true); assert.equal(planes[1].feet, 0); assert.match(credit, /FlyItalyADSB/);
+  assert.deepEqual([planes[0].flight, planes[0].feet, planes[0].real, planes[0].from, planes[0].to], ['UAL1826', 16275, 16430, 'EWR', 'DEN']); assert.equal(planes[1].ground, true); assert.equal(planes[1].feet, 0); assert.match(credit, /FlyItalyADSB/);
 });
 test('the source is asked again after 10 seconds, and after an error it is left alone', async () => {
   await new Promise(r => setTimeout(r, 10_200)); answer = 429; assert.equal((await ask()).status, 200); assert.equal(calls.length, 2);   // still the last good answer

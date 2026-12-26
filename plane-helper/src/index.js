@@ -9,15 +9,16 @@ const EVERY = 10_000, KEEP = 60_000;                   // ms between requests; h
 const CREDIT = 'Flight data: FlyItalyADSB (flyitalyadsb.com), CC BY-SA 4.0';
 const number = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Keep only what the map draws. Planes whose owners asked not to be tracked (PIA, LADD) and military ones are left out. */
+/** Keep only what the map draws. Planes whose owners asked not to be tracked (PIA, LADD) military ones and airport vehicles are left out. */
 export function tidy(raw) {
   const planes = [];
   for (const a of Array.isArray(raw?.ac) ? raw.ac : []) {
-    if (number(a.lat) === null || number(a.lon) === null || (a.dbFlags & 13)) continue;
+    if (number(a.lat) === null || number(a.lon) === null || (a.dbFlags & 13) || /^C/.test(a.category)) continue;   // C: airport vehicles and towers
     const ground = a.alt_baro === 'ground';
     planes.push({
-      id: a.hex, flight: (a.flight || '').trim(), type: a.t || '', lat: a.lat, lon: a.lon, ground,
+      id: a.hex, flight: (a.flight || '').trim(), type: a.t || '', kind: a.category || '', lat: a.lat, lon: a.lon, ground,
       feet: ground ? 0 : number(a.alt_baro) ?? number(a.alt_geom), climb: number(a.baro_rate),
+      real: ground || number(a.alt_geom) === null ? null : a.alt_geom + 105,   // feet above the sea by GPS, which reads about 105 ft low here; air pressure can be off by hundreds
       knots: number(a.gs), track: number(a.track), age: number(a.seen_pos) ?? 0,
       from: a.route?.from_iata || null, to: a.route?.to_iata || null,   // where this flight number usually goes, not a promise about today
     });
