@@ -15,7 +15,7 @@ import sys
 rail_file, outside_file, folder, out = sys.argv[1:5]
 rail, outside = json.load(open(rail_file)), json.load(open(outside_file)); read = lambda f: json.load(open(f'{folder}/{f}'))
 DAYS = ('weekday', 'saturday', 'sunday'); plain = lambda s: s.replace(' Avenue', ' Av').replace(' Av.', ' Av').replace(' Boulevard', ' Blvd').replace(' St.', ' St').replace(' Street', ' St').replace('World Trade Center', 'WTC').strip()
-names = [plain(s[1]) for s in rail['stations']]
+names = [plain('Newark' if s[0].startswith('PA') and s[1] == 'Newark Penn Station' else s[1]) for s in rail['stations']]   # the PATH counts call it Newark
 
 # ---- every train once per kind of day, with the hour it passes each stop
 kinds = collections.defaultdict(set)

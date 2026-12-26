@@ -91,6 +91,7 @@ label { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; }
 #layers { position: fixed; z-index: 1; right: 12px; bottom: calc(14px + max(var(--sheet, 0px), var(--bottom))); display: grid; gap: 8px; pointer-events: none; }
 .layer { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; } .layer > * { pointer-events: auto; }
 .layer .pill { background: var(--paper); min-height: 44px; min-width: 134px; border-radius: 22px; } .layer svg { width: 20px; height: 20px; } .layer .busy { opacity: .6; }
+.layer .pill i { font-style: normal; } #planes[aria-pressed=true] { background: #1d6fa5; color: #fff; }
 #feet[aria-pressed=true] { background: #b3124f; color: #fff; } #bikes[aria-pressed=true] { background: #00665e; color: #fff; }
 .scale { background: var(--paper); border-radius: 12px; padding: 4px 12px 3px; font-size: 13px; line-height: 1.25; width: 176px; } .scale b { font-weight: 600; } .scale i { display: block; height: 7px; border-radius: 4px; margin: 2px 0 1px; background: linear-gradient(90deg, #eda8c7, #db297a 62%, #6b003d); }
 .night .scale i { background: linear-gradient(90deg, #5c2145, #ed408f 62%, #ffdeed); } .scale > span { display: flex; justify-content: space-between; color: var(--soft); }
@@ -98,6 +99,7 @@ label { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; }
 .stats.flat { border: 0; margin: 0; padding-top: 0; } .bars.walk .on { background: #c2185b; } .night .bars.walk .on { background: #ed408f; } .bars.bike .on { background: #00857a; } .night .bars.bike .on { background: #14ccad; }
 .stats h3 { font-size: 14px; font-weight: 600; color: var(--soft); margin: 12px 0 2px; } .stats .to { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; border-top: 1px solid var(--line); font-size: 15px; } .stats .to b { white-space: nowrap; }
 #cars[aria-pressed=true] { background: #3d2fa0; color: #fff; } #cars-scale i { background: linear-gradient(90deg, #b8b3e6, #5947c7 62%, #1c0f61); } .night #cars-scale i { background: linear-gradient(90deg, #332b6b, #8c7aff 62%, #ede8ff); }
+.bars.plane .on { background: #1d6fa5; } .night .bars.plane .on { background: #58abe0; } .ways .by { display: block; color: var(--soft); font-size: 12.5px; }
 .bars.car .on { background: #5947c7; } .night .bars.car .on { background: #9a8aff; }
 
 /* Touch: no text selection, grey flashes or long-press menus while handling the map. */
@@ -116,7 +118,7 @@ summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border
 @media not all and (min-width: 800px) {
   #bar { gap: 2px; padding-left: 8px; padding-right: 4px; } #status { padding: 0 6px; }
   #layers { left: 8px; right: 8px; display: flex; justify-content: center; gap: 6px; bottom: calc(8px + max(var(--sheet, 0px), var(--bottom))); }
-  .layer { flex: 1 1 0; max-width: 92px; } .layer .pill { flex: 1; min-width: 0; min-height: 52px; padding: 0 2px; border-radius: 14px; flex-direction: column; gap: 1px; font-size: 12px; } .layer .scale { display: none; } .layer.top .scale { display: block; position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); width: 210px; }
+  .layer { flex: 1 1 0; max-width: 92px; } .layer .pill i { display: none; } .layer .pill { flex: 1; min-width: 0; min-height: 52px; padding: 0 2px; border-radius: 14px; flex-direction: column; gap: 1px; font-size: 12px; } .layer .scale { display: none; } .layer.top .scale { display: block; position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); width: 210px; }
   .open #layers { justify-content: flex-end; } .open .layer { flex: none; } .open .layer .pill { width: 44px; min-height: 44px; padding: 0; border-radius: 22px; } .open .layer .pill span, .open .layer.top .scale { display: none; }
   .open.weekly #layers { display: none; } .open #week p { display: none; } .open #week canvas { height: 46px; } .open.weekly #sheet { max-height: 42dvh; }
   #sheet header { touch-action: none; padding-top: 18px; } #sheet header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line); }

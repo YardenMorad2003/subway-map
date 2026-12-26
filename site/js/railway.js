@@ -105,7 +105,7 @@ export class Tracks {
     }
     this.ground = ribbon(low, ribbonMaterial({ track: true, min: 1900 }));
     this.ground.material.depthTest = this.ground.material.depthWrite = false; this.ground.renderOrder = -10;
-    this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05 }));
+    this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05 })); this.deck.renderOrder = -9.5;   // before the highlighted line
     this.object.add(this.ground, this.deck, this.sides(walls), this.piers = new THREE.Group());
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete;
     for (const list of posts.values()) {

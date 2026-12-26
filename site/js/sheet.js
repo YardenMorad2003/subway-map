@@ -7,7 +7,7 @@ import { say } from './people.js';
 import { dollars } from './firms.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
-const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
+const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
 const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'line'); p.setAttribute('d', d); s.append(p); return s; };
 
 export function distance(m) {
@@ -15,7 +15,7 @@ export function distance(m) {
 }
 export const minutes = s => s < 30 ? 'Now' : Math.max(1, Math.round(s / 60)) + ' min';
 
-const num = n => n.toLocaleString('en-US'), clock = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`, DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const num = n => n.toLocaleString('en-US'), clock = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`, time = s => { const m = Math.floor(s / 60) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }, DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export class Sheet {
   constructor(root, net, act) { this.root = root; this.net = net; this.act = act; this.key = ''; }
@@ -57,7 +57,7 @@ export class Sheet {
   aboard(t, now) {
     const box = this.root.querySelector('#aboard'), p = t.run.pattern, r = this.riders?.aboard(t.run, t.info.next, t.info.state, hourOfWeek(now));
     const a = locate(t.run, now), b = locate(t.run, now + 1), mph = a.state === 'moving' && b.d > a.d ? Math.round((b.d - a.d) * 2.237) : 0;
-    const facts = `${p.cars} cars, ${num(Math.round(p.length * 3.281 / 10) * 10)} ft long${mph ? `, about ${mph} mph` : ''}.`;
+    const facts = `${isRail(p.route) ? `${this.net.routes[p.route].name}. ` : ''}${p.cars} ${p.cars === 1 ? 'car' : 'cars'}, ${num(Math.round(p.length * 3.281 / 10) * 10)} ft long${mph ? `, about ${mph} mph` : ''}.`;
     const key = JSON.stringify([r?.riders, facts]); if (box.dataset.key === key) return; box.dataset.key = key;
     if (!r) { box.replaceChildren(el('p', {}, facts)); return; }
     if (r.rail) {
@@ -73,7 +73,7 @@ export class Sheet {
 
   teaser(group) {
     const s = this.riders?.station(group); if (!s || s.weekday === null) return [];
-    if (s.rail) return s.year ? [el('p', { class: 'now' }, `About ${s.year >= 1e6 ? (s.year / 1e6).toFixed(1) + ' million' : num(Math.round(s.year / 5000) * 5000 || 5000)} trips start here a year, estimated from ticket sales`)] : [el('p', { class: 'now' }, `${num(s.weekday)} riders enter on a weekday`)];
+    if (s.rail) return s.year ? [el('p', { class: 'now' }, `About ${s.year >= 1e6 ? (s.year / 1e6).toFixed(1) + ' million' : num(Math.round(s.year / 5000) * 5000 || 5000)} ${s.of} trips start here a year, estimated from ticket sales`)] : [el('p', { class: 'now' }, `${num(s.weekday)} PATH riders enter on a weekday`)];
     return [el('p', { class: 'now' }, `${num(s.weekday)} riders on a weekday, ${s.rank === 1 ? 'the busiest station in the system' : `No. ${s.rank} of ${this.riders.ranked} stations`}`)];
   }
 
@@ -82,7 +82,7 @@ export class Sheet {
     const box = el('div', { class: 'stats' }), step = s.ada === 1 ? 'Step-free access.' : s.ada === 2 ? 'Partly step-free.' : s.rail ? 'These are PATH’s own counts for 2025.' : 'No step-free access.';
     if (s.weekday === null) { box.append(el('p', {}, `The MTA doesn’t count riders at this station. ${step}`)); return [box]; }
     const w = hourOfWeek(now), d = Math.floor(w / 24), h = Math.floor(w % 24), day = s.hours.slice(d * 24, d * 24 + 24).map(v => v || 0), top = Math.max(...day, 1), peak = day.indexOf(top);
-    box.append(el('div', { class: 'big' }, el('b', {}, `${num(s.weekday)} riders a weekday`), s.rail ? null : el('span', {}, s.rank === 1 ? 'Busiest station' : `No. ${s.rank} of ${this.riders.ranked}`)),
+    box.append(el('div', { class: 'big' }, el('b', {}, `${num(s.weekday)} ${s.rail ? 'PATH ' : ''}riders a weekday`), s.rail ? null : el('span', {}, s.rank === 1 ? 'Busiest station' : `No. ${s.rank} of ${this.riders.ranked}`)),
       el('div', { class: 'bars', role: 'img', 'aria-label': `People entering by hour on a ${DAYS[d]}, busiest at ${clock(peak)}` }, ...day.map((v, i) => el('i', { class: i === h ? 'on' : '', title: `${clock(i)}: ${num(v)}`, css: { height: Math.max(2, v / top * 100) + '%' } }))),
       el('div', { class: 'ends' }, el('span', {}, '12 AM'), el('span', {}, 'Noon'), el('span', {}, '11 PM')),
       el('p', {}, `On a ${DAYS[d]}, about ${num(day[h])} people enter between ${clock(h)} and ${clock((h + 1) % 24)}. The busiest hour starts at ${clock(peak)}, with ${num(top)}. Saturdays see ${num(s.sat)} riders and Sundays ${num(s.sun)}. ${s.rail ? '' : 'Connected stations are counted together. '}${step}`));
@@ -98,15 +98,41 @@ export class Sheet {
       const way = (run.pattern.dir ? s.south : s.north) || (run.pattern.dir ? 'Southbound' : 'Northbound');
       if (!ways.has(way)) ways.set(way, []); ways.get(way).push({ run, wait });
     }
+    const many = group.routes.length > 1 && group.members.some(s => s.routes.some(isRail)), system = r => bullet(r).letter, same = v => many && new Set(v.map(x => system(x.run.route))).size === 1 ? system(v[0].run.route) : '';   // where railroads share a station, name them
     const variety = v => new Set(v.map(x => x.run.route)).size, list = [...ways].sort((a, b) => variety(b[1]) - variety(a[1]) || a[0].localeCompare(b[0]));
     for (const [, v] of list) { v.sort((a, b) => a.wait - b.wait); v.length = Math.min(v.length, variety(v) > 1 ? 5 : 3); }
     this.show(`s${group.key}#${Math.floor(hourOfWeek(now))}${!!this.riders}${list.map(([w, v]) => w + v.map(x => x.run.key + minutes(x.wait))).join()}`, () => [
       this.head(null, group.name), el('div', { class: 'bullets under' }, ...group.routes.map(r => this.badge(r === 'S' ? 'GS' : r === 'SIR' ? 'SI' : r, true))),
       ...this.teaser(group),
-      list.length ? el('div', { class: 'ways' }, ...list.map(([w, v]) => el('div', {}, el('h3', {}, w), ...v.map(({ run, wait }) =>
-        el('button', { onclick: () => this.act.key(run.key) }, isRail(run.route) ? el('i', { class: 'branch', title: this.net.routes[run.route].name, css: { background: this.net.routes[run.route].color } }) : this.badge(run.route, true), el('span', {}, run.head), el('b', {}, minutes(wait))))))) : el('p', { class: 'now' }, 'No trains due here in the next hour.'),
+      list.length ? el('div', { class: 'ways' }, ...list.map(([w, v]) => el('div', {}, el('h3', {}, same(v) ? `${same(v)} ${w[0].toLowerCase()}${w.slice(1)}` : w), ...v.map(({ run, wait }) =>
+        el('button', { onclick: () => this.act.key(run.key) }, isRail(run.route) && (!many || same(v)) ? el('i', { class: 'branch', title: this.net.routes[run.route].name, css: { background: this.net.routes[run.route].color } }) : this.badge(run.route, true), el('span', {}, run.head), el('b', {}, minutes(wait))))))) : el('p', { class: 'now' }, 'No trains due here in the next hour.'),
       ...this.figures(group, now),
     ]);
+  }
+
+  /** One plane. */
+  plane(p, { ride, follow }) {
+    const a = p.about, o = p.pos, mins = s => { const m = Math.max(1, Math.round(s / 60)); return `${m} ${m === 1 ? 'minute' : 'minutes'}`; }, feet = num(Math.max(100, Math.round(o.up * 3.281 / 100) * 100)), mph = Math.round(o.speed * 2.237 / 5) * 5, at = a.airport.name;
+    const now = { landing: `Landing at ${at} in ${mins(-o.since)}. ${feet} ft up, about ${mph} mph.`, landed: `Just landed on runway ${a.runway}, slowing down.`, in: `On its way to gate ${a.gate}, ${distance(o.left)} to go.`, gate: a.arriving ? `At gate ${a.gate}. It landed ${mins(o.since)} ago.` : `At gate ${a.gate}. It takes off in ${mins(-o.since)}.`,
+      out: `On its way to runway ${a.runway}, ${distance(o.left)} to go.`, ready: `Waiting to take off from runway ${a.runway}.`, takeoff: `Taking off from runway ${a.runway}, about ${mph} mph.`, climbing: `Climbing. ${feet} ft up, about ${mph} mph.` }[o.state];
+    this.show(`p${p.i}#${ride}${follow}`, () => [
+      this.head(el('i', { class: 'branch', css: { background: a.color } }), `${a.airline} ${a.arriving ? 'from' : 'to'} ${a.city}`), el('p', { class: 'now' }),
+      el('div', { class: 'actions' }, this.action('ride', 'Ride along', ride, () => this.act.ride()), this.action('plane', at, false, () => this.act.airport(a.airport)), follow ? null : this.action('find', 'Back to plane', false, () => this.act.plane(p))),
+      el('div', { class: 'stats' }, el('p', {}, [a.number ? `Flight ${a.code} ${a.number}` : '', a.type ? (/^\d/.test(a.type) ? 'Boeing ' : /^E1/.test(a.type) ? 'Embraer ' : 'Airbus ') + a.type : ''].filter(Boolean).join(', ') + (a.number || a.type ? '. ' : '') + (a.late === null ? 'A real route, but the time is our estimate, and so are the gate and the path.'
+        : `Planned for ${time(a.planned)}, and ${Math.abs(a.late) < 3 ? 'it used the runway on time' : `it used the runway ${mins(Math.abs(a.late) * 60)} ${a.late > 0 ? 'later' : 'earlier'}`}. The gate and the path are our estimate.`)),
+        el('p', {}, 'This is not a live plane. The map repeats a real week, October 19 to 25, 2026.'))]);
+    const s = this.root.querySelector('.now'); if (s.textContent !== now) s.textContent = now;
+  }
+
+  /** An airport: what lands and leaves next, and how busy the day is. */
+  airport(a, planes, w) {
+    const soon = arriving => planes.between(a.code, arriving, w, w + 5400).slice(0, 5), lists = [['Landing next', soon(true)], ['Taking off next', soon(false)]], d = Math.floor(w / 86400), h = Math.floor(w / 3600) % 24;
+    this.show(`a${a.code}#${h}${lists.map(([, v]) => v.map(([i, s]) => i + minutes(s))).join()}`, () => {
+      const all = [true, false].flatMap(k => planes.between(a.code, k, d * 86400, d * 86400 + 86399)), day = Array(24).fill(0); for (const [, s] of all) day[Math.floor(s / 3600)]++; const peak = day.indexOf(Math.max(...day));
+      return [this.head(null, a.name), el('p', { class: 'now' }, `${num(all.length)} flights land or take off here on this ${DAYS[d]}`),
+        el('div', { class: 'ways' }, ...lists.map(([title, v]) => el('div', {}, el('h3', {}, title), ...(v.length ? v : []).map(([i, s]) => { const f = planes.about(i); return el('button', { onclick: () => this.act.flight(i) }, el('i', { class: 'branch', title: f.airline, css: { background: f.color } }), el('span', {}, f.city, el('small', { class: 'by' }, f.airline)), el('b', {}, minutes(s))); }), v.length ? null : el('p', {}, 'None in the next hour and a half.')))),
+        el('div', { class: 'stats' }, ...this.day(day, h, d, 'Flights', 'plane'), el('p', {}, `The busiest hour on this ${DAYS[d]} starts at ${clock(peak)}, with ${day[peak]} flights. This repeats a real week in October 2026. Flights within the US are real, times of foreign flights are our estimate, and small regional, cargo and private planes are missing.`))];
+    });
   }
 
   /** A day in bars, with the current hour picked out. */

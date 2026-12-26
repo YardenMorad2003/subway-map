@@ -5,9 +5,12 @@ export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 
 // Cars per train and car length in metres. The MTA mixes fleets on some lines, so these are the usual ones.
 const LONG = { B: [8, 22.9], D: [8, 22.9], FS: [2, 22.9], H: [4, 22.9] }, CARS = { 7: 11, GS: 6, C: 8, L: 8, M: 8, J: 8, Z: 8, G: 5, SI: 5 };
-const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [6, 25.9] }, SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH', NJ: 'MNR' };   // railroads: typical trains
+const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [8, 25.9], AM: [8, 25.9] };   // railroads: typical trains
+const OWN = { NJ4: [2, 27.4], NJ13: [1, 27.4], NJ8: [6, 25.9], NJ15: [2, 25.9], NJ6: [6, 25.9], NJ14: [6, 25.9] };   // NJ Transit's light rail and shorter trains
+const SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH', NJ: 'NJT', AM: 'Amtrak', Am: 'Amtrak', NJ6: 'MNR', NJ14: 'MNR' };   // NJ Transit runs two of Metro-North's lines
+const system = route => SYSTEM[route] || SYSTEM[route.slice(0, 2)];
 export function consist(route) {
-  if (RAIL[route.slice(0, 2)]) return RAIL[route.slice(0, 2)];
+  const rail = OWN[route] || RAIL[route.slice(0, 2)]; if (rail) return rail;
   const r = route.length === 2 && route[1] === 'X' ? route[0] : route;
   return LONG[r] || [CARS[r] || 10, /^[1-7]$|^GS$/.test(r) ? 15.6 : 18.4];
 }
@@ -54,14 +57,14 @@ export class Network {
 }
 
 export function bullet(route) {
-  if (SYSTEM[route.slice(0, 2)]) return { letter: SYSTEM[route.slice(0, 2)], diamond: false };
+  if (system(route)) return { letter: system(route), diamond: false };
   if (route === 'GS' || route === 'FS' || route === 'H') return { letter: 'S', diamond: false };
   if (route === 'SI' || route === 'SS') return { letter: 'SIR', diamond: false };
   if (route.length === 2 && route[1] === 'X') return { letter: route[0], diamond: true };
   return { letter: route, diamond: false };
 }
 
-/** Is this route on the chosen line? The line can be one route or a whole railroad (LIRR, MNR or PATH). */
+/** Is this route on the chosen line? The line can be one route or a whole railroad (such as LIRR or Amtrak). */
 export const serves = (line, route) => route === line || line.length > 2 && bullet(route).letter === line;
 
 /** Point on a shape at distance d; runs straight on past either end. */

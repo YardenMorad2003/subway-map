@@ -8,7 +8,7 @@ export class Labels {
   resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = w * dpr; this.canvas.height = h * dpr; this.cache.clear(); }
   stamp(route, r, ring) {
     const k = route + r + ring; let c = this.cache.get(k); if (c) return c;
-    const { letter, diamond } = bullet(route), info = this.net.routes[route] || { color: '#7c858c', text: '#fff' }, pill = letter.length > 3 || letter === 'MNR', half = pill && r > 4.5 ? r * 1.75 : r;   // railroads get a wide badge
+    const { letter, diamond } = bullet(route), info = this.net.routes[route] || { color: '#7c858c', text: '#fff' }, pill = letter.length > 3 || letter === 'MNR' || letter === 'NJT', half = pill && r > 4.5 ? r * (letter.length > 4 ? 2.3 : 1.75) : r;   // railroads get a wide badge
     c = document.createElement('canvas'); c.width = Math.ceil((half + 3) * 2 * this.dpr); c.height = Math.ceil((r + 3) * 2 * this.dpr); const g = c.getContext('2d'); g.scale(this.dpr, this.dpr); g.translate(half + 3, r + 3);
     const shape = q => { g.beginPath(); if (half > r) g.roundRect(r - half - q, -q * .85, (half - r + q) * 2, q * 1.7, 4); else if (diamond) { q *= 1.12; g.moveTo(0, -q); g.lineTo(q, 0); g.lineTo(0, q); g.lineTo(-q, 0); g.closePath(); } else g.arc(0, 0, q, 0, 7); g.fill(); };
     if (ring) { g.fillStyle = '#fff'; shape(r + 1.6); }
@@ -19,7 +19,14 @@ export class Labels {
   text(s, font) { const k = font + s; let w = this.widths.get(k); if (w === undefined) { this.g.font = font; this.widths.set(k, w = this.g.measureText(s).width); } return w; }
   project(x, y, z, camera) { const v = this.v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
 
-  draw({ camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], towns = [], counties = [] }) {
+  /** A small plane seen from above, nose up. */
+  glyph(color, r) {
+    const k = 'plane' + color + r; let c = this.cache.get(k); if (c) return c; const R = r + 3; c = document.createElement('canvas'); c.width = c.height = Math.ceil(R * 2 * this.dpr); const g = c.getContext('2d'); g.scale(this.dpr, this.dpr); g.translate(R, R); g.scale(r / 10, r / 10);
+    g.beginPath(); for (const [x, y] of [[0, -10], [1.5, -7.5], [1.5, -2.5], [9.5, 3], [9.5, 5], [1.5, 2.5], [1.2, 7], [4, 9], [4, 10], [0, 9.2]]) g.lineTo(x, y); for (const [x, y] of [[-4, 10], [-4, 9], [-1.2, 7], [-1.5, 2.5], [-9.5, 5], [-9.5, 3], [-1.5, -2.5], [-1.5, -7.5]]) g.lineTo(x, y); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color; g.fill(); this.cache.set(k, c); return c;
+  }
+
+  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -39,6 +46,31 @@ export class Labels {
       const R = t === selected ? Math.max(r, 11) : D > 14000 ? Math.min(r, 6) : r;
       const c = this.stamp(t.run.route, R, 1), s = c.width / this.dpr, v = c.height / this.dpr; g.drawImage(c, x - s / 2, y - v / 2, s, v);
       hits.push({ x, y, r: Math.max(17, R + 7), train: t });
+    }
+    // Planes: a small one for each that is moving, turned the way it flies, and names for the closest.
+    if (planes && !only) {
+      const list = []; for (const p of planes.list) {
+        const o = p.pos, mine = p === plane; if (!o.on || !mine && (dist > 260000 || !o.speed && dist > 5000 || selected && dist < 3000)) continue;
+        const q = this.project(o.x, o.y, o.z, camera); if (!q) continue; const D = Math.hypot(o.x - camera.position.x, o.y - camera.position.y, o.z - camera.position.z); if (!mine && D > dist * 4 + 6000) continue; list.push([p, q[0], q[1], D]);
+      }
+      list.sort((a, b) => (b[0] === plane) - (a[0] === plane) || !a[0].pos.speed - !b[0].pos.speed || a[3] - b[3]); let named = 0;
+      for (const [p, x, y, D] of list) {
+        const o = p.pos, mine = p === plane, small = dist > 22000 || D > 16000, a = p.about;
+        if (small) {
+          const b = this.project(o.x + o.tx * D * .02, o.y, o.z - o.ty * D * .02, camera), c = this.glyph(a.color, mine ? 11 : dist > 90000 ? 5 : 8), s = c.width / this.dpr;
+          g.save(); g.translate(x, y); if (b) g.rotate(Math.atan2(b[0] - x, y - b[1])); g.drawImage(c, -s / 2, -s / 2, s, s); g.restore();
+        }
+        hits.push({ x, y, r: mine || small ? 16 : Math.min(30, 14 + 9000 / D), plane: p });
+        if (!mine && (dist > 24000 || named >= (w < 700 ? 4 : 10) || !o.speed && dist > 1600)) continue;
+        const name = a.airline, rest = a.arriving ? `from ${a.city}` : `to ${a.city}`, f1 = `600 13px ${FONT}`, f2 = `400 13px ${FONT}`, w1 = this.text(name, f1), W = w1 + this.text(rest, f2) + 23, H = 24, X = Math.max(4, Math.min(w - W - 4, x - W / 2)), Y = y - (small ? 13 : Math.min(40, 12 + 9000 / D)) - H, box = [X, Y, X + W, Y + H];
+        if (!mine && (!free(box, 4) || Y < top)) continue; taken.push(box); named++;
+        g.beginPath(); g.roundRect(X, Y, W, H, 6); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); g.lineWidth = mine ? 2.5 : 1.2; g.strokeStyle = a.color; g.stroke(); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = ink; g.font = f1; g.fillText(name, X + 9, Y + H / 2 + .5); g.globalAlpha = .65; g.font = f2; g.fillText(rest, X + 14 + w1, Y + H / 2 + .5); g.globalAlpha = 1;
+        hits.push({ box, plane: p });
+      }
+      if (dist < 130000 && !selected) for (const a of Object.values(planes.airports)) {
+        const q = this.project(a.x, 5, -a.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue; const font = `700 14px ${FONT}`, W = this.text(a.name, font) + 16, box = [q[0] - W / 2, q[1] - 12, q[0] + W / 2, q[1] + 12]; if (!free(box, 2)) continue;
+        taken.push(box); g.beginPath(); g.roundRect(box[0], box[1], W, 24, 5); g.fillStyle = '#1d6fa5'; g.fill(); g.fillStyle = '#fff'; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a.name, box[0] + 8, q[1] + .5); hits.push({ box, airport: a });
+      }
     }
     // Neighborhood names and figures, when census colours are showing.
     let names = 0; for (const p of places) {

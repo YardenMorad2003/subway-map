@@ -2,6 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
 const net = new Network(json('network.json')), tt = new Timetable(json('timetable.json'), net);
@@ -49,7 +50,7 @@ test('railroads join the subway and run every kind of day, also beside live trai
   const net = new Network(a), table = new Timetable(b, net), at = s => Date.parse(s + '-05:00') / 1000;
   for (const day of ['2026-12-24T08:30:00', '2026-12-26T12:00:00', '2026-12-27T12:00:00', '2027-02-03T17:30:00', '2027-03-03T17:30:00']) {
     const runs = table.runs(at(day)), rail = table.runs(at(day), at(day), true); assert.equal(rail.length, runs.filter(r => isRail(r.route)).length); assert.ok(rail.length < runs.length / 2);
-    for (const system of ['LI', 'MN', 'PA', 'NJ']) assert.ok(rail.filter(r => r.route.startsWith(system)).length > (system === 'NJ' ? 0 : 8), `${system} on ${day}`);
+    for (const system of ['LI', 'MN', 'PA', 'NJ', 'AM']) assert.ok(rail.filter(r => r.route.startsWith(system)).length > 8, `${system} on ${day}`);
   }
   for (const { pattern: p, offsets: o } of table.profiles) if (isRail(p.route)) for (let i = 1; i < o.length; i++) { const v = (p.pos[i] - p.pos[i - 1]) / (o[i] - o[i - 1]); assert.ok(v >= 0 && v < 45, `${p.route} runs at ${v} m/s`); }
 });
@@ -75,4 +76,16 @@ test('packed buildings can be read, and well-known towers have their real height
   for (const [name, h, ...spot] of [['56 Leonard Street', 250, 40.71765, -74.00626], ['MetLife Building', 246, 40.75351, -73.97665], ['425 Park Avenue', 262, 40.76044, -73.97105]])
     for (const [folder, side] of [['m', 6], ['f', 12]]) assert.ok(Math.abs(tallest(folder, side, ...at(...spot)) - h) < 3, `${name} in ${folder}`);
   assert.equal(json('landmarks.json').find(m => m.name.includes('Steinway')).h, 435);
+});
+
+test('planes land, taxi, park and take off without jumping', () => {
+  const planes = new Flights(json('planes.json')), n = planes.flights.at.length, seen = {}; assert.ok(n > 15000);
+  for (let i = 0; i < n; i += 97) {
+    const { at, hold, path } = planes.flights, p = planes.paths[path[i]], [a, b] = p.arriving ? [-p.seconds, hold[i] * 60] : [-hold[i] * 60, p.seconds]; let last = null;
+    for (let s = a + 1; s < b; s += 3) {
+      const o = {}; assert.ok(planes.locate(i, (at[i] + s + WEEK) % WEEK, o), `flight ${i} is missing at ${s}`); assert.ok(o.up >= 0 && [o.x, o.y, o.z].every(Number.isFinite)); seen[o.state] = 1;
+      if (last) assert.ok(Math.hypot(o.x - last.x, o.z - last.z) < 3 * 275, `flight ${i} jumps ${Math.round(Math.hypot(o.x - last.x, o.z - last.z))} m at ${s}, ${last.state} to ${o.state}`); last = o;
+    }
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['climbing', 'gate', 'in', 'landed', 'landing', 'out', 'ready', 'takeoff']);
 });

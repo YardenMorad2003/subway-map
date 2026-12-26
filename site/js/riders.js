@@ -1,6 +1,7 @@
 // How busy stations and trains are. Station counts are the MTA's; riders per train are our estimate.
 import { newYork } from './timetable.js';
 import { isRail } from './rail.js';
+import { bullet } from './network.js';
 
 const SEATS = { LI: 105, MN: 105, PA: 35 };   // a car, roughly
 export const hourOfWeek = epoch => { const n = newYork(epoch), d = (new Date(Date.UTC(n.year, n.month - 1, n.day)).getUTCDay() + 6) % 7; return d * 24 + n.seconds / 3600; };
@@ -22,7 +23,10 @@ export class Riders {
     this.loads(raw.loads.map(([r, d, a, b, ...days]) => [r, d, a, b, week(days)]));
     for (const [id, s] of Object.entries(raw.stations)) this.byStop.set(id, s.hours ? { rail: true, weekday: sum(s.hours[0]), sat: sum(s.hours[1]), sun: sum(s.hours[2]), hours: week(s.hours) } : { rail: true, year: s.year });
   }
-  station(group) { return this.byStop.get(group.members[0].id); }
+  station(group) {
+    const own = group.members.map(s => [this.byStop.get(s.id), bullet(s.routes[0] || '').letter]).filter(([s]) => s); if (!own[0]?.[0].year) return own[0]?.[0];
+    return { rail: true, year: own.reduce((sum, [s]) => sum + (s.year || 0), 0), of: [...new Set(own.map(([, name]) => name === 'MNR' ? 'Metro-North' : name))].join(' and ') };
+  }
 
   aboard(run, next, state, when) {
     if (!this.load) return null;

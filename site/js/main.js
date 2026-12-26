@@ -17,6 +17,7 @@ import { TwoFingers } from './fingers.js';
 import { Keys } from './keys.js';
 import { Tourists } from './tourists.js';
 import { Persons } from './persons.js';
+import { Planes } from './planes.js';
 import { Flow, Followed, Docks, Gates, FEET, BIKES, CARS } from './walk.js';
 
 const $ = id => document.getElementById(id), small = Math.min(screen.width, screen.height) < 700, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,8 +25,8 @@ const SIDE = matchMedia('(min-width: 800px), (max-height: 500px) and (orientatio
 const params = new URLSearchParams(location.search), shift = params.has('at') ? +params.get('at') - Date.now() / 1000 : 0;   // ?at=<epoch> replays a moment
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', solid: 1, dark: .3, squash: 1 };
-let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons;
+const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', solid: 1, dark: .3, squash: 1 };
+let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
 // --- scene ---------------------------------------------------------------------
@@ -46,7 +47,7 @@ function look(x, y, D, az, polar, h = 0) {
 look(...toXY(40.7535, -73.968), 3900, .95, 1.19);
 
 const DAY = { sky: '#d3dadb', water: '#7890a0', land: '#aaa399', park: '#95a083', street: '#cbc5bb', wall: '#cfc7bb', pier: '#c4bdb1', hemi: 1.75, sun: 2.4 };
-const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35], 'Whole metro area': [40.86, -73.72, 235000, 0, .2] };
+const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35], 'JFK Airport': [40.6405, -73.7815, 6200, .5, .95], 'Whole metro area': [40.86, -73.72, 235000, 0, .2] };
 const NIGHT = { sky: '#0e1319', water: '#111f2d', land: '#25282d', park: '#212c26', street: '#3b3f46', wall: '#454952', pier: '#5a5d63', hemi: .95, sun: .55 };
 function daylight(now) {
   // Rough position of the sun over New York.
@@ -94,7 +95,7 @@ const act = {
     fly(() => ({ x: t.pos.x, y: -t.pos.z, h: t.pos.y - 4, D, az: ride ? behind(t) : undefined, polar: ride ? 1.27 : 1.08 })); S.panel = 0;
   },
   key(k) { const t = S.trains.get(k); t ? act.train(t) : toast('That train hasn’t left its first stop yet.'); },
-  ride() { S.ride ? (S.ride = false, S.panel = 0) : act.train(S.selected, true); },
+  ride() { S.ride ? (S.ride = false, S.panel = 0) : S.plane ? act.plane(S.plane, true) : act.train(S.selected, true); },
   station(g) {
     act.street(null); S.selected = null; S.follow = S.ride = false; S.group = g; if (S.only) act.only(null); S.panel = 0;
     fly(() => ({ x: g.x, y: g.y, h: g.h, D: Math.min(Math.max(dist(), 700), 1100), polar: .98 }));
@@ -109,7 +110,18 @@ const act = {
   follow() { S.follow = true; const w = S.walker, near = { feet: 80, bikes: 105, cars: 170 }[w.flow.style.kind]; fly(() => ({ x: w.pos.x, y: -w.pos.z, h: w.pos.y, D: Math.min(dist(), near), polar: Math.min(controls.getPolarAngle(), .85) }), 1000); S.panel = 0; },
   /** The same figure at the same hour always starts with the same guess. */
   another() { const w = S.walker; S.guess++; S.person = persons.choose(...S.spot, w.flow.style.kind, S.asked, [w.id, Math.floor(S.asked), S.guess].join()); S.panel = 0; },
+  /** A plane, and its path across the sky. */
+  plane(p, ride = false) {
+    act.street(null); S.selected = S.group = null; if (S.only) act.only(null); S.plane = p; S.follow = true; S.ride = ride; planes.follow(p); S.panel = 0;
+    const D = ride ? p.length * 7 : p.pos.up > 0 ? Math.max(700, Math.min(dist(), 1600)) : Math.min(dist(), 700); fly(() => ({ x: p.pos.x, y: -p.pos.z, h: p.pos.y, D, az: ride ? behind(p) : undefined, polar: ride ? 1.3 : 1.08 }), 1300);
+  },
+  flight(i) { const p = planes.list.find(p => p.i === i && p.pos.on); p ? act.plane(p) : toast('That plane isn’t on the map yet.'); },
+  airport(a) {
+    act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.airport = a; S.panel = 0;
+    fly(() => ({ x: a.x, y: a.y, D: Math.max(3500, Math.min(dist(), 6500)), polar: .85 }), 1300);
+  },
   street(s) {
+    if (S.plane) { S.plane = null; planes.follow(null); } S.airport = null;
     if (S.walker) { S.walker.end(); S.walker = S.person = null; S.follow = false; }
     S.dock = null; S.area = S.site = S.firm = null; people?.pick(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
     S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.panel = 0;
@@ -156,7 +168,7 @@ function sync(now) {
   const b = $('status'); b.className = 'plain ' + (week.on ? 'sim' : S.live ? 'live' : 'plan'); b.lastElementChild.textContent = week.on ? 'Typical week' : S.live ? `Live · ${Math.round(status.age)} s${innerWidth < 430 ? '' : ' ago'}` : 'Timetable';
   $('clock').textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(now * 1000);
   $('source').textContent = week.on ? 'You’re watching a typical week without holidays, following the MTA’s published timetable.' : !S.live ? 'Live data isn’t available here right now, so trains are moving to the MTA’s published timetable. Delays and changes won’t show.'
-    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. Metro-North, LIRR and PATH trains follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
+    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak) follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
 }
 function move(now, dt) {
   for (const t of S.list) {
@@ -169,7 +181,9 @@ const tag = t => {
   return t.info.state === 'station' ? ['At ' + n] : [n, '· ' + distance(t.info.left)];
 };
 function panel(now) {
-  if (S.walker) sheet.person(S.walker, S.person, S.follow);
+  if (S.plane) sheet.plane(S.plane, S);
+  else if (S.airport) sheet.airport(S.airport, planes, S.hour * 3600);
+  else if (S.walker) sheet.person(S.walker, S.person, S.follow);
   else if (S.selected) sheet.train(S.selected, now, S);
   else if (S.street) sheet.street(S.street, S.hour);
   else if (S.dock) S.dock.gate ? sheet.gate(S.dock, S.hour) : sheet.dock(S.dock, docks, S.hour);
@@ -200,8 +214,9 @@ function frame(ms, force) {
   S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600;
   move(now, dt);
   S.walker?.step(calm ? 0 : dt);
-  const t = S.selected, lead = t || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
+  const t = S.selected, lead = t || S.plane || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
   trains.update(S.list, camera, S.only);
+  if (planes?.object.visible) { planes.update(S.hour * 3600, camera, D, S.night, S.plane); if (S.plane && !S.plane.pos.on) { const a = S.plane.about; act.clear(); toast(a.arriving ? `The plane from ${a.city} is done for now.` : `The plane to ${a.city} has left the map.`); } }
   if (keys.held.size) S.fly = null;
   if (S.fly) stepFly(dt);
   else {
@@ -209,7 +224,7 @@ function frame(ms, force) {
       const d = new THREE.Vector3(lead.pos.x - controls.target.x, lead.pos.y - sink - controls.target.y, lead.pos.z - controls.target.z);
       controls.target.add(d); camera.position.add(d);
       if (S.ride) {
-        const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); let turn = (behind(t) - s.theta) % (2 * Math.PI);
+        const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); let turn = (behind(lead) - s.theta) % (2 * Math.PI);
         if (turn > Math.PI) turn -= 2 * Math.PI; if (turn < -Math.PI) turn += 2 * Math.PI;
         s.theta += turn * Math.min(1, dt * 1.6); camera.position.setFromSpherical(s).add(controls.target);
       }
@@ -229,7 +244,7 @@ function frame(ms, force) {
     sun.target.position.set(tx, 0, tz); sun.position.copy(S.sun).multiplyScalar(2200).add(sun.target.position); city.shadow.position.set(tx, .02, tz);
   } else sun.position.copy(S.sun).multiplyScalar(2200), sun.target.position.set(0, 0, 0);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
-  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group;
+  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : people?.on ? .75 : 1);
   city.see(S.solid, one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (.35 + .65 * S.solid);
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
@@ -244,7 +259,7 @@ function frame(ms, force) {
   renderer.render(scene, camera);
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
-  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, focusGroup: S.group, only: S.only, night: S.night, tag,
+  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, tag,
     blocks: S.blocks, places: people?.on && D > 2200 && D < 150000 && !S.selected ? S.places : [], top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
@@ -282,6 +297,12 @@ function legend() {
 function top(kind, on) {
   const lit = k => k === 'people' ? people?.on : k === 'firms' ? firms?.on : flows[k]?.on; S.key = on ? kind : S.key !== kind && lit(S.key) ? S.key : Object.keys(LAYERS).find(lit);
   for (const k in LAYERS) $(k).parentNode.classList.toggle('top', k === S.key);
+}
+
+/** The planes, loaded once the trains are running. */
+async function flights() {
+  try { planes = new Planes(await fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); })); scene.add(planes.object); $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now(); }
+  catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
 }
 
 /** The invented people, loaded the first time someone is close enough to tap. */
@@ -352,7 +373,7 @@ function input() {
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : act.station(h.group); else if (showing().length || people?.on || firms?.on) tapStreet(start.x, start.y);
+      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : act.station(h.group); else if (showing().length || people?.on || firms?.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
@@ -362,6 +383,7 @@ function input() {
   c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { if (people) people.key = ''; S.still = performance.now(); });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
+  $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
   $('people-scale').onclick = () => choices('Color the map by', [...new Set(people.measures.map(m => m.group))].map(g => [g, people.measures.filter(m => m.group === g).map(m => [m.title, m === people.measure, () => act.measure(m.key)])]));
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
@@ -384,14 +406,16 @@ function input() {
     list.replaceChildren(...hit.slice(0, 12).map(g => { const li = document.createElement('li'), b = document.createElement('button'), r = document.createElement('span'); r.className = 'bullets'; r.append(...g.routes.map(k => sheet.badge(k === 'S' ? 'GS' : k === 'SIR' ? 'SI' : k, true))); b.append(g.name, r); b.onclick = () => { $('search').close(); act.station(g); }; li.append(b); return li; }));
     const found = s.length > 1 && firms?.on ? firms.search(q.value.trim().toLowerCase()) : [];
     list.append(...found.map(f => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = firms.industries[f.trade]; b.append(f.name, t); b.onclick = () => { $('search').close(); if (firms.trade !== null) { firms.choose(null, null); key(); } act.site(f.site, f); }; li.append(b); return li; }));
-    if (s && !hit.length && !found.length) { const li = document.createElement('li'); li.textContent = firms?.on ? 'No station or company by that name.' : 'No station by that name.'; list.append(li); }
+    const ports = s && planes ? Object.values(planes.airports).filter(a => `${a.name} ${a.code}`.toLowerCase().includes(s)) : [];
+    list.prepend(...ports.map(a => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = 'Planes'; b.append(a.name, t); b.onclick = () => { $('search').close(); if (!planes.object.visible) $('planes').click(); act.airport(a); }; li.append(b); return li; }));
+    if (s && !hit.length && !found.length && !ports.length) { const li = document.createElement('li'); li.textContent = firms?.on ? 'No station, airport or company by that name.' : 'No station or airport by that name.'; list.append(li); }
   };
   // On a phone the keyboard would cover the lines and views, so it waits for a tap on the box.
-  const search = () => { q.placeholder = firms?.on ? 'Station or company' : 'Station'; q.value = ''; fill(); $('search').showModal(); (touch ? $('search') : q).focus(); $('search').scrollTop = 0; };
+  const search = () => { q.placeholder = firms?.on ? 'Station, airport or company' : 'Station or airport'; q.value = ''; fill(); $('search').showModal(); (touch ? $('search') : q).focus(); $('search').scrollTop = 0; };
   const room = () => { $('search').style.maxHeight = visualViewport && innerHeight - visualViewport.height > 120 ? Math.max(180, visualViewport.height - $('search').offsetTop - 8) + 'px' : ''; }; visualViewport?.addEventListener('resize', room); q.addEventListener('blur', () => scrollTo(0, 0));
   $('find').onclick = search; q.oninput = fill; q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); list.querySelector('button')?.click(); } };
   $('views').append(...Object.entries(VIEWS).map(([n, [la, lo, D, az, polar]]) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = n; b.onclick = () => { $('search').close(); act.clear(); const [x, y] = toXY(la, lo); fly(() => ({ x, y, D: D * (camera.aspect < 1 && D > 9000 ? 1.6 : 1), az, polar }), 1900); }; return b; }));
-  $('lines').append(...'1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W GS FS H SI LIRR MNR PATH'.split(' ').filter(r => net.routes[r]).map(r => { const b = document.createElement('button'); b.append(sheet.badge(r)); b.title = net.routes[r].name; b.onclick = () => { $('search').close(); act.line(r, false); }; return b; }));
+  $('lines').append(...'1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W GS FS H SI LIRR MNR PATH NJT Amtrak'.split(' ').filter(r => net.routes[r]).map(r => { const b = document.createElement('button'); b.append(sheet.badge(r)); b.title = net.routes[r].name; b.onclick = () => { $('search').close(); act.line(r, false); }; return b; }));
 }
 
 // --- start ------------------------------------------------------------------------------------
@@ -407,11 +431,11 @@ async function start() {
   });
   $('clock').onclick = () => week.on ? week.close() : week.open(clockNow()); SIDE.addEventListener('change', resize); step(.8);
   get('data/stations.json').then(v => { sheet.riders = new Riders(v, net); S.panel = 0; return get('data/loads.json'); }).then(v => { sheet.riders.loads(v); S.panel = 0; return c && get('data/rail_riders.json'); }).then(v => { if (v) sheet.riders.rail(v); S.panel = 0; }).catch(e => console.warn('Rider figures did not load', e));
-  input(); resize();
+  input(); resize(); flights();
   await Promise.all([city.start().catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1);
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get firms() { return firms; }, get persons() { return persons; }, someone };
+  window.subway = { fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(frame); else frame(performance.now(), true);
   if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);

@@ -1,4 +1,4 @@
-// Metro-North, LIRR and PATH. Their file (tools/build_rail.py) has the same form as the subway's, so the two are joined before anything is built from them.
+// Metro-North, LIRR, PATH, NJ Transit and Amtrak. Their file (tools/build_rail.py) has the same form as the subway's, so the two are joined before anything is built from them.
 
 /** Add the railroads to the subway's stations, tracks and timetable. */
 export function join(net, table, rail) {
@@ -14,4 +14,4 @@ export function join(net, table, rail) {
   table.dates = rail.dates;
 }
 /** Does this route belong to a railroad rather than the subway? */
-export const isRail = route => /^(LI|MN|PA|NJ)/.test(route);
+export const isRail = route => /^(LI|MN|PA|NJ|AM)/.test(route);
