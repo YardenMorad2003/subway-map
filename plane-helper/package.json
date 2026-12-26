@@ -1,0 +1,12 @@
+{
+  "name": "subway-map-planes",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node --test" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": {
+    "bindings": {
+      "PLANES_KEY": { "description": "Paste your free FlyItalyADSB key here (from flyitalyadsb.com/data/api/). Keep it private." }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "subway-map-planes",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    "SOURCE": "https://api.flyitalyadsb.com/v2",
+    "SITES": "https://yardenmorad2003.github.io"
+  },
+  "durable_objects": { "bindings": [{ "name": "SKY", "class_name": "Sky" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sky"] }]
+}
