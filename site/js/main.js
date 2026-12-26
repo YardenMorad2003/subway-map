@@ -14,6 +14,7 @@ import { Riders, hourOfWeek } from './riders.js';
 import { People, say, widen } from './people.js';
 import { Firms, SIZES } from './firms.js';
 import { TwoFingers } from './fingers.js';
+import { Keys } from './keys.js';
 import { Tourists } from './tourists.js';
 import { Persons } from './persons.js';
 import { Flow, Followed, Docks, Gates, FEET, BIKES, CARS } from './walk.js';
@@ -37,7 +38,7 @@ sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.sh
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 45, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
-const fingers = new TwoFingers(camera, controls);
+const fingers = new TwoFingers(camera, controls), keys = new Keys(camera, controls, calm);
 const dist = () => camera.position.distanceTo(controls.target);
 function look(x, y, D, az, polar, h = 0) {
   controls.target.set(x, h, -y); camera.position.setFromSphericalCoords(D, polar, az).add(controls.target); camera.lookAt(controls.target);
@@ -193,7 +194,7 @@ function pace(ms) {
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 function frame(ms, force) {
   if (!force) pace(ms);
-  const D = dist(), busy = S.fly || S.ride || fingers.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
+  const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
   const dt = Math.min(.25, (ms - last) / 1000); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
   if (sec !== ticked) { ticked = sec; sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
   S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600;
@@ -201,6 +202,7 @@ function frame(ms, force) {
   S.walker?.step(calm ? 0 : dt);
   const t = S.selected, lead = t || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
   trains.update(S.list, camera, S.only);
+  if (keys.held.size) S.fly = null;
   if (S.fly) stepFly(dt);
   else {
     if (lead && S.follow && before?.x !== undefined) {
@@ -213,6 +215,8 @@ function frame(ms, force) {
       }
     } else if (!S.follow) { const h = controls.target.y; if (h > .01) { controls.target.y = h * .9; camera.position.y -= h * .1; } }
     if (fingers.active) { if (fingers.step(S.follow) && S.ride) { S.ride = false; S.panel = 0; } } else controls.update();
+    const by = keys.step(dt);
+    if (by) { S.still = ms; if (by.moved && S.follow) { S.follow = S.ride = false; S.panel = 0; } else if (by.turned && S.ride) { S.ride = false; S.panel = 0; } }
   }
   if (camera.position.y < 9) camera.position.y = 9;
   camera.near = Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
