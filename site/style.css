@@ -162,3 +162,9 @@ button.scale { min-height: 44px; text-align: left; color: inherit; } button.scal
 .facts div.row.two { grid-template-columns: auto minmax(0, 1fr); gap: 16px; } .facts .row.two b { white-space: normal; padding: 6px 0; }
 #sheet .income { margin-top: 8px; } #sheet .income b { font-size: 24px; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .ways { column-gap: 14px; } .ways button { gap: 6px; font-size: 14px; } }
+.photo { margin: 0 16px; } .photo .frame { position: relative; aspect-ratio: 8 / 5; border-radius: 8px; overflow: hidden; background: var(--chip); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; } .photo .ready img { opacity: 1; }
+.photo i { display: none; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0008, inset 0 0 0 1px #0008; } .photo .ready i { display: block; }
+.photo small { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; color: #fff; background: #000a; border-top-left-radius: 6px; }
+.photo figcaption { margin-top: 6px; font-size: 13px; color: var(--soft); } .photo a { color: inherit; display: inline-block; padding: 4px 0; }
+@media (max-width: 700px) { .photo .frame { aspect-ratio: 5 / 2; } }

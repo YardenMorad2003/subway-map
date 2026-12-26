@@ -6,6 +6,7 @@ import { hourOfWeek } from './riders.js';
 import { say } from './people.js';
 import { dollars } from './firms.js';
 import { KINDS, rough, tag } from './homes.js';
+import { photo } from './photo.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
 const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
@@ -220,9 +221,10 @@ export class Sheet {
   /** One home, or one building of homes, with its estimated price. */
   home(l, hood, p, homes, schools) {
     this.show(`o${l.x},${l.y}#${!!schools}`, () => {
-      const districts = schools?.over(l.x, l.y) || [], zone = districts[0]?.city && schools.zone(l.x, l.y);
+      const districts = schools?.over(l.x, l.y) || [], zone = districts[0]?.city ? schools.zone(l.x, l.y) : null;
       const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), many = l.kind > 2, flat = l.kind === 4 || l.kind === 5, at = p.census, city = !hood?.outer, off = homes.raw.error[city ? 0 : hood.boro]?.[l.kind], kind = ['houses', 'houses', 'houses', 'whole buildings', 'condos', 'co-ops', 'whole buildings'][l.kind], typical = hood?.values?.[at], change = hood?.values?.[p.measures.findIndex(m => m.key === 'homes_year')], months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       return [this.head(null, l.address || KINDS[l.kind]), el('p', { class: 'now' }, [l.address ? KINDS[l.kind] : '', l.homes > 1 && many ? `${num(l.homes)} homes` : '', l.built ? `built ${l.built > 1899 ? l.built : 'before 1900'}` : ''].filter(Boolean).join(', ')),
+        photo(l, p.places[hood?.boro]?.name, el),
         el('div', { class: 'stats' }, ...(l.price ? [el('div', { class: 'big' }, el('b', {}, `About ${rough(l.price)}`), el('span', {}, 'Our estimate')),
           el('p', {}, `${flat ? 'For a typical apartment here.' : l.kind ? 'For the whole building, if it were sold.' : 'For the house and its land.'} The likely range is ${rough(l.low)} to ${rough(l.high)}.`)] : [el('p', {}, l.kind === 7 ? 'City records list this as public or fully tax-exempt, and such buildings are rarely sold, so we don’t estimate a price.' : 'We don’t have enough to go on for a fair estimate here.')])),
         el('div', { class: 'stats table' }, l.foot ? row('Per square foot', `About $${num(Math.round(l.foot / 10) * 10)}`) : null, l.sold ? row(flat ? 'Latest apartment sale' : 'Last sale', `$${num(l.sold.price)}`) : null, l.sold ? row('Sold in', `${months[l.sold.month]} ${l.sold.year}`) : null, l.sold && flat && l.sold.many > 1 ? row('Apartments sold since 2024', num(l.sold.many)) : null,

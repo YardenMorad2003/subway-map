@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
@@ -132,4 +132,10 @@ test('school districts have believable figures and shapes, and every city zone s
   });
   for (const layer of [1, 2]) assert.ok(districts.some(d => d[4] === layer)); assert.ok(districts.findIndex(d => d[4] === 2) > districts.findLastIndex(d => d[4] === 1));   // lower grades are painted over upper ones
   for (const [schools, , shape] of zones) { assert.ok(shape.length); for (const [code, name] of schools) assert.ok(/^\d\d[MXKQR]\d{3}$/.test(code) && name, code); }
+});
+
+test('home pictures ask the right state for the right place', () => {
+  assert.deepEqual(['Manhattan', 'Nassau County', 'Hudson County', 'Fairfield County', undefined].map(state), ['NY', 'NY', 'NJ', 'CT', 'NY']);
+  const u = new URL(aerial(0, 0, 1, 'Brooklyn').src), [w, s, e, n] = u.searchParams.get('bbox').split(',').map(Number);
+  assert.ok(Math.abs((w + e) / 2 + 73.95) < 1e-5 && Math.abs((s + n) / 2 - 40.73) < 1e-5); assert.ok(u.host === 'orthos.its.ny.gov' && !/address/i.test(u.search));
 });
