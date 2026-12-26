@@ -1,6 +1,6 @@
 // Home prices: an estimate for each residential lot in the city, with price tags close up. Data: tools/homes/export.py.
 
-const CELL = 2000, SIDE = 2, ROW = 24, NEAR = 1200;   // metres: the side of a square; squares along a file; bytes per lot; how far from the middle of the view prices load
+const CELL = 2000, ROW = 24, NEAR = 1200;   // metres: the side of a square; bytes per lot; how far from the middle of the view prices load
 export const KINDS = ['One-family house', 'Two-family house', 'Three-family house', 'Building with four to six homes', 'Condo building', 'Co-op building', 'Rental building', 'Public or tax-exempt housing'];
 /** Dollars, short enough for a tag: $845K, $1.25M. */
 export const tag = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M' : '$' + Math.round(v / 1000) + 'K';
@@ -8,7 +8,7 @@ export const tag = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 1 : 2).rep
 export const rough = v => '$' + Number(v.toPrecision(3)).toLocaleString('en-US');
 
 export class Homes {
-  constructor(raw) { this.raw = raw; this.have = new Set(raw.files); this.cells = new Map(); this.packs = new Map(); this.shown = []; this.key = ''; }
+  constructor(raw) { this.raw = raw; this.cells = new Map(); this.packs = new Map(); this.shown = []; this.key = ''; }
 
   /** Load the squares around a point. The answer to whether anything new arrived is in `changed`. */
   near(x, y) {
@@ -18,18 +18,20 @@ export class Homes {
     }
   }
   load(i, j) {
-    const k = i + '_' + j, file = `${Math.floor(i / SIDE)}_${Math.floor(j / SIDE)}`; let c = this.cells.get(k); if (c || !this.have.has(file)) return c?.ready;
+    const k = i + '_' + j, file = this.raw.files.findIndex(([a, b, c, d]) => i >= a && i <= c && j >= b && j <= d); let c = this.cells.get(k); if (c || file < 0) return c?.ready;
     let pack = this.packs.get(file);
     if (!pack) { pack = fetch(`data/h/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); pack.catch(() => this.packs.delete(file)); this.packs.set(file, pack); if (this.packs.size > 6) this.packs.delete(this.packs.keys().next().value); }
     c = { lots: [] }; this.cells.set(k, c); if (this.cells.size > 24) this.cells.delete(this.cells.keys().next().value);
-    return c.ready = pack.then(all => { if (all[k]) c.lots = this.read(all[k], i * CELL, j * CELL); this.key = ''; }).catch(() => { this.cells.delete(k); });
+    return c.ready = pack.then(async all => { if (all[k]) c.lots = await this.read(all[k], i * CELL, j * CELL); this.key = ''; }).catch(() => { this.cells.delete(k); });
   }
-  read([packed, streets], ox, oy) {
-    const v = new DataView(Uint8Array.from(atob(packed), c => c.charCodeAt(0)).buffer), out = [], word = o => v.getUint16(o, true), money = o => (word(o) & 0x3fff) * 1000 * 10 ** (word(o) >> 14);
+  async read([packed, streets], ox, oy) {
+    const flat = new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = flat.length / ROW, rows = new Uint8Array(flat.length);
+    for (let k = 0; k < ROW; k++) for (let i = 0; i < n; i++) rows[i * ROW + k] = flat[k * n + i];   // stored column by column
+    const v = new DataView(rows.buffer), out = [], word = o => v.getUint16(o, true), money = o => (word(o) & 0x3fff) * 1000 * 10 ** (word(o) >> 14);
     for (let o = 0; o < v.byteLength; o += ROW) {
       const price = money(o + 8), number = word(o + 20), street = word(o + 22), year = v.getUint8(o + 7), sold = money(o + 14);
-      out.push({ x: ox + word(o) / 65535 * CELL, y: oy + word(o + 2) / 65535 * CELL, homes: word(o + 4), kind: v.getUint8(o + 6), built: year ? 1770 + year : null, price, low: price * v.getUint8(o + 10) / 100, high: price * (1 + v.getUint8(o + 11) / 100), foot: word(o + 12),
-        sold: sold ? { price: sold, year: 2000 + Math.floor(word(o + 16) / 12), month: word(o + 16) % 12, many: word(o + 18) } : null, address: street < streets.length ? `${number & 0x8000 ? `${(number & 0x7fff) >> 7 || ''}-${String(number & 127).padStart(2, '0')}` : number} ${streets[street]}` : null });
+      out.push({ x: ox + word(o) / 65535 * CELL, y: oy + word(o + 2) / 65535 * CELL, homes: word(o + 4), kind: v.getUint8(o + 6) & 7, method: v.getUint8(o + 6) >> 3, built: year ? 1770 + year : null, price, low: price * v.getUint8(o + 10) / 100, high: price * (1 + v.getUint8(o + 11) / 100), foot: word(o + 12),
+        sold: sold ? { price: sold, year: 2000 + Math.floor(word(o + 16) / 12), month: word(o + 16) % 12, many: word(o + 18) } : null, address: street < streets.length ? `${!number ? '' : number & 0x8000 ? `${(number & 0x7fff) >> 7 || ''}-${String(number & 127).padStart(2, '0')}` : number} ${streets[street]}`.trim() : null });
     }
     return out;
   }

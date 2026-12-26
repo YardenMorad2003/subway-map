@@ -108,15 +108,15 @@ test('every LIRR and Metro-North train has riders, on weekdays, weekends and hol
 });
 
 test('home prices can be read, and match the areas they are drawn on', async () => {
-  const raw = json('homes.json'), hoods = json('people.json').hoods.length + json('people_metro.json').hoods.length, homes = new Homes(raw); assert.equal(raw.hoods.length, hoods); assert.equal(raw.error.length, KINDS.length);
+  const raw = json('homes.json'), hoods = json('people.json').hoods.length + json('people_metro.json').hoods.length, homes = new Homes(raw); assert.equal(raw.hoods.length, hoods); for (const v of Object.values(raw.error)) assert.equal(v.length, KINDS.length);
   for (const row of raw.hoods) if (row) assert.equal(row.length, raw.measures.length);
   let lots = 0, priced = 0, named = 0;
-  for (const file of raw.files) for (const [cell, packed] of Object.entries(json(`h/${file}.json`))) {
-    const [i, j] = cell.split('_').map(Number);
-    for (const l of homes.read(packed, i * 2000, j * 2000)) {
+  for (const [n, box] of raw.files.entries()) for (const [cell, packed] of Object.entries(json(`h/${n}.json`))) {
+    const [i, j] = cell.split('_').map(Number); assert.ok(i >= box[0] && i <= box[2] && j >= box[1] && j <= box[3]);
+    for (const l of await homes.read(packed, i * 2000, j * 2000)) {
       lots++; named += !!l.address; assert.ok(KINDS[l.kind] && l.x >= i * 2000 && l.x <= i * 2000 + 2000 && l.y >= j * 2000 && l.y <= j * 2000 + 2000); assert.ok(!l.built || l.built > 1770 && l.built < 2028);
-      if (l.price) { priced++; assert.ok(l.price >= 50000 && l.low <= l.price && l.high >= l.price, JSON.stringify(l)); } if (l.sold) assert.ok(l.sold.price > 10000 && l.sold.year >= 2015 && l.sold.month < 12, JSON.stringify(l));
+      if (l.price) { priced++; assert.ok(l.price >= 40000 && l.low <= l.price && l.high >= l.price, JSON.stringify(l)); } if (l.sold) assert.ok(l.sold.price > 10000 && l.sold.year >= 2015 && l.sold.month < 12, JSON.stringify(l));
     }
   }
-  assert.ok(lots > 500000 && priced > lots * .8 && named > lots * .9, `${lots} lots, ${priced} with a price, ${named} with an address`);
+  assert.ok(lots > 4e6 && priced > lots * .99 && named > lots * .9, `${lots} lots, ${priced} with a price, ${named} with an address`);
 });

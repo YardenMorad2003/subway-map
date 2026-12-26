@@ -77,7 +77,7 @@ export class Labels {
     let priced = 0; for (const l of home ? [home, ...homes] : homes) {
       const mine = l === home; if (mine && priced || !l.price) continue; const q = this.project(l.x, 9, -l.y, camera); if (!q || q[1] < top + 12 || q[1] > h - bottom) continue;
       const s = (l.kind === 3 || l.kind === 6 ? 'Building ' : '') + price(l.price), font = `700 12.5px ${FONT}`, W = this.text(s, font) + 14, box = [q[0] - W / 2, q[1] - 26, q[0] + W / 2, q[1] - 5]; if (!mine && !free(box, 9)) continue;
-      taken.push(box); g.fillStyle = mine ? (night ? '#ffe3ad' : '#1b1c1e') : '#8a2f0c'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.moveTo(q[0] - 4, q[1] - 5.5); g.lineTo(q[0], q[1]); g.lineTo(q[0] + 4, q[1] - 5.5); g.fill();
+      taken.push(box); g.fillStyle = mine ? (night ? '#ffe3ad' : '#1b1c1e') : '#8a2f0c'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.moveTo(q[0] - 4, q[1] - 5.5); g.lineTo(q[0], q[1]); g.lineTo(q[0] + 4, q[1] - 5.5); g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.stroke();
       g.fillStyle = mine && night ? '#1b1c1e' : '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, q[0], q[1] - 15); hits.push({ box, home: l }); if (++priced > (w < 700 ? 16 : 45)) break;
     }
     // Neighborhood names and figures, when census colours are showing.
