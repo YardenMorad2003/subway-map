@@ -48,9 +48,10 @@ export class Sheet {
       el('div', { class: 'stats', id: 'aboard' }),
     ]);
     this.aboard(t, now);
+    const wait = run.arr[info.next] + info.late - now, idle = info.next === run.from && info.state === 'approaching' && wait > 180;   // a live train parked at its first station
     const left = distance(info.left), next = name(info.next), s = this.root.querySelector('.now');
-    s.textContent = edge(info.next) ? (info.next ? `Leaving the map on the way to ${run.head}` : 'Coming onto the map') : info.state === 'station' ? `At ${next}` : info.state === 'approaching' ? `Arriving at ${next}` : `Next stop ${next}, ${left}, ${minutes(run.arr[info.next] + info.late - now).toLowerCase()}`;
-    for (const x of this.root.querySelectorAll('small[data-i]')) { const i = +x.dataset.i; x.textContent = i === info.next && info.state === 'station' ? 'Here' : minutes(run.arr[i] + info.late - now) + (i === info.next ? ' · ' + left : ''); }
+    s.textContent = edge(info.next) ? (info.next ? `Leaving the map on the way to ${run.head}` : 'Coming onto the map') : info.state === 'station' ? `At ${next}` : idle ? `Waiting at ${next}, leaves in ${minutes(wait)}` : info.state === 'approaching' ? `Arriving at ${next}` : `Next stop ${next}, ${left}, ${minutes(run.arr[info.next] + info.late - now).toLowerCase()}`;
+    for (const x of this.root.querySelectorAll('small[data-i]')) { const i = +x.dataset.i; x.textContent = i === info.next && info.state === 'station' ? 'Here' : minutes(run.arr[i] + info.late - now) + (i === info.next && !idle ? ' · ' + left : ''); }
   }
 
   total(trains, now) { const w = hourOfWeek(now); let n = 0; for (const t of trains) n += this.riders?.aboard(t.run, t.info.next ?? 0, t.info.state, w)?.riders || 0; return n; }
@@ -217,14 +218,17 @@ export class Sheet {
   }
 
   /** One home, or one building of homes, with its estimated price. */
-  home(l, hood, p, homes) {
-    this.show(`o${l.x},${l.y}`, () => {
+  home(l, hood, p, homes, schools) {
+    this.show(`o${l.x},${l.y}#${!!schools}`, () => {
+      const districts = schools?.over(l.x, l.y) || [], zone = districts[0]?.city && schools.zone(l.x, l.y);
       const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), many = l.kind > 2, flat = l.kind === 4 || l.kind === 5, at = p.census, city = !hood?.outer, off = homes.raw.error[city ? 0 : hood.boro]?.[l.kind], kind = ['houses', 'houses', 'houses', 'whole buildings', 'condos', 'co-ops', 'whole buildings'][l.kind], typical = hood?.values?.[at], change = hood?.values?.[p.measures.findIndex(m => m.key === 'homes_year')], months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       return [this.head(null, l.address || KINDS[l.kind]), el('p', { class: 'now' }, [l.address ? KINDS[l.kind] : '', l.homes > 1 && many ? `${num(l.homes)} homes` : '', l.built ? `built ${l.built > 1899 ? l.built : 'before 1900'}` : ''].filter(Boolean).join(', ')),
         el('div', { class: 'stats' }, ...(l.price ? [el('div', { class: 'big' }, el('b', {}, `About ${rough(l.price)}`), el('span', {}, 'Our estimate')),
           el('p', {}, `${flat ? 'For a typical apartment here.' : l.kind ? 'For the whole building, if it were sold.' : 'For the house and its land.'} The likely range is ${rough(l.low)} to ${rough(l.high)}.`)] : [el('p', {}, l.kind === 7 ? 'City records list this as public or fully tax-exempt, and such buildings are rarely sold, so we don’t estimate a price.' : 'We don’t have enough to go on for a fair estimate here.')])),
         el('div', { class: 'stats table' }, l.foot ? row('Per square foot', `About $${num(Math.round(l.foot / 10) * 10)}`) : null, l.sold ? row(flat ? 'Latest apartment sale' : 'Last sale', `$${num(l.sold.price)}`) : null, l.sold ? row('Sold in', `${months[l.sold.month]} ${l.sold.year}`) : null, l.sold && flat && l.sold.many > 1 ? row('Apartments sold since 2024', num(l.sold.many)) : null,
-          typical ? el('button', { class: 'row two', onclick: () => this.act.area({ hood }, false) }, el('span', {}, `Typical home in ${hood.name}`), el('b', {}, tag(typical))) : null, change !== null && change !== undefined ? row('Change there in a year', say({ unit: 'change' }, change)) : null),
+          typical ? el('button', { class: 'row two', onclick: () => this.act.area({ hood }, false) }, el('span', {}, `Typical home in ${hood.name}`), el('b', {}, tag(typical))) : null, change !== null && change !== undefined ? row('Change there in a year', say({ unit: 'change' }, change)) : null,
+          ...districts.map((d, i) => el('button', { class: 'row two', onclick: () => this.act.district([d, ...districts.filter(o => o !== d)], l) }, el('span', {}, districts.length > 1 ? `School district, ${i ? 'upper' : 'lower'} grades` : 'School district'), el('b', {}, d.name))),
+          zone?.schools.length ? row('Zoned elementary school', zone.schools.map(s => s.name).join(', ')) : null),
         !l.price ? null : el('div', { class: 'stats' }, el('p', {}, `${['This is an estimate from public sale records, not an appraisal or an asking price.', 'This is an estimate from the town’s tax value, brought up to today’s prices with state figures. It isn’t an appraisal or an asking price. New York doesn’t publish single sales here, so we couldn’t test it. Where we could test this kind of estimate, half were off by more than 12% to 20%.', 'This is only a rough estimate from prices nearby, because the records here are incomplete.'][l.method]}${l.method < 1 && off ? ` When we tested it on recent sales, half our estimates for ${kind}${city ? '' : ` in ${p.places[hood.boro].name}`} were within ${off}% of the real price.` : ''} It can’t see condition, views or renovations${l.kind === 5 ? ', and it’s far too high for co-ops with income limits' : l.kind === 3 || l.kind === 6 ? ', or whether rents are regulated' : ''}.`))].filter(Boolean);
     });
   }
@@ -237,6 +241,24 @@ export class Sheet {
       el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'County' : 'City')),
         ...p.measures.map((q, i) => i < p.census || hood.values[i] === null ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, figure(q, hood.values[i])), el('b', {}, wide.values[i] === null ? '' : figure(q, wide.values[i]))))),
       el('div', { class: 'stats' }, el('p', {}, `${homes.raw.sources[homes.raw.source[hood.i]] || ''}${hood.values[p.measures.findIndex(q => q.key === 'homerent')] === null ? '' : ' Rent is the middle of what renters pay, from the census (2020 to 2024), so new leases cost more.'}${hood.outer && !homes.raw.error[hood.boro] ? '' : ' Zoom in and tap a building to see an estimate for it.'}`))]);
+  }
+
+  /** A school district, its results beside the state's, and in the city the elementary school of that spot. */
+  district({ list: [d, ...others], spot }, p) {
+    this.show(`d${d.i},${d.city ? [spot.x, spot.y] : ''}#${p.at}`, () => {
+      const COUNTY = { Kings: 'Brooklyn', Richmond: 'Staten Island', 'New York': 'Manhattan', Bronx: 'The Bronx', Queens: 'Queens' }, state = d.state.name, scored = state === 'Connecticut', grade = g => ({ PK: 'pre-K', KG: 'K' })[g] || String(+g);
+      const [reading, math, tested] = d.tests || [], [better] = d.values, zone = d.city && p.zone(spot.x, spot.y), pct = v => v === null || v === undefined ? 'Not published' : scored ? String(Math.round(v)) : Math.round(v) + '%';
+      const row = (key, title, here, there = '') => { const i = p.measures.findIndex(m => m.key === key); return el('button', { class: 'row' + (i === p.at && title === p.measures[i].title ? ' on' : ''), onclick: () => this.act.measure(key) }, el('span', {}, title), el('b', {}, here), el('b', {}, there)); };
+      const figure = (key, there) => { const i = p.measures.findIndex(m => m.key === key), m = p.measures[i], v = d.values[i]; return v === null ? null : row(key, m.title, m.unit === 'num' ? num(v) : say(m, v), there); };
+      return [this.head(null, d.title), el('p', { class: 'now' }, `${COUNTY[d.county] && d.city ? COUNTY[d.county] : d.county ? `${d.county} County, ${state}` : state}. Grades ${d.grades.split('-').map(grade).join(' to ')}.`),
+        better === null ? null : el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `Beats ${better > 99 ? 'over 99%' : better < 1 ? 'under 1%' : better + '%'}`), el('span', {}, `of ${state} districts on tests`))),
+        el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, 'State')),
+          d.tests ? row('better', scored ? 'Reading score, out of 100' : 'Meet the state’s standard in reading', pct(reading), pct(d.state.reading)) : null, d.tests ? row('better', scored ? 'Math score, out of 100' : 'Meet the state’s standard in math', pct(math), pct(d.state.math)) : null,
+          figure('graduate', Math.round(d.state.graduate) + '%'), figure('spend'), figure('poor'), figure('pupils')),
+        ...(zone ? [el('div', { class: 'stats table' }, el('h3', {}, 'Elementary school zone at this spot'), ...zone.schools.map(s => el('div', { class: 'row two' }, el('span', {}, s.name), el('b', {}, s.reading === null || s.math === null ? '' : `${s.reading}% reading, ${s.math}% math`))), zone.note ? el('p', {}, zone.note) : zone.schools.length ? null : el('p', {}, 'No school is zoned here, so families choose one.'))] : []),
+        ...others.map(o => this.action('find', `${o.layer === 1 ? 'Upper' : 'Lower'} grades: ${o.name}`, false, () => this.act.district([o, d], spot))),
+        el('div', { class: 'stats' }, el('p', {}, `${tested !== null && tested < 80 ? `Only ${tested}% of students took the tests, so the results may not describe this district. ` : ''}Students and tests are from the school year ${d.year.replace('-', ' to 20')}. Each state has its own test, so compare reading and math only within a state.${d.city ? ' Zones are from 2024 to 2025. Check with the city before you rely on one.' : ''}`))].filter(Boolean);
+    });
   }
 
   /** A neighborhood's census profile. Every row recolours the map when tapped. */

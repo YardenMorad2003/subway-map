@@ -120,3 +120,16 @@ test('home prices can be read, and match the areas they are drawn on', async () 
   }
   assert.ok(lots > 4e6 && priced > lots * .99 && named > lots * .9, `${lots} lots, ${priced} with a price, ${named} with an address`);
 });
+
+test('school districts have believable figures and shapes, and every city zone sits in a named school', () => {
+  const { measures, states, city, districts, zones } = json('schools.json'), keys = measures.map(m => m.key); assert.equal(city, 32); assert.ok(districts.length > 630 && zones.length > 730);
+  assert.deepEqual(states.map(s => s[0]), ['New York', 'New Jersey', 'Connecticut']);
+  districts.forEach(([name, title, state, , layer, grades, year, x, y, values, tests, shape], i) => {
+    assert.ok(name && title && states[state] && layer < 3 && /^(PK|KG|\d\d)-\d\d$/.test(grades) && /^202\d-2\d$/.test(year), title); assert.equal(i < city, /^School District \d+$/.test(title), title);
+    assert.equal(values.length, keys.length); for (const k of ['better', 'graduate', 'poor']) { const v = values[keys.indexOf(k)]; assert.ok(v === null || v >= 0 && v <= 100, title); } for (const v of tests || []) assert.ok(v === null || v >= 0 && v <= 100, title);
+    const spend = values[keys.indexOf('spend')]; assert.ok(spend === null || spend > 10000 && spend % 10 === 0, title);
+    assert.ok(shape.length && shape.every(p => p.every(r => r.length > 5 && r.every(Number.isInteger))), title); assert.ok(Math.hypot(shape[0][0][0] - x, shape[0][0][1] - y) < 60000, title);
+  });
+  for (const layer of [1, 2]) assert.ok(districts.some(d => d[4] === layer)); assert.ok(districts.findIndex(d => d[4] === 2) > districts.findLastIndex(d => d[4] === 1));   // lower grades are painted over upper ones
+  for (const [schools, , shape] of zones) { assert.ok(shape.length); for (const [code, name] of schools) assert.ok(/^\d\d[MXKQR]\d{3}$/.test(code) && name, code); }
+});

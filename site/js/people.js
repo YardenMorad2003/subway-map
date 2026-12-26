@@ -7,8 +7,8 @@ import { ribbon, ribbonMaterial, shared } from './railway.js';
 const RAMP = { day: ['#f7e8c0', '#e59a3c', '#8a2f0c'], night: ['#33261a', '#c26a1c', '#ffe3ad'] }, SPLIT = { day: ['#2f6f9f', '#f1ece0', '#c2561a'], night: ['#5fb0e6', '#2b2c30', '#ff9a4d'] };
 const CLOSE = 7000, SIZE = 2048;
 
-const points = (ring, out = []) => { let x = 0, y = 0; for (let i = 0; i < ring.length; i += 2) out.push(x += ring[i], y += ring[i + 1]); return out; };
-const inside = (rings, x, y) => { let hit = false; for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit; return hit; };
+export const points = (ring, out = []) => { let x = 0, y = 0; for (let i = 0; i < ring.length; i += 2) out.push(x += ring[i], y += ring[i + 1]); return out; };
+export const inside = (rings, x, y) => { let hit = false; for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit; return hit; };
 
 /** How a figure reads. A value of money ending in 1 means "or more". */
 export function say(m, v, short) {
@@ -91,9 +91,10 @@ export class People {
     this.colour.needsUpdate = true; this.edge.uniforms.uColor.value.set(night ? '#0d0f12' : '#ffffff'); this.ring.uniforms.uColor.value.set(night ? '#ffffff' : '#17181a');
     const r = this.renderer, clear = r.getClearAlpha(), auto = r.shadowMap.autoUpdate; r.setClearAlpha(0); r.setRenderTarget(this.map); r.clear(); r.render(this.flat, this.above); r.setRenderTarget(null); r.setClearAlpha(clear); r.shadowMap.autoUpdate = auto;
   }
+  holds({ box: b, rings }, x, y) { return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && rings.some(p => inside(p, x, y)); }
   /** The neighborhood, and the tract inside it, at a point on the ground. */
   find(x, y) {
-    const t = this.tracts.find(({ box: b, rings }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && rings.some(p => inside(p, x, y))); return t ? { hood: this.hoods[t.hood], tract: t } : null;
+    const t = this.tracts.find(t => this.holds(t, x, y)); return t ? { hood: this.hoods[t.hood], tract: t } : null;
   }
   pick(h) {
     if (this.picked === h) return; this.picked = h; if (this.outline) { this.object.remove(this.outline); this.outline.geometry.dispose(); this.outline = null; }

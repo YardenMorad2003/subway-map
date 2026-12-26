@@ -12,6 +12,7 @@ import { Sheet, distance } from './sheet.js';
 import { Week } from './week.js';
 import { Riders, hourOfWeek } from './riders.js';
 import { People, say, widen } from './people.js';
+import { Schools } from './schools.js';
 import { Homes, touch as touched } from './homes.js';
 import { Firms, SIZES } from './firms.js';
 import { TwoFingers } from './fingers.js';
@@ -27,7 +28,7 @@ const params = new URLSearchParams(location.search), shift = params.has('at') ? 
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', solid: 1, dark: .3, squash: 1 };
-let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes;
+let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
 // --- scene ---------------------------------------------------------------------
@@ -124,7 +125,7 @@ const act = {
   street(s) {
     if (S.plane) { S.plane = null; planes.follow(null); } S.airport = null;
     if (S.walker) { S.walker.end(); S.walker = S.person = null; S.follow = false; }
-    S.dock = null; S.area = S.home = S.site = S.firm = null; people?.pick(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
+    S.dock = null; S.area = S.home = S.site = S.firm = S.district = null; people?.pick(null); schools?.pick(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
     S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.panel = 0;
     const D = Math.min(dist(), 900); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) }));
   },
@@ -142,12 +143,17 @@ const act = {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.home = l; S.panel = 0;
     const D = Math.min(dist(), 700); fly(() => ({ x: l.x, y: l.y, D, polar: Math.min(controls.getPolarAngle(), 1) }));
   },
+  /** A school district, first in the list of those at one spot. */
+  district(list, spot, move = false) {
+    act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.district = { list, spot }; schools.pick(list[0]); S.panel = 0;
+    if (move) { const D = Math.max(dist(), 9000); fly(() => ({ ...spot, D, polar: Math.min(controls.getPolarAngle(), 1) })); }
+  },
   /** The companies in one building, or one of them. */
   site(s, firm = null, move = true) {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.site = s; S.firm = firm || (s.list.length === 1 ? s.list[0] : null); firms.pick(s); S.panel = 0;
     if (move) { const D = Math.min(dist(), 1500); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); }
   },
-  measure(key) { people.choose(key); S.panel = 0; S.still = performance.now(); legend(); },
+  measure(key) { (painted() === 'schools' ? schools : people).choose(key); S.panel = 0; S.still = performance.now(); legend(); },
   only(r) { S.only = r; tracks.highlight(r); },
   line(r, keep = true) {
     act.only(r); S.ride = false; S.panel = 0; if (!keep) { S.selected = null; S.group = null; }
@@ -194,7 +200,8 @@ function panel(now) {
   else if (S.street) sheet.street(S.street, S.hour);
   else if (S.dock) S.dock.gate ? sheet.gate(S.dock, S.hour) : sheet.dock(S.dock, docks, S.hour);
   else if (S.site) sheet.site(S.site, S.firm, firms);
-  else if (S.home) sheet.home(S.home, people.find(S.home.x, S.home.y)?.hood, people, homes);
+  else if (S.home) sheet.home(S.home, people.find(S.home.x, S.home.y)?.hood, people, homes, schools);
+  else if (S.district) sheet.district(S.district, schools);
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
   else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
   else if (S.only) sheet.line(S.only, S.list, now);
@@ -252,7 +259,7 @@ function frame(ms, force) {
   } else sun.position.copy(S.sun).multiplyScalar(2200), sun.target.position.set(0, 0, 0);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
-  city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : people?.on ? .75 : 1);
+  city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : 1);
   city.see(S.solid, one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (.35 + .65 * S.solid);
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
     city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
@@ -261,13 +268,13 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   if (small && (force || turn++ % 3 === 0)) sun.shadow.needsUpdate = true;   // shadows are the costliest part on a phone
-  if (people?.on) { people.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
+  const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   renderer.render(scene, camera);
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
   labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, tag,
-    blocks: S.blocks, places: people?.on && D > 2200 && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
+    blocks: S.blocks, places: painted() && D > 2200 && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
 }
@@ -276,11 +283,14 @@ function resize() {
   camera.aspect = w / h; camera.fov = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
 }
 
-/** Show or hide the census colours. */
-function census(on) {
-  people.object.visible = on; Object.assign(city.tint.uTint, { value: people.map.texture }); city.tint.uTintBox.value.copy(people.window); city.tint.uTintOn.value = on ? 1 : 0; $('people-scale').hidden = !on || people.homes; $('homes-scale').hidden = !on || !people.homes; S.lit = null; S.panel = 0; S.still = performance.now();
-  const kind = people.homes ? 'homes' : 'people'; top(kind, on); if (!on) { if (S.area || S.home) act.clear(); return; } legend();
-  if (dist() < 9000 && !people.homes && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
+/** Which layer colours the ground, if any: 'people', 'homes' or 'schools'. */
+const painted = () => schools?.on ? 'schools' : people?.on ? people.homes ? 'homes' : 'people' : null;
+const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => kind === 'schools' ? schools : people;
+/** Show or hide the colours of one such layer. */
+function paint(kind, on) {
+  const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.lit = null; S.panel = 0; S.still = performance.now();
+  top(kind, on); if (!on) { if (S.area || S.home || S.district) act.clear(); return; } legend();
+  if (dist() < 9000 && kind === 'people' && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
 }
 /** Show or hide the company circles. */
 function business(on) { firms.object.visible = on; $('firms-scale').hidden = !on; S.panel = 0; S.still = performance.now(); top('firms', on); if (!on && S.site) act.clear(); if (on) key(); }
@@ -296,13 +306,14 @@ function choices(title, groups) {
 }
 /** The colour key for the chosen figure, and the names to write on the map. */
 function legend() {
-  const m = people.measure, [a, b, c] = people.ramp(S.night), box = $(people.homes ? 'homes-scale' : 'people-scale'); box.querySelector('b').textContent = m.title; box.querySelector('i').style.background = `linear-gradient(90deg, ${a}, ${b}, ${c})`;
-  box.querySelector('.ends2').replaceChildren(...[people.lo, (people.lo + people.hi) / 2, people.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && !say(m, v, true).endsWith('+') ? '+' : ''); return s; }));
-  S.places = people.hoods.filter(h => (h.values?.[people.at] ?? null) !== null).sort((p, q) => q.pop - p.pop).map(h => ({ name: h.name.split('-')[0].trim(), value: say(m, h.values[people.at], true), x: h.x, y: h.y }));
+  const p = painter(), m = p.measure, [a, b, c] = p.ramp(S.night), box = $(painted() + '-scale'); box.querySelector('b').textContent = m.title; box.querySelector('i').style.background = `linear-gradient(90deg, ${a}, ${b}, ${c})`;
+  box.querySelector('.ends2').replaceChildren(...[p.lo, (p.lo + p.hi) / 2, p.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && !/\+$|^100%/.test(say(m, v, true)) ? '+' : ''); return s; }));
+  S.places = p.hoods.filter(h => (h.values?.[p.at] ?? null) !== null && !(h.layer === 1 && m.key !== 'graduate'))   // upper grades are painted under lower ones
+    .sort((a, b) => b.pop - a.pop).map(h => ({ name: p === schools ? h.name : h.name.split('-')[0].trim(), value: say(m, h.values[p.at], true), x: h.x, y: h.y }));
 }
 /** Which layer's colour key a phone shows: the one switched on last. */
 function top(kind, on) {
-  const lit = k => k === 'people' ? people?.on && !people.homes : k === 'homes' ? people?.on && people.homes : k === 'firms' ? firms?.on : flows[k]?.on; S.key = on ? kind : S.key !== kind && lit(S.key) ? S.key : Object.keys(LAYERS).find(lit);
+  const lit = k => PAINTS.includes(k) ? painted() === k : k === 'firms' ? firms?.on : flows[k]?.on; S.key = on ? kind : S.key !== kind && lit(S.key) ? S.key : Object.keys(LAYERS).find(lit);
   for (const k in LAYERS) $(k).parentNode.classList.toggle('top', k === S.key);
 }
 
@@ -332,23 +343,26 @@ function tapStreet(px, py) {
   let best = null, gap = Infinity;
   for (const f of showing()) { const s = f.nearest(at.x, -at.z, reach), g = f.gap - (f === flows[S.top] ? 6 : 0); if (s && g < gap) { gap = g; best = { ...s, flow: f }; } }
   if (best) return act.street(best);
-  if (firms?.on && !people?.on && dist() >= 9000) return toast('Zoom in to tap a company.');
+  if (firms?.on && !painted() && dist() >= 9000) return toast('Zoom in to tap a company.');
   const homely = people?.on && people.homes; if (homely && dist() < 3000) {
     const p = touched(ray, city) || at, lot = homes.nearest(p.x, -p.z, 38); if (lot) return act.home(lot);
   }
+  if (schools?.on) { const spot = { x: at.x, y: -at.z }, list = schools.over(spot.x, spot.y); return list.length ? act.district(list, spot) : null; }
   const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (homely) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 3000) : toast(`We don’t have home prices for ${a.hood.name}.`); if (a.hood.mix) return act.area(a);
   toast(a.hood.kind === 'beyond' ? `${a.hood.name} is outside the Census Bureau’s New York metro area, so it only has home prices.` : a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
 }
 const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
-const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' } };
+const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools'], name: 'Schools' } };
+const learn = raw => { if (!schools) { schools = new Schools(raw, renderer); scene.add(schools.object); } };
 /** Switch a layer (feet, bikes or cars) on or off, loading it the first time. */
 async function layer(kind, on) {
   const b = $(kind), get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); b.setAttribute('aria-pressed', String(on)); S.still = performance.now();
-  if (on && !(kind === 'homes' ? homes : kind === 'people' ? people : kind === 'firms' ? firms : flows[kind])) {
+  if (on && !(kind === 'homes' ? homes : kind === 'people' ? people : kind === 'firms' ? firms : kind === 'schools' ? schools : flows[kind])) {
     b.classList.add('busy');
     try {
       waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => get(`data/${f}.json`)));
       const [v, d, own] = await waiting[kind]; if (kind === 'people' || kind === 'homes') { if (own && !homes) homes = new Homes(own); if (!people) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && !people.census) people.addHomes(own); }
+      else if (kind === 'schools') learn(v);
       else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); } }
       else if (!flows[kind]) {
         flows[kind] = new Flow(v, LAYERS[kind].style, small); scene.add(flows[kind].object);
@@ -358,15 +372,20 @@ async function layer(kind, on) {
     finally { b.classList.remove('busy'); }
     on = b.getAttribute('aria-pressed') === 'true';
   }
-  if (kind === 'people' || kind === 'homes') return colours(kind, on); if (kind === 'firms') { if (firms) business(on); if (firms && on && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
+  if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all([get('data/schools.json')])).then(([v]) => { learn(v); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
+  if (PAINTS.includes(kind)) return colours(kind, on); if (kind === 'firms') { if (firms) business(on); if (firms && on && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
   if (!flows[kind]) return; if (on && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
 }
 
-/** Census figures and home prices colour the same ground, so only one of them shows at a time. */
+/** Census figures, home prices and school districts colour the same ground, so only one of them shows at a time. */
 function colours(kind, on) {
-  if (!people) return; const other = kind === 'homes' ? 'people' : 'homes', showing = people.on && people.homes === (kind === 'homes'); if (!on && !showing) return;
-  if (on && !showing) { if (S.area || S.home) act.clear(); S.last ??= {}; S.last[other] = people.on ? people.measure.key : S.last[other]; people.choose(S.last[kind] || (kind === 'homes' ? homes.raw.measures[0].key : people.measures[0].key)); $(other).setAttribute('aria-pressed', 'false'); }
-  census(on);
+  const p = painter(kind), now = painted(); if (!p || !on && now !== kind) return;
+  if (on && now !== kind) {
+    if (S.area || S.home || S.district) act.clear(); S.last ??= {};
+    if (now) { S.last[now] = painter(now).measure.key; painter(now).object.visible = false; $(now).setAttribute('aria-pressed', 'false'); }
+    p.choose(S.last[kind] || (kind === 'homes' ? homes.raw : p).measures[0].key);
+  }
+  paint(kind, on);
 }
 
 /** Drag the bottom panel by its title: down closes it, up shows more. */
@@ -390,7 +409,7 @@ function input() {
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : act.station(h.group); else if (showing().length || people?.on || firms?.on) tapStreet(start.x, start.y);
+      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : act.station(h.group); else if (showing().length || painted() || firms?.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
@@ -398,12 +417,12 @@ function input() {
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));   // iPhones report the old size at first
   c.addEventListener('touchend', e => e.cancelable && e.preventDefault(), { passive: false });   // or the click that follows a tap lands on a button that moved under the finger
   c.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault());
-  c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { if (people) people.key = ''; S.still = performance.now(); });
+  c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { for (const p of [people, schools]) if (p) p.key = ''; S.still = performance.now(); });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
-  $('people-scale').onclick = $('homes-scale').onclick = () => choices('Color the map by', [...new Set(people.measures.filter(m => !!m.whole === people.homes).map(m => m.group))].map(g => [g, people.measures.filter(m => m.group === g).map(m => [m.title, m === people.measure, () => act.measure(m.key)])]));
+  for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => !!m.whole === p.homes); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
@@ -453,7 +472,7 @@ async function start() {
   await Promise.all([city.start().catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1);
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, someone };
+  window.subway = { fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(frame); else frame(performance.now(), true);
   if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
