@@ -232,11 +232,11 @@ export class Sheet {
   /** What homes cost in a neighborhood or town. */
   prices(hood, p, homes) {
     const at = p.at, m = p.measure, boro = p.places[hood.boro], wide = hood.outer ? boro : p.places[0], figure = (q, v) => say(q, v, q.unit === 'price'), r = p.rank(hood), top = r.high <= r.low, n = top ? r.high : r.low, nth = n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
-    this.show(`q${hood.i}#${at}`, () => [this.head(null, hood.name), el('p', { class: 'now' }, boro.name),
+    this.show(`q${hood.i}#${at}`, () => [this.head(null, hood.name), el('p', { class: 'now' }, hood.name === boro.name ? 'Whole county' : boro.name),
       el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, hood.values[at])), el('span', {}, hood.values[at] === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}${hood.outer ? ' towns' : ''}`)), el('p', {}, [m.title, ...[...new Set([boro, wide])].filter(o => o.values[at] !== null).map(o => `${o.name}: ${say(m, o.values[at])}`)].join('. ') + '.')),
       el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'County' : 'City')),
         ...p.measures.map((q, i) => i < p.census || hood.values[i] === null ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, figure(q, hood.values[i])), el('b', {}, wide.values[i] === null ? '' : figure(q, wide.values[i]))))),
-      el('div', { class: 'stats' }, el('p', {}, `${homes.raw.sources[homes.raw.source[hood.i]] || ''} Rent is the middle of what renters pay, from the census (2020 to 2024), so new leases cost more.${hood.outer ? '' : ' Zoom in and tap a building to see an estimate for it.'}`))]);
+      el('div', { class: 'stats' }, el('p', {}, `${homes.raw.sources[homes.raw.source[hood.i]] || ''}${hood.values[p.measures.findIndex(q => q.key === 'homerent')] === null ? '' : ' Rent is the middle of what renters pay, from the census (2020 to 2024), so new leases cost more.'}${hood.outer ? '' : ' Zoom in and tap a building to see an estimate for it.'}`))]);
   }
 
   /** A neighborhood's census profile. Every row recolours the map when tapped. */

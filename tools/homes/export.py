@@ -15,7 +15,8 @@ SOURCES = {   # what the card says under an area's figures
     'nyc_sales': 'Prices are the middle of recorded sales from December 2025 to November 2026: houses for one to three families, condos and co-ops.',
     'nj_sales': 'The price is New Jersey’s official average for 2026. An average is usually higher than the middle price, because a few expensive homes pull it up.',
     'ct_sales': 'The price is the middle of ordinary home sales from October 2024 to September 2025.',
-    'survey': 'The price is our estimate. It starts from what owners told the Census Bureau their homes are worth (2020 to 2024), moved up to match recent sale prices in the county.'}
+    'survey': 'The price is our estimate. It starts from what owners told the Census Bureau their homes are worth (2020 to 2024), moved up to match recent sale prices in the county.',
+    'ny_county_median_2025': 'The price is the middle of sales in 2025 across the whole county, leaving out condos and co-ops.'}
 FAMILY = ['one-, two- and three-family houses'] * 3 + ['rental buildings, whole', 'condo apartments', 'co-op apartments', 'rental buildings, whole']
 WIDEST = 3.5     # with a likely range wider than this many times the estimate, or down to 1/this, no estimate is shown
 SMALL = {'AVE': 'Avenue', 'ST': 'Street', 'ST.': 'Street', 'PL': 'Place', 'RD': 'Road', 'BL': 'Boulevard', 'OF': 'of', 'THE': 'the', 'NE': 'NE', 'NW': 'NW', 'SE': 'SE', 'SW': 'SW'}
@@ -45,16 +46,18 @@ def lots():
 
 
 def areas():
-    rows = {r['id']: r for r in load(f'{HOMES}/areas.json')['rows']}; towns = load(f'{METRO}/nta_areas.json')['rows']; order = [r[0] for r in load(f'{CITY}/nta_areas.json')['rows']] + [r[0] for r in towns]
+    rows = {r['id']: r for r in load(f'{HOMES}/areas.json')['rows']}; towns = load(f'{METRO}/nta_areas.json')['rows']; around = load(f'{OUT}/people_metro.json')
+    county = {r['name']: r['id'] for r in rows.values() if r['level'] == 'county'}; beyond = [county.get(h[0], 'CT-' + h[0]) for h in around['hoods'] if h[2] == 'beyond']     # added by tools/metro/beyond.py
+    order = [r[0] for r in load(f'{CITY}/nta_areas.json')['rows']] + [r[0] for r in towns] + beyond
     people = {r[0]: r[load(f'{METRO}/ntas.json')['fields'].index('pop')] for r in load(f'{METRO}/ntas.json')['rows']}
     # Owners' own values run behind sale prices, by a different amount in each county: compare them where a county's towns have both, or for the county as a whole.
-    for county in {r[2] for r in towns}:
-        here = [rows[t[0]] for t in towns if t[2] == county and t[0] in rows and rows[t[0]].get('source') == 'survey']; whole = rows[str(county)]
-        said = sorted((rows[t[0]]['survey_home_value'], people.get(t[0], 0)) for t in towns if t[2] == county and t[0] in rows and rows[t[0]].get('survey_home_value')); half = sum(p for _, p in said) / 2; middle = None
+    for code in {r[2] for r in towns}:
+        here = [rows[t[0]] for t in towns if t[2] == code and t[0] in rows and rows[t[0]].get('source') == 'survey']; whole = rows[str(code)]
+        said = sorted((rows[t[0]]['survey_home_value'], people.get(t[0], 0)) for t in towns if t[2] == code and t[0] in rows and rows[t[0]].get('survey_home_value')); half = sum(p for _, p in said) / 2; middle = None
         for v, p in said:
             half -= p
             if half <= 0: middle = v; break
-        both = [r['typical_price'] / r['survey_home_value'] for t in towns if t[2] == county and (r := rows.get(t[0])) and r.get('source') == 'nj_sales' and r.get('survey_home_value')]
+        both = [r['typical_price'] / r['survey_home_value'] for t in towns if t[2] == code and (r := rows.get(t[0])) and r.get('source') == 'nj_sales' and r.get('survey_home_value')]
         lift = statistics.median(both) if len(both) >= 5 else min(1.4, whole['typical_price'] / middle)   # New York's county figures leave out condos and co-ops, so they can run high
         if here: print(f"{whole['name']}: owners' values moved by {lift:.2f} in {len(here)} towns"); assert .9 < lift < 1.6, whole
         for r in here: r['typical_price'] = float(f"{r['typical_price'] * lift:.3g}")
@@ -62,8 +65,9 @@ def areas():
     hoods = [figure(rows[i]) if i in rows else None for i in order]; names = list(SOURCES); source = [names.index(rows[i]['source']) if i in rows and rows[i].get('source') else None for i in order]
     places = []
     for folder, ids in ((CITY, ['nyc', '1', '2', '3', '4', '5']), (METRO, None)):
-        d = load(f'{folder}/city.json'); at = d['fields'].index('median_rent'); code = d['fields'].index('boro')
-        for i, r in enumerate(d['rows']): places.append(figure({**rows[ids[i] if ids else str(r[code]) if r[code] else 'metro'], 'typical_rent': round(r[at], -1) if r[at] else None}))
+        d = load(f'{folder}/city.json'); at = d['fields'].index('median_rent'); key = d['fields'].index('boro')
+        for i, r in enumerate(d['rows']): places.append(figure({**rows[ids[i] if ids else str(r[key]) if r[key] else 'metro'], 'typical_rent': round(r[at], -1) if r[at] else None}))
+    places += [figure(rows.get(county.get(p[0]), {})) for p in around['places'][len(places) - 6:]]
     return hoods, source, places
 
 

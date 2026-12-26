@@ -58,8 +58,9 @@ test('railroads join the subway and run every kind of day, also beside live trai
 
 test('census figures cover the metro area once, without inventing withheld ones', () => {
   const metro = json('people_metro.json'), city = json('people.json'), names = metro.places.map(p => p[0]);
-  assert.equal(names.length, 18); assert.ok(names.includes('Nassau County') && names.includes('Ocean County'));
+  assert.deepEqual(names.slice(18), ['Fairfield County', 'New Haven County', 'Orange County', 'Dutchess County']); assert.ok(names.includes('Nassau County') && names.includes('Ocean County'));
   assert.ok(metro.hoods.length > 600); assert.ok(city.hoods.length > 190);
+  const beyond = metro.hoods.filter(h => h[2] === 'beyond'); assert.ok(beyond.length > 48 && beyond.every(h => h[6] === null) && beyond.some(h => h[0] === 'Greenwich'));
   const withheld = metro.hoods.filter(h => h[2] === 'withheld'); assert.deepEqual(withheld.map(h => h[0]).sort(), ['Brentwood', 'Wyandanch']); for (const h of withheld) assert.deepEqual(h.slice(6, 9), [null, null, null]);
 });
 
