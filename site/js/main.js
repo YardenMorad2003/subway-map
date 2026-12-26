@@ -396,6 +396,7 @@ function input() {
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) act.clear(); });
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));   // iPhones report the old size at first
+  c.addEventListener('touchend', e => e.cancelable && e.preventDefault(), { passive: false });   // or the click that follows a tap lands on a button that moved under the finger
   c.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault());
   c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { if (people) people.key = ''; S.still = performance.now(); });
   swipe($('sheet'));
