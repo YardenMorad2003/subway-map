@@ -89,3 +89,10 @@ test('planes land, taxi, park and take off without jumping', () => {
   }
   assert.deepEqual(Object.keys(seen).sort(), ['climbing', 'gate', 'in', 'landed', 'landing', 'out', 'ready', 'takeoff']);
 });
+
+test('Amtrak and NJ Transit trains have believable riders', () => {
+  const { loads, stations, seats } = json('rail_riders.json'), top = {}, some = {};
+  for (const [route, , , , ...days] of loads) { const k = route.slice(0, 2), most = Math.max(...days.flat()); top[k] = Math.max(top[k] || 0, most); some[k] = (some[k] || 0) + (most > 0); if (seats[route]) assert.ok(most <= seats[route] * 1.05, `${route} has ${most} riders for ${seats[route]} seats`); }
+  assert.ok(top.NJ > 700 && top.NJ < 1250 && top.AM > 300, JSON.stringify(top)); assert.ok(some.NJ > 400 && some.AM > 150);
+  assert.ok(stations.AMNYP.year > 6e6 && !loads.some(v => ['NJ6', 'NJ14', 'NJ9'].includes(v[0])));
+});

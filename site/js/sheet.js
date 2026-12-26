@@ -61,8 +61,8 @@ export class Sheet {
     const key = JSON.stringify([r?.riders, facts]); if (box.dataset.key === key) return; box.dataset.key = key;
     if (!r) { box.replaceChildren(el('p', {}, facts)); return; }
     if (r.rail) {
-      const full = r.riders / r.seats; box.replaceChildren(el('div', { class: 'big' }, el('b', {}, `About ${num(r.riders)} riders`), el('span', {}, full < .7 ? 'Plenty of seats' : full < 1 ? 'Most seats taken' : 'Some people standing')),
-        el('p', {}, `An estimate for a typical train here at this hour, not a count, with about ${num(Math.round(r.seats / 50) * 50)} seats. ${facts}`)); return;
+      const full = r.riders / r.seats; box.replaceChildren(el('div', { class: 'big' }, el('b', {}, `About ${num(r.riders)} riders`), el('span', {}, full < .7 ? 'Plenty of seats' : full < (r.amtrak ? .95 : 1) ? 'Most seats taken' : r.amtrak ? 'About full' : 'Some people standing')),
+        el('p', {}, `An estimate for a typical train here at this hour, not a count${r.amtrak ? '' : `, with about ${num(r.seats < 200 ? Math.round(r.seats / 10) * 10 : Math.round(r.seats / 50) * 50)} seats`}. ${facts}`)); return;
     }
     const share = r.riders / r.limit, seats = r.seats / r.limit * 100 + '%', mood = r.riders <= r.seats * .7 ? 'Plenty of seats' : r.riders <= r.seats * 1.1 ? 'Most seats taken' : share < .7 ? 'Standing room' : share < 1 ? 'Crowded' : 'Packed';
     box.replaceChildren(el('div', { class: 'big' }, el('b', {}, `About ${num(r.riders)} riders`), el('span', {}, mood)),
@@ -73,12 +73,14 @@ export class Sheet {
 
   teaser(group) {
     const s = this.riders?.station(group); if (!s || s.weekday === null) return [];
-    if (s.rail) return s.year ? [el('p', { class: 'now' }, `About ${s.year >= 1e6 ? (s.year / 1e6).toFixed(1) + ' million' : num(Math.round(s.year / 5000) * 5000 || 5000)} ${s.of} trips start here a year, estimated from ticket sales`)] : [el('p', { class: 'now' }, `${num(s.weekday)} PATH riders enter on a weekday`)];
+    const year = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' million' : num(n >= 1e4 ? Math.round(n / 5000) * 5000 : Math.round(n / 500) * 500 || 500);
+    if (s.rail) return this.riders.starts(group).map(r => el('p', { class: 'now' }, r.name === 'PATH' ? `${num(r.day)} PATH riders enter on a weekday`
+      : r.day ? `About ${num(r.day)} ${r.name} trips start here on a weekday` : `About ${year(r.year)} ${r.name} trips start here a year${r.name === 'Amtrak' ? '' : ', estimated from ticket sales'}`));
     return [el('p', { class: 'now' }, `${num(s.weekday)} riders on a weekday, ${s.rank === 1 ? 'the busiest station in the system' : `No. ${s.rank} of ${this.riders.ranked} stations`}`)];
   }
 
   figures(group, now) {
-    const s = this.riders?.station(group); if (!s || s.year) return [];
+    const s = this.riders?.station(group); if (!s || s.year || s.day) return [];
     const box = el('div', { class: 'stats' }), step = s.ada === 1 ? 'Step-free access.' : s.ada === 2 ? 'Partly step-free.' : s.rail ? 'These are PATH’s own counts for 2025.' : 'No step-free access.';
     if (s.weekday === null) { box.append(el('p', {}, `The MTA doesn’t count riders at this station. ${step}`)); return [box]; }
     const w = hourOfWeek(now), d = Math.floor(w / 24), h = Math.floor(w % 24), day = s.hours.slice(d * 24, d * 24 + 24).map(v => v || 0), top = Math.max(...day, 1), peak = day.indexOf(top);
@@ -96,7 +98,8 @@ export class Sheet {
       const { next, late } = locate(run, now), wait = run.arr[i] + late - now;
       if (next > i || wait > 3600 || run.dep[i] + late < now) continue;
       const way = (run.pattern.dir ? s.south : s.north) || (run.pattern.dir ? 'Southbound' : 'Northbound');
-      if (!ways.has(way)) ways.set(way, []); ways.get(way).push({ run, wait });
+      const key = isRail(run.route) ? `${way}|${bullet(run.route).letter}` : way;   // one list for each railroad
+      if (!ways.has(key)) ways.set(key, []); ways.get(key).push({ run, wait });
     }
     const many = group.routes.length > 1 && group.members.some(s => s.routes.some(isRail)), system = r => bullet(r).letter, same = v => many && new Set(v.map(x => system(x.run.route))).size === 1 ? system(v[0].run.route) : '';   // where railroads share a station, name them
     const variety = v => new Set(v.map(x => x.run.route)).size, list = [...ways].sort((a, b) => variety(b[1]) - variety(a[1]) || a[0].localeCompare(b[0]));
@@ -104,7 +107,7 @@ export class Sheet {
     this.show(`s${group.key}#${Math.floor(hourOfWeek(now))}${!!this.riders}${list.map(([w, v]) => w + v.map(x => x.run.key + minutes(x.wait))).join()}`, () => [
       this.head(null, group.name), el('div', { class: 'bullets under' }, ...group.routes.map(r => this.badge(r === 'S' ? 'GS' : r === 'SIR' ? 'SI' : r, true))),
       ...this.teaser(group),
-      list.length ? el('div', { class: 'ways' }, ...list.map(([w, v]) => el('div', {}, el('h3', {}, same(v) ? `${same(v)} ${w[0].toLowerCase()}${w.slice(1)}` : w), ...v.map(({ run, wait }) =>
+      list.length ? el('div', { class: 'ways' }, ...list.map(([w, v]) => el('div', {}, el('h3', {}, same(v) ? `${same(v)} ${w[0].toLowerCase()}${w.split('|')[0].slice(1)}` : w.split('|')[0]), ...v.map(({ run, wait }) =>
         el('button', { onclick: () => this.act.key(run.key) }, isRail(run.route) && (!many || same(v)) ? el('i', { class: 'branch', title: this.net.routes[run.route].name, css: { background: this.net.routes[run.route].color } }) : this.badge(run.route, true), el('span', {}, run.head), el('b', {}, minutes(wait))))))) : el('p', { class: 'now' }, 'No trains due here in the next hour.'),
       ...this.figures(group, now),
     ]);

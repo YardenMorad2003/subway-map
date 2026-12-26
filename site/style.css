@@ -29,6 +29,7 @@ svg.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: ro
 #sheet header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 8px 0 16px; background: var(--paper); }
 #sheet h2 { font-size: 19px; line-height: 1.2; margin: 0; flex: 1; min-width: 0; text-wrap: balance; }
 #sheet .now { margin: 2px 16px 12px; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+#sheet .now + .now { margin-top: -8px; }
 .bullets { display: inline-flex; gap: 3px; flex-wrap: wrap; }
 .b { --s: 28px; width: var(--s); height: var(--s); flex: none; display: inline-grid; place-items: center; border-radius: 50%; font: 700 calc(var(--s) * .58)/1 "Helvetica Neue", Helvetica, Arial, sans-serif; background: var(--c); color: var(--t); }
 .b.express { border-radius: 3px; transform: rotate(45deg) scale(.78); } .b.express > * { transform: rotate(-45deg); }
@@ -50,6 +51,7 @@ svg.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: ro
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; padding: 0 16px; }
 .ways h3 { font-size: 14px; font-weight: 600; color: var(--soft); margin: 6px 0 2px; }
 .ways button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; text-align: left; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.2; padding: 6px 0; }
+.ways button span { overflow-wrap: anywhere; }
 .ways b { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ways p { color: var(--soft); font-size: 15px; margin: 6px 0; }
 
@@ -158,3 +160,4 @@ button.scale { min-height: 44px; text-align: left; color: inherit; } button.scal
 
 .facts div.row.two { grid-template-columns: auto minmax(0, 1fr); gap: 16px; } .facts .row.two b { white-space: normal; padding: 6px 0; }
 #sheet .income { margin-top: 8px; } #sheet .income b { font-size: 24px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .ways { column-gap: 14px; } .ways button { gap: 6px; font-size: 14px; } }

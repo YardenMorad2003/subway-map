@@ -6,7 +6,8 @@ export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 // Cars per train and car length in metres. The MTA mixes fleets on some lines, so these are the usual ones.
 const LONG = { B: [8, 22.9], D: [8, 22.9], FS: [2, 22.9], H: [4, 22.9] }, CARS = { 7: 11, GS: 6, C: 8, L: 8, M: 8, J: 8, Z: 8, G: 5, SI: 5 };
 const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [8, 25.9], AM: [8, 25.9] };   // railroads: typical trains
-const OWN = { NJ4: [2, 27.4], NJ13: [1, 27.4], NJ8: [6, 25.9], NJ15: [2, 25.9], NJ6: [6, 25.9], NJ14: [6, 25.9] };   // NJ Transit's light rail and shorter trains
+const OWN = { NJ4: [2, 27.4], NJ13: [1, 27.4], NJ8: [6, 25.9], NJ15: [2, 25.9], NJ6: [6, 25.9], NJ14: [6, 25.9],
+  AM36921: [5, 25.9], AM68: [5, 25.9], AM95: [5, 25.9], AM36949: [5, 25.9], AM94: [5, 25.9], AM41042: [3, 25.9], AM41044: [3, 25.9] };   // NJ Transit's light rail and shorter trains, Amtrak's trains to Albany, Harrisburg and Springfield
 const SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH', NJ: 'NJT', AM: 'Amtrak', Am: 'Amtrak', NJ6: 'MNR', NJ14: 'MNR' };   // NJ Transit runs two of Metro-North's lines
 const system = route => SYSTEM[route] || SYSTEM[route.slice(0, 2)];
 export function consist(route) {
