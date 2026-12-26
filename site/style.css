@@ -149,6 +149,7 @@ summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border
 @media (max-width: 760px) and (max-height: 500px) and (orientation: landscape) { #week { top: calc(60px + var(--top)); } .ways { grid-template-columns: 1fr; } }
 @media (max-height: 500px) and (orientation: landscape) { .weekly .layer.top .scale, .open.weekly .layer.top .scale { display: none; } }
 #people[aria-pressed=true] { background: #9a4410; color: #fff; }
+#homes[aria-pressed=true] { background: #9a4410; color: #fff; }
 button.scale { min-height: 44px; text-align: left; color: inherit; } button.scale b { display: flex; justify-content: space-between; align-items: center; gap: 8px; } button.scale b::after { content: ""; flex: none; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; } .choices .pill { font-weight: 500; white-space: normal; text-align: left; } .choices [aria-pressed=true] { background: var(--key); color: var(--keyink); }
 .shares > div { display: grid; grid-template-columns: 42% minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 14px; line-height: 1.2; padding: 3px 0; } .shares .fill { margin: 0; height: 10px; } .shares .fill i { background: #b5611f; } .night .shares .fill i { background: #e08a3a; } .shares b { text-align: right; font-variant-numeric: tabular-nums; }

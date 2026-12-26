@@ -2,7 +2,8 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Flights, WEEK } from '../site/js/flights.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js';
+import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
 const net = new Network(json('network.json')), tt = new Timetable(json('timetable.json'), net);
@@ -103,4 +104,18 @@ test('every LIRR and Metro-North train has riders, on weekdays, weekends and hol
     const now = Date.parse(when + '-05:00') / 1000, runs = table.runs(now, now, true).filter(r => /^(LI|MN|NJ6|NJ14)/.test(r.route)); assert.ok(runs.length > 40);
     for (const run of runs) { const at = locate(run, now); if (at?.next === undefined) continue; assert.ok(riders.aboard(run, at.next, at.state, hourOfWeek(now)), `${run.route} to ${run.head} at ${when}, stop ${at.next}`); }
   }
+});
+
+test('home prices can be read, and match the areas they are drawn on', async () => {
+  const raw = json('homes.json'), hoods = json('people.json').hoods.length + json('people_metro.json').hoods.length, homes = new Homes(raw); assert.equal(raw.hoods.length, hoods); assert.equal(raw.error.length, KINDS.length);
+  for (const row of raw.hoods) if (row) assert.equal(row.length, raw.measures.length);
+  let lots = 0, priced = 0, named = 0;
+  for (const file of raw.files) for (const [cell, packed] of Object.entries(json(`h/${file}.json`))) {
+    const [i, j] = cell.split('_').map(Number);
+    for (const l of homes.read(packed, i * 2000, j * 2000)) {
+      lots++; named += !!l.address; assert.ok(KINDS[l.kind] && l.x >= i * 2000 && l.x <= i * 2000 + 2000 && l.y >= j * 2000 && l.y <= j * 2000 + 2000); assert.ok(!l.built || l.built > 1770 && l.built < 2028);
+      if (l.price) { priced++; assert.ok(l.price >= 50000 && l.low <= l.price && l.high >= l.price, JSON.stringify(l)); } if (l.sold) assert.ok(l.sold.price > 10000 && l.sold.year >= 2015 && l.sold.month < 12, JSON.stringify(l));
+    }
+  }
+  assert.ok(lots > 500000 && priced > lots * .8 && named > lots * .9, `${lots} lots, ${priced} with a price, ${named} with an address`);
 });

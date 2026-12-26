@@ -5,6 +5,7 @@ import { locate } from './motion.js';
 import { hourOfWeek } from './riders.js';
 import { say } from './people.js';
 import { dollars } from './firms.js';
+import { KINDS, rough, tag } from './homes.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
 const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
@@ -215,6 +216,29 @@ export class Sheet {
     });
   }
 
+  /** One home, or one building of homes, with its estimated price. */
+  home(l, hood, p, homes) {
+    this.show(`o${l.x},${l.y}`, () => {
+      const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), many = l.kind > 2, flat = l.kind === 4 || l.kind === 5, at = p.census, off = homes.raw.error[l.kind], typical = hood?.values?.[at], change = hood?.values?.[p.measures.findIndex(m => m.key === 'homes_year')], months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      return [this.head(null, l.address || KINDS[l.kind]), el('p', { class: 'now' }, [l.address ? KINDS[l.kind] : '', l.homes > 1 && many ? `${num(l.homes)} homes` : '', l.built ? `built ${l.built > 1899 ? l.built : 'before 1900'}` : ''].filter(Boolean).join(', ')),
+        el('div', { class: 'stats' }, ...(l.price ? [el('div', { class: 'big' }, el('b', {}, `About ${rough(l.price)}`), el('span', {}, 'Our estimate')),
+          el('p', {}, `${flat ? 'For a typical apartment here.' : l.kind ? 'For the whole building, if it were sold.' : 'For the house and its land.'} The likely range is ${rough(l.low)} to ${rough(l.high)}.`)] : [el('p', {}, l.kind === 7 ? 'City records list this as public or fully tax-exempt, and such buildings are rarely sold, so we don’t estimate a price.' : 'We don’t have enough to go on for a fair estimate here.')])),
+        el('div', { class: 'stats table' }, l.foot ? row('Per square foot', `About $${num(Math.round(l.foot / 10) * 10)}`) : null, l.sold ? row(flat ? 'Latest apartment sale' : 'Last sale', `$${num(l.sold.price)}`) : null, l.sold ? row('Sold in', `${months[l.sold.month]} ${l.sold.year}`) : null, l.sold && flat && l.sold.many > 1 ? row('Apartments sold since 2024', num(l.sold.many)) : null,
+          typical ? el('button', { class: 'row two', onclick: () => this.act.area({ hood }, false) }, el('span', {}, `Typical home in ${hood.name}`), el('b', {}, tag(typical))) : null, change !== null && change !== undefined ? row('Change there in a year', say({ unit: 'change' }, change)) : null),
+        !l.price ? null : el('div', { class: 'stats' }, el('p', {}, `This is an estimate from public sale records, not an appraisal or an asking price. When we tested it on recent sales, half our estimates for ${['houses', 'houses', 'houses', 'whole buildings', 'condos', 'co-ops', 'whole buildings'][l.kind]} were within ${off[0]}% of the real price. It can’t see condition, views or renovations${l.kind === 5 ? ', and it’s far too high for co-ops with income limits' : l.kind === 3 || l.kind === 6 ? ', or whether rents are regulated' : ''}.`))].filter(Boolean);
+    });
+  }
+
+  /** What homes cost in a neighborhood or town. */
+  prices(hood, p, homes) {
+    const at = p.at, m = p.measure, boro = p.places[hood.boro], wide = hood.outer ? boro : p.places[0], figure = (q, v) => say(q, v, q.unit === 'price'), r = p.rank(hood), top = r.high <= r.low, n = top ? r.high : r.low, nth = n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+    this.show(`q${hood.i}#${at}`, () => [this.head(null, hood.name), el('p', { class: 'now' }, boro.name),
+      el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, hood.values[at])), el('span', {}, hood.values[at] === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}${hood.outer ? ' towns' : ''}`)), el('p', {}, [m.title, ...[...new Set([boro, wide])].filter(o => o.values[at] !== null).map(o => `${o.name}: ${say(m, o.values[at])}`)].join('. ') + '.')),
+      el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'County' : 'City')),
+        ...p.measures.map((q, i) => i < p.census || hood.values[i] === null ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, figure(q, hood.values[i])), el('b', {}, wide.values[i] === null ? '' : figure(q, wide.values[i]))))),
+      el('div', { class: 'stats' }, el('p', {}, `${homes.raw.sources[homes.raw.source[hood.i]] || ''} Rent is the middle of what renters pay, from the census (2020 to 2024), so new leases cost more.${hood.outer ? '' : ' Zoom in and tap a building to see an estimate for it.'}`))]);
+  }
+
   /** A neighborhood's census profile. Every row recolours the map when tapped. */
   area({ hood, tract }, p) {
     const m = p.measure, at = p.at, city = p.places[hood.outer ? 6 : 0], area = hood.outer ? 'metro area' : 'city', boro = p.places[hood.boro], near = p.close && tract.values;
@@ -233,7 +257,7 @@ export class Sheet {
           el('p', {}, `The line on each bar is the ${area} average.`),
           hood.born?.length ? el('h3', {}, 'Most common birthplaces abroad') : null, hood.born?.length ? el('p', { class: 'plain-text' }, hood.born.map(([k, c]) => `${p.born[k].replace(/ \(.*/, '')} (${num(Math.round(c / 100) * 100 || c)})`).join(', ') + '.') : null),
         el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'Metro' : 'City')),
-          ...p.measures.map((q, i) => el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
+          ...p.measures.slice(0, p.census).map((q, i) => el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
         el('div', { class: 'stats' }, el('p', {}, `Survey averages for 2020 to 2024 from the US Census Bureau, so they have a margin of error. ${hood.outer ? 'Town' : 'Neighborhood'} medians are our estimate from its income and rent brackets. Population change compares the 2010 and 2020 census counts.`))];
     });
   }

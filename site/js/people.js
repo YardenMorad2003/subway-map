@@ -1,6 +1,7 @@
 // Census figures: the ground, and the buildings on it, coloured by neighborhood, or by census tract close up. Data: tools/census/.
 import * as THREE from 'three';
 import earcut from '../vendor/earcut.js';
+import { tag, rough } from './homes.js';
 import { ribbon, ribbonMaterial, shared } from './railway.js';
 
 const RAMP = { day: ['#f7e8c0', '#e59a3c', '#8a2f0c'], night: ['#33261a', '#c26a1c', '#ffe3ad'] }, SPLIT = { day: ['#2f6f9f', '#f1ece0', '#c2561a'], night: ['#5fb0e6', '#2b2c30', '#ff9a4d'] };
@@ -14,6 +15,7 @@ export function say(m, v, short) {
   if (v === null || v === undefined) return 'No figure';
   if (m.unit === 'pct') return (v > 0 && v < 1 ? '<1' : Math.round(v)) + '%';
   if (m.unit === 'change') { const n = Math.round(v); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%'; }
+  if (m.unit === 'price') return short ? tag(v) : rough(v);
   if (m.unit === 'usd') { const more = v % 10 === 1 ? '+' : ''; return '$' + (short && v >= 10000 ? Math.round(v / 1000) + 'k' : (v - (more ? 1 : 0)).toLocaleString('en-US')) + more; }
   if (m.unit === 'num') return short ? (v >= 1000 ? Math.round(v / 1000) + 'k' : String(v)) : (Math.round(v / 100) * 100).toLocaleString('en-US');
   return m.unit === 'min' ? Math.round(v) + ' min' : short ? String(Math.round(v)) : v.toFixed(1) + ' years';
@@ -62,6 +64,13 @@ export class People {
   get on() { return this.object.visible; }
   get measure() { return this.measures[this.at]; }
   choose(key) { this.at = Math.max(0, this.measures.findIndex(m => m.key === key)); this.range(); this.key = ''; }
+  /** Home prices use the same shapes: their figures go after the census ones, for whole neighborhoods and towns only. */
+  addHomes(raw) {
+    const n = this.census = this.measures.length; this.measures.push(...raw.measures.map(m => ({ ...m, whole: true })));
+    this.hoods.forEach((h, i) => { const v = raw.hoods[i] || []; if (v.some(x => x !== null) && !h.values) h.values = Array(n).fill(null); h.values?.push(...raw.measures.map((_, k) => v[k] ?? null)); });
+    this.places.forEach((p, i) => p.values.push(...raw.measures.map((_, k) => raw.places[i]?.[k] ?? null))); this.key = '';
+  }
+  get homes() { return this.at >= (this.census ?? Infinity); }
   /** Colours run between the 4th and 96th percentile of neighborhoods, so one unusual place doesn't wash out the rest. */
   range() {
     const v = this.hoods.filter(h => h.values && h.values[this.at] !== null).map(h => h.values[this.at]).sort((a, b) => a - b), q = p => v[Math.round((v.length - 1) * p)];
@@ -75,7 +84,7 @@ export class People {
   update(D, night) {
     const close = this.close ? D < CLOSE * 1.1 : D < CLOSE; this.close = close; const key = [this.at, night, close].join(); if (key === this.key) return; this.key = key;
     const stops = this.ramp(night).map(c => { const k = new THREE.Color(); k.setStyle(c, THREE.LinearSRGBColorSpace); return k; }), a = this.colour.array, c = new THREE.Color(), tint = this.tracts.map(t => {
-      const v = (close ? t : this.hoods[t.hood]).values?.[this.at]; if (v === null || v === undefined || !t.values && close) return null;
+      const fine = close && !this.measure.whole, v = (fine ? t : this.hoods[t.hood]).values?.[this.at]; if (v === null || v === undefined || !t.values && fine) return null;
       const s = this.share(v) * 2; c.copy(s < 1 ? stops[0] : stops[1]).lerp(s < 1 ? stops[1] : stops[2], s < 1 ? s : s - 1); return [c.r * 255, c.g * 255, c.b * 255];
     });
     this.owner.forEach((k, i) => { const t = tint[k]; if (t) { a[i * 4] = t[0]; a[i * 4 + 1] = t[1]; a[i * 4 + 2] = t[2]; a[i * 4 + 3] = 255; } else a[i * 4 + 3] = 0; });

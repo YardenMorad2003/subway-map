@@ -1,6 +1,7 @@
 // Names, route bullets and "next stop" tags, drawn flat over the 3D view.
 import * as THREE from 'three';
 import { bullet, serves } from './network.js';
+import { tag as price } from './homes.js';
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
 export class Labels {
@@ -26,7 +27,7 @@ export class Labels {
     g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color; g.fill(); this.cache.set(k, c); return c;
   }
 
-  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], towns = [], counties = [] }) {
+  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], homes = [], home, towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -71,6 +72,13 @@ export class Labels {
         const q = this.project(a.x, 5, -a.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue; const font = `700 14px ${FONT}`, W = this.text(a.name, font) + 16, box = [q[0] - W / 2, q[1] - 12, q[0] + W / 2, q[1] + 12]; if (!free(box, 2)) continue;
         taken.push(box); g.beginPath(); g.roundRect(box[0], box[1], W, 24, 5); g.fillStyle = '#1d6fa5'; g.fill(); g.fillStyle = '#fff'; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a.name, box[0] + 8, q[1] + .5); hits.push({ box, airport: a });
       }
+    }
+    // Price tags on homes close up, nearest the middle of the view first.
+    let priced = 0; for (const l of home ? [home, ...homes] : homes) {
+      const mine = l === home; if (mine && priced || !l.price) continue; const q = this.project(l.x, 9, -l.y, camera); if (!q || q[1] < top + 12 || q[1] > h - bottom) continue;
+      const s = (l.kind === 3 || l.kind === 6 ? 'Building ' : '') + price(l.price), font = `700 12.5px ${FONT}`, W = this.text(s, font) + 14, box = [q[0] - W / 2, q[1] - 26, q[0] + W / 2, q[1] - 5]; if (!mine && !free(box, 9)) continue;
+      taken.push(box); g.fillStyle = mine ? (night ? '#ffe3ad' : '#1b1c1e') : '#8a2f0c'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.moveTo(q[0] - 4, q[1] - 5.5); g.lineTo(q[0], q[1]); g.lineTo(q[0] + 4, q[1] - 5.5); g.fill();
+      g.fillStyle = mine && night ? '#1b1c1e' : '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, q[0], q[1] - 15); hits.push({ box, home: l }); if (++priced > (w < 700 ? 16 : 45)) break;
     }
     // Neighborhood names and figures, when census colours are showing.
     let names = 0; for (const p of places) {
