@@ -1,5 +1,7 @@
 # Live 3D subway map
 
+**[Open the live map](https://yardenmorad2003.github.io/subway-map/)**
+
 A 3D map of New York City with every subway train moving along its track. Tap a train for its next stops, ride along with it, see a whole line, or tap a station for arrivals.
 
 ## Run it on your computer
