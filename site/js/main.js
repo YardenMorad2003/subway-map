@@ -24,7 +24,7 @@ const SIDE = matchMedia('(min-width: 800px), (max-height: 500px) and (orientatio
 const params = new URLSearchParams(location.search), shift = params.has('at') ? +params.get('at') - Date.now() / 1000 : 0;   // ?at=<epoch> replays a moment
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', squash: 1 };
+const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', solid: 1, dark: .3, squash: 1 };
 let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
@@ -60,7 +60,7 @@ function daylight(now) {
   for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier')); city.bridgeMat.color.copy(mix('pier'));
   sky.intensity = NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d; sun.intensity = NIGHT.sun + (DAY.sun - NIGHT.sun) * d;
   S.sun = new THREE.Vector3(d > .1 ? east : .5, Math.max(up, .42), d > .1 ? -north : -.5).normalize();
-  city.shadow.material.opacity = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
+  S.dark = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
   document.querySelector('meta[name=theme-color]').content = S.night ? '#1b1d21' : '#ece9e3';
 }
 
@@ -228,8 +228,12 @@ function frame(ms, force) {
     if (Math.abs(c.right - r) > r * .08) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 10; c.far = 5000; c.updateProjectionMatrix(); }
     sun.target.position.set(tx, 0, tz); sun.position.copy(S.sun).multiplyScalar(2200).add(sun.target.position); city.shadow.position.set(tx, .02, tz);
   } else sun.position.copy(S.sun).multiplyScalar(2200), sun.target.position.set(0, 0, 0);
-  const tall = S.tall === 'auto' ? (S.walker ? .06 : S.selected || S.group ? .3 : showing().length || firms?.on ? .22 : people?.on ? .5 : 1) : +S.tall; S.squash += (tall - S.squash) * (calm || force ? 1 : Math.min(1, dt * 3.5)); if (Math.abs(tall - S.squash) < .003) S.squash = tall; city.squash = S.squash;
-  if (ms - (S.city || 0) > 350 || force) { S.city = ms; city.update(controls.target.x, -controls.target.z, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5); }
+  // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
+  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group;
+  city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : people?.on ? .75 : 1);
+  city.see(S.solid, one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (.35 + .65 * S.solid);
+  if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
+    city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);
   S.walker?.draw(camera);
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }

@@ -64,3 +64,15 @@ test('census figures cover the metro area once, without inventing withheld ones'
 test('trains keep their identity through the whole second', () => {
   const keys = t => tt.runs(t).map(r => r.key).sort(); assert.deepEqual(keys(now + .9), keys(now + .1));
 });
+
+test('packed buildings can be read, and well-known towers have their real height', () => {
+  const index = json('index.json'); assert.ok(index.m.length > 200 && index.f.length > 50);
+  const tallest = (folder, side, x, y) => {   // the greatest height within 60 m of a spot
+    const i = Math.floor(x / 2000), j = Math.floor(y / 2000), [, shapes] = json(`${folder}/${Math.floor(i / side)}_${Math.floor(j / side)}.json`)[`${i}_${j}`], b = Buffer.from(shapes, 'base64'); let top = 0;
+    for (let o = 0; o < b.length;) { const h = b.readUInt16LE(o) / 10, n = b.readUInt16LE(o + 2), px = b.readInt16LE(o + 4) / 4 + 1000 + i * 2000, py = b.readInt16LE(o + 6) / 4 + 1000 + j * 2000; if (Math.hypot(px - x, py - y) < 60) top = Math.max(top, h); o += 4 + n * 4; } return top;
+  };
+  const at = (lat, lon) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049];
+  for (const [name, h, ...spot] of [['56 Leonard Street', 250, 40.71765, -74.00626], ['MetLife Building', 246, 40.75351, -73.97665], ['425 Park Avenue', 262, 40.76044, -73.97105]])
+    for (const [folder, side] of [['m', 6], ['f', 12]]) assert.ok(Math.abs(tallest(folder, side, ...at(...spot)) - h) < 3, `${name} in ${folder}`);
+  assert.equal(json('landmarks.json').find(m => m.name.includes('Steinway')).h, 435);
+});

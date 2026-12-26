@@ -24,6 +24,30 @@ function buildings(list, ox, oy) {
   return { position: new Float32Array(P), shade: new Uint8Array(S), index: new Uint32Array(I) };
 }
 
+/** The packed buildings of tools/metro/buildings.py, which describes the format. Positions are from the square's corner. */
+function packed(cell) {
+  const [boxes, shapes] = (cell || ['', '']).map(s => new DataView(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)), list = [];
+  const n = boxes.byteLength / 8, P = new Float32Array(n * 24), S = new Uint8Array(n * 8), I = new Uint32Array(n * 30);
+  for (let k = 0; k < n; k++) {
+    const o = k * 8, x = boxes.getUint16(o, true) / 65535 * 2000, y = boxes.getUint16(o + 2, true) / 65535 * 2000, w = boxes.getUint8(o + 4) * .2, d = boxes.getUint8(o + 5) * .2;
+    const turn = boxes.getUint8(o + 6) * Math.PI / 256, h = boxes.getUint8(o + 7) * .25, c = Math.cos(turn), s = Math.sin(turn), q = k * 8, tone = 205 + (x * 7 + y * 13 | 0) % 9 * 5;
+    for (let i = 0; i < 4; i++) {
+      const u = i === 0 || i === 3 ? -w : w, v = i < 2 ? -d : d, px = x + u * c - v * s, pz = -(y + u * s + v * c);
+      P.set([px, 0, pz, px, h, pz], (q + i * 2) * 3); S[q + i * 2] = tone * .72; S[q + i * 2 + 1] = tone;
+      const a = q + i * 2, b = q + (i + 1) % 4 * 2; I.set([a, b, a + 1, a + 1, b, b + 1], k * 30 + i * 6);
+    }
+    I.set([q + 1, q + 3, q + 5, q + 1, q + 5, q + 7], k * 30 + 24);
+  }
+  for (let o = 0; o < shapes.byteLength;) {
+    const h = shapes.getUint16(o, true), n = shapes.getUint16(o + 2, true), b = [h, 0]; let x = 0, y = 0; o += 4;
+    for (let i = 0; i < n; i++, o += 4) { const px = shapes.getInt16(o, true) * 2.5 + 10000, py = shapes.getInt16(o + 2, true) * 2.5 + 10000; b.push(px - x, py - y); x = px; y = py; }
+    list.push(b);
+  }
+  const g = buildings(list, 0, 0), join = (A, B) => { const all = new A.constructor(A.length + B.length); all.set(A); all.set(B, A.length); return all; };
+  for (let i = 0; i < g.index.length; i++) g.index[i] += n * 8;
+  return { position: join(P, g.position), shade: join(S, g.shade), index: join(I, g.index) };
+}
+
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
 function models(list) {
   const P = [], S = [], I = [];
@@ -46,19 +70,19 @@ function polygons(list) {
   return { position: new Float32Array(P), index: new Uint32Array(I) };
 }
 
-// Each building file holds a 3 x 3 block of squares; keep the last few so neighbours load at once.
+// Each building file holds a block of 3 x 3 squares, 6 x 6 or 12 x 12; keep the last few so neighbours load at once.
 const packs = new Map();
 function load(url) {
   let p = packs.get(url); packs.delete(url);
   if (!p) { p = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => packs.delete(url)); }
-  packs.set(url, p); if (packs.size > 5) packs.delete(packs.keys().next().value);
+  packs.set(url, p); if (packs.size > 12) packs.delete(packs.keys().next().value);
   return p;
 }
 
 onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0 } }) => {
   try {
     const file = await load(url), raw = cell ? file[cell] : file;
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw) : buildings(raw, ox, oy);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw) : kind === 'packed' ? packed(raw) : buildings(raw, ox, oy);
     const move = []; for (const g of kind === 'base' ? Object.values(out) : [out]) for (const v of Object.values(g)) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }

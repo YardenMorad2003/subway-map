@@ -1,7 +1,7 @@
 // Land, water, parks, streets and buildings, loaded in squares around the point you are looking at.
 import * as THREE from 'three';
 import { ribbon, ribbonMaterial, shared } from './railway.js';
-const CELL = 2000;
+const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 export class City {
   constructor(base, small) {
@@ -16,11 +16,14 @@ export class City {
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) m.depthTest = m.depthWrite = false;
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+    // See-through walls cover only some of each pixel's samples, so they need no sorting. The canvas itself stays solid: its alpha is left alone.
+    Object.assign(this.wallMat, { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } };
     this.wallMat.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.tint);
+      s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.tint, this.glass);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uDay, uTintOn; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall; float glow;
+        uniform float uDay, uTintOn, uSolid, uGlassTo; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall; float glow;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vColor.r), .8 * t.a * uTintOn); }
@@ -35,13 +38,13 @@ export class City {
             float patchOn = step(.66, hash(vec3(floor(G) + 7.5, floor(dot(vWall.xz, fn.xz) / 6.) + .5))) * step(.12, F.x) * step(.18, F.y) * .55;
             glow = mix(mix(.05, patchOn, soft), on * pane, sharp) * (1. - uDay);
           }`)
-        .replace('#include <opaque_fragment>', 'outgoingLight += vec3(1., .74, .40) * glow * .9;\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'diffuseColor.a = mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)));\noutgoingLight += vec3(1., .74, .40) * glow * .9;\n#include <opaque_fragment>');
     };
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3, depthWrite: false }));
     this.shadow.receiveShadow = true; this.shadow.position.y = .02;
-    this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.landmarks = [];
+    this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.water, this.streets, this.tall, this.near, this.icons, this.shadow);
+    this.object.add(this.water, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   ask(kind, file, extra) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, ...extra }); }); }
 
@@ -53,7 +56,7 @@ export class City {
     const b = await this.ask('base', 'base.json');
     this.object.add(mesh(b.land, this.landMat, -20), mesh(b.parks, this.parkMat, -19));
     this.index = await fetch(this.base + 'index.json').then(r => r.json());
-    this.have = { b: new Set(this.index.b) };
+    this.have = { b: new Set(this.index.b), m: new Set(this.index.m), f: new Set(this.index.f) };
     this.roads = fetch(this.base + 'streets.json').then(r => r.json());
     for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { this.icons.add(this.solid(g)); this.changed = true; }).catch(() => {});
     this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
@@ -81,9 +84,29 @@ export class City {
   }
 
   /** Load what is near (x, y) and drop what is far. `reach` is how far the view needs detail. */
-  update(x, y, reach) {
-    if (!this.have) return;
-    const far = reach > 5e4; this.tall.visible = far; this.near.visible = this.streets.visible = !far; if (far) return;   // whole-city view
+  /** Large buildings alone, around the squares that show every building. */
+  updateLarge(x, y, D) {
+    const on = D < AFAR; this.mid.visible = on; this.tall.visible = !on; if (!on) return;
+    const R = Math.min(D * 1.6 + 5000, this.small ? 14000 : 26000), n = Math.ceil(R / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), want = [];
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
+      const d = Math.hypot((i + .5) * CELL - x, (j + .5) * CELL - y), file = `${Math.floor(i / 12)}_${Math.floor(j / 12)}`; if (d < R && this.have.f.has(file)) want.push([d, i + '_' + j, i, j, file]);
+    }
+    want.sort((a, b) => a[0] - b[0]); const now = performance.now(); let fresh = 0;
+    for (const [, k, i, j, file] of want) {
+      let c = this.large.get(k); if (c) { c.used = now; continue; } if (++fresh > 40) break;
+      this.large.set(k, c = { used: now, mesh: null });
+      this.ask('packed', `f/${file}.json`, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
+        if (c.dead || !g.index.length) return; const m = c.mesh = this.solid(g); m.castShadow = false; m.position.set(i * CELL, 0, -j * CELL); this.mid.add(m); this.changed = true;
+      }).catch(() => this.large.delete(k));
+    }
+    for (const [k, c] of this.large) if (c.used < now) { if (this.large.size > want.length * 1.4) { c.dead = true; this.large.delete(k); if (c.mesh) { this.mid.remove(c.mesh); c.mesh.geometry.dispose(); } } }
+    for (const [k, c] of this.large) if (c.mesh) { const all = this.near.visible && this.cells.get(k); c.mesh.visible = !(all && all.wait === 0); }
+  }
+  update(x, y, reach, D) {
+    if (!this.have) return; this.updateNear(x, y, reach); this.updateLarge(x, y, D);
+  }
+  updateNear(x, y, reach) {
+    const far = reach > 5e4; this.near.visible = this.streets.visible = !far; if (far) return;   // whole-city view
     const want = [], R = Math.min(reach, this.small ? 3200 : 5200), n = Math.ceil(R / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const dx = Math.max(i * CELL - x, 0, x - (i + 1) * CELL), dy = Math.max(j * CELL - y, 0, y - (j + 1) * CELL), d = Math.hypot(dx, dy);
@@ -98,11 +121,13 @@ export class City {
     if (this.cells.size > limit) for (const [k, c] of [...this.cells].sort((a, b) => a[1].used - b[1].used).slice(0, this.cells.size - limit)) this.drop(k, c);
   }
   load(k, i, j) {
-    const c = { used: 0, parts: [], names: [] };
+    const c = { used: 0, parts: [], names: [], wait: 0 };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); this.changed = true; } };
-    if (this.have.b.has(k)) this.ask('buildings', `b/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-      const m = this.solid(g); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); keep(this.near, m);
+    const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
+      c.wait--; if (!g.index.length) return; const m = this.solid(g); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); keep(this.near, m);
     }).catch(() => this.cells.delete(k));
+    if (this.have.b.has(k)) stand('buildings', `b/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
+    const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;
       const lines = list.map(([kind, name, ...v]) => {
@@ -115,5 +140,7 @@ export class City {
     return c;
   }
   drop(k, c) { c.dead = true; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
-  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.icons.scale.y = Math.max(v, .001); }
+  /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid. */
+  see(solid, reach) { this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; }
+  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = Math.max(v, .001); }
 }
