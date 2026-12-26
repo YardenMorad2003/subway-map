@@ -33,7 +33,7 @@ export class Riders {
     const all = new Map();
     for (const s of group.members) {
       const n = this.byStop.get(s.id); if (!n?.rail) continue;
-      const name = n.tram ? 'light rail' : s.id.startsWith('NJ') ? 'NJ Transit' : { MNR: 'Metro-North' }[bullet(s.routes[0]).letter] || bullet(s.routes[0]).letter, sum = all.get(name) || { name, year: 0, day: 0 };
+      const name = n.tram ? 'light rail' : n.mnr ? 'Metro-North' : s.id.startsWith('NJ') ? 'NJ Transit' : { MNR: 'Metro-North' }[bullet(s.routes[0]).letter] || bullet(s.routes[0]).letter, sum = all.get(name) || { name, year: 0, day: 0 };
       sum.year += n.year || 0; sum.day += n.day || (n.hours ? n.weekday : 0); all.set(name, sum);
     }
     return [...all.values()].sort((a, b) => (b.year / 300 + b.day) - (a.year / 300 + a.day));
@@ -44,7 +44,7 @@ export class Riders {
     const p = run.pattern, i = state === 'station' ? Math.min(next + 1, run.to) : next; if (i < 1) return null;
     const v = this.load.get(`${p.route}|${p.dir}|${p.stops[i - 1]}|${p.stops[i]}`); if (!v) return null;
     // Blend between the middles of neighbouring hours, ignoring hours when no train runs this stretch.
-    const t = when - .5, h = Math.floor(t), f = t - h, a = v[(h + 168) % 168], b = v[(h + 1) % 168]; if (!a && !b) return null;
+    const t = when - .5, h = Math.floor(t), f = t - h, a = v[(h + 168) % 168], b = v[(h + 1) % 168] || (a ? 0 : v[(h + 167) % 168]); if (!a && !b) return null;   // a long stretch can have begun an hour earlier
     const n = !a ? b : !b ? a : a + (b - a) * f, round = n => Math.max(5, n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10);
     if (isRail(p.route)) { const amtrak = p.route.startsWith('AM'), seats = amtrak ? this.trainSeats?.[p.route] || 300 : p.cars * (SEATS[p.route] || SEATS[p.route.slice(0, 2)]); return { rail: true, amtrak, riders: round(n), seats, limit: seats }; }
     const r = p.route.length === 2 && p.route[1] === 'X' ? p.route[0] : p.route, [cars, max, seats] = this.cars[r] || [p.cars, 145, 42];

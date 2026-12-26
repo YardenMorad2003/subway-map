@@ -180,6 +180,11 @@ ALSO = {'New York Penn': 'Penn Station', 'Newark Penn': 'Newark Penn Station', '
 rows = [r for r in njt['station_weekday_boardings']['rows'] if r['line'] != 'ACL']; line_of = {ALSO.get(r['station'], r['station']): r['line'] for r in rows}; boards = {ALSO.get(r['station'], r['station']): r['jul_sep_2024'] for r in rows}
 heavy = [t for t in trains if t.route.startswith('NJ') and t.route not in ('NJ4', 'NJ13', 'NJ9')]; known = {n for t in heavy for n in t.calls}
 Q = 'Secaucus Junction'; whole = boards[Q]; boards[Q] = njt['busiest_stations_weekday_boardings_fy2025']['Secaucus Jct']   # without people changing trains
+# Metro-North's stations west of the Hudson: people travelling towards the city on a weekday and on a weekend day in 2017 (https://www.mta.info/document/29041), scaled to each line's riders in 2024 (https://www.mta.info/document/170821)
+WEST = {'PJ': (589453 / 965666, {'Port Jervis': (83, 155), 'Otisville': (18, 16), 'Middletown, New York': (269, 163), 'Campbell Hall': (110, 25), 'Salisbury Mills-Cornwall': (355, 89), 'Harriman': (561, 120), 'Tuxedo': (116, 117), 'Sloatsburg': (44, 40)}),
+        'PV': (495890 / 650153, {'Spring Valley': (146, 130), 'Nanuet': (577, 173), 'Pearl River': (460, 180)})}
+for line, (scale, some) in WEST.items(): line_of.update(dict.fromkeys(some, line)); boards.update({n: v[0] * scale for n, v in some.items()})
+west = {n for _, some in WEST.values() for n in some}; print('NJ Transit stations without a figure:', sorted(known - set(boards)))
 boards = {n: v for n, v in boards.items() if n in known}; HUBS = [Q, 'Newark Penn Station', 'Newark Broad Street', 'Summit', 'Princeton Junction', 'Long Branch', 'Dover', 'Hoboken', 'Rahway']
 boards['Lyndhurst'] += next(r['jul_sep_2024'] for r in rows if r['station'] == 'Kingsland')   # closed since, and replaced by the new Lyndhurst station
 boards['Glen Rock Boro Hall'] = boards['Glen Rock Main Line'] = boards['Glen Rock Main Line'] / 2; line_of['Glen Rock Boro Hall'] = 'MLBC'   # counted as one
@@ -187,7 +192,7 @@ served = {day: collections.defaultdict(dict) for day in DAYS}   # day -> pair ->
 for t in heavy:
     for i, a in enumerate(t.calls):
         for b in t.calls[i + 1:]: served[t.day][a, b][t] = t.share
-place = {s[1]: (s[2] / 10, s[3] / 10) for s in rail['stations'] if s[0].startswith('NJ')}; apart = lambda a, b: math.dist(place[a], place[b])
+place = {'Middletown, New York' if s[1] == 'Middletown' and s[6] == ['NJ6'] else s[1]: (s[2] / 10, s[3] / 10) for s in rail['stations'] if s[0].startswith('NJ')}; apart = lambda a, b: math.dist(place[a], place[b])
 def ways(a, b, day='weekday'):
     """Direct trains if there are enough, otherwise also the best place to change, shared by how many trains there are."""
     of = served[day]; many = lambda x, y, but=(): sum(v for t, v in of[x, y].items() if t not in but) if (x, y) in of else 0; n = min(many(a, b), many(b, a))
@@ -198,9 +203,9 @@ def ways(a, b, day='weekday'):
 NYP = 'Penn Station'; order = sorted(boards); route = {(a, b): ways(a, b) for i, a in enumerate(order) for b in order[i + 1:]}; route = {p: w for p, w in route.items() if w}
 # Each pair holds as many trips one way as the other, so a station's trips both ways are twice its boardings.
 pairs = fit({n: 2 * v for n, v in boards.items()}, route, lambda a, b: boards[a] * boards[b] * math.exp(-apart(a, b) / 40000) * (route[a, b].get(None, 0) + .1 * (None not in route[a, b])),   # few people change trains, apart from
-            [(lambda a, b: NYP in (a, b) and {line_of[a], line_of[b]} & {'MLBC', 'PVL'}, (whole - boards[Q]) / sum(boards.values()))])   # those from the lines that end in Hoboken: the published number changing at Secaucus
+            [(lambda a, b: NYP in (a, b) and {line_of[a], line_of[b]} & {'MLBC', 'PVL', 'PJ', 'PV'}, (whole - boards[Q]) / sum(boards.values()))])   # those from the lines that end in Hoboken: the published number changing at Secaucus
 hub = njt['manhattan_by_hour_fall_2024']['rows']; crossing = sum(sum(r['riders']) for r in hub); more = crossing / sum(n for p, n in pairs.items() if NYP in p); print(f'NJ Transit: {crossing:,} riders counted at the tunnels, {more:.2f} times the tickets')
-kinds = njt['line_by_day_type_oct_dec_2024']; END = {NYP, 'Hoboken', 'Newark Penn Station', Q}
+kinds = {**njt['line_by_day_type_oct_dec_2024'], **{line: dict(zip(DAYS, (sum(v[0] for v in some.values()), *[sum(v[1] for v in some.values())] * 2))) for line, (_, some) in WEST.items()}}; END = {NYP, 'Hoboken', 'Newark Penn Station', Q}
 def quieter(a, b, day): line = kinds[line_of[a] if a not in END else line_of[b] if b not in END else 'NEC']; return line[day] / line['weekday']
 MIDTOWN, counted = {'NJ2', 'NJ3', 'NJ7', 'NJ8'}, {}   # (Midtown Direct or not, way) -> riders per train by hour, smoothed a little over the hours beside it
 for midtown in (True, False):
@@ -244,14 +249,14 @@ for code, line in (('NJ4', 'Hudson-Bergen Light Rail'), ('NJ13', 'Newark Light R
 
 seen = set()
 for s in rail['stations']:
-    code = next((c for c in tram if s[6] == [c]), None); v = tram[code].get(s[1]) if code else boards.get(s[1]) if s[0].startswith('NJ') else None
-    if v is None or s[6] == ['NJ6'] or (code, s[1]) in seen: continue
-    seen.add((code, s[1])); stations[s[0]] = {'day': int(round(v, -2 if v > 1000 else -1)) or 10, **({'tram': 1} if code else {})}
+    code = next((c for c in tram if s[6] == [c]), None); name = 'Middletown, New York' if s[1] == 'Middletown' and s[6] == ['NJ6'] else s[1]; v = tram[code].get(name) if code else boards.get(name) if s[0].startswith('NJ') else None
+    if v is None or (code, name) in seen: continue
+    seen.add((code, name)); stations[s[0]] = {'day': int(round(v, -2 if v > 1000 else -1)) or 10, **({'tram': 1} if code else {'mnr': 1} if name in west else {})}
 
-# ---- write: the average for each stretch and hour. Metro-North's Port Jervis and Pascack Valley lines miss their New York State stations, so they get none.
+# ---- write: the average for each stretch and hour. Trains to the Meadowlands only run for events, so they get none.
 sums = collections.defaultdict(lambda: [[[0, 0] for _ in range(24)] for _ in DAYS])
 for t in trains:
-    if t.route in ('NJ6', 'NJ14', 'NJ9'): continue
+    if t.route == 'NJ9': continue
     for i in range(len(t.stops) - 1): c = sums[t.route, t.way, t.stops[i], t.stops[i + 1]][DAYS.index(t.day)][t.times[i] // 3600 % 24]; c[0] += t.load[t.at + i] * t.share; c[1] += t.share
 ids = [s[0] for s in rail['stations']]; loads = [[r, w, ids[a], ids[b], *([round(x / n) if n else 0 for x, n in day] for day in v)] for (r, w, a, b), v in sums.items()]
 data = json.load(open(out)); mine = lambda r: r[:2] in ('NJ', 'AM'); data['loads'] = [v for v in data['loads'] if not mine(v[0])] + loads; data['seats'] = {r: round(ROOM[v['name']]) for r, v in rail['routes'].items() if r[:2] == 'AM' and v['name'] in ROOM}; data['stations'] = {**{k: v for k, v in data['stations'].items() if not mine(k)}, **stations}

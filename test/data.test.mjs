@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Flights, WEEK } from '../site/js/flights.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
 const net = new Network(json('network.json')), tt = new Timetable(json('timetable.json'), net);
@@ -94,5 +94,13 @@ test('Amtrak and NJ Transit trains have believable riders', () => {
   const { loads, stations, seats } = json('rail_riders.json'), top = {}, some = {};
   for (const [route, , , , ...days] of loads) { const k = route.slice(0, 2), most = Math.max(...days.flat()); top[k] = Math.max(top[k] || 0, most); some[k] = (some[k] || 0) + (most > 0); if (seats[route]) assert.ok(most <= seats[route] * 1.05, `${route} has ${most} riders for ${seats[route]} seats`); }
   assert.ok(top.NJ > 700 && top.NJ < 1250 && top.AM > 300, JSON.stringify(top)); assert.ok(some.NJ > 400 && some.AM > 150);
-  assert.ok(stations.AMNYP.year > 6e6 && !loads.some(v => ['NJ6', 'NJ14', 'NJ9'].includes(v[0])));
+  assert.ok(stations.AMNYP.year > 6e6 && !loads.some(v => v[0] === 'NJ9'));
+});
+
+test('every LIRR and Metro-North train has riders, on weekdays, weekends and holidays', () => {
+  const a = json('network.json'), b = json('timetable.json'); join(a, b, json('rail.json')); const net = new Network(a), table = new Timetable(b, net), riders = new Riders(json('stations.json'), net); riders.rail(json('rail_riders.json'));
+  for (const when of ['2026-12-26T16:20:00', '2026-12-29T08:15:00', '2026-12-29T23:30:00', '2027-01-09T13:00:00', '2027-01-10T18:00:00']) {
+    const now = Date.parse(when + '-05:00') / 1000, runs = table.runs(now, now, true).filter(r => /^(LI|MN|NJ6|NJ14)/.test(r.route)); assert.ok(runs.length > 40);
+    for (const run of runs) { const at = locate(run, now); if (at?.next === undefined) continue; assert.ok(riders.aboard(run, at.next, at.state, hourOfWeek(now)), `${run.route} to ${run.head} at ${when}, stop ${at.next}`); }
+  }
 });
