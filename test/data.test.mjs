@@ -60,3 +60,7 @@ test('census figures cover the metro area once, without inventing withheld ones'
   assert.ok(metro.hoods.length > 600); assert.ok(city.hoods.length > 190);
   const withheld = metro.hoods.filter(h => h[2] === 'withheld'); assert.deepEqual(withheld.map(h => h[0]).sort(), ['Brentwood', 'Wyandanch']); for (const h of withheld) assert.deepEqual(h.slice(6, 9), [null, null, null]);
 });
+
+test('trains keep their identity through the whole second', () => {
+  const keys = t => tt.runs(t).map(r => r.key).sort(); assert.deepEqual(keys(now + .9), keys(now + .1));
+});
