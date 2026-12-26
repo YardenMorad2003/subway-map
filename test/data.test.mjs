@@ -1,0 +1,55 @@
+// node --test test/   (uses feeds captured from the MTA on 22 December 2026)
+import test from 'node:test'; import { Persons } from '../site/js/persons.js';
+import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
+const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
+const net = new Network(json('network.json')), tt = new Timetable(json('timetable.json'), net);
+const idx = JSON.parse(fs.readFileSync(new URL('index.json', import.meta.url))), now = idx.captured_at;
+const pb = f => new Uint8Array(fs.readFileSync(new URL('snap3_gtfs' + f + '.pb', import.meta.url)));
+
+test('timetable has a busy weekday and quiet night', () => {
+  const day = tt.runs(now).length, night = tt.runs(now + 15 * 3600).length;
+  console.log('scheduled now', day, '3 am', night); assert(day > 350 && day < 900); assert(night > 60 && night < 300);
+});
+test('Christmas runs a Sunday timetable', () => {
+  assert.deepEqual(tt.servicesOn(2026, 12, 25), ['Sunday']); assert.deepEqual(tt.servicesOn(2026, 12, 24), ['Weekday']);
+});
+test('scheduled trains move forward at subway speeds', () => {
+  let top = 0;
+  for (const r of tt.runs(now)) for (let t = 0, d; t < 600; t += 5) {
+    const e = locate(r, now + t).d; if (d !== undefined) { assert(e >= d - .01); top = Math.max(top, (e - d) / 5); } d = e;
+  }
+  console.log('top speed m/s', top.toFixed(1)); assert(top < 45);
+});
+test('live feeds decode and nearly every trip matches a track', () => {
+  const live = new Live(net, tt); let trips = 0, dropped = [];
+  for (const f of FEEDS) {
+    const d = decodeFeed(pb(f)); assert.equal(d.timestamp, idx.feeds.find(x => x.id === 'gtfs' + f).feed_timestamp);
+    live.accept(f, d); trips += d.trips.size; dropped.push(...live.feeds.get(f).dropped);
+  }
+  const shown = live.runs(now), at = shown.map(r => ({ r, ...locate(r, now) }));
+  const count = {}; for (const { state } of at) count[state] = (count[state] || 0) + 1;
+  let partial = 0; for (const f of live.feeds.values()) for (const r of f.runs) if (r.pattern.route !== r.route) partial++;
+  console.log({ trips, dropped: dropped.length, shown: shown.length, reported: [...live.feeds.values()].flatMap(f => f.runs).filter(r => r.moving).length, count, onOtherLine: partial, status: live.status(now) });
+  console.log(dropped.slice(0, 5).map(t => [t.id, t.stops.length, t.at]));
+  assert(dropped.length < trips * .05); assert(shown.length > 250);
+  for (const a of at) assert(Number.isFinite(a.d) && a.d > -50 && a.d < a.r.pattern.shape.length + 200, a.r.key + ' ' + a.d);
+});
+
+test('invented people suit the place and the hour, and stay the same for the same figure', () => {
+  const persons = new Persons(json('persons.json'), json('places.json')), wall = [-4984, -2610], bronx = [5069, 13881];
+  const work = persons.choose(...wall, 'feet', 32.5, 'a'), home = persons.choose(...bronx, 'feet', 135, 'a');
+  assert(work.around.work > .6); assert(home.around.local > .6); const met = [-1100, 5400], tuesday = persons.choose(...met, 'feet', 34, 'a').around, far = a => 1 - a.work - a.local; assert(far(tuesday) > .25 && far(home.around) < .25, 'museums draw people from further away'); assert(work.around.pay > home.around.pay); assert.deepEqual(persons.choose(...wall, 'feet', 32.5, 'a'), work);
+  for (const kind of ['feet', 'bikes', 'cars']) for (let hour = 0; hour < 168; hour += 5) { const p = persons.choose(...bronx, kind, hour, 'b' + hour); assert(p.age >= 18 && p.home && Number.isFinite(p.pay), `${kind} ${hour}`); }
+});
+
+test('railroads join the subway and run every kind of day, also beside live trains', () => {
+  const read = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url))), a = read('network.json'), b = read('timetable.json'); join(a, b, read('rail.json'));
+  const net = new Network(a), table = new Timetable(b, net), at = s => Date.parse(s + '-05:00') / 1000;
+  for (const day of ['2026-12-24T08:30:00', '2026-12-26T12:00:00', '2026-12-27T12:00:00', '2027-02-03T17:30:00', '2027-03-03T17:30:00']) {
+    const runs = table.runs(at(day)), rail = table.runs(at(day), at(day), true); assert.equal(rail.length, runs.filter(r => isRail(r.route)).length); assert.ok(rail.length < runs.length / 2);
+    for (const system of ['LI', 'MN', 'PA']) assert.ok(rail.filter(r => r.route.startsWith(system)).length > 8, `${system} on ${day}`);
+  }
+  for (const { pattern: p, offsets: o } of table.profiles) if (isRail(p.route)) for (let i = 1; i < o.length; i++) { const v = (p.pos[i] - p.pos[i - 1]) / (o[i] - o[i - 1]); assert.ok(v >= 0 && v < 45, `${p.route} runs at ${v} m/s`); }
+});

@@ -1,0 +1,58 @@
+# Live 3D subway map
+
+A 3D map of New York City with every subway train moving along its track. Tap a train for its next stops, ride along with it, see a whole line, or tap a station for arrivals.
+
+## Run it on your computer
+
+```
+npm start
+```
+
+Then open http://localhost:8080. There is nothing to install or build, but you need Node and Python 3.
+
+## How it works
+
+- `site/` is the whole website. `site/js/main.js` ties it together.
+- `site/js/live.js` reads the MTA's live feeds every 20 seconds, straight from the browser. No key is needed.
+- `site/js/timetable.js` takes over when the live feeds can't be reached. The status at the top then says "Timetable".
+- `site/js/motion.js` estimates where a train is between stops. The MTA reports stops and times, not exact positions.
+- `site/js/week.js` plays a typical week. `site/js/riders.js` looks up the estimated riders on a train.
+- `site/style.css` has three layouts: phone upright, phone sideways, and computer. `SIDE` in `main.js` must match the media query there.
+- `site/js/fingers.js` handles two fingers on the map: zoom, turn and tilt.
+- `site/js/people.js` colours the ground and buildings by census figures. Data: `site/data/people.json`, made by `tools/census/export.py`.
+- `site/js/persons.js` guesses who a walker, cyclist or driver might be, from where and when they are. Data: `site/data/persons.json`, 21,300 invented adults made by `tools/persons/build.py <data/persons> <data/walk/blocks.csv> site/data/persons.json` (needs pandas). The script checks that nobody matches a survey record. Never ship the survey file itself, and never link these people to real people or to the companies. Where people go besides work: `site/data/places.json`, made by `tools/persons/places.py <data> site/data/persons.json site/data/places.json`; run it again after `build.py`. `Followed` in `walk.js` moves the one being looked at.
+- `site/js/tourists.js` does the same for tourists. Data: `site/data/tourists.json`, made by `tools/persons/tourists.py <data> site/data/places.json site/data/tourists.json`. Its header says which figures are published and which are our judgment.
+- `site/js/rail.js` joins Metro-North, LIRR and PATH to the subway's data before anything is drawn. Data: `site/data/rail.json`, made by `tools/build_rail.py OUT OUTSIDE_JSON TRACKS_JSON LI=GTFS MN=GTFS PA=GTFS`, then `site/data/rail_riders.json`, made by `tools/rail_riders.py site/data/rail.json OUTSIDE_JSON <data/rail> site/data/rail_riders.json`. Railroad trains always follow the timetable, also when the subway is live. After a published timetable ends its last week repeats until May 2027.
+- `site/js/firms.js` draws companies, one circle per building. Data: `site/data/firms.json`, made by `tools/business/export.py`, which also holds the privacy rules.
+- `site/js/walk.js` draws foot traffic, bikes and cars: a colour per street, and one figure per person or car close up. Data: `site/data/walk.json`, `bike.json`, `docks.json`, `cars.json` and `gates.json`.
+- `site/data/` holds tracks, the timetable, buildings, streets, land and parks.
+
+## Update the data
+
+The bundled timetable runs until 15 May 2027. To refresh it, download and unzip the [MTA timetable](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip), then run:
+
+```
+python3 tools/build_network.py UNZIPPED_FOLDER tools/structure.json site/data
+```
+
+Three more tools prepare the rest, from raw files that are not part of this folder:
+
+- `tools/clear_tracks.py RAW_CITY site/data` packs buildings, streets, landmark towers and bridges, and leaves out buildings that stand on the tracks. It needs Python's `shapely`.
+- `tools/pack_stations.py STATS_FOLDER site/data` packs the station ridership counts.
+- `node tools/estimate_loads.mjs od.csv.gz site/data/stations.json site/data/loads.json` estimates riders per train. The MTA doesn't publish that number, so this sends its counted trips along the quickest routes and shares them among the trains running that hour. Staten Island Railway has no estimate.
+
+`tools/walk/` holds the scripts that estimate foot traffic. Run them in order from one empty folder: `feats.py`, `truth.py`, `model.py`, `hours.py` (`fit.py` and `truth_mit.py` are helpers). They read the raw files in `../data/walk/` and `../data/stats/`, plus `arrivals.csv`, the riders in `od.csv.gz` added up by destination, day and hour. The paths at the top of each script may need changing. The estimate is fitted to pedestrian counts by NYC DOT, including the 2018-2019 counts in Sevtsuk et al., Nature Cities (2026), doi 10.1038/s44284-025-00383-y. That paper's own street-by-street model was used only to check ours. None of its values are in this app, because it has no licence for republishing.
+
+`tools/bike/` holds the scripts that estimate bikes. Put a month of [Citi Bike trips](https://s3.amazonaws.com/tripdata/index.html) at `zip/oct.zip` in an empty folder beside the foot traffic one, then run `trips.py`, `net.py`, `route.py`, `truth.py`, `fit.py` and `export.py` in that order. They need Python's `numpy`, `scipy`, `numba` and `shapely`, and the raw files in `../data/bike/`. Citi Bike trips are sent along likely routes that favour bike lanes. Other riders are estimated from homes and jobs, then both are fitted to NYC DOT bike counts. Dock figures are plain counts from the trip file.
+
+`tools/cars/` holds the scripts that estimate cars. Put them in an empty folder beside the foot traffic one (they use its `feats.py` and `grids.npz`), then run `roads.py`, `fit.py` and `export.py` in that order. They need Python's `numpy`, `scipy`, `scikit-learn` and `shapely`, and the raw files in `../data/cars/`. Main roads start from New York State's daily volumes, bridges and tunnels from MTA counts, and other streets from a model fitted to NYC DOT counts. `fit.py` prints how close it gets on places it was not shown. Side streets with no state figure are then lowered by 10% to 45% in `export.py`. That step is a judgment, not a measurement: on the held-back counted streets it makes estimates about 22% low, on the reasoning that counted streets are busier than the rest.
+
+`npm test` checks the timetable and live-feed code against feeds captured on 22 December 2026.
+
+## Put it online
+
+Pushing to `main` publishes `site/` with GitHub Pages, once Settings > Pages > Source is set to "GitHub Actions".
+
+## Credits
+
+Trains and timetable: MTA. People: US Census Bureau (American Community Survey 2020–2024, 2010 and 2020 censuses), shapes from NYC Planning. Cars: NYC DOT traffic counts and speeds, NYC Centerline, New York State volumes in the federal HPMS, MTA and Port Authority crossings. Ridership: MTA, via data.ny.gov. Bikes: Citi Bike trip data and NYC DOT bike counts and routes. Citi Bike has no part in this map. Foot traffic: based on NYC DOT counts and street categories, NYC Planning lots and US Census data. Buildings, landmark towers and streets: NYC Open Data. Bridges, newer towers, New Jersey, land and water: OpenStreetMap contributors, via OpenFreeMap. 3D drawing: three.js. This is not an official MTA map.

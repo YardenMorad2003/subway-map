@@ -1,0 +1,62 @@
+{
+ "captured_at": 1797958515,
+ "feeds": [
+  {
+   "id": "gtfs",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs",
+   "file": "snap3_gtfs.pb",
+   "feed_timestamp": 1797958512,
+   "trips": 242
+  },
+  {
+   "id": "gtfs-ace",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace",
+   "file": "snap3_gtfs-ace.pb",
+   "feed_timestamp": 1797958513,
+   "trips": 127
+  },
+  {
+   "id": "gtfs-bdfm",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm",
+   "file": "snap3_gtfs-bdfm.pb",
+   "feed_timestamp": 1797958508,
+   "trips": 183
+  },
+  {
+   "id": "gtfs-g",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g",
+   "file": "snap3_gtfs-g.pb",
+   "feed_timestamp": 1797958509,
+   "trips": 24
+  },
+  {
+   "id": "gtfs-jz",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz",
+   "file": "snap3_gtfs-jz.pb",
+   "feed_timestamp": 1797958513,
+   "trips": 25
+  },
+  {
+   "id": "gtfs-nqrw",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw",
+   "file": "snap3_gtfs-nqrw.pb",
+   "feed_timestamp": 1797958514,
+   "trips": 121
+  },
+  {
+   "id": "gtfs-l",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l",
+   "file": "snap3_gtfs-l.pb",
+   "feed_timestamp": 1797958507,
+   "trips": 31
+  },
+  {
+   "id": "gtfs-si",
+   "url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si",
+   "file": "snap3_gtfs-si.pb",
+   "feed_timestamp": 1797958512,
+   "trips": 7
+  }
+ ],
+ "alerts_url": "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json"
+}

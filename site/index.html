@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live 3D subway map</title>
+<meta name="claude:search" content="A 3D map of the New York City subway with every train moving along its track. Drag, tilt and zoom over the city, tap a train to see its next stops, ride along with it, or tap a station for upcoming arrivals.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ece9e3">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D map of New York City subway trains"></canvas>
+<canvas id="labels" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <button id="near" class="pill dark" aria-label="Near me"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.6l7.4 3 3 7.4z"/></svg><span>Near me</span></button>
+  <button id="clock" aria-expanded="false" aria-controls="week" title="Simulate a week"></button>
+  <button id="status" class="plain" aria-expanded="false"><i></i><span>Loading</span></button>
+  <button id="find" class="icon" aria-label="Find a station, line or view"><svg viewBox="0 0 24 24" class="line"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+  <button id="north" class="icon" aria-label="Turn the map to face north"><svg viewBox="0 0 24 24"><path d="M12 2.5 16 12H8z" fill="#d82233"/><path d="M12 21.5 8 12h8z" opacity=".45"/></svg></button>
+  <button id="about" class="icon" aria-label="About this map"><svg viewBox="0 0 24 24" class="line"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.4v.2"/></svg></button>
+</header>
+
+<div id="layers">
+  <div class="layer"><button id="people-scale" class="scale" hidden aria-label="Choose what to show"><b></b><i></i><span class="ends2"></span></button>
+  <button id="people" class="pill" aria-label="People" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.500 19.500c0-4 2.800-6.300 6.500-6.300s6.500 2.300 6.500 6.300z"/><circle cx="16.800" cy="9" r="2.700"/><path d="M17 13.300c2.800.1 4.800 2 4.800 5.200h-4.500c-.1-2-.8-3.700-2-4.900.5-.2 1.100-.3 1.700-.3z"/></svg><span>People</span></button></div>
+  <div class="layer"><button id="firms-scale" class="scale" hidden aria-label="Choose size and industry"><b></b><span class="ends2"></span></button>
+  <button id="firms" class="pill" aria-label="Businesses" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 6V4.500A1.500 1.500 0 0 1 10.500 3h3A1.500 1.500 0 0 1 15 4.500V6h4.500A1.500 1.500 0 0 1 21 7.500V12H3V7.500A1.500 1.500 0 0 1 4.500 6zM10.800 6h2.400V4.800h-2.400zM3 13.500h7.500V15h3v-1.500H21v5A1.500 1.500 0 0 1 19.500 20h-15A1.500 1.500 0 0 1 3 18.500z" fill-rule="evenodd"/></svg><span>Businesses</span></button></div>
+  <div class="layer"><div id="cars-scale" class="scale" hidden><b>Vehicles an hour</b><i></i><span><span>50</span><span>500</span><span>6,000+</span></span></div>
+  <button id="cars" class="pill" aria-label="Cars" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5.2 10 7 5.8A2 2 0 0 1 8.900 4.500h6.200A2 2 0 0 1 17 5.800L18.800 10A2.500 2.500 0 0 1 21 12.500V18.500a1 1 0 0 1-1 1h-1.500a1 1 0 0 1-1-1V17h-11v1.500a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V12.500A2.500 2.500 0 0 1 5.200 10zM7.400 10h9.200l-1.400-3.500H8.800zM6.500 12.200a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600zM17.500 12.200a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z" fill-rule="evenodd"/></svg><span>Cars</span></button></div>
+  <div class="layer"><div id="bikes-scale" class="scale" hidden><b>Bikes an hour</b><i></i><span><span>8</span><span>80</span><span>800+</span></span></div>
+  <button id="bikes" class="pill" aria-label="Bikes" aria-pressed="false"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.8"/><circle cx="18.5" cy="16.5" r="3.8"/><path d="M5.5 16.5 9 9h6.5l3 7.5M9 9l3.5 7.5L15.5 9M12.5 16.5h-7M7.5 7h3M15.5 9l-.8-3h2.6"/></g></svg><span>Bikes</span></button></div>
+  <div class="layer"><div id="feet-scale" class="scale" hidden><b>People an hour</b><i></i><span><span>40</span><span>500</span><span>6,000+</span></span></div>
+  <button id="feet" class="pill" aria-label="Foot traffic" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2.3"/><path d="M11 8 7.5 10v4M11 8l3 .6 2 3 3 1M11.5 8.5 11 14l3.5 3 1 5M11 14l-1.5 4-3 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Foot traffic</span></button></div>
+</div>
+
+<section id="week" hidden aria-label="Week simulation"></section>
+
+<section id="sheet" hidden aria-live="polite"></section>
+
+<dialog id="search" tabindex="-1">
+  <form method="dialog"><input id="q" type="search" placeholder="Station" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Station or line"><button class="plain">Close</button></form>
+  <div id="views"></div>
+  <div id="lines"></div>
+  <ul id="results"></ul>
+</dialog>
+
+<dialog id="pick" tabindex="-1">
+  <form method="dialog" class="top"><h2>Color the map by</h2><button class="plain">Close</button></form>
+  <div id="topics"></div>
+</dialog>
+
+<dialog id="info" tabindex="-1">
+  <form method="dialog" class="top"><h2>Live 3D subway map</h2><button class="plain">Close</button></form>
+  <p id="source"></p>
+  <p>Drag to move and pinch to zoom. Twist two fingers to turn the map, or slide both up or down to tilt it. Tap a train, a station or a street for details, and tap the clock to play a typical week, day and night.</p>
+  <fieldset><legend>Building height</legend>
+    <label><input type="radio" name="tall" value="auto" checked> Automatic</label>
+    <label><input type="radio" name="tall" value="1"> Full</label>
+    <label><input type="radio" name="tall" value="0.3"> Low</label>
+    <label><input type="radio" name="tall" value="0"> Hidden</label>
+  </fieldset>
+  <h3>How the numbers are made</h3>
+  <details><summary>Train positions</summary>
+  <p>The MTA doesn't publish exact train positions. It reports each train's last stop and when it should reach the next one, so the spot between stops is an estimate.</p>
+  <p>Underground lines are drawn at street level so you can see them, and buildings standing right on top of a tunnel are left out. On Automatic, buildings shrink while you follow a train or look at a station.</p>
+  </details>
+  <details><summary>Riders and stations</summary>
+  <p>Station figures are the MTA’s own counts of people entering, averaged over four ordinary weeks from October to December 2026. The MTA doesn’t publish riders per train, so those are our estimate: we send its October 2026 trips between stations along the quickest routes and share them among the trains running that hour.</p>
+  </details>
+  <details><summary>People</summary>
+  <p>These figures come from the US Census Bureau’s American Community Survey, averaged over 2020 to 2024. It’s a survey, so every figure has a margin of error. From far away the map shows neighborhoods. Closer in it shows census tracts, areas of about 4,000 people, which are much rougher: a typical tract’s income could be off by about 29% either way.</p>
+  <p>The Census doesn’t publish medians for these neighborhoods, so we work them out from the number of households in each income and rent bracket. For the city and boroughs, the same method lands within about 1.2% of the published incomes. Population change compares the 2010 and 2020 census counts. Parks, airports, cemeteries and places with fewer than 50 people aren’t colored.</p>
+  </details>
+  <details><summary>Businesses</summary>
+  <p>Each circle is a building with one or more private companies, about 34,700 in all. Jobs, revenue and value are estimates, not reported figures. They start from public records: 2020 and 2021 pandemic loans, retirement plan filings, and filings with the federal securities regulator. Revenue and value mostly come from industry averages, so a single company can be far off.</p>
+  <p>This isn’t every business. Most large public companies, nonprofits, government offices and shops are missing, and a company’s jobs are all counted at one address. Sole owners and companies based in small homes are left out, and small companies that carry a person’s name are shown without figures.</p>
+  </details>
+  <details><summary>Foot traffic</summary>
+  <p>Foot traffic is our estimate too. We start from the city’s own counts at about 100 places since 2023, and work out the rest from the city’s street categories and from nearby homes, shops, offices and subway stations. We tested it on counted places it hadn’t seen: about half the estimates were within about 50% of the count, and three in four were between half and double. Quiet streets are the least certain. Paths inside parks aren’t included. Zoom in and each figure stands for one person, but the figures aren’t real people being tracked.</p>
+  </details>
+  <details><summary>Who the people might be</summary>
+  <p>Zoom in and tap a walker, a cyclist or a car to see who it might be. Everyone you meet is invented. We made up 21,300 adults from anonymous census survey answers (2020 to 2024), mixing and rounding them so that their jobs, pay, homes and trips fit together but nobody matches a survey answer. They are never linked to real people or to the companies on this map.</p>
+  <p>For each spot and hour we work out who is likely to be outside: people who live nearby, people who work nearby and people from elsewhere. Jobs by industry and travel times come from the census. How often people go out, when and what for comes from the city’s 2024 travel survey of about 3,500 adults. It depends on income and age: in homes earning $200,000 or more, people eat out about 60% more often than in homes under $25,000. Shops, restaurants, museums and parks draw people from further away, and the MTA’s estimates of weekend subway trips show which areas they come from.</p>
+  <p>Some parts are our judgment: who works weekends, how many drivers and cyclists are working, and how many museum and landmark visitors live in the city. We don’t know which shops attract richer or poorer customers, so that isn’t included.</p>
+  <p>As a group, the invented people match the city closely: median age is within a year, schooling, work and travel are within about two percentage points, and typical pay is within about 5% (about 7% for a single area). A single guess can easily be wrong, so “Guess again” shows someone else it could be. Children are left out.</p>
+  </details>
+  <details><summary>Tourists</summary>
+  <p>Some walkers are tourists: people from 50 miles away or more, or staying the night. They are invented too. The city’s tourism office reports 65 million visitors in 2025, 12.5 million of them from abroad, and names the top countries. We place them around hotels, landmarks, and the shops and restaurants near both.</p>
+  <p>Much of this is a guess. Home states and lengths of stay come from old or rough figures, and ages and incomes of foreign visitors come from a 2025 survey of visitors to the whole United States. The hours tourists keep, their spending and how many outings they make are our judgment. We set the total so that about half the people in Times Square are from out of town, as a street survey found there in 2017.</p>
+  </details>
+  <details><summary>Metro-North, LIRR and PATH</summary>
+  <p>These trains always follow their published timetables, so delays won’t show. The newest PATH timetable we could find ended in November 2026, so PATH trains repeat a normal week from it. Trains going further than the map disappear at its edge. Metro-North’s lines west of the Hudson aren’t included.</p>
+  <p>Riders on board are estimates. For the LIRR they are average measured loads from October 2026. For Metro-North and PATH they start from a count of riders entering and leaving Manhattan on one workday in 2024, shared among each train’s stops. There is nothing to go on for Metro-North at weekends, so those trains show no riders. Yearly station figures for the LIRR and Metro-North are worked out from ticket sales.</p>
+  </details>
+  <details><summary>Bikes</summary>
+  <p>Bikes are our estimate as well. Citi Bike publishes every ride’s start and end but not its path, so we send October 2026’s five million rides along likely streets, favoring bike lanes. Other people’s bikes are worked out from where people live and work, then scaled to the city’s bike counts. At counted places we held back, about half the estimates were within about 45% of the count, and three in four were between half and double. Station figures, shown when you tap a dot, are real rides.</p>
+  </details>
+  <details><summary>Cars</summary>
+  <p>Cars are our estimate too, and include taxis, trucks and buses. Main roads start from New York State’s daily volumes, and side streets from the city’s traffic counts, some of them years old. When we hid counts and guessed them, more than half the main road estimates were within 30%. Side streets are much less certain: about four in ten were off by more than double or half. We also lowered side streets that have no count by 10% to 45%. That is our judgment, because counts tend to be taken on busier streets. Each car on a street is drawn at a typical speed for that kind of road. Tap a diamond for real counts at bridges, tunnels and congestion zone entries.</p>
+  </details>
+  <details><summary>Sources</summary>
+  <p class="small">Trains and timetable: MTA, and the Port Authority for PATH. Railroad riders: MTA, the Port Authority and the NYMTC Hub Bound Travel report 2024. Tourists: NYC Tourism + Conventions, the New York State Comptroller, the National Travel and Tourism Office, published surveys at landmarks, and hotels from OpenStreetMap and NYC Open Data. Businesses: estimates based on SBA pandemic loan records, Department of Labor Form 5500 and SEC filings. Invented passers-by: US Census Bureau survey microdata (PUMS) 2020–2024 and job counts (LODES) 2024, the NYC DOT Citywide Mobility Survey 2024, MTA trip estimates and published attendance figures. People: US Census Bureau, American Community Survey 2020–2024 and the 2010 and 2020 censuses, with neighborhood shapes from NYC Planning. Buildings, landmark towers and streets: NYC Open Data. Ridership: MTA, via data.ny.gov. Cars: based on NYC DOT traffic counts and speeds, New York State volumes in the federal HPMS, MTA and Port Authority crossings. Bikes: based on Citi Bike trip data and NYC DOT bike counts and routes. Foot traffic: based on NYC DOT pedestrian counts and street categories, NYC Planning lot data, the US Census Bureau, and DOT counts in Sevtsuk et al., Nature Cities (2026). Railroad tracks, bridges, newer towers, New Jersey, land and water: OpenStreetMap contributors, via OpenFreeMap. This is not an official MTA map, and Citi Bike has no part in it.</p>
+  </details>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<div id="loading"><p>Laying track</p><progress max="1" value="0"></progress></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

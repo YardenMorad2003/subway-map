@@ -1,0 +1,243 @@
+// The panel at the bottom (at the left on a computer): one train, one station, or one line.
+import { bullet, serves } from './network.js';
+import { isRail } from './rail.js';
+import { locate } from './motion.js';
+import { hourOfWeek } from './riders.js';
+import { say } from './people.js';
+import { dollars } from './firms.js';
+
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
+const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
+const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'line'); p.setAttribute('d', d); s.append(p); return s; };
+
+export function distance(m) {
+  const mi = m / 1609.34; return mi < .1 ? Math.max(0, Math.round(m * 3.281 / 10) * 10) + ' ft' : mi.toFixed(1) + ' mi';
+}
+export const minutes = s => s < 30 ? 'Now' : Math.max(1, Math.round(s / 60)) + ' min';
+
+const num = n => n.toLocaleString('en-US'), clock = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`, DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+export class Sheet {
+  constructor(root, net, act) { this.root = root; this.net = net; this.act = act; this.key = ''; }
+  badge(route, small) {
+    const { letter, diamond } = bullet(route), i = this.net.routes[route] || this.net.routes.GS;
+    return el('span', { class: 'b' + (small ? ' s' : '') + (diamond ? ' express' : '') + (letter.length > 1 ? ' wide' : ''), css: { '--c': i.color, '--t': i.text }, 'aria-label': `${letter} train` }, el('span', {}, letter));
+  }
+  close() { this.root.hidden = true; this.root.replaceChildren(); this.key = ''; }
+  /** Rebuild only when the contents change, so scrolling and focus survive the clock ticking. */
+  show(key, build) {
+    if (this.key === key) return false;
+    const top = this.key.split('#')[0] === key.split('#')[0] ? [this.root.scrollTop, this.root.querySelector('.stops')?.scrollLeft || 0] : [0, 0];
+    this.key = key; this.root.replaceChildren(...build()); this.root.hidden = false; this.root.scrollTop = top[0];
+    const s = this.root.querySelector('.stops'); if (s) s.scrollLeft = top[1]; return true;
+  }
+  head(badge, title) { return el('header', {}, ...(badge ? [badge] : []), el('h2', {}, title), el('button', { class: 'icon', type: 'button', 'aria-label': 'Close', onclick: () => this.act.clear() }, icon(ICON.close))); }
+  action(name, label, on, go) { return el('button', { class: 'pill' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: go }, icon(ICON[name]), label); }
+
+  train(t, now, { ride, only, follow }) {
+    const { run, info } = t, p = run.pattern, at = i => this.net.stations[p.stops[i]], edge = i => at(i).name === '~edge', name = i => edge(i) ? 'Leaves the map' : at(i).name;
+    const ahead = []; for (let i = info.next; i <= run.to; i++) if (!run.skips?.(i)) ahead.push(i);
+    this.show(`t${t.key}#${info.next}${ride}${only}${follow}${ahead.length}`, () => [
+      this.head(this.badge(run.route), 'to ' + run.head), el('p', { class: 'now' }),
+      el('ol', { class: 'stops', css: { '--c': (this.net.routes[run.route] || {}).color } }, ...ahead.map(i => el('li', {}, edge(i) ? el('div', { class: 'edge' }, name(i), el('small', { 'data-i': i })) : el('button', { onclick: () => this.act.station(at(i).group) }, name(i), el('small', { 'data-i': i }))))),
+      el('div', { class: 'actions' },
+        this.action('ride', 'Ride along', ride, () => this.act.ride()),
+        this.action('line', 'Whole line', !!only, () => this.act.line(only ? null : run.route)),
+        follow ? null : this.action('find', 'Back to train', false, () => this.act.train(t))),
+      el('div', { class: 'stats', id: 'aboard' }),
+    ]);
+    this.aboard(t, now);
+    const left = distance(info.left), next = name(info.next), s = this.root.querySelector('.now');
+    s.textContent = edge(info.next) ? (info.next ? `Leaving the map on the way to ${run.head}` : 'Coming onto the map') : info.state === 'station' ? `At ${next}` : info.state === 'approaching' ? `Arriving at ${next}` : `Next stop ${next}, ${left}, ${minutes(run.arr[info.next] + info.late - now).toLowerCase()}`;
+    for (const x of this.root.querySelectorAll('small[data-i]')) { const i = +x.dataset.i; x.textContent = i === info.next && info.state === 'station' ? 'Here' : minutes(run.arr[i] + info.late - now) + (i === info.next ? ' · ' + left : ''); }
+  }
+
+  total(trains, now) { const w = hourOfWeek(now); let n = 0; for (const t of trains) n += this.riders?.aboard(t.run, t.info.next ?? 0, t.info.state, w)?.riders || 0; return n; }
+
+  aboard(t, now) {
+    const box = this.root.querySelector('#aboard'), p = t.run.pattern, r = this.riders?.aboard(t.run, t.info.next, t.info.state, hourOfWeek(now));
+    const a = locate(t.run, now), b = locate(t.run, now + 1), mph = a.state === 'moving' && b.d > a.d ? Math.round((b.d - a.d) * 2.237) : 0;
+    const facts = `${p.cars} cars, ${num(Math.round(p.length * 3.281 / 10) * 10)} ft long${mph ? `, about ${mph} mph` : ''}.`;
+    const key = JSON.stringify([r?.riders, facts]); if (box.dataset.key === key) return; box.dataset.key = key;
+    if (!r) { box.replaceChildren(el('p', {}, facts)); return; }
+    if (r.rail) {
+      const full = r.riders / r.seats; box.replaceChildren(el('div', { class: 'big' }, el('b', {}, `About ${num(r.riders)} riders`), el('span', {}, full < .7 ? 'Plenty of seats' : full < 1 ? 'Most seats taken' : 'Some people standing')),
+        el('p', {}, `An estimate for a typical train here at this hour, not a count, with about ${num(Math.round(r.seats / 50) * 50)} seats. ${facts}`)); return;
+    }
+    const share = r.riders / r.limit, seats = r.seats / r.limit * 100 + '%', mood = r.riders <= r.seats * .7 ? 'Plenty of seats' : r.riders <= r.seats * 1.1 ? 'Most seats taken' : share < .7 ? 'Standing room' : share < 1 ? 'Crowded' : 'Packed';
+    box.replaceChildren(el('div', { class: 'big' }, el('b', {}, `About ${num(r.riders)} riders`), el('span', {}, mood)),
+      el('div', { class: 'fill', role: 'img', 'aria-label': `${Math.round(share * 100)} percent of the MTA planning limit` }, el('i', { css: { width: Math.min(100, share * 100) + '%', background: (this.net.routes[t.run.route] || {}).color } }), el('u', { css: { left: seats } })),
+      el('div', { class: 'ends' }, el('span', { css: { left: seats } }, `${num(r.seats)} seats`), el('span', {}, `${num(r.limit)} planned limit`)),
+      el('p', {}, `An estimate for a typical train here at this hour, not a count. ${facts}`));
+  }
+
+  teaser(group) {
+    const s = this.riders?.station(group); if (!s || s.weekday === null) return [];
+    if (s.rail) return s.year ? [el('p', { class: 'now' }, `About ${s.year >= 1e6 ? (s.year / 1e6).toFixed(1) + ' million' : num(Math.round(s.year / 5000) * 5000 || 5000)} trips start here a year, estimated from ticket sales`)] : [el('p', { class: 'now' }, `${num(s.weekday)} riders enter on a weekday`)];
+    return [el('p', { class: 'now' }, `${num(s.weekday)} riders on a weekday, ${s.rank === 1 ? 'the busiest station in the system' : `No. ${s.rank} of ${this.riders.ranked} stations`}`)];
+  }
+
+  figures(group, now) {
+    const s = this.riders?.station(group); if (!s || s.year) return [];
+    const box = el('div', { class: 'stats' }), step = s.ada === 1 ? 'Step-free access.' : s.ada === 2 ? 'Partly step-free.' : s.rail ? 'These are PATH’s own counts for 2025.' : 'No step-free access.';
+    if (s.weekday === null) { box.append(el('p', {}, `The MTA doesn’t count riders at this station. ${step}`)); return [box]; }
+    const w = hourOfWeek(now), d = Math.floor(w / 24), h = Math.floor(w % 24), day = s.hours.slice(d * 24, d * 24 + 24).map(v => v || 0), top = Math.max(...day, 1), peak = day.indexOf(top);
+    box.append(el('div', { class: 'big' }, el('b', {}, `${num(s.weekday)} riders a weekday`), s.rail ? null : el('span', {}, s.rank === 1 ? 'Busiest station' : `No. ${s.rank} of ${this.riders.ranked}`)),
+      el('div', { class: 'bars', role: 'img', 'aria-label': `People entering by hour on a ${DAYS[d]}, busiest at ${clock(peak)}` }, ...day.map((v, i) => el('i', { class: i === h ? 'on' : '', title: `${clock(i)}: ${num(v)}`, css: { height: Math.max(2, v / top * 100) + '%' } }))),
+      el('div', { class: 'ends' }, el('span', {}, '12 AM'), el('span', {}, 'Noon'), el('span', {}, '11 PM')),
+      el('p', {}, `On a ${DAYS[d]}, about ${num(day[h])} people enter between ${clock(h)} and ${clock((h + 1) % 24)}. The busiest hour starts at ${clock(peak)}, with ${num(top)}. Saturdays see ${num(s.sat)} riders and Sundays ${num(s.sun)}. ${s.rail ? '' : 'Connected stations are counted together. '}${step}`));
+    return [box];
+  }
+
+  station(group, runs, now) {
+    const ways = new Map();
+    for (const run of runs) for (const s of group.members) {
+      const i = run.pattern.stops.indexOf(s.i); if (i < run.from || i >= run.to || run.skips?.(i)) continue;
+      const { next, late } = locate(run, now), wait = run.arr[i] + late - now;
+      if (next > i || wait > 3600 || run.dep[i] + late < now) continue;
+      const way = (run.pattern.dir ? s.south : s.north) || (run.pattern.dir ? 'Southbound' : 'Northbound');
+      if (!ways.has(way)) ways.set(way, []); ways.get(way).push({ run, wait });
+    }
+    const variety = v => new Set(v.map(x => x.run.route)).size, list = [...ways].sort((a, b) => variety(b[1]) - variety(a[1]) || a[0].localeCompare(b[0]));
+    for (const [, v] of list) { v.sort((a, b) => a.wait - b.wait); v.length = Math.min(v.length, variety(v) > 1 ? 5 : 3); }
+    this.show(`s${group.key}#${Math.floor(hourOfWeek(now))}${!!this.riders}${list.map(([w, v]) => w + v.map(x => x.run.key + minutes(x.wait))).join()}`, () => [
+      this.head(null, group.name), el('div', { class: 'bullets under' }, ...group.routes.map(r => this.badge(r === 'S' ? 'GS' : r === 'SIR' ? 'SI' : r, true))),
+      ...this.teaser(group),
+      list.length ? el('div', { class: 'ways' }, ...list.map(([w, v]) => el('div', {}, el('h3', {}, w), ...v.map(({ run, wait }) =>
+        el('button', { onclick: () => this.act.key(run.key) }, isRail(run.route) ? el('i', { class: 'branch', title: this.net.routes[run.route].name, css: { background: this.net.routes[run.route].color } }) : this.badge(run.route, true), el('span', {}, run.head), el('b', {}, minutes(wait))))))) : el('p', { class: 'now' }, 'No trains due here in the next hour.'),
+      ...this.figures(group, now),
+    ]);
+  }
+
+  /** A day in bars, with the current hour picked out. */
+  day(values, h, d, what, kind) {
+    const top = Math.max(...values, .1), peak = values.indexOf(top);
+    return [el('div', { class: `bars ${kind}`, role: 'img', 'aria-label': `${what} by hour on a ${DAYS[d]}, busiest at ${clock(peak)}` }, ...values.map((v, k) => el('i', { class: k === h ? 'on' : '', title: `${clock(k)}: about ${num(Math.round(v))}`, css: { height: Math.max(2, v / top * 100) + '%' } }))),
+      el('div', { class: 'ends' }, el('span', {}, '12 AM'), el('span', {}, 'Noon'), el('span', {}, '11 PM'))];
+  }
+
+  street(s, hour) {
+    const flow = s.flow, bikes = flow.style.kind === 'bikes', cars = flow.style.kind === 'cars', d = Math.floor(hour / 24), h = Math.floor(hour % 24), i = s.i, least = bikes ? 5 : 20;
+    const about = n => n < least ? `Fewer than ${least}` : 'About ' + num(n < 200 ? Math.round(n / (bikes ? 5 : 10)) * (bikes ? 5 : 10) : n < 1000 ? Math.round(n / 50) * 50 : Math.round(n / 100) * 100), low = t => t[0].toLowerCase() + t.slice(1);
+    this.show(`${flow.style.kind}${i}#${d}/${h}`, () => {
+      const day = Array.from({ length: 24 }, (_, k) => flow.hourly(i, d * 24 + k)), top = Math.max(...day), peak = day.indexOf(top), c = flow.counted.get(i), thing = cars ? 'vehicles' : bikes ? 'bikes' : 'people', mph = cars && flow.measured(i, hour);
+      const seen = !c ? null : cars ? `The city counted about ${num(c[0])} vehicles a weekday here in ${c[1]}.` : !bikes ? `The city has counted people here. Its average since 2023: ${num(c[0])} an hour on a weekday morning, ${num(c[1])} in the late afternoon and ${num(c[2])} at Saturday midday.`
+        : c[2] === 'counter' ? `The city has a bike counter here. Its autumn average is ${num(c[0])} bikes a weekday and ${num(c[1])} a day on weekends.` : `When the city last counted here by hand, it saw about ${num(c[0])} bikes from 7 AM to 7 PM on a weekday.`;
+      return [this.head(null, s.name), el('div', { class: 'stats flat' },
+        el('div', { class: 'big' }, el('b', {}, `${about(day[h])} ${thing} an hour`), el('span', {}, `${DAYS[d]}, ${clock(h)}`)),
+        ...this.day(day, h, d, cars ? 'Vehicles' : bikes ? 'Bikes' : 'People walking', cars ? 'car' : bikes ? 'bike' : 'walk'),
+        el('p', {}, `The busiest hour on a ${DAYS[d]} starts at ${clock(peak)}, with ${low(about(top))} ${thing}. This is an estimate for ${cars ? (flow.forward[i] % 255 ? 'both directions' : 'one direction') + ' on a fall day' : bikes ? 'both directions on an October day' : 'both sidewalks on a mild day'}, not a count.`),
+        mph ? el('p', {}, `City sensors measure an average of ${mph} mph here at this hour.`) : null, seen ? el('p', {}, seen) : null)];
+    });
+  }
+
+  /** The companies in one building, or one of them. */
+  /** Someone on the street. `p` is null while the figures load, false if they couldn't. */
+  person(w, p, following) {
+    this.show(`w${w.id}#${p ? p.i : p}${following}${p ? w.street : ''}`, () => {
+      const kind = w.flow.style.kind, noun = { feet: 'walker', bikes: 'cyclist', cars: 'driver' }[kind], street = w.flow.names[w.flow.name[w.street]];
+      const actions = el('div', { class: 'actions' }, p ? el('button', { class: 'pill', onclick: () => this.act.another() }, 'Guess again') : null, following ? null : el('button', { class: 'pill', onclick: () => this.act.follow() }, `Follow this ${noun}`), el('button', { class: 'pill', onclick: () => this.act.street(w.flow.piece(w.k)) }, `About ${street}`));
+      if (!p) return [this.head(null, `A ${noun}`), el('p', { class: 'now' }, p === null ? 'Working out who this might be…' : 'The figures couldn’t load. Check your connection, close this and tap again.'), actions];
+      const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), usd = n => '$' + num(n), cash = n => n >= 4e5 ? '$400,000 or more' : usd(n), h = Math.floor(p.hour % 24), when = `${DAYS[Math.floor(p.hour / 24) % 7]} around ${clock(h)}`, a = p.around, pct = v => Math.round(v * 100) + '%';
+      if (p.tourist) return this.tourist(p, actions, { row, usd, crowd: this.crowd(a, noun, when, row, pct, usd) });
+      const time = q => { const m = q * 15 % 60, t = Math.floor(q / 4); return `${t % 12 || 12}:${String(m).padStart(2, '0')} ${t < 12 ? 'AM' : 'PM'}`; }, works = !p.status;
+      const doing = { home: 'Probably on the way to work', back: 'Probably on the way home from work', arrive: 'Probably on the way to work', lunch: 'Probably on a break from work nearby', depart: 'Probably just left work', drives: kind === 'bikes' ? 'Probably making deliveries' : 'Probably driving for work' }[p.role]
+        || (p.to ? `Probably visiting ${p.to}` : 'Probably ' + { shop: 'out shopping', eat: 'going out to eat or for a coffee', outdoors: 'out for exercise or fresh air', social: 'visiting friends or family', culture: 'out for fun, such as a show or a museum', community: 'going to a service or community event', errand: 'running an errand or picking someone up' }[p.why]) + (p.role === 'visit' ? '' : ', close to home');
+      const job = works ? p.job : p.status === 1 ? 'Looking for work' : p.student && p.age < 45 ? 'Student' : p.age > 64 ? 'Probably retired' : 'Not in paid work', others = p.size - 1, BORO = ['outside the city', 'Manhattan', 'the Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
+      const home = !p.tenure ? 'Shared housing, such as a dormitory' : [p.married && others ? (others > 1 ? `Married, home of ${p.size}` : 'With a spouse') : others ? `Home of ${p.size === 8 ? '8 or more' : p.size}` : 'Alone', p.kids && others > (p.married ? 1 : 0) ? 'with children' : ''].filter(Boolean).join(', ');
+      const trip = ['', 'Car', 'Bus', 'Subway', 'Commuter train', 'Light rail', 'Ferry', 'Taxi or ride app', 'Motorcycle', 'Bicycle', 'On foot', 'Works from home', 'Other'][p.mode], school = ['No high school diploma', 'High school', 'Some college', 'Two-year degree', 'Bachelor’s degree', 'Master’s degree', 'Doctorate, law or medical degree'][p.edu];
+      return [this.head(null, `${p.woman ? 'Woman' : 'Man'}, ${p.age > 89 ? '90 or older' : p.age}`), el('p', { class: 'now' }, doing), el('p', { class: 'invented' }, el('b', {}, 'Invented person. '), 'A guess from census statistics, not a real individual.'),
+        el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, job)), el('div', { class: 'big income' }, el('span', {}, 'Yearly income'), el('b', {}, cash(p.income))),
+          el('p', {}, !p.income ? 'No income of their own. About one adult in eight in the city has none.' : !works ? `Probably from ${p.age > 61 ? 'Social Security, a pension or savings' : 'benefits, family support or earlier work'}.` : !p.pay ? 'None of it is pay from a job.' : (p.income > p.pay ? `${cash(p.pay)} is pay from the job. That pay is` : (p.own ? 'Mostly from their own business. That is' : 'Mostly from the job. That is')) + ` higher than about ${p.above}% of working New Yorkers.`)), actions,
+        el('div', { class: 'stats table facts' }, ...[works && row('Industry', p.trade), works && p.own ? row('Employment', 'Self-employed') : null, works && p.hours ? row('Hours a week', p.hours) : null, works && p.mode && p.mode !== 11 ? row('Works in', p.work ? BORO[p.work] : 'Outside the city') : null,
+          works && p.mode ? row('Usual trip to work', trip + (p.mode === 11 || !p.minutes ? '' : `, ${p.minutes} min`)) : null, works && p.mode && p.mode !== 11 && p.leave >= 0 ? row('Leaves home', 'About ' + time(p.leave)) : null, row('Education', school + (p.student && works ? ', still studying' : '')),
+          row('Lives in', p.home.replace(/, &/g, ' &')), row('Household', home), p.size > 1 && p.together ? row('Household income', cash(p.together)) : null, p.tenure ? row('Home', p.tenure === 1 ? 'Owned' : p.rent ? `Rented, ${usd(p.rent)} a month` : 'No rent') : null, row('Born in', p.born), row('Language at home', p.tongue || 'English')].filter(Boolean)),
+        this.crowd(a, noun, when, row, pct, usd)];
+    });
+  }
+  /** Everyone it could have been at this spot and hour. */
+  crowd(a, noun, when, row, pct, usd) {
+    const rest = Math.max(0, 1 - a.work - a.local - (a.tourists || 0));
+    return el('div', { class: 'stats' }, el('h3', {}, `Likely ${noun}s here, ${when}`), el('div', { class: 'table' }, row('Working nearby', pct(a.work)), row('Living nearby', pct(a.local)), a.tourists === null ? null : row('Tourists', pct(a.tourists)), row('From elsewhere in the area', pct(rest))),
+      el('h3', {}, a.tourists === null ? 'About them' : 'Leaving tourists out'), el('div', { class: 'table' }, row('Four-year degree', pct(a.degree)), row('Born abroad', pct(a.abroad)), a.pay ? row('Typical pay from a job', usd(a.pay)) : null),
+      el('p', {}, (a.jobs.length ? `Most common jobs: ${a.jobs.map(([j]) => j[0].toLowerCase() + j.slice(1)).join('; ')}. ` : '') + 'Adults only.' + (a.tourists === null ? ` Tourists are counted among walkers, not ${noun}s.` : '')));
+  }
+  tourist(p, actions, { row, usd, crowd }) {
+    const doing = p.to ? `Probably visiting ${p.to}` : 'Probably ' + { hotel: 'on the way to or from a hotel nearby', sight: 'seeing the sights', shop: 'out shopping', eat: 'going out to eat', show: 'on the way to a show', host: 'staying with friends or family nearby' }[p.place];
+    const why = ['Vacation', 'Business', 'Visiting friends or family'][p.why], with_ = p.party === 1 ? 'Alone' : p.kids ? `Family of ${p.party}` : p.party === 2 ? 'With one other person' : `Group of ${p.party}`;
+    return [this.head(null, `${p.woman ? 'Woman' : 'Man'}, ${p.age}`), el('p', { class: 'now' }, doing), el('p', { class: 'invented' }, el('b', {}, 'Invented person. '), 'A guess from visitor statistics, not a real individual.'),
+      el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, `Tourist from ${p.from}`)), el('div', { class: 'big income' }, el('span', {}, 'Household income, yearly'), el('b', {}, usd(p.income * 1000))), el('p', {}, 'Before taxes, in U.S. dollars.')), actions,
+      el('div', { class: 'stats table facts' }, row('Reason for the trip', why), row('In the city for', p.nights ? `${p.nights} ${p.nights === 1 ? 'night' : 'nights'}` : 'The day'), p.nights ? row('Staying', ['At a hotel', 'With friends or family', 'In a rented home'][p.stay]) : null, row('Traveling', with_), row('Spends in the city', `About ${usd(p.spend)} a day`)), crowd];
+  }
+  site(s, firm, all) {
+    this.show(`b${s.x},${s.y}#${firm ? firm.name + firm.trade : ''}${all.trade}`, () => {
+      if (!firm) {
+        const most = 40, rows = s.list.slice(0, most), total = s.list.reduce((n, f) => n + (f.jobs || 0), 0);
+        return [this.head(null, `${num(s.list.length)} companies here`), el('p', { class: 'now' }, `About ${num(total)} estimated jobs in total`),
+          el('div', { class: 'stats table' }, ...rows.map(f => el('button', { class: 'row two', onclick: () => this.act.site(s, f, false) }, el('span', {}, f.name, el('small', {}, all.industries[f.trade])), el('b', {}, f.hidden || f.jobs === null ? '' : `${num(f.jobs)} ${f.jobs === 1 ? 'job' : 'jobs'}`)))),
+          el('div', { class: 'stats' }, el('p', {}, `${s.list.length > most ? `Showing the ${most} largest. ` : ''}Jobs are estimates. A company’s jobs are all counted at one address, often its head office.`))];
+      }
+      const basis = all.basis[firm.basis], row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), low = dollars(firm.low), high = dollars(firm.high);
+      const why = { ppp: 'Jobs come from its 2020 or 2021 pandemic loan, moved forward by its industry’s trend. Revenue and value come from industry averages.', 'ppp+plan': 'Jobs come from its 2020 or 2021 pandemic loan and its retirement plan filings. Revenue and value come from industry averages.', plan: 'Jobs are the people in its retirement plan, so the real number may be higher or lower. Revenue and value come from industry averages.', adviser: 'Based on its filing with the federal securities regulator (SEC). The value is a guess from industry averages.', fundraising: 'Based on a fundraising notice it filed with the SEC. The value is a guess from the money raised.' }[basis];
+      return [this.head(null, firm.name), el('p', { class: 'now' }, all.industries[firm.trade]),
+        el('div', { class: 'stats table' }, ...(firm.hidden ? [el('p', {}, 'This small company carries a person’s name, so its figures aren’t shown.')] : [row('Jobs', firm.jobs === null ? 'Unknown' : 'About ' + num(firm.jobs)), row('Yearly revenue', firm.revenue === null ? 'Unknown' : 'About ' + dollars(firm.revenue)), row('Company value', low === high ? 'About ' + low : `${low} to ${high}`)])),
+        firm.hidden ? null : el('div', { class: 'stats' }, el('p', {}, `These are estimates, not reported figures. ${why}`)),
+        s.list.length > 1 ? el('div', { class: 'actions back' }, el('button', { class: 'pill', onclick: () => { this.act.site(s, null, false); } }, `All ${num(s.list.length)} companies here`)) : null].filter(Boolean);
+    });
+  }
+
+  /** A neighborhood's census profile. Every row recolours the map when tapped. */
+  area({ hood, tract }, p) {
+    const m = p.measure, at = p.at, city = p.places[0], boro = p.places[hood.boro], near = p.close && tract.values;
+    this.show(`a${hood.i}#${at}${near ? p.tracts.indexOf(tract) : ''}`, () => {
+      const v = hood.values[at], r = p.rank(hood), top = r.high <= r.low, n = top ? r.high : r.low, nth = n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+      const t = near && tract.values[at], moe = near && tract.moe[at], rough = u => u === 'usd' ? '$' + num(m.key === 'rent' ? Math.round(moe / 10) * 10 : Math.round(moe / 100) * 100) : u === 'pct' ? Math.max(1, Math.round(moe)) + ' points' : moe.toFixed(1) + ' years';
+      const bars = (title, names, mine, theirs, most) => {
+        const list = names.map((name, i) => [name, mine[i] / 10, theirs[i] / 10]); if (most) { list.sort((a, b) => b[1] - a[1]); list.length = Math.min(most, list.length); } const wide = Math.max(...list.map(x => Math.max(x[1], x[2])), 1);
+        return [el('h3', {}, title), el('div', { class: 'shares' }, ...list.map(([name, a, b]) => el('div', {}, el('span', {}, name), el('div', { class: 'fill' }, el('i', { css: { width: a / wide * 100 + '%' } }), el('u', { css: { left: Math.min(99, b / wide * 100) + '%' } })), el('b', {}, say({ unit: 'pct' }, a)))))];
+      };
+      return [this.head(null, hood.name), el('p', { class: 'now' }, `${boro.name}, about ${num(Math.round(hood.pop / 100) * 100)} people`),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, v)), el('span', {}, v === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}`)),
+          el('p', {}, `${m.title}${m.of ? `, ${m.of}` : ''}. ${boro.name}: ${say(m, boro.values[at])}. New York City: ${say(m, city.values[at])}.`),
+          near && t !== null ? el('p', {}, `The small area you tapped is a census tract of about ${num(Math.round(tract.pop / 100) * 100)} people. Its figure: ${say(m, t)}${moe ? `, give or take ${rough(m.unit)}` : ''}.`) : null),
+        el('div', { class: 'stats' }, ...p.mixes.flatMap(([title, names], i) => bars(title, names, hood.mix[i], city.mix[i], [0, 0, 6, 6][i])),
+          el('p', {}, 'The line on each bar is the city average.'),
+          hood.born?.length ? el('h3', {}, 'Most common birthplaces abroad') : null, hood.born?.length ? el('p', { class: 'plain-text' }, hood.born.map(([k, c]) => `${p.born[k].replace(/ \(.*/, '')} (${num(Math.round(c / 100) * 100 || c)})`).join(', ') + '.') : null),
+        el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, 'City')),
+          ...p.measures.map((q, i) => el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
+        el('div', { class: 'stats' }, el('p', {}, 'Survey averages for 2020 to 2024 from the US Census Bureau, so they have a margin of error. Neighborhood medians are our estimate from its income and rent brackets. Population change compares the 2010 and 2020 census counts.'))];
+    });
+  }
+
+  /** A bridge, tunnel or zone entry where vehicles are counted one by one. */
+  gate(g, hour) {
+    const d = Math.floor(hour / 24), h = Math.floor(hour % 24), zone = g.kind === 'zone';
+    this.show(`g${g.i}#${d}/${h}`, () => {
+      const top = [this.head(null, g.name), el('p', { class: 'now' }, zone ? 'Entry to the congestion zone' : g.kind === 'port' ? 'Port Authority crossing, into New York only' : 'MTA crossing')];
+      if (!g.hours) return [...top, el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `${num(Math.round(g.extra / 100) * 100 || g.taxis)} vehicles a day`)), el('p', {}, `A real count for September 2026, still preliminary. ${g.trucks}% were trucks. The Port Authority doesn’t publish hours or the other direction.`))];
+      const day = g.hours.slice(d * 24, d * 24 + 24), sum = day.reduce((a, b) => a + b, 0);
+      return [...top, el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `${num(Math.round(sum / 100) * 100)} vehicles on a ${DAYS[d]}`), el('span', {}, `${num(day[h])} at ${clock(h)}`)),
+        ...this.day(day, h, d, 'Vehicles', 'car'),
+        el('p', {}, `Real counts${zone ? ' of vehicles entering the zone' : g.extra ? ', one direction only' : ', both directions'}, averaged over four ordinary weeks from October to December 2026. ${g.trucks}% are trucks${g.taxis === null ? '' : ` and ${g.taxis}% are taxis or app cars`}.`))];
+    });
+  }
+
+  dock(k, docks, hour) {
+    const d = Math.floor(hour / 24), h = Math.floor(hour % 24), week = d < 5;
+    this.show(`d${k.i}#${d}/${h}`, () => {
+      const day = k.hours.slice(week ? 0 : 24, week ? 24 : 48), n = day[h];
+      return [this.head(null, k.name), el('p', { class: 'now' }, `Citi Bike station${k.size ? `, ${k.size} docks` : ''}. No. ${num(k.rank)} of ${num(docks.list.length)} for rides.`),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `${num(week ? k.weekday : k.weekend)} rides a ${week ? 'weekday' : 'weekend day'}`), el('span', {}, `${n < 1.5 ? 'About 1' : num(Math.round(n))} at ${clock(h)}`)),
+          ...this.day(day, h, d, 'Citi Bike rides', 'bike'),
+          el('p', {}, `Real rides starting or ending here, averaged over ${docks.month}. ${k.electric}% of rides from here are on electric bikes.`),
+          k.top.length ? el('h3', {}, 'Where people ride from here') : null, ...k.top.map(([i, v]) => el('button', { class: 'to', onclick: () => this.act.dock(docks.list[i]) }, el('span', {}, docks.list[i].name), el('b', {}, `${v < 1.5 ? 'About 1' : num(Math.round(v))} a day`))))];
+    });
+  }
+
+  line(route, trains, now) {
+    const mine = trains.filter(t => serves(route, t.run.route)), n = mine.length, sum = Math.round(this.total(mine, now) / 100) * 100, info = this.net.routes[route];
+    this.show(`l${route}#${n}/${sum}`, () => [this.head(this.badge(route), info.name || 'Shuttle'),
+      el('p', { class: 'now' }, n ? `${n} ${n === 1 ? 'train' : 'trains'} running now${sum ? `, with about ${num(sum)} riders aboard (estimate)` : ''}. Tap one to follow it.` : 'No trains running right now.'),
+      el('div', { class: 'actions' }, this.action('line', 'Show all lines', false, () => this.act.clear()))]);
+  }
+}

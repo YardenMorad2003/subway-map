@@ -1,0 +1,113 @@
+// Names, route bullets and "next stop" tags, drawn flat over the 3D view.
+import * as THREE from 'three';
+import { bullet, serves } from './network.js';
+const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+
+export class Labels {
+  constructor(canvas, net) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.net = net; this.cache = new Map(); this.widths = new Map(); this.v = new THREE.Vector3(); this.hits = []; }
+  resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = w * dpr; this.canvas.height = h * dpr; this.cache.clear(); }
+  stamp(route, r, ring) {
+    const k = route + r + ring; let c = this.cache.get(k); if (c) return c;
+    const { letter, diamond } = bullet(route), info = this.net.routes[route] || { color: '#7c858c', text: '#fff' }, pill = letter.length > 3 || letter === 'MNR', half = pill && r > 4.5 ? r * 1.75 : r;   // railroads get a wide badge
+    c = document.createElement('canvas'); c.width = Math.ceil((half + 3) * 2 * this.dpr); c.height = Math.ceil((r + 3) * 2 * this.dpr); const g = c.getContext('2d'); g.scale(this.dpr, this.dpr); g.translate(half + 3, r + 3);
+    const shape = q => { g.beginPath(); if (half > r) g.roundRect(r - half - q, -q * .85, (half - r + q) * 2, q * 1.7, 4); else if (diamond) { q *= 1.12; g.moveTo(0, -q); g.lineTo(q, 0); g.lineTo(0, q); g.lineTo(-q, 0); g.closePath(); } else g.arc(0, 0, q, 0, 7); g.fill(); };
+    if (ring) { g.fillStyle = '#fff'; shape(r + 1.6); }
+    g.fillStyle = info.color; shape(r);
+    if (r > 4.5) { g.fillStyle = info.text; g.font = `700 ${half > r ? r * 1.12 : letter.length > 1 ? r * .8 : r * 1.3}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter === 'SIR' ? 'SI' : letter, 0, r * .07); }
+    this.cache.set(k, c); return c;
+  }
+  text(s, font) { const k = font + s; let w = this.widths.get(k); if (w === undefined) { this.g.font = font; this.widths.set(k, w = this.g.measureText(s).width); } return w; }
+  project(x, y, z, camera) { const v = this.v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
+
+  draw({ camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [] }) {
+    const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
+    const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
+    const ink = night ? '#f4f1ea' : '#1b1c1e', halo = night ? 'rgba(15,18,23,.85)' : 'rgba(236,233,227,.88)';
+    const drawText = (s, x, y, font, a = 1) => { g.globalAlpha = a; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = halo; g.strokeText(s, x, y); g.fillStyle = ink; g.fillText(s, x, y); g.globalAlpha = 1; };
+
+    // 1. Trains: a bullet over every one, then tags for the closest.
+    const r = dist > 26000 || places.length && dist > 7000 ? 3.6 : dist > 13000 ? 6 : dist > 6000 ? 7.5 : 9, seen = [];
+    for (const t of trains) {
+      if (only && !serves(only, t.run.route)) continue;
+      const p = t.pos; if (p !== selected?.pos && p.D > Math.max(3800, dist * 4)) continue;
+      const q = this.project(p.x, p.y, p.z, camera); if (!q) continue;
+      seen.push([t, q[0], q[1] - (dist < 6000 ? r + 7 : 0), t === selected ? -1 : p.D]);
+    }
+    seen.sort((a, b) => b[3] - a[3]);
+    for (const [t, x, y, D] of seen) {
+      const R = t === selected ? Math.max(r, 11) : D > 14000 ? Math.min(r, 6) : r;
+      const c = this.stamp(t.run.route, R, 1), s = c.width / this.dpr, v = c.height / this.dpr; g.drawImage(c, x - s / 2, y - v / 2, s, v);
+      hits.push({ x, y, r: Math.max(17, R + 7), train: t });
+    }
+    // Neighborhood names and figures, when census colours are showing.
+    let names = 0; for (const p of places) {
+      const q = this.project(p.x, 2, -p.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue;
+      const f1 = `600 13px ${FONT}`, f2 = `700 14px ${FONT}`, W = Math.max(this.text(p.name, f1), this.text(p.value, f2)), box = [q[0] - W / 2, q[1] - 17, q[0] + W / 2, q[1] + 17]; if (!free(box, 7)) continue;
+      taken.push(box); drawText(p.name, q[0] - this.text(p.name, f1) / 2, q[1] - 8, f1); drawText(p.value, q[0] - this.text(p.value, f2) / 2, q[1] + 9, f2); if (++names > (w < 700 ? 14 : 34)) break;
+    }
+    let tags = 0;
+    if (dist < 5200 || selected) for (let i = seen.length - 1; i >= 0; i--) {
+      const [t, x, y] = seen[i], mine = t === selected; if (!mine && (dist > 5200 || tags > (dist > 2300 ? 3 : w < 700 ? 5 : 12))) continue;
+      const [name, rest] = tag(t), f1 = `600 13px ${FONT}`, f2 = `400 13px ${FONT}`, w1 = this.text(name, f1), w2 = rest ? this.text(rest, f2) + 5 : 0, W = w1 + w2 + 18, H = 24;
+      const X = Math.max(4, Math.min(w - W - 4, x - W / 2)), Y = y - (mine ? 11 : r) - H - 5, box = [X, Y, X + W, Y + H];
+      if (!free(box, 3) && !mine) continue;
+      taken.push(box, [x - r, y - r, x + r, y + r]); tags++;
+      g.beginPath(); g.roundRect(X, Y, W, H, 12); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); g.lineWidth = mine ? 2.5 : 1.2; g.strokeStyle = this.net.routes[t.run.route]?.color || '#888'; g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = ink; g.font = f1; g.fillText(name, X + 9, Y + H / 2 + .5);
+      if (rest) { g.globalAlpha = .65; g.font = f2; g.fillText(rest, X + 9 + w1 + 5, Y + H / 2 + .5); g.globalAlpha = 1; }
+      hits.push({ box, train: t });
+    }
+
+    // 2. Stations, busiest and closest first.
+    const list = [];
+    for (const s of groups) {
+      if (only && !s.members.some(m => m.routes.some(r => serves(only, r)))) continue;
+      const D = Math.hypot(s.x - camera.position.x, s.h - camera.position.y, -s.y - camera.position.z); if (D > Math.max(2400, dist * 2.6)) continue;
+      const q = this.project(s.x, s.h + 1, -s.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue;
+      list.push([s, q[0], q[1], D / (1 + s.routes.length * .35), D]);
+    }
+    list.sort((a, b) => (b[0] === focusGroup) - (a[0] === focusGroup) || a[3] - b[3]);
+    const max = places.length && dist > 7000 ? 0 : only ? 60 : w < 700 ? 14 : 34; let shown = 0;
+    for (const [s, x, y, , D] of list) {
+      const mine = s === focusGroup, dot = dist > 20000 ? 1.8 : dist > 9000 ? 2.6 : 4;
+      if (D < Math.max(16000, dist * 1.6) && (mine || free([x, y, x, y], 0))) { g.beginPath(); g.arc(x, y, mine ? 6 : dot, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = dot > 3 ? 2 : 1; g.strokeStyle = '#1b1c1e'; g.stroke(); hits.push({ x, y, r: 15, group: s }); }
+      if (shown >= max && !mine) continue;
+      const font = `${mine ? 700 : 600} ${mine ? 15 : 13}px ${FONT}`, W = this.text(s.name, font), br = 7;
+      const icons = dist < 11000 || mine ? s.routes.map(k => this.stamp(k === 'S' ? 'GS' : k === 'SIR' ? 'SI' : k, br, 0)) : [], row = icons.reduce((a, c) => a + c.width / this.dpr - 4, 0);
+      const X = x - W / 2, box = [Math.min(X, x - row / 2), y + 6, Math.max(X + W, x + row / 2), y + 22 + (row ? 17 : 0)];
+      if (!free(box, 5) && !mine) continue;
+      taken.push(box); shown++; const fade = Math.max(.6, Math.min(1, 1.5 - D / (dist * 2.6)));
+      drawText(s.name, X, y + 15, font, fade);
+      let left = x - row / 2 - 2; for (const c of icons) { const q = c.width / this.dpr, v = c.height / this.dpr; g.drawImage(c, left, y + 31 - v / 2, q, v); left += q - 4; }
+      hits.push({ box, group: s });
+    }
+
+    // Names over famous towers, when their full height is showing.
+    if (!selected && !only && tall > .8 && dist < 9000) for (const [name, x, y, height] of landmarks) {
+      const D = Math.hypot(x - camera.position.x, y + camera.position.z); if (D > 9500) continue;
+      const q = this.project(x, height * tall, -y, camera); if (!q) continue;
+      const font = `italic 500 13px ${FONT}`, W = this.text(name, font), box = [q[0] - W / 2, q[1] - 24, q[0] + W / 2, q[1] - 8]; if (!free(box, 4)) continue;
+      taken.push(box); drawText(name, box[0], q[1] - 16, font, .85); g.fillStyle = ink; g.fillRect(q[0] - .5, q[1] - 7, 1, 6);
+    }
+
+    // 3. Street names, only close up.
+    if (dist < 2600) for (const s of streets) {
+      const a = this.project(s.x, 1, -s.y, camera); if (!a) continue;
+      const l = Math.hypot(s.tx, s.ty), b = this.project(s.x + s.tx / l * 20, 1, -(s.y + s.ty / l * 20), camera); if (!b) continue;
+      const W = this.text(s.name, `400 12px ${FONT}`), box = [a[0] - W / 2, a[1] - W / 3, a[0] + W / 2, a[1] + W / 3];
+      if (!free(box, 14)) continue; taken.push(box);
+      let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI;
+      g.save(); g.translate(a[0], a[1]); g.rotate(t); g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = .62; g.fillStyle = ink; g.fillText(s.name, 0, 0); g.restore();
+      if (++shown > max + 14) break;
+    }
+  }
+  pick(x, y) {
+    let best = null, score = 1;
+    for (const h of this.hits) {
+      if (h.box) { if (x >= h.box[0] && x <= h.box[2] && y >= h.box[1] - 4 && y <= h.box[3] + 4 && score > .35) { best = h; score = .35; } }
+      else { const d = Math.hypot(h.x - x, h.y - y) / h.r + (h.group ? .15 : 0); if (d < score) { best = h; score = d; } }
+    }
+    return best;
+  }
+}
