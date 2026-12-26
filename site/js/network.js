@@ -5,7 +5,7 @@ export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 
 // Cars per train and car length in metres. The MTA mixes fleets on some lines, so these are the usual ones.
 const LONG = { B: [8, 22.9], D: [8, 22.9], FS: [2, 22.9], H: [4, 22.9] }, CARS = { 7: 11, GS: 6, C: 8, L: 8, M: 8, J: 8, Z: 8, G: 5, SI: 5 };
-const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5] }, SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH' };   // railroads: typical trains
+const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [6, 25.9] }, SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH', NJ: 'MNR' };   // railroads: typical trains
 export function consist(route) {
   if (RAIL[route.slice(0, 2)]) return RAIL[route.slice(0, 2)];
   const r = route.length === 2 && route[1] === 'X' ? route[0] : route;

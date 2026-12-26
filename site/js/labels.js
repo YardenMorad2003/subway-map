@@ -19,7 +19,7 @@ export class Labels {
   text(s, font) { const k = font + s; let w = this.widths.get(k); if (w === undefined) { this.g.font = font; this.widths.set(k, w = this.g.measureText(s).width); } return w; }
   project(x, y, z, camera) { const v = this.v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
 
-  draw({ camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [] }) {
+  draw({ camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -27,7 +27,7 @@ export class Labels {
     const drawText = (s, x, y, font, a = 1) => { g.globalAlpha = a; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = halo; g.strokeText(s, x, y); g.fillStyle = ink; g.fillText(s, x, y); g.globalAlpha = 1; };
 
     // 1. Trains: a bullet over every one, then tags for the closest.
-    const r = dist > 26000 || places.length && dist > 7000 ? 3.6 : dist > 13000 ? 6 : dist > 6000 ? 7.5 : 9, seen = [];
+    const r = dist > 90000 ? 2.2 : dist > 26000 || places.length && dist > 7000 ? 3.6 : dist > 13000 ? 6 : dist > 6000 ? 7.5 : 9, seen = [];
     for (const t of trains) {
       if (only && !serves(only, t.run.route)) continue;
       const p = t.pos; if (p !== selected?.pos && p.D > Math.max(3800, dist * 4)) continue;
@@ -68,20 +68,26 @@ export class Labels {
       list.push([s, q[0], q[1], D / (1 + s.routes.length * .35), D]);
     }
     list.sort((a, b) => (b[0] === focusGroup) - (a[0] === focusGroup) || a[3] - b[3]);
-    const max = places.length && dist > 7000 ? 0 : only ? 60 : w < 700 ? 14 : 34; let shown = 0;
+    const max = places.length && dist > 7000 || dist > 110000 && !only ? 0 : only ? 60 : w < 700 ? 14 : 34; let shown = 0;
+    const named = new Set();
     for (const [s, x, y, , D] of list) {
-      const mine = s === focusGroup, dot = dist > 20000 ? 1.8 : dist > 9000 ? 2.6 : 4;
+      const mine = s === focusGroup, dot = dist > 90000 ? .8 : dist > 20000 ? 1.8 : dist > 9000 ? 2.6 : 4;
       if (D < Math.max(16000, dist * 1.6) && (mine || free([x, y, x, y], 0))) { g.beginPath(); g.arc(x, y, mine ? 6 : dot, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = dot > 3 ? 2 : 1; g.strokeStyle = '#1b1c1e'; g.stroke(); hits.push({ x, y, r: 15, group: s }); }
       if (shown >= max && !mine) continue;
       const font = `${mine ? 700 : 600} ${mine ? 15 : 13}px ${FONT}`, W = this.text(s.name, font), br = 7;
       const icons = dist < 11000 || mine ? s.routes.map(k => this.stamp(k === 'S' ? 'GS' : k === 'SIR' ? 'SI' : k, br, 0)) : [], row = icons.reduce((a, c) => a + c.width / this.dpr - 4, 0);
       const X = x - W / 2, box = [Math.min(X, x - row / 2), y + 6, Math.max(X + W, x + row / 2), y + 22 + (row ? 17 : 0)];
       if (!free(box, 5) && !mine) continue;
-      taken.push(box); shown++; const fade = Math.max(.6, Math.min(1, 1.5 - D / (dist * 2.6)));
+      taken.push(box); shown++; named.add(s.name); const fade = Math.max(.6, Math.min(1, 1.5 - D / (dist * 2.6)));
       drawText(s.name, X, y + 15, font, fade);
       let left = x - row / 2 - 2; for (const c of icons) { const q = c.width / this.dpr, v = c.height / this.dpr; g.drawImage(c, left, y + 31 - v / 2, q, v); left += q - 4; }
       hits.push({ box, group: s });
     }
+
+    // Counties from far away, and towns outside the city.
+    const put = (name, x, y, font, fade) => { const q = this.project(x, 1, -y, camera); if (!q) return false; const W = this.text(name, font), box = [q[0] - W / 2, q[1] - 9, q[0] + W / 2, q[1] + 9]; if (!free(box, 8)) return false; taken.push(box); drawText(name, box[0], q[1], font, fade); return true; };
+    if (dist > 60000 && !places.length) for (const c of counties) put(c.name, c.x, c.y, `700 13px ${FONT}`, .8);
+    if (dist > 2600 && !places.length && !only) { let n = 0; const least = dist > 60000 ? 60000 : dist > 25000 ? 20000 : 0; for (const t of towns) { if (t.people < least || n >= (w < 700 ? 12 : 30)) break; if (named.has(t.name)) continue; if (Math.hypot(t.x - camera.position.x, camera.position.y, t.y + camera.position.z) < dist * 2.6 && put(t.name, t.x, t.y, `italic 500 13px ${FONT}`, .75)) n++; } }
 
     // Names over famous towers, when their full height is showing.
     if (!selected && !only && tall > .8 && dist < 9000) for (const [name, x, y, height] of landmarks) {

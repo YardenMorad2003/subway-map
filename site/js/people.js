@@ -19,11 +19,18 @@ export function say(m, v, short) {
   return m.unit === 'min' ? Math.round(v) + ' min' : short ? String(Math.round(v)) : v.toFixed(1) + ' years';
 }
 
+/** The figures for the counties around the city, added to the city's own. */
+export function widen(raw, more) {
+  const n = raw.hoods.length; raw.inner = [n, raw.tracts.length]; raw.hoods.push(...more.hoods); raw.places.push(...more.places);
+  for (const [hood, ...rest] of more.tracts) raw.tracts.push([hood + n, ...rest]); return raw;
+}
+
 export class People {
   constructor(raw, renderer) {
     this.measures = raw.measures; this.mixes = raw.mixes; this.born = raw.born; this.renderer = renderer;
+    const inner = raw.inner?.[1] ?? Infinity;
     this.places = raw.places.map(([name, pop, values, mix]) => ({ name, pop, values, mix }));
-    this.hoods = raw.hoods.map(([name, boro, kind, pop, x, y, values, mix, born, shape], i) => ({ i, name, boro, kind, pop, x, y, values, mix, born, rings: shape.map(p => p.map(r => points(r))) }));
+    this.hoods = raw.hoods.map(([name, boro, kind, pop, x, y, values, mix, born, shape], i) => ({ i, name, boro, outer: boro > 5, kind, pop, x, y, values, mix, born, rings: shape.map(p => p.map(r => points(r))) }));
     this.tracts = raw.tracts.map(([hood, pop, popMoe, values, moe, shape]) => ({ hood, pop, popMoe, values, moe, rings: shape.map(p => p.map(r => points(r))) }));
     const P = [], owner = [], I = []; let box = [1e9, 1e9, -1e9, -1e9];
     this.tracts.forEach((t, k) => {
@@ -33,7 +40,7 @@ export class People {
         for (let i = 0; i < flat.length; i += 2) { const [x, y] = [flat[i], flat[i + 1]]; P.push(x, 0, -y); owner.push(k); t.box = [Math.min(t.box[0], x), Math.min(t.box[1], y), Math.max(t.box[2], x), Math.max(t.box[3], y)]; }
         for (const v of earcut(flat, holes)) I.push(q + v);
       }
-      box = [Math.min(box[0], t.box[0]), Math.min(box[1], t.box[1]), Math.max(box[2], t.box[2]), Math.max(box[3], t.box[3])];
+      if (k < inner) box = [Math.min(box[0], t.box[0]), Math.min(box[1], t.box[1]), Math.max(box[2], t.box[2]), Math.max(box[3], t.box[3])];
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); this.owner = owner;
     this.colour = new THREE.BufferAttribute(new Uint8Array(owner.length * 4), 4, true); g.setAttribute('tint', this.colour);
@@ -62,7 +69,8 @@ export class People {
   }
   share(v) { return Math.min(1, Math.max(0, (v - this.lo) / (this.hi - this.lo || 1))); }
   ramp(night) { return (this.measure.unit === 'change' ? SPLIT : RAMP)[night ? 'night' : 'day']; }
-  rank(h) { const v = h.values[this.at]; return { high: this.sorted.filter(x => x > v).length + 1, low: this.sorted.filter(x => x < v).length + 1, of: this.sorted.length }; }
+  /** Neighborhoods are ranked among the city's, and towns among the towns. */
+  rank(h) { const v = h.values[this.at], all = this.hoods.filter(o => o.outer === h.outer && o.values && o.values[this.at] !== null).map(o => o.values[this.at]); return { high: all.filter(x => x > v).length + 1, low: all.filter(x => x < v).length + 1, of: all.length }; }
 
   update(D, night) {
     const close = this.close ? D < CLOSE * 1.1 : D < CLOSE; this.close = close; const key = [this.at, night, close].join(); if (key === this.key) return; this.key = key;

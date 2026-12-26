@@ -14,4 +14,4 @@ export function join(net, table, rail) {
   table.dates = rail.dates;
 }
 /** Does this route belong to a railroad rather than the subway? */
-export const isRail = route => /^(LI|MN|PA)/.test(route);
+export const isRail = route => /^(LI|MN|PA|NJ)/.test(route);

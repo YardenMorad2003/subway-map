@@ -5,7 +5,7 @@ usage: python3 tools/build_rail.py OUT_JSON OUTSIDE_JSON TRACKS_JSON LI=GTFS_DIR
 OUTSIDE_JSON gets the stops each kind of trip makes beyond the map, for tools/rail_riders.py. TRACKS_JSON holds OpenStreetMap's
 railway lines, used where a timetable's own line cuts corners.
 
-The map ends about 45 km from the city. Lines are cut there, and trains that go further get one last stop named "~edge"
+The map covers the whole metro area. A line that leaves it would be cut at the border, and trains that go further get one last stop named "~edge"
 where they leave the map. Days are written out one by one, because these railroads change their timetables often.
 """
 import collections
@@ -20,18 +20,19 @@ import sys
 
 out, outside_file, tracks_file = sys.argv[1:4]; systems = dict(a.split('=', 1) for a in sys.argv[4:])
 xy = lambda lat, lon: ((lon + 73.95) * 84478, (lat - 40.73) * 111049)
-WEST, EAST, SOUTH, NORTH, LAST_DAY = -45400, 45400, -46400, 39800, datetime.date(2027, 5, 15)
+WEST, EAST, SOUTH, NORTH, LAST_DAY = -121000, 184000, -146000, 145000, datetime.date(2027, 5, 15)
 inside = lambda p: WEST < p[0] < EAST and SOUTH < p[1] < NORTH
 secs = lambda t: sum(int(v) * m for v, m in zip(t.split(':'), (3600, 60, 1)))
-NAMES = {'LI': 'LIRR', 'MN': 'MNR', 'PA': 'PATH'}
+NAMES = {'LI': 'LIRR', 'MN': 'MNR', 'PA': 'PATH', 'NJ': 'MNR'}   # NJ: Metro-North's lines west of the Hudson, which NJ Transit runs
+ONLY = {'NJ': {'6', '14'}}   # Port Jervis and Pascack Valley, out of NJ Transit's whole timetable
 COLORS = {'LI': '#0F61A9', 'MN': '#0039A6', 'PA': '#2F6DB5'}
-WAYS = {'LI': ('Eastbound', 'Towards the city'), 'MN': ('From Grand Central', 'To Grand Central'), 'PA': ('To New York', 'To New Jersey')}
+WAYS = {'LI': ('Eastbound', 'Towards the city'), 'MN': ('From Grand Central', 'To Grand Central'), 'PA': ('To New York', 'To New Jersey'), 'NJ': ('To Hoboken', 'From Hoboken')}
 # Height of the platforms above the street in metres, from memory of the lines and only roughly right. Anything not listed is at street level.
 HIGH = {'Harlem-125 St': 9, 'Woodside': 8, 'Nostrand Avenue': 9, 'Jamaica': 8, 'Hollis': 6, 'Queens Village': 7, 'Bellerose': 7, 'Floral Park': 7, 'St. Albans': 8, 'Locust Manor': 7, 'Laurelton': 8, 'Rosedale': 8, 'Valley Stream': 8, 'Lynbrook': 8,
         'Rockville Centre': 8, 'Baldwin': 8, 'Freeport': 8, 'Merrick': 8, 'Bellmore': 8, 'Wantagh': 8, 'Seaford': 8, 'Massapequa': 8, 'Massapequa Park': 8, 'Amityville': 8, 'Copiague': 8, 'Lindenhurst': 8, 'Flushing Main Street': 8, 'Auburndale': 8, 'Mets-Willets Point': 4,
         'Forest Hills': 6, 'Kew Gardens': 4, 'Newark': 8, 'PATH Harrison': 8}
 # Places between stations where the track changes height: (lat, lon, metres).
-BENDS = {'MN': [(40.7855, -73.9527, 0), (40.7895, -73.9498, 9), (40.8105, -73.9345, 11), (40.8150, -73.9310, 6)], 'LI': [(40.7440, -73.9310, 0), (40.7455, -73.9180, 8), (40.6800, -73.9640, 0), (40.6790, -73.9560, 9), (40.6775, -73.9300, 9), (40.6765, -73.9230, 0)], 'PA': []}
+BENDS = {'MN': [(40.7855, -73.9527, 0), (40.7895, -73.9498, 9), (40.8105, -73.9345, 11), (40.8150, -73.9310, 6)], 'LI': [(40.7440, -73.9310, 0), (40.7455, -73.9180, 8), (40.6800, -73.9640, 0), (40.6790, -73.9560, 9), (40.6775, -73.9300, 9), (40.6765, -73.9230, 0)], 'PA': [], 'NJ': []}
 
 STAFF_ONLY = re.compile(r'Yard$|Facility$|^Boland')   # stops for railroad workers
 
@@ -69,12 +70,14 @@ class Rails:
     def __init__(self, name):
         self.next, self.grid, self.found = collections.defaultdict(dict), collections.defaultdict(list), {}
         for t in TRACKS:
-            if name not in t['systems']: continue
+            if not name & set(t['systems']): continue
             pts = [xy(la, lo) for lo, la in t['line']]; fine = [pts[0]]
             for a, b in zip(pts, pts[1:]):
                 n = max(1, math.ceil(math.dist(a, b) / 40)); fine += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n)] + [b]
             for a, b in zip(fine, fine[1:]): d = math.dist(a, b); self.next[a][b] = self.next[b][a] = d
         for p in self.next: self.grid[int(p[0] // 100), int(p[1] // 100)].append(p)
+        for p in [p for p in self.next if len(self.next[p]) == 1]:   # small gaps between mapped pieces
+            for d, q in self.near(p, 60)[1:]: self.next[p].setdefault(q, d + 30); self.next[q].setdefault(p, d + 30)
 
     def near(self, p, most):
         c, r = (int(p[0] // 100), int(p[1] // 100)), math.ceil(most / 100)
@@ -114,6 +117,12 @@ def simplify(p, by=2.5):
     return simplify(p[:i + 1], by)[:-1] + simplify(p[i:], by) if far[i] > by else [p[0], p[-1]]
 
 
+def tidy(name):
+    """NJ Transit writes station names in capitals."""
+    name = {'HOHOKUS': 'Ho-Ho-Kus', 'MIDDLETOWN NY': 'Middletown', 'SECAUCUS LOWER LEVEL': 'Secaucus Junction', 'RAMSEY ROUTE 17 STATION': 'Ramsey Route 17'}.get(name, name)
+    return name.title() if name.isupper() else name
+
+
 def plausible(gaps, pos):
     """A few timetable rows give the same minute to stops miles apart: take the missing time from the longest gap beside them."""
     for i, g in enumerate(gaps):
@@ -149,14 +158,17 @@ def snap(pts, cum, stops):
 
 for system, folder in systems.items():
     rows = lambda f: csv.DictReader(open(os.path.join(folder, f), encoding='utf-8-sig')) if os.path.exists(os.path.join(folder, f)) else []
-    info = {r['route_id']: r for r in rows('routes.txt')}; parent = {r['stop_id']: r.get('parent_station') or r['stop_id'] for r in rows('stops.txt')}
+    info = {r['route_id']: r for r in rows('routes.txt') if r['route_id'] in ONLY.get(system, {r['route_id']})}; parent = {r['stop_id']: r.get('parent_station') or r['stop_id'] for r in rows('stops.txt')}
     place = {r['stop_id']: (r['stop_name'].strip(), xy(float(r['stop_lat']), float(r['stop_lon']))) for r in rows('stops.txt')}
+    if system == 'NJ': place = {s: (tidy(n), p) for s, (n, p) in place.items()}
     if system == 'PA': one = {}; parent = {s: one.setdefault(place[s][0], s) for s in parent}   # each platform is listed as its own station
-    raw = collections.defaultdict(list)
-    for r in rows('shapes.txt'): raw[r['shape_id']].append((int(r['shape_pt_sequence']), round(float(r['shape_pt_lat']), 5), round(float(r['shape_pt_lon']), 5)))
+    kept = {r['trip_id'] for r in rows('trips.txt') if r['route_id'] in info}
+    raw, drawn = collections.defaultdict(list), {r['shape_id'] for r in rows('trips.txt') if r['trip_id'] in kept}
+    for r in rows('shapes.txt'):
+        if r['shape_id'] in drawn: raw[r['shape_id']].append((int(r['shape_pt_sequence']), round(float(r['shape_pt_lat']), 5), round(float(r['shape_pt_lon']), 5)))
     times = collections.defaultdict(list)
     for r in rows('stop_times.txt'):
-        if r['arrival_time']: times[r['trip_id']].append((int(r['stop_sequence']), parent[r['stop_id']], secs(r['arrival_time']), secs(r['departure_time'])))
+        if r['arrival_time'] and r['trip_id'] in kept: times[r['trip_id']].append((int(r['stop_sequence']), parent[r['stop_id']], secs(r['arrival_time']), secs(r['departure_time'])))
     # Which days each service runs: from the weekly calendar where there is one, then the exceptions.
     runs = collections.defaultdict(set)
     for r in rows('calendar.txt'):
@@ -166,8 +178,8 @@ for system, folder in systems.items():
             d += datetime.timedelta(1)
     for r in rows('calendar_dates.txt'):
         d = datetime.datetime.strptime(r['date'], '%Y%m%d').date(); (runs[r['service_id']].add if r['exception_type'] == '1' else runs[r['service_id']].discard)(d)
-    days = sorted(set().union(*runs.values())); first, final = days[0], days[-1]
-    lines, rails, since = {}, Rails({'LI': 'LIRR', 'MN': 'Metro-North', 'PA': 'PATH'}[system]), datetime.date(2026, 12, 21)
+    used = {r['service_id'] for r in rows('trips.txt') if r['trip_id'] in kept}; days = sorted(set().union(*(v for s, v in runs.items() if s in used))); first, final = days[0], days[-1]
+    lines, rails, since = {}, Rails({'LI': {'LIRR'}, 'MN': {'Metro-North'}, 'PA': {'PATH'}, 'NJ': {'Port Jervis Line', 'Pascack Valley Line'}}[system]), datetime.date(2026, 12, 21)
     for sid, pts in raw.items():
         ll = [q[1:] for q in sorted(pts)]; ll = [p for i, p in enumerate(ll) if not i or p != ll[i - 1]]; at = {xy(*p): p for p in ll}; line = cut(rails.refine([xy(*p) for p in ll]))
         if len(line) < 2: continue
@@ -184,12 +196,13 @@ for system, folder in systems.items():
         return sidx[k]
     trips, off, lost = collections.defaultdict(set), 0, 0
     for t in rows('trips.txt'):
+        if t['trip_id'] not in kept: continue
         on = runs.get(t['service_id'])
         shape = t['shape_id'] + ('-back' if system == 'PA' and t['direction_id'] == '1' else '')
         if not on or shape not in lines: lost += 1; continue
         ids, P, cum, open_start, open_end = lines[shape]; st = [s for s in sorted(times[t['trip_id']]) if not STAFF_ONLY.search(place[s[1]][0])]; keep = [i for i, s in enumerate(st) if inside(place[s[1]][1])]
         if not keep or len(st) < 2: continue
-        a, b = keep[0], keep[-1]; route = system + t['route_id']; head = place[st[-1][1]][0] + (' via Hoboken' if t['route_id'] == 'ATW' else '') if system == 'PA' else t['trip_headsign'] or place[st[-1][1]][0]; k = (route, shape, int(t['direction_id'] or 0), head, tuple(s[1] for s in st[a:b + 1]), a > 0, b < len(st) - 1)
+        a, b = keep[0], keep[-1]; route = system + t['route_id']; head = place[st[-1][1]][0] + (' via Hoboken' if t['route_id'] == 'ATW' else '') if system == 'PA' else place[st[-1][1]][0] if system == 'NJ' else t['trip_headsign'] or place[st[-1][1]][0]; k = (route, shape, int(t['direction_id'] or 0), head, tuple(s[1] for s in st[a:b + 1]), a > 0, b < len(st) - 1)
         if k not in pidx:
             pos, err = snap(P, cum, [place[s][1] for s in k[4]])
             if pos is None: raise SystemExit(f'cannot place stops of {t["trip_id"]}')
@@ -226,7 +239,7 @@ for system, folder in systems.items():
             d += datetime.timedelta(1)
     for r, v in info.items():
         routes[system + r] = dict(color='#' + (v.get('route_color') or COLORS[system][1:]), text='#' + (v.get('route_text_color') or 'FFFFFF'), name=v['route_long_name'] or v.get('route_short_name'), system=NAMES[system])
-    routes[NAMES[system]] = dict(color=COLORS[system], text='#FFFFFF', name={'LI': 'Long Island Rail Road', 'MN': 'Metro-North Railroad', 'PA': 'PATH'}[system], system=NAMES[system])
+    if system != 'NJ': routes[NAMES[system]] = dict(color=COLORS[system], text='#FFFFFF', name={'LI': 'Long Island Rail Road', 'MN': 'Metro-North Railroad', 'PA': 'PATH'}[system], system=NAMES[system])
     # Track pieces, split where the set of branches changes.
     use = collections.defaultdict(set)
     for p in patterns:

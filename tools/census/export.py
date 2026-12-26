@@ -1,11 +1,15 @@
 """Packs census figures and shapes for the People layer into site/data/people.json.
 
-Usage: python3 tools/census/export.py <folder with the census files> site/data/people.json
+Usage: python3 tools/census/export.py <data/census> site/data/people.json
+       python3 tools/census/export.py <data/metro/census> site/data/people_metro.json <data/census>
+
+The second form packs the counties around the city, with towns in place of neighborhoods. Their places follow the city's six.
 """
 import json, math, sys
 
-SRC, OUT = sys.argv[1], sys.argv[2]
-load = lambda name: json.load(open(f'{SRC}/{name}.json'))
+SRC, OUT, CITY = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None
+BEFORE = 6 if CITY else 0     # places already in people.json: the city and its boroughs
+load = lambda name, folder=None: json.load(open(f'{folder or SRC}/{name}.json'))
 table = lambda d: [dict(zip(d['fields'], r)) for r in d['rows']]
 SQ_MILE = 2589988.11
 
@@ -111,24 +115,29 @@ def main():
     areas, hoods, change, city, ntas = table(load('areas')), table(load('nta_areas')), load('change'), load('city'), load('ntas')
     tracts = {r['geoid']: r for r in table(load('tracts'))}
     was = {r[0]: dict(zip(change['ntaFields'], r)) for r in change['ntas']}; was_t = {r[0]: dict(zip(change['tractFields'], r)) for r in change['tracts']}
+    code = {r['boro']: BEFORE + i for i, r in enumerate(table(city))} if CITY else {b: b for b in range(6)}
     data = {r['nta']: r for r in table(ntas)}; born = ntas['names']['born']; place = {h['nta']: i for i, h in enumerate(hoods)}
     out = {'measures': measures(), 'mixes': [[title, [n for n, _ in parts]] for title, parts, _ in MIXES], 'born': born, 'hoods': [], 'tracts': [], 'places': []}
     for h in hoods:
-        r, live = data[h['nta']], h['kind'] == 'residential'
+        r, live = data.get(h['nta'], {'pop': 0}), h['kind'] == 'residential' and h['nta'] in data   # a few whole hamlets were withheld
         f, _ = figures(r, h['land_m2'], was[h['nta']]['pop_2010'], was[h['nta']]['pop_2020'], r['open_ended_medians']) if live else ({}, {})
-        out['hoods'].append([h['name'], h['boro'], h['kind'] if not live else 0, r['pop'], round(h['label_x'] / 10), round(h['label_y'] / 10), row(f) if live else None, mix(r) if live else None, r['born_top15'][:6] if live else None, shapes(h['polygons'])])
+        out['hoods'].append([h['name'], code[h['boro']], 0 if live else h['kind'] if h['nta'] in data else 'withheld', r['pop'], round(h['label_x'] / 10), round(h['label_y'] / 10), row(f) if live else None, mix(r) if live else None, r['born_top15'][:6] if live else None, shapes(h['polygons'])])
     for a in areas:
+        if a['geoid'] not in tracts: out['tracts'].append([place[a['nta']], 0, None, None, None, shapes(a['polygons'])]); continue   # the Census Bureau withheld its survey figures
         r, w = tracts[a['geoid']], was_t[a['geoid']]; live = a['kind'] == 'residential' and r['pop'] >= 50
         f, m = figures(r, a['land_m2'], w['pop_2010'], w['pop_2020']) if live else ({}, {})
         out['tracts'].append([place[a['nta']], r['pop'], r.get('moe_pop'), row(f) if live else None, row(m) if live else None, shapes(a['polygons'])])
-    land = {b: sum(a['land_m2'] for a in areas if a['boro'] == b) for b in range(1, 6)}; land[0] = sum(land.values())
+    land = {b: sum(a['land_m2'] for a in areas if a['boro'] == b) for b in code if b}; land[0] = sum(land.values()); city_was = []
+    if CITY: land[0] += sum(a['land_m2'] for a in table(load('areas', CITY))); w = load('change', CITY); city_was = [dict(zip(w['ntaFields'], r)) for r in w['ntas']]
     for r in table(city):
-        b = r['boro']; pick = [w for h in hoods for w in [was[h['nta']]] if not b or h['boro'] == b]
+        b = r['boro']; pick = [w for h in hoods for w in [was[h['nta']]] if not b or h['boro'] == b] + (city_was if not b else [])
         f, _ = figures(r, land[b], sum(w['pop_2010'] for w in pick), sum(w['pop_2020'] for w in pick))
-        out['places'].append([r['name'], r['pop'], row(f), mix(r)])
+        out['places'].append([r['name'] + (' County' if CITY and b else ''), r['pop'], row(f), mix(r)])
+    if CITY: out = {k: out[k] for k in ('hoods', 'tracts', 'places')}
     json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)
     # Checks: parts must add up to the published whole.
-    total = sum(r[1] for r in out['tracts']); assert total == out['places'][0][1] == sum(h[3] for h in out['hoods']), total
+    total = sum(r[1] for r in out['tracts']); whole = sum(p[1] for p in out['places'][1:]) if CITY else out['places'][0][1]; withheld = {a['geoid'] for a in areas} - tracts.keys(); hidden = sum(was_t[g]['pop_2020'] for g in withheld)
+    assert total == sum(h[3] for h in out['hoods']) and abs(whole - total - hidden) < .05 * hidden + 1, (total, whole, hidden)
     for name, pop, f, mixes in out['places']: print(name, pop, dict(zip(keys, f)), [sum(m) for m in mixes])
     live = [h for h in out['hoods'] if h[6]]; print(len(live), 'neighborhoods with figures')
     for i, k in enumerate(keys):

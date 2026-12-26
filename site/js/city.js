@@ -6,13 +6,14 @@ const CELL = 2000;
 export class City {
   constructor(base, small) {
     this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
-    this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = [];
+    this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = []; this.towns = []; this.counties = [];
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
     const flat = (color, order) => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: true, side: THREE.DoubleSide });
     this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30;
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e');
-    this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.streetMat.depthTest = this.streetMat.depthWrite = false;
+    this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
+    for (const m of [this.streetMat, this.roadMat, this.countyMat]) m.depthTest = m.depthWrite = false;
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     this.wallMat.onBeforeCompile = s => {
@@ -57,7 +58,21 @@ export class City {
     for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { this.icons.add(this.solid(g)); this.changed = true; }).catch(() => {});
     this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
+    this.around(mesh);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
+  }
+  /** The rest of the metro area: land, parks, main roads, county lines, towns and tall buildings. It comes after the city, which needs none of it. */
+  async around(mesh) {
+    const json = f => fetch(this.base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }), unpack = v => { const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) pts.push([(x += v[q]) / 10, (y += v[q + 1]) / 10, 0]); return pts; };
+    const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
+    await Promise.allSettled([
+      this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2), mesh(b.parks, this.parkMat, -19.2))),
+      json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
+      json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
+      json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),
+      this.ask('buildings', 'tall_metro.json').then(g => this.icons.add(this.solid(g))),
+    ]);
+    this.changed = true;
   }
   solid({ position, shade, index }) {
     const g = new THREE.BufferGeometry(), c = new Uint8Array(shade.length * 3); shade.forEach((v, i) => c.fill(v, i * 3, i * 3 + 3));

@@ -188,7 +188,7 @@ export class Sheet {
 
   /** A neighborhood's census profile. Every row recolours the map when tapped. */
   area({ hood, tract }, p) {
-    const m = p.measure, at = p.at, city = p.places[0], boro = p.places[hood.boro], near = p.close && tract.values;
+    const m = p.measure, at = p.at, city = p.places[hood.outer ? 6 : 0], area = hood.outer ? 'metro area' : 'city', boro = p.places[hood.boro], near = p.close && tract.values;
     this.show(`a${hood.i}#${at}${near ? p.tracts.indexOf(tract) : ''}`, () => {
       const v = hood.values[at], r = p.rank(hood), top = r.high <= r.low, n = top ? r.high : r.low, nth = n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
       const t = near && tract.values[at], moe = near && tract.moe[at], rough = u => u === 'usd' ? '$' + num(m.key === 'rent' ? Math.round(moe / 10) * 10 : Math.round(moe / 100) * 100) : u === 'pct' ? Math.max(1, Math.round(moe)) + ' points' : moe.toFixed(1) + ' years';
@@ -197,15 +197,15 @@ export class Sheet {
         return [el('h3', {}, title), el('div', { class: 'shares' }, ...list.map(([name, a, b]) => el('div', {}, el('span', {}, name), el('div', { class: 'fill' }, el('i', { css: { width: a / wide * 100 + '%' } }), el('u', { css: { left: Math.min(99, b / wide * 100) + '%' } })), el('b', {}, say({ unit: 'pct' }, a)))))];
       };
       return [this.head(null, hood.name), el('p', { class: 'now' }, `${boro.name}, about ${num(Math.round(hood.pop / 100) * 100)} people`),
-        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, v)), el('span', {}, v === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}`)),
-          el('p', {}, `${m.title}${m.of ? `, ${m.of}` : ''}. ${boro.name}: ${say(m, boro.values[at])}. New York City: ${say(m, city.values[at])}.`),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, v)), el('span', {}, v === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}${hood.outer ? ' towns' : ''}`)),
+          el('p', {}, `${m.title}${m.of ? `, ${m.of}` : ''}. ${boro.name}: ${say(m, boro.values[at])}. ${city.name}: ${say(m, city.values[at])}.`),
           near && t !== null ? el('p', {}, `The small area you tapped is a census tract of about ${num(Math.round(tract.pop / 100) * 100)} people. Its figure: ${say(m, t)}${moe ? `, give or take ${rough(m.unit)}` : ''}.`) : null),
         el('div', { class: 'stats' }, ...p.mixes.flatMap(([title, names], i) => bars(title, names, hood.mix[i], city.mix[i], [0, 0, 6, 6][i])),
-          el('p', {}, 'The line on each bar is the city average.'),
+          el('p', {}, `The line on each bar is the ${area} average.`),
           hood.born?.length ? el('h3', {}, 'Most common birthplaces abroad') : null, hood.born?.length ? el('p', { class: 'plain-text' }, hood.born.map(([k, c]) => `${p.born[k].replace(/ \(.*/, '')} (${num(Math.round(c / 100) * 100 || c)})`).join(', ') + '.') : null),
-        el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, 'City')),
+        el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'Metro' : 'City')),
           ...p.measures.map((q, i) => el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
-        el('div', { class: 'stats' }, el('p', {}, 'Survey averages for 2020 to 2024 from the US Census Bureau, so they have a margin of error. Neighborhood medians are our estimate from its income and rent brackets. Population change compares the 2010 and 2020 census counts.'))];
+        el('div', { class: 'stats' }, el('p', {}, `Survey averages for 2020 to 2024 from the US Census Bureau, so they have a margin of error. ${hood.outer ? 'Town' : 'Neighborhood'} medians are our estimate from its income and rent brackets. Population change compares the 2010 and 2020 census counts.`))];
     });
   }
 

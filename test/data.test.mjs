@@ -49,7 +49,14 @@ test('railroads join the subway and run every kind of day, also beside live trai
   const net = new Network(a), table = new Timetable(b, net), at = s => Date.parse(s + '-05:00') / 1000;
   for (const day of ['2026-12-24T08:30:00', '2026-12-26T12:00:00', '2026-12-27T12:00:00', '2027-02-03T17:30:00', '2027-03-03T17:30:00']) {
     const runs = table.runs(at(day)), rail = table.runs(at(day), at(day), true); assert.equal(rail.length, runs.filter(r => isRail(r.route)).length); assert.ok(rail.length < runs.length / 2);
-    for (const system of ['LI', 'MN', 'PA']) assert.ok(rail.filter(r => r.route.startsWith(system)).length > 8, `${system} on ${day}`);
+    for (const system of ['LI', 'MN', 'PA', 'NJ']) assert.ok(rail.filter(r => r.route.startsWith(system)).length > (system === 'NJ' ? 0 : 8), `${system} on ${day}`);
   }
   for (const { pattern: p, offsets: o } of table.profiles) if (isRail(p.route)) for (let i = 1; i < o.length; i++) { const v = (p.pos[i] - p.pos[i - 1]) / (o[i] - o[i - 1]); assert.ok(v >= 0 && v < 45, `${p.route} runs at ${v} m/s`); }
+});
+
+test('census figures cover the metro area once, without inventing withheld ones', () => {
+  const metro = json('people_metro.json'), city = json('people.json'), names = metro.places.map(p => p[0]);
+  assert.equal(names.length, 18); assert.ok(names.includes('Nassau County') && names.includes('Ocean County'));
+  assert.ok(metro.hoods.length > 600); assert.ok(city.hoods.length > 190);
+  const withheld = metro.hoods.filter(h => h[2] === 'withheld'); assert.deepEqual(withheld.map(h => h[0]).sort(), ['Brentwood', 'Wyandanch']); for (const h of withheld) assert.deepEqual(h.slice(6, 9), [null, null, null]);
 });

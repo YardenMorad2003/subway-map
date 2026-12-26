@@ -11,7 +11,7 @@ import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
 import { Week } from './week.js';
 import { Riders, hourOfWeek } from './riders.js';
-import { People, say } from './people.js';
+import { People, say, widen } from './people.js';
 import { Firms, SIZES } from './firms.js';
 import { TwoFingers } from './fingers.js';
 import { Tourists } from './tourists.js';
@@ -36,7 +36,7 @@ const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THRE
 sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.autoUpdate = !small; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
-Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 45, maxDistance: 62000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
+Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 45, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
 const fingers = new TwoFingers(camera, controls);
 const dist = () => camera.position.distanceTo(controls.target);
 function look(x, y, D, az, polar, h = 0) {
@@ -45,7 +45,7 @@ function look(x, y, D, az, polar, h = 0) {
 look(...toXY(40.7535, -73.968), 3900, .95, 1.19);
 
 const DAY = { sky: '#d3dadb', water: '#7890a0', land: '#aaa399', park: '#95a083', street: '#cbc5bb', wall: '#cfc7bb', pier: '#c4bdb1', hemi: 1.75, sun: 2.4 };
-const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35] };
+const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35], 'Whole metro area': [40.86, -73.72, 235000, 0, .2] };
 const NIGHT = { sky: '#0e1319', water: '#111f2d', land: '#25282d', park: '#212c26', street: '#3b3f46', wall: '#454952', pier: '#5a5d63', hemi: .95, sun: .55 };
 function daylight(now) {
   // Rough position of the sun over New York.
@@ -56,7 +56,7 @@ function daylight(now) {
   const d = THREE.MathUtils.smoothstep(up, -.1, .12), mix = k => new THREE.Color(NIGHT[k]).lerp(new THREE.Color(DAY[k]), d);
   scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background); shared.uHaze.value.copy(scene.background); shared.uDay.value = d;
   city.water.material.color.copy(mix('water')); city.landMat.color.copy(mix('land')); city.parkMat.color.copy(mix('park'));
-  city.streetMat.uniforms.uColor.value.copy(mix('street')); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier')); city.bridgeMat.color.copy(mix('pier'));
+  for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier')); city.bridgeMat.color.copy(mix('pier'));
   sky.intensity = NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d; sun.intensity = NIGHT.sun + (DAY.sun - NIGHT.sun) * d;
   S.sun = new THREE.Vector3(d > .1 ? east : .5, Math.max(up, .42), d > .1 ? -north : -.5).normalize();
   city.shadow.material.opacity = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
@@ -217,7 +217,7 @@ function frame(ms, force) {
   if (camera.position.y < 9) camera.position.y = 9;
   camera.near = Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
-  city.water.position.set(controls.target.x, 0, controls.target.z);
+  city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
   const close = D < 3800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
   if (close) {
     const r = Math.max(260, D * .95), c = sun.shadow.camera, step = r * 2 / sun.shadow.mapSize.x * 8, tx = Math.round(controls.target.x / step) * step, tz = Math.round(controls.target.z / step) * step;
@@ -236,8 +236,8 @@ function frame(ms, force) {
   renderer.render(scene, camera);
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
-  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, tall: city.scale, selected: t, focusGroup: S.group, only: S.only, night: S.night, tag,
-    blocks: S.blocks, places: people?.on && D > 2200 && D < 62001 && !S.selected ? S.places : [], top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
+  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, focusGroup: S.group, only: S.only, night: S.night, tag,
+    blocks: S.blocks, places: people?.on && D > 2200 && D < 150000 && !S.selected ? S.places : [], top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
 }
@@ -298,9 +298,10 @@ function tapStreet(px, py) {
   if (best) return act.street(best);
   if (firms?.on && !people?.on && dist() >= 9000) return toast('Zoom in to tap a company.');
   const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (a.hood.values) return act.area(a);
-  toast(a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
+  toast(a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
 }
-const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' } };
+const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
+const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' } };
 /** Switch a layer (feet, bikes or cars) on or off, loading it the first time. */
 async function layer(kind, on) {
   const b = $(kind), get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); b.setAttribute('aria-pressed', String(on)); S.still = performance.now();
@@ -308,7 +309,7 @@ async function layer(kind, on) {
     b.classList.add('busy');
     try {
       waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => get(`data/${f}.json`)));
-      const [v, d] = await waiting[kind]; if (kind === 'people') { if (!people) { people = new People(v, renderer); scene.add(people.object); } }
+      const [v, d] = await waiting[kind]; if (kind === 'people') { if (!people) { people = new People(widen(v, d), renderer); scene.add(people.object); } }
       else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); } }
       else if (!flows[kind]) {
         flows[kind] = new Flow(v, LAYERS[kind].style, small); scene.add(flows[kind].object);
@@ -318,8 +319,8 @@ async function layer(kind, on) {
     finally { b.classList.remove('busy'); }
     on = b.getAttribute('aria-pressed') === 'true';
   }
-  if (kind === 'people') { if (people) census(on); return; } if (kind === 'firms') { if (firms) business(on); return; }
-  if (!flows[kind]) return; flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
+  if (kind === 'people') { if (people) census(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
+  if (!flows[kind]) return; if (on && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
 }
 
 /** Drag the bottom panel by its title: down closes it, up shows more. */
@@ -364,7 +365,7 @@ function input() {
     if (!navigator.geolocation) return no();
     navigator.geolocation.getCurrentPosition(p => {
       const [x, y] = toXY(p.coords.latitude, p.coords.longitude), far = g => Math.hypot(g.x - x, g.y - y), g = net.groups.reduce((a, b) => far(b) < far(a) ? b : a);
-      if (far(g) > 40000) return toast('You’re too far from New York for this one. Search for a station instead.');
+      if (far(g) > 60000) return toast('You’re too far from New York for this one. Search for a station instead.');
       act.station(g); toast(`${g.name} is your nearest station, ${distance(far(g))} away.`);
     }, no, { timeout: 9000, maximumAge: 60000 });
   };
