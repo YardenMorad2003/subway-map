@@ -38,7 +38,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 90000);
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
-sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.autoUpdate = !small; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.autoUpdate = false; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 45, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
@@ -221,12 +221,15 @@ function panel(now) {
 
 // --- frame -----------------------------------------------------------------------------
 let sharp = 0, strain = 0, beat = 0, beats = [], turn = 0;
-/** On a slow phone, draw fewer pixels rather than fewer frames, then no trees, and at last the plain look. */
+/** On a slow device, first draw fewer pixels, then fewer trees, and only if it still crawls the plain look. */
 function pace(ms) {
   const gap = ms - beat; beat = ms; if (gap > 250 || gap <= 0) return; beats.push(gap); if (beats.length < 60) return;
-  const typical = beats.sort((a, b) => a - b)[30]; beats = []; if (typical > 40 && sharp > 1) { sharp = Math.max(1, sharp - .35); renderer.setPixelRatio(sharp); renderer.setSize(innerWidth, innerHeight, false); }
-  else if (typical > 48 && S.look === 'real' && city.earth.amount > .9 && !params.has('look') && !city.earth.waiting && ++strain > 2) { strain = 0; if (!city.trees.off) city.trees.off = true; else { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); } }
+  const typical = beats.sort((a, b) => a - b)[30]; beats = []; if (typical > 40 && sharp > 1) return pixels(Math.max(1, sharp - .35));
+  if (typical < 56 || S.look !== 'real' || city.earth.amount < .9 || params.has('look') || city.earth.waiting || ++strain < 3) return;
+  strain = 0; if (city.trees.most > .5) city.trees.most = .5; else if (sharp > .75) pixels(.75);
+  else if (typical > 75) { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); }
 }
+const pixels = v => { sharp = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight, false); };
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 function frame(ms, force) {
   if (!force) pace(ms);
@@ -275,7 +278,7 @@ function frame(ms, force) {
   S.walker?.draw(camera);
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
-  if (small && (force || turn++ % 3 === 0)) sun.shadow.needsUpdate = true;   // shadows are the costliest part on a phone
+  if (force || turn++ % (small ? 3 : 2) === 0) sun.shadow.needsUpdate = true;   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   realism(ms, dt, D, force);
@@ -291,7 +294,7 @@ function frame(ms, force) {
 function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D); }
-  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet && !city.trees.off);
+  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet);
   city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
 }
@@ -444,7 +447,7 @@ function input() {
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
-  for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.trees.off = false; try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
+  for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.trees.most = 1; try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {
     const no = () => { toast('Your location isn’t available here. Search for your station instead.'); search(); };
