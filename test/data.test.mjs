@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { city, read, unzip } from '../site/js/shapes.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { city, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
@@ -148,14 +148,14 @@ test('home pictures ask the right state for the right place', () => {
 });
 
 test('the city\'s buildings unpack into sound shapes with known walls', async () => {
-  const { palette } = json('looks.json'), { d, m, f } = json('index.json'), block = (k, n) => k.split('_').map(v => Math.floor(v / n)).join('_'), files = new Map(), count = { buildings: 0, sloping: 0, towers: 0 }, here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
+  const { palette } = json('looks.json'), { d, m, f } = json('index.json'), block = (k, n) => k.split('_').map(v => Math.floor(v / n)).join('_'), files = new Map(), count = { buildings: 0, sloping: 0, shops: 0, streets: 0 }, here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
   for (const k of d) { const b = block(k, 3); if (!files.has(b)) files.set(b, json(`d/${b}.json`)); } assert.equal(d.length, [...files.values()].reduce((s, v) => s + Object.keys(v).length, 0));
   for (const k of m) assert.ok(here(`m/${k}.json`), k); for (const k of f) assert.ok(here(`f/${k}.json`), k);
   for (const k of d) {
     const v = read(await unzip(files.get(block(k, 3))[k])); count.buildings += v.roofs.length; count.sloping += v.eaves.length; assert.equal(v.roofs.reduce((s, n) => s + n, 0), v.n.length, k); assert.equal(v.n.reduce((s, n) => s + n, 0), v.x.length, k);
-    for (const w of v.wall) assert.ok(w < palette.length, k); for (const t of v.top) assert.ok(t < 5500, `${k} ${t}`);
+    for (const w of [...v.wall, ...v.face]) if (w >= palette.length) assert.fail(k); for (const s of v.small) if (s & 2) count.shops++; for (const e of v.edge) for (let q = 0; q < 8; q += 2) if ((e >> q & 3) === 3) count.streets++; for (const t of v.top) assert.ok(t < 5500, `${k} ${t}`);
   }
-  assert.ok(count.buildings > 1e6 && count.sloping > 4e5, JSON.stringify(count));
+  assert.ok(count.buildings > 1e6 && count.sloping > 4e5 && count.shops > 5e4 && count.shops < 1.2e5 && count.streets > 1e6, JSON.stringify(count));
   for (const [k, name, h, x, y] of [['-2_1', 'MetLife Building', 246, 1749, 610], ['-1_1', '425 Park Avenue', 262, 222, 1381], ['-3_-1', '56 Leonard Street', 250, 1251, 629], ['-4_-6'], ['9_-2']]) {   // the last two are mostly houses
     const parts = city(read(await unzip(files.get(block(k, 3))[k])), palette, 2000); let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] + y) < 60) top = Math.max(top, p[i + 1]); if (name) assert.ok(Math.abs(top - h) < 8, `${name} ${top}`);
     for (const g of parts) {
@@ -163,6 +163,14 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
       for (let i = 0; i < corners; i++) { const x = g.position[i * 3], up = g.position[i * 3 + 1], z = g.position[i * 3 + 2]; if (!(x > -400 && x < 2400 && z < 400 && z > -2400 && up >= -1 && up < 550)) assert.fail(`${k}: ${x} ${up} ${z}`); }
     }
   }
+});
+
+test('signs carry readable names and stand on the walls of buildings', async () => {
+  const { colours, files } = json('s/index.json'), { d } = json('index.json'), names = new Set(); let many = 0; assert.ok(colours.length < 256 && colours.every(p => p.length === 2 && p.every(c => /^[0-9a-f]{6}$/.test(c))));
+  for (const f of files) for (const [k, v] of Object.entries(json(`s/${f}.json`))) for (const s of readSigns(await unzip(v))) {
+    many++; names.add(s.text); if (!(s.x >= 0 && s.x <= 2000 && s.y >= 0 && s.y <= 2000 && s.z > 1 && s.z < 260 && s.w > 1 && s.w <= 51 && s.size >= .9 && s.size < 8 && s.colour < colours.length && s.text.length > 1 && s.text.length < 31 && !/@|https?:|\bLLC\b| \d{5}|, ?M\.?D\b/.test(s.text))) assert.fail(`${k} ${JSON.stringify(s)}`); assert.ok(d.includes(k), k);
+  }
+  assert.ok(many > 4e4, many); for (const n of ['MetLife', "Katz's Delicatessen", 'RADIO CITY MUSIC HALL', 'Starbucks']) assert.ok(names.has(n), n);
 });
 
 test('every large building has a wall material, and the photo files are all there', () => {
