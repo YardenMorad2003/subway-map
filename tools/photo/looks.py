@@ -40,7 +40,7 @@ WORK=[add(f'work{i}',c,WORKS) for i,c in enumerate(['a89b89','b9b0a2','98786a','
 IRONS=[add(f'iron{i}',c,IRON) for i,c in enumerate(['dcd6c8','c9bfa9','b8b6ae','e4e0d6'])]
 PAN=[add(f'panel{i}',c,PANEL) for i,c in enumerate(['8c9092','6f7478','b4b3ae','a48c70','5d5f61'])]
 ALUM=[add('alum0','a7aeb2',PANEL),add('alum1','bcc1c3',PANEL)]
-COPPER=[add('copper','7fa394',STONE)]; BLACK=[add('black','3d3a37',PANEL)]
+COPPER=[add('copper','7fa394',STONE)]; BLACK=[add('black','3d3a37',PANEL)]; PINK=[add('pink0','b89886',STONE),add('pink1','96685a',STONE)]; TEAL=[add('teal','77a096',STONE)]; BLIND=[add('blind','a08c80',PLAIN)]
 ALL=np.array([p[:3] for p in P],float)
 
 def lab(rgb):
@@ -50,8 +50,8 @@ LAB=lab(ALL); KIND=np.array([p[3] for p in P])
 def nearest(rgb,kinds): d=((LAB-lab(rgb))**2).sum(-1); d[~np.isin(KIND,kinds)]=1e9; return int(d.argmin())
 
 def landmark(m,cls,h):
-    m=(m or '').lower(); small=h<22 and cls[:1] in 'ABCSNRKM'
-    for k,v in (('brownstone',BROWN),('cast iron',IRONS),('limestone',LIME if h>25 else ROWLIGHT),('terra cotta',TERRA),('granite',GRANITE),('marble',TERRA),('glass',GL),('wood',SID),('clapboard',SID),('vinyl',SID),('shingle',SID),('siding',SID),('formstone',ROWLIGHT),('stoneface',ROWLIGHT),
+    m=(m or '').lower().replace('steel frame',''); small=h<22 and cls[:1] in 'ABCSNRKM'
+    for k,v in (('brownstone',BROWN),('blue-green',TEAL),('cast iron',IRONS),('limestone',LIME if h>25 else ROWLIGHT),('terra cotta',TERRA),('granite',GRANITE),('marble',TERRA),('glass',GL),('wood',SID),('clapboard',SID),('vinyl',SID),('shingle',SID),('siding',SID),('formstone',ROWLIGHT),('stoneface',ROWLIGHT),
                 ('buff',BUFF),('tan ',TAN),('beige',TAN),('yellow',BUFF),('blonde',BUFF),('roman brick',TAN),('ochre',TAN),('white brick',WHITE),('white glazed',WHITE),('gray brick',GREY),('light brick',BUFF),('brown brick',DARK),('dark brick',DARK),('iron-spot',TAN),('orange',RED[2:]),
                 ('stucco',ROWPAINT),('brick',ROWRED if small else RED),('concrete',GREY),('block',GREY),('sandstone',BROWN),('schist',GRANITE),('fieldstone',GRANITE),('stone',ROWLIGHT if small else LIME),('ashlar',LIME),('metal',PAN),('steel',PAN),('iron',IRONS),('masonry',ROWRED if small else TAN)):
         if k in m: return v
@@ -106,9 +106,15 @@ KNOWN={'Central Park Tower':GL[2:3],'111 West 57th Street (Steinway Tower)':TERR
  'The Brooklyn Tower':BLACK,'One57':GL[1:2],'50 Hudson Yards':GL[2:3],'One Manhattan West':GL[:1],'4 World Trade Center':GL[2:3],'220 Central Park South':LIME[2:3],'Chrysler Building':[N['grey1']],'30 Park Place':LIME[:1],'Citigroup Center':ALUM[1:],'15 Hudson Yards':GL[:1],'125 Greenwich Street':GL[:1],'Bank of America Tower':GL[2:3],
  '8 Spruce Street':ALUM[1:],'Trump World Tower':BRONZE[:1],'30 Rockefeller Plaza':LIME[:1],'28 Liberty Street':ALUM[:1],'70 Pine Street':TAN[2:3],'40 Wall Street':LIME[1:2],'Bloomberg Tower':GL[:1],'262 Fifth Avenue':ALUM[:1],'One Manhattan Square':GL[1:2],'Woolworth Building':TERRA[:1],'City Spire':LIME[3:],'New York Times Building':[N['white1']],
  'Carnegie Hall Tower':TAN[3:],'Exxon Building':GRANITE[2:],'AXA Center':GRANITE[:1],'7 World Trade Center':GL[2:3],'200 West Street':GL[2:3],'3 World Financial Center':GRANITE[:1],'2 World Financial Center':GRANITE[:1],'1 World Financial Center':GRANITE[:1],'One Liberty Plaza':BLACK,'One Penn Plaza':DKGL[:1],'383 Madison Avenue':GRANITE[:1],'20 Exchange Place':LIME[:1],
- 'Time Warner Center':DKGL[:1],'Salmon Tower Building':LIME[:1],'Metropolitan Tower':DKGL[1:2],'270 Park Avenue':BRONZE[1:],'McGraw Hill Building':GRANITE[2:],'Solow Building':DKGL[1:2],'Lincoln Building':LIME[1:2],'Americas Tower Offices':GRANITE[:1],'1 New York Plaza':GREY[:1],'Morgan Stanley Building':DKGL[:1],'One Court Square':GRNGL[:1],'Olympic Towers':BRONZE[:1],
+ 'Time Warner Center':DKGL[:1],'Salmon Tower Building':LIME[:1],'Metropolitan Tower':DKGL[1:2],'270 Park Avenue':BRONZE[1:],'McGraw Hill Building':PINK[1:],'Mobil Building':ALUM[1:],'Solow Building':DKGL[1:2],'Lincoln Building':LIME[1:2],'Americas Tower Offices':GRANITE[:1],'1 New York Plaza':GREY[:1],'Morgan Stanley Building':DKGL[:1],'One Court Square':GRNGL[:1],'Olympic Towers':BRONZE[:1],
  'Worldwide Plaza':TAN[1:2],'Chanin Building':BUFF[:1],'Waldorf Astoria':LIME[:1],'General Electric Building':DARK[1:2],'Metropolitan Life Tower':TERRA[:1],'Celanese Building':GRANITE[2:],'Time & Life Building':LIME[:1],'New York Marriott Marquis Hotel':GREY[:1],'Hearst Tower':GL[2:3],'Trump International Hotel & Tower':BRONZE[:1],'Flatiron Building':LIME[:1],
  'United Nations Secretariat':GRNGL[:1],'Seagram Building':BRONZE[:1],'Manhattan Municipal Building':LIME[:1],'New York Life Building':LIME[:1],'The San Remo':BUFF[:1],'Grand Central Terminal':LIME[:1],"St. Patrick's Cathedral":TERRA[:1],'Guggenheim Museum':WHITE[2:],'Helmsley Building':LIME[:1],'Williamsburgh Savings Bank Tower':BUFF[:1],'Statue of Liberty':COPPER,'Nelson Tower':TAN[:1]}
+# The same for towers that have no name in our files, by the city's building number: 520 5 Av, 430 E 58, 3 Court Sq, 130 William, Brooklyn Point, 55 Water, 767 5 Av (GM), 7 Times Sq, 140 Broadway, 200 Amsterdam Av, 1 Wall, 599 Lexington Av, 1745 Broadway,
+# 425 Park Av, 200 Park Av (MetLife), 520 Park Av, 455 Madison Av, 33 Thomas (no windows), 2 E 61 (Pierre), 781 5 Av (Sherry-Netherland), 1345 6 Av, 30 E 29, 345 Park Av, 1114 6 Av (Grace), One Madison, 550 Madison Av, 520 Madison Av, 26 Federal Plaza, 919 3 Av, 55 Church, 299 Park Av, 1166 6 Av, 200 E 69, 19 Dutch.
+TOWERS={'1091887':TERRA[1:],'1090365':LIME[1:2],'4005166':GL[:1],'1090562':PAN[4:],'3396962':PAN[2:3],'1083346':GREY[2:],'1036082':TERRA[:1],'1086069':GL[2:3],'1001027':BLACK,'1030358':LIME[:1],'1000815':LIME[2:3],'1036467':GL[4:],'1086135':GL[3:4],
+ '1083719':DKGL[1:2],'1091575':BRONZE[:1],'1036460':GREY[1:2],'1034196':TERRA[:1],'1087769':BRONZE[1:],'1035769':PINK[:1],'1035727':PINK[1:],'1001674':PAN[2:3],'1038577':DKGL[1:2],'1075702':BLACK,'1036223':DKGL[1:2],'1071414':DKGL[1:2],'1043902':BUFF[1:2],'1090115':GL[1:2],
+ '1036505':GL[2:3],'1085630':GREY[1:2],'1090526':LIME[:1],'1035462':BRONZE[:1],'1085517':BLIND,'1040809':BUFF[:1],'1040751':TAN[2:3],'1001228':TAN[1:2]}
+PLACES={(-3147,1704):ALUM[:1]}   # too new for a number: 262 5 Av, in metres on our map
 num=lambda v:N[v] if isinstance(v,str) else v
 
 def ring(b,o=2):
@@ -124,6 +130,7 @@ def chooser(RAW):
     def pick(poly,h,seed,i=None):
         if i is None: c=poly.representative_point(); q=tree.query(c,predicate='within'); q=q if len(q) else tree.query_nearest(c,max_distance=6); i=q[0] if len(q) else None
         B,L=(bins[i],bbl[i]) if i is not None else ('',''); k=cls.get(L,''); y=int(year[i]) if i is not None and year[i] else yr.get(L,0)
+        if B in TOWERS: note('known'); return num(TOWERS[B][0])
         how,v='records',landmark(lp.get(B),k or 'O',h)
         if not v: how,v='inspections',inspected(fi.get(B),y,h) if B in fi else None
         if v is None or not v or h>90:

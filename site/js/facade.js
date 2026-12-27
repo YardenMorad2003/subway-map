@@ -1,8 +1,8 @@
 // How walls look close up, by kind of building. The kinds are those of tools/photo/looks.py.
 //
-// Nothing here is a photo of the real wall. The colour comes from building records where there are any; windows are drawn to fit the kind.
+// Nothing here is a photo of the real wall. In the city its colour was read from slanted aerial photos where they show it (tools/walls), and shops are only drawn on buildings that have some; windows are drawn to fit the kind.
 
-/** Shader code. Needs vPaint, vKind, vSeed, vWall, vTop, uDay, uHaze, hash(), glow and shine. */
+/** Shader code. Needs vPaint, vKind, vSeed, vFront (0 not on a street, 1 high up over one, 2 on a street, 4 with shops, .5 a side wall between neighbours), vWall, vTop, uDay, uHaze, hash(), glow and shine. */
 export const FACADE = `
   //                         bay, floor (m)    window: left, right          bottom, top              0 brick 1 row house 2 stone 3 glass 4 post-war slab 5 house 6 works 7 cast iron 8 panels (9: no windows)
   const vec2 GRID[9] = vec2[9](vec2(2.7, 3.1), vec2(2.05, 3.4), vec2(2.3, 3.7), vec2(1.6, 3.9), vec2(3.7, 2.85), vec2(3.3, 2.9), vec2(4.6, 4.4), vec2(1.75, 4.1), vec2(2.9, 3.2));
@@ -25,7 +25,7 @@ export const FACADE = `
     vec3 wall = mix(vec3(dot(vPaint, vec3(.3, .59, .11))), vPaint, k == 3 ? 1. : .72) * (k == 3 ? 1. : 1.22); float grain = hash(vec3(floor(at / vec2(.9, .45)), face)) - .5, blotch = hash(vec3(floor(at / vec2(7., 9.)), face + 3.)) - .5;
     wall *= 1. + (grain * .10 * (1. - smoothstep(.2, .9, wide.y)) + blotch * .05) * (k == 3 ? .3 : 1.);
     if (k == 5) wall *= 1. - .10 * step(.8, fract(vWall.y / .28)) * (1. - smoothstep(.05, .2, wide.y));      // siding
-    float shop = (k == 5 || k == 1 ? 0. : 1.) * step(9., high), base = shop * (1. - step(4.6, vWall.y));
+    float shop = step(3.5, vFront), base = shop * (1. - step(4.6, vWall.y));
     float w = clamp(fine * .6, .012, .25), pane = inside(p.x, p.y, f.x, w) * inside(p.z, p.w, f.y, w), all = (p.y - p.x) * (p.w - p.z);
     float roofline = k == 3 || k == 8 ? .4 : .9, body = step(roofline, below) * step(k == 5 ? .6 : 1., vWall.y); pane *= body; if (below > high * .999) body = 0.;
     float who = hash(vec3(floor(g), face + vSeed * 91.)); vec3 pan = mix(vec3(.030, .040, .052), vec3(.16, .17, .17), who * who * .7);   // blinds and dark rooms
@@ -33,16 +33,17 @@ export const FACADE = `
     vec3 trim = k == 0 || k == 1 || k == 7 ? mix(wall, vec3(.60, .55, .47), .38) : k == 5 ? vec3(.80) : k == 3 ? vPaint * .55 : wall * .82;
     float frame = k == 5 ? inside(p.x - .05, p.y + .05, f.x, w) * inside(p.z - .05, p.w + .06, f.y, w) : k == 3 ? 1. - inside(.03, .97, f.x, w) : inside(p.x - .05, p.y + .05, f.x, w) * (inside(p.w, p.w + .07, f.y, w) + inside(p.z - .05, p.z, f.y, w));
     if (k == 5 && hash(vec3(floor(g), face)) < .25) { pane = 0.; frame = 0.; }                             // not every bay of a house has a window
+    float bare = 0.; if ((k == 0 || k == 1 || k == 7) && vFront > .4 && vFront < .6 && high < 32. && hash(vec3(floor(g.x), face, vSeed)) > .16) { bare = 1.; pane = 0.; frame = 0.; }   // most side walls between neighbours have few windows
     float iron = 0., ironShade = 0.;
-    if (sharp > 0.) {   // what depth does: the sides of the opening show, and the pane moves behind them
+    if (sharp > 0. && bare < .5) {   // what depth does: the sides of the opening show, and the pane moves behind them
       vec3 v = normalize(vWall - cameraPosition); vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); float into = max(abs(dot(v, fn)), .22); vec2 slip = vec2(dot(v.xz, t), v.y) / into, h = f + slip * DEEP[k] / cell;
       float seen = inside(p.x, p.y, h.x, w) * inside(p.z, p.w, h.y, w); vec3 side = wall * (h.y < p.z ? .95 : h.y > p.w ? .34 : .55);
       if (k != 3 && k != 8) pan = mix(pan, trim * .8, inside(-.018, .018, h.y - mix(p.z, p.w, .52), max(aa.y * .7, .006)) * (1. - smoothstep(.02, .08, aa.y)));   // where the two sashes meet
       if (k == 0 && hash(vec3(floor(g), face + 5.)) < .10) pan = mix(pan, vec3(.34, .34, .33), inside(p.z, p.z + .13, h.y, w) * inside(p.x + .05, p.y - .05, h.x, w));     // air conditioner
       pan *= mix(.55, 1., smoothstep(0., .13, p.w - h.y)); pan = mix(side, pan, seen);
-      if ((k == 0 || k == 1) && high > 12.5 && high < 25. && vSeed > .3 && hash(vec3(face, vSeed, 7.)) < .55 && vWall.y > 4.6 && below > 1.4) { iron = escape((at - slip * .9) / cell, cell, aa); ironShade = escape((at - vec2(.45, -.6)) / cell, cell, aa * 2.); }
+      if ((k == 0 || k == 1) && high > 12.5 && high < 25. && vFront > 1.5 && vSeed > .3 && hash(vec3(face, vSeed, 7.)) < .55 && vWall.y > 4.6 && below > 1.4) { iron = escape((at - slip * .9) / cell, cell, aa); ironShade = escape((at - vec2(.45, -.6)) / cell, cell, aa * 2.); }
     }
-    vec3 near = mix(mix(wall, trim, clamp(frame, 0., 1.) * body * (k == 3 ? .8 : 1.)), pan, pane), away = k == 3 ? vPaint * (.42 + .26 * area) * (1. - .22 * inside(-.02, .24, f.y, aa.y) * (1. - smoothstep(.5, 1.6, aa.y))) : mix(wall, vec3(.07, .08, .09), all * body * .62 * mix(1., .75 + .5 * inside(p.z, p.w, f.y, max(aa.y, .02)) , 1. - smoothstep(.4, 1.3, aa.y)));
+    vec3 near = mix(mix(wall, trim, clamp(frame, 0., 1.) * body * (k == 3 ? .8 : 1.)), pan, pane), away = k == 3 ? vPaint * (.42 + .26 * area) * (1. - .22 * inside(-.02, .24, f.y, aa.y) * (1. - smoothstep(.5, 1.6, aa.y))) : mix(wall, vec3(.07, .08, .09), all * body * (vFront > .4 && vFront < .6 && k < 2 && high < 32. ? .12 : .62) * mix(1., .75 + .5 * inside(p.z, p.w, f.y, max(aa.y, .02)) , 1. - smoothstep(.4, 1.3, aa.y)));
     near = mix(near * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); vec3 c = mix(away, near, sharp); shine = (k == 3 ? .85 : .5) * mix(all * body * (k == 3 ? 1. : .35), pane * (1. - iron), sharp);
     if (k == 4 && vSeed > .45) c *= 1. - .22 * inside(.0, .10, f.y, w) * sharp;                             // balcony and floor edges
     if (base > 0.) { float bay = fract(at.x / 5.2), glassy = inside(.06, .94, bay, .02) * inside(.5, 3.3, vWall.y, .1), sign = inside(3.4, 4.4, vWall.y, .08); vec3 tone = mix(wall * .6, (vec3(hash(vec3(floor(at.x / 5.2), face, 1.)), hash(vec3(floor(at.x / 5.2), face, 2.)), hash(vec3(floor(at.x / 5.2), face, 3.))) * .6 + .25) * vec3(.42, .30, .26), .5); float s = 1. - smoothstep(.12, .5, wide.x / 5.2); c = mix(c, mix(mix(wall * .7, vec3(.05, .055, .06), glassy), tone, sign), s); shine = mix(shine, glassy * .4, s); }

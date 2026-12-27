@@ -1,6 +1,6 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
-import { city, read, unzip } from './shapes.js';
+import { STEP, city, read, unzip } from './shapes.js';
 
 function ring(a, from) {
   const out = []; let x = 0, y = 0;
@@ -75,7 +75,17 @@ function models(list, known) {
     const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, v[k + 2] < 50 ? 190 : 236, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
     for (const t of i) I.push(q + t);
   }
-  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
+  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I), high: tops(P, I) };
+}
+/** Where these towers stand, in steps of STEP metres, and how high: [x, y, metres] over and over. City.hidden() needs it. */
+function tops(P, I) {
+  const at = new Map(); for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => I[t + k] * 3), [ax, ay, bx, by, cx, cy] = [P[a], -P[a + 2], P[b], -P[b + 2], P[c], -P[c + 2]].map(v => v / STEP - .5), up = Math.max(P[a + 1], P[b + 1], P[c + 1]), size = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(size) < 1e-3) continue;
+    for (let x = Math.ceil(Math.min(ax, bx, cx)); x <= Math.max(ax, bx, cx); x++) for (let y = Math.ceil(Math.min(ay, by, cy)); y <= Math.max(ay, by, cy); y++) {
+      const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / size, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / size; if (u < 0 || v < 0 || u + v > 1) continue; const k = x + '_' + y; if (up > (at.get(k) || 0)) at.set(k, up);
+    }
+  }
+  return new Int32Array([...at].flatMap(([k, h]) => [...k.split('_').map(Number), h]));
 }
 
 function polygons(list) {

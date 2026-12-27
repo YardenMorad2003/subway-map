@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
 import { FACADE } from './facade.js';
+import { STEP, WIDE } from './shapes.js';
+import { Signs } from './signs.js';
 import { Trees } from './trees.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
@@ -50,8 +52,8 @@ function tiles(g, size) {
 export class City {
   constructor(base, small, renderer) {
     this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
-    this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = []; this.towns = []; this.counties = [];
-    this.earth = new Earth(this.base, small, renderer); this.trees = new Trees(this.base, small);
+    this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
+    this.earth = new Earth(this.base, small, renderer); this.trees = new Trees(this.base, small); this.signs = new Signs(this.base, small);
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
     const flat = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
@@ -66,14 +68,14 @@ export class City {
     this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } };
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, real);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vPaint = pow(wall.rgb, vec3(2.2)); vKindAt = floor(wall.a * 255. / 16. + .5); vTone = look.r; vTop = look.g; vSeedAt = look.b;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vPaint = pow(wall.rgb, vec3(2.2)); vKindAt = floor(wall.a * 255. / 16. + .5); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone; float vKind, vSeed, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${FACADE}`)
         .replace('#include <color_fragment>', `
-          vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.;
+          vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.;
           diffuseColor.rgb *= pow(vTone, 1.);
           glow = 0.; shine = 0.; vec3 ddx = dFdx(vBy), ddy = dFdy(vBy),   // measured from the building itself: far from the map's middle there are too few digits left
             fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5;
@@ -100,7 +102,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.trees.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.trees.object, this.signs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { file = this.index?.joined?.[file] || file; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
@@ -115,10 +117,10 @@ export class City {
     this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) };
     this.roads = fetch(this.base + 'streets.json').then(r => r.json());
-    for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => stand(g)).catch(() => {});
+    for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { stand(g); if (kind === 'models') for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
     this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
-    this.around(mesh, stand);
+    this.signs.start().catch(() => {}); this.around(mesh, stand);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
   }
   /** The rest of the metro area: land, parks, main roads, county lines, towns and tall buildings. It comes after the city, which needs none of it. */
@@ -166,7 +168,7 @@ export class City {
     for (const [k, c] of this.large) if (c.mesh) { const all = this.near.visible && this.cells.get(k); c.mesh.visible = !(all && all.wait === 0); }
   }
   update(x, y, reach, D) {
-    if (!this.have) return; this.updateNear(x, y, reach); this.updateLarge(x, y, D);
+    if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D);
     for (const m of this.near.children) if (m.userData.show) { const { center, radius } = m.geometry.boundingSphere, gap = Math.hypot(center.x + m.position.x - x, center.z + m.position.z + y) - radius; m.userData.near = D < 2000 && gap < 350 + D * .35; m.userData.shade = D < 900 && gap < 150 ? 'full' : D < 1800 ? 'far' : 'tall'; m.userData.show(m.userData.near); }
   }
   updateNear(x, y, reach) {
@@ -188,7 +190,7 @@ export class City {
     const c = { used: 0, parts: [], names: [], wait: 0 };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); this.changed = true; } };
     const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-      c.wait--; for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.solid(part); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); m.geometry.computeBoundingSphere(); if (part.far !== undefined) this.levels(m, part.tall, part.far, part.index.length); keep(this.near, m); }
+      c.wait--; if (kind === 'city') c.high = g[0]?.high; for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.solid(part); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); m.geometry.computeBoundingSphere(); if (part.far !== undefined) this.levels(m, part.tall, part.far, part.index.length); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
     if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
@@ -202,6 +204,15 @@ export class City {
       const m = ribbon(lines, this.streetMat); m.renderOrder = -15; keep(this.streets, m);
     }).catch(() => {});
     return c;
+  }
+  /** Does a city building or landmark tower stand between the camera and a place on the ground? */
+  hidden(from, x, y) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
+    for (let d = STEP * 2; d < far; d += STEP) {
+      const h = d * rise; if (h > 420) return false; const u = x + dx * d, v = y + dy * d, i = Math.floor(u / CELL), j = Math.floor(v / CELL); if (!this.at || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
+      const { high } = this.at; if (high && high[Math.floor((v - j * CELL) / STEP) * WIDE + Math.floor((u - i * CELL) / STEP)] * 2 > h + 3 || this.towers.get(Math.floor(u / STEP) * 1e5 + Math.floor(v / STEP)) > h + 3) return true;
+    }
+    return false;
   }
   drop(k, c) { c.dead = true; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid. */

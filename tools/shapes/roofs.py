@@ -163,6 +163,48 @@ def measure(start, pixels, size, corner, Z, box, small):
 
 
 @numba.njit(cache=True)
+def best_cut(t, z, lowest):
+    """Where along t to cut a roof in two so that each side is as level as possible: place, and the squared miss before and after. Sides are at least `lowest` pixels large."""
+    lo = t.min(); m = int((t.max() - lo) * 2) + 2; c, s, q = np.zeros(m), np.zeros(m), np.zeros(m)
+    for i in range(len(t)): b = int((t[i] - lo) * 2); c[b] += 1; s[b] += z[i]; q[b] += z[i] * z[i]
+    c, s, q = np.cumsum(c), np.cumsum(s), np.cumsum(q); C, S, Q = c[-1], s[-1], q[-1]; all_ = Q - S * S / C; best, at = all_, NONE
+    for b in range(1, m - 1):
+        if c[b] < lowest or C - c[b] < lowest: continue
+        e = q[b] - s[b] ** 2 / c[b] + Q - q[b] - (S - s[b]) ** 2 / (C - c[b])
+        if e < best: best, at = e, lo + (b + 1) / 2
+    return at, all_, best
+
+
+def recut(ring, x, y, z, top):
+    """Cuts a roof that the model shows level, but the scan in steps, along the building's own directions. Returns [(ring, height)...] or None if it is better left alone."""
+    cx, cy, c, s, U, V = frame(ring); u, v = (x - cx) * c + (y - cy) * s, (y - cy) * c - (x - cx) * s; mid = np.median(z); w = np.clip(z, mid - 25, mid + 25); parts = []; todo = [(np.arange(len(z)), -1e4, 1e4, -1e4, 1e4)]
+    while todo:
+        p, u0, u1, v0, v1 = todo.pop(); a, before, ea = best_cut(u[p], w[p], 140); b, _, eb = best_cut(v[p], w[p], 140); e = min(ea, eb)
+        if len(todo) + len(parts) > 11 or not (e < .8 * before and before - e > 1.5 * len(p) ** .5 * 12): parts.append((p, u0, u1, v0, v1)); continue
+        if ea <= eb: k = u[p] < a; todo += [(p[k], u0, a, v0, v1), (p[~k], a, u1, v0, v1)]
+        else: k = v[p] < b; todo += [(p[k], u0, u1, v0, b), (p[~k], u0, u1, b, v1)]
+    level = [float(np.median(z[p])) for p, *_ in parts]; miss = lambda h, p: np.minimum(np.abs(z[p] - h), 6).sum()
+    if sum(miss(h, p[0]) for h, p in zip(level, parts)) > .6 * miss(top, slice(None)): return None
+    if sum(len(p) for h, (p, *_) in zip(level, parts) if np.percentile(np.abs(z[p] - h), 65) < .7) < .75 * len(z): return None   # leaves, or something being built
+    whole = shapely.make_valid(shapely.polygons(ring / 10)); out = []
+    for h, (p, *b) in zip(level, parts):
+        box = np.array([(b[0], b[2]), (b[1], b[2]), (b[1], b[3]), (b[0], b[3])]).clip(-1e3, 1e3); out.append([shapely.intersection(whole, shapely.polygons(box @ np.array([(c, s), (-s, c)]) + (cx, cy))), h])
+    for k in range(len(out) - 1, 0, -1):   # neighbours of one height become one roof again, unless that would leave a hole
+        for q in range(k):
+            if abs(out[q][1] - out[k][1]) < .8:
+                g = shapely.union(out[q][0].buffer(.02), out[k][0].buffer(.02)).buffer(-.02).simplify(.05)
+                if g.geom_type == 'Polygon' and not len(g.interiors): out[q] = [g, (out[q][1] * out[q][0].area + out[k][1] * out[k][0].area) / (out[q][0].area + out[k][0].area)]; del out[k]; break
+    done = []
+    for g, h in out:
+        for g in shapely.get_parts(g):
+            if g.geom_type != 'Polygon' or g.area < 3: continue
+            if len(g.interiors): return None
+            r = np.round(shapely.get_coordinates(shapely.orient_polygons(g))[:-1] * 10).astype(np.int64); r = r[(r != np.roll(r, 1, 0)).any(1)]
+            if len(r) > 2: done.append((r, h))
+    return done if len(done) and min(h for _, h in done) > 1.5 else None
+
+
+@numba.njit(cache=True)
 def parapets(L, Z, middle):
     """How high the edge of each roof stands above its middle: the 70th percentile of its outermost pixels."""
     H, S = L.shape; n = len(middle); count = np.zeros(n + 1, np.int64); out = np.zeros(n)
@@ -252,7 +294,18 @@ def one(cell):
     for b in np.flatnonzero(np.isnan(base)):
         c = xy[begin[first[b]]:begin[first[b + 1]]] / 10 - corner; (x0, y0), (x1, y1) = np.clip((c.min(0) - 5) * 2, 0, size).astype(int), np.clip((c.max(0) + 5) * 2, 0, size).astype(int); g = Z[y0:y1, x0:x1][L[y0:y1, x0:x1] == 0]; g = g[g > 0]
         if len(g) > 20: base[b] = np.percentile(g, 10) / 100 - 10
-    floor = base[of]; tall = np.zeros(len(near)); np.maximum.at(tall, of, top); start, pixels = inner(L, Z, len(n)); r = measure(start, pixels, size, corner, Z, box, (area < 700) & (top < 22)); mid = r[:, 0] - floor
+    floor = base[of]; start, pixels = inner(L, Z, len(n)); r = measure(start, pixels, size, corner, Z, box, (area < 700) & (top < 22)); mid = r[:, 0] - floor; count = C['np'][near].astype(np.int64)
+    # Roofs the model shows level, while the scan has them in steps, are cut up; then everything is measured again.
+    wrong = np.isfinite(mid) & (C['year'][near][of] < 2017) & (area > 60) & (r[:, 3] > 250) & (r[:, 2] - r[:, 1] > 2) & ((np.abs(mid - top) > 2) | (r[:, 2] - r[:, 1] > 3)) & ~((r[:, 4] > 0) & (r[:, 8] < .6)); new = {}
+    for k in np.flatnonzero(wrong):
+        q = pixels[start[k]:start[k + 1]]; got = recut(xy[begin[k]:begin[k + 1]], (q % size + .5) / 2 + corner[0], (q // size + .5) / 2 + corner[1], Z[q // size, q % size] / 100 - 10 - floor[k], top[k])
+        if got: new[k] = got
+    if new:
+        rings, feet, heights, home = [], [], [], []
+        for k in range(len(n)):
+            for ring, h in new.get(k) or [(xy[begin[k]:begin[k + 1]], top[k])]: rings.append(ring); feet.append(np.zeros(len(ring)) if k in new else low[begin[k]:begin[k + 1]]); heights.append(h); home.append(of[k])
+        n, xy, low, top, of = np.array([len(v) for v in rings]), np.concatenate(rings), np.concatenate(feet), np.array(heights), np.array(home); count = np.bincount(of, minlength=len(near)); first, begin = np.r_[0, np.cumsum(count)], np.r_[0, np.cumsum(n)]
+        L = labels(n, xy, top, corner, size); box = frames(n, xy); area = np.bincount(L.ravel(), minlength=len(n) + 1)[1:] / 4; floor = base[of]; start, pixels = inner(L, Z, len(n)); r = measure(start, pixels, size, corner, Z, box, (area < 700) & (top < 22)); mid = r[:, 0] - floor
     # Buildings changed after the scan keep the height on record; roofs the scan sees clearly take the scan's.
     seen = np.isfinite(mid) & (C['year'][near][of] < 2017); clear = seen & (r[:, 2] - r[:, 1] < 1.2) & (np.abs(mid - top) < np.maximum(6, .25 * top)); odd = clear & (np.abs(mid - top) > 1.5) & (r[:, 3] > 60); top[odd] = mid[odd]
     kind, step, eaves, rise = np.zeros(len(n), np.int64), np.zeros(len(n), np.int64), top.copy(), np.zeros(len(n)); miss, plain = r[:, 8], r[:, 9]
@@ -266,8 +319,8 @@ def one(cell):
     lowest = np.where(flat, top, np.array([min(height(kind[k], step[k], eaves[k], rise[k], box[k], *p) for p in xy[begin[k]:begin[k + 1]] / 10) if not flat[k] else 0 for k in range(len(n))]))
     foot = np.where(low >= .5, np.maximum(low - 1.5, 0), hidden(n, xy, low, L, corner, kind, step, eaves, rise, box, lowest)); foot[foot < 1] = 0   # a little under the lower roof, which lies behind its parapet
     T = things(L, above(L, Z, r[:, 0], flat & seen & (np.abs(mid - top) < 5)), top, area, corner); T = T[of[T[:, 0].astype(int)] < mine]; m = first[mine]; c = begin[m]
-    np.savez_compressed(f'{W}/cells/{i}_{j}.npz', near=near[:mine], count=C['np'][near[:mine]], n=n[:m], xy=(xy[:c] - np.array(cell) * CELL * 10).astype(np.int32), foot=foot[:c].astype(np.float32), top=top[:m], kind=kind[:m], step=step[:m], eaves=eaves[:m], rise=rise[:m], rim=rim[:m], area=area[:m], things=T)
-    walls = np.isfinite(foot[:c]); return cell, mine, m, c, int(walls.sum()), int(np.isfinite(low[:c]).sum()), int((kind[:m] > 0).sum()), len(T), int(T[:, 7].sum()), round(time.time() - t, 1)
+    np.savez_compressed(f'{W}/cells/{i}_{j}.npz', near=near[:mine], count=count[:mine], n=n[:m], xy=(xy[:c] - np.array(cell) * CELL * 10).astype(np.int32), foot=foot[:c].astype(np.float32), top=top[:m], kind=kind[:m], step=step[:m], eaves=eaves[:m], rise=rise[:m], rim=rim[:m], area=area[:m], things=T)
+    walls = np.isfinite(foot[:c]); return cell, mine, m, c, int(walls.sum()), int(np.isfinite(low[:c]).sum()), int((kind[:m] > 0).sum()), len(T), int(T[:, 7].sum()), sum(k < m for k in new), round(time.time() - t, 1)
 
 
 def setup():
@@ -288,10 +341,10 @@ def prepare():
 if __name__ == '__main__':
     os.makedirs(f'{W}/cells', exist_ok=True)
     if not os.path.exists(f'{W}/tidy_at.npy'): prepare()
-    setup(); cells = [tuple(map(int, sys.argv[1:3]))] if len(sys.argv) > 2 else [tuple(map(int, c)) for c in np.unique(np.floor(np.load(f'{W}/tidy_at.npy') / CELL).astype(int), axis=0)]; t = time.time(); total = np.zeros(8)
+    setup(); cells = [tuple(map(int, sys.argv[1:3]))] if len(sys.argv) > 2 else [tuple(map(int, c)) for c in np.unique(np.floor(np.load(f'{W}/tidy_at.npy') / CELL).astype(int), axis=0)]; t = time.time(); total = np.zeros(9)
     if len(cells) == 1: print(one(cells[0])); sys.exit()
     with ProcessPoolExecutor(4, initializer=setup) as pool:
         for k, r in enumerate(pool.map(one, cells)):
-            if r[1]: total += r[1:9]
+            if r[1]: total += r[1:10]
             if k % 40 == 39: print(k + 1, 'of', len(cells), round(time.time() - t), 's', flush=True)
-    print(dict(zip(('buildings', 'roofs', 'corners', 'walls', 'walls before', 'pitched', 'things', 'water towers'), total.astype(int).tolist())))
+    print(dict(zip(('buildings', 'roofs', 'corners', 'walls', 'walls before', 'pitched', 'things', 'water towers', 'recut'), total.astype(int).tolist())))
