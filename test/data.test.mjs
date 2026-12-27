@@ -164,3 +164,13 @@ test('every big employer says what its number counts, and only those without a m
   }
   assert.deepEqual(rows.filter(r => r[8]).map(r => r[0]), ['Goldman Sachs', 'Regeneron']);
 });
+
+test('every city public school has a place, believable figures and a card for the zones that name it', () => {
+  const { measures, fields, typical, schools } = json('public_schools.json'), { zones } = json('schools.json'), codes = new Set(schools.map(s => s[0])), share = fields.map(f => /_pct|pct_of/.test(f) && !/change|full/.test(f));
+  assert.ok(schools.length > 1850 && codes.size === schools.length); assert.deepEqual(measures.map(m => m.key), ['beats', 'finish', 'low', 'absent', 'full', 'size']); assert.equal(typical.length, fields.length);
+  for (const [code, name, x, y, place, charter, , , , district, address, values] of schools) {
+    assert.ok(/^\d\d[MXKQR]\d{3}$/.test(code) && name && place && address && district > 0 && district < 33, name); assert.ok(Math.abs(x) < 26000 && Math.abs(y) < 26000, name); assert.equal(values.length, fields.length);
+    values.forEach((v, i) => assert.ok(!share[i] || v === null || v >= 0 && v <= 100, `${name} ${fields[i]}`)); if (charter) for (const f of ['ela_2026_pct', 'math_2026_pct', 'class_size']) assert.equal(values[fields.indexOf(f)], null, name);
+  }
+  const named = zones.flatMap(z => z[0].map(s => s[0])); assert.ok(named.filter(c => codes.has(c)).length > named.length * .97);
+});

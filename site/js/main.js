@@ -150,10 +150,11 @@ const act = {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.district = { list, spot }; schools.pick(list[0]); S.panel = 0;
     if (move) { const D = Math.max(dist(), 9000); fly(() => ({ ...spot, D, polar: Math.min(controls.getPolarAngle(), 1) })); }
   },
-  /** A private school. */
+  /** A private school, or one of the city's public schools. */
   school(s, move = true) {
+    const shown = schools.on && schools.measure.spot; if (shown && shown !== s.kind) act.measure(schools.measures.find(m => m.spot === s.kind).key);
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.school = s; schools.mark(s); S.panel = 0;
-    if (move) { const D = Math.min(dist(), 9000); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); }
+    if (move) { const D = Math.min(dist(), s.kind === 'public' ? 3000 : 9000); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); }
   },
   /** The companies in one building, or one of them. */
   site(s, firm = null, move = true) {
@@ -221,7 +222,7 @@ function panel(now) {
   else if (S.employers) sheet.employers(S.employers, employers);
   else if (S.home) sheet.home(S.home, people.find(S.home.x, S.home.y)?.hood, people, homes, schools);
   else if (S.district) sheet.district(S.district, schools);
-  else if (S.school) sheet.school(S.school, schools);
+  else if (S.school) S.school.kind === 'public' ? sheet.publicSchool(S.school, schools) : sheet.school(S.school, schools);
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
   else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
   else if (S.only) sheet.line(S.only, S.list, now);
@@ -389,8 +390,8 @@ function tapStreet(px, py) {
   toast(a.hood.kind === 'beyond' ? `${a.hood.name} is outside the Census Bureau’s New York metro area, so it only has home prices.` : a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
 }
 const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
-const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
-const learn = raw => { if (!schools) { schools = new Schools(raw, renderer); scene.add(schools.object); } };
+const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools', 'public_schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
+const learn = (raw, open) => { if (!schools) { schools = new Schools(raw, open, renderer); scene.add(schools.object); } };
 /** Switch a layer (feet, bikes or cars) on or off, loading it the first time. */
 async function layer(kind, on) {
   const b = $(kind), get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); b.setAttribute('aria-pressed', String(on)); S.still = performance.now();
@@ -399,7 +400,7 @@ async function layer(kind, on) {
     try {
       waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => get(`data/${f}.json`)));
       const [v, d, own] = await waiting[kind]; if (kind === 'people' || kind === 'homes') { if (own && !homes) homes = new Homes(own); if (!people) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && !people.census) people.addHomes(own); }
-      else if (kind === 'schools') learn(v);
+      else if (kind === 'schools') learn(v, d);
       else if (kind === 'employers') employers ||= new Employers(v);
       else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); } }
       else if (!flows[kind]) {
@@ -410,7 +411,7 @@ async function layer(kind, on) {
     finally { b.classList.remove('busy'); }
     on = b.getAttribute('aria-pressed') === 'true';
   }
-  if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all([get('data/schools.json')])).then(([v]) => { learn(v); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
+  if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all(LAYERS.schools.files.map(f => get(`data/${f}.json`)))).then(([v, d]) => { learn(v, d); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
   if (PAINTS.includes(kind)) return colours(kind, on); if (kind === 'employers') { if (employers) hiring(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
   if (!flows[kind]) return; if (on && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
 }
@@ -484,7 +485,7 @@ function input() {
     const found = s.length > 1 && firms?.on ? firms.search(q.value.trim().toLowerCase()) : [];
     list.append(...found.map(f => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = firms.industries[f.trade]; b.append(f.name, t); b.onclick = () => { $('search').close(); if (firms.trade !== null) { firms.choose(null, null); key(); } act.site(f.site, f); }; li.append(b); return li; }));
     const taught = s.length > 1 && schools?.on ? schools.search(q.value.trim().toLowerCase()) : [];
-    list.append(...taught.map(v => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = v.title ? 'School district' : v.place; b.append(v.title || v.name, t); b.onclick = () => { $('search').close(); v.title ? act.district([v], { x: v.x, y: v.y }, true) : act.school(v); }; li.append(b); return li; }));
+    list.append(...taught.map(v => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = v.title ? 'School district' : v.kind === 'public' ? `Public, ${v.place}` : `Private, ${v.place}`; b.append(v.title || v.name, t); b.onclick = () => { $('search').close(); v.title ? act.district([v], { x: v.x, y: v.y }, true) : act.school(v); }; li.append(b); return li; }));
     const hiring = s.length > 1 && employers?.on ? employers.search(q.value.trim().toLowerCase()) : [];
     list.append(...hiring.map(v => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = 'Big employer'; b.append(v.name, t); b.onclick = () => { $('search').close(); act.employer(v); }; li.append(b); return li; }));
     const ports = s && planes ? Object.values(planes.airports).filter(a => `${a.name} ${a.code}`.toLowerCase().includes(s)) : [];
