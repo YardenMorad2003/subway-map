@@ -135,7 +135,7 @@ test('school districts have believable figures and shapes, and every city zone s
   const spots = measures.filter(m => m.spot).map(m => m.key); assert.deepEqual(spots, ['income', 'wealth', 'ivy', 'fees']); assert.ok(schools.length > 1900);
   for (const [name, x, y, place, type, , grades, pupils, , [income, wealth, ivy, fees], basis, range, low, , aid, , from] of schools) {
     assert.ok(name && place && type && Math.abs(x) < 220000 && Math.abs(y) < 200000, name); assert.ok(/^(ungraded|(PK|K|\d+)(-(K|\d+))?)$/.test(grades), `${name} ${grades}`);
-    if (income === null) assert.ok(wealth === null && (basis === null || basis === 4) && range === null, name); else assert.ok(basis >= 0 && basis < 4 && range[0] <= income && income <= range[1] && range[2] <= wealth && wealth <= range[3] && (pupils === null || pupils >= 30), name);   // an estimate always comes with its range
+    if (income === null) assert.ok(wealth === null && (basis === null || basis === 4) && range === null, name); else assert.ok(basis >= 0 && basis < 4 && range[0] <= income && income <= range[1] && range[2] <= wealth && wealth <= range[3] && range[5] <= range[4] && range[4] <= range[6] && range[4] > wealth && (pupils === null || pupils >= 30), name);   // an estimate always comes with its range
     if (ivy !== null) assert.ok(ivy > 0 && ivy < 60, name); if (from) assert.ok(/^https:/.test(links[from[4]]) && /^20\d\d/.test(from[2]), name); else assert.equal(ivy, null, name);   // never a share without its source
     assert.ok(aid === null || aid >= 0 && aid <= 100, name); assert.ok(fees === null || low === null || low <= fees && fees < 200000, name);
   }

@@ -27,8 +27,8 @@ MEASURES = [
 
 # Figures for private schools only. The page colours their dots by them.
 PRIVATE = [
-    ('income', 'usd', 'Family income, our estimate', 'Private schools', 'income'),
-    ('wealth', 'price', 'Family wealth, our estimate', 'Private schools', 'wealth'),
+    ('income', 'usd', 'Middle family’s income, our estimate', 'Private schools', 'income'),
+    ('wealth', 'price', 'Middle family’s wealth, our estimate', 'Private schools', 'wealth'),
     ('ivy', 'pct', 'Go to an Ivy League college', 'Private schools', 'ivy_pct'),
     ('fees', 'usd', 'Tuition for a year', 'Private schools', 'tuition_high'),
 ]
@@ -112,9 +112,9 @@ def private(raw):
     rows.sort(key=lambda r: -(r['students'] or 0))
     links, packed = [], []
     for r in rows:
-        price = {'tuition': r['tuition_high'], 'fee': r['fee_income_per_student']}.get(r['estimate_basis'])
-        if price and price < GIFTS:
-            r.update(estimate_basis='gifts', income=None, wealth=None)
+        price = r['fee_income_per_student'] if r['tuition_high'] is None else r['tuition_high']
+        if r['income'] is None and price and price < GIFTS and (r['students'] or 0) >= 30:
+            r['estimate_basis'] = 'gifts'
         ivy = None
         if r['ivy_pct'] is not None or r['ivy_count'] is not None:
             link = raw['sources'][r['ivy_source']]
@@ -125,7 +125,7 @@ def private(raw):
         # Without a price the estimate mostly shows the area, so those schools stay uncoloured.
         packed.append([r['name'], round((r['lon'] - LON0) * KX), round((r['lat'] - LAT0) * KY), place, r['type'], int(r['special_education']), r['grades'],
                        r['students'], r['students_year'], [r[field] for *_, field in PRIVATE], BASES.index(r['estimate_basis']) if r['estimate_basis'] else None,
-                       [r['income_low'], r['income_high'], r['wealth_low'], r['wealth_high']] if r['income'] else None,
+                       [r[k] for k in ('income_low', 'income_high', 'wealth_low', 'wealth_high', 'wealth_average', 'wealth_average_low', 'wealth_average_high')] if r['income'] else None,
                        r['tuition_low'], r['tuition_year'], r['aid_pct'], r['fee_income_per_student'], ivy])
     return packed, links
 
