@@ -27,7 +27,7 @@ export class Labels {
     g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color; g.fill(); this.cache.set(k, c); return c;
   }
 
-  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, tag, top, bottom, blocks = [], places = [], homes = [], home, towns = [], counties = [] }) {
+  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -144,7 +144,7 @@ export class Labels {
       const W = this.text(s.name, `400 12px ${FONT}`), box = [a[0] - W / 2, a[1] - W / 3, a[0] + W / 2, a[1] + W / 3];
       if (!free(box, 14)) continue; taken.push(box);
       let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI;
-      g.save(); g.translate(a[0], a[1]); g.rotate(t); g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = .62; g.fillStyle = ink; g.fillText(s.name, 0, 0); g.restore();
+      g.save(); g.translate(a[0], a[1]); g.rotate(t); g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (photo) { g.globalAlpha = .9; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(18,20,24,.6)'; g.strokeText(s.name, 0, 0); g.fillStyle = '#fff'; } else { g.globalAlpha = .62; g.fillStyle = ink; } g.fillText(s.name, 0, 0); g.restore();
       if (++shown > max + 14) break;
     }
   }

@@ -27,7 +27,8 @@ const SIDE = matchMedia('(min-width: 800px), (max-height: 500px) and (orientatio
 const params = new URLSearchParams(location.search), shift = params.has('at') ? +params.get('at') - Date.now() / 1000 : 0;   // ?at=<epoch> replays a moment
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', solid: 1, dark: .3, squash: 1 };
+const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || saved('look') || 'real', solid: 1, dark: .3, squash: 1 };
 let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
@@ -62,7 +63,7 @@ function daylight(now) {
   city.water.material.color.copy(mix('water')); city.landMat.color.copy(mix('land')); city.parkMat.color.copy(mix('park'));
   for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier')); city.bridgeMat.color.copy(mix('pier'));
   sky.intensity = NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d; sun.intensity = NIGHT.sun + (DAY.sun - NIGHT.sun) * d;
-  S.sun = new THREE.Vector3(d > .1 ? east : .5, Math.max(up, .42), d > .1 ? -north : -.5).normalize();
+  S.sun = new THREE.Vector3(d > .1 ? east : .5, Math.max(up, .42), d > .1 ? -north : -.5).normalize(); city.wind.sun = S.sun; city.earth.sky.material.uniforms.uSun.value.copy(S.sun); S.day = d;
   S.dark = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
   document.querySelector('meta[name=theme-color]').content = S.night ? '#1b1d21' : '#ece9e3';
 }
@@ -219,11 +220,12 @@ function panel(now) {
 }
 
 // --- frame -----------------------------------------------------------------------------
-let sharp = 0, beat = 0, beats = [], turn = 0;
-/** On a slow phone, draw fewer pixels rather than fewer frames. */
+let sharp = 0, strain = 0, beat = 0, beats = [], turn = 0;
+/** On a slow phone, draw fewer pixels rather than fewer frames, then no trees, and at last the plain look. */
 function pace(ms) {
   const gap = ms - beat; beat = ms; if (gap > 250 || gap <= 0) return; beats.push(gap); if (beats.length < 60) return;
   const typical = beats.sort((a, b) => a - b)[30]; beats = []; if (typical > 40 && sharp > 1) { sharp = Math.max(1, sharp - .35); renderer.setPixelRatio(sharp); renderer.setSize(innerWidth, innerHeight, false); }
+  else if (typical > 48 && S.look === 'real' && city.earth.amount > .9 && !params.has('look') && !city.earth.waiting && ++strain > 2) { strain = 0; if (!city.trees.off) city.trees.off = true; else { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); } }
 }
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 function frame(ms, force) {
@@ -276,13 +278,22 @@ function frame(ms, force) {
   if (small && (force || turn++ % 3 === 0)) sun.shadow.needsUpdate = true;   // shadows are the costliest part on a phone
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
+  realism(ms, dt, D, force);
   renderer.render(scene, camera);
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
-  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, tag,
+  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
     blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
+}
+/** The realistic look gives way to layers that colour the ground, and stays in the background behind street colours. */
+function realism(ms, dt, D, force) {
+  const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
+  if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D); }
+  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet && !city.trees.off);
+  city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
+  city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
 }
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2); sharp = sharp ? Math.min(sharp, dpr) : dpr; renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
@@ -424,7 +435,7 @@ function input() {
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));   // iPhones report the old size at first
   c.addEventListener('touchend', e => e.cancelable && e.preventDefault(), { passive: false });   // or the click that follows a tap lands on a button that moved under the finger
   c.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault());
-  c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { for (const p of [people, schools]) if (p) p.key = ''; S.still = performance.now(); });
+  c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { for (const p of [people, schools]) if (p) p.key = ''; city.earth.again(); S.still = performance.now(); });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
@@ -433,6 +444,7 @@ function input() {
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.trees.off = false; try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {
     const no = () => { toast('Your location isn’t available here. Search for your station instead.'); search(); };
@@ -470,7 +482,7 @@ async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   net = new Network(a); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  tracks = new Tracks(net); trains = new Trains(net); city = new City('data/', small); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act);
+  tracks = new Tracks(net); trains = new Trains(net); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act);
   scene.add(city.object, tracks.object, trains.mesh); 
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;

@@ -8,54 +8,67 @@ function ring(a, from) {
 }
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s / 2; };
 
-function buildings(list, ox, oy) {
-  const P = [], S = [], I = [];
+// Wall materials, from tools/photo/looks.py: a palette of [red, green, blue, kind of wall], and which entry each building has.
+let looks = { palette: [[196, 188, 176, 0]], by: {} };
+const kinds = {}; const learn = v => { looks = v; for (const k in kinds) delete kinds[k]; v.palette.forEach((p, i) => (kinds[p[3]] ||= []).push(i)); };
+const [BRICK, , , GLASS, SLAB, HOUSE, WORKS, , PANEL] = [0, 1, 2, 3, 4, 5, 6, 7, 8], scatter = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** A likely wall for a building without records, by its size. The same building always gets the same one. */
+function likely(x, y, h, floor) {
+  const a = scatter(x, y), b = scatter(y, x), kind = h < 13 ? floor < 420 ? HOUSE : floor < 900 && a < .6 ? BRICK : WORKS : h < 32 ? a < .55 ? BRICK : a < .8 ? SLAB : PANEL : a < .4 ? GLASS : a < .75 ? SLAB : BRICK, of = kinds[kind];
+  return of ? of[Math.floor(b * of.length)] : 0;
+}
+/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind; `look` is the plain look's shade, foot (0) or top (1) of the wall, and a number that differs per building. */
+const paint = (W, L, at, tone, foot, seed) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16); L.push(tone, foot, seed * 255, 0); };
+
+function buildings(list, ox, oy, known) {
+  const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
   list.forEach((b, k) => {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
-    const q = P.length / 3, tone = 205 + (Math.abs(Math.round(r[0] * 7 + r[1] * 13)) % 9) * 5;
+    const q = P.length / 3, tone = 205 + (Math.abs(Math.round(r[0] * 7 + r[1] * 13)) % 9) * 5, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)));
+    const gable = n === 4 && looks.palette[at]?.[3] === HOUSE && h > 4.5 && h < 13, top = gable ? h * .7 : h;
+    const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
     for (let i = 0; i < n; i++) {
-      const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy);
-      P.push(x, low, z, x, h, z); S.push(tone * .72, tone);
+      const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
+      P.push(x, low, z, x, top, z); paint(W, L, at, tone * .72, 0, seed); paint(W, L, at, tone, 255, seed);
       const a = q + i * 2, c = q + ((i + 1) % n) * 2; I.push(a, c, a + 1, a + 1, c, c + 1);
+    }
+    if (gable) {   // a pitched roof, its ridge along the longer side
+      const c = i => [r[i * 2 % 8] - ox, r[i * 2 % 8 + 1] - oy], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), s = len(c(0), c(1)) > len(c(1), c(2)) ? 1 : 0, mid = i => { const a = c(i), b = c(i + 1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, v = i => q + ((i % 4) * 2) + 1, e = q + 8;
+      for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed); }
+      I.push(v(s), v(s + 1), e, v(s + 2), v(s + 3), e + 1, v(s + 1), v(s + 2), e + 1, v(s + 1), e + 1, e, v(s + 3), v(s), e, v(s + 3), e, e + 1); return;
     }
     for (const t of earcut(r)) I.push(q + t * 2 + 1);
   });
-  return { position: new Float32Array(P), shade: new Uint8Array(S), index: new Uint32Array(I) };
+  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
 }
 
 /** The packed buildings of tools/metro/buildings.py, which describes the format. Positions are from the square's corner. */
 function packed(cell) {
   const [boxes, shapes] = (cell || ['', '']).map(s => new DataView(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)), list = [];
-  const n = boxes.byteLength / 8, P = new Float32Array(n * 24), S = new Uint8Array(n * 8), I = new Uint32Array(n * 30);
+  const n = boxes.byteLength / 8;
   for (let k = 0; k < n; k++) {
     const o = k * 8, x = boxes.getUint16(o, true) / 65535 * 2000, y = boxes.getUint16(o + 2, true) / 65535 * 2000, w = boxes.getUint8(o + 4) * .2, d = boxes.getUint8(o + 5) * .2;
-    const turn = boxes.getUint8(o + 6) * Math.PI / 256, h = boxes.getUint8(o + 7) * .25, c = Math.cos(turn), s = Math.sin(turn), q = k * 8, tone = 205 + (x * 7 + y * 13 | 0) % 9 * 5;
-    for (let i = 0; i < 4; i++) {
-      const u = i === 0 || i === 3 ? -w : w, v = i < 2 ? -d : d, px = x + u * c - v * s, pz = -(y + u * s + v * c);
-      P.set([px, 0, pz, px, h, pz], (q + i * 2) * 3); S[q + i * 2] = tone * .72; S[q + i * 2 + 1] = tone;
-      const a = q + i * 2, b = q + (i + 1) % 4 * 2; I.set([a, b, a + 1, a + 1, b, b + 1], k * 30 + i * 6);
-    }
-    I.set([q + 1, q + 3, q + 5, q + 1, q + 5, q + 7], k * 30 + 24);
+    const turn = boxes.getUint8(o + 6) * Math.PI / 256, h = boxes.getUint8(o + 7) * .25, c = Math.cos(turn), s = Math.sin(turn), b = [h * 10, 0]; let px = 0, py = 0;
+    for (let i = 0; i < 4; i++) { const u = i === 0 || i === 3 ? -w : w, v = i < 2 ? -d : d, qx = (x + u * c - v * s) * 10, qy = (y + u * s + v * c) * 10; b.push(qx - px, qy - py); px = qx; py = qy; }
+    list.push(b);
   }
   for (let o = 0; o < shapes.byteLength;) {
     const h = shapes.getUint16(o, true), n = shapes.getUint16(o + 2, true), b = [h, 0]; let x = 0, y = 0; o += 4;
     for (let i = 0; i < n; i++, o += 4) { const px = shapes.getInt16(o, true) * 2.5 + 10000, py = shapes.getInt16(o + 2, true) * 2.5 + 10000; b.push(px - x, py - y); x = px; y = py; }
     list.push(b);
   }
-  const g = buildings(list, 0, 0), join = (A, B) => { const all = new A.constructor(A.length + B.length); all.set(A); all.set(B, A.length); return all; };
-  for (let i = 0; i < g.index.length; i++) g.index[i] += n * 8;
-  return { position: join(P, g.position), shade: join(S, g.shade), index: join(I, g.index) };
+  return buildings(list, 0, 0);
 }
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
-function models(list) {
-  const P = [], S = [], I = [];
+function models(list, known) {
+  const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)); let n = 0;
   for (const { x, y, v, i } of list) {
-    const q = P.length / 3; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); S.push(v[k + 2] < 50 ? 190 : 236); }
+    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0; n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, v[k + 2] < 50 ? 190 : 236, v[k + 2] < 50 ? 0 : 255, .5); }
     for (const t of i) I.push(q + t);
   }
-  return { position: new Float32Array(P), shade: new Uint8Array(S), index: new Uint32Array(I) };
+  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
 }
 
 function polygons(list) {
@@ -79,10 +92,12 @@ function load(url) {
   return p;
 }
 
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0 } }) => {
+let materials = null;
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by } }) => {
   try {
-    const file = await load(url), raw = cell ? file[cell] : file;
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw) : kind === 'packed' ? packed(raw) : buildings(raw, ox, oy);
+    if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
+    const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'packed' ? packed(raw) : buildings(raw, ox, oy, known);
     const move = []; for (const g of kind === 'base' ? Object.values(out) : [out]) for (const v of Object.values(g)) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }

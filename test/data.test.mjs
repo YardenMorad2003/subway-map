@@ -146,3 +146,12 @@ test('home pictures ask the right state for the right place', () => {
   const u = new URL(aerial(0, 0, 1, 'Brooklyn').src), [w, s, e, n] = u.searchParams.get('bbox').split(',').map(Number);
   assert.ok(Math.abs((w + e) / 2 + 73.95) < 1e-5 && Math.abs((s + n) / 2 - 40.73) < 1e-5); assert.ok(u.host === 'orthos.its.ny.gov' && !/address/i.test(u.search));
 });
+
+test('every building in the city has a wall material, and the photo files are all there', () => {
+  const looks = json('looks.json'), index = json('index.json'), photos = json('p/index.json'), bytes = k => Buffer.from(looks.by[k], 'base64'), here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url)); let known = 0;
+  for (const p of looks.palette) assert.ok(p.length === 4 && p.every(v => v >= 0 && v < 256) && p[3] < 9);
+  const files = new Set(index.b.map(k => k.split('_').map(v => Math.floor(v / 3)).join('_')));
+  for (const f of files) for (const [k, list] of Object.entries(json(`b/${f}.json`))) { const b = bytes(k); assert.equal(b.length, list.length, k); for (const v of b) assert.ok(v < looks.palette.length); known += b.length; }
+  for (const f of ['tall', 'tall_nj', 'tall_metro', 'landmarks']) assert.equal(bytes(f).length, json(f + '.json').length, f);
+  assert.ok(known > 4e5); assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
+});
