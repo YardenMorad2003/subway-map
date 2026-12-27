@@ -5,8 +5,8 @@ import { tag as price } from './homes.js';
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
 export class Labels {
-  constructor(canvas, net) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.net = net; this.cache = new Map(); this.widths = new Map(); this.v = new THREE.Vector3(); this.hits = []; }
-  resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = w * dpr; this.canvas.height = h * dpr; this.cache.clear(); }
+  constructor(canvas, net) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.net = net; this.cache = new Map(); this.words = new Map(); this.widths = new Map(); this.v = new THREE.Vector3(); this.hits = []; }
+  resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = w * dpr; this.canvas.height = h * dpr; this.cache.clear(); this.words.clear(); }
   stamp(route, r, ring) {
     const k = route + r + ring; let c = this.cache.get(k); if (c) return c;
     const { letter, diamond } = bullet(route), info = this.net.routes[route] || { color: '#7c858c', text: '#fff' }, pill = letter.length > 3 || letter === 'MNR' || letter === 'NJT', half = pill && r > 4.5 ? r * (letter.length > 4 ? 2.3 : 1.75) : r;   // railroads get a wide badge
@@ -18,6 +18,15 @@ export class Labels {
     this.cache.set(k, c); return c;
   }
   text(s, font) { const k = font + s; let w = this.widths.get(k); if (w === undefined) { this.g.font = font; this.widths.set(k, w = this.g.measureText(s).width); } return w; }
+  /** Write text with its middle line at y, starting at x or centred on it. Writing is by far the slowest thing a canvas does, so each piece of text is written once and kept as a picture. */
+  write(s, x, y, font, fill, halo = '', wide = 0, centre = false) {
+    const k = font + fill + halo + wide + s; let c = this.words.get(k); const w = this.text(s, font), pad = 5, d = this.dpr;
+    if (!c) {
+      if (this.words.size > 1500) this.words.clear(); c = document.createElement('canvas'); const high = parseFloat(font.match(/([\d.]+)px/)[1]) * 1.6 + pad * 2; c.width = Math.ceil((w + pad * 2) * d); c.height = Math.ceil(high * d); const g = c.getContext('2d'); g.scale(d, d);
+      g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (halo) { g.lineWidth = wide; g.strokeStyle = halo; g.strokeText(s, pad, c.height / d / 2); } g.fillStyle = fill; g.fillText(s, pad, c.height / d / 2); this.words.set(k, c);
+    }
+    const W = c.width / d, H = c.height / d, X = x - pad - (centre ? w / 2 : 0), Y = y - H / 2; this.g.drawImage(c, centre ? X : Math.round(X * d) / d, centre ? Y : Math.round(Y * d) / d, W, H);
+  }
   project(x, y, z, camera) { const v = this.v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
 
   /** A small plane seen from above, nose up. */
@@ -32,7 +41,7 @@ export class Labels {
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
     const ink = night ? '#f4f1ea' : '#1b1c1e', halo = night ? 'rgba(15,18,23,.85)' : 'rgba(236,233,227,.88)';
-    const drawText = (s, x, y, font, a = 1) => { g.globalAlpha = a; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = halo; g.strokeText(s, x, y); g.fillStyle = ink; g.fillText(s, x, y); g.globalAlpha = 1; };
+    const drawText = (s, x, y, font, a = 1) => { g.globalAlpha = a; this.write(s, x, y, font, ink, halo, 3.5); g.globalAlpha = 1; };
 
     // 1. Trains: a bullet over every one, then tags for the closest.
     const r = dist > 90000 ? 2.2 : dist > 26000 || places.length && dist > 7000 ? 3.6 : dist > 13000 ? 6 : dist > 6000 ? 7.5 : 9, seen = [];
@@ -65,12 +74,12 @@ export class Labels {
         if (!mine && (dist > 24000 || named >= (w < 700 ? 4 : 10) || !o.speed && dist > 1600)) continue;
         const name = a.airline, rest = a.arriving ? `from ${a.city}` : `to ${a.city}`, f1 = `600 13px ${FONT}`, f2 = `400 13px ${FONT}`, w1 = this.text(name, f1), W = w1 + this.text(rest, f2) + 23, H = 24, X = Math.max(4, Math.min(w - W - 4, x - W / 2)), Y = y - (small ? 13 : Math.min(40, 12 + 9000 / D)) - H, box = [X, Y, X + W, Y + H];
         if (!mine && (!free(box, 4) || Y < top)) continue; taken.push(box); named++;
-        g.beginPath(); g.roundRect(X, Y, W, H, 6); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); g.lineWidth = mine ? 2.5 : 1.2; g.strokeStyle = a.color; g.stroke(); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = ink; g.font = f1; g.fillText(name, X + 9, Y + H / 2 + .5); g.globalAlpha = .65; g.font = f2; g.fillText(rest, X + 14 + w1, Y + H / 2 + .5); g.globalAlpha = 1;
+        g.beginPath(); g.roundRect(X, Y, W, H, 6); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); g.lineWidth = mine ? 2.5 : 1.2; g.strokeStyle = a.color; g.stroke(); this.write(name, X + 9, Y + H / 2 + .5, f1, ink); g.globalAlpha = .65; this.write(rest, X + 14 + w1, Y + H / 2 + .5, f2, ink); g.globalAlpha = 1;
         hits.push({ box, plane: p });
       }
       if (dist < 130000 && !selected) for (const a of Object.values(planes.airports)) {
         const q = this.project(a.x, 5, -a.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue; const font = `700 14px ${FONT}`, W = this.text(a.name, font) + 16, box = [q[0] - W / 2, q[1] - 12, q[0] + W / 2, q[1] + 12]; if (!free(box, 2)) continue;
-        taken.push(box); g.beginPath(); g.roundRect(box[0], box[1], W, 24, 5); g.fillStyle = '#1d6fa5'; g.fill(); g.fillStyle = '#fff'; g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a.name, box[0] + 8, q[1] + .5); hits.push({ box, airport: a });
+        taken.push(box); g.beginPath(); g.roundRect(box[0], box[1], W, 24, 5); g.fillStyle = '#1d6fa5'; g.fill(); this.write(a.name, box[0] + 8, q[1] + .5, font, '#fff'); hits.push({ box, airport: a });
       }
     }
     // Price tags on homes close up, nearest the middle of the view first.
@@ -78,7 +87,7 @@ export class Labels {
       const mine = l === home; if (mine && priced || !l.price) continue; const q = this.project(l.x, 9, -l.y, camera); if (!q || q[1] < top + 12 || q[1] > h - bottom) continue;
       const s = (l.kind === 3 || l.kind === 6 ? 'Building ' : '') + price(l.price), font = `700 12.5px ${FONT}`, W = this.text(s, font) + 14, box = [q[0] - W / 2, q[1] - 26, q[0] + W / 2, q[1] - 5]; if (!mine && !free(box, 9)) continue;
       taken.push(box); g.fillStyle = mine ? (night ? '#ffe3ad' : '#1b1c1e') : '#8a2f0c'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.moveTo(q[0] - 4, q[1] - 5.5); g.lineTo(q[0], q[1]); g.lineTo(q[0] + 4, q[1] - 5.5); g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.stroke();
-      g.fillStyle = mine && night ? '#1b1c1e' : '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, q[0], q[1] - 15); hits.push({ box, home: l }); if (++priced > (w < 700 ? 16 : 45)) break;
+      this.write(s, box[0] + 7, q[1] - 15, font, mine && night ? '#1b1c1e' : '#fff'); hits.push({ box, home: l }); if (++priced > (w < 700 ? 16 : 45)) break;
     }
     // Neighborhood names and figures, when census colours are showing.
     let names = 0; for (const p of places) {
@@ -94,8 +103,8 @@ export class Labels {
       if (!free(box, 3) && !mine) continue;
       taken.push(box, [x - r, y - r, x + r, y + r]); tags++;
       g.beginPath(); g.roundRect(X, Y, W, H, 12); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); g.lineWidth = mine ? 2.5 : 1.2; g.strokeStyle = this.net.routes[t.run.route]?.color || '#888'; g.stroke();
-      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = ink; g.font = f1; g.fillText(name, X + 9, Y + H / 2 + .5);
-      if (rest) { g.globalAlpha = .65; g.font = f2; g.fillText(rest, X + 9 + w1 + 5, Y + H / 2 + .5); g.globalAlpha = 1; }
+      this.write(name, X + 9, Y + H / 2 + .5, f1, ink);
+      if (rest) { g.globalAlpha = .65; this.write(rest, X + 9 + w1 + 5, Y + H / 2 + .5, f2, ink); g.globalAlpha = 1; }
       hits.push({ box, train: t });
     }
 
@@ -144,7 +153,7 @@ export class Labels {
       const W = this.text(s.name, `400 12px ${FONT}`), box = [a[0] - W / 2, a[1] - W / 3, a[0] + W / 2, a[1] + W / 3];
       if (!free(box, 14)) continue; taken.push(box);
       let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI;
-      g.save(); g.translate(a[0], a[1]); g.rotate(t); g.font = `400 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (photo) { g.globalAlpha = .9; g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(18,20,24,.6)'; g.strokeText(s.name, 0, 0); g.fillStyle = '#fff'; } else { g.globalAlpha = .62; g.fillStyle = ink; } g.fillText(s.name, 0, 0); g.restore();
+      g.save(); g.translate(a[0], a[1]); g.rotate(t); g.globalAlpha = photo ? .9 : .62; if (photo) this.write(s.name, 0, 0, `400 12px ${FONT}`, '#fff', 'rgba(18,20,24,.6)', 3, true); else this.write(s.name, 0, 0, `400 12px ${FONT}`, ink, '', 0, true); g.restore();
       if (++shown > max + 14) break;
     }
   }
