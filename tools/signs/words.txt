@@ -1,0 +1,32 @@
+# Words on shop signs that are also names of people in the census, or are rare. names.py takes a name with one of them for a shop, but beside a first name only if the word is no usual surname, or is in the line marked "!".
+! house kitchen street fish barber burger new le place hair broadway dollar lash sales styles brothers del el la los las
+corona church temple craft york golden best good royal queen urban main east west north south staten a abuela academy acapulco acupuncture africa african al ale all america american amour amsterdam an and angel anvil apparel apple art arts ash astoria at athens atlantic auntie aura auto autumn ave
+avenue bagel bagels bake baker bakery banana banh bank bao bar barbers barbershop barcelona barn barrel barrio basket bay bazar bbq beach bean beans beard beaute beauty bedford bee beer beerhall bell
+bella belle bello bengal bento berry better big birch bird biryani bistro black blade blades bliss blue bodega body bombay bon bond bone bonita book books boss bottle boulevard boutique bowery bowl box
+boys braiding braids branch bread breeze brew brewery brewing brick bridge bronx brooklyn brow brows bubbles bucket buen buena bushwick butcher butter by cabana cafe cairo cake call canal candy cantina
+canton cape car card cards care caribbean carniceria carry casa castle cave cedar cellar center centers centre chair champion char cheese chef chick chicken china chinese choice chow cigar cigars
+cinema circle city class classic cleaner cleaners clip clippers clothing cloud club coal coast cobble cocina cocktail cocktails coffee college colombia color colors colour comida company computer coney
+convenience cool copy corner cosmos counter court cove crate crazy cream creamery creek crew crown crystal cuban cuchifritos cuisine cup cups curl curls curry cut cuts cutting da daily dakar dance day
+days de dear delhi deli delicious deluxe den dental depot des design designs dessert di diamond diner discount district don dona donut donuts door double downtown draft dragon dread dreads dream drug
+drugs dry du dublin dumpling dumplings e eagle eastern eatery edge egypt eighth electronics eleven elite elm emerald end england enterprises export express eye face factory fade fades fall famous fare
+farm farmer farms fashion fast fern fifth fine fire first fishery fitness five flame flaming flavors floor florist florists flower flowers flushing fogon food foods foot for forest forge fork fort
+fortune foundry four fourth france french fresh fried friend friendly friends fries frozen fruit fruits fry fuel furniture fusion galaxy gallery games garage garden gardens gelato general get gift
+gifts ginger glam glass global gloss glow go gold gotham gourmet gran grand greece greek green grill grocery group guyana gym gyro hairstyling haiti halal hall hammer hampton hand hanoi happy harbor
+hardware harlem harvest haus havana haven head health heaven heights heladeria hero hibachi hidden high hill hills himalayan hive hole holiday home honey hong hook hookah hope hot hotel hub hunan
+hundred hungry ice il image imperial import in indian inn international ireland irish iron island israel istanbul it italian italy ivy izakaya jade jalisco jamaica jamaican japanese jar jerusalem
+jewelers jewelry joyful juice jumbo just kabab kebab kettle key kiev king kings knife kong korea korean kosher krakow kyoto lab lady lake land lane laser lashes latin latina latino laundry leaf lebanon
+lechonera lemon les liberty library life light lightning lil line link lion liquor liquors little lock locks loft london look looks lottery lounge lower lucky lumber lux mad madrid magic maison mall
+mama mamas mango manhattan maple market mart masala massage me meat meats medical mega men mercer metro mexican mexicano mexico mi midtown milano mill million mills mini miss mix mobile modern moon
+moroccan morocco moscow moss mountain mr mrs ms mug muse museum music my nail nails napoli national natural nature nepal nest news newsstand nice night ninth no noodle noodles nook northern now
+nutrition ny nyc o oak oaxaca ocean of off old on one optical orchard organic original osaka our outlet oven pacific paint pan panaderia panda papa papas paradise paris park parking parlor part party
+patio peace peking people perfect pet petit petite pets pharmacy pho phone phones photo pier piercing pine pizza planet plant plate plaza plus point poke poland polish pollo pond pop port post pot
+poultry power premium press pretty price prime princess print printing pro produce pub public puebla punjab queens quick rain rainbow ramen razor reade real record records red reef reina repair
+restaurant restaurante rey rice rich ridge rincon river road roll roma rooftop room roots rum russia sabor sabores saigon saint sake salad salon saloon salsa salt san santa school sea seafood second
+see senegal seoul serenity service seven seventh shack shade shades shake shanghai shine shoes shop shops shore siam sichuan sicilia side silver simple sing six sixth sky slice smart smoke sneakers
+snow so soba soho song sons soup spa space spain spanish spice spirits spoon sports spot spring springs square st standard star stars state station stationery steak stone stop store stores storm story
+stove studio studios style sugar sum summer sun sunday sunshine super supply supreme sushi sweet sweets szechuan table tables taco tacos tailor tailoring taiwan tandoori tap taps taqueria tasty tattoo
+tavern taverna tea ten tenth tequila teriyaki terrace thai the theater theatre third thirty thousand threading three thrift thunder tia tibet tienda tierra tiger timber times tint tio tire to tobacco
+tofu tokyo too tool tools top tortilleria total touch town toys trader trading trim trinidad true turkey tuscany twelve twenty two udon ukraine un una uncle union unisex united universal up uptown us
+usa valley vape variety vegan velvet venezia victory vietnam view views villa village vineyard vino vinos vintage vip vision visions vodka wall warehouse wash water wave wax waxing way we wear weave
+well wellness western whiskey white wholesale wig wigs wild williamsburg willow wine wines wing wings winter wireless wok wolf women wonder wood woods works world y yankee yard yellow yoga yogurt you
+your yummy zone
