@@ -8,6 +8,7 @@ import { say } from './people.js';
 import { dollars } from './firms.js';
 import { KINDS, rough, tag } from './homes.js';
 import { photo } from './photo.js';
+import { OWNERS } from './employers.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
 const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
@@ -229,22 +230,27 @@ export class Sheet {
   employer(e) {
     this.show(`e${e.name}`, () => {
       const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), pinned = e.x !== null;
-      return [this.head(null, e.name), el('p', { class: 'now' }, [e.type, e.town].filter(Boolean).join(', ')),
+      return [this.head(null, e.name), el('p', { class: 'now' }, [e.type, e.town].filter(Boolean).join(', ')), el('p', { class: 'now' }, `${OWNERS[e.owner][1]}.`),
         el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `${e.jobs[0].toUpperCase()}${e.jobs.slice(1)} jobs`), el('span', {}, e.rough ? 'Rough number' : '')), e.rough ? el('p', {}, 'This number is rough, so don’t rely on it.') : null),
-        el('div', { class: 'stats table facts' }, row('What it counts', e.counts), row('Date', e.date), row('How good the source is', e.source), row('Main site', e.site)),
-        el('div', { class: 'stats' }, el('p', {}, !pinned ? 'It has no pin on the map, because its jobs are spread over many places.' : e.single ? 'The pin marks where these jobs are.' : 'The pin marks the main site only. The jobs are spread over many places.'), e.note ? el('p', {}, e.note) : null,
-          el('p', {}, el('a', { href: e.link, target: '_blank', rel: 'noopener noreferrer' }, /\.zip$/.test(e.link) ? 'Where the number comes from (downloads a large data file)' : 'Where the number comes from'))),
+        el('div', { class: 'stats table facts' }, row('What it counts', e.counts), row('Date', e.date), row('How good the source is', e.source), pinned && e.site && !/^(Main|Largest) (site|offices?)$/.test(e.site) ? row('Main site', e.site) : null),
+        el('div', { class: 'stats' }, el('p', {}, !pinned ? 'It has no pin on the map, because it has no single main site we could mark.' : e.single ? 'The pin marks where these jobs are.' : 'The pin marks one main site. Many of the jobs are in other places.'), e.note ? el('p', {}, e.note) : null,
+          el('p', {}, /^https:/.test(e.link) ? el('a', { href: e.link, target: '_blank', rel: 'noopener noreferrer' }, /\.zip$/.test(e.link) ? 'Where the number comes from (downloads a large data file)' : 'Where the number comes from') : `The number comes from: ${e.link}.`)),
         el('div', { class: 'actions back' }, el('button', { class: 'pill', onclick: () => this.act.employers() }, 'All big employers'))];
     });
   }
 
-  /** Every big employer by kind, or the few behind one pin. */
+  /** Every big employer, or the few behind one pin. A long list is folded by kind, and stays as it was left after a look at one of them. */
   employers(list, all) {
-    const whole = list === all.all; this.show(`E${whole ? '' : list.map(e => e.name)}`, () => {
-      const row = e => el('button', { class: 'row two', onclick: () => this.act.employer(e) }, el('span', {}, e.name, el('small', {}, `${e.counts}. ${e.date}.${e.rough ? ' Rough number.' : ''}${e.x === null ? ' No pin.' : ''}`)), el('b', {}, e.jobs));
-      return [this.head(null, whole ? `${list.length} big employers` : `${list.length} big employers here`), el('p', { class: 'now' }, 'The numbers count different things, and some people are counted twice. So don’t add them up.'),
-        ...(whole ? all.types.map(t => el('div', { class: 'stats table' }, el('h3', {}, t), ...list.filter(e => e.type === t).map(row))) : [el('div', { class: 'stats table' }, ...list.map(row))])];
+    const whole = list === all.all; if (whole) list = all.shown; let back = null;
+    const fresh = this.show(`E${whole ? '' : list.map(e => e.name)}#${whole ? all.owner : ''}`, () => {
+      const row = e => { const b = el('button', { class: 'row two', onclick: () => { all.last = e; this.act.employer(e); } }, el('span', {}, e.name, el('small', {}, `${e.owner}. ${e.counts}. ${e.date}.${e.rough ? ' Rough number.' : ''}${e.x === null ? ' No pin.' : ''}`)), el('b', {}, e.jobs)); if (whole && e === all.last) back = b; return b; };
+      const fold = type => { const few = list.filter(e => e.type === type), d = el('details', { ontoggle: () => all.open[d.open ? 'add' : 'delete'](type) }, el('summary', {}, el('span', {}, type), el('b', {}, num(few.length))), el('div', { class: 'table' }, ...few.map(row))); d.open = all.open.has(type); return d; };
+      return [this.head(null, whole && !all.owner ? `${list.length} big employers` : whole ? `${OWNERS[all.owner][0]}: ${list.length}` : `${list.length} big employers here`),
+        whole ? el('div', { class: 'choices owners', role: 'group', 'aria-label': 'Who owns them' }, ...[null, ...Object.keys(OWNERS)].map(o => el('button', { class: 'pill', 'aria-pressed': String(all.owner === o), onclick: () => this.act.owner(o) }, o ? OWNERS[o][0] : 'All'))) : null,
+        el('p', { class: 'now' }, 'The numbers count different things, and some people are counted twice. So don’t add them up.'),
+        list.length > 12 ? el('div', { class: 'stats folds' }, ...[...new Set(list.map(e => e.type))].map(fold)) : el('div', { class: 'stats table' }, ...list.map(row))].filter(Boolean);
     });
+    if (fresh && back) back.scrollIntoView({ block: 'center' });
   }
 
   /** One home, or one building of homes, with its estimated price. */

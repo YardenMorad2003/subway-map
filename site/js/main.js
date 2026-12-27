@@ -15,7 +15,7 @@ import { People, say, widen } from './people.js';
 import { Schools } from './schools.js';
 import { Homes, house, touch as touched } from './homes.js';
 import { Firms, SIZES } from './firms.js';
-import { Employers } from './employers.js';
+import { Employers, OWNERS } from './employers.js';
 import { TwoFingers } from './fingers.js';
 import { Keys } from './keys.js';
 import { Tourists } from './tourists.js';
@@ -166,6 +166,8 @@ const act = {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.employer = e; S.panel = 0;
     if (move && e.x !== null) { const D = Math.min(dist(), 1800); fly(() => ({ x: e.x, y: e.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); }
   },
+  /** Show only the employers with one kind of owner, or all of them. */
+  owner(o) { employers.choose(o); $('employers-scale').firstChild.textContent = o ? `Only ${OWNERS[o][0].toLowerCase()}` : 'See the whole list'; S.panel = 0; S.still = performance.now(); },
   /** Several employers behind one pin, or without a list, all of them. */
   employers(list = null) {
     act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.employers = list || employers.all; S.panel = 0; if (!list) return;

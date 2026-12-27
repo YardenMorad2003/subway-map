@@ -173,12 +173,12 @@ test('every large building has a wall material, and the photo files are all ther
 });
 
 test('every big employer says what its number counts, and only those without a main site have no pin', () => {
-  const rows = json('employers.json'); assert.equal(rows.length, 59); assert.equal(new Set(rows.map(r => r[0])).size, 59);
-  for (const [name, type, jobs, counts, site, , date, source, rough, , link, , x, y] of rows) {
-    assert.ok(name && type && counts && site && date && /^about [\d,]+$/.test(jobs) && /^https:/.test(link), name); assert.equal(rough, source === 'Weak', name);
-    assert.equal(x === null, ['Walmart', 'UPS', 'ADP'].includes(name), name); if (x !== null) assert.ok(Math.abs(x) < 110000 && Math.abs(y) < 90000, name);
+  const rows = json('employers.json'); assert.equal(rows.length, 500); assert.equal(new Set(rows.map(r => r[0])).size, 500);
+  for (const [name, type, owner, jobs, counts, , town, date, source, rough, , link, , x, y] of rows) {
+    assert.ok(name && type && ['Government', 'Nonprofit', 'Public company', 'Private company'].includes(owner) && counts && date && /^about [\d,]+$/.test(jobs) && link && !/\d/.test(town || ''), name); assert.equal(rough, source === 'Weak', name);
+    if (x !== null) assert.ok(Math.abs(x) < 110000 && Math.abs(y) < 120000, name);
   }
-  assert.deepEqual(rows.filter(r => r[8]).map(r => r[0]), ['Goldman Sachs', 'Regeneron']);
+  assert.equal(rows.filter(r => r[9]).length, 14); assert.equal(rows.filter(r => r[13] === null).length, 73);
 });
 
 test('every city public school has a place, believable figures and a card for the zones that name it', () => {

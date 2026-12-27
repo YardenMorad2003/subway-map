@@ -171,6 +171,7 @@ button.scale { min-height: 44px; text-align: left; color: inherit; } button.scal
 #firms-scale .ends2 { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .table .row.two { grid-template-columns: minmax(0, 1fr) auto; } .table .row.two b { color: inherit; font-weight: 600; } .table div.row.two { font-size: 15px; color: inherit; min-height: 40px; padding: 0; } .table div.row.two + div.row.two { border-top: 1px solid var(--line); } .row small, #results small { display: block; font-size: 13px; color: var(--soft); font-weight: 400; } #results small { flex: none; max-width: 45%; text-align: right; } .row.two { padding: 5px 0; } .back { margin-top: 12px; }
 
+.owners { padding: 0 16px; } .folds details:first-child { border-top: 0; } .folds summary { font-weight: 600; gap: 10px; } .folds summary b { margin-left: auto; font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
 .facts div.row.two { grid-template-columns: auto minmax(0, 1fr); gap: 16px; } .facts .row.two b { white-space: normal; padding: 6px 0; }
 #sheet .income { margin-top: 8px; } #sheet .income b { font-size: 24px; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .ways { column-gap: 14px; } .ways button { gap: 6px; font-size: 14px; } }
