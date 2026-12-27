@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d) for d in ('photo', 'metro')]
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d) for d in ('photo', 'metro', 'icons')]
 RAW = os.environ.get('PHOTO_WORK', '/tmp/w'); W = RAW + '/shapes'
 CELL, BLOCK, FAR_BLOCK, TALL, WIDE = 2000, 3, 12, 16, 1500
 
@@ -55,8 +55,10 @@ def pack(cell):
     roof_at, corner_at = np.r_[0, np.cumsum(count)], np.r_[0, np.cumsum(n)]; of = np.repeat(np.arange(len(count)), count); start = xy[corner_at[roof_at[:-1]]]; area = d['area']
     high = np.zeros(len(count)); np.maximum.at(high, of, top); ground = np.bincount(of, area); small = (ground < 45) & (high < 5)
     on = of[T[:, 0].astype(int)] if len(T) else np.zeros(0, int); T = T[np.argsort(on, kind='stable')]; on = np.sort(on); within = T[:, 0].astype(int) - roof_at[on]; ok = (within < 256) & (np.arange(len(on)) - np.searchsorted(on, on) < 255); T, on, within = T[ok], on[ok], within[ok]
+    here = MARKS[shapely.intersects(MARKS, shapely.box(*np.array(cell) * CELL, *(np.array(cell) + 1) * CELL))]; gone = np.zeros(len(count), bool)   # tools/icons draws a famous building there
+    if len(here): whole = shapely.make_valid(shapely.polygons([shapely.linearrings(xy[corner_at[r]:corner_at[r + 1]] / 10 + np.array(cell) * CELL) for r in range(len(n))])); gone = np.bincount(of, under(whole, here, .5) * area, len(count)) > .6 * ground
     order = np.argsort(curve(*np.clip(start.T // 10, 0, 2047)), kind='stable'); parts = []   # a building with over 255 roofs goes in several parts
-    for b in order:
+    for b in order[~gone[order]]:
         for a in range(roof_at[b], roof_at[b + 1], 255): parts.append((b, a, min(a + 255, roof_at[b + 1])))
     part = np.array(parts); roofs = np.concatenate([np.arange(a, b) for _, a, b in parts]); corners = np.concatenate([np.arange(corner_at[r], corner_at[r + 1]) for r in roofs]); m = n[roofs]; begin = np.r_[0, np.cumsum(m)[:-1]]
     home = np.repeat(np.arange(len(part)), part[:, 2] - part[:, 1]); origin = xy[corner_at[part[:, 1]]]; p = xy[corners]; step = np.empty_like(p); step[1:] = p[1:] - p[:-1]; step[begin] = p[begin] - origin[home]
@@ -69,7 +71,7 @@ def pack(cell):
     out += zigzag(step[:, 0]) + zigzag(step[:, 1]) + bits.tobytes() + two(feet[code == 2] * 10) + two(d['eaves'][roofs][slope] * 10) + np.clip(np.round(d['rise'][roofs][slope] * 48), -127, 127).astype(np.int8).tobytes()
     tower = T[:, 7] > 0; out += one(within) + zigzag(at[:, 0]) + zigzag(at[:, 1]) + one(np.where(tower, (T[:, 3] + T[:, 4]) / 2, T[:, 3]) * 5) + one(np.where(tower, 0, np.maximum(T[:, 4] * 5, 1))) + one(np.round(T[:, 5] / np.pi * 256) % 256) + one(T[:, 6] * 10)
     z = zlib.compressobj(9, zlib.DEFLATED, -15); zipped = z.compress(out) + z.flush()
-    far = np.flatnonzero((top >= TALL) & (area > np.where(top > 60, 15, 40)) | (ground[of] >= WIDE) & (area > 200)); g = shapely.polygons([shapely.linearrings(xy[corner_at[r]:corner_at[r + 1]] / 10 + np.array(cell) * CELL) for r in far]) if len(far) else np.zeros(0, object)
+    far = np.flatnonzero(~gone[of] & ((top >= TALL) & (area > np.where(top > 60, 15, 40)) | (ground[of] >= WIDE) & (area > 200))); g = shapely.polygons([shapely.linearrings(xy[corner_at[r]:corner_at[r + 1]] / 10 + np.array(cell) * CELL) for r in far]) if len(far) else np.zeros(0, object)
     if not len(far): return cell, zipped, None
     g, whose = shapely.get_parts(shapely.simplify(shapely.make_valid(g), .8), return_index=True); ok = (shapely.get_type_id(g) == 3) & (shapely.area(g) > 15); return cell, zipped, (g[ok], top[far][whose[ok]])
 
@@ -94,6 +96,8 @@ def save(site, folder, blocks):
 if __name__ == '__main__':
     old, site = sys.argv[1:3]; t = time.time()
     from buildings import encode
+    from where import outlines, under
+    MARKS = outlines(site) if os.path.exists(site + '/icons.json') else np.array([])
     LOOK, SHOPS = np.load(f'{W}/looks.npy'), np.load(f'{W}/shops.npy').astype(int); cells = [tuple(map(int, os.path.basename(f)[:-4].split('_'))) for f in glob.glob(f'{W}/cells/*.npz')]; near, far = {}, {}; city = shapely.from_wkb(open(f'{RAW}/nyc.wkb', 'rb').read()); shapely.prepare(city)
     text = lambda v: base64.b64encode(v).decode(); block = lambda i, j, n: f'{i // n}_{j // n}'
     with ProcessPoolExecutor(4) as pool:

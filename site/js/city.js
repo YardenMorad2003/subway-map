@@ -5,6 +5,7 @@ import { Earth, PHOTO } from './earth.js';
 import { FACADE } from './facade.js';
 import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
+import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
@@ -65,15 +66,15 @@ export class City {
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } };
+    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } }; this.styles = { uStyle: { value: null } };
     this.wallMat.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, real);
+      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vPaint = pow(wall.rgb, vec3(2.2)); vKindAt = floor(wall.a * 255. / 16. + .5); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-        ${PHOTO} ${FACADE}`)
+        ${PHOTO} ${FACADE} ${STYLED}`)
         .replace('#include <color_fragment>', `
           vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.;
           diffuseColor.rgb *= pow(vTone, 1.);
@@ -81,12 +82,13 @@ export class City {
             fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5;
           vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vSeed * 57. + .5;
           vec3 real = vec3(0.);
-          if (uReal > 0.) {
-            if (upright) real = facade(at, wide, face, fn);
+          if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
+            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); }
+            else if (upright) real = facade(at, wide, face, fn);
             else { real = photo(vWall.xz, ddx.xz, ddy.xz); if (vWall.y < 1.) real *= .8; else if (abs(fn.y) < .8 && vKind != 5.) real = mix(real, vPaint, .7); }
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
-          if (upright && uReal < 1. && vKind < 8.5) {
+          if (upright && uReal < 1. && (vKind < 8.5 || vKind == ${OWN}. && texelFetch(uStyle, ivec2(0, int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5)), 0).z < 2.5)) {
             vec2 g = at / vec2(3.4, 3.7), f = fract(g), aa = wide / vec2(3.4, 3.7);
             float sharp = 1. - smoothstep(.35, .9, max(aa.x, aa.y)), pane = step(.22, f.x) * step(f.x, .78) * step(.28, f.y) * step(f.y, .8) * step(3., vWall.y);
             diffuseColor.rgb *= 1. - .26 * pane * sharp * uDay;
@@ -96,7 +98,7 @@ export class City {
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)));
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = dot(fn, v) > 0. ? -fn : fn, r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); }
-          outgoingLight += vec3(1., .74, .40) * glow * .9;\n#include <opaque_fragment>`);
+          outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : vec3(1., .74, .40)) * glow * .9;\n#include <opaque_fragment>`);
     };
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3, depthWrite: false }));
     this.shadow.receiveShadow = true; this.shadow.position.y = .02;
@@ -117,7 +119,7 @@ export class City {
     this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) };
     this.roads = fetch(this.base + 'streets.json').then(r => r.json());
-    for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { stand(g); if (kind === 'models') for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
+    for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
     this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.around(mesh, stand);

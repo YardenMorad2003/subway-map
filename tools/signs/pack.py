@@ -23,9 +23,10 @@ import zlib
 import numpy as np
 import pandas as pd
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'walls')]
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', d) for d in ('walls', 'icons')]
 from naip import RAW
 from scene import CELL, SHAPES, walls
+from where import onto
 BLOCK, SMALL, LARGE = 6, .95, 1.7; HERE = os.path.dirname(os.path.abspath(__file__)); LOOKS = json.load(open(HERE + '/looks.json')); KIND = {k: a for a, v in LOOKS['kinds'].items() for k in v}; COLOURS = []
 
 
@@ -58,6 +59,7 @@ if __name__ == '__main__':
     palette, look = np.array(json.load(open(site + '/looks.json'))['palette']), np.load(f'{SHAPES}/looks.npy'); bright = palette[look[Z.building, 1], :3] @ [.3, .59, .11]; Z['size'] = np.where(Z.big, LARGE, SMALL); Z['z'] = np.where(Z.big, np.minimum(7.2, Z.top - 1.4), np.minimum(3.95, Z.top - .9))
     Z['colour'] = [colour(['2b2723'] * 2 if l > 135 else ['f6f1e2'] * 2) if big else choose(t, k) for t, k, big, l in zip(Z.text, Z.kind, Z.big, bright)]   # large names have no board: dark letters on light walls
     known = [famous(f, bins, at, high) for f in LOOKS['famous']]; Z = Z[~Z.building.isin([k['building'] for k, f in zip(known, LOOKS['famous']) if f['alone']]) & ~Z.text.str.contains('Guggenheim')]; Z = pd.concat([Z, pd.DataFrame(known)], ignore_index=True); blocks = {}
+    if os.path.exists(site + '/icons.json'): Z['x'], Z['y'] = onto(site, Z.x, Z.y, Z.z, Z.nx, Z.ny)
     for (i, j), g in Z.groupby([(Z.x // CELL).astype(int), (Z.y // CELL).astype(int)]):
         g = g.assign(part=(g.x % CELL) // 250 * 8 + (g.y % CELL) // 250).sort_values(['part', 'x']); text = [t.encode() for t in g.text]; size = np.round(g['size'] * 20) / 20
         b = np.uint32(len(g)).tobytes() + two((g.x - i * CELL) * 10) + two((g.y - j * CELL) * 10) + one(np.where(size > 2, g.z / 2, g.z * 10)) + one(np.round(np.arctan2(g.ny, g.nx) * 128 / np.pi) % 256) + one(g.w * 5) + one(size * 20) + one(g.colour) + one([len(t) for t in text]) + b''.join(text)

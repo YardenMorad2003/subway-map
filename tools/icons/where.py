@@ -1,0 +1,55 @@
+"""Where the famous buildings of icons.json stand, so that ordinary shapes can be left out there."""
+import base64
+import json
+import zlib
+
+import numpy as np
+import shapely
+
+
+def faces(site):
+    """The faces of each one, corner by corner, in map metres."""
+    d = json.load(open(f'{site}/icons.json')); v, at = np.frombuffer(zlib.decompress(base64.b64decode(d['data']), -15), '<i2').astype(float), 0
+    for _, x, y, _, count in d['list']:
+        l = []
+        for _ in range(count): n = int(v[at + 1]); l.append(v[at + 2:at + 2 + 3 * n].reshape(-1, 3) / 20 + (x, y, 0)); at += 2 + 3 * n
+        yield l
+
+
+def outlines(site):
+    """The ground each one covers seen from above, in map metres, in the order of the list."""
+    out = []
+    for l in faces(site): l = np.array([shapely.Polygon(p[:, :2]) for p in l]); out.append(shapely.buffer(shapely.union_all(shapely.make_valid(l[shapely.area(l) > .5])), .5, join_style='mitre'))
+    return np.array(out)
+
+
+def onto(site, x, y, z, nx, ny, reach=4.):
+    """Signs were placed on the simpler shapes. Moves those next to a famous building straight in or out, onto its wall at that height."""
+    x, y = np.array(x, float), np.array(y, float); at = shapely.STRtree(shapely.points(x, y)); moved = 0
+    for shape, l in zip(outlines(site), faces(site)):
+        for k in at.query(shapely.buffer(shape, 2), predicate='contains'):
+            best = None
+            for p in l:
+                if p[:, 2].min() > z[k] or p[:, 2].max() < z[k] or np.ptp(p[:, 2]) < .5: continue
+                q = np.roll(p, -1, 0); cut = (p[:, 2] - z[k]) * (q[:, 2] - z[k]) <= 0; cut &= np.abs(p[:, 2] - q[:, 2]) > 1e-6; p, q = p[cut], q[cut]
+                if len(p) < 2: continue
+                e = (p + (q - p) * ((z[k] - p[:, 2]) / (q[:, 2] - p[:, 2]))[:, None])[:, :2] - (x[k], y[k]); a, b = e @ (-ny[k], nx[k]), e @ (nx[k], ny[k]); i, j = a.argmin(), a.argmax()
+                if a[i] <= 0 <= a[j] and a[j] - a[i] > .3: d = b[i] + (b[j] - b[i]) * -a[i] / (a[j] - a[i]); best = d if abs(d) < reach and (best is None or abs(d) < abs(best)) else best
+            if best is not None and abs(best) > .3: x[k] += nx[k] * best; y[k] += ny[k] * best; moved += 1
+    print(moved, 'signs moved onto the walls of famous buildings'); return x, y
+
+
+def under(shapes, marks, share=.6):
+    """Which of the shapes lie mostly within those outlines."""
+    shapes = np.asarray(shapes); gone = np.zeros(len(shapes), bool); i, j = shapely.STRtree(marks).query(shapes, predicate='intersects'); covered = np.bincount(i, shapely.area(shapely.intersection(shapes[i], marks[j])), len(shapes)); return covered > share * np.maximum(shapely.area(shapes), 1)
+
+
+def clear(site):
+    """Takes what icons.json draws now out of landmarks.json and tall.json, and their colours out of looks.json."""
+    marks, looks = outlines(site), json.load(open(f'{site}/looks.json')); hull = lambda m: shapely.convex_hull(shapely.MultiPoint(np.reshape(m['v'], (-1, 3))[:, :2] / 10 + (m['x'] / 10, m['y'] / 10)))
+
+    def ring(q): p = np.reshape(q[2:], (-1, 2)).astype(float) / 10; p = np.cumsum(p, 0) if len(p) > 1 else p; return shapely.Polygon(p) if len(p) > 2 else shapely.Point(p[0]).buffer(1)
+    for name, shape, share in (('landmarks', hull, .4), ('tall', ring, .6)):
+        l = json.load(open(f'{site}/{name}.json')); colours = base64.b64decode(looks['by'][name]); assert len(colours) == len(l); gone = under([shapely.make_valid(shape(m)) for m in l], marks, share); print(name, 'less', gone.sum(), 'of', len(l), [m['name'] or [m['x'] / 10, m['y'] / 10] for m, g in zip(l, gone) if g] if name == 'landmarks' else '')
+        json.dump([m for m, g in zip(l, gone) if not g], open(f'{site}/{name}.json', 'w'), separators=(',', ':')); looks['by'][name] = base64.b64encode(bytes(c for c, g in zip(colours, gone) if not g)).decode()
+    json.dump(looks, open(f'{site}/looks.json', 'w'), separators=(',', ':'))

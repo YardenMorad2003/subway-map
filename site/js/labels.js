@@ -171,7 +171,8 @@ export class Labels {
     if (dist > 2600 && !places.length && !only) { let n = 0; const least = dist > 60000 ? 60000 : dist > 25000 ? 20000 : 0; for (const t of towns) { if (t.people < least || n >= (w < 700 ? 12 : 30)) break; if (named.has(t.name)) continue; if (Math.hypot(t.x - camera.position.x, camera.position.y, t.y + camera.position.z) < dist * 2.6 && put(t.name, t.x, t.y, `italic 500 13px ${FONT}`, .75)) n++; } }
 
     // Names over famous towers, when their full height is showing.
-    if (!selected && !only && tall > .8 && dist < 9000) for (const [name, x, y, height] of landmarks) {
+    if (!selected && !only && tall > .8 && dist < 9000) for (const [name, x, y, height, from = 9000] of landmarks) {
+      if (dist > from) continue;   // lower ones only from nearby
       const D = Math.hypot(x - camera.position.x, y + camera.position.z); if (D > 9500) continue;
       const q = this.project(x, height * tall, -y, camera); if (!q) continue;
       const font = `italic 500 13px ${FONT}`, W = this.text(name, font), box = [q[0] - W / 2, q[1] - 24, q[0] + W / 2, q[1] - 8]; if (!free(box, 4)) continue;
