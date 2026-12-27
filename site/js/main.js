@@ -88,7 +88,7 @@ function aim() {
   const up = wide ? (innerHeight < 500 && week?.on ? -$('week').getBoundingClientRect().bottom / 2 : 0) :   // sideways phone: the week covers the top
     ((s.hidden ? 0 : s.offsetHeight) - (week?.on ? $('week').offsetHeight : 0)) / 2, left = s.hidden || !wide ? 0 : s.offsetWidth / 2;
   document.body.style.setProperty('--sheet', (s.hidden || wide ? 0 : s.offsetHeight) + 'px');
-  S.blocks = [...document.querySelectorAll('#layers .pill, #layers .scale'), ...(wide ? [$('bar'), $('week'), s] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]);
+  S.blocks = [...document.querySelectorAll('#layers, #layers .scale'), ...(wide ? [$('bar'), $('week'), s] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]);
   const w = innerWidth, h = innerHeight; if (up || left) camera.setViewOffset(w, h, -left, up, w, h); else camera.clearViewOffset();
 }
 const behind = t => Math.atan2(-t.pos.tx, t.pos.ty);
