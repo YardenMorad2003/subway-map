@@ -33,6 +33,7 @@ PRIVATE = [
     ('fees', 'usd', 'Tuition for a year', 'Private schools', 'tuition_high'),
 ]
 BASES = ['tuition', 'fee', 'typical', 'special', 'gifts']   # how an income was estimated, best first, or why there is none
+HUNTER = 'NY310200986779'   # the state lists Hunter College's school as private, but it is public and free: public.py packs it
 GIFTS = 5000   # below this price donations pay for most of a school, so the price says little about its families
 BOROUGHS = {'New York': 'Manhattan', 'Kings': 'Brooklyn', 'Bronx': 'The Bronx', 'Richmond': 'Staten Island', 'Queens': 'Queens'}
 LAT0, LON0, KX, KY = 40.73, -73.95, 84478, 111049   # the map's middle, and metres in a degree there
@@ -108,7 +109,7 @@ def school(name):
 
 def private(raw):
     """Private schools, largest first, with their estimates, and the addresses of the college lists they cite."""
-    rows = [dict(zip(raw['fields'], r)) for r in raw['rows']]
+    rows = [r for r in (dict(zip(raw['fields'], r)) for r in raw['rows']) if r['id'] != HUNTER]
     rows.sort(key=lambda r: -(r['students'] or 0))
     links, packed = [], []
     for r in rows:

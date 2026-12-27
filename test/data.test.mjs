@@ -166,11 +166,15 @@ test('every big employer says what its number counts, and only those without a m
 });
 
 test('every city public school has a place, believable figures and a card for the zones that name it', () => {
-  const { measures, fields, typical, schools } = json('public_schools.json'), { zones } = json('schools.json'), codes = new Set(schools.map(s => s[0])), share = fields.map(f => /_pct|pct_of/.test(f) && !/change|full/.test(f));
-  assert.ok(schools.length > 1850 && codes.size === schools.length); assert.deepEqual(measures.map(m => m.key), ['beats', 'finish', 'low', 'absent', 'full', 'size']); assert.equal(typical.length, fields.length);
+  const { measures, fields, typical, schools, tests } = json('public_schools.json'), { zones, private: closed } = json('schools.json'), codes = new Set(schools.map(s => s[0])), share = fields.map(f => /_pct|pct_of/.test(f) && !/change|full/.test(f));
+  assert.ok(schools.length > 1850 && codes.size === schools.length); assert.deepEqual(measures.map(m => m.key), ['beats', 'finish', 'low', 'absent', 'full', 'size', 'shsat', 'offers', 'score']); assert.equal(typical.length, fields.length);
   for (const [code, name, x, y, place, charter, , , , district, address, values] of schools) {
-    assert.ok(/^\d\d[MXKQR]\d{3}$/.test(code) && name && place && address && district > 0 && district < 33, name); assert.ok(Math.abs(x) < 26000 && Math.abs(y) < 26000, name); assert.equal(values.length, fields.length);
+    assert.ok(name && place && address && (code === 'HUNTER' ? district === null : /^\d\d[MXKQR]\d{3}$/.test(code) && district > 0 && district < 33), name); assert.ok(Math.abs(x) < 26000 && Math.abs(y) < 26000, name); assert.equal(values.length, fields.length);
     values.forEach((v, i) => assert.ok(!share[i] || v === null || v >= 0 && v <= 100, `${name} ${fields[i]}`)); if (charter) for (const f of ['ela_2026_pct', 'math_2026_pct', 'class_size']) assert.equal(values[fields.indexOf(f)], null, name);
   }
   const named = zones.flatMap(z => z[0].map(s => s[0])); assert.ok(named.filter(c => codes.has(c)).length > named.length * .97);
+  const kinds = k => Object.values(tests).filter(t => t[0] === k).map(t => t[1]); assert.equal(kinds('shsat').length, 8); assert.deepEqual(kinds('audition'), ['LaGuardia']); assert.ok(kinds('own').includes('Hunter'));   // LaGuardia never says test
+  for (const [code, [kind, short, how]] of Object.entries(tests)) assert.ok(codes.has(code) && /^(shsat|own|audition)$/.test(kind) && short && how.endsWith('.'), code);
+  const of = (s, f) => s[11][fields.indexOf(f)]; for (const s of schools) { assert.equal(of(s, 'shsat_lowest_score') !== null, tests[s[0]]?.[0] === 'shsat', s[1]); for (const f of ['shsat_took_pct', 'shsat_offered_pct']) assert.ok(of(s, f) === null || of(s, 'eighth_graders_applying_to_high_school') > 5, s[1]); }   // a hidden small number never turns into a share
+  assert.ok(!closed.some(s => /Hunter College/.test(s[0])));   // public, so no estimate of what its families earn
 });

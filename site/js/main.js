@@ -301,7 +301,7 @@ function frame(ms, force) {
   const s = $('sheet'), streets = []; if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
   labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
-    blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, employers: employers?.on && !S.selected && !S.only ? employers.pins : [], employer: S.employer, squash: city.squash, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
+    blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, exams: painted() === 'schools' && D < 90000 && !S.selected ? S.exams : [], employers: employers?.on && !S.selected && !S.only ? employers.pins : [], employer: S.employer, squash: city.squash, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
 }
@@ -347,6 +347,7 @@ function legend() {
   box.querySelector('.ends2').replaceChildren(...[p.lo, (p.lo + p.hi) / 2, p.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && !/\+$|^100%/.test(say(m, v, true)) ? '+' : ''); return s; }));
   S.places = m.spot ? p.tags(v => say(m, v, true)) : p.hoods.filter(h => (h.values?.[p.at] ?? null) !== null && !(h.layer === 1 && m.key !== 'graduate'))   // upper grades are painted under lower ones
     .sort((a, b) => b.pop - a.pop).map(h => ({ name: p === schools ? h.name : h.name.split('-')[0].trim(), value: say(m, h.values[p.at], true), x: h.x, y: h.y }));
+  if (p === schools) S.exams = p.exams(v => say(m, v, true));
 }
 /** Which layer's colour key a phone shows: the one switched on last. */
 function top(kind, on) {
@@ -448,7 +449,7 @@ function input() {
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on) tapStreet(start.x, start.y);
+      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });

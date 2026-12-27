@@ -18,11 +18,11 @@ export class Schools extends People {
     this.states = raw.states.map(([name, reading, math, graduate]) => ({ name, reading, math, graduate }));
     raw.districts.forEach(([, title, state, county, layer, grades, year, , , , tests], i) => Object.assign(this.hoods[i], { title, state: this.states[state], county, layer, grades, year, tests, city: i < raw.city }));
     this.zones = raw.zones.map(([schools, note, shape]) => ({ schools: schools.map(([code, name, pupils, reading, math]) => ({ code, name, pupils, reading, math })), note, rings: shape.map(p => p.map(r => points(r))) }));
-    this.links = raw.links; this.typical = Object.fromEntries(open.fields.map((f, i) => [f, open.typical[i]]));
+    this.links = raw.links; this.shsat = { takers: open.shsat[0], offers: open.shsat[1] }; this.typical = Object.fromEntries(open.fields.map((f, i) => [f, open.typical[i]]));
     const size = pupils => .8 + Math.min(1, Math.sqrt(pupils || 0) / 40) * .7, dot = { dx: 0, dy: 0 };
     this.private = raw.private.map(([name, x, y, place, type, special, grades, pupils, year, values, basis, range, low, priced, aid, fee, ivy]) => ({ ...dot, kind: 'private', name, x, y, place, type, special, grades, pupils, year, values, basis, range, low, priced, aid, fee, ivy, size: size(pupils) }));
     this.public = open.schools.map(([code, name, x, y, place, charter, program, level, grades, district, address, values]) => { const all = Object.fromEntries(open.fields.map((f, i) => [f, values[i]])); return { ...dot, kind: 'public', code, name, x, y, place, charter: !!charter, program, level, grades, district, address, all, values, pupils: all.students, size: size(all.students) }; });
-    this.codes = new Map(this.public.map(s => [s.code, s])); this.fan(); this.spots = [...this.private, ...this.public]; this.spots.forEach((s, i) => s.id = i);
+    this.codes = new Map(this.public.map(s => [s.code, s])); this.tested = Object.entries(open.tests).map(([code, [kind, short, how]]) => Object.assign(this.codes.get(code), { test: { kind, short, how } })); this.fan(); this.spots = [...this.private, ...this.public]; this.spots.forEach((s, i) => s.id = i);
     this.dots = this.disc(); this.object.add(this.dots);
   }
   /** Every district at a point. Where lower and upper grades have their own, the one for lower grades comes first. */
@@ -36,6 +36,8 @@ export class Schools extends People {
     const at = new Map(); for (const s of this.public) { const k = `${s.x},${s.y}`; at.has(k) ? at.get(k).push(s) : at.set(k, [s]); }
     for (const list of at.values()) { if (list.length < 2) continue; const wide = 1.1 / Math.sin(Math.PI / list.length); list.forEach((s, i) => { const a = i / list.length * 2 * Math.PI; s.size = 1; s.dx = wide * Math.cos(a); s.dy = wide * Math.sin(a); s.shares = list; }); }
   }
+  /** Where a school's dot stands now, for words drawn beside it. */
+  spot(s, more) { const all = this; return { ...more, get x() { return s.x + s.dx * all.scale; }, get y() { return s.y + s.dy * all.scale; } }; }
 
   /** The chosen figure for a school. A private school's income that only reflects the area isn't used for colours. */
   figure(s) { const m = this.measure; if (m.spot !== s.kind) return null; const k = this.measures.filter(o => o.spot === s.kind).indexOf(m); return s.kind === 'private' && k < 2 && s.basis > 1 ? null : s.values[k] ?? null; }
@@ -67,7 +69,9 @@ export class Schools extends People {
     spot.needsUpdate = lean.needsUpdate = tint.needsUpdate = true; this.dots.geometry.instanceCount = this.order.length;
   }
   /** Names and figures to write beside the dots, the largest schools first. */
-  tags(write) { const all = this; return this[this.measure.spot].filter(s => this.figure(s) !== null).map(s => ({ name: s.name, value: write(this.figure(s)) + (this.measure.key === 'ivy' && s.ivy[3] ? '+' : ''), get x() { return s.x + s.dx * all.scale; }, get y() { return s.y + s.dy * all.scale; }, drop: 24 })); }
+  tags(write) { return this[this.measure.spot].filter(s => this.figure(s) !== null && !s.test).map(s => this.spot(s, { name: s.name, value: write(this.figure(s)) + (this.measure.key === 'ivy' && s.ivy[3] ? '+' : ''), drop: 24 })); }
+  /** Labels for the schools that choose students by a test or an audition, with the chosen figure if there is one. They go wherever public schools show. */
+  exams(write) { return this.measure.spot === 'private' ? [] : this.tested.map(s => { const v = this.figure(s); return this.spot(s, { school: s, name: s.test.short, kind: s.test.kind, value: v === null ? '' : write(v) }); }); }
   /** The school under a point. */
   nearest(x, y, slack) { let best = null, least = 1; if (this.dots.visible) for (const [s] of this.order) { const d = Math.hypot(s.x + s.dx * this.scale - x, s.y + s.dy * this.scale - y) / (s.radius * this.scale + slack); if (d < least) { least = d; best = s; } } return best; }
   mark(s) { this.uniforms.uPick.value = s ? s.id : -1; }

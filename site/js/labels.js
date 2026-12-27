@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { bullet, serves } from './network.js';
 import { tag as price } from './homes.js';
+/** Schools that choose students by a test or an audition: the words on their label and its colour. */
+export const EXAMS = { shsat: ['SHSAT test', '#7a1f6b'], own: ['Own test', '#a3325a'], audition: ['Audition', '#8a4b00'] };
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
 export class Labels {
@@ -45,7 +47,7 @@ export class Labels {
     this.cache.set(k, c); return c;
   }
 
-  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, employers = [], employer, squash = 1, towns = [], counties = [] }) {
+  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, exams = [], employers = [], employer, squash = 1, towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -107,6 +109,17 @@ export class Labels {
       const s = (l.kind === 3 || l.kind === 6 ? 'Building ' : '') + price(l.price), font = `700 12.5px ${FONT}`, W = this.text(s, font) + 14, box = [q[0] - W / 2, q[1] - 26, q[0] + W / 2, q[1] - 5]; if (!mine && !free(box, 9)) continue;
       taken.push(box); g.fillStyle = mine ? (night ? '#ffe3ad' : '#1b1c1e') : '#8a2f0c'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.moveTo(q[0] - 4, q[1] - 5.5); g.lineTo(q[0], q[1]); g.lineTo(q[0] + 4, q[1] - 5.5); g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(box[0], box[1], W, 21, 10.5); g.stroke();
       this.write(s, box[0] + 7, q[1] - 15, font, mine && night ? '#1b1c1e' : '#fff'); hits.push({ box, home: l }); if (++priced > (w < 700 ? 16 : 45)) break;
+    }
+    // Schools with an entrance test: a label with the kind of test, only the name where that doesn't fit, or else a dot.
+    const tested = exams.map(e => [e, this.project(e.x, 2, -e.y, camera)]).filter(([, q]) => q && q[1] >= top && q[1] <= h - bottom);
+    for (const [e, [x, y]] of tested) { g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fillStyle = EXAMS[e.kind][1]; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); hits.push({ x, y, r: 16, school: e.school }); taken.push([x - 6, y - 6, x + 6, y + 6]); }
+    for (const [e, [x, y]] of tested) {
+      const [test, color] = EXAMS[e.kind], font = `700 12.5px ${FONT}`, name = e.name + (e.value ? `  ${e.value}` : ''), w1 = this.text(test, font) + 12, w2 = this.text(name, font) + 14;
+      const place = W => { const X = Math.max(4, Math.min(w - W - 4, x - W / 2)); return [X, y + 11, X + W, y + 33]; }, wide = place(w1 + w2), short = place(w2), box = free(wide, 3) ? wide : free(short, 3) ? short : null;
+      if (!box) continue; const [X, Y, right] = box; taken.push(box); hits.push({ box, school: e.school });
+      g.beginPath(); g.roundRect(X, Y, right - X, 22, 6); g.fillStyle = color; g.fill();
+      if (box === wide) { g.beginPath(); g.roundRect(X + w1, Y + 1.5, w2 - 1.5, 19, [0, 4.5, 4.5, 0]); g.fillStyle = night ? '#23262b' : '#fffdf8'; g.fill(); this.write(test, X + 7, Y + 11.5, font, '#fff'); }
+      this.write(name, box === wide ? X + w1 + 6 : X + 7, Y + 11.5, font, box === wide ? ink : '#fff');
     }
     // Neighborhood names and figures, when census colours are showing.
     let names = 0; for (const p of places) {
