@@ -2,7 +2,7 @@
 
 One row each, largest first: name, type, who owns it, jobs in words, what that number counts, main site, town, date, how good the source is,
 whether the number is rough, whether all the jobs are at the pin, source, note, x, y. The rows count different things, so there is no total.
-Chains and others without one main site stay in the list without a position. Street addresses stay out.
+Chains and others without one main site stay in the list without a position. The address column stays out: a site's own name may say where a large office is.
 """
 import json
 import re
