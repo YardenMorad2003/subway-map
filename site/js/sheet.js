@@ -220,6 +220,28 @@ export class Sheet {
     });
   }
 
+  /** One big employer. What its number counts always stands beside the number. */
+  employer(e) {
+    this.show(`e${e.name}`, () => {
+      const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), pinned = e.x !== null;
+      return [this.head(null, e.name), el('p', { class: 'now' }, [e.type, e.town].filter(Boolean).join(', ')),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, `${e.jobs[0].toUpperCase()}${e.jobs.slice(1)} jobs`), el('span', {}, e.rough ? 'Rough number' : '')), e.rough ? el('p', {}, 'This number is rough, so don’t rely on it.') : null),
+        el('div', { class: 'stats table facts' }, row('What it counts', e.counts), row('Date', e.date), row('How good the source is', e.source), row('Main site', e.site)),
+        el('div', { class: 'stats' }, el('p', {}, !pinned ? 'It has no pin on the map, because its jobs are spread over many places.' : e.single ? 'The pin marks where these jobs are.' : 'The pin marks the main site only. The jobs are spread over many places.'), e.note ? el('p', {}, e.note) : null,
+          el('p', {}, el('a', { href: e.link, target: '_blank', rel: 'noopener noreferrer' }, /\.zip$/.test(e.link) ? 'Where the number comes from (downloads a large data file)' : 'Where the number comes from'))),
+        el('div', { class: 'actions back' }, el('button', { class: 'pill', onclick: () => this.act.employers() }, 'All big employers'))];
+    });
+  }
+
+  /** Every big employer by kind, or the few behind one pin. */
+  employers(list, all) {
+    const whole = list === all.all; this.show(`E${whole ? '' : list.map(e => e.name)}`, () => {
+      const row = e => el('button', { class: 'row two', onclick: () => this.act.employer(e) }, el('span', {}, e.name, el('small', {}, `${e.counts}. ${e.date}.${e.rough ? ' Rough number.' : ''}${e.x === null ? ' No pin.' : ''}`)), el('b', {}, e.jobs));
+      return [this.head(null, whole ? `${list.length} big employers` : `${list.length} big employers here`), el('p', { class: 'now' }, 'The numbers count different things, and some people are counted twice. So don’t add them up.'),
+        ...(whole ? all.types.map(t => el('div', { class: 'stats table' }, el('h3', {}, t), ...list.filter(e => e.type === t).map(row))) : [el('div', { class: 'stats table' }, ...list.map(row))])];
+    });
+  }
+
   /** One home, or one building of homes, with its estimated price. */
   home(l, hood, p, homes, schools) {
     this.show(`o${l.x},${l.y}#${!!schools}`, () => {

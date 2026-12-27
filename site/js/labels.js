@@ -36,7 +36,16 @@ export class Labels {
     g.lineJoin = 'round'; g.lineWidth = 2.6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = color; g.fill(); this.cache.set(k, c); return c;
   }
 
-  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, towns = [], counties = [] }) {
+  /** A pin with an office building on it, or a number. */
+  pin(n, mine) {
+    const k = `pin${n}${mine}`; let c = this.cache.get(k); if (c) return c; const r = mine ? 14 : 12; c = document.createElement('canvas'); c.width = Math.ceil((r + 3) * 2 * this.dpr); c.height = Math.ceil((r * 2.45 + 6) * this.dpr); const g = c.getContext('2d'); g.scale(this.dpr, this.dpr); g.translate(r + 3, r + 3);
+    g.beginPath(); g.arc(0, 0, r, Math.PI * .82, Math.PI * .18); g.lineTo(0, r * 1.45); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = mine ? '#ffb000' : '#2f5d12'; g.fill(); g.fillStyle = mine ? '#1b1c1e' : '#fff';
+    if (n > 1) { g.font = `700 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 0, .5); }
+    else { g.beginPath(); g.rect(-5, -7, 6.5, 13); g.rect(2.5, -2, 3.5, 8); for (const y of [-5, -2, 1]) for (const x of [-3.7, -1]) g.rect(x, y, 1.4, 1.6); g.fill('evenodd'); }
+    this.cache.set(k, c); return c;
+  }
+
+  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, employers = [], employer, squash = 1, towns = [], counties = [] }) {
     const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
@@ -81,6 +90,16 @@ export class Labels {
         const q = this.project(a.x, 5, -a.y, camera); if (!q || q[1] < top || q[1] > h - bottom) continue; const font = `700 14px ${FONT}`, W = this.text(a.name, font) + 16, box = [q[0] - W / 2, q[1] - 12, q[0] + W / 2, q[1] + 12]; if (!free(box, 2)) continue;
         taken.push(box); g.beginPath(); g.roundRect(box[0], box[1], W, 24, 5); g.fillStyle = '#1d6fa5'; g.fill(); this.write(a.name, box[0] + 8, q[1] + .5, font, '#fff'); hits.push({ box, airport: a });
       }
+    }
+    // Big employers: a pin each, or one pin with a number where several would overlap.
+    const pins = []; for (const e of employer?.x != null ? [employer, ...employers.filter(e => e !== employer)] : employers) {
+      const q = this.project(e.x, (e.roof || 0) * squash + 2, -e.y, camera); if (!q || q[1] < top + 30 || q[1] > h - bottom) continue;
+      const o = e !== employer && pins.find(o => o.list[0] !== employer && Math.hypot(o.x - q[0], o.y - q[1]) < 28); if (o) o.list.push(e); else pins.push({ x: q[0], y: q[1], list: [e] });
+    }
+    for (const { x, y, list } of [...pins].reverse()) { const c = this.pin(list.length, list[0] === employer), W = c.width / this.dpr, H = c.height / this.dpr; g.drawImage(c, x - W / 2, y - H + 3, W, H); taken.push([x - 12, y - 32, x + 12, y]); hits.push({ x, y: y - 18, r: 22, employers: list }); }
+    for (const { x, y, list } of pins) {
+      const s = list.length > 1 ? `${list.length} employers` : list[0].short, font = `700 13px ${FONT}`, W = this.text(s, font), box = [x - W / 2, y + 4, x + W / 2, y + 20]; if (list[0] !== employer && !free(box, 3)) continue;
+      taken.push(box); drawText(s, box[0], y + 12, font); hits.push({ box, employers: list });
     }
     // Price tags on homes close up, nearest the middle of the view first.
     let priced = 0; for (const l of home ? [home, ...homes] : homes) {

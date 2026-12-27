@@ -155,3 +155,12 @@ test('every building in the city has a wall material, and the photo files are al
   for (const f of ['tall', 'tall_nj', 'tall_metro', 'landmarks']) assert.equal(bytes(f).length, json(f + '.json').length, f);
   assert.ok(known > 4e5); assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
 });
+
+test('every big employer says what its number counts, and only those without a main site have no pin', () => {
+  const rows = json('employers.json'); assert.equal(rows.length, 59); assert.equal(new Set(rows.map(r => r[0])).size, 59);
+  for (const [name, type, jobs, counts, site, , date, source, rough, , link, , x, y] of rows) {
+    assert.ok(name && type && counts && site && date && /^about [\d,]+$/.test(jobs) && /^https:/.test(link), name); assert.equal(rough, source === 'Weak', name);
+    assert.equal(x === null, ['Walmart', 'UPS', 'ADP'].includes(name), name); if (x !== null) assert.ok(Math.abs(x) < 110000 && Math.abs(y) < 90000, name);
+  }
+  assert.deepEqual(rows.filter(r => r[8]).map(r => r[0]), ['Goldman Sachs', 'Regeneron']);
+});
