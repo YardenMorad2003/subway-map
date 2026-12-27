@@ -28,7 +28,7 @@ def solow():
         b.wall((d, -s * h), (d, s * h), slot_low, slot_high, slot); b.face([(d, -h, slot_high), (e, -h, slot_high), (e, h, slot_high), (d, h, slot_high)], stone)
         for t in (1, -1): b.face([(d, t * h, slot_low), (e, t * h, slot_low), (e, t * h, slot_high), (d, t * h, slot_high)], stone)
         for c in (145.5, 101.5, 57.5):
-            for t in (1, -1): b.beam((e - s * .7, -h, c - t * h), (e - s * .7, h, c + t * h), 1., steel, up=(1, 0, 0)); b.beam((e - s * .7, -h, c + t * h), (e - s * .7, h, c + t * h), .9, steel, up=(1, 0, 0))
+            for t in (1, -1): b.beam((e - s * 1.4, -h, c - t * h), (e - s * 1.4, h, c + t * h), (1., .3), steel, up=(1, 0, 0)); b.beam((e - s * 1.42, -h, c + t * h), (e - s * 1.42, h, c + t * h), (.9, .3), steel, up=(1, 0, 0))   # close to the glass, or they stand out like teeth from the side
         # the travertine gutter over the arcade, and its leaning columns
         g = y[0]; low, high = 4.6, 7.2; b.face([(-s * w, -s * (g + 1.8), low), (s * w, -s * (g + 1.8), low), (s * w, -s * (g + 2.3), high), (-s * w, -s * (g + 2.3), high)], stone); b.face([(-w, -s * (g + 2.3), high), (w, -s * (g + 2.3), high), (w, -s * (g - .1), high), (-w, -s * (g - .1), high)], stone)
         b.face([(-w, -s * (g + 1.8), low), (w, -s * (g + 1.8), low), (w, -s * 15, low), (-w, -s * 15, low)], stone); b.face([(e, -g - 1.8, low), (e, g + 1.8, low), (e, g + 2.3, high), (e, -g - 2.3, high)], stone)
