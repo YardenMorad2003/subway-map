@@ -1,5 +1,6 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
+import { city, read, unzip } from './shapes.js';
 
 function ring(a, from) {
   const out = []; let x = 0, y = 0;
@@ -62,10 +63,16 @@ function packed(cell) {
 }
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
+/** Heights of a landmark's top and of the foot of its spire, the part less than 14 m across, which gets no windows. Bridges are all spire. */
+function spire(v) {
+  const order = Array.from({ length: v.length / 3 }, (_, k) => k * 3).sort((a, b) => v[b + 2] - v[a + 2]); let w = 1e9, e = -1e9, s = 1e9, n = -1e9;
+  for (const k of order) { w = Math.min(w, v[k]); e = Math.max(e, v[k]); s = Math.min(s, v[k + 1]); n = Math.max(n, v[k + 1]); if (Math.min(e - w, n - s) > 140) return [v[order[0] + 2], v[k + 2]]; }
+  return [v[order[0] + 2], -1];
+}
 function models(list, known) {
   const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)); let n = 0;
   for (const { x, y, v, i } of list) {
-    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0; n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, v[k + 2] < 50 ? 190 : 236, v[k + 2] < 50 ? 0 : 255, .5); }
+    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, v[k + 2] < 50 ? 190 : 236, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
     for (const t of i) I.push(q + t);
   }
   return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
@@ -97,8 +104,8 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'packed' ? packed(raw) : buildings(raw, ox, oy, known);
-    const move = []; for (const g of kind === 'base' ? Object.values(out) : [out]) for (const v of Object.values(g)) move.push(v.buffer);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'packed' ? packed(raw) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
+    const move = []; for (const g of kind === 'base' || kind === 'city' ? Object.values(out) : [out]) for (const v of Object.values(g)) if (v.buffer) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }
 };

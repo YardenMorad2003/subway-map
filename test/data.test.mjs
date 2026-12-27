@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { city, read, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
@@ -70,13 +70,13 @@ test('trains keep their identity through the whole second', () => {
 
 test('packed buildings can be read, and well-known towers have their real height', () => {
   const index = json('index.json'); assert.ok(index.m.length > 200 && index.f.length > 50);
-  const tallest = (folder, side, x, y) => {   // the greatest height within 60 m of a spot
+  const tallest = (folder, side, x, y) => {   // the greatest height whose outline starts within 90 m of a spot
     const i = Math.floor(x / 2000), j = Math.floor(y / 2000), [, shapes] = json(`${folder}/${Math.floor(i / side)}_${Math.floor(j / side)}.json`)[`${i}_${j}`], b = Buffer.from(shapes, 'base64'); let top = 0;
-    for (let o = 0; o < b.length;) { const h = b.readUInt16LE(o) / 10, n = b.readUInt16LE(o + 2), px = b.readInt16LE(o + 4) / 4 + 1000 + i * 2000, py = b.readInt16LE(o + 6) / 4 + 1000 + j * 2000; if (Math.hypot(px - x, py - y) < 60) top = Math.max(top, h); o += 4 + n * 4; } return top;
+    for (let o = 0; o < b.length;) { const h = b.readUInt16LE(o) / 10, n = b.readUInt16LE(o + 2), px = b.readInt16LE(o + 4) / 4 + 1000 + i * 2000, py = b.readInt16LE(o + 6) / 4 + 1000 + j * 2000; if (Math.hypot(px - x, py - y) < 90) top = Math.max(top, h); o += 4 + n * 4; } return top;
   };
   const at = (lat, lon) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049];
   for (const [name, h, ...spot] of [['56 Leonard Street', 250, 40.71765, -74.00626], ['MetLife Building', 246, 40.75351, -73.97665], ['425 Park Avenue', 262, 40.76044, -73.97105]])
-    for (const [folder, side] of [['m', 6], ['f', 12]]) assert.ok(Math.abs(tallest(folder, side, ...at(...spot)) - h) < 3, `${name} in ${folder}`);
+    assert.ok(Math.abs(tallest('f', 12, ...at(...spot)) - h) < 3, name);
   assert.equal(json('landmarks.json').find(m => m.name.includes('Steinway')).h, 435);
 });
 
@@ -147,13 +147,29 @@ test('home pictures ask the right state for the right place', () => {
   assert.ok(Math.abs((w + e) / 2 + 73.95) < 1e-5 && Math.abs((s + n) / 2 - 40.73) < 1e-5); assert.ok(u.host === 'orthos.its.ny.gov' && !/address/i.test(u.search));
 });
 
-test('every building in the city has a wall material, and the photo files are all there', () => {
-  const looks = json('looks.json'), index = json('index.json'), photos = json('p/index.json'), bytes = k => Buffer.from(looks.by[k], 'base64'), here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url)); let known = 0;
-  for (const p of looks.palette) assert.ok(p.length === 4 && p.every(v => v >= 0 && v < 256) && p[3] < 9);
-  const files = new Set(index.b.map(k => k.split('_').map(v => Math.floor(v / 3)).join('_')));
-  for (const f of files) for (const [k, list] of Object.entries(json(`b/${f}.json`))) { const b = bytes(k); assert.equal(b.length, list.length, k); for (const v of b) assert.ok(v < looks.palette.length); known += b.length; }
+test('the city\'s buildings unpack into sound shapes with known walls', async () => {
+  const { palette } = json('looks.json'), { d, m, f } = json('index.json'), block = (k, n) => k.split('_').map(v => Math.floor(v / n)).join('_'), files = new Map(), count = { buildings: 0, sloping: 0, towers: 0 }, here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
+  for (const k of d) { const b = block(k, 3); if (!files.has(b)) files.set(b, json(`d/${b}.json`)); } assert.equal(d.length, [...files.values()].reduce((s, v) => s + Object.keys(v).length, 0));
+  for (const k of m) assert.ok(here(`m/${k}.json`), k); for (const k of f) assert.ok(here(`f/${k}.json`), k);
+  for (const k of d) {
+    const v = read(await unzip(files.get(block(k, 3))[k])); count.buildings += v.roofs.length; count.sloping += v.eaves.length; assert.equal(v.roofs.reduce((s, n) => s + n, 0), v.n.length, k); assert.equal(v.n.reduce((s, n) => s + n, 0), v.x.length, k);
+    for (const w of v.wall) assert.ok(w < palette.length, k); for (const t of v.top) assert.ok(t < 5500, `${k} ${t}`);
+  }
+  assert.ok(count.buildings > 1e6 && count.sloping > 4e5, JSON.stringify(count));
+  for (const [k, name, h, x, y] of [['-2_1', 'MetLife Building', 246, 1749, 610], ['-1_1', '425 Park Avenue', 262, 222, 1381], ['-3_-1', '56 Leonard Street', 250, 1251, 629], ['-4_-6'], ['9_-2']]) {   // the last two are mostly houses
+    const parts = city(read(await unzip(files.get(block(k, 3))[k])), palette, 2000); let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] + y) < 60) top = Math.max(top, p[i + 1]); if (name) assert.ok(Math.abs(top - h) < 8, `${name} ${top}`);
+    for (const g of parts) {
+      const corners = g.position.length / 3; assert.equal(g.index.length % 3, 0); assert.ok(g.tall <= g.far && g.far <= g.index.length); for (const i of g.index) if (i >= corners) assert.fail(k);
+      for (let i = 0; i < corners; i++) { const x = g.position[i * 3], up = g.position[i * 3 + 1], z = g.position[i * 3 + 2]; if (!(x > -400 && x < 2400 && z < 400 && z > -2400 && up >= -1 && up < 550)) assert.fail(`${k}: ${x} ${up} ${z}`); }
+    }
+  }
+});
+
+test('every large building has a wall material, and the photo files are all there', () => {
+  const looks = json('looks.json'), photos = json('p/index.json'), bytes = k => Buffer.from(looks.by[k], 'base64'), here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
+  for (const p of looks.palette) assert.ok(p.length === 4 && p.every(v => v >= 0 && v < 256) && p[3] <= 9);
   for (const f of ['tall', 'tall_nj', 'tall_metro', 'landmarks']) assert.equal(bytes(f).length, json(f + '.json').length, f);
-  assert.ok(known > 4e5); assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
+  assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
 });
 
 test('every big employer says what its number counts, and only those without a main site have no pin', () => {

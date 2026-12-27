@@ -7,13 +7,13 @@ RAW_DIR is the working folder fetch.sh fills. In order of trust:
   2. facade inspections list the wall types of about 16,000 buildings over six floors;
   3. OpenStreetMap, through Overture Maps, has colours or materials for some others, mainly towers;
   4. for the rest it is our guess from the kind of building, its year, height and borough, varied so that a street does not look uniform.
-Writes looks.json: the palette [[r, g, b, kind]...] and, per square of b/ (and "tall", "tall_nj", "landmarks"), one byte per building in base64.
+Writes looks.json: the palette [[r, g, b, kind]...] and, for "tall", "tall_nj", "tall_metro" and "landmarks", one byte per building in base64.
+tools/shapes/pack.py asks chooser() for the buildings of the city itself.
 """
-import base64,glob,json,os,re,sys
+import base64,json,os,re,sys
 import numpy as np,pandas as pd,shapely
-RAW,SITE=sys.argv[1:3]
 # Kinds of wall, which the map draws differently
-BRICK,ROW,STONE,GLASS,SLAB,HOUSE,WORKS,IRON,PANEL=range(9)
+BRICK,ROW,STONE,GLASS,SLAB,HOUSE,WORKS,IRON,PANEL,PLAIN=range(10)   # PLAIN has no windows: what stands on roofs
 P=[]; N={}
 def add(name,rgb,kind): N[name]=len(P); P.append([int(rgb[i:i+2],16) for i in (0,2,4)]+[kind]); return name
 RED=[add(f'red{i}',c,BRICK) for i,c in enumerate(['9a5a45','8e4f3e','a4664e','85493b','a87058'])]
@@ -113,17 +113,16 @@ num=lambda v:N[v] if isinstance(v,str) else v
 
 def ring(b,o=2):
     v=np.array(b[o:],float).reshape(-1,2); return np.cumsum(v,0)/10
-def main():
+def chooser(RAW):
+    """Reads the records. Returns pick(outline, height, seed, footprint or None if unknown), which gives a palette entry, and a count of where the answers came from."""
     foot=pd.read_pickle(f'{RAW}/foot.pkl'); g=shapely.from_wkb(foot.g.values); tree=shapely.STRtree(g); foot['year']=pd.to_numeric(foot.construction_year,errors='coerce').fillna(0).astype(int)
     pl=pd.read_csv(f'{RAW}/raw/pluto.csv',dtype=str); pl['bbl']=pl.bbl.str.split('.').str[0]; pl=pl.drop_duplicates('bbl').set_index('bbl'); cls=pl.bldgclass.fillna('').to_dict(); yr=pd.to_numeric(pl.yearbuilt,errors='coerce').fillna(0).astype(int).to_dict(); hist=pl.histdist.notna().to_dict()
     lp=pd.read_csv(f'{RAW}/raw/lpc.csv',dtype=str); lp=lp[lp.mat_prim.notna()&~lp.mat_prim.isin(['Not determined','Undetermined'])].drop_duplicates('bin').set_index('bin').mat_prim.to_dict()
     fi=pd.read_csv(f'{RAW}/raw/fisp.csv',dtype=str).sort_values('cycle'); cols=[c for c in fi if c.startswith('exterior')]; fi['t']=fi[cols].fillna('').agg(' '.join,axis=1); fi=fi[fi.t.str.strip()!=''].drop_duplicates('bin',keep='last').set_index('bin').t.to_dict()
     ov=pd.read_pickle(f'{RAW}/ov.pkl'); ox=(ov.x.values+73.95)*84478; oy=(ov.y.values-40.73)*111049; otree=shapely.STRtree(shapely.points(ox,oy)); osm=list(zip(ov.facade_material,ov.facade_color))
     bins,bbl,year=foot.bin.values,foot.base_bbl.str.split('.').str[0].values,foot.year.values; tally={}
-    def pick(poly,h,seed):
-        c=poly.representative_point(); q=tree.query(c,predicate='within'); i=q[0] if len(q) else None
-        if i is None:
-            q=tree.query_nearest(c,max_distance=6); i=q[0] if len(q) else None
+    def pick(poly,h,seed,i=None):
+        if i is None: c=poly.representative_point(); q=tree.query(c,predicate='within'); q=q if len(q) else tree.query_nearest(c,max_distance=6); i=q[0] if len(q) else None
         B,L=(bins[i],bbl[i]) if i is not None else ('',''); k=cls.get(L,''); y=int(year[i]) if i is not None and year[i] else yr.get(L,0)
         how,v='records',landmark(lp.get(B),k or 'O',h)
         if not v: how,v='inspections',inspected(fi.get(B),y,h) if B in fi else None
@@ -132,20 +131,20 @@ def main():
             for n in o:
                 m,col=osm[n]; col=colour(col) if isinstance(col,str) else None; fam=OSM.get(m) if isinstance(m,str) else None
                 if col is not None and (h>40 or fam):
-                    kinds={num(x):0 for x in fam} if fam else None; ks=[KIND[a] for a in kinds] if kinds else ([GLASS,PANEL,STONE,SLAB] if h>60 and y>1950 else [BRICK,STONE,SLAB,ROW]); return note('osm'),nearest(col,ks)
+                    kinds={num(x):0 for x in fam} if fam else None; ks=[KIND[a] for a in kinds] if kinds else ([GLASS,PANEL,STONE,SLAB] if h>60 and y>1950 else [BRICK,STONE,SLAB,ROW]); note('osm'); return nearest(col,ks)
                 if fam and not v: how,v='osm',fam; break
         if not v: how,v='guess',guess(k or ('O' if h>60 else 'C1'),y,h,poly.area,L[:1] or '1',hist.get(L,False))
-        note(how); r=np.random.default_rng(seed); return how,num(v[int(r.integers(len(v)))])
-    def note(how): tally[how]=tally.get(how,0)+1; return how
-    out={}
+        note(how); r=np.random.default_rng(seed); return num(v[int(r.integers(len(v)))])
+    def note(how): tally[how]=tally.get(how,0)+1
+    return pick,tally
+def main(RAW,SITE):
+    pick,tally=chooser(RAW); out={}
     def do(name,lst):
         a=bytearray()
         for b in lst:
-            r=ring(b); p=shapely.Polygon(r) if len(r)>2 else shapely.Point(r[0]).buffer(1); p=p if p.is_valid else shapely.make_valid(p); c=p.centroid; a.append(pick(p,b[0]/10,[abs(int(c.x))//3,abs(int(c.y))//3,int(b[0]//50)])[1])
+            r=ring(b); p=shapely.Polygon(r) if len(r)>2 else shapely.Point(r[0]).buffer(1); p=p if p.is_valid else shapely.make_valid(p); c=p.centroid; a.append(pick(p,b[0]/10,[abs(int(c.x))//3,abs(int(c.y))//3,int(b[0]//50)]))
         out[name]=base64.b64encode(bytes(a)).decode()
-    for f in sorted(glob.glob(f'{SITE}/b/*.json')):
-        for k,lst in json.load(open(f)).items(): do(k,lst)
-    print(tally); do('tall',json.load(open(f'{SITE}/tall.json')))
+    do('tall',json.load(open(f'{SITE}/tall.json')))
     for n in ('tall_nj','tall_metro'):
         a=bytearray()
         for b in json.load(open(f'{SITE}/{n}.json')): r=np.random.default_rng([abs(b[2]),abs(b[3])]); v=GL*3+REDSLAB+GREY+TAN+PAN; a.append(num(v[int(r.integers(len(v)))]))
@@ -153,7 +152,7 @@ def main():
     a=bytearray()
     for i,m in enumerate(json.load(open(f'{SITE}/landmarks.json'))):
         if m['name'] in KNOWN: a.append(num(KNOWN[m['name']][0])); continue
-        a.append(pick(shapely.Point(m['x']/10,m['y']/10).buffer(6),m['h'],[i])[1])
+        a.append(pick(shapely.Point(m['x']/10,m['y']/10).buffer(6),m['h'],[i]))
     out['landmarks']=base64.b64encode(bytes(a)).decode()
     json.dump({'palette':P,'by':out},open(f'{SITE}/looks.json','w'),separators=(',',':')); print(len(P),'colours',os.path.getsize(f'{SITE}/looks.json')//1000,'KB',tally)
-main()
+if __name__=='__main__': main(*sys.argv[1:3])

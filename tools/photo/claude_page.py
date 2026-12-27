@@ -26,4 +26,4 @@ for i,q in ((1,50),(2,42)):
 shutil.copyfile(S+'p/3.webp',D+'p/3.webp'); dump(D+'p/index.json',photos)
 SHARE=float(os.environ.get('TREES','.4'))
 for f in os.listdir(S+'t'): dump(D+'t/'+f,{k:base64.b64encode((b:=base64.b64decode(v))[:int(len(b)//4*SHARE)*4]).decode() for k,v in load(S+'t/'+f).items()})   # the list is shuffled, so any first part is an even sample
-files=[size(os.path.join(d,f)) for d,_,fs in os.walk(out) for f in fs]; print(len(files),'files',round(sum(files)/2**20,1),'MB; largest',round(max(files)/1e6,1),'MB'); print({k:round(sum(size(os.path.join(d,f)) for d,_,fs in os.walk(D+k) for f in fs)/1e6,1) for k in ('m','f','p','t','h','b')})
+files=[size(os.path.join(d,f)) for d,_,fs in os.walk(out) for f in fs]; print(len(files),'files',round(sum(files)/2**20,1),'MB; largest',round(max(files)/1e6,1),'MB'); print({k:round(sum(size(os.path.join(d,f)) for d,_,fs in os.walk(D+k) for f in fs)/1e6,1) for k in ('d','m','f','p','t','h')})

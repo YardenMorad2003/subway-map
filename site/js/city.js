@@ -34,6 +34,19 @@ function wet(m, real, wind) {
   };
 }
 
+/** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. */
+function tiles(g, size) {
+  const p = g.attributes.position.array, all = g.index.array, lists = new Map(), out = [];
+  for (let i = 0; i < all.length; i += 3) {
+    const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = Math.floor((p[a] + p[b] + p[c]) / 3 / size) * 1000 + Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size); let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(all[i], all[i + 1], all[i + 2]);
+  }
+  for (const l of lists.values()) {
+    const t = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const [name, a] of Object.entries(g.attributes)) t.setAttribute(name, a); t.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1));
+    for (const i of l) box.expandByPoint(v.fromArray(p, i * 3)); t.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); out.push(t);
+  }
+  return out;
+}
+
 export class City {
   constructor(base, small, renderer) {
     this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
@@ -70,13 +83,13 @@ export class City {
             else { real = photo(vWall.xz, ddx.xz, ddy.xz); if (vWall.y < 1.) real *= .8; else if (abs(fn.y) < .8 && vKind != 5.) real = mix(real, vPaint, .7); }
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
-          if (upright && uReal < 1.) {
+          if (upright && uReal < 1. && vKind < 8.5) {
             vec2 g = at / vec2(3.4, 3.7), f = fract(g), aa = wide / vec2(3.4, 3.7);
             float sharp = 1. - smoothstep(.35, .9, max(aa.x, aa.y)), pane = step(.22, f.x) * step(f.x, .78) * step(.28, f.y) * step(f.y, .8) * step(3., vWall.y);
             diffuseColor.rgb *= 1. - .26 * pane * sharp * uDay;
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, real, uReal); shine *= uReal;
-          if (upright) lights(at, wide, face);
+          if (upright && vKind < 8.5) lights(at, wide, face);
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)));
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = dot(fn, v) > 0. ? -fn : fn, r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); }
@@ -92,31 +105,31 @@ export class City {
   ask(kind, file, extra) { file = this.index?.joined?.[file] || file; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
 
   async start() {
-    const mesh = ({ position, index }, mat, order) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
-      const m = new THREE.Mesh(g, mat); m.renderOrder = order; m.frustumCulled = false; return m;
-    };
+    const mesh = ({ position, index }, mat, order, size = 8000) => {
+      const g = new THREE.BufferGeometry(), all = new THREE.Group(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));
+      for (const t of tiles(g, size)) { const m = new THREE.Mesh(t, mat); m.renderOrder = order; all.add(m); } return all;
+    }, stand = (g, size = 4000) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     this.object.add(mesh(b.land, this.landMat, -20), mesh(b.parks, this.parkMat, -19));
     this.index = await fetch(this.base + 'index.json').then(r => r.json());
-    this.have = { b: new Set(this.index.b), m: new Set(this.index.m), f: new Set(this.index.f) };
+    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) };
     this.roads = fetch(this.base + 'streets.json').then(r => r.json());
-    for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { this.icons.add(this.solid(g)); this.changed = true; }).catch(() => {});
+    for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => stand(g)).catch(() => {});
     this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
-    this.around(mesh);
+    this.around(mesh, stand);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
   }
   /** The rest of the metro area: land, parks, main roads, county lines, towns and tall buildings. It comes after the city, which needs none of it. */
-  async around(mesh) {
+  async around(mesh, stand) {
     const json = f => fetch(this.base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }), unpack = v => { const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) pts.push([(x += v[q]) / 10, (y += v[q + 1]) / 10, 0]); return pts; };
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
-      this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2), mesh(b.parks, this.parkMat, -19.2))),
+      this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2, 40000), mesh(b.parks, this.parkMat, -19.2, 40000))),
       json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
       json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),
-      this.ask('buildings', 'tall_metro.json').then(g => this.icons.add(this.solid(g))),
+      this.ask('buildings', 'tall_metro.json').then(g => stand(g, 20000)),
     ]);
     this.changed = true;
   }
@@ -124,6 +137,12 @@ export class City {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true);
     g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
     const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; return m;
+  }
+
+  /** The shape of a part from afar comes first in its list of triangles, tall buildings before low ones, then the full shape. Shadows make do with the first, except right where you look. */
+  levels(m, tall, far, all) {
+    const show = near => m.geometry.setDrawRange(near ? far : 0, near ? all - far : far); m.userData = { show, near: false, shade: 'tall' }; show(false);
+    m.onBeforeShadow = () => m.userData.shade === 'tall' ? m.geometry.setDrawRange(0, tall) : show(m.userData.shade === 'full'); m.onAfterShadow = () => show(m.userData.near);
   }
 
   /** Load what is near (x, y) and drop what is far. `reach` is how far the view needs detail. */
@@ -147,6 +166,7 @@ export class City {
   }
   update(x, y, reach, D) {
     if (!this.have) return; this.updateNear(x, y, reach); this.updateLarge(x, y, D);
+    for (const m of this.near.children) if (m.userData.show) { const { center, radius } = m.geometry.boundingSphere, gap = Math.hypot(center.x + m.position.x - x, center.z + m.position.z + y) - radius; m.userData.near = D < 2000 && gap < 350 + D * .35; m.userData.shade = D < 900 && gap < 150 ? 'full' : D < 1800 ? 'far' : 'tall'; m.userData.show(m.userData.near); }
   }
   updateNear(x, y, reach) {
     const far = reach > 5e4; this.near.visible = this.streets.visible = !far; if (far) return;   // whole-city view
@@ -167,9 +187,9 @@ export class City {
     const c = { used: 0, parts: [], names: [], wait: 0 };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); this.changed = true; } };
     const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-      c.wait--; if (!g.index.length) return; const m = this.solid(g); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); keep(this.near, m);
+      c.wait--; for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.solid(part); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); m.geometry.computeBoundingSphere(); if (part.far !== undefined) this.levels(m, part.tall, part.far, part.index.length); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
-    if (this.have.b.has(k)) stand('buildings', `b/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
+    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;
