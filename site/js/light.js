@@ -43,10 +43,16 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
     #endif\n` + C.opaque_fragment;
   C.lights_lambert_pars_fragment += `\n#ifdef USE_FOG\n${OPEN}\n#endif`;
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
+  // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      if (uOpenBox.w > 0.) irradiance *= openAt(cameraPosition + (geometryNormal * 1.4 - vViewPosition) * mat3(viewMatrix));
-      if (uFilm.y > 0.) { vec3 face = geometryNormal * mat3(viewMatrix); float foot = exp(-1.7 * max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) + .1, 0.)); irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * foot * (1. - .7 * max(face.y, 0.)));
-        if (uAirFrom.y > 0.) irradiance += vec3(4.6, 2.75, 1.05) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) - 3., 0.) / 5.); }   // what the street lamps throw on the lower floors
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= free;
+        if (uFilm.y > 0.) {
+          irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
+          #if NUM_DIR_LIGHTS > 0
+            irradiance += directionalLights[0].color * vec3(.35, .30, .23) * uFilm.y * (1. - free) * max(.20 - dot(face.xz, normalize(uSunWay.xz + 1e-4)), 0.) * (.35 + .65 * smoothstep(0., 22., here.y)) * smoothstep(-.02, .10, uSunWay.y);
+          #endif
+          if (uAirFrom.y > 0.) irradiance += vec3(4.6, 2.75, 1.05) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / 5.);   // what the street lamps throw on the lower floors
+        } }
     #endif\n` + C.lights_fragment_end;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');

@@ -56,7 +56,7 @@ export class City {
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
-    const near = surfaces(this.base, this.trees.near.wind); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
+    const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
     this.corners = new CornerSigns(this.base, small, renderer);
     this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     for (const w of this.workers) { w.busy = 0; w.onmessage = ({ data }) => { w.busy--; this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); }; }
