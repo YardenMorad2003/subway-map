@@ -95,6 +95,9 @@ export class City {
           diffuseColor.rgb *= pow(vTone, 1.);
           glow = 0.; shine = 0.; vec3 ddx = dFdx(vBy), ddy = dFdy(vBy),   // measured from the building itself: far from the map's middle there are too few digits left
             fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5; vec2 run = measure(fn, ddx, ddy);
+          #ifdef OWN
+          if (upright && vKind == ${OWN}.) { float a = floor(vPaint.b * 255. + .5) * 6.2831853 / 256.; vec2 e = vec2(cos(a), sin(a)); fn.xz = e * length(fn.xz) * (dot(e, fn.xz) < 0. ? -1. : 1.); facing = fn; }   // as stored: measured between pixels a few millimetres apart it would tremble
+          #endif
           vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vHouse * 57. + .5;
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look

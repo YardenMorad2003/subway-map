@@ -91,8 +91,8 @@ function icons({ styles, list }, bytes) {
     for (let i = 0; i < n; i++) { nx += (c(i, 1) - c(i + 1, 1)) * (c(i, 2) + c(i + 1, 2)); ny += (c(i, 2) - c(i + 1, 2)) * (c(i, 0) + c(i + 1, 0)); nz += (c(i, 0) - c(i + 1, 0)) * (c(i, 1) + c(i + 1, 1)); }
     let tx = -nz, tz = nx; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; for (let i = 0; i < n; i++) { const u = (c(i, 0) - ox) * tx + (c(i, 2) + oy) * tz; least = Math.min(least, u); most = Math.max(most, u); }
     const bay = styles[id][0], bays = Math.max(1, Math.round((most - least) / bay)); let fit = (most - least) / bays / bay; if (fit < (styles[id][19] > .5 ? .02 : .45)) fit = 0; fit = Math.min(3.98, fit);   // whole bays fill the wall
-    const wide = Math.floor(fit * 64), rest = Math.round((fit * 64 - wide) * 255), skew = Math.abs(ny) > .97 * Math.hypot(nx, ny, nz);
-    for (let i = 0; i < n; i++) { A.push(ox + tx * least, -oy + tz * least); if (id) W.push(wide, rest, 0, 160); else W.push(176, 171, 162, 144); L.push(skew ? 236 : 225, Math.max(0, Math.min(255, c(i, 1) / high * 255)), id & 255, id >> 8); }
+    const wide = Math.floor(fit * 64), rest = Math.round((fit * 64 - wide) * 255), skew = Math.abs(ny) > .97 * Math.hypot(nx, ny, nz), way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;   // way: where it faces, for city.js
+    for (let i = 0; i < n; i++) { A.push(ox + tx * least, -oy + tz * least); if (id) W.push(wide, rest, way, 160); else W.push(176, 171, 162, 144); L.push(skew ? 236 : 225, Math.max(0, Math.min(255, c(i, 1) / high * 255)), id & 255, id >> 8); }
     if (n < 5) for (let i = 2; i < n; i++) I.push(q, q + i - 1, q + i);
     else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const t of earcut(flat)) I.push(q + t); }
   } names.push(name); ends.push(I.length); }   // which triangles are whose, for famous.js

@@ -186,6 +186,8 @@ test('famous buildings are sound shapes with walls of their own, and stand nowhe
     assert.ok(Math.abs(top - high) < .2, `${name} ${top}`);
   }
   assert.equal(at, v.length);
+  // Roofs are no walls: a level face with windows would vanish with the walls when famous.js puts its model there.
+  at = 0; for (const [name, , , , faces] of list) { let level = 0; for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; let a = [0, 0, 0]; for (let i = 0; i < n; i++) { const p = at + i * 3, q = at + (i + 1) % n * 3; for (let k = 0; k < 3; k++) a[k] += (v[p + (k + 1) % 3] - v[q + (k + 1) % 3]) * (v[p + (k + 2) % 3] + v[q + (k + 2) % 3]) / 800; } at += n * 3; if (id && styles[id][2] < 3 && Math.hypot(...a) > 13 && Math.abs(a[2]) > .99 * Math.hypot(...a)) level += Math.hypot(...a); } assert.ok(level < 50, `${name}: ${Math.round(level)} square metres of roof with windows`); }
   for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 47], ['Flatiron Building', 93], ['425 Park Avenue', 262], ['One Manhattan Square', 258], ['30 Park Place', 286]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
   const old = json('landmarks.json'); for (const m of old) for (const [name, x, y, high] of list) assert.ok(Math.hypot(m.x / 10 - x, m.y / 10 - y) > 12 || m.h < high / 2, `${name} is drawn twice`);   // a low base around it may stay
 });

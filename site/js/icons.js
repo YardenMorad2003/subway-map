@@ -39,7 +39,7 @@ export const STYLED = `
     vec2 G = at / vec2(9., 7.8), F = fract(G), wideG = wide / vec2(9., 7.8);   // far off, single lit windows blur together, so light larger patches, as facade.js does
     float lit = mix(.05, step(.66, hash(vec3(floor(G) + 7.5, face))) * step(.12, F.x) * step(.18, F.y) * .5, 1. - smoothstep(.5, 1.4, max(wideG.x, wideG.y)));
     vec3 pane = glass.rgb * (1. + more.x * (mix(area, who, .5 * sharp + .2) - .5)); float hole = X * Y, seen = hole;
-    vec2 size = vec2(b.y - b.x, b.w - b.z) * cell; bool old = kind < 2 && wall.a < .3 && more.y > .05 && size.x > .5 && size.x < 3.4 && size.y > .8 && size.y < 3.3; shades = .6;   // windows in a wall of stone or brick; all others are panes of glass from post to post
+    vec2 size = vec2(b.y - b.x, b.w - b.z) * cell; bool old = kind < 2 && wall.a < .3 && more.y > .05 && size.x > .5 && size.x < 3.4 && size.y > .8 && size.y < 3.3; shades = .6; downtown = 1.;   // windows in a wall of stone or brick; all others are panes of glass from post to post
     if (old) pane = mix(pane, vec3(.32, .31, .28), .16 * (1. - sharp));
     if (kind == 2) {   // a net of triangles; the floors show through it
       float up = g.x + g.y, down = g.x - g.y, w = aa.x + aa.y, net = max(max(share(up, 0., sill.a, w), share(down, 0., sill.a, w)), share(g.y * 2. + sill.a * .5, 0., sill.a, aa.y * 2.)), floors = share(at.y / a.w, b.z, b.w, max(wide.y / a.w, .003));

@@ -3,13 +3,14 @@
 // All of it is made up to fit the kind of building; which windows are in pairs, how they are divided and what hangs in them comes from the building's own number.
 
 export const WINDOWS = `
+  float downtown = 0.;   // 1 for the towers of icons.js: they mirror stone and glass, not brick houses
   vec3 reflected(vec3 r, float rough); uniform vec3 uSunTint, uSkyTint;   // see light.js and sky.js
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
     float across = max(abs(dot(r, facing)), .1), rise = vWall.y + r.y / across * 20.; vec3 c = reflected(vec3(r.x, clamp((rise - cameraPosition.y) / 20. * across, -1., 3.), r.z), 0.); float day = mix(.05, 1., uDay);
     if (near > 0.) {   // the houses across the street, 20 m away
       vec2 t = vec2(-facing.z, facing.x); float x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / across * 20., y = rise, home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
-      vec3 wall = (b < .45 ? vec3(.30, .19, .14) : b < .8 ? vec3(.48, .42, .33) : vec3(.34)) * (.8 + .4 * a) * (uSkyTint * (.32 + .010 * clamp(y, 0., 20.)) + uSunTint * max(-dot(uSunAt, facing), 0.) * smoothstep(3., 18., y) * 1.5); vec2 g = fract(vec2(x / 2.6, y / 3.4)); float pane = inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
+      vec3 wall = (b < .45 ? mix(vec3(.30, .19, .14), vec3(.25, .30, .34), downtown) : b < .8 ? vec3(.48, .42, .33) : vec3(.34)) * (.8 + .4 * a) * (uSkyTint * (.32 + .010 * clamp(y, 0., 20.)) + uSunTint * max(-dot(uSunAt, facing), 0.) * smoothstep(3., 18., y) * 1.5); vec2 g = fract(vec2(x / 2.6, y / 3.4)); float pane = inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
       wall = mix(wall, mix(vec3(.05), uHaze * .5, smoothstep(6., 22., y)), pane * .8) * (1. + .5 * inside(.17, .25, g.y, .03)); wall *= 1. - .55 * smoothstep(9., 1., y + 3. * sin(x * .9) + 2. * sin(x * 2.3 + 1.));   // darker low down, where trees and cars stand
       vec3 open_ = reflected(vec3(r.x, max(r.y, .32), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105) * day, wall, smoothstep(-.4, .1, y)), open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
     }

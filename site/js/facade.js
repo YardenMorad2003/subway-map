@@ -2,7 +2,7 @@
 //
 // Nothing here is a photo of the real wall. In the city its colour was read from slanted aerial photos where they show it (tools/walls), and shops are only drawn on buildings that have some; windows, doors, ornament and what is in the shop windows are drawn to fit the kind.
 //
-// The graphics card carries the whole program for each pixel, used or not, so city.js makes three of it: CLOSE has everything, without it closeUp() is left out, for houses further away than it reaches, and OWN draws only the famous buildings of icons.js. On a laptop that halves the time for a view from above.
+// The graphics card carries the whole program for each pixel, used or not, so city.js makes four of it: CLOSE has everything, without it closeUp() is left out, for houses further away than it reaches, and OWN draws only the drawn buildings of icons.js, again with or without what is in their windows. On a laptop that halves the time for a view from above.
 // Three ways to draw a wall, by how much of it a pixel covers: over about a metre an even colour; from there on, windows as simple panes; under about 15 cm closeUp(), with materials, sashes, rooms, doors, shops and shadows.
 import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
