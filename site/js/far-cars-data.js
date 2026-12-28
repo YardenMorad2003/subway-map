@@ -17,16 +17,16 @@ const hash = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.54
  *  still: x, z, angle, look. going: x, z, angle, number of its place; length of the stretch, where on the lane it begins, places on it, what it is and how busy (256 to one). */
 export function farCars(b, ox, oy) {
   const [rows, cars, runs, starts] = new Uint32Array(b.slice(0, 16).buffer); let at = 16; const one = n => b.subarray(at, at += n), two = n => { const lo = one(n), hi = one(n); return i => lo[i] | hi[i] << 8; };
-  const X = two(rows), Y = two(rows), way = two(rows), many = one(rows), gap = one(cars), look = one(cars), P = [], where = [], rest = SIDE - 1, patch = (x, y) => Math.max(0, Math.min(rest, Math.floor(x / PATCH))) * SIDE + Math.max(0, Math.min(rest, Math.floor(y / PATCH)));
+  const X = two(rows), Y = two(rows), way = two(rows), many = one(rows), gap = one(cars), look = one(cars), P = new Float32Array(cars * 4), where = new Uint8Array(cars), rest = SIDE - 1, patch = (x, y) => Math.max(0, Math.min(rest, Math.floor(x / PATCH))) * SIDE + Math.max(0, Math.min(rest, Math.floor(y / PATCH)));
   for (let r = 0, c = 0; r < rows; r++) {
     const a = way(r) / 4096 * 2 * Math.PI, u = Math.cos(a), v = Math.sin(a); let s = 0;
-    for (let k = 0; k < many[r]; k++, c++) { s += gap[c] / 5; const x = X(r) / 16 + u * s, y = Y(r) / 16 + v * s, off = (hash(c, r) - .5) * .16; where.push(patch(x, y)); P.push(ox + x - v * off, -(oy + y + u * off), a + (look[c] > 127 ? Math.PI : 0) + (hash(r, c) - .5) * .035, look[c] & 127); }
+    for (let k = 0; k < many[r]; k++, c++) { s += gap[c] / 5; const x = X(r) / 16 + u * s, y = Y(r) / 16 + v * s, off = (hash(c, r) - .5) * .16; where[c] = patch(x, y); P[c * 4] = ox + x - v * off; P[c * 4 + 1] = -(oy + y + u * off); P[c * 4 + 2] = a + (look[c] > 127 ? Math.PI : 0) + (hash(r, c) - .5) * .035; P[c * 4 + 3] = look[c] & 127; }
   }
-  const what = one(runs), busy = one(runs), X1 = two(runs), Y1 = two(runs), X0 = two(starts), Y0 = two(starts), from = two(starts), Q = [], road = [], wide = new Float32Array(SIDE * SIDE), metres = v => v / 16 - 1000;
-  for (let r = 0, s = 0, x1, y1, on; r < runs; r++) {
-    let x0 = x1, y0 = y1; if (!(what[r] & ON)) { x0 = metres(X0(s)); y0 = metres(Y0(s)); on = from(s++) / 2; } x1 = metres(X1(r)); y1 = metres(Y1(r)); const long = Math.hypot(x1 - x0, y1 - y0), slot = SLOT[what[r] & COACH ? 2 : what[r] & MAIN], places = Math.ceil(long / slot) + 2, home = patch((x0 + x1) / 2, (y0 + y1) / 2), a = Math.atan2(y1 - y0, x1 - x0); wide[home] = Math.max(wide[home], long / 2);
-    for (let k = 0; k < places; k++) { road.push(home); Q.push(ox + x0, -(oy + y0), a, k, long, on, places, what[r] * 256 + busy[r]); } on += long;
-  }
+  const what = one(runs), busy = one(runs), X1 = two(runs), Y1 = two(runs), X0 = two(starts), Y0 = two(starts), from = two(starts), wide = new Float32Array(SIDE * SIDE), metres = v => v / 16 - 1000; let Q, road;
+  for (const count of [true, false]) { let n = 0; for (let r = 0, s = 0, x1, y1, on; r < runs; r++) {   // counted first, so that no list has to grow
+    let x0 = x1, y0 = y1; if (!(what[r] & ON)) { x0 = metres(X0(s)); y0 = metres(Y0(s)); on = from(s++) / 2; } x1 = metres(X1(r)); y1 = metres(Y1(r)); const long = Math.hypot(x1 - x0, y1 - y0), slot = SLOT[what[r] & COACH ? 2 : what[r] & MAIN], places = Math.ceil(long / slot) + 2; if (count) { n += places; continue; } const home = patch((x0 + x1) / 2, (y0 + y1) / 2), a = Math.atan2(y1 - y0, x1 - x0); wide[home] = Math.max(wide[home], long / 2);
+    for (let k = 0; k < places; k++, n++) { road[n] = home; Q[n * 8] = ox + x0; Q[n * 8 + 1] = -(oy + y0); Q[n * 8 + 2] = a; Q[n * 8 + 3] = k; Q[n * 8 + 4] = long; Q[n * 8 + 5] = on; Q[n * 8 + 6] = places; Q[n * 8 + 7] = what[r] * 256 + busy[r]; } on += long;
+  } if (count) { Q = new Float32Array(n * 8); road = new Uint8Array(n); } }
   const sorted = (from, home, size) => { const start = new Uint32Array(SIDE * SIDE + 1), out = new Float32Array(from.length); for (const h of home) start[h + 1]++; for (let i = 0; i < SIDE * SIDE; i++) start[i + 1] += start[i]; const next = start.slice(); home.forEach((h, i) => { const to = next[h]++ * size; for (let k = 0; k < size; k++) out[to + k] = from[i * size + k]; }); return [out, start]; };
   const [still, parked] = sorted(P, where, 4), [going, driven] = sorted(Q, road, 8); return { still, parked, going, driven, wide };
 }
