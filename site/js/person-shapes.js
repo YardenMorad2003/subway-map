@@ -162,10 +162,11 @@ function clothed(m, uniforms, code, level, what) {
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 /** Everyone on foot. life.js says who is in view and how far away; the lists are written with its mesh() and put(). */
 export class People {
-  constructor(life, uniforms, mixing, spline, base = 'data/') { this.life = life; this.uniforms = uniforms; this.mixing = mixing; this.spline = spline; this.meshes = new Map(); this.late = []; this.faces = 0; this.ready = false; this.asked = false; this.base = base; }
+  constructor(life, uniforms, mixing, spline, base = 'data/') { this.life = life; this.uniforms = uniforms; this.mixing = mixing; this.spline = spline; this.meshes = new Map(); this.late = []; this.faces = 0; this.ready = false; this.asked = null; this.base = base; }
   /** Load the shapes when the first person comes into view. */
-  async load() {
-    if (this.asked) return; this.asked = true; const [shapes, picture] = await Promise.all([read(this.base), pictured(this.base)]), p = this.poses = poses(shapes.rigs), half = new Uint16Array(p.data.length); this.shapes = shapes; for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(p.data[i]);
+  load() { return this.asked ||= this.fetch(); }
+  async fetch() {
+    const [shapes, picture] = await Promise.all([read(this.base), pictured(this.base)]), p = this.poses = poses(shapes.rigs), half = new Uint16Array(p.data.length); this.shapes = shapes; for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(p.data[i]);
     const bones = new THREE.DataTexture(half, p.wide, p.high, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true; Object.assign(this.uniforms, { uBones: { value: bones }, uPicture: { value: picture }, uDyes: { value: DYES.map(c => new THREE.Vector3(...rgb(c).map(v => v / 255))) }, uSunWay: shared.uSunWay }); this.code = BODY(this.spline, p.wide, p.high); this.ready = true; this.life.was.x = 1e9;
   }
   material(level, what) { const k = `m${level}${what}`; this.made ||= {}; return this.made[k] ||= clothed(new THREE.MeshLambertMaterial({ ...this.mixing, side: level === FAR ? THREE.FrontSide : THREE.DoubleSide }), this.uniforms, this.code, level, what); }
@@ -177,6 +178,8 @@ export class People {
     m = this.life.mesh(g, this.material(level, what), level === NEAR ? 40 : level === MIDDLE && !thing ? 90 : thing ? 160 : 700, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true], ...(thing ? [] : [['look4', true]]), ['clip', false]]); m.size = size;
     if (level === FAR) { m.castShadow = true; m.customDepthMaterial = this.casts(''); m.onBeforeShadow = () => m.geometry.instanceCount = m.all; m.onAfterShadow = () => m.geometry.instanceCount = m.n; } else if (name === 'stroller' || name === 'dog') { m.castShadow = true; m.customDepthMaterial = this.casts('THING'); } this.meshes.set(key, m); return m;
   }
+  /** Everything ahead of time, for City.warm(). */
+  async all() { await this.load(); for (const kind of ['outfits', 'heads']) for (const name in this.shapes[kind]) for (const size of ['near', 'middle']) this.mesh(kind, name, size); for (const name in this.shapes.far) this.mesh('far', name, 'far'); for (const name in THINGS) this.mesh('thing', name, 'middle'); }
   begin() { for (const m of this.meshes.values()) m.n = m.all = 0; this.late.length = 0; this.faces = 0; }
   /** Colours and poses as numbers, worked out once for each person. */
   numbers(v) {

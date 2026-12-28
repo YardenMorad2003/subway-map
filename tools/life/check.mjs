@@ -8,7 +8,7 @@ async function world(x, y) {
   const lanes = { cells: new Map() }, things = { cells: new Map() }, reach = 600;
   for (let i = Math.floor((x - reach) / 2000); i <= Math.floor((x + reach) / 2000); i++) for (let j = Math.floor((y - reach) / 2000); j <= Math.floor((y + reach) / 2000); j++) {
     const g = await packed('g', i, j), o = await packed('o', i, j); let along = []; if (g) { const v = streets(g); lanes.cells.set(i + '_' + j, { ways: v.ways }); along = v.along; }
-    if (o) { const c = { i, j, n: 0 }; Things.prototype.fill.call({ was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null }, c, o, along); things.cells.set(i + '_' + j, c); }
+    if (o) { const c = { i, j, n: 0 }; Things.prototype.fill.call({ was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null, unlight() {} }, c, o, along); things.cells.set(i + '_' + j, c); }
   } return [lanes, things];
 }
 const PLACES = { 'Madison Square': [-3285, 1385, 14], 'Grand Central': [-2301, 2524, 17], 'West Village': [-4620, 350, 12], 'Park Slope': [-2600, -6350, 10], Astoria: [2600, 3900, 18], 'Downtown Brooklyn, night': [-3300, -4200, 23] }, own = process.argv.slice(2).map(Number), list = own.length ? { here: [own[0], own[1], own[2] ?? 14] } : PLACES;

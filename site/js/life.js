@@ -10,6 +10,8 @@ import { People } from './person-shapes.js';
 import { Fleet, UNDER } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
+/** People and riders, for City.warm(); cars.js makes the cars. */
+export const LIVE = ['people', BIKE];
 //             half length and width, front lamps: ahead, up, aside; tail lamps: behind, up, aside. For cars see `size` in car-shapes.js.
 const RIDER = [.85, .25, .45, .95, 0, .30, .82, 0];
 const SPLINE = `uniform float uPart;
@@ -70,7 +72,7 @@ export class Life {
   }
   /** A kind's detailed and cheap shape, made when the first one comes into view. The cheap one also throws the shadow of both, whose places are kept at the end of its list. */
   kind(q) {
-    let k = this.kinds.get(q); if (k) return k; const make = (fine, most) => {
+    if (q === 'people') return this.people.all(); let k = this.kinds.get(q); if (k) return k; const make = (fine, most) => {
       const g = new THREE.InstancedBufferGeometry(), s = cyclist(fine); for (const a of ['position', 'normal', 'limb']) g.setAttribute(a, s[a]); g.setIndex(s.index); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
     };
     k = { near: make(true, 60), far: make(false, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); return k;
@@ -80,7 +82,7 @@ export class Life {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.uniforms,
       vertexShader: `attribute vec4 a0, a1, a2, a3, kin; ${SPLINE} varying vec2 vAt, vHalf; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
-      fragmentShader: UNDER }), 1000, [['kin', false]]); this.under.receiveShadow = false; this.under.renderOrder = 1;
+      fragmentShader: UNDER }), 1000, [['kin', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
   /** At night: light on the road ahead, and a glow round the lamps. */
   shine() {
@@ -90,7 +92,7 @@ export class Life {
         vec4 p = along(a0, a1, a2, a3); float c = cos(p.z), s = sin(p.z), part = position.z, side = mod(part, 2.) < .5 ? 1. : -1.; bool pool = part < .5, tail = part > 2.5; vAt = position.xy; if (part > .5 && front.z == 0. && side > 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
         vec3 at = pool ? vec3(front.x + 6.6 + position.x * 6.4, .04, position.y * (2.6 + position.x * 1.3)) : tail ? vec3(-back.x, back.y, back.z * side) : vec3(front.x, front.y, front.z * side), w = (modelMatrix * vec4(at.x * c + at.z * s + p.x, at.y - ${SUNK}, at.z * c - at.x * s + p.y, 1.)).xyz; vec3 to = normalize(cameraPosition - w), ahead = vec3(c, 0., -s); float far = distance(cameraPosition, w), big = 0.;
         if (pool) vLight = vec4(vec3(1., .90, .70), .34); else { float see = dot(to, tail ? -ahead : ahead); big = max(tail ? .34 : .62, far * (tail ? .0035 : .0055)); vLight = tail ? vec4(1., .05, .03, .30 + .4 * mix(back.w, front.w, uPart)) : vec4(1., .92, .76, .62); vLight.a *= smoothstep(.0, .5, see); vec3 q = normalize(cross(vec3(0., 1., 0.), to)); w += to * .25 + (q * position.x + cross(to, q) * position.y) * big; }
-        vLight.a *= (1. - uDay) * (1. - smoothstep(330., 430., far)); gl_Position = vLight.a > .002 ? projectionMatrix * viewMatrix * vec4(w, 1.) : vec4(2., 2., 2., 1.); vLight.a *= pool ? 1. : -1.; }`,
+        vLight.a *= (1. - uDay) * (1. - smoothstep(330., 430., far)); gl_Position = vLight.a > .002 ? projectionMatrix * viewMatrix * vec4(w, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; vLight.a *= pool ? 1. : -1.; }`,
       fragmentShader: 'varying vec2 vAt; varying vec4 vLight; void main() { float d = length(vAt); if (d > 1.) discard; float a = vLight.a > 0. ? (1. - smoothstep(.1, 1., d)) * (.45 + .55 * smoothstep(.9, -.7, vAt.x)) : (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); gl_FragColor = vec4(vLight.rgb * abs(vLight.a) * a, 1.); }' }), 300, [['front', false], ['back', false]]); this.beams.receiveShadow = false; this.beams.renderOrder = 3;
   }
 

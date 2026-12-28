@@ -3,6 +3,7 @@
 // Metres. x points to the front, y up, z to the right of someone looking the way the thing faces. A piece of fence runs along z from its post at 0 to 1; the shader stretches it to its real length.
 import * as THREE from 'three';
 import { Kit, shape as street } from './thing-shapes.js';
+import { IVY } from './trees-near.js';
 import { BACKSTOP, BENCH, BOARDS, BOULDER, BUSH, CLIMBER, FERN, FLOWERS, GOAL, GUARD, HEDGE, HOOP, HOOPS, IRON, KINDS, LAMP, LOW_MESH, MESH, REEDS, SEESAW, SPRING, STONE, SWINGS, TABLE, TENNIS_NET, VOLLEY_NET, WALL } from './lawn-shapes.js';
 
 /** What a face is made of; the shader in lawns.js looks at this. */
@@ -65,10 +66,10 @@ function table(k) { k.box(-.38, .38, .72, .77, -.95, .95, TIMBER, WOOD); for (co
 
 // --- plants: sprays of leaves on flat cards, lit like the round shape they make up
 function bush(k, fine) {
-  const n = fine ? 16 : 5; for (let i = 0; i < n; i++) { const a = i * 2.39996, up = fine ? .12 + .85 * (i + .5) / n : .5, r = Math.sqrt(1 - up * up), out = [cos(a) * r, up, sin(a) * r], s = fine ? .60 : 1.15, foot = [out[0] * .10, .04 + up * .22, out[2] * .10], lean = fine ? out : [out[0] * .3, 1, out[2] * .3]; k.card(foot, lean.map((v, d) => v * (fine ? .72 : .95) * (d === 1 ? .9 : 1)), [-sin(a) * s, .1 * (chance(i) - .5), cos(a) * s], i % 2 ? 4 : 1, i % 3 ? '#5f7f35' : '#4c6b2b', LEAVES, [out[0], up + .35, out[2]]); }
+  const n = fine ? 16 : 5; for (let i = 0; i < n; i++) { const a = i * 2.39996, up = fine ? .12 + .85 * (i + .5) / n : .5, r = Math.sqrt(1 - up * up), out = [cos(a) * r, up, sin(a) * r], s = fine ? .60 : 1.15, foot = [out[0] * .10, .04 + up * .22, out[2] * .10], lean = fine ? out : [out[0] * .3, 1, out[2] * .3]; k.card(foot, lean.map((v, d) => v * (fine ? .72 : .95) * (d === 1 ? .9 : 1)), [-sin(a) * s, .1 * (chance(i) - .5), cos(a) * s], i % 2 ? 4 : IVY, i % 3 ? '#5f7f35' : '#4c6b2b', LEAVES, [out[0], up + .35, out[2]]); }
 }
 function flowers(k, fine) {
-  const n = fine ? 9 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .42 * Math.sqrt((i + .5) / n), x = r * cos(a), z = r * sin(a), h = .26 + .16 * chance(i), w = fine ? .34 : .75; k.card([x, 0, z], [.10 * cos(a), h, .10 * sin(a)], [-sin(a) * w, 0, cos(a) * w], 1, '#4f7a30', LEAVES, [cos(a) * .4, 1, sin(a) * .4]); if (fine || i < 2) k.card([x * .9 - .13, h * .86, z * .9], [.26, .07, 0], [0, .03, .26], 9, '#ffffff', PETALS, [0, 1, 0]); }
+  const n = fine ? 9 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .42 * Math.sqrt((i + .5) / n), x = r * cos(a), z = r * sin(a), h = .26 + .16 * chance(i), w = fine ? .34 : .75; k.card([x, 0, z], [.10 * cos(a), h, .10 * sin(a)], [-sin(a) * w, 0, cos(a) * w], IVY, '#4f7a30', LEAVES, [cos(a) * .4, 1, sin(a) * .4]); if (fine || i < 2) k.card([x * .9 - .13, h * .86, z * .9], [.26, .07, 0], [0, .03, .26], 9, '#ffffff', PETALS, [0, 1, 0]); }
 }
 function reeds(k, fine) { const n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, w = fine ? .5 : .8, h = .75 + .4 * chance(i + 5); k.card([.10 * cos(a), 0, .10 * sin(a)], [.30 * cos(a), h, .30 * sin(a)], [-sin(a) * w, 0, cos(a) * w], 9, i % 2 ? '#8d8a4c' : '#75803d', REED, [cos(a) * .5, 1, sin(a) * .5]); } }
 function fern(k, fine) { const n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996; k.card([0, .02, 0], [.42 * cos(a), .20 + .1 * chance(i), .42 * sin(a)], [-sin(a) * .34, 0, cos(a) * .34], 4, '#55752f', LEAVES, [cos(a) * .3, 1, sin(a) * .3]); } }

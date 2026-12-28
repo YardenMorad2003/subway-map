@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
+import { FALLEN } from './litter.js';
+import { READ } from './trees-near.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
 import { BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, shape } from './lawn-things.js';
@@ -71,14 +73,14 @@ export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('pr
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); found = mix(found, lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen), k); } }` });
 export const TELL = { YARD, GREEN, DECK };
 
-const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray) { return mix(aired(c * uTone, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); }`;
+const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;
 const flatVertex = 'attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
-const flatFragment = `${PHOTO} ${SURFACE} ${FINISH} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
+const flatFragment = `${PHOTO} ${SURFACE} ${FINISH} ${FALLEN} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
   void main() {
     float far = distance(vWorld, cameraPosition), a = uLawn * (1. - smoothstep(330., 560., far)); if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265, w = max(length(fwidth(vAt)) * .7, .0015); vec2 p = vAt, d = vec2(cos(turn), sin(turn)), q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));
     if (vAbout.z > 0.) { float e = vAbout.z / 255.; if (kind == ${EARTH} || kind == ${GRAVEL} || kind == ${SAND}) e += (cloudy(p * 2.1) - .5) * .9; a *= 1. - smoothstep(kind == ${PAVED} ? .97 : .62, 1., e); }
     else if (kind <= ${ROUGH} || kind == ${SAND}) a *= 1.; bool painted = kind == ${COURT} || kind == ${RUBBER}; float soft = painted ? .8 : 1.3;
-    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind, p, q, w, seen); float k = 1. - smoothstep(160., 480., far); if (k < 1.) c = mix(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz)), c, k);
+    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind, p, q, w, seen); float k = 1. - smoothstep(160., 480., far); if (k < 1.) c = mix(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz)), c, k); if (kind != ${POOL}) c = strewn(c, vWorld.xz, w);
     gl_FragColor = vec4(finish(c, vWorld - cameraPosition), a);
     #include <colorspace_fragment>
   }`;
@@ -151,14 +153,14 @@ function material(kind, uniforms, depth) {
     Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', depth ? '' : 'vec3 objectNormal = turned(normal);').replace('#include <begin_vertex>', `${settle}
       ${depth ? `if (made == ${OF.LINKS}. || made == ${OF.PICKETS}. || made == ${OF.NET}. || made == ${OF.PETALS}.) shape = vec3(0.);` : ''} vOwn = shape; vec3 transformed = turned(shape) + vec3(spot.x, 0., spot.y); ${LUMP.includes(kind) && kind !== BOULDER || kind === HEDGE ? 'transformed.xz += vec2(.05, .035) * shape.y * sin(uWind * 1.7 + spot.x * .7 + shape.x * 3.);' : ''} vTint = vec4(tint.rgb, made); vLeaf = leaf; vSeed = vec2(seed, own); vWhere = transformed + modelMatrix[3].xyz;`);
     if (depth) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; varying vec4 vTint; varying vec3 vLeaf;').replace('#include <alphatest_fragment>', `if (vTint.a > ${OF.LEAVES}. - .5 && vTint.a < ${OF.LEAVES}. + .5 && texture(uLeaves, vLeaf).a < .4) discard; if (vTint.a > ${OF.REED}. - .5 && vTint.a < ${OF.REED}. + .5 && fract(vLeaf.x * 7.) > .4) discard;`); return; }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform sampler2DArray uGround; uniform float uDay; uniform vec3 uPaints[${BRIGHT.length}], uBlooms[${BLOOM.length}]; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; ${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform sampler2DArray uGround; uniform float uDay; uniform vec3 uPaints[${BRIGHT.length}], uBlooms[${BLOOM.length}]; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; ${NOISE} ${READ}
       float gritty(int l, vec2 p) { return texture(uGround, vec3(p, float(l))).r * 2.; } float thread(float x, float every, float wide, float w) { float d = abs(fract(x / every + .5) - .5) * every; return clamp((wide * .5 - d) / w + .5, 0., 1.); }`)
       .replace('#include <color_fragment>', `int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float solid = 1., night = 1. - uDay, w = max(length(fwidth(vOwn)) * .7, .0008); vec2 face = vec2(vOwn.z, vOwn.y);
         if (made == ${OF.PAINT}) base *= uPaints[int(vSeed.x * 7.99)]; else if (made == ${OF.PAINT2}) base *= uPaints[int(fract(vSeed.x * 5.37 + .31) * 7.99)];
         else if (made == ${OF.LINKS}) { vec2 d = vec2(face.x + vOwn.x + face.y, face.x + vOwn.x - face.y); float t = max(thread(d.x, .078, .0065, w), thread(d.y, .078, .0065, w)); solid = mix(t, .20, smoothstep(.012, .035, w)); }
         else if (made == ${OF.PICKETS}) { float t = thread(face.x, .115, .018, w); solid = mix(t, .30, smoothstep(.03, .08, w)); }
         else if (made == ${OF.NET}) { float t = max(thread(face.x + vOwn.x, .055, .005, w), thread(face.y, .055, .005, w)); solid = mix(t, .28, smoothstep(.010, .028, w)); }
-        else if (made == ${OF.LEAVES}) { vec4 t = texture(uLeaves, vLeaf, -.5); solid = clamp((t.a - .40) / max(fwidth(t.a), .12) + .5, 0., 1.); base *= t.rgb / vec3(.13, .23, .055) * .75; base *= mix(vec3(.80, .92, .75), vec3(1.25, 1.08, .92), vSeed.x) * mix(.45, 1.1, clamp(vOwn.y / .75, 0., 1.)); }
+        else if (made == ${OF.LEAVES}) { vec4 t = texture(uLeaves, vLeaf, -.5); solid = clamp((t.a - .40) / max(fwidth(t.a), .12) + .5, 0., 1.); base *= readLeaf(t.rgb).x * .75; base *= mix(vec3(.80, .92, .75), vec3(1.25, 1.08, .92), vSeed.x) * mix(.45, 1.1, clamp(vOwn.y / .75, 0., 1.)); }
         else if (made == ${OF.PETALS}) { vec2 g = vLeaf.xy * 4., i = floor(g), f = g - i - .5 - .22 * vec2(dice(i + vSeed.x * 91.) - .5, dice(i + vSeed.x * 47.) - .5); float r = length(f), a = atan(f.y, f.x); solid = 1. - smoothstep(.0, .10, r - .28 - .07 * cos(a * 5.)); if (dice(i + vSeed.x * 13.) < .35) solid = 0.; vec2 bed = floor(vWhere.xz / 5.); base = mix(uBlooms[int(dice(bed) * 7.99)], vec3(.60, .42, .05), 1. - smoothstep(.05, .10, r)) * .85; }
         else if (made == ${OF.REED}) { float x = vLeaf.x * 9. + vLeaf.y * (vSeed.x - .5) * 2., i = floor(x), f = abs(x - i - .5), up = 1. - vLeaf.y, tall = .55 + .45 * dice(vec2(i, vSeed.x * 33.)); solid = step(up, tall) * (1. - smoothstep(.32, .42, f + .30 * up / tall)); base *= mix(.45, 1.25, up) * (.8 + .4 * dice(vec2(i, 2.))); }
         else if (made == ${OF.WOOD}) base *= mix(1., gritty(1, vec2(vOwn.z * .35, (vOwn.y + vOwn.x) * 3.)), .5) * (KIND == ${MESH + 4} ? 1. - .55 * thread(vOwn.z, .14, .012, w) : 1.);
@@ -179,7 +181,7 @@ const PLANTED = `uniform sampler2D uPlan; uniform vec3 uPlanAt; attribute vec2 p
   int ground(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; if (min(u.x, u.y) < 0. || max(u.x, u.y) > 1.) return 0; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5); }`;
 const shaded = { vertex: '\n#include <common>\n#include <shadowmap_pars_vertex>\n', world: 'vec3 transformedNormal = normalize(mat3(viewMatrix) * vec3(0., 1., 0.)); vec4 worldPosition = vec4(at, 1.);\n#include <shadowmap_vertex>\n', fragment: '\n#include <common>\n#include <packing>\n#include <bsdfs>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n' + `${FINISH} ${SKYLIGHT} uniform vec3 uSunPart; uniform float uAmount;
   /** The light on level ground, the same as groundShade() in light.js gives the lawn around. */
-  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.88)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .65), uAmount); }` };
+  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.71 + .13 * uFilm.x)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .48), uAmount); }` };
 
 /** Blades of grass: four to a tuft. They take their colour from lawn(), so they melt into the ground. */
 function blades(step, side) {
@@ -196,7 +198,7 @@ const bladeVertex = `${PHOTO} ${NOISE} ${PLANTED} attribute vec4 blade; uniform 
     if (tall > .004) { float thick = 1. + far * .16; at.xz += vec2(blade.x, blade.z) * thick; float sway = .25 * sin(uWind * 1.6 + map.x * .35 + map.y * .21); at.y += blade.y * tall; at.xz += (vec2(blade.w, blade.w * fract(own * 9.)) + sway) * tall * blade.y; } vWorld = at; gl_Position = tall > .004 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world}
   }`;
 const bladeFragment = `uniform float uDay, uDark; varying vec3 vColour, vWorld; varying float vUp; ${shaded.fragment}
-  void main() { vec3 c = vColour * mix(.55, 1.75, vUp) * light(getShadowMask()); gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+  void main() { gl_FragColor = vec4(finish(vColour * mix(.55, 1.75, vUp), vWorld - cameraPosition, light(getShadowMask())), 1.);
     #include <colorspace_fragment>
   }`;
 
@@ -209,8 +211,8 @@ function stones(side) {
 const stoneVertex = `${NOISE} ${PLANTED} attribute vec3 foot; uniform float uLawn, uReach; varying vec3 vN, vOwn; varying float vSeed; ${shaded.vertex}
   void main() { float c = .8727, s = .4883; vec2 mid = patch_ + foot.xy; float far = distance(vec3(mid.x, 0., mid.y), cameraPosition), up = far < uReach && ground(mid) == ${GRAVES + 1} ? uLawn * (1. - smoothstep(uReach * .8, uReach, far)) : 0.; vec3 at = vec3(mid.x, 0., mid.y) + vec3(position.x, position.y * up, position.z); vN = normal; vOwn = position; vSeed = foot.z; vWorld = at; gl_Position = up > .01 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world} }`;
 const stoneFragment = `precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uDay, uDark; uniform vec3 uSunAt; varying vec3 vWorld, vN, vOwn; varying float vSeed; ${shaded.fragment}
-  void main() { vec3 c = vSeed < .45 ? vec3(.40, .39, .37) : vSeed < .70 ? vec3(.25, .245, .24) : vSeed < .84 ? vec3(.34, .24, .21) : vec3(.10, .10, .105); c *= .5 + texture(uGround, vec3((vOwn.xy + vOwn.zy) * .8 + vSeed * 9., 1.)).r; float sunny = max(dot(vN, uSunAt), 0.) * getShadowMask(); c *= (.50 + .75 * sunny) * mix(1., openAt(vWorld), .7 * uAmount); c *= mix(.6, 1., smoothstep(0., .25, vOwn.y));
-    gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+  void main() { vec3 c = vSeed < .45 ? vec3(.40, .39, .37) : vSeed < .70 ? vec3(.25, .245, .24) : vSeed < .84 ? vec3(.34, .24, .21) : vec3(.10, .10, .105); c *= .5 + texture(uGround, vec3((vOwn.xy + vOwn.zy) * .8 + vSeed * 9., 1.)).r; float sunny = max(dot(vN, uSunAt), 0.) * getShadowMask(); c *= 1.25 * mix(.6, 1., smoothstep(0., .25, vOwn.y));
+    gl_FragColor = vec4(finish(c, vWorld - cameraPosition, light(min(1., 1.2 * sunny))), 1.);
     #include <colorspace_fragment>
   }`;
 
@@ -223,9 +225,9 @@ function shrubs(side) {
 const shrubVertex = `${PHOTO} ${NOISE} ${PLANTED} attribute vec3 foot, leaf; uniform float uLawn, uReach, uWind; varying vec3 vN, vLeaf; varying float vUp; ${shaded.vertex}
   void main() { vec2 mid = patch_ + foot.xy; float far = distance(vec3(mid.x, 0., mid.y), cameraPosition), up = 0.; vec3 seen = vec3(0.); if (far < uReach && foot.z < .25 + .7 * cloudy(mid / 9.) && ground(mid) == ${OPEN} && ground(mid + .8) == ${OPEN} && ground(mid - .8) == ${OPEN}) { seen = photo(mid, vec2(1.3, 0.), vec2(0., 1.3)); up = step(.42, greenness(seen)) * uLawn * (1. - smoothstep(uReach * .75, uReach, far + foot.z * uReach * .2)); }
     vec3 at = vec3(mid.x, 0., mid.y) + position * up; at.xz += vec2(.04, .03) * position.y * sin(uWind * 1.7 + mid.x); vN = normal; vLeaf = leaf; vUp = position.y; vWorld = at; vColour = mix(vec3(.085, .135, .038), vec3(.145, .175, .060), foot.z) * (.8 + .5 * fract(foot.z * 17.)); gl_Position = up > .01 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world} }`;
-const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform float uDay, uDark; uniform vec3 uSunAt; varying vec3 vWorld, vN, vLeaf, vColour; varying float vUp; ${shaded.fragment}
-  void main() { vec4 t = texture(uLeaves, vLeaf, -.5); if (t.a < .42) discard; float sunny = max(dot(normalize(vN), uSunAt), 0.) * getShadowMask(); vec3 c = vColour * t.rgb / vec3(.13, .23, .055) * mix(.40, 1.1, smoothstep(0., .8, vUp)) * (.55 + .85 * sunny) * mix(1., openAt(vWorld), .7 * uAmount);
-    gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform float uDay, uDark; uniform vec3 uSunAt; varying vec3 vWorld, vN, vLeaf, vColour; varying float vUp; ${READ} ${shaded.fragment}
+  void main() { vec4 t = texture(uLeaves, vLeaf, -.5); if (t.a < .42) discard; float sunny = max(dot(normalize(vN), uSunAt), 0.) * getShadowMask(); vec3 c = vColour * readLeaf(t.rgb).x * mix(.40, 1.1, smoothstep(0., .8, vUp)) * 1.4;
+    gl_FragColor = vec4(finish(c, vWorld - cameraPosition, light(min(1., 1.2 * sunny))), 1.);
     #include <colorspace_fragment>
   }`;
 
@@ -235,7 +237,7 @@ export class Lawns {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param near the near trees, for their pictures of leaves and their wind; @param lanes the streets; @param dark the shadow's material */
   constructor(base, small, ask, real, near, lanes, dark, renderer) {
     Object.assign(this, { base, small, ask, lanes, renderer, near }); this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.land = []; this.changed = false; this.most = 1; this.fit = 1; this.budget = small ? 60000 : 130000; const up = new THREE.Vector3(0, 1, 0), sky = near.wind;
-    this.close = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
+    this.paved = []; this.close = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
     const u = this.uniforms = { ...real, ...shared, ...dark.own, uGround: lanes.ground, uLawn: this.close, uWind: sky, uLeaves: near.sheet, uPlan: { value: this.plan.texture }, uPlanAt: this.planAt, uSunAt: { get value() { return sky.sun || up; } }, uDark: { get value() { return dark.opacity; } }, uPaints: { value: BRIGHT.map(c => new THREE.Color(c)) }, uBlooms: { value: BLOOM.map(c => new THREE.Color(c)) } };
     this.flat = floored(new THREE.ShaderMaterial({ vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: u, ...cover })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: u, ...cover, side: THREE.DoubleSide })); this.edge = floored(new THREE.ShaderMaterial({ vertexShader: edgeVertex, fragmentShader: edgeFragment, uniforms: u, ...cover }));
     // The plan: one number for each spot of ground.
@@ -278,14 +280,14 @@ export class Lawns {
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 4 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
-    const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6;
+    for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 4 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { const g = m.geometry; this.object.remove(m); if (m.material === this.gleams) { g.deleteAttribute('position'); g.setIndex(null); } g.dispose(); } } }
+    const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + this.paved.reduce((a, m) => a + m.id, 0) * 1e-3;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
   }
   /** Draw the plan round (x, y). */
   look(x, y) {
     const { table, above, renderer } = this, gx = Math.round(x / 8) * 8, gz = -Math.round(y / 8) * 8, add = (m, mat, order) => { const t = new THREE.Mesh(m.geometry, mat); t.matrixAutoUpdate = false; t.matrix.copy(m.matrixWorld); t.matrix.setPosition(m.position); t.renderOrder = order; table.add(t); }, close = (b, m) => !b || Math.hypot(b.center.x + m.position.x - gx, b.center.z + m.position.z - gz) < b.radius + PLAN * .71; table.clear();
-    for (const [m, kind] of this.land) if (close(m.geometry.boundingSphere, m)) add(m, this.says[kind], kind === YARD ? 0 : 1); for (const c of this.cells.values()) if (c.ground) add(c.ground, this.says.own, 2); for (const c of this.lanes.cells.values()) for (const m of c.meshes) if (m.material === this.lanes.material && close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3);
+    for (const [m, kind] of this.land) if (close(m.geometry.boundingSphere, m)) add(m, this.says[kind], kind === YARD ? 0 : 1); for (const c of this.cells.values()) if (c.ground) add(c.ground, this.says.own, 2); for (const c of this.lanes.cells.values()) for (const m of c.meshes) if (m.material === this.lanes.material && close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3); for (const m of this.paved) if (close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3);
     above.position.set(gx, 50, gz); above.updateMatrixWorld(); const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, alpha = renderer.getClearAlpha(), clear = renderer.getClearColor(new THREE.Color()), info = renderer.info.autoReset; renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = renderer.info.autoReset = false;
     renderer.setRenderTarget(this.plan); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need; renderer.info.autoReset = info; this.planAt.value.set(gx, gz, 0); table.clear();
   }

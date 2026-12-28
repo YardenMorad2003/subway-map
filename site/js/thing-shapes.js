@@ -2,12 +2,13 @@
 //
 // Metres. x points to the front, y up, z to the right of someone looking the way the thing faces. Sizes follow common American ones; no brand's design is copied.
 import * as THREE from 'three';
+import { TILE } from './thing-prints.js';
 
 /** What a face is made of. The shader in things.js looks at this; CROSS added to a light makes it one for the street across. */
-export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17 }, CROSS = 32;
-const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, EXTRA } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
+export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20 }, CROSS = 32;
+const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, EXTRA, PRINT, LIT } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
 const STEEL = '#8f9497', YELLOW = '#d9a013';
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(...v) || 1; return v.map(n => n / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Collects faces, then turns them into one geometry with soft edges where faces meet at a small angle. */
 export class Kit {
@@ -17,11 +18,13 @@ export class Kit {
     let p = points; if (core) { let n = [0, 0, 0]; for (let i = 1; i < p.length - 1; i++) { const c = cross(sub(p[i], p[0]), sub(p[i + 1], p[0])); n = n.map((v, q) => v + c[q]); } if (dot(n, sub(p[0], core)) < 0) p = [...p].reverse(); }
     if (this.move) p = p.map(this.move); for (let i = 1; i < p.length - 1; i++) { const t = [p[0], p[i], p[i + 1]], n = cross(sub(t[1], t[0]), sub(t[2], t[0])); if (hypot(...n) > 1e-6) this.list.push({ t, n, colour, made }); }
   }
+  /** A face with four corners, from the lower left against the clock, that shows a part of the picture of thing-prints.js; `made` is PRINT, or LIT when it shines at night. */
+  print(points, tile, made = MADE.PRINT) { const p = this.move ? points.map(this.move) : points, at = [[0, 0], [255, 0], [255, 255], [0, 255]].map(([u, v]) => '#' + [u, v, tile].map(n => n.toString(16).padStart(2, '0')).join('')); for (const q of [[0, 1, 2], [0, 2, 3]]) { const t = q.map(i => p[i]); this.list.push({ t, n: cross(sub(t[1], t[0]), sub(t[2], t[0])), colour: q.map(i => at[i]), made }); } }
   sheet(points, colour, made) { this.face(points, colour, made); this.face([...points].reverse(), colour, made); }
   /** Whatever `draw` adds, moved and turned about the upright axis. */
   put(x, y, z, turn, draw) { const was = this.move, c = cos(turn), s = sin(turn); this.move = ([a, b, d]) => { const v = [x + a * c + d * s, y + b, z - a * s + d * c]; return was ? was(v) : v; }; draw(); this.move = was; }
   /** Whatever `draw` adds, and its mirror image on the other side. */
-  both(draw) { const from = this.list.length; draw(); for (const f of this.list.slice(from)) this.list.push({ ...f, t: [f.t[0], f.t[2], f.t[1]].map(([x, y, z]) => [x, y, -z]), n: [f.n[0], f.n[1], -f.n[2]] }); }
+  both(draw) { const from = this.list.length; draw(); for (const f of this.list.slice(from)) this.list.push({ ...f, colour: Array.isArray(f.colour) ? [0, 2, 1].map(i => f.colour[i]) : f.colour, t: [f.t[0], f.t[2], f.t[1]].map(([x, y, z]) => [x, y, -z]), n: [f.n[0], f.n[1], -f.n[2]] }); }
   /** A box; `not` names faces left out: x X y Y z Z, small letters for the lower side. */
   box(x, X, y, Y, z, Z, colour, made, not = '') {
     const f = (k, ...p) => not.includes(k) || this.face(p, colour, made);
@@ -42,11 +45,13 @@ export class Kit {
     }); this.loft(rings.map(r => r.reverse()), colour, made, lids);
   }
   done(soft = 42) {
-    const at = new Map(), key = v => v.map(n => Math.round(n * 2e3)).join(), limit = cos(soft * PI / 180), P = [], N = [], C = [], I = [], seen = new Map();
-    for (const f of this.list) { f.u = unit(f.n); for (const p of f.t) { const k = key(p); let l = at.get(k); if (!l) at.set(k, l = []); l.push(f); } }
-    for (const f of this.list) { const c = new THREE.Color(f.colour).convertLinearToSRGB(); f.t.forEach((p, i) => {
-      const n = [0, 0, 0], q = f.t; for (const o of at.get(key(p))) if (dot(o.u, f.u) > limit) { const j = o.t.findIndex(v => key(v) === key(p)), a = unit(sub(o.t[(j + 1) % 3], o.t[j])), b = unit(sub(o.t[(j + 2) % 3], o.t[j])), w = Math.acos(max(-1, min(1, dot(a, b)))); for (let d = 0; d < 3; d++) n[d] += o.u[d] * w; }
-      const u = unit(n).map(v => Math.round(v * 127)), k = [key(p), u, f.colour, f.made].join('|'); let id = seen.get(k); if (id === undefined) { seen.set(k, id = P.length / 3); P.push(...p); N.push(...u); C.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), f.made); } I.push(id); }); }
+    // Corners that fall together share a place, found by one number (a word only for a shape wider than 100 m).
+    const at = new Map(), key = v => { const x = Math.round(v[0] * 2e3), y = Math.round(v[1] * 2e3), z = Math.round(v[2] * 2e3); return max(abs(x), abs(y), abs(z)) < 1e5 ? ((x + 1e5) * 2e5 + y + 1e5) * 2e5 + z + 1e5 : [x, y, z].join(); }, limit = cos(soft * PI / 180), P = [], N = [], C = [], I = [], paints = new Map();
+    for (const f of this.list) { f.u = unit(f.n); f.k = f.t.map(key); f.w = f.k.map((k, i) => { const j = f.k.indexOf(k), q = f.t; return j < i ? 0 : Math.acos(max(-1, min(1, dot(unit(sub(q[(j + 1) % 3], q[j])), unit(sub(q[(j + 2) % 3], q[j])))))); }); for (const k of f.k) { let l = at.get(k); if (!l) at.set(k, l = { faces: [], made: [] }); l.faces.push(f); } }
+    for (const f of this.list) { const own = Array.isArray(f.colour); f.t.forEach((p, i) => {
+      const colour = own ? f.colour[i] : f.colour; let c = paints.get(colour); if (!c) paints.set(colour, c = new THREE.Color(colour).convertLinearToSRGB());
+      const n = [0, 0, 0], k = f.k[i], l = at.get(k); for (const o of l.faces) if (dot(o.u, f.u) > limit) { const w = o.w[o.k.indexOf(k)]; for (let d = 0; d < 3; d++) n[d] += o.u[d] * w; }
+      const u = unit(n).map(v => Math.round(v * 127)); let v = l.made.find(v => v.x === u[0] && v.y === u[1] && v.z === u[2] && v.colour === colour && v.made === f.made); if (!v) { l.made.push(v = { x: u[0], y: u[1], z: u[2], colour, made: f.made, id: P.length / 3 }); P.push(...p); N.push(...u); C.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), f.made); } I.push(v.id); }); }
     return { position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.BufferAttribute(new Int8Array(N), 3, true), tint: new THREE.BufferAttribute(new Uint8Array(C), 4), index: new THREE.BufferAttribute(new Uint16Array(I), 1) };
   }
 }
@@ -112,16 +117,16 @@ function shelter(k, fine) {   // open towards the kerb, the lit panel at one end
   const glass = pts => fine ? k.sheet(pts, '#9db3b5', CLEAR) : k.sheet(pts, '#8fa3a6', CLEAR); glass([[-D, .18, -L + .05], [-D, .18, L - .05], [-D, H - .1, L - .05], [-D, H - .1, -L + .05]]); glass([[-D + .05, .18, -L], [D - .25, .18, -L], [D - .25, H - .1, -L], [-D + .05, H - .1, -L]]);
   if (fine) for (const y of [.16, H - .10]) { k.box(-D - .015, -D + .015, y, y + .035, -L, L, steel, METAL); k.box(-D, D - .1, y, y + .035, -L - .015, -L + .015, steel, METAL); }
   // The panel: a poster on both sides.
-  const a = -.62, b = .60, z0 = L - .10, z1 = L + .10, y0 = .32, y1 = 2.18; k.box(a, b, y0 - .22, y1 + .12, z0, z1, '#4b5053', METAL); for (const [z, d] of [[z1 + .006, 1], [z0 - .006, -1]]) k.face([[a + .07, y0 - .02, z], [b - .07, y0 - .02, z], [b - .07, y1, z], [a + .07, y1, z]], '#ffffff', SCREEN, [0, 1.2, z - d]);
+  const a = -.62, b = .60, z0 = L - .10, z1 = L + .10, y0 = .32, y1 = 2.18; k.box(a, b, y0 - .22, y1 + .12, z0, z1, '#4b5053', METAL); for (const [z, d] of [[z1 + .006, 1], [z0 - .006, -1]]) { const [l, r] = d > 0 ? [a + .07, b - .07] : [b - .07, a + .07]; k.print([[l, y0 - .02, z], [r, y0 - .02, z], [r, y1, z], [l, y1, z]], d > 0 ? TILE.AD : TILE.AD2, LIT); }
   if (!fine) { k.box(-.52, -.12, .43, .50, -1.4, .9, '#8f989b', METAL, 'xyz'); return; }
   k.box(-.55, -.14, .44, .48, -1.45, .95, '#a6abac', METAL); k.box(-.60, -.56, .58, .90, -1.45, .95, '#a6abac', METAL); for (const z of [-1.35, -.25, .85]) { k.box(-.40, -.34, 0, .44, z - .03, z + .03, '#7d8385', METAL, 'yY'); k.box(-.55, -.18, .48, .66, z - .015, z + .015, '#7d8385', METAL, 'y'); }
-  k.box(-.30, -.20, H - .02, H, -L + .15, L - .2, '#fff3d8', SIGN); k.box(D + .20, D + .24, H - .05, H + .13, -L - .12, L + .12, '#595f61', METAL); k.box(-D + .02, -D + .03, 1.05, 1.95, -L + .35, -L + .95, '#dfe2df', MATT); k.box(-D + .031, -D + .036, 1.12, 1.88, -L + .41, -L + .89, '#5d7ea8', MATT, 'x');
+  k.box(-.30, -.20, H - .02, H, -L + .15, L - .2, '#fff3d8', SIGN); k.box(D + .20, D + .24, H - .05, H + .13, -L - .12, L + .12, '#595f61', METAL); k.box(-D + .02, -D + .03, 1.05, 1.95, -L + .35, -L + .95, '#dfe2df', MATT); k.print([[-D + .034, 1.08, -L + .92], [-D + .034, 1.08, -L + .38], [-D + .034, 1.92, -L + .38], [-D + .034, 1.92, -L + .92]], TILE.TIMES, PRINT);
 }
 function kiosk(k, fine) {   // slim, its narrow side to the kerb, a tall screen on both broad sides
   const w = .455, t = .145, H = 2.90, skin = '#8c9296', oval = (y, a, b) => { const c = .05; return [[a - c, y, b], [a, y, b - c], [a, y, -b + c], [a - c, y, -b], [-a + c, y, -b], [-a, y, -b + c], [-a, y, b - c], [-a + c, y, b]]; };
   if (fine) { k.loft([oval(0, w + .03, t + .03), oval(.06, w + .03, t + .03), oval(.07, w, t), oval(H - .02, w, t), oval(H, w - .02, t - .02)], skin, METAL, 'b'); } else k.box(-w, w, 0, H, -t, t, skin, METAL, 'y');
-  for (const d of [-1, 1]) { const f = (x, X, y, Y, o, c, m) => k.face([[x, y, d * (t + o)], [X, y, d * (t + o)], [X, Y, d * (t + o)], [x, Y, d * (t + o)]], c, m, [0, (y + Y) / 2, 0]); f(-w + .02, w - .02, 1.12, H - .05, .004, '#090a0b', GLASS); f(-.36, .36, 1.28, 2.62, .009, '#ffffff', SCREEN); if (fine) { f(-.40, .40, .16, 1.0, .004, '#a4aaad', METAL); for (let i = 0; i < 7; i++) f(-.34, .34, .25 + i * .1, .275 + i * .1, .007, '#767c80', MATT); } }
-  const s = -w - .004, q = (z, Z, y, Y, o, c, m) => k.face([[s - o, y, z], [s - o, y, Z], [s - o, Y, Z], [s - o, Y, z]], c, m, [0, (y + Y) / 2, 0]); q(-.12, .12, .85, 1.62, .0, '#131517', GLASS); if (fine) { q(-.09, .09, 1.22, 1.50, .005, '#4f86a8', SCREEN); q(-.05, .05, .95, 1.06, .005, '#5b6165', MATT); q(.055, .10, 1.09, 1.135, .008, '#b01c1c', MATT); }
+  for (const d of [-1, 1]) { const f = (x, X, y, Y, o, c, m) => k.face([[x, y, d * (t + o)], [X, y, d * (t + o)], [X, Y, d * (t + o)], [x, Y, d * (t + o)]], c, m, [0, (y + Y) / 2, 0]); f(-w + .02, w - .02, 1.12, H - .05, .004, '#090a0b', GLASS); k.print([[-.36 * d, 1.30, d * (t + .009)], [.36 * d, 1.30, d * (t + .009)], [.36 * d, 2.56, d * (t + .009)], [-.36 * d, 2.56, d * (t + .009)]], d > 0 ? TILE.AD : TILE.AD2, LIT); if (fine) { f(-.40, .40, .16, 1.0, .004, '#a4aaad', METAL); for (let i = 0; i < 7; i++) f(-.34, .34, .25 + i * .1, .275 + i * .1, .007, '#767c80', MATT); } }
+  const s = -w - .004, q = (z, Z, y, Y, o, c, m) => k.face([[s - o, y, z], [s - o, y, Z], [s - o, Y, Z], [s - o, Y, z]], c, m, [0, (y + Y) / 2, 0]); q(-.12, .12, .85, 1.62, .0, '#131517', GLASS); if (fine) { k.print([[s - .005, 1.22, -.09], [s - .005, 1.22, .09], [s - .005, 1.50, .09], [s - .005, 1.50, -.09]], TILE.MAP, LIT); q(-.05, .05, .95, 1.06, .005, '#5b6165', MATT); q(.055, .10, 1.09, 1.135, .008, '#b01c1c', MATT); }
   if (fine) k.box(-.30, .30, H, H + .16, -.10, .10, '#6b7175', METAL, 'y');
 }
 function bench(k, fine) {
@@ -134,7 +139,7 @@ function mailbox(k, fine) {
   for (let i = 1; i < side.length; i++) k.face([[...side[i - 1], w], [...side[i - 1], -w], [...side[i], -w], [...side[i], w]], blue, PAINT); k.both(() => k.face(side.map(p => [...p, w]), blue, PAINT, [0, .6, 0])); k.face([[-D, y0, w], [D, y0, w], [D, y0, -w], [-D, y0, -w]].reverse(), '#12284a', MATT);
   for (const x of [-D + .03, D - .03]) for (const z of [-w + .03, w - .03]) k.box(x - .025, x + .025, 0, y0, z - .025, z + .025, '#173763', MATT, 'yY'); k.face([[D + .004, .50, w - .06], [D + .004, .50, -w + .06], [D + .004, .74, -w + .06], [D + .004, .74, w - .06]], '#d4d8dc', MATT);
   if (!fine) return; k.box(-D - .008, D + .008, y0, y0 + .035, -w - .008, w + .008, blue, PAINT); const p = a => [D * cos(a) * 1.012, y1 + D * sin(a) * 1.012]; for (const [a, b] of [[.12, .16], [1.12, 1.16]]) k.face([[...p(a), w - .03], [...p(a), -w + .03], [...p(b), -w + .03], [...p(b), w - .03]], '#0d1f3b', MATT); for (const z of [w - .03, -w + .03]) k.face([[...p(.12), z + .006], [...p(.12), z - .006], [...p(.64), z - .006], [...p(.64), z + .006]], '#0d1f3b', MATT); for (const z of [w - .03, -w + .03]) k.face([[...p(.64), z + .006], [...p(.64), z - .006], [...p(1.12), z - .006], [...p(1.12), z + .006]], '#0d1f3b', MATT);
-  k.pipe([[D * .99, y1 + .06, .11], [D + .05, y1 + .075, .10], [D + .05, y1 + .075, -.10], [D * .99, y1 + .06, -.11]], .010, 5, '#8d9499', METAL); k.both(() => { k.face([[-.18, .55, w + .003], [.18, .55, w + .003], [.18, .72, w + .003], [-.18, .72, w + .003]], '#d4d8dc', MATT); k.face([[-.18, .46, w + .003], [.18, .46, w + .003], [.18, .485, w + .003], [-.18, .485, w + .003]], '#b2383a', MATT); }); k.face([[D + .008, .43, w - .06], [D + .008, .43, -w + .06], [D + .008, .455, -w + .06], [D + .008, .455, w - .06]], '#b2383a', MATT); k.face([[-D - .004, .26, -w + .05], [-D - .004, .26, w - .05], [-D - .004, .90, w - .05], [-D - .004, .90, -w + .05]], '#1a4078', PAINT);
+  k.pipe([[D * .99, y1 + .06, .11], [D + .05, y1 + .075, .10], [D + .05, y1 + .075, -.10], [D * .99, y1 + .06, -.11]], .010, 5, '#8d9499', METAL); for (const d of [-1, 1]) k.print([[-.09 * d, .52, d * (w + .003)], [.09 * d, .52, d * (w + .003)], [.09 * d, .88, d * (w + .003)], [-.09 * d, .88, d * (w + .003)]], TILE.MAIL); k.both(() => { k.face([[-.18, .46, w + .003], [.18, .46, w + .003], [.18, .485, w + .003], [-.18, .485, w + .003]], '#b2383a', MATT); }); k.face([[D + .008, .43, w - .06], [D + .008, .43, -w + .06], [D + .008, .455, -w + .06], [D + .008, .455, w - .06]], '#b2383a', MATT); k.face([[-D - .004, .26, -w + .05], [-D - .004, .26, w - .05], [-D - .004, .90, w - .05], [-D - .004, .90, -w + .05]], '#1a4078', PAINT);
 }
 function entrance(k, fine) {   // you walk in from the front, and the stairs go down towards the back
   const L = 4.6, W = .92, green = '#1f4a35', H = 1.12, stone = '#8d8a84'; k.face([[-L, .03, W], [0, .03, W], [0, .03, -W], [-L, .03, -W]], '#ffffff', STAIRS);
@@ -144,15 +149,15 @@ function entrance(k, fine) {   // you walk in from the front, and the stairs go 
   fence(-L - .08, 0, 1); fence(-L - .08, 0, -1); fence(-W - .08, W + .08, 0); const stand = (x, z, h, w = .045) => { k.box(x - w, x + w, .16, h, z - w, z + w, green, MATT, 'y'); if (fine) { k.box(x - w * 1.5, x + w * 1.5, .16, .30, z - w * 1.5, z + w * 1.5, green, MATT, 'y'); k.box(x - w * 1.35, x + w * 1.35, h, h + .035, z - w * 1.35, z + w * 1.35, green, MATT); } };
   for (const z of [-W - .08, W + .08]) { for (const x of [-L - .08, -L * 2 / 3, -L / 3]) stand(x, z, H + .06); stand(-.05, z, 2.15, .055); if (fine) k.turned(-.05, z, [[.05, 2.18], [.09, 2.24], [.10, 2.30]], 8, green, MATT, 'b');
     const n = fine ? 12 : 6, R = .205, y = 2.47, ring = t => [R * sin(t), y - R * cos(t)]; k.turned(-.05, z, (fine ? [.35, .7, 1.1, PI / 2] : [.5, PI / 2]).map(ring), n, '#2f8f5a', GLOBE); k.turned(-.05, z, (fine ? [PI / 2, 2.0, 2.45, 2.85] : [PI / 2, 2.6]).map(ring), n, '#eeeadd', GLOBE, 'b'); }
-  // The sign: a black board with a white line and the lines' coloured dots, empty of letters.
-  const board = (x, y, z, turn, w) => k.put(x, y, z, turn, () => { k.box(-.02, .02, -.17, .17, -w, w, '#101112', MATT); if (!fine) return; for (const d of [-1, 1]) { k.face([[d * .022, .115, -w], [d * .022, .115, w], [d * .022, .13, w], [d * .022, .13, -w]], '#e8e8e4', MATT, [0, .12, 0]); ['#ffffff', '#ffffff', '#ffffff'].forEach((c, i) => k.face(Array.from({ length: 10 }, (_, q) => { const a = q / 10 * 2 * PI; return [d * .023, -.03 + .085 * sin(a), -w + .15 + i * .215 + .085 * cos(a)]; }), c, PAINT, [0, 0, 0])); } });
-  board(-L - .12, .93, 0, 0, .62); k.both(() => board(-L * .5, .93, W + .12, PI / 2, .62));
+  // The sign: a black board with a white line, the name of the station and its lines.
+  const board = (x, y, z, turn, w) => k.put(x, y, z, turn, () => { const h = w / 4; k.box(-.02, .02, -h, h, -w, w, '#101112', MATT); if (!fine) return; for (const d of [-1, 1]) k.print([[d * .023, -h, d * w], [d * .023, -h, -d * w], [d * .023, h, -d * w], [d * .023, h, d * w]], TILE.BOARD); });
+  board(-L - .13, .86, 0, 0, .86); for (const d of [-1, 1]) board(-L * .5, .86, d * (W + .13), PI / 2, .98);
 }
 function newsstand(k, fine) {
   const L = 2.25, D = .92, H = 2.55, steel = '#8f9598', dark = '#2a2d30', core = [0, 1.2, 0]; k.box(-D, D, 0, .12, -L, L, '#4e5356', MATT, 'y'); k.box(-D - .06, D + .55, H, H + .16, -L - .10, L + .10, '#666c6f', METAL); k.box(D + .55, D + .56, H + .02, H + .14, -L, L, '#e8e2cf', SIGN, 'x');
   k.face([[-D, .12, -L], [-D, .12, L], [-D, H, L], [-D, H, -L]], steel, METAL); for (const d of [-1, 1]) k.face([[-D, .12, d * L], [D, .12, d * L], [D, H, d * L], [-D, H, d * L]], steel, METAL, core);
   // Posters on the back and both ends.
-  k.face([[-D - .02, .45, -1.5], [-D - .02, .45, -.2], [-D - .02, 2.2, -.2], [-D - .02, 2.2, -1.5]], '#ffffff', SCREEN, core); k.face([[-D - .02, .45, .2], [-D - .02, .45, 1.5], [-D - .02, 2.2, 1.5], [-D - .02, 2.2, .2]], '#ffffff', SCREEN, core); k.both(() => k.face([[-.6, .45, L + .02], [.6, .45, L + .02], [.6, 2.2, L + .02], [-.6, 2.2, L + .02]], '#ffffff', SCREEN, core));
+  for (const z of [-1.35, .25]) k.print([[-D - .02, .40, z], [-D - .02, .40, z + 1.1], [-D - .02, 2.32, z + 1.1], [-D - .02, 2.32, z]], z > 0 ? TILE.AD : TILE.AD2, LIT); for (const d of [-1, 1]) k.print([[-.55 * d, .40, d * (L + .02)], [.55 * d, .40, d * (L + .02)], [.55 * d, 2.32, d * (L + .02)], [-.55 * d, 2.32, d * (L + .02)]], TILE.AD, LIT);
   // The front: a counter, the opening, and rows of magazines.
   k.face([[D, .12, L], [D, .12, -L], [D, .95, -L], [D, .95, L]], steel, METAL); for (const d of [-1, 1]) k.box(D - .06, D, .95, H, d * L - .28, d * L + .28 > L ? L : d * L + .28, steel, METAL); k.box(D - .5, D + .10, .95, 1.0, -L + .2, L - .2, '#a9aeb0', METAL);
   const deep = -.10; k.face([[deep, 1, L - .28], [deep, 1, -L + .28], [deep, H, -L + .28], [deep, H, L - .28]], '#3a3530', SIGN + CROSS); k.both(() => k.face([[deep, 1, L - .29], [D - .06, 1, L - .29], [D - .06, H, L - .29], [deep, H, L - .29]], '#6b645a', MATT, [0, 1.7, 9])); k.face([[deep, H - .01, L], [D, H - .01, L], [D, H - .01, -L], [deep, H - .01, -L]], '#d8d2c4', SIGN + CROSS, [0, 9, 0]);
@@ -167,3 +172,6 @@ export const KINDS = [
   { name: 'sedan' }, { name: 'suv' }, { name: 'van' }, { name: 'truck' }, { name: 'taxi' }, { name: 'entrance', draw: entrance }, { name: 'newsstand', draw: newsstand },
 ];
 export function shape(kind, fine) { const k = new Kit(); KINDS[kind].draw(k, fine); return k.done(48); }
+const made = {};
+/** The same, but made once and shared: for parked cars and those that drive. */
+export const shared = (kind, fine) => made[kind + (fine ? 'f' : '')] ||= shape(kind, fine);

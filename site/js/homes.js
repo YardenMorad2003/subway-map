@@ -1,5 +1,7 @@
 // Home prices: an estimate for each residential lot in the city, with price tags close up. Data: tools/homes/export.py.
 
+import { unzip } from './shapes.js';
+
 const CELL = 2000, ROW = 24, NEAR = 1200;   // metres: the side of a square; bytes per lot; how far from the middle of the view prices load
 export const KINDS = ['One-family house', 'Two-family house', 'Three-family house', 'Building with four to six homes', 'Condo building', 'Co-op building', 'Rental building', 'Public or tax-exempt housing'];
 /** Dollars, short enough for a tag: $845K, $1.25M. */
@@ -25,13 +27,13 @@ export class Homes {
     return c.ready = pack.then(async all => { if (all[k]) c.lots = await this.read(all[k], i * CELL, j * CELL); this.key = ''; }).catch(() => { this.cells.delete(k); });
   }
   async read([packed, streets], ox, oy) {
-    const flat = new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = flat.length / ROW, rows = new Uint8Array(flat.length);
-    for (let k = 0; k < ROW; k++) for (let i = 0; i < n; i++) rows[i * ROW + k] = flat[k * n + i];   // stored column by column
-    const v = new DataView(rows.buffer), out = [], word = o => v.getUint16(o, true), money = o => (word(o) & 0x3fff) * 1000 * 10 ** (word(o) >> 14);
-    for (let o = 0; o < v.byteLength; o += ROW) {
-      const price = money(o + 8), number = word(o + 20), street = word(o + 22), year = v.getUint8(o + 7), sold = money(o + 14);
-      out.push({ x: ox + word(o) / 65535 * CELL, y: oy + word(o + 2) / 65535 * CELL, homes: word(o + 4), kind: v.getUint8(o + 6) & 7, method: v.getUint8(o + 6) >> 3, built: year ? 1770 + year : null, price, low: price * v.getUint8(o + 10) / 100, high: price * (1 + v.getUint8(o + 11) / 100), foot: word(o + 12),
-        sold: sold ? { price: sold, year: 2000 + Math.floor(word(o + 16) / 12), month: word(o + 16) % 12, many: word(o + 18) } : null, address: street < streets.length ? `${!number ? '' : number & 0x8000 ? `${(number & 0x7fff) >> 7 || ''}-${String(number & 127).padStart(2, '0')}` : number} ${streets[street]}`.trim() : null });
+    const flat = await unzip(packed), n = flat.length / ROW, two = k => i => flat[k * n + i] | flat[k * n + n + i] << 8, out = [], money = v => (v & 0x3fff) * 1000 * 10 ** (v >> 14);   // stored column by column
+    const steps = k => { const at = two(k), all = new Uint16Array(n); for (let i = 0, v = 0; i < n; i++) { const s = at(i); all[i] = v += s & 1 ? -(s + 1 >> 1) : s >> 1; } return all; };   // each number is a step from the one before: up if even, down if odd
+    const streetOf = steps(0), numbers = steps(2), X = steps(4), Y = steps(6), homes = two(8), prices = two(12), feet = two(16), sales = two(18), months = two(20), sold = two(22), kinds = 10 * n, years = 11 * n, lows = 14 * n, highs = 15 * n;
+    for (let i = 0; i < n; i++) {
+      const price = money(prices(i)), number = numbers[i], street = streetOf[i], year = flat[years + i], sale = money(sales(i)), when = months(i), kind = flat[kinds + i];
+      out.push({ x: ox + X[i] / 4096 * CELL, y: oy + Y[i] / 4096 * CELL, homes: homes(i), kind: kind & 7, method: kind >> 3, built: year ? 1770 + year : null, price, low: price * flat[lows + i] / 100, high: price * (1 + flat[highs + i] / 100), foot: feet(i),
+        sold: sale ? { price: sale, year: 2000 + Math.floor(when / 12), month: when % 12, many: sold(i) } : null, address: street < streets.length ? `${!number ? '' : number & 0x8000 ? `${(number & 0x7fff) >> 7 || ''}-${String(number & 127).padStart(2, '0')}` : number} ${streets[street]}`.trim() : null });
     }
     return out;
   }

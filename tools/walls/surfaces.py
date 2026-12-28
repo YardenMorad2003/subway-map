@@ -2,7 +2,7 @@
 
 usage: python3 tools/walls/surfaces.py WORK_DIR site/data      (needs numpy, pillow and scipy; downloads about 150 MB into WORK_DIR)
 
-The picture is grey: eight squares of 512 pixels below each other, one per material, and to the right of each its relief (white sticks out). facade.js says how large each is on a wall.
+The picture is grey: nine squares of 512 pixels below each other, one per material, and to the right of each its relief (white sticks out). facade.js says how large each is on a wall.
 Every square has the same middle brightness, so that a wall keeps its own colour, and large stains are taken out, so that the repeat doesn't show.
 The bricks are cut out of their scan one by one and laid again, eight in a row and 24 rows, in a perfect running bond: the shader can then tell them apart and give each its own shade.
 """
@@ -18,8 +18,8 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 SIDE, ACROSS, ROWS = 512, 8, 24
 #         material             scan                contrast  relief  stains kept
-LAYERS = [('brick', 'Bricks092', .15, 1., 1.), ('limestone', 'Concrete048', .075, .8, .3), ('brownstone', 'Concrete047A', .13, 1., .4), ('concrete', 'Concrete042A', .10, .8, .5),
-          ('stucco', 'Plaster001', .06, .8, .3), ('paint on iron', 'PaintedPlaster001', .06, .5, .4), ('granite', 'Granite001A', .16, .2, .5), ('grime', 'Concrete030', .17, .6, 1.)]
+LAYERS = [('brick', 'Bricks092', .15, 1., 1.), ('limestone', 'Concrete034', .075, .8, .3), ('brownstone', 'Concrete047A', .13, 1., .4), ('concrete', 'Concrete042A', .10, .8, .5),
+          ('stucco', 'Plaster001', .06, .8, .3), ('paint on iron', 'PaintedPlaster001', .06, .5, .4), ('granite', 'Granite001A', .16, .2, .5), ('grime', 'Concrete030', .17, .6, 1.), ('rough blocks', 'Bricks076A', .15, 1., .8)]
 
 
 def scan(work, name):
@@ -62,11 +62,11 @@ def bricks(grey, high):
 
 def main(work, site):
     os.makedirs(work, exist_ok=True); out = np.zeros((SIDE * len(LAYERS), SIDE * 2))
-    for i, (_, name, contrast, relief, keep) in enumerate(LAYERS):
-        grey, high = scan(work, name)
+    for i, (name, of, contrast, relief, keep) in enumerate(LAYERS):
+        grey, high = scan(work, of)
         if i == 0: g, z = bricks(grey, high); g = spread(g, contrast)
         else:
-            small = lambda v: np.asarray(Image.fromarray(v.astype(np.float32)).resize((SIDE, SIDE * v.shape[0] // v.shape[1]), Image.LANCZOS)); g, z = small(grey), small(high); g, z = (np.vstack([v] * (SIDE // len(v))) for v in (g, z)); g = spread(even(g, 40, keep), contrast); z = spread(even(z, 12, .1), .16 * relief)
+            small = lambda v: np.asarray(Image.fromarray(v.astype(np.float32)).resize((SIDE, SIDE * v.shape[0] // v.shape[1]), Image.LANCZOS)); g, z = small(grey), small(high); g, z = (np.vstack([v] * (SIDE // len(v))) for v in (g, z)); g = spread(even(g, 40, keep), contrast); z = spread(even(z, 12, .1) if name != 'rough blocks' else even(z, 60, .3), .16 * relief)
         out[i * SIDE:(i + 1) * SIDE] = np.hstack([g, z])
     f = site + '/walls.webp'; Image.fromarray(np.round(out * 255).astype(np.uint8)).convert('RGB').save(f, quality=72, method=6); print(os.path.getsize(f) // 1000, 'KB')
 
