@@ -1,5 +1,5 @@
 // Pictures of the things that stand in a street, large and side by side.   BASE=http://localhost:8080 node tools/things/look.mjs OUT.jpg [--night] [--cheap] [--top] [--big] KIND[:SEED] ...
-// One row for each kind (its number in thing-shapes.js): from the front, the side, the back and at an angle, in the light of the map. Needs playwright.
+// One row for each kind (its number in thing-shapes.js; for cars see tools/look/cars.mjs): from the front, the side, the back and at an angle, in the light of the map. Needs playwright.
 import { createRequire } from 'module'; const { chromium } = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : '/opt/')('playwright');
 const a = process.argv.slice(2), out = a.shift(), has = v => a.includes('--' + v), kinds = a.filter(v => !v.startsWith('--')).map(v => v.split(':').map(Number)), W = +(process.env.W || 460), H = +(process.env.H || 330), base = process.env.BASE || 'http://localhost:8080';
 const angles = process.env.ANGLES ? JSON.parse(process.env.ANGLES) : has('big') ? [[.62, .30]] : has('top') ? [[.6, .85], [2.6, .85]] : [[.0, .10], [Math.PI / 2, .10], [Math.PI, .16], [.62, .30]];
