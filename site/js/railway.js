@@ -1,6 +1,6 @@
 // Tracks, viaducts and trains.
 import * as THREE from 'three';
-import { at, laneAt, serves } from './network.js';
+import { at, laneAt, serves, under } from './network.js';
 import { light } from './light.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
@@ -293,20 +293,21 @@ export class Trains {
   }
 
   /** `cover` knows what the houses hide; it and the camera are those of the picture before, so there is some room to spare. */
-  update(trains, camera, only, goal = 1000, cover = null) {
+  update(trains, camera, only, goal = 1000, cover = null, chosen = null) {
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal < 3800 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal < 3800 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };
     for (const t of trains) {
       const p = t.run.pattern; this.place(p, t.d, 1, a);
       const D = Math.hypot(a.x - cx, a.h - cy, -a.y - cz), w = trainScale(D), ls = trackScale(D);
-      this.place(p, t.d, ls, a); Object.assign(t.pos, { x: a.x, y: a.h + 4 * w, z: -a.y, tx: a.tx, ty: a.ty, D });
+      this.place(p, t.d, ls, a); Object.assign(t.pos, { x: a.x, y: a.h + 4 * w, z: -a.y, tx: a.tx, ty: a.ty, D, deep: rise < .5 && t !== chosen && under(p, t.d) });
       if (only && !serves(only, t.run.route)) continue;
       const wide = p.length * Math.max(1, ls * .5) + 40 + D * .08, seen = within(planes, a.x - wide, a.y - wide, a.x + wide, a.y + wide, a.h + 6 * w) && !cover?.box(a.x - p.length - 9, a.y - p.length - 9, a.x + p.length + 9, a.y + p.length + 9, a.h + 6 * w); if (!seen && D > shady + p.length) continue;
       const far = D > 5500, simple = D > shady + p.length, cars = far ? 3 : p.cars, len = p.length / cars, gap = far ? 0 : .55, col = this.colors.get(t.run.route) || this.colors.get(p.route), look = this.real && D < this.reach + p.length;
       for (let c = 0; c < cars && n < this.max && f < this.max; c++) {
         this.place(p, t.d - c * len - gap / 2, ls, a); this.place(p, t.d - (c + 1) * len + gap / 2, ls, b);
-        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, h = 1 + (w - 1) * .7, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
+        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, up = rise < 1 && t !== chosen && under(p, t.d - (c + .5) * len) ? rise : 1, h = (1 + (w - 1) * .7) * up, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
+        if (up < .03) continue;   // in its tunnel, and the visitor stands in the street above; from higher up the map shows every train
         if (dark && D < 3000) { if (ends & 1) lamp(a.x, a.h, -a.y, dx, dz, w, true); if (ends & 2) lamp(b.x, b.h, -b.y, -dx, -dz, w, false); }
         // A car close by goes into the lists of its kind, and waits to be added to the plain ones for its shadow.
         let T = M, o = n * 16; const mx = (a.x + b.x) / 2 - cx, my = b.h - cy, mz = -(a.y + b.y) / 2 - cz, d = look ? Math.hypot(mx, my, mz) : 1e9, own = d < this.reach && close < 400, late = own || !seen; if (late) { if (close >= room) continue; T = near; o = close++ * 20; } else if (simple) { T = FM; o = f * 16; }
