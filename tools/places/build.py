@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the famous squares and what stands in them, and writes squares.json.
 
-usage: python3 tools/places/build.py site/data/squares.json [MODULE ...]      (needs numpy, scipy, scikit-image, trimesh, embreex, fast_simplification and mapbox_earcut)
+usage: python3 tools/places/build.py site/data/squares.json [MODULE ...]      (needs numpy, scipy, scikit-image, trimesh, embreex, fast_simplification and mapbox_earcut, deflate, and shapely)
 With modules (statues, monuments, squares, rides, times) only those are built, to try them: give another file then, and look at it with look.mjs.
 """
 import hashlib
@@ -41,5 +41,8 @@ if __name__ == '__main__':
             for m, _ in l:
                 if id(m) not in seen: seen.add(id(m)); m.t = new[m.t]
         kit.PARTS += parts; kit.PUT += puts; kit.SCREENS += screens; gone += g
-    kit.save(out)
-    if not only: json.dump([[round(v, 1) for v in g] for g in gone], open(os.path.join(HERE, 'gone.json'), 'w'))   # then run clear.mjs
+    kit.save(out); sys.path.insert(0, os.path.dirname(HERE)); from squeeze import text; small = text(json.load(open(out))); json.dump(small, open(out, 'w'), separators=(',', ':'), ensure_ascii=False)
+    if only: sys.exit()
+    # what makes room, for clear.mjs and clear_trees.py: plain buildings, and trees on the ground that the larger things cover (x, y, half width, half depth, turn)
+    half = {n: np.abs(l[0][0].v[:, :2]).max(0) + .9 for n, l in kit.PARTS}; room = [[round(float(v), 1) for v in (x, y, *half[n], t)] for n, x, y, z, t, k, e in kit.PUT if z < 1 and half[n].min() > 1.5 and not n.startswith(('chairs', 'umbrella', 'water', 'flag'))]
+    json.dump(dict(buildings=[[round(v, 1) for v in g] for g in gone], trees=room), open(os.path.join(HERE, 'gone.json'), 'w'), separators=(',', ':'))

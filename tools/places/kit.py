@@ -165,7 +165,7 @@ def place(lat, lon): return (lon + 73.95) * 84478, (lat - 40.73) * 111049
 def packed(m):
     """A mesh in few bytes: corners in the order triangles meet them, as steps from one to the next."""
     f = m.f.copy(); _, first = np.unique(f.ravel(), return_index=True); order = f.ravel()[np.sort(first)]; new = np.empty(len(m.v), int); new[order] = np.arange(len(order)); f = new[f]; v, t, o = m.v[order], m.t[order], m.o[order]; assert len(v) < 65536
-    size = max(np.abs(v).max() / 16000, 1e-4, getattr(m, 'step', 0.)); q = np.round(v / size).astype(int); d = np.diff(q, axis=0, prepend=0); z = np.where(d < 0, -d * 2 - 1, d * 2); high = np.maximum.accumulate(np.r_[-1, f.ravel()])[:-1] + 1; g = high - f.ravel(); two = lambda a: np.r_[a & 255, a >> 8].astype(np.uint8)
+    size = max(np.abs(v).max() / 16000, .004, getattr(m, 'step', 0.)); q = np.round(v / size).astype(int); d = np.diff(q, axis=0, prepend=0); z = np.where(d < 0, -d * 2 - 1, d * 2); high = np.maximum.accumulate(np.r_[-1, f.ravel()])[:-1] + 1; g = high - f.ravel(); two = lambda a: np.r_[a & 255, a >> 8].astype(np.uint8)
     return size, len(v), len(f), np.concatenate([two(z[:, i]) for i in range(3)] + [t.astype(np.uint8), (np.round(np.clip(o, 0, 1) * 24) * 10).astype(np.uint8), two(g)])
 
 

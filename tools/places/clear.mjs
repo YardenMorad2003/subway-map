@@ -1,7 +1,7 @@
 // Takes the city's plain shapes out of site/data/d/ where squares.json has something better: the Washington Arch, kiosks, the Parachute Jump.   node tools/places/clear.mjs site/data
 // gone.json, written by build.py, lists places as [x, y, metres]: a building whose first corner lies there goes. Safe to run again; needed again after tools/shapes/pack.py.
 import fs from 'fs'; import zlib from 'zlib'; import { read } from '../../site/js/shapes.js';
-const site = process.argv[2], gone = JSON.parse(fs.readFileSync(new URL('gone.json', import.meta.url))), CELL = 2000, files = new Map();
+const site = process.argv[2], gone = JSON.parse(fs.readFileSync(new URL('gone.json', import.meta.url))).buildings, CELL = 2000, files = new Map();
 for (const [x, y] of gone) for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = Math.floor((x + u * 30) / CELL), j = Math.floor((y + v * 30) / CELL), f = `${site}/d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`; if (!files.has(f)) files.set(f, new Set()); files.get(f).add(i + '_' + j); }
 const two = a => { const n = a.length, b = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { b[i] = a[i] & 255; b[i + n] = a[i] >> 8 & 255; } return b; }, signed = a => two(a.map(v => v < 0 ? -v * 2 - 1 : v * 2));
 for (const [file, squares] of files) {
