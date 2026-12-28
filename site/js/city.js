@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
+import { WALLS_ABOVE, asphalt } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
@@ -9,6 +10,7 @@ import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
+import { FALLEN } from './litter.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
@@ -27,16 +29,16 @@ const T = 13, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how 
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
+    for (const k of ['uTone', 'uDay', 'uFall', 'uLitter', 'uLitterBox', 'uLeaves']) s.uniforms[k] = shared[k]; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${near.code}`)
-      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = photo(vSpot, dFdx(vSpot), dFdy(vSpot)); ${near.use} diffuseColor.rgb = mix(diffuseColor.rgb, found * uTone, uReal); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${FALLEN} ${near.code}`)
+      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
   };
 }
 /** Water that ripples and mirrors the sky. */
 function wet(m, real, wind) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
@@ -81,7 +83,7 @@ export class City {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
     this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
-    for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m);
+    for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat);
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
@@ -90,12 +92,12 @@ export class City {
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; float vKind, vSeed, vFront, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-        ${PHOTO} ${FACADE} ${STYLED} ${ROOF}`)
+        ${PHOTO} ${WALLS_ABOVE} ${FACADE} ${STYLED} ${ROOF}`)
         .replace('#include <color_fragment>', `
           vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.;
           diffuseColor.rgb *= pow(vTone, 1.);
@@ -104,9 +106,9 @@ export class City {
           vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vSeed * 57. + .5;
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
-            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); }
-            else if (upright) real = facade(at, wide, face, fn, run);
-            else if (vWall.y < 1.) real = photo(vWall.xz, ddx.xz, ddy.xz) * .8; else real = roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.);
+            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
+            else if (upright) real = wallAbove(facade(at, wide, face, fn, run), vSeed, vKind == 3.);
+            else if (vWall.y < 1.) real = photo(vWall.xz, ddx.xz, ddy.xz) * .8; else real = roofAbove(roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.), vSeed);
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
           if (upright && uReal < 1. && (vKind < 8.5 || vKind == ${OWN}. && texelFetch(uStyle, ivec2(0, int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5)), 0).z < 2.5)) {
@@ -117,7 +119,7 @@ export class City {
           diffuseColor.rgb = mix(diffuseColor.rgb, real, uReal); shine *= uReal;
           if (upright && vKind < 8.5) lights(at, wide, face);
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal; reflectedLight.indirectDiffuse *= shadeAbove();')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
           outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
@@ -288,7 +290,7 @@ export class City {
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
   async warm(renderer, camera, scene, sun) {
-    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()]], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
+    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
     for (const [part, kinds] of parts) for (const q of kinds) { await rest(); part.kind(q); }
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
   }
@@ -299,11 +301,11 @@ export class City {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
     const { high } = this.at; return Math.max(high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0, this.towers.get(Math.floor(x / STEP) * 1e5 + Math.floor(y / STEP)) || 0);
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground? */
-  hidden(from, x, y) {
-    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? */
+  hidden(from, x, y, foot = 0) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
     for (let d = STEP * 2; d < far; d += STEP) {
-      const h = d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
+      const h = foot + d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
     }
     return false;
   }

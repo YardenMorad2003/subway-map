@@ -1,5 +1,5 @@
-// What stands in the street: lamps, signals, hydrants, baskets, shelters, kiosks, benches, mailboxes, parked cars, subway stairs and newsstands.
-// Data: site/data/o/, made by tools/things/pack.py, which describes it. Shapes: thing-shapes.js.
+// What stands in the street: lamps, signals, hydrants, baskets, shelters, kiosks, benches, mailboxes, parked cars, subway stairs, newsstands, bikes, meters, food carts, trash and so on.
+// Data: site/data/o/, made by tools/things/pack.py and more.mjs, which describe it. Shapes: thing-shapes.js and thing-models.js; what is printed on them: thing-prints.js; cars.js draws the parked cars.
 //
 // Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out, and each of the two is drawn in one go,
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
@@ -8,16 +8,23 @@ import { shared } from './railway.js';
 import { unzip } from './shapes.js';
 import { SUNK } from './street-shapes.js';
 import { CROSS, KINDS, MADE, shared as shape } from './thing-shapes.js';
+import * as M from './thing-models.js';
+import { PRINTS, Prints } from './thing-prints.js';
+import { Parked } from './cars.js';
 
-const isCar = kind => kind > 8 && kind < 14;   // these stand on the road, which lies lower than the sidewalk
+const LOW = 63;   // ten full turns added to its angle mark a thing that stands on the road
+const isCar = kind => kind > 8 && kind < 14;
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
-const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420];   // metres from the camera
-const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35]];   // half the length and width of the dark spot under each
+const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
+const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each
+for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 34, 170, .3, .3], [M.SHARED, 26, 190, .8, .12], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 24, 150, .7, .12], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
-const CARS = [[.25, '#e6e8e8', '#dfe0dd', '#f0f0ee'], [.23, '#141517', '#1b1c1f', '#101214'], [.17, '#5b6065', '#474b50', '#6d7277'], [.12, '#a9adb0', '#b9bcbe', '#989da1'], [.09, '#1f3a63', '#2c5282', '#5b7ea3'], [.07, '#7d1a1c', '#9c2522', '#5a1518'], [.03, '#3c4a40', '#26352f'], [.04, '#8d8373', '#b8ad98', '#4a3a30']];
-const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 9: s => pick(CARS, s), 10: s => pick(CARS, s), 11: s => pick([[.62, '#e9eaea', '#dcdddb'], [.12, '#1a1b1e'], [.12, '#a7abae', '#62676b'], [.08, '#23426d'], [.06, '#8b2320']], s), 12: s => pick([[.70, '#e8e9e8', '#dddedb'], [.10, '#24487a'], [.08, '#9b2a24'], [.07, '#d2a520'], [.05, '#25603f']], s), 13: () => '#eeb111', 14: s => LINES[s % LINES.length] };
+const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
+  [M.SHARED]: s => s % 10 < 6 ? '#16539c' : '#c9cfd2', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
+  [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
+const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
 
 export const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uNow;
@@ -26,9 +33,13 @@ export const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone
   float lit(float made, float seed) {
     bool across = made > 31.5; made = mod(made, 32.); float way = floor(seed / 128.), start = mod(seed, 128.) / 128., t = fract(uNow + start + .5 * abs(way - (across ? 1. : 0.))) * ${CYCLE}.;
     return made < 4.5 ? step(31., t) : made < 5.5 ? step(28., t) * step(t, 31.) : made < 6.5 ? step(t, 28.) : made < 7.5 ? step(14., t) * max(step(28., t), step(.5, fract(t))) : step(t, 14.); }`;
-const LIGHT = `varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uDay; uniform vec3 uHaze, uSkyTop;
+const LIGHT = `#ifdef PRINTED
+  ${PRINTS}
+  #endif
+  varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uDay; uniform vec3 uHaze, uSkyTop;
   float mark(float a, float b, float x, float w) { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
-  vec3 sky(vec3 r) { vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.10, .10, .098); return mix(vec3(.02, .024, .034), mix(low, up, smoothstep(-.10, .10, r.y)), uDay); }
+  vec3 reflected(vec3 r, float rough);   // see light.js
+  vec3 sky(vec3 r) { return reflected(r, 0.); }
   /** A made-up poster without words. */
   vec3 poster(vec2 p, float seed, float w) { vec4 h = fract(sin(seed * vec4(12.99, 78.23, 37.72, 93.98) + 1.) * 43758.55); vec3 a = mix(vec3(.42), .5 + .5 * cos(6.283 * (h.x + vec3(0., .33, .67))), .62), b = mix(vec3(.55, .52, .47), .5 + .5 * cos(6.283 * (h.y + vec3(.1, .4, .75))), .45);
     vec3 c = mix(a, b, smoothstep(.4, 2.3, p.y + p.x * .5)) * .8; w = max(w, .004); float d = length(p - vec2(h.z * .3 - .15, 1.35 + h.w * .3)); c = mix(c, h.w > .5 ? vec3(.93, .91, .85) : b * .3, 1. - smoothstep(.27 - w, .27 + w, d)); c = mix(c, a * a * .6, mark(.13, .20, d, w) * step(.4, h.x));
@@ -45,7 +56,7 @@ export function placed(m, uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned(normal);')
-      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 transformed = turned(position) + vec3(spot.x, 0., spot.y); if (made == ${MADE.EXTRA}. && spot.w > .5) transformed = vec3(spot.x, 0., spot.y);
+      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 transformed = turned(position) + vec3(spot.x, 0., spot.y); if (spot.z > ${LOW - 9}.) transformed.y -= ${SUNK}; if (made == ${MADE.EXTRA}. && spot.w > .5) transformed = vec3(spot.x, 0., spot.y);
         ${own ? `if (made == ${MADE.CLEAR}.) transformed = vec3(spot.x, 0., spot.y);` : `bool light = mod(made, 32.) > 3.5 && mod(made, 32.) < 8.5; vTint = vec4(tint.rgb, made); vTone = tone; vOwn = vec4(position, light ? lit(made, spot.w) : spot.w); vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); float c = cos(spot.z), n = sin(spot.z); vRay = position - vec3(eye.x * c - eye.z * n, eye.y, eye.z * c + eye.x * n);`}`);
     if (own) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', ''); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIGHT}`).replace('#include <color_fragment>', `
@@ -56,6 +67,10 @@ export function placed(m, uniforms) {
         else if (made == ${MADE.LAMP}) glow = vec3(1.5, 1.22, .82) * night;
         else if (made <= ${MADE.WALK} && made >= ${MADE.RED}) { vec3 c = made == ${MADE.RED} ? vec3(1., .035, .02) : made == ${MADE.AMBER} ? vec3(1., .46, .02) : made == ${MADE.GREEN} ? vec3(.02, .86, .46) : made == ${MADE.HAND} ? vec3(1., .22, .02) : vec3(.86, .92, 1.); base = c * .06 + .012; glow = c * vOwn.w * mix(1.35, 1.0, uDay); }
         else if (made == ${MADE.SCREEN}) { bool back = abs(way.x) > abs(way.z); vec3 c = poster(vec2(back ? abs(vOwn.z) - .85 : vOwn.x, vOwn.y), floor(vOwn.w + .5) + (back ? 3. + step(0., vOwn.z) : step(0., way.z) * 7.), fine); base = c * .6; glow = c * mix(1.05, .22, uDay); shine = .25; }
+        #ifdef PRINTED
+          else if (made == ${MADE.PRINT}) base = printed(vTint.rgb, vOwn.w);
+          else if (made == ${MADE.LIT}) { base = printed(vTint.rgb, vOwn.w); glow = base * mix(1.15, .30, uDay); base *= .6; shine = .25; }
+        #endif
         else if (made == ${MADE.STAIRS}) { base = vec3(0.); glow = stairs(vOwn.xyz, vRay, fine); }
         else if (made == ${MADE.GLOBE}) { glow = base * mix(1.3, .12, uDay); shine = .3; }
         else if (made == ${MADE.CLEAR}) { clear = .34; shine = .9; }
@@ -75,13 +90,22 @@ export function placed(m, uniforms) {
   }; return m;
 }
 
+/** One record of more.mjs may stand for many things: a row of docks with bikes in some of them, racks, newspaper boxes. How many bikes there are, and their colours, is made up. */
+function unpack(kind, x, y, turn, v, zone, put, keep) {
+  const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
+  if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
+  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
+  if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
+  put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
+}
+
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
-    this.budget = small ? 110000 : 230000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
+    this.budget = small ? 110000 : 240000; this.prints = new Prints(small); this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
-    this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
-    this.dark(uniforms); this.shine(uniforms);
+    this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), { ...uniforms, uPrints: { value: this.prints.texture } }); this.material.defines = { PRINTED: 1 }; this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
+    this.dark(uniforms); this.shine(uniforms); this.cars = new Parked(this, uniforms); this.object.add(this.cars.object);
     // The camera is first met while drawing (see dark()). From then on the lists are checked before each frame.
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
@@ -99,22 +123,24 @@ export class Things {
   dark(uniforms) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(2000 * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.instanceCount = 0;
     const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...uniforms, uFoot: { value: FOOT.map(v => new THREE.Vector2(...v)) } },
-      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, kind > 8 && kind < 14 ? ${.035 - SUNK} : .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
-      fragmentShader: `varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }` })); m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
+      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[${FOOT.length}]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 64.)); vFade = floor(spot.w / 64.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, spot.z > ${LOW - 9}. ? ${.035 - SUNK} : .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
+      fragmentShader: `varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }` })); m.frustumCulled = false; m.renderOrder = 3.5; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
   /** Light at night: a pool on the ground under each lamp, and a glow round lamps and signals. */
   shine(uniforms) {
-    const g = this.glow = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2].flatMap(k => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]), 3)); g.setIndex([0, 1, 2].flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
+    const g = this.glow = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([[-1, 0, 0], [0, 1, .25], [-1, 1, 1], [-1, 1, 2]].flatMap(([a, b, k]) => [a, -1, k, b, -1, k, b, 1, k, a, 1, k]), 3)); g.setIndex([0, 1, 2, 3].flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
     this.gleam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...uniforms, uFar: { value: 1 } },
       vertexShader: `${PLACE.replace('tint, spot, tone', 'spot').replace('varying vec4 vTint, vTone, vOwn; varying vec3 vRay;', '')} uniform float uFar, uDay; varying vec2 vAt; varying vec4 vLight; void main() {
-        float kind = floor(spot.w / 256.), seed = mod(spot.w, 256.), part = position.z, big = 0.; vec3 mid = vec3(0.), colour = vec3(1., .74, .42); vAt = position.xy; bool pool = part < .5; vec3 at = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xyz; float far = distance(at, cameraPosition), strong = 1.; vec3 front = vec3(1., 0., 0.);
-        if (kind < .5) { if (pool) { mid = vec3(3.1, .05, 0.); big = 12.5; strong = .34; } else if (part < 1.5) { mid = vec3(2.38, 8.86, 0.); big = max(1.25, far * .008); strong = .62; } }
+        float kind = floor(spot.w / 256.), seed = mod(spot.w, 256.), part = position.z, big = 0.; vec3 mid = vec3(0.), colour = vec3(1., .74, .42); vec2 at2 = position.xy; bool pool = part < .5; vec3 at = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xyz; float far = distance(at, cameraPosition), strong = 1.; vec3 front = vec3(1., 0., 0.);
+        if (kind > 15.5) { bool two = kind < 16.5; if (pool) { mid = vec3(two ? 0. : 1.48, .05, 0.); big = two ? 11. : 9.; strong = .34; } else if (part < 1.5 || two) { mid = two ? vec3(part < 1.5 ? 1.45 : -1.45, 6.42, 0.) : vec3(1.48, 6.2, 0.); big = max(1.5, far * .008); strong = .55; } }
+        else if (kind < .5) { if (pool) { mid = vec3(3.1, .05, 0.); big = 12.5; strong = .34; } else if (part < 1.5) { mid = vec3(2.38, 8.86, 0.); big = max(1.25, far * .008); strong = .62; } }
         else if (kind < 2.5) { if (!pool) { bool two = part > 1.5; float cross_ = kind > 1.5 && two ? ${CROSS}. : 0., r = lit(${MADE.RED}. + cross_, seed), a = lit(${MADE.AMBER}. + cross_, seed); float up = .345 * (r > .5 ? 1. : a > .5 ? 0. : -1.); colour = r > .5 ? vec3(1., .07, .04) : a > .5 ? vec3(1., .5, .05) : vec3(.05, .9, .5);
           mid = kind < 1.5 ? (two ? vec3(.2, 5.17 + up, 3.1) : vec3(.2, 5.22 + up, 6.)) : two ? vec3(0., 3.42 + up, .42) : vec3(.42, 3.42 + up, 0.); if (cross_ > 0.) front = vec3(0., 0., 1.); big = max(.62, far * .006); strong = .62; } }
         else if (kind > 13.5 && kind < 14.5) { if (pool) { mid = vec3(-.4, .05, 0.); big = 4.; strong = .16; } else { mid = vec3(-.05, 2.47, part > 1.5 ? 1. : -1.); big = max(.75, far * .005); strong = .4; colour = vec3(.55, 1., .7); } }
         else if (pool) { mid = vec3(kind > 14.5 ? 1.6 : .2, .05, 0.); big = 5.; strong = .26; colour = vec3(1., .84, .62); }
-        vec3 p = at + turned(mid); if (pool) p.xz += position.xy * big; else { vec3 to = normalize(cameraPosition - p); if (kind > .5 && kind < 2.5) strong *= smoothstep(.0, .35, dot(turned(front), to)); if (kind < 2.5) strong *= mix(1., (kind < .5 ? 1.25 : .62) / big, .7); vec3 side = normalize(cross(vec3(0., 1., 0.), to)); p += to * .5 + (side * position.x + cross(to, side) * position.y) * big; }
-        vLight = vec4(colour, strong * (1. - uDay) * (1. - smoothstep(uFar * .7, uFar, far))); gl_Position = big * vLight.a > 0. ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.); vLight.a *= pool ? 1. : -1.; }`,
+        // The pool lies on the sidewalk up to the curb and lower down, on the road, beyond it, so that it does not shine on the wheels of cars.
+        bool lamp = pool && (kind < .5 || kind > 15.5); if (pool && at2.x == 0.) at2.x = lamp ? (.55 - mid.x) / big : 1.; vAt = at2; vec3 p = at + turned(mid); if (pool) { p += turned(vec3(at2.x, 0., at2.y)) * big; if (lamp && part > .1) p.y -= ${SUNK}; } else { vec3 to = normalize(cameraPosition - p); if (kind > .5 && kind < 2.5) strong *= smoothstep(.0, .35, dot(turned(front), to)); if (kind < 2.5 || kind > 15.5) strong *= mix(1., (kind < .5 ? 1.25 : kind > 15.5 ? 1.5 : .62) / big, .7); vec3 side = normalize(cross(vec3(0., 1., 0.), to)); p += to * .5 + (side * position.x + cross(to, side) * position.y) * big; }
+        vLight = vec4(colour, strong * (1. - uDay) * (1. - smoothstep(uFar * .7, uFar, far))); gl_Position = big * vLight.a > 0. ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; vLight.a *= pool ? 1. : -1.; }`,
       fragmentShader: `varying vec2 vAt; varying vec4 vLight; void main() { float d = length(vAt); if (d > 1.) discard; float a = vLight.a > 0. ? (1. - smoothstep(0., 1., d)) * (.55 + .45 * (1. - d)) : (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); gl_FragColor = vec4(vLight.rgb * abs(vLight.a) * a, 1.); }` });
   }
 
@@ -132,23 +158,31 @@ export class Things {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }, own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => all[k] && unzip(all[k])).then(b => { if (b && !c.dead) this.fill(c, b, this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
+    p.then(all => Promise.all([k, k + 'n', k + 'z'].map(q => all[q] ? unzip(all[q]) : null))).then(([b, names, zone]) => { if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
   /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */
   more(k, list) { this.extra.set(k, list); if (this.extra.size > 16) this.extra.delete(this.extra.keys().next().value); const c = this.cells.get(k); if (c?.bytes) this.fill(c, c.bytes, list); }
   /** Sort a square's records by patch, so that those near the camera are found at once. `more` are those of more(). */
   fill(c, b, more = []) {
-    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, rows = [], stops = new Map(), lights = [];   // the records are stored byte by byte
-    for (let q = 0; q < own; q++) { const kind = b[q], x = two(q, 2), y = two(q, 4); rows.push(kind, x, y, b[own * 6 + q] / 256 * 2 * Math.PI, isCar(kind) ? -1 : b[own + q]); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); } }
-    for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant or a bus stop
-      const x = more[q + 1], y = more[q + 2]; let free = true; if (isCar(more[q])) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) if (Math.hypot(l[t] - x, l[t + 1] - y) < l[t + 2]) { free = false; break; } }
-      if (free) rows.push(more[q], x, y, more[q + 3], isCar(more[q]) ? -1 : more[q + 4]);
+    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, rows = [], stops = new Map(), lights = [], net = new Map(); let door = 0;   // the records are stored byte by byte
+    const put = (kind, x, y, turn, v) => { rows.push(kind, x, y, turn, v); const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8); if (!net.has(at)) net.set(at, []); net.get(at).push(x, y); }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
+    for (let q = 0; q < own; q++) {
+      const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
+      put(kind, x, y, turn, isCar(kind) ? -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
+    }
+    const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j); if (l) for (let t = 0; t < l.length; t += 2) if (Math.hypot(l[t] - x, l[t + 1] - y) < r) return false; } return true; };
+    for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop or a row of bikes
+      const x = more[q + 1], y = more[q + 2], kind = more[q], turn = more[q + 3], z = zone(x, y), luck = chance(x, y); let free = true; if (isCar(kind)) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) if (Math.hypot(l[t] - x, l[t + 1] - y) < l[t + 2]) { free = false; break; } }
+      if (!free) continue; if (isCar(kind)) { const other = z & 8 && luck < .004 ? M.STEAM : luck < (z & 4 ? .014 : .006) ? M.WORKS : luck > .9965 ? M.SKIP : 0; put(other || kind, x, y, turn + (other ? LOW - .1681469 : 0), -1); continue; }
+      put(z & 2 ? M.TWIN : z & 1 ? M.CROOK : kind, x, y, turn, more[q + 4]);
+      // Made up: what else stands along the curb near a lamp.
+      const beside = (what, s, off, r) => { const px = x - Math.sin(turn) * s - Math.cos(turn) * off, py = y + Math.cos(turn) * s - Math.sin(turn) * off; if (open(px, py, r)) put(what, px, py, turn + Math.PI, -1); }, side = luck < .5 ? 1 : -1; if (z && luck * 10 % 1 < (z & 4 ? .42 : .22)) beside(M.BAGS, side * 2.3, .28, 1.3); if (z && luck * 100 % 1 < (z & 4 ? .30 : .14)) beside(M.BOXES, -side * 2.4, .28, 1.3); if (z & 4 && luck * 1000 % 1 < .16) for (const s of [3.6, 5.0]) beside(M.PLANTER, side * s, .25, .9);
     }
     const n = c.n = rows.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);
     for (let q = 0; q < n; q++) { patch[q] = side(rows[q * 5 + 1]) * SIDE + side(rows[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) {
-      const t = next[patch[q]]++, [kind, x, y, turn, variant] = rows.slice(q * 5, q * 5 + 5), seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
-      c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13) lights.push(x, -y, turn, kind * 256 + seed);
+      const t = next[patch[q]]++, kind = rows[q * 5], x = rows[q * 5 + 1], y = rows[q * 5 + 2], turn = rows[q * 5 + 3], variant = rows[q * 5 + 4], seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
+      c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13 && kind < 18) lights.push(x, -y, turn, kind * 256 + seed);
     }
     if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); c.glow = null; }
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
@@ -160,12 +194,13 @@ export class Things {
     const e = this.eye, p = e.position, w = this.was, way = this.way || (this.way = new THREE.Vector3()); e.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 3 && way.dot(w.way) > .9997 && w.fov === e.projectionMatrix.elements[0] && w.most === this.most) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: e.projectionMatrix.elements[0], most: this.most }); w.way.copy(way); this.seen ||= new THREE.Frustum(); this.seen.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let tries = 0; tries < 4; tries++) { const faces = this.list(p, ox, oz); this.faces = faces; if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
+    this.cars.place(p, ox, oz, (x, z, r) => this.sees(this.seen.planes, x, z, r)); if (this.cars.fleet.missing) w.x = 1e9;   // some shapes are still to be built
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, isCar(q) ? -SUNK : 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
+    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
     this.under.position.set(ox, 0, oz); this.under.geometry.instanceCount = this.spots; if (this.spots) send(this.under.geometry.attributes.spot, this.spots);
   }
   list(p, ox, oz) {
-    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; this.spots = 0; for (const k of this.kinds) if (k) k.near.n = k.far.n = k.far.all = 0; const under = this.under.geometry.attributes.spot.array;
+    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; this.spots = 0; this.prints.next(); for (const k of this.kinds) if (k) k.near.n = k.far.n = k.far.all = 0; const under = this.under.geometry.attributes.spot.array;
     const add = (m, q, x, z, turn, seed, fade) => { const n = m.n; if (n >= m.most) return; const a = m.geometry.attributes.spot.array, o = n * 4; a[o] = x; a[o + 1] = z; a[o + 2] = turn; a[o + 3] = seed; this.tone(q, seed, m.geometry.attributes.tone.array, o, fade); m.n++; };
     for (const c of this.cells.values()) {
       if (!c.n || !c.start) continue; const cx = c.i * CELL, cz = -c.j * CELL, x = p.x - cx, y = cz - p.z; if (x < -most || y < -most || x > CELL + most || y > CELL + most) continue;
@@ -173,10 +208,10 @@ export class Things {
       for (let a = lo(x); a <= hi(x); a++) for (let b = lo(y); b <= hi(y); b++) {
         const from = c.start[a * SIDE + b], to = c.start[a * SIDE + b + 1]; if (from === to) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > most + 71 || !this.sees(planes, mx, mz, 80 + gap * .04)) continue;
         for (let q = from; q < to; q++) {
-          const kind = c.kind[q], X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
+          const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
           const k = this.kinds[kind] || this.kind(kind), turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
-          if (d < CLOSE[kind] * scale) { add(k.near, kind, x, z, turn, seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
-          if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 16 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
+          if (d < CLOSE[kind] * scale) { add(k.near, kind, x, z, turn, kind === 14 && c.names ? d < 70 ? this.prints.board(c.names[0][seed]) : -1 : seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
+          if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 64 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
         }
       }
     }

@@ -13,23 +13,32 @@ function noise() {
   const t = new THREE.DataTexture(out, SIDE, SIDE); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
+/** Shader code: skyAt(direction) is the sky there without the sun itself; it also sets `open`, how much of the sun its clouds let through. */
+export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; float open;
+  float heap(vec2 p) { return texture2D(uNoise, p).r * .74 + texture2D(uNoise, p * 3.7 + .31).g * .26; }
+  vec3 skyAt(vec3 d) {
+    float h = max(d.y, 0.), s = max(dot(d, uSunWay), 0.), s2 = s * s, s8 = s2 * s2 * s2 * s2; open = 1.;
+    vec3 c = mix(uHaze, uSkyTop, 1. - exp(-h * 3.1)); c += uAirSun.rgb * s8 * (1. - .6 * h);
+    if (d.y > .015 && uReal > 0.) {
+      vec2 way = d.xz / (h + .16), p = way * .115 + uWind * vec2(.00011, .00005), sun = uSunWay.xz * .016;
+      float n = heap(p), ahead = heap(p + sun), body = smoothstep(.50, .66, n), thick = smoothstep(.52, .92, n), lit = clamp(.62 + (n - ahead) * 4.2 - thick * .38, 0., 1.);
+      vec3 cloud = mix(uSkyTint * .52 + uHaze * .16, uSunTint * .72 + uSkyTint * .26, lit) + uSunTint * s8 * (1. - thick) * .30;
+      float veil = smoothstep(.50, .95, texture2D(uNoise, way * vec2(.05, .032) + uWind * vec2(.00005, .00002) + .4).b) * .42;
+      float clear = smoothstep(.015, .20, d.y); c = mix(c, uSkyTint * .55 + uSunTint * .38, veil * clear); open = 1. - .92 * body * clear; c = mix(c, mix(uHaze, cloud, .35 + .65 * clear), body * smoothstep(.015, .10, d.y) * .94);
+    }
+    return c;
+  }`;
+
 /** @param wind a uniform that counts seconds while the map moves */
 export function sky(wind) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...shared, uReal: { value: 0 }, uNoise: { value: noise() }, uWind: wind, uSunTint: { value: new THREE.Color() }, uSkyTint: { value: new THREE.Color() } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .999; }',
-    fragmentShader: `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; varying vec3 vDir;
-      float heap(vec2 p) { return texture2D(uNoise, p).r * .74 + texture2D(uNoise, p * 3.7 + .31).g * .26; }
+    fragmentShader: `${SKY} uniform vec4 uFilm; uniform vec2 uFrame; varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vDir); float h = max(d.y, 0.), s = max(dot(d, uSunWay), 0.), s2 = s * s, s8 = s2 * s2 * s2 * s2;
-        vec3 c = mix(uHaze, uSkyTop, 1. - exp(-h * 3.1)); c += uAirSun.rgb * s8 * (1. - .6 * h); vec3 disc = uSunTint * (pow(s, 1400.) * 2.2 + pow(s, 90.) * .16) * uDay;
-        if (d.y > .015 && uReal > 0.) {
-          vec2 way = d.xz / (h + .16), p = way * .115 + uWind * vec2(.00011, .00005), sun = uSunWay.xz * .016;
-          float n = heap(p), ahead = heap(p + sun), body = smoothstep(.50, .66, n), thick = smoothstep(.52, .92, n), lit = clamp(.62 + (n - ahead) * 4.2 - thick * .38, 0., 1.);
-          vec3 cloud = mix(uSkyTint * .52 + uHaze * .16, uSunTint * .72 + uSkyTint * .26, lit) + uSunTint * s8 * (1. - thick) * .30;
-          float veil = smoothstep(.50, .95, texture2D(uNoise, way * vec2(.05, .032) + uWind * vec2(.00005, .00002) + .4).b) * .42;
-          float clear = smoothstep(.015, .20, d.y); c = mix(c, uSkyTint * .55 + uSunTint * .38, veil * clear); disc *= 1. - .92 * body * clear; c = mix(c, mix(uHaze, cloud, .35 + .65 * clear), body * smoothstep(.015, .10, d.y) * .94);
-        }
-        c += disc; gl_FragColor = vec4(mix(uHaze, min(c, vec3(1.)), uReal), 1.);
+        vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame - .5;
+        c += uSunTint * (pow(s, 1400.) * 2.2 * open + (pow(s, 90.) * .16 + pow(s, 14.) * .10) * (.35 + .65 * open)) * uDay; c *= 1. - .6 * uFilm.z * smoothstep(.12, .62, dot(q, q));
+        gl_FragColor = vec4(mix(uHaze, min(c, vec3(1.)), uReal), 1.);
         #include <colorspace_fragment>
+        gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;   // or the soft change of its blue would show as stripes
       }` })); m.frustumCulled = false; m.renderOrder = -40; m.visible = false; return m;
 }
