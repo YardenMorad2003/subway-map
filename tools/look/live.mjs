@@ -16,7 +16,7 @@ while (Date.now() - last < 3600e3) {
     for (const [k, v] of (job.views || []).entries()) { await p.evaluate(v => { const s = window.subway; s.look(v[0], v[1], v[3], v[4], v[5], v[2]); s.frame(performance.now(), true); }, v); await settle(); const u = await p.evaluate(() => { const s = window.subway; s.frame(performance.now() + 500, true); s.frame(performance.now() + 900, true); const i = s.renderer.info.render; return [s.renderer.domElement.toDataURL('image/jpeg', .93), i.triangles, i.calls]; }); fs.writeFileSync(`${job.out}${job.views.length > 1 ? k : ''}.jpg`, Buffer.from(u[0].split(',')[1], 'base64')); out += `${k}: ${u[1]} triangles, ${u[2]} calls\n`; }
     if (job.shot) await p.screenshot({ path: job.shot, type: 'jpeg', quality: 90, timeout: 60000 });
     if (job.after) out += JSON.stringify(await p.evaluate(job.after)) + '\n';
-  } catch (e) { out += 'FAILED ' + e.message.slice(0, 1500); }
+  } catch (e) { out += 'FAILED ' + e.message.slice(0, 1500); if (/crash|closed/i.test(e.message)) await open(); }
   out += log.splice(0).slice(0, 12).join('\n'); fs.writeFileSync(dir + 'out.tmp', out); fs.renameSync(dir + 'out.tmp', dir + 'out/' + f.replace('.json', '.txt'));
 }
 await b.close();
