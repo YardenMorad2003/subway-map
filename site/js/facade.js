@@ -320,8 +320,8 @@ export const FACADE = `
   void lights(vec2 at, vec2 wide, float face) {
     vec2 g = at / vec2(3.4, 3.7), f = fract(g), aa = wide / vec2(3.4, 3.7); float sharp = 1. - smoothstep(.35, .9, max(aa.x, aa.y)), pane = step(.22, f.x) * step(f.x, .78) * step(.28, f.y) * step(f.y, .8) * step(3., vWall.y);
     float on = step(.70, hash(vec3(floor(g) + .5, face)));
-    // Far off, single windows blur together, so light larger patches instead.
-    vec2 G = g / vec2(5., 4.), F = fract(G), AA = aa / vec2(5., 4.); float soft = 1. - smoothstep(.5, 1.4, max(AA.x, AA.y));
-    float patchOn = step(.66, hash(vec3(floor(G) + 7.5, face))) * step(.12, F.x) * step(.18, F.y) * .55, own = lampOn * uReal;
-    glow = mix(mix(mix(.05, patchOn, soft), on * pane, sharp * (1. - own)), lamp, own) * (1. - uDay);
+    // Far off, single windows blur together, so light patches of them instead, always a little larger than a pixel, some brighter than others.
+    float l = max(log2(max(aa.x, aa.y) * 1.6), 0.), l0 = floor(l), k = l - l0; vec2 G0 = floor(g / exp2(l0)), G1 = floor(g / exp2(l0 + 1.)); float h0 = hash(vec3(G0 + 7.5, face + l0)), h1 = hash(vec3(G1 + 7.5, face + l0 + 1.)), busy = .5 + .9 * hash(vec3(floor(g / vec2(9., 5.)), face + 3.));
+    float patchOn = mix(smoothstep(.62, .98, h0), smoothstep(.62, .98, h1), k) * busy * .85 / (1. + .22 * l) * step(3., vWall.y); if (sharp < .5) lampTone = mix(vec3(1., .66, .34), vec3(1., .88, .70), step(.55, fract(h0 * 41.))); float own = lampOn * uReal;
+    glow = mix(mix(.012 + patchOn, on * pane, sharp * (1. - own)), lamp, own) * (1. - uDay);
   }`;

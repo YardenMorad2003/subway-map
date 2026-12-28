@@ -86,7 +86,7 @@ export function groundShade() {
   return m;
 }
 
-const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DEEP = 4990;
+const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
 export class TwoShadows {
   constructor(sun, side) {
@@ -94,19 +94,25 @@ export class TwoShadows {
     this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
     this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
     s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => this.maps[this.due[i]].frustum; s.updateMatrices = () => this.settle();
-    s.normalBias = .3; s.radius = 1.4;
+    this.deep = 4990; s.normalBias = .3; s.radius = 1.4;
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
-    this.way = way; this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    this.way = way; this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
-  /** Draw one of them again with the next picture, or both. */
-  next(both) { this.due = both || !this.maps.every(m => m.place) ? [0, 1] : [this.turn++ % 3 === 2 ? 0 : 1]; this.shadow.needsUpdate = true; }
+  /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
+  next(both, high, city) {
+    if (this.goal > this.deep || this.goal < this.deep * .75 && this.deep > 4990) { this.deep = this.goal > 4990 ? this.goal * 1.15 : 4990; both = true; }
+    if (both || !this.maps.every(m => m.place)) this.due = [0, 1];
+    else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01; }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
+    else this.due = [this.turn++ % 3 === 2 ? 0 : 1];
+    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city }; } this.shadow.needsUpdate = true;
+  }
   settle() {
-    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const one = this.due.length === 1, s = this.shadow, side = this.side;
+    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both
     for (const k of this.due) {   // in steps of whole pixels, or edges would crawl as the view moves
-      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = Math.round(m.at.dot(ax) / step) * step, y = Math.round(m.at.dot(ay) / step) * step, z = m.at.dot(az) + 2200;
+      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = Math.round(m.at.dot(ax) / step) * step, y = Math.round(m.at.dot(ay) / step) * step, z = m.at.dot(az) + DEEP * .44;
       c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
       s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
     }
