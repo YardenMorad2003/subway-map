@@ -40,7 +40,7 @@ def polygons(g):
     q = shapely.get_parts(shapely.get_parts(shapely.make_valid(g))); return q[shapely.get_type_id(q) == 3]
 
 
-def whole(g): return shapely.union_all(polygons(g), grid_size=.01)
+def whole(g): return shapely.union_all(np.concatenate([polygons(q) for q in g]) if isinstance(g, list) else polygons(g), grid_size=.01)
 def less(a, b): return shapely.difference(whole(a), whole(b), grid_size=.01)
 def plain(g, by): return whole(shapely.simplify(whole(g), by))
 def filled(g):
@@ -70,11 +70,27 @@ def houses(i, j):
     return shapely.make_valid(np.array(out, object))
 
 
+def loose(do):
+    """An operation without a grid, and with one only where that fails."""
+    def tried(*g):
+        try: return do(*g)
+        except shapely.errors.GEOSException: return do(*(whole(v) if isinstance(v, shapely.Geometry) else [whole(q) for q in v] for v in g), grid_size=.01)
+    return tried
+
+
 def paved(r, s, p, m, wide, i, j):
     """The sidewalk reaches the houses, and is also there where the city's drawing has none although houses stand close to the curb, as under elevated lines."""
     h = np.concatenate([houses(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]); h = h[shapely.intersects(h, wide)]
     if not len(h): return s
-    join, cut, both, grow = shapely.union_all, shapely.difference, shapely.intersection, lambda g, by: shapely.buffer(g, by, quad_segs=2)   # without a grid, which makes these five times slower; whole() puts the result on one
+    s = whole(s); tree = shapely.STRtree(h); out = []; x, y, *_ = wide.bounds; side = 2060 / 6   # piece by piece, because the work grows faster than the area
+    for a in range(6):
+        for b in range(6):
+            t = shapely.box(x + a * side, y + b * side, x + (a + 1) * side, y + (b + 1) * side); near = t.buffer(25, join_style='mitre'); own = lambda g: whole(shapely.intersection(g, near, grid_size=.01)); k = tree.query(near); out.append(shapely.intersection(led(own(s), own(r), own(p), own(m), h[k]) if len(k) else s, t, grid_size=.01))
+    return whole(out)
+
+
+def led(s, r, p, m, h):
+    join, cut, both, grow = loose(shapely.union_all), loose(shapely.difference), loose(shapely.intersection), lambda g, by: shapely.buffer(g, by, quad_segs=2)   # without a grid, which makes these five times slower; whole() puts the result on one
     h = join(grow(h, .05)); each = polygons(h); large = shapely.area(each) > 220; rows, lots = join(each[large]), join(each[~large])   # rows of houses and large buildings; houses that stand alone keep their front yards
     bare = join([p, m, r]); curb = cut(both(grow(r, 5.5), grow(rows, 5.5)), join([bare, h])); lone = cut(curb, grow(s, 5)); s = join([s, both(curb, grow(lone, 6))])
     close = lambda g, by: both(shapely.buffer(shapely.buffer(join([s, g]), by, join_style='mitre', mitre_limit=2), -by, join_style='mitre', mitre_limit=2), grow(s, by * 2 + .2)); gap = cut(join([close(rows, 2.5), close(lots, .8)]), join([bare, shapely.buffer(h, -.3)]))
