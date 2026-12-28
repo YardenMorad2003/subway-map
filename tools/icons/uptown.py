@@ -7,6 +7,7 @@ import numpy as np
 
 import uptown_bronx
 import uptown_halls
+import uptown_new
 import uptown_old
 from kit import NAMES, Building, circle, rect, sliced
 from parapets import finish
@@ -241,7 +242,7 @@ def faculty(b):
     b.prism([(5, 20), (21, 20), (21, 3), (29, 3), (29, 30), (5, 29)], 0, 18.5, walls(b.name)[0][0][1], solid('8d8a82'))
 
 
-EXTRA = {'Faculty House, 500 East 63rd Street': faculty,
+EXTRA = {**uptown_new.CROWNS, 'Faculty House, 500 East 63rd Street': faculty,
          'Zuckerman Research Center': zuckerman, 'The Chatham': chatham, 'The Grand Sutton': grand_sutton, 'The Element': element, 'The Rio': rio, 'The Royale': royale, 'The America': america, '30 Lincoln Plaza': accordion,
          'One Sherman Square': stacks('c2bba9', 2.9, 6, 108, [(w, a) for w in 'ew' for a in (.14, .38, .62, .86)]), 'The Kingsley': stacks('9a7a68', 2.95, 14, 100, [(w, a) for w in 'nsew' for a in (.25, .75)]), '45 East 89th Street': stacks('7b5148', 2.95, 14, 112, [(w, a) for w in 'ew' for a in (.12, .4, .6, .88)]),
          'The Promenade': stacks('b3a48c', 2.95, 20, 100, [(w, a) for w in 'ns' for a in (.3, .7)])}
@@ -253,6 +254,6 @@ BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
 
 
 def buildings():
-    out = [f() for f in MORE] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
-    for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
-    return finish([b for b in out if b.faces], 'uptown', BARE)
+    out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
+    for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_new.NEW[name]() if name in uptown_new.NEW else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
+    return [uptown_new.fresh(b) for b in finish([b for b in out if b.faces], 'uptown', BARE)]
