@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH } from './trees-near.js';
-const CELL = 2000, PART = 500, WIDE = CELL / PART;   // metres: the squares of the data; the smaller squares that are drawn, or skipped when out of view
+const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
+const FULL = 800;   // metres from the camera up to which every tree is drawn
 
 export class Trees {
   constructor(base, small, renderer) {
@@ -12,12 +13,13 @@ export class Trees {
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute(Array(8).fill([0, 1, 0]).flat(), 3)); this.card.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const own = (s, more, eye, rest) => {
       Object.assign(s.uniforms, { uSize: this.size, uFar: this.near.far, uKind: KINDS.uniform, uDay: shared.uDay, uPictures: this.near.pictures }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tree; uniform float uSize; uniform vec2 uFar; ${more} ${KINDS.shape}`).replace('#include <begin_vertex>', `
-        int sort = int(tree.w); float own = fract(tree.w), big = abs(tree.z) * .88 * uSize; vec3 wide = big * uKind[sort].xyx, mid = vec3(tree.x, middle(sort, big), tree.y), toward = ${eye};
-        vec3 out1 = normalize(toward / wide), right = abs(out1.y) > .999 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), out1)), up = cross(out1, right), transformed; ${rest}`); };
+        int sort = int(tree.w); float own = fract(tree.w), grown = modelMatrix[1][1], big = abs(tree.z) * .88 * uSize * grown; vec3 wide = big * uKind[sort].xyx, mid = vec3(tree.x, middle(sort, big), tree.y), toward = ${eye};
+        vec3 out1 = normalize(toward / wide), right = abs(out1.y) > .999 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), out1)), up = cross(out1, right), transformed; ${rest}
+        transformed.y /= grown;`); };   // how much a thinned square's trees grow comes as the height of its mesh
     const seen = 'varying vec2 vPic; varying vec3 vPick, vTint, vRight, vUp, vOut; varying float vFade, vWood, vLamp;';
     this.material = new THREE.MeshLambertMaterial({ color: '#fff', side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // the canvas itself stays solid, as with the walls
     this.material.onBeforeCompile = s => {
-      own(s, seen, 'cameraPosition - (modelMatrix * vec4(mid, 1.)).xyz', `
+      own(s, seen, 'cameraPosition - modelMatrix[3].xyz - mid', `
         vec2 at = vec2(position.x * ${PICTURE.side}, position.y > 0. ? ${PICTURE.side} : -max(${PICTURE.side}, mid.y / wide.y * up.y + .04)); float flip = fract(own * 7.) < .5 ? 1. : -1., high = clamp((asin(out1.y) - ${LOOKS[0]}) / ${LOOKS[1] - LOOKS[0]}, 0., 1.999);
         vFade = smoothstep(-6., 0., length(toward) - swap(uFar, own)); transformed = vFade > 0. ? mid + (right * at.x + up * at.y) * wide : mid; vPic = vec2(at.x * flip * ${PICTURE.x} + .5, (at.y - ${PICTURE.low}) * ${PICTURE.y}); vWood = up.y > .55 ? at.y / up.y : 0.;
         vPick = vec3(float(sort * 6) + step(.5, fract(own * 13.)) * 3. + floor(high), 0., smoothstep(.2, .8, fract(high))); vPick.y = vPick.x + 1.; vTint = green(sort, own); vLamp = lamp(tree.z, own, transformed.y); mat3 v = mat3(viewMatrix); vRight = v * right * flip; vUp = v * up; vOut = v * out1;`);
@@ -38,12 +40,14 @@ export class Trees {
   }
   /** Show the trees around (x, y), all of them close by and a thinner sample of larger ones further out. */
   update(x, y, D, on, camera, dt = 9) {
-    this.object.visible = on && D < 4200 && this.near.ready; if (on && D < 4200 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = Math.min(Math.max(D * 1.4, 700), this.small ? 1500 : 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    const eye = camera?.position; this.object.visible = on && D < 4200 && this.near.ready; if (on && D < 4200 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = Math.min(Math.max(D * 1.4, 700), this.small ? 1500 : 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = 1 / Math.sqrt(Math.max(share, .3));
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file)) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, file)); c.used = now;
-      for (const p of c.parts) { p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * share); p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 500 ? 12 : 6; }
+      for (const p of c.parts) {   // distant ones are thinned out further, and what is left grows a little, not so much that it hides the houses
+        const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max(FULL / Math.max(off, 1), .3)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 260 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 260 ? 12 : 6;
+      }
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 9 : 25)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { this.object.remove(p.mesh); p.mesh.geometry.dispose(); } this.near.stale = true; } }
     if (camera) this.near.update(camera, dt);
@@ -53,7 +57,7 @@ export class Trees {
     p.then(all => {
       if (c.dead || !all[k]) return; const b = Uint8Array.from(atob(all[k]), v => v.charCodeAt(0)), n = b.length / 4, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       for (let q = 0; q < n; q++) { const o = q * 4; count[where[q] = Math.floor((b[o] | (b[o + 1] & 15) << 8) / side) + WIDE * Math.floor((b[o + 1] >> 4 | b[o + 2] << 4) / side)]++; }
-      const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, cell: c, t: new Float32Array(n * 4) });
+      const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, t: new Float32Array(n * 4) });
       for (let q = 0; q < n; q++) {   // the first trees of every part are an even sample of it, as in the file
         const o = q * 4, p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1; p.t[e] = (b[o] | (b[o + 1] & 15) << 8) / 4096 * CELL; p.t[e + 1] = -((b[o + 1] >> 4) | b[o + 2] << 4) / 4096 * CELL; p.t[e + 2] = (1.2 + ((b[o + 3] & 15) + (q * .7548777) % 1 - .5) / 15 * 5.6) * (b[o + 3] & 128 ? -1 : 1); p.t[e + 3] = (b[o + 3] >> 4 & 7) + own * .998;
       }

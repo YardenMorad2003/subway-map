@@ -28,7 +28,7 @@ class Spray:
         if not len(ys): return
         if m[:14].any() or m[:, :14].any() or m[:, -14:].any(): return   # it would be cut off at the edge
         y0, y1, x0, x1 = max(ys.min() - 24, 0), ys.max() + 25, max(xs.min() - 24, 0), xs.max() + 25; s = np.s_[y0:y1, x0:x1]; m = m[s]
-        dark = cv2.GaussianBlur(np.roll(m, 7, 0), (0, 0), 8); self.c[s] *= (1 - .5 * dark)[:, :, None]; self.c[s] = self.c[s] * (1 - m[:, :, None]) + q[s] * m[:, :, None]; self.a[s] = np.maximum(self.a[s], m)
+        dark = cv2.GaussianBlur(np.roll(m, 6, 0), (0, 0), 5.5); self.c[s] *= (1 - .62 * dark)[:, :, None]; self.c[s] = self.c[s] * (1 - m[:, :, None]) + q[s] * m[:, :, None]; self.a[s] = np.maximum(self.a[s], m)
     def leaf(self, leaf, x, y, turn, long, wide=1., light=1.):
         rgb, a = leaf; h, w = a.shape; k = long / h; c, s = np.cos(turn), np.sin(turn); A = np.array([[c * k * wide, -s * k], [s * k * wide, c * k]]); t = np.array([x, y]) - A @ [w / 2, h]
         self.lay(rgb * light, a, np.c_[A, t])

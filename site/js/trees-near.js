@@ -109,7 +109,7 @@ const RING = 8, RINGS = 40;   // metres; trees are put in rings around the camer
 export class NearTrees {
   constructor(trees, renderer) {
     this.trees = trees; this.renderer = renderer; this.small = trees.small; this.object = new THREE.Group(); this.far = { value: new THREE.Vector2(-2, -1) };   // where the flat cards begin to show, and are all there
-    this.reach = this.small ? 130 : 250; this.whole = this.small ? 34 : 72; this.most = this.small ? 60000 : 120000; this.out = 0; this.full = { value: this.whole }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
+    this.reach = this.small ? 130 : 250; this.whole = this.small ? 34 : 72; this.most = this.small ? 50000 : 88000; this.out = 0; this.full = { value: this.whole }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
     this.at = new THREE.Vector3(1e9, 0, 0); this.turn = new THREE.Quaternion(); this.view = new THREE.Matrix4(); this.frustum = new THREE.Frustum(); this.found = new Float32Array(4096 * 6); this.lists = []; this.about = {};
     renderer?.domElement.addEventListener('webglcontextrestored', () => { this.asked = this.ready = false; this.sheet.value.sourceTexture = null; });
   }
@@ -150,6 +150,7 @@ export class NearTrees {
     for (let far = 0; far < 2; far++) this.models.forEach((m, k) => {
       const g = new THREE.InstancedBufferGeometry(); Object.assign(g.attributes, m.attributes); g.setIndex(m.index); g.setDrawRange(0, far ? m.simple : m.all); g.instanceCount = 0; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.receiveShadow = !this.small; mesh.visible = false; this.object.add(mesh); this.lists.push({ mesh, far, tris: (far ? m.simple : m.all) / 3, n: 0, room: 0 });
     });
+    this.cost = [0, 8].map(i => this.lists.slice(i, i + 8).reduce((a, l) => a + l.tris / 8, 0));   // triangles to a tree, whole and simple
     const soil = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); soil.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uFull = this.full; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tree, paint; uniform float uFull; varying vec4 vPaint; varying vec2 vSoil;').replace('#include <begin_vertex>', `
         vec3 transformed = position; if (paint.a > .5 && tree.w < 0.) transformed = vec3(0.); transformed *= clamp((uFull - distance(cameraPosition, modelMatrix[3].xyz + vec3(tree.x, 0., tree.y))) / 12., 0., 1.); vSoil = transformed.xz; float c = cos(tree.z), d = sin(tree.z); transformed.xz = mat2(c, d, -d, c) * transformed.xz; transformed += vec3(tree.x, 0., tree.y); vPaint = paint;`);
@@ -184,14 +185,14 @@ export class NearTrees {
     if (!this.stale && lens === this.lens && far === this.last && p.distanceToSquared(this.at) < 9 && this.turn.dot(camera.quaternion) ** 2 > .9998) return;
     this.stale = false; this.lens = lens; this.last = far; this.at.copy(p); this.turn.copy(camera.quaternion); this.pick(far, low);
     // Too many of them: come a little closer next time.
-    let sum = 0, r = 0; for (; r < RINGS && sum <= this.most; r++) sum += this.rings[r] * ((r + 1) * RING < this.full.value ? 560 : 160); const most = r < RINGS ? max(r - 1, 6) * RING : 1e9; if (most < (this.goal ?? 1e9) || most > (this.goal ?? 0) + 24) this.goal = most;
+    let sum = 0, r = 0; for (; r < RINGS && sum <= this.most; r++) sum += this.rings[r] * ((r + 1) * RING < this.full.value + 8 ? this.cost[0] : this.cost[1]); const most = r < RINGS ? max(r - 1, 6) * RING : 1e9; if (most < (this.goal ?? 1e9) || most > (this.goal ?? 0) + 24) this.goal = most;
   }
   pick(far, on) {
     const { trees, frustum, rings = this.rings = new Float32Array(RINGS + 1), lists } = this, p = this.at, X = Math.round(p.x / 64) * 64, Z = Math.round(p.z / 64) * 64, limit = far + 5, full = this.full.value + 4; let n = 0; rings.fill(0);
     if (on && far > 1) {
       frustum.setFromProjectionMatrix(this.view.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); const [A, B, C, D] = frustum.planes, half = trees.size.value * .88;
       for (const c of trees.cells.values()) for (const t of c.parts) {
-        if (!t.mesh.visible || Math.hypot(max(t.x - p.x, 0, p.x - t.x - 500), max(t.y + p.z, 0, -p.z - t.y - 500)) > limit) continue; const mx = t.mesh.position.x, mz = t.mesh.position.z, many = min(Math.ceil(t.n * trees.share), t.n), a = t.t;
+        if (!t.mesh.visible || Math.hypot(max(t.x - p.x, 0, p.x - t.x - t.side), max(t.y + p.z, 0, -p.z - t.y - t.side)) > limit) continue; const mx = t.mesh.position.x, mz = t.mesh.position.z, many = min(Math.ceil(t.n * trees.share), t.n), a = t.t;
         for (let i = 0; i < many; i++) {
           const x = a[i * 4] + mx, z = a[i * 4 + 1] + mz, dx = x - p.x, dz = z - p.z; if (dx > limit || dx < -limit || dz > limit || dz < -limit) continue; const w = a[i * 4 + 3], big = abs(a[i * 4 + 2]) * half, y = big * table[w | 0][2] + 1.2, d = Math.hypot(dx, y - p.y, dz); if (d > limit) continue;
           const room = -(big * 2.1 + 3 + d * .035); if (A.normal.x * x + A.normal.y * y + A.normal.z * z + A.constant < room || B.normal.x * x + B.normal.y * y + B.normal.z * z + B.constant < room || C.normal.x * x + C.normal.y * y + C.normal.z * z + C.constant < room || D.normal.x * x + D.normal.y * y + D.normal.z * z + D.constant < room) continue;
@@ -213,6 +214,6 @@ export class NearTrees {
   /** Which way the nearest street runs, for the pit of a tree at (x, y) in square c: the open side looks at the curb. */
   street(c, x, y) {
     if (!this.roads) return 0; if (!c.streets) { c.streets = []; for (const [, , ...v] of this.roads[c.k] || []) { let px = 0, py = 0; for (let q = 0; q < v.length; q += 2) { const nx = px + v[q] / 10, ny = py + v[q + 1] / 10; if (q) c.streets.push(px - c.i * 2000, py - c.j * 2000, nx - px, ny - py); px = nx; py = ny; } } }
-    let best = 1e9, turn = 0; const s = c.streets; for (let i = 0; i < s.length; i += 4) { const X = x - s[i], Y = y - s[i + 1], u = min(max((X * s[i + 2] + Y * s[i + 3]) / (s[i + 2] ** 2 + s[i + 3] ** 2 + 1e-6), 0), 1), a = X - s[i + 2] * u, b = Y - s[i + 3] * u, d = a * a + b * b; if (d < best) { best = d; const side = s[i + 2] * Y - s[i + 3] * X > 0 ? 0 : PI; turn = Math.atan2(-s[i + 3], s[i + 2]) + side; } } return turn;
+    let best = 1e9, turn = 0; const s = c.streets; for (let i = 0; i < s.length; i += 4) { const X = x - s[i], Y = y - s[i + 1], u = min(max((X * s[i + 2] + Y * s[i + 3]) / (s[i + 2] ** 2 + s[i + 3] ** 2 + 1e-6), 0), 1), a = X - s[i + 2] * u, b = Y - s[i + 3] * u, d = a * a + b * b; if (d < best) { best = d; const side = s[i + 2] * Y - s[i + 3] * X > 0 ? PI : 0; turn = Math.atan2(-s[i + 3], s[i + 2]) + side; } } return turn;
   }
 }
