@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
 import { WINDOWS } from './windows.js';
 
-const SIDE = 512, LAYERS = 8;
+const SIDE = 512, LAYERS = 9;
 /** What the shader needs besides the wall itself: the materials in data/walls.webp (tools/walls/surfaces.py), and where the sun is. `sky` is an object whose `sun` is a direction. */
 export function surfaces(base, sky) {
   const flat = new Uint8Array(LAYERS * 4).map((_, i) => i % 4 === 3 ? 200 : 128), make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
@@ -34,7 +34,7 @@ export const FACADE = `
   const vec2 GRID[9] = vec2[9](vec2(2.7, 3.1), vec2(2.05, 3.4), vec2(2.3, 3.7), vec2(1.6, 3.9), vec2(3.7, 2.85), vec2(3.3, 2.9), vec2(4.6, 4.4), vec2(1.75, 4.1), vec2(2.9, 3.2));
   const vec4 PANE[9] = vec4[9](vec4(.29, .71, .28, .80), vec4(.27, .73, .22, .82), vec4(.30, .70, .22, .82), vec4(.05, .95, .24, .97), vec4(.16, .84, .36, .84), vec4(.33, .66, .34, .78), vec4(.16, .84, .42, .84), vec4(.17, .83, .16, .86), vec4(.10, .90, .16, .90));
   const float DEEP[9] = float[9](.24, .24, .30, .05, .14, .10, .20, .34, .09);   // how far windows lie back in the wall, m
-  const vec2 SIZE[8] = vec2[8](vec2(1.68, 1.608), vec2(2.6), vec2(2.2), vec2(3.6), vec2(2.4), vec2(2.), vec2(1.1), vec2(7., 9.));   // metres to one square of the materials: 0 brick 1 limestone 2 brownstone 3 concrete 4 stucco 5 painted metal 6 granite 7 grime
+  const vec2 SIZE[9] = vec2[9](vec2(1.68, 1.608), vec2(2.6), vec2(2.2), vec2(3.6), vec2(2.4), vec2(2.), vec2(1.1), vec2(7., 9.), vec2(3.7, 2.56));   // metres to one square of the materials: 0 brick 1 limestone 2 brownstone 3 concrete 4 stucco 5 painted metal 6 granite 7 grime 8 rough blocks
   float inside(float a, float b, float x, float w) { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
   float line(float x, float half_, float w) { return 1. - smoothstep(half_ - w, half_ + w, abs(x)); }
   /** Finds where along its wall a place is: metres from one end, and the wall's length, or 0 if unknown. Corners are on whole tenths of a metre, which gives the wall's exact direction back: without that, bricks close by would tremble. */
@@ -138,7 +138,7 @@ export const FACADE = `
     float below = high - at.y, own = vSeed, own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3), fine = 1. - smoothstep(.03, .07, max(wide.x * .4, wide.y)); bool street = vFront > 1.5, over = vFront > .9, shops = vFront > 3.5; tilt = vec2(0.); veil = 0.; lamp = 0.;
     float warmth = vPaint.g / max(vPaint.r, .001), bright = dot(vPaint, vec3(.3, .59, .11));
     int m = k == 0 ? 0 : k == 1 ? (bright > .3 ? (own2 < .5 ? 1 : 0) : warmth > .33 && bright < .2 ? 2 : warmth < .6 ? 0 : 4) : k == 2 ? (bright < .42 ? 6 : 1) : k == 4 ? (warmth < .64 || bright > .5 ? 0 : 3) : k == 5 ? (warmth < .6 ? 0 : 7) : k == 6 ? (warmth < .5 || own2 < .3 ? 0 : own2 < .65 ? 3 : 4) : 5;
-    if (faced > 1.5) m = 2; else if (faced > .5) m = k == 2 ? m : 1; vec3 c = wall; bool base = (k == 2 || k == 0 && faced > .5) && street && at.y < foot + max(storeys.x, 1.) * cell.y + .1 && !shops;
+    if (faced > 1.5) m = 2; else if (faced > .5) m = at.y < foot + storeys.x * cell.y && fract(vSeed * 11.3) < (k == 2 ? .18 : .40) ? 8 : k == 2 ? m : 1; vec3 c = wall; bool base = (k == 2 || k == 0 && faced > .5) && street && at.y < foot + max(storeys.x, 1.) * cell.y + .1 && !shops;
     if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * (1. - smoothstep(.02, .05, wide.y)) * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
     else if (k == 3) c = wall; else c = skin(wall, m, at, wide, face, m == 1 || m == 6 ? (base ? .045 : k == 1 ? .005 : .010) : m == 2 && own3 > .4 ? .006 : 0.);
     if (k == 8 && m == 5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .008, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .008, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .55 * max(d.x, d.y); }
@@ -165,10 +165,10 @@ export const FACADE = `
     // Ornament of the wall itself: courses of stone, corners, a plinth, columns.
     bool dressed = over && k != 3 && k != 5 && k != 6 && k != 8; float sillDepth = k == 1 ? .10 : .07;
     if (dressed && k != 4 && k != 7 && high > 9. && (own3 < .75 || storeys.x > 0.)) {   // a course of stone over the ground floor, another under the top one
-      for (int i = 0; i < 2; i++) { float y = i == 0 ? (storeys.x > 0. ? foot + storeys.x * cell.y : shops ? foot + .12 : foot + cell.y * (k == 1 && foot > 0. ? .02 : 1.02)) : foot + (last - max(storeys.y, 1.)) * cell.y; if (i == 1 && (last < 3.5 || k == 1)) break; float b = jut(at, slip, vec2(-1e4, y - .13), vec2(1e4, y + .13), .09, w, turn, spot); c = mix(c, trim * (1. + dirt * .3), b); tilt = mix(tilt, turn + vec2(0., (spot.y - y) * 5.), b); veil = max(veil, shade(at, ray, vec2(-1e4, y - .13), vec2(1e4, y + .13), .09, w) * (1. - b)); c *= 1. - .30 * (1. - b) * under(y - .13 - at.y, .30); }
+      for (int i = 0; i < 2; i++) { float y = i == 0 ? (storeys.x > 0. ? foot + storeys.x * cell.y : shops ? foot + .12 : foot + cell.y * (k == 1 && foot > 0. ? .02 : 1.02)) : foot + (last - max(storeys.y, 1.)) * cell.y; if (i == 1 && (last < 3.5 || k == 1)) break; if (abs(at.y - y) > 1.1) continue; float b = jut(at, slip, vec2(-1e4, y - .13), vec2(1e4, y + .13), .09, w, turn, spot); c = mix(c, trim * (1. + dirt * .3), b); tilt = mix(tilt, turn + vec2(0., (spot.y - y) * 5.), b); veil = max(veil, shade(at, ray, vec2(-1e4, y - .13), vec2(1e4, y + .13), .09, w) * (1. - b)); c *= 1. - .30 * (1. - b) * under(y - .13 - at.y, .30); }
     }
     if (k == 0 && over && run.y > 5. && own2 > .62 && high > 8. && at.y > foot && below > .9) { float row = floor(at.y / .42), long_ = mod(row, 2.) < 1. ? .62 : .40, d = min(run.x, run.y - run.x), f = fract(at.y / .42) * .42; float b = 1. - smoothstep(long_ - w.x, long_ + w.x, d); c = mix(c, trim * (1. - .4 * (1. - inside(.012, .408, f, w.y))) * (1. + dirt * .3), b); tilt *= 1. - b; }   // corner stones
-    if (street && !shops && k != 3 && k != 5 && k != 7 && foot < .1) { float b = jut(at, slip, vec2(-1e4, -1.), vec2(1e4, .82), .05, w, turn, spot); vec3 stone = k == 0 || k == 4 ? mix(trim, vec3(.33, .32, .30), .6) : trim * .82; c = mix(c, stone * (.8 + .4 * surface(at, 6).r), b); tilt = mix(tilt, turn, b); }   // the plinth
+    if (street && !shops && k != 3 && k != 5 && k != 7 && foot < .1 && at.y < 1.1) { float b = jut(at, slip, vec2(-1e4, -1.), vec2(1e4, .82), .05, w, turn, spot); vec3 stone = k == 0 || k == 4 ? mix(trim, vec3(.33, .32, .30), .6) : trim * .82; c = mix(c, stone * (.8 + .4 * surface(at, 6).r), b); tilt = mix(tilt, turn, b); }   // the plinth
     if (k == 7 && over) {   // columns between the windows, a ledge over every floor
       float x = (abs(fract(g.x + .5) - .5)) * cell.x * sign(fract(g.x + .5) - .5), r = min(p.x * cell.x * .62, .22), y = q.y, shaft = line(x, r, w.x), cap = max(inside(hi.y - .05, hi.y + .22, y, w.y), inside(lo.y - .42, lo.y - .05, y, w.y)) * line(x, r * 1.3, w.x); if (at.y > foot) { tilt = mix(tilt, vec2(x / r * 1.6, 0.), shaft * step(lo.y - .4, y) * step(y, hi.y + .2)); c *= 1. - .35 * smoothstep(.55, 1., abs(x) / r) * shaft - .4 * inside(r, r * 1.35, abs(x), w.x); tilt = mix(tilt, vec2(0., (fract(y / .11) - .5) * 1.4 * fine), cap); }
       float e = foot + floor((at.y - foot) / cell.y + .5) * cell.y, b = jut(at, slip, vec2(-1e4, e - .11), vec2(1e4, e + .10), .28, w, turn, spot) * step(foot - .1, e); c = mix(c, wall * (1. + dirt * .3), b); tilt = mix(tilt, turn + vec2(0., (fract((spot.y - e) / .1) - .5) * 1.2 * fine), b); veil = max(veil, shade(at, ray, vec2(-1e4, e - .11), vec2(1e4, e + .10), .28, w) * (1. - b));
@@ -186,11 +186,11 @@ export const FACADE = `
     if (what > 0) {
       vec2 mid = (lo + hi) * .5, half_ = (hi - lo) * .5; float over_ = arch > 0. ? arch * (1. - sqrt(max(0., 1. - pow(clamp((q.x - mid.x) / half_.x, -1., 1.), 2.)))) : 0., open = inside(lo.x, hi.x, q.x, w.x) * inside(lo.y, hi.y - over_, q.y, w.y); vec2 h = q + slip * D; bool door = what == 2 || what == 3 || what == 5;
       if (open < 1.) {   // what frames the opening
-        if (!door && k != 8) {
+        if (!door && k != 8 && q.y < lo.y + .35) {
           vec2 a = vec2(lo.x - .07, lo.y - .13), b = vec2(hi.x + .07, lo.y); if (k == 4) { a.x = lo.x; b.x = hi.x; } float s = jut(q, slip, a, b, sillDepth, w, turn, spot); c = mix(c, k == 5 ? vec3(.78) : trim * (1.04 + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, sillDepth, w) * (1. - s)); c *= 1. - .30 * step(q.y, lo.y - .13) * smoothstep(1.3, .0, lo.y - .13 - q.y) * inside(lo.x, hi.x, q.x, .10) * max(0., .15 - dirt * 1.6);   // the sill, and where the rain runs off it
         }
         float rise = q.y - hi.y + over_, along = q.x - mid.x;
-        if (k == 1 || k == 2 && own2 > .55 || what == 2 && k != 5) {   // a lintel that sticks out like a small roof
+        if (rise < -1.4) {} else if (k == 1 || k == 2 && own2 > .55 || what == 2 && k != 5) {   // a lintel that sticks out like a small roof
           float far = k == 1 ? .16 : .10, e = k == 1 ? .16 : .08; vec2 a = vec2(lo.x - e, hi.y + .14), b = vec2(hi.x + e, hi.y + .30); if (arch < .3) { float s = jut(q, slip, a, b, far, w, turn, spot); c = mix(c, trim * (1. + dirt * .3), max(s, inside(lo.x - e * .6, hi.x + e * .6, q.x, w.x) * inside(0., .16, rise, w.y))); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, far, w) * (1. - s)); } else { float ring = smoothstep(-w.x, w.x, .16 - abs(length(vec2(along, q.y - hi.y + half_.x)) - half_.x - .08)) * step(hi.y - half_.x, q.y); c = mix(c, trim, ring); }
         } else if (k == 0 || k == 4 && m == 0 && own2 > .5 || k == 6) {
           float band = inside(lo.x - .10, hi.x + .10, q.x, w.x) * inside(0., own2 < .5 ? .20 : .21, rise, w.y); if (own2 < .5 || k == 6) { c = mix(c, trim * (1. + dirt * .3), band); tilt *= 1. - band; } else { float j = fract((q.x - lo.x) / .067 - along * rise * 1.2); c = mix(c, wall * (.82 + .24 * hash(vec3(floor((q.x - lo.x) / .067 - along * rise * 1.2), id.y, face))) * (1. - .3 * fine * (1. - inside(.08, .92, j, w.x / .067))), band * step(.5, fine + .5)); tilt *= 1. - band; }   // a stone, or bricks on end
@@ -259,7 +259,7 @@ export const FACADE = `
     if (k == 1 && foot > 0. && shop < 1. && at.y < foot && fract(vSeed * 7.31) < .66 && vPaint.g / max(vPaint.r, .001) < .6 && !brownstone(k)) { faced = 2.; wall = fract(vSeed * 23.9) < .72 ? vec3(.215, .135, .098) : vec3(.42, .385, .33); }   // the low floor of a brick row house
     bool bare = (k == 0 || k == 1 || k == 7) && vFront > .4 && vFront < .6 && high < 32. && hash(vec3(floor(g.x), face, vSeed)) > .16; if (bare) holes = false;   // most side walls between neighbours have few windows
     float unit = 5.2, nr = 0.; vec3 tone = vec3(0.); if (base > 0.) { if (run.y > 0.) unit = run.y / max(1., floor(run.y / 5.6 + .5)); float X = (run.y > 0. ? run.x : at.x) / unit; nr = floor(X); tone = mix(wall * .6, (vec3(hash(vec3(nr, face, 1.)), hash(vec3(nr, face, 2.)), hash(vec3(nr, face, 3.))) * .6 + .25) * vec3(.42, .30, .26), .5); }
-    float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.10, .17, px), iron = 0., ironShade = 0., dim = mix(.70, 1., smoothstep(0., min(14., high * .6 + 1.), vWall.y)); vec3 c;   // less sky reaches the foot of a wall
+    float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.075, .12, px), iron = 0., ironShade = 0., dim = mix(.70, 1., smoothstep(0., min(14., high * .6 + 1.), vWall.y)); vec3 c;   // less sky reaches the foot of a wall
     if (sharp > 0. && !bare && (k == 0 || k == 1) && high > 12.5 && high < 25. && vFront > 1.5 && vSeed > .3 && hash(vec3(face, vSeed, 7.)) < .55 && vWall.y > 4.6 && below > 1.4) { vec3 v = normalize(vWall - cameraPosition); vec2 slip = vec2(dot(v.xz, vec2(-fn.z, fn.x)), v.y) / max(abs(dot(v, fn)), .22); iron = escape(g - slip * .9 / cell, cell, aa) * smoothstep(uIron * .93, uIron + .01, distance(vWall, cameraPosition)); ironShade = escape(g - vec2(.45, -.6) / cell, cell, aa * 2.); }
     if (close < 1.) {
       float w = clamp(fine * .6, .012, .25), pane = inside(p.x, p.y, f.x, w) * inside(p.z, p.w, f.y, w) * body;

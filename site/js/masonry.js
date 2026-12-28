@@ -46,19 +46,22 @@ export const MASONRY = `
       float burnt = step(.90, a); brick *= 1. + fine * ((a - .5) * .36 - .38 * burnt) + (s.r - .5) * 1.0; brick = mix(brick, brick * vec3(1.12, .95, .84), (fract(a * 17.) - .5) * 1.6 * fine);
       float split = ends * line(fract(along) - .5, .022, w.x / .21) * fine; c = mix(brick, joint * (.75 + .5 * s.r), max(smoothstep(.62, .22, s.a), split)); tilt += rough * .85;
       float cluster = hash(vec3(floor(at.x / .84 - .5 * mod(floor(at.y / .268), 2.)), floor(at.y / .268), face + 9.)) - .5; c *= 1. + cluster * .13 * smoothstep(.014, .04, px) * (1. - smoothstep(.10, .25, px));   // from where single bricks can't be told apart, uneven patches still can
+    } else if (m == 8) { c *= (1. + (s.r - .5) * 1.1) * (.62 + .62 * s.a); tilt += rough * 1.5;   // blocks left rough
     } else {
       c *= 1. + (s.r - .5) * (m == 5 ? .5 : m == 1 ? .75 : 1.); tilt += rough * (m == 5 ? .35 : .9);
       if (cut > 0.) {   // blocks in courses, their joints a little open
         vec2 size = m == 2 ? vec2(1.05, .52) : vec2(1.22, .61); float row = floor(at.y / size.y), x = at.x / size.x + .5 * mod(row, 2.), id = floor(x); vec2 d = (.5 - abs(vec2(fract(x), fract(at.y / size.y)) - .5)) * size; float a = hash(vec3(id, row, face + 2.)), fade = 1. - smoothstep(.2, .6, wide.y);
-        c *= mix(vec3(1.), vec3(1.02, 1., .95), (fract(a * 7.) - .5) * 2. * fade) * (1. + (a - .5) * .20 * fade); vec2 j = 1. - smoothstep(cut * .5 - w, cut * .5 + w, d); j *= min(vec2(1.), cut / max(wide, .001)); c *= 1. - .55 * max(j.x, j.y);
+        c *= mix(vec3(1.), vec3(1.02, 1., .95), (fract(a * 7.) - .5) * 2. * fade) * (1. + (a - .5) * .15 * fade); vec2 j = 1. - smoothstep(cut * .5 - w, cut * .5 + w, d); j *= min(vec2(1.), cut / max(wide, .001)); c *= 1. - .55 * max(j.x, j.y);
         vec2 lip = (1. - smoothstep(vec2(cut * .5), cut * 1.5 + w, d)) * step(.015, cut); tilt += (vec2(fract(x), fract(at.y / size.y)) - .5) * 4. * lip * (1. - j);
       }
     }
     return c;
   }
+  /** Large stains, read the cheap way: they are soft anyway. */
+  float stain(vec2 q, vec2 size) { vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 0., 8.)).r; }
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
-    float a = surface(at + face * 3.1, 7).r - .5, runs = textureGrad(uSurface, vec3(at.x / 4.6 + face * .37, at.y / 21. + face * .11, 7.), vec2(slope.x / 4.6, slope.y / 21.), vec2(slope.z / 4.6, slope.w / 21.)).r - .5; dirt = a;
+    float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
     float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .42 + runs * .30) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
     if (m == 0 && below > 1.5) {   // mended patches, their edges along the courses
       vec2 q = at / vec2(3.36, 2.68), i = floor(q), f = fract(q); float h = hash(vec3(i, face + 51.)); if (h < .055) { vec2 lo = vec2(.05 + .3 * fract(h * 97.), .1 + .3 * fract(h * 231.)), hi = lo + vec2(.25 + .4 * fract(h * 411.), .2 + .35 * fract(h * 713.)), w = wide / vec2(3.36, 2.68) + .004; c *= mix(vec3(1.), h < .028 ? vec3(1.18, 1.16, 1.12) : vec3(.84, .86, .90), inside(lo.x, hi.x, f.x + .016 * mod(floor(at.y / .067), 2.), w.x) * inside(lo.y, hi.y, f.y, w.y)); }
