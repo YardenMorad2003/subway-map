@@ -137,13 +137,13 @@ export class Water extends THREE.Mesh {
     const r = this.renderer, was = r.getRenderTarget(), alpha = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate; r.setClearColor(0, 0); r.shadowMap.autoUpdate = false; r.autoClear = false;
     try { what(r); } finally { r.setRenderTarget(was); r.setClearColor(colour, alpha); r.autoClear = auto; r.shadowMap.autoUpdate = shade; }
   }
-  /** How many pixels high the nearest water in view is at most, as if nothing stood in front of it. */
+  /** How many pixels high the nearest water in view is at most. Water that houses hide doesn't count, as long as hidden.js looks from the same place. */
   extent(camera, D) {
-    const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
+    const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(), { cover } = this.city, houses = cover.on && Math.abs(cover.x - x) + Math.abs(cover.y + z) + Math.abs(cover.h - y) < 1; camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
     const n = Math.ceil(reach / w.size), cx = Math.floor(x / w.size), cy = Math.floor(-z / w.size);
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const k = (j - w.y) * w.w + i - w.x; if (i < w.x || i >= w.x + w.w || j < w.y || j >= w.y + w.h || !(w.bits[k >> 3] >> (k & 7) & 1)) continue;
-      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; near = Math.max(1, a - wide);
+      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; if (houses && cover.box(i * w.size, j * w.size, (i + 1) * w.size, (j + 1) * w.size, 0)) continue; near = Math.max(1, a - wide);
     }
     return innerHeight * (y - LEVEL) / near / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
