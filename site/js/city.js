@@ -83,7 +83,7 @@ export class City {
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } }; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
+    this.glass = this.signs.glass; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });

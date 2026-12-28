@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { hash, SHOP } from './front-places.js';
-import { Flat } from './signs.js';
+import { Flat, HOLE } from './signs.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
 /** The pictures in shops.webp, in the order of tools/shops/pack.py. */
@@ -65,7 +65,7 @@ const MIRROR = `uniform vec3 uHaze, uSkyTop; vec3 reflected(vec3 r, float rough)
 export class Shops {
   /** `fronts` and `signs` are those of City. */
   constructor(base, small, signs, fronts) {
-    this.base = base; this.small = small; this.signs = signs; this.fronts = fronts; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.far = small ? 62 : 105; this.near = signs.near; fronts.shops = this.near; this.faces = 0; fronts.onshops = (k, rows) => { const [i, j] = k.split('_').map(Number); this.cells.set(k, { i, j, rows, patches: null }); };
+    this.base = base; this.small = small; this.signs = signs; this.fronts = fronts; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.far = small ? 62 : 105; this.near = signs.near; fronts.shops = this.near; this.faces = 0; fronts.onshops = (k, rows) => { const [i, j] = k.split('_').map(Number); for (const p of this.cells.get(k)?.patches?.values() || []) if (p.meshes) this.drop(p); this.cells.set(k, { i, j, rows, patches: null }); };
     const t = this.rooms = { value: null }, flat = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length); flat.needsUpdate = true; t.value = flat; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
@@ -83,9 +83,9 @@ export class Shops {
   make(uniforms) {
     const m = new THREE.MeshLambertMaterial({ ...COVER });
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tint; attribute vec3 extra; varying vec4 vTint; varying vec3 vExtra; varying float vHigh; uniform float uDay; ${NEAR}`).replace('#include <project_vertex>', `#include <project_vertex>
+      Object.assign(s.uniforms, uniforms, this.signs.glass); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tint; attribute vec3 extra; varying vec4 vTint; varying vec3 vExtra; varying float vHigh; uniform float uDay; ${NEAR}`).replace('#include <project_vertex>', `#include <project_vertex>
         vTint = vec4(pow(tint.rgb / 255., vec3(2.2)), tint.a); vExtra = extra; vHigh = position.y; ${GONE} if (vTint.a > 15.5 && uDay > .5) gl_Position = vec4(2., 2., 2., 1.);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTint; varying vec3 vExtra; varying float vHigh, vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
+      s.fragmentShader = s.fragmentShader.replace('void main() {', HOLE + '\nvoid main() { window_();').replace('#include <common>', `#include <common>\nvarying vec4 vTint; varying vec3 vExtra; varying float vHigh, vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
         float roll(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
         float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(roll(i), roll(i + vec2(1, 0)), f.x), mix(roll(i + vec2(0, 1)), roll(i + 1.), f.x), f.y); }`)
         .replace('#include <color_fragment>', `
@@ -108,9 +108,9 @@ export class Shops {
   panes(uniforms) {
     const m = new THREE.MeshLambertMaterial({ ...COVER });
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 at; attribute vec4 box, door; attribute vec3 metal; varying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; ${NEAR}`)
+      Object.assign(s.uniforms, uniforms, this.signs.glass); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 at; attribute vec4 box, door; attribute vec3 metal; varying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; ${NEAR}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\nvAt = at; vBox = box; vDoor = door; vMetal = metal; vec3 to = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; vLook = vec3(dot(to, vec3(normal.z, 0., -normal.x)), to.y, -dot(to, normal)); ${GONE}`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
+      s.fragmentShader = s.fragmentShader.replace('void main() {', HOLE + '\nvoid main() { window_();').replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
         const float STEPS = ${this.small ? 6 : 12}.; const vec2 ROOM = vec2(5.2, 3.0875); vec2 onto(vec3 p) { vec2 v = (p.xy - ROOM * .5) * 6. / (6. + p.z) / ROOM + .5; return vec2(v.x, 1. - v.y); }
         float wall = 0.;   // whether the last look met a bare wall
         /** What a look into the room meets. p, d: from where and which way, x to the right, y up, z in. */
@@ -268,11 +268,11 @@ export class Shops {
     const e = this.fronts.eye?.position; this.object.visible = on && D < 700 && !!e && e.y < 160; if (!this.object.visible) { this.near.value = 0; return; } if (!this.loading) this.loading = this.load().catch(err => { console.warn('Shops did not load', err); });
     const x = e.x, y = -e.z, far = this.far * max(.5, most), reach = far + 25; let todo = 0, gone = [], ready = true; this.faces = 0;
     for (const [k, c] of this.cells) {
-      const gap = hypot(max(c.i * CELL - x, 0, x - (c.i + 1) * CELL), max(c.j * CELL - y, 0, y - (c.j + 1) * CELL)); if (gap > 2500) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) this.drop(p); this.cells.delete(k); continue; } if (gap > reach) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) gone.push([1e9, p]); continue; }
+      const gap = hypot(max(c.i * CELL - x, 0, x - (c.i + 1) * CELL), max(c.j * CELL - y, 0, y - (c.j + 1) * CELL)); if (this.fronts.cells?.has(k) === false) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) this.drop(p); this.cells.delete(k); continue; } if (gap > reach) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) gone.push([1e9, p]); continue; }
       if (!c.patches) { const names = this.signs.names(k); if (!names) { ready = false; continue; } this.sort(c, names); }
       for (const p of c.patches.values()) { const d = hypot(p.x - x, p.y - y) - 36; if (d < reach) { if (!p.meshes) { if (todo++) continue; this.build(p); } this.faces += p.count; const fine = d < (this.small ? 22 : 48), u = p.solid.userData; p.solid.geometry.setDrawRange(0, fine ? u.all : u.core); if (p.pool) p.pool.visible = shared.uDay.value < .95; for (const m of p.meshes) if (m !== p.pool) m.visible = true; } else if (p.meshes) { for (const m of p.meshes) m.visible = false; gone.push([d, p]); } }
     }
     if (gone.length > 24) { gone.sort((a, b) => b[0] - a[0]); for (const [, p] of gone.slice(0, gone.length - 24)) this.drop(p); }
-    this.waiting = todo > 1 || !ready || this.rooms.value.image.width < 2; if (this.waiting) this.changed = true; this.near.value = this.cells.size && ready && todo < 2 && this.rooms.value.image.width > 1 ? far : this.near.value;   // the flat ones stay until these are there
+    this.waiting = todo > 1 || !ready || this.rooms.value.image.width < 2; if (this.waiting) this.changed = true; this.near.value = this.cells.size && ready && todo < 2 && this.rooms.value.image.width > 1 ? far : this.cells.has(floor(x / CELL) + '_' + floor(y / CELL)) ? this.near.value : 0;   // the flat ones stay until these are there
   }
 }

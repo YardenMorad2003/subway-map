@@ -40,18 +40,21 @@ export class Flat {
   mesh(material) { const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3], ['glow', this.G, 1], ['spot', this.S, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.I); return new THREE.Mesh(g, material); }
 }
 
+/** For fragment shaders of Lambert materials: when a wall stands in the way of the view, what is on it opens the same round window (see city.see). */
+export const HOLE = 'uniform float uSolid, uGlassTo, uHole; void window_() { if (uHole > 0. && uSolid < .6 && length(vViewPosition) < uGlassTo && length(vViewPosition.xy) < uHole * 1.25 * max(vViewPosition.z, .1)) discard; }';
+
 export class Signs {
   constructor(base, small) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.letters = new Letters(small ? 1024 : 2048); this.near = { value: 0 };
+    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.letters = new Letters(small ? 1024 : 2048); this.near = { value: 0 }; this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } };
     this.board = this.material({ side: THREE.DoubleSide }); this.ink = this.material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   }
   /** Boards and letters take the light of the street; at night some shine. */
   material(more) {
     const m = new THREE.MeshLambertMaterial({ map: this.letters.texture, vertexColors: true, ...more });
     m.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; s.uniforms.uNear = this.near; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; attribute vec3 spot; varying float vGlow, vShown; uniform float uNear;').replace('#include <project_vertex>', `#include <project_vertex>
+      s.uniforms.uDay = shared.uDay; s.uniforms.uNear = this.near; Object.assign(s.uniforms, this.glass); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; attribute vec3 spot; varying float vGlow, vShown; uniform float uNear;').replace('#include <project_vertex>', `#include <project_vertex>
         vGlow = glow; float gap = distance(cameraPosition.xz, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); vShown = spot.z < -.5 ? 1. - smoothstep(uNear * .87, uNear, gap) : 1.; if (spot.z > .5 && gap < uNear * .87 || spot.z < -.5 && gap > uNear) gl_Position = vec4(2., 2., 2., 1.);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying float vGlow, vShown;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 lit = diffuseColor.rgb; diffuseColor.rgb *= mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a *= vShown;').replace('#include <opaque_fragment>', 'outgoingLight += lit * (mix(.10, 0., uDay) + vGlow * mix(1.05, .12, uDay));\n#include <opaque_fragment>');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying float vGlow, vShown;').replace('void main() {', HOLE + '\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\nwindow_(); vec3 lit = diffuseColor.rgb; diffuseColor.rgb *= mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a *= vShown;').replace('#include <opaque_fragment>', 'outgoingLight += lit * (mix(.10, 0., uDay) + vGlow * mix(1.05, .12, uDay));\n#include <opaque_fragment>');
     }; return m;
   }
   async start() { const v = await fetch(this.base + 's/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.colours = v.colours.map(p => p.map(c => new THREE.Color('#' + c))); this.trades = v.colours.map(trade); this.files = new Set(v.files); }
