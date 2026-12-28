@@ -64,7 +64,7 @@ export class Earth {
   }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { const t = this.light; return t.gain[t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0]; }
-  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
+  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[(what.live ? Math.floor(what.live[0] / 500) + Math.floor(what.live[1] / 500) & 1 : id) % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
 
   /** Make the empty textures. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
   room() { this.table.image.data.fill(0); this.table.needsUpdate = true; for (const l of this.levels) { l.held.clear(); this.store(l.texture, l.n * PIECE, null); } }
@@ -92,7 +92,7 @@ export class Earth {
       for (let i = Math.ceil(cx - h); i <= cx + h; i++) for (let j = Math.ceil(cz - h); j <= cz + h; j++) {
         const slot = ((i % l.n) + l.n) % l.n + (((j % l.n) + l.n) % l.n) * l.n, at = l.held.get(slot); if (at && at.i === i && at.j === j) { at.used = now; continue; }
         const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - x, Z - z); if (d >= far + l.size) continue;
-        if (near) { BALL.center.set(X, 20, Z); BALL.radius = l.size * .75 + 20; if (!SEEN.intersectsSphere(BALL) || Math.hypot(Math.max(0, Math.hypot(X - e.x, Z - e.z) - l.size * .7), e.y * .85) * per > l.skip) continue; }   // only what is in sight, and near enough to be seen
+        if (near) { BALL.center.set(X, 20, Z); BALL.radius = l.size * .75 + 20; if (!SEEN.intersectsSphere(BALL) || Math.hypot(Math.max(0, Math.hypot(X - e.x, Z - e.z) - l.size * .7), e.y * .85) * per > l.skip * .9) continue; }   // only what is in sight, and near enough to be seen
         list.push([d / l.size + (last - l.i) * (last > 3 ? 1.3 : 2), l, i, j, slot]);
       }
     }

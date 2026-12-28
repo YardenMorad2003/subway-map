@@ -19,10 +19,16 @@ async function sheet(url) {
 const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile';
 const col = (x, z) => (x / KX + LON0 + 180) / 360 * 2 ** z, row = (y, z) => (1 - Math.asinh(Math.tan((y / KY + LAT0) * Math.PI / 180)) / Math.PI) / 2 * 2 ** z;
 const CURVE = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** .92);
-/** The web map tiles for a piece, still packed, each with where it goes in the piece. `some`: where there is none, leave it out. */
+/** One of them, still packed; null where there is none. The last few hundred are kept, about 5 MB, because pieces side by side share tiles. */
+const kept = new Map();
+function tile(url) {
+  let t = kept.get(url); if (t) return t; t = fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
+  t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > 300) kept.delete(kept.keys().next().value); return t;
+}
+/** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out. */
 function tiles(from, [west, north, size, z], some) {
   const a = col(west, z), b = col(west + size, z), c = row(north, z), d = row(north - size, z), kx = SIDE / (b - a), ky = SIDE / (d - c), jobs = [];
-  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) jobs.push(fetch(`${from}/${z}/${j}/${i}`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(async r => { if (!r.ok) { if (some && r.status === 404) return null; throw new Error('HTTP ' + r.status); } if (/json|text/.test(r.headers.get('content-type'))) throw new Error('no picture'); return [await r.blob(), (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; }));
+  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) jobs.push(tile(`${from}/${z}/${j}/${i}`).then(blob => { if (blob) return [blob, (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; if (some) return null; throw new Error('HTTP 404'); }));
   return Promise.all(jobs);
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
@@ -56,12 +62,12 @@ async function best(list, url, sx, sy, side, over) {
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
   free(ours); if (!over?.length) return im;
-  const kept = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
+  const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   for (const { year, list, shapes } of over) {
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) { w[k] = w[k] * a + b; w[k + 1] = w[k + 1] * c + d; w[k + 2] = w[k + 2] * e + f; }
-    two.putImageData(kept, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); kept.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
+    two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
   }
-  return kept;
+  return done;
 }
 /** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. */
 const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1] }; let fresh = null;
