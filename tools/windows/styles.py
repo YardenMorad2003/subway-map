@@ -30,7 +30,9 @@ def pick(r, a):
     """The style of one building, r, as a name; `a` is a number of its own, 0 to 1, for what the records leave open."""
     k, h, w, y, use, one = r.kind, r.high, r.front or (r.area ** .5), r.year, r.bldgclass, r.bldgclass[:1]; of = lambda *l: l[min(len(l) - 1, int(a * len(l)))]; s = (r.l_style_prim if r.l_style_prim not in ('', 'Not determined') else r.l_style_sec if r.l_style_sec != 'Not determined' else '').lower(); tall, office = h > 23, one in 'OKJLP' or use[:2] in ('RB', 'RK')
     if k == IRON:
-        return 'store and loft' if h > 24 or y > 1888 or w > 20 else 'cast iron with arches' if 'italianate' in s or y and y < 1872 or a < .35 else 'cast iron'
+        if 'italianate' in s or 'empire' in s or 1 < y < 1872: return 'cast iron with arches' if a < .7 else 'cast iron'
+        if 'grec' in s or 'renaissance' in s and y < 1896 or y < 1889: return of('cast iron', 'cast iron', 'cast iron', 'cast iron with arches', 'store and loft')
+        return 'store and loft' if h > 20 or a < .6 else 'cast iron'
     if k == GLASS:
         if not y: y = 2015
         if y < 1975: return 'glass, 1950s' if a < .7 else 'bronze and glass'
