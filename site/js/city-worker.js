@@ -41,9 +41,10 @@ const paint = (W, L, at, axis, foot, seed, way = 0, style = 0) => { const p = lo
 
 /** `tiled`: a square of houses outside the city, in tiles. `tops` then has a byte for each roof from tools/photo/roofs.py, and `hues` their colours; `bare`: nothing on the roofs; `few`: with the least corners, for phones. */
 function buildings(list, ox, oy, known, tiled = false, few = false, tops = null, hues = null, bare = false) {
-  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, rowed = tiled && rows(list.map(b => ring(b, 2))); if (tops?.length !== list.length) tops = null;
+  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null;
+  const lone = k => !rowed[k] && Math.abs(Math.abs(area(outlines[k])) - 130) < 90, usually = tiled && list.filter((b, k) => lone(k)).map(b => b[0] / 10).sort((a, b) => a - b), most = tiled && Math.max(9.5, 1.6 * (usually[usually.length >> 1] || 0));   // a small house that stands alone and is far taller than its neighbours was measured with the tree above it
   list.forEach((b, k) => {
-    const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
+    const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) I = parts[(h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3];
     const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
