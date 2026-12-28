@@ -31,6 +31,7 @@ class Sheet {
   }
 }
 
+const inside = (r, x, y) => { let yes = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) yes = !yes; return yes; };
 /** `fields`: from works.json, `airports`: from planes.json. */
 export function airfield(fields, airports) {
   const s = new Sheet();
@@ -39,7 +40,9 @@ export function airfield(fields, airports) {
     for (const [kind, hard, p] of lines) if (kind === 1) s.strip(p, 21, SHOULDER, hard);
     f.aprons.forEach((r, i) => s.area(r.map(pairs), (i * .37 + .1) % 1));
     for (const [, p] of stands) s.strip([...p.slice(0, -1), p.at(-1)], 7, STAIN);
-    for (const [kind, hard, p] of lines) s.strip(p, kind === 1 ? 12.2 : 11.6, TAXI, hard); for (const [kind, hard, p] of lines) s.strip(p, kind === 1 ? 10.9 : 11.2, INNER, hard);
+    const slabs = f.aprons.map(r => r.map(pairs)), bare = p => { let n = 0, all = 0; for (let i = 1; i < p.length; i++) for (const t of [.2, .5, .8]) { const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, y = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); all += l; if (slabs.some(r => inside(r[0], x, y) && !r.slice(1).some(h => inside(h, x, y)))) n += l; } return n > all * .55; };
+    const paved = lines.filter(([kind, , p]) => kind === 1 || !bare(p));   // a lane between the stands is only a line on the slabs
+    for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 12.2 : 11.6, TAXI, hard); for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 10.9 : 11.2, INNER, hard);
     const done = []; runs.forEach(([name, [x, y, hx, hy, long, wide]], i) => { const k = [[x, y], [x + hx * long * 10, y + hy * long * 10]].map(v => v.map(n => n / 10)).sort((a, b) => a[0] - b[0]); if (done.some(([a, b]) => Math.hypot(a[0] - k[0][0], a[1] - k[0][1]) + Math.hypot(b[0] - k[1][0], b[1] - k[1][1]) < 300)) return; done.push(k); s.strip([[x / 10, y / 10], [x / 10 + hx * long, y / 10 + hy * long]], wide / 2 + 9, RUNWAY, Math.floor(wide / 2) + (f.paved[i] ? .5 : 0)); });
     for (const [name, [x, y, hx, hy, long, wide, inset]] of runs) {   // what one reads and aims at when landing
       const at = (u, v) => [x / 10 + hx * u + hy * v, y / 10 + hy * u - hx * v], from = inset + 6, bars = wide > 50 ? 8 : 6;

@@ -59,6 +59,8 @@ const SHAPES = {
   },
   /** A round basin of a sewage works, one metre in radius; heights in metres. */
   basin(k) { const n = k.fine ? 40 : 20; k.round(0, 0, [[0, 1], [1, 1]], '#b9b6ab', M.CONCRETE, n); const a = rgb('#c6c3b8'); let was; for (let i = 0; i <= n; i++) { const t = i / n * 2 * PI, q = [1, .955].map(r => k.point([cos(t) * r, 1, sin(t) * r], [0, 1, 0], a, M.CONCRETE, i, r)); if (was) k.I.push(was[0], was[1], q[1], was[0], q[1], q[0]); was = q; } k.disc(0, 0, .62, .96, '#4a5140', M.WATER, n); k.box(-.96, .06, 1, 1.5, -.018, .018, '#a9aca8', 0); k.round(0, 0, [[.6, .05], [2, .05]], '#9da09c', 0, 8, '#8d908c'); },
+  /** A basin with straight sides, one metre long and wide: a rim, a wall in the middle, water. */
+  pool(k) { for (const s of [-1, 1]) { k.box(-.5, .5, 0, 1, s > 0 ? .478 : -.5, s > 0 ? .5 : -.478, '#b9b6ab', M.CONCRETE); k.box(s > 0 ? .492 : -.5, s > 0 ? .5 : -.492, 0, 1, -.478, .478, '#b9b6ab', M.CONCRETE); } k.quad([-.492, .55, .478], [.492, .55, .478], [.492, .55, -.478], [-.492, .55, -.478], '#3f463a', M.WATER); },
   /** A railcar, one metre long, 3.05 wide: ends dark, sides of steel. The colour is that of its stripe; blue-white ones and red ones come from the same shape. */
   car(k) {
     const s = 1.525, r = [[-s, 1.12], [-s, 3.15], [-s * .86, 3.62], [-s * .45, 3.88], [s * .45, 3.88], [s * .86, 3.62], [s, 3.15], [s, 1.12]], roof = k.fine ? r : [r[0], r[1], [-s * .6, 3.86], [s * .6, 3.86], r[6], r[7]]; let u = 0;
@@ -95,6 +97,9 @@ const SHAPES = {
   transformer(k) { k.box(-2.4, 2.4, .3, 3.4, -1.4, 1.4, '#8d9492', M.BANDS); for (const s of [-1, 1]) k.box(-2, 2, .6, 3, s * 1.9 - .4, s * 1.9 + .4, '#7b8280', M.GRID); for (const x of [-1.5, 0, 1.5]) k.round(x, 0, [[3.4, .22], [5.2, .12]], '#6b4a3c', 0, 6, '#6b4a3c'); },
   /** Steel gates of a switchyard, 14 m wide and 11 m high, with their wires. */
   gate(k) { for (const z of [-7, 7]) k.beam([0, 0, z], [0, 11, z], .8, .8, '#8b908f', M.LATTICE); k.beam([0, 10.4, -7], [0, 10.4, 7], .9, .9, '#8b908f', M.LATTICE); for (const z of [-4.5, 0, 4.5]) { k.beam([0, 9.8, z], [0, 7.8, z], .22, .22, '#6b4a3c'); } }
+  ,
+  /** A cabin of the tramway, red, hung from its trolley 7 m above. */
+  cabin(k) { k.box(-3.3, 3.3, -9.2, -8.4, -1.95, 1.95, '#a8201f'); k.box(-3.3, 3.3, -8.4, -6.9, -1.95, 1.95, '#2a3338', M.GLASS); k.box(-3.3, 3.3, -6.9, -6.2, -1.95, 1.95, '#b3231f', 0, { below: true, top: '#d9dcd9' }); for (const s of [-1, 1]) k.beam([0, -6.2, s * .5], [0, -.3, s * .3], .28, .28, '#8c9192'); k.box(-2.9, 2.9, -.5, .2, -.95, .95, '#54595b'); }
 };
 /** One shape as lists for maker.js. */
 export function workShape(name, fine) { const k = new Kit(fine); SHAPES[name](k); return k.done(); }
@@ -115,3 +120,19 @@ export function jetBridges(all) {
     }
   } const out = k.done(); if (k.P.length / 3 > 65535) out.index = list(new Uint32Array(k.I), 1); return out;
 }
+
+/** The aerial tramway to Roosevelt Island: towers and ropes. pts: its stations and towers from OpenStreetMap; high: metres above the ground of the ropes there. Towers are two leaning legs with a head on which the ropes lie; their shape is by eye. */
+export function tramway(pts, high) {
+  const k = new Kit(), C = '#c9c0ad', n = pts.length, TRACK = 4.6;
+  for (let i = 1; i < n - 1; i++) {
+    const [x, y] = pts[i], a = pts[i - 1], b = pts[i + 1], l = hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, H = high[i], at = (s, side, up) => [x + dx * s - dy * side, up, -(y + dy * s + dx * side)], foot = H * .115;
+    for (const e of [-1, 1]) { for (const f of [-1, 1]) k.beam(at(f * foot, e * 7.4, 0), at(f * 1.3, e * 2.9, H - 3.4), 1.7, 1.7, C); for (const t of [.38, .70]) { const r = foot + (1.3 - foot) * t, w = 7.4 + (2.9 - 7.4) * t, h = (H - 3.4) * t; k.beam(at(-r, e * w, h), at(r, e * w, h), .9, .9, C); } }
+    for (const t of [.38, .70]) { const r = foot + (1.3 - foot) * t, w = 7.4 + (2.9 - 7.4) * t, h = (H - 3.4) * t; for (const f of [-1, 1]) k.beam(at(f * r, -w, h), at(f * r, w, h), .8, .9, C); }
+    for (const f of [-1.4, 1.4]) k.beam(at(f, -8.2, H - 2.6), at(f, 8.2, H - 2.6), 1.1, 1.9, C); for (const e of [-1, 1]) for (const g of [-.75, .75]) k.beam(at(-5.2, e * TRACK + g, H - .3), at(5.2, e * TRACK + g, H - .3), .4, .8, '#5c6164'); k.beam(at(-3.5, 0, H - 1.4), at(3.5, 0, H - 1.4), 9.8, .25, '#777c7d', M.GRID); k.box(...[at(0, 0, 0)[0] - .3, at(0, 0, 0)[0] + .3, H + .4, H + 1.1, at(0, 0, 0)[2] - .3, at(0, 0, 0)[2] + .3], '#ff2a1c', M.RED);
+    for (const e of [-1, 1]) k.box(at(0, e * 7.4, 0)[0] - 7, at(0, e * 7.4, 0)[0] + 7, 0, 1.2, at(0, e * 7.4, 0)[2] - 2.4, at(0, e * 7.4, 0)[2] + 2.4, '#a9a69c', M.CONCRETE);
+  }
+  for (let i = 0; i + 1 < n; i++) { const [a, b] = [pts[i], pts[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l, m = max(2, Math.round(l / 30)); for (const e of [-1, 1]) for (const g of [-.75, .75, 0]) for (let j = 0; j < m; j++) { const p = [j, j + 1].map(q => { const t = q / m, side = e * TRACK + g; return [a[0] + dx * l * t - dy * side, high[i] + (high[i + 1] - high[i]) * t - sag(l, t) - (g ? 0 : 1.2), -(a[1] + dy * l * t + dx * side)]; }); k.beam(p[0], p[1], .11, .11, '#3b3f41', M.LATTICE); } }
+  return k.done();
+}
+/** How far a rope hangs down between two towers l metres apart, at the share t of the way. */
+export const sag = (l, t) => 4 * t * (1 - t) * l * l / 9500;
