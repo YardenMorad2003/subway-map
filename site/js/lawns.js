@@ -278,7 +278,7 @@ export class Lawns {
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 4 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 4 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { const g = m.geometry; this.object.remove(m); if (m.material === this.gleams) { g.deleteAttribute('position'); g.setIndex(null); } g.dispose(); } } }
     const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
   }

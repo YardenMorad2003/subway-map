@@ -102,6 +102,8 @@ export class Things {
       vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, kind > 8 && kind < 14 ? ${.035 - SUNK} : .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
       fragmentShader: `varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }` })); m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
+  /** Take the glows of a square away, but not the corners that all squares share: with them the glows of the others would go out too. */
+  unlight(c) { if (!c.glow) return; const g = c.glow.geometry; this.lights.remove(c.glow); c.glow = null; g.deleteAttribute('position'); g.setIndex(null); g.dispose(); }
   /** Light at night: a pool on the ground under each lamp, and a glow round lamps and signals. */
   shine(uniforms) {
     const g = this.glow = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2].flatMap(k => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]), 3)); g.setIndex([0, 1, 2].flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
@@ -128,7 +130,7 @@ export class Things {
       const k = i + '_' + j; if (!this.files.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) c.glow.visible = dark;
     }
-    for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 6 : 16)) { this.cells.delete(k); c.dead = true; if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 6 : 16)) { this.cells.delete(k); c.dead = true; this.unlight(c); } }
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }, own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
@@ -150,7 +152,7 @@ export class Things {
       const t = next[patch[q]]++, [kind, x, y, turn, variant] = rows.slice(q * 5, q * 5 + 5), seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
       c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13) lights.push(x, -y, turn, kind * 256 + seed);
     }
-    if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); c.glow = null; }
+    this.unlight(c);
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
     this.was.x = 1e9;
   }
