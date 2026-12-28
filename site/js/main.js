@@ -255,7 +255,7 @@ function panel(now) {
 }
 
 // --- frame -----------------------------------------------------------------------------
-let sharp = 0, strain = 0, beat = 0, beats = [], turn = 0;
+let lens = 40, sharp = 0, strain = 0, beat = 0, beats = [], turn = 0;
 /** On a slow device, first draw fewer pixels, then half of the trees and small things with shadows that move less often, then fewer pixels again, and only if it still crawls the plain look. */
 function pace(ms) {
   const gap = ms - beat; beat = ms; if (gap > 250 || gap <= 0) return; beats.push(gap); if (beats.length < 60) return;
@@ -269,7 +269,7 @@ let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0
 function frame(ms, force) {
   if (!force) pace(ms);
   const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
-  const dt = Math.min(.25, (ms - last) / 1000); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
+  const dt = Math.max(0, Math.min(.25, (ms - last) / 1000)); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
   if (sec !== ticked) { ticked = sec; sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
   S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600;
   move(now, dt);
@@ -289,13 +289,14 @@ function frame(ms, force) {
         s.theta += turn * Math.min(1, dt * 1.6); camera.position.setFromSpherical(s).add(controls.target);
       }
     } else if (!S.follow) { const d = (2.1 * (1 - THREE.MathUtils.smoothstep(D, 25, 140)) - controls.target.y) * (force ? 1 : .1); if (Math.abs(d) > .001) { controls.target.y += d; camera.position.y += d; } }   // down in the street, look at what is at eye level
-    controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260) + .8 * (1 - THREE.MathUtils.smoothstep(D, 22, LOW));   // close to the ground the view may be level, and in the street it may go up the walls
+    controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260) + 1.1 * (1 - THREE.MathUtils.smoothstep(D, 22, LOW));   // close to the ground the view may be level, and in the street it may go up the walls
     if (fingers.active) { if (fingers.step(S.follow) && S.ride) { S.ride = false; S.panel = 0; } } else controls.update();
     const low = keys.low = street.on, by = keys.step(dt); if (street.step(dt, !S.follow)) S.still = ms; if (low !== street.on) S.panel = 0;
     if (by) { S.still = ms; if (by.moved && S.follow) { S.follow = S.ride = false; S.panel = 0; } else if (by.turned && S.ride) { S.ride = false; S.panel = 0; } }
   }
   if (camera.position.y < 1.7) camera.position.y = 1.7;
   street.come(force ? 9 : dt, !S.follow); camera.updateMatrixWorld();
+  camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   shine(D); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
@@ -341,13 +342,14 @@ function realism(ms, dt, D, force) {
   city.life.update(camera, real && !e.quiet && !painted(), S.hour);
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.corners.update(camera, real && !e.quiet && !painted(), city.things.most); if (city.corners.changed) { city.corners.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1)); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
 }
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2); sharp = sharp ? Math.min(sharp, dpr) : dpr; renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
+  camera.aspect = w / h; lens = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
 }
 
 /** Which layer colours the ground, if any: 'people', 'homes' or 'schools'. */
