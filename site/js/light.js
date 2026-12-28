@@ -3,22 +3,29 @@
 // The shader code goes into three.js's own building blocks, so every material that the sun lights, or that fades into the haze, takes it by itself.
 // Materials written from scratch use AIR and the values in `light`, which railway.js hands on in `shared`. In the plain look all of this is switched off.
 import * as THREE from 'three';
+import { FILM, camera } from './picture.js';
 
 const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
-/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
+/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
-export const AIR = `uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec2 uAirFrom;
+export const AIR = `${FILM}
+  uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec2 uAirFrom;
   float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
-  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)); }`;
-/** Shader code: openAt(place) is how much of the sky one sees from there, 1 in the open. */
-export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
+  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)) + uAirSun.rgb * (s * uFilm.w * .22); }`;
+/** Shader code. openAt(place): how much of the sky one sees from there, 1 in the open, less between houses and under trees.
+ *  reflected(direction, rough): what a shiny thing mirrors: the sky with its clouds, the houses along this very street and the dark road, taken from one small picture of everything around the camera. rough: 0 a mirror, car paint or glass, to 1 satin. Direction in the map's axes, pointing away from the thing; the result is light, like outgoingLight, before film(). Without the sun's own spot of light. One read of a texture.
+ *  Every Lambert material has both. Code placed in '#include <common>' comes before them and has to announce them first: `vec3 reflected(vec3 r, float rough);`. */
+export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
   float openAt(vec3 w) {
     vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
-    vec2 t = textureLod(uOpen, vec2(q.x, 1. - q.y), 0.).rg; return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))), k); }`;
+    vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))) * (1. - .46 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.)))), k); }
+  vec3 reflected(vec3 r, float rough) {
+    if (uAround.x <= 0.) return mix(vec3(.10), uAir.rgb, smoothstep(-.1, .1, r.y)); vec2 p = r.xz / (abs(r.x) + abs(r.y) + abs(r.z)); if (r.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
+    vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }`;
 
 {
   const C = THREE.ShaderChunk, put = (name, from, to) => { if (!C[name].includes(from)) throw new Error(`three.js has changed: ${name}`); C[name] = C[name].replace(from, to); };
@@ -27,16 +34,18 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
   // Far off everything fades into the sky as it is in that direction, or a line would show at the horizon when the sun is low. The fog is mixed in screen colours.
   put('fog_fragment', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `if (fogFactor > 0.) {
       vec3 far = vAirAt * mat3(viewMatrix); float s = max(dot(normalize(far), uSunWay), 0.); s *= s; s *= s; gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(pow(fogColor, vec3(2.2)) + uAirSun.rgb * s * s * uAirSun.w, vec3(1. / 2.2)), fogFactor); }`);
-  // A little more colour, as cameras give. Very bright places lose detail slowly instead of turning flat white; everything else keeps its colour.
-  C.opaque_fragment = `#if defined( LAMBERT ) && defined( USE_FOG )
-      { outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1. + .12 * uAirSun.w), 0.); float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (most > .74) outgoingLight *= mix(1., (.74 + .26 * (1. - exp((.74 - most) / .26))) / most, uAirSun.w); }
-    #endif
-    #ifdef USE_FOG
+  // Things in the light of the sun, and the ground, water and streets, which say FILMED, go through the film. Layers drawn with plain materials do not.
+  C.opaque_fragment = `#ifdef USE_FOG
+      #if defined( LAMBERT ) || defined( FILMED )
+        outgoingLight = film(outgoingLight);
+      #endif
       outgoingLight = aired(outgoingLight, vAirAt * mat3(viewMatrix));
     #endif\n` + C.opaque_fragment;
-  C.lights_lambert_pars_fragment += `\n${OPEN}`;
-  C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse )
+  C.lights_lambert_pars_fragment += `\n#ifdef USE_FOG\n${OPEN}\n#endif`;
+  // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
+  C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
       if (uOpenBox.w > 0.) irradiance *= openAt(cameraPosition + (geometryNormal * 1.4 - vViewPosition) * mat3(viewMatrix));
+      if (uFilm.y > 0.) { vec3 face = geometryNormal * mat3(viewMatrix); float foot = exp(-1.7 * max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) + .1, 0.)); irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * foot * (1. - .7 * max(face.y, 0.))); }
     #endif\n` + C.lights_fragment_end;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
@@ -45,18 +54,19 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
       shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
   [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
   [-.07, '#59698c', '#1a2c58', '#93a8da', .50, '#a6b5da', 1.45, '#807c80', '#4a2c22'],
-  [.00, '#c99f92', '#3a5288', '#ff9f60', 2.30, '#ccccdc', 2.00, '#a89684', '#a04f22'],
-  [.10, '#dfc6ab', '#4a73ae', '#ffc488', 3.70, '#d8dbe6', 2.20, '#c0a98c', '#7a4a20'],
-  [.32, '#cfdce5', '#3d72b6', '#ffe9c8', 3.70, '#e4eaf5', 2.30, '#c4b69f', '#54422a'],
-  [1.0, '#cddde8', '#3569b0', '#fff2de', 3.30, '#e8edf6', 2.25, '#c4b69f', '#2c2618'],
+  [.00, '#c99f92', '#3a5288', '#ff9650', 3.20, '#b9c2e0', 1.70, '#a08c80', '#a04f22'],
+  [.10, '#dfc6ab', '#4470b0', '#ffbe7c', 5.40, '#c3cfec', 1.62, '#b89c7e', '#7a4a20'],
+  [.32, '#cbdae6', '#3468b0', '#ffe2b8', 5.60, '#cfdcf4', 1.62, '#bda88c', '#54422a'],
+  [1.0, '#c8dae8', '#2c62ae', '#ffecd0', 4.90, '#d6e2f6', 1.70, '#bfac92', '#2c2618'],
 ].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
 /** The colours when the sun stands `up` high. */
 export function mood(up) {

@@ -28,7 +28,8 @@ export const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone
     return made < 4.5 ? step(31., t) : made < 5.5 ? step(28., t) * step(t, 31.) : made < 6.5 ? step(t, 28.) : made < 7.5 ? step(14., t) * max(step(28., t), step(.5, fract(t))) : step(t, 14.); }`;
 const LIGHT = `varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uDay; uniform vec3 uHaze, uSkyTop;
   float mark(float a, float b, float x, float w) { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
-  vec3 sky(vec3 r) { vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.10, .10, .098); return mix(vec3(.02, .024, .034), mix(low, up, smoothstep(-.10, .10, r.y)), uDay); }
+  vec3 reflected(vec3 r, float rough);   // see light.js
+  vec3 sky(vec3 r) { return reflected(r, 0.); }
   /** A made-up poster without words. */
   vec3 poster(vec2 p, float seed, float w) { vec4 h = fract(sin(seed * vec4(12.99, 78.23, 37.72, 93.98) + 1.) * 43758.55); vec3 a = mix(vec3(.42), .5 + .5 * cos(6.283 * (h.x + vec3(0., .33, .67))), .62), b = mix(vec3(.55, .52, .47), .5 + .5 * cos(6.283 * (h.y + vec3(.1, .4, .75))), .45);
     vec3 c = mix(a, b, smoothstep(.4, 2.3, p.y + p.x * .5)) * .8; w = max(w, .004); float d = length(p - vec2(h.z * .3 - .15, 1.35 + h.w * .3)); c = mix(c, h.w > .5 ? vec3(.93, .91, .85) : b * .3, 1. - smoothstep(.27 - w, .27 + w, d)); c = mix(c, a * a * .6, mark(.13, .20, d, w) * step(.4, h.x));
