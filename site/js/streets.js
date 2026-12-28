@@ -21,7 +21,7 @@ const COMMON = `
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
-    return mix(aired(film(c * uTone * 1.12), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
+    return mix(aired(film(c * uTone), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec3 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about.xyz; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const groundFragment = `${PHOTO} ${COMMON} varying vec3 vAbout; uniform vec2 uCorner;
