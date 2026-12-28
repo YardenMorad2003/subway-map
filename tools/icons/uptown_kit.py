@@ -13,9 +13,16 @@ from kit import NAMES, Building, Model, bevelled, circle, dressed, merged, model
 GRID, HERE = -29.24, os.path.dirname(os.path.abspath(__file__)); SAME = {}
 
 
+def real(colour, glass=False, shine=0.):
+    """Photographs show walls in the full sun, which makes them paler than they are. This takes a colour read off one to what the wall gives back of the light: red brick .15 to .2, buff brick
+    .3 to .35, limestone and concrete .3 to .45, white brick .55; metal and glass panels .2 to .35; panes .03 to .12, because what one sees in them is the sky, which the map adds by itself."""
+    v = [(int(colour[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]; l = .3 * v[0] + .59 * v[1] + .11 * v[2]; knee, slope = (.035, .34) if glass else (.13, .52) if shine >= .15 else (.2, .7)
+    k = (knee + (l - knee) * slope) / l if l > knee else 1.; return ''.join(f'{round(min(q * k, 1.) ** (1 / 2.2) * 255):02x}' for q in v)
+
+
 def look(name, **q):
-    """A style, or the one that is already in the table with the same numbers."""
-    k = json.dumps(q, sort_keys=True)
+    """A style, or the one that is already in the table with the same numbers. Colours as in photographs, see real()."""
+    s = q.get('shine', 0.); q = {k: real(v, k == 'glass', s) if k in ('wall', 'sill', 'glass') and v else v for k, v in q.items()}; k = json.dumps(q, sort_keys=True)
     if k not in SAME: SAME[k] = style(name, **{**q, 'x': tuple(q.get('x', (.2, .8))), 'y': tuple(q.get('y', (.25, .95)))})
     return SAME[k]
 
@@ -53,7 +60,7 @@ ROWS = {r['name']: r for r in json.load(open(f'{HERE}/uptown-walls.json'))}
 
 def dull(colour, by=None):
     """Brick and stone look yellower in our evening sun than in the photographs the colours were read from: a little greyer, tan ones the most."""
-    v = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]; by = by or (.55 if (v[1] - v[2]) > .5 * (v[0] - v[2]) else .7); m = .35 * v[0] + .5 * v[1] + .15 * v[2]; return ''.join(f'{round(m + (q - m) * by):02x}' for q in v)
+    v = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]; by = by or (.6 if (v[1] - v[2]) > .5 * (v[0] - v[2]) else .85); m = .35 * v[0] + .5 * v[1] + .15 * v[2]; return ''.join(f'{round(m + (q - m) * by):02x}' for q in v)
 
 
 def walls(name):
