@@ -8,7 +8,7 @@ import { unzip } from './shapes.js';
 import { Screens } from './screens.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
-const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16 };   // as in tools/places/kit.py
+const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16, SEATS: 17, RIBS: 18, LAWN: 19 };   // as in tools/places/kit.py
 
 const PLACE = `attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
@@ -57,6 +57,9 @@ function placed(m, uniforms) {
         else if (made == ${MADE.NEON}) { float chase = .55 + .45 * sin(vOwn.x * 1.3 + vOwn.y * 1.7 + vOwn.z * 1.3 - uNow * 4. + vMore.y); glow = base * mix(1.6, .42, uDay) * chase; }
         else if (made == ${MADE.SIGN}) glow = base * mix(1.5, .10, uDay);
         else if (made == ${MADE.FLAG}) { base = stars(vRaw.xy, length(fwidth(vRaw.xy)) * .7) * (.9 + .2 * out_.y); glow = base * .22 * uDay; }
+        else if (made == ${MADE.SEATS}) { float up = max(abs(out_.y), .2), k = 1. - smoothstep(.10, .55, fine), row = fract(vOwn.y / .42); base *= mix(1., (.50 + .80 * smoothstep(.30, .42, row) * (1. - smoothstep(.90, 1., row))) * (.80 + .40 * dice(floor(vec3(P.x / .55, vOwn.y / .42, P.z / .55)))), k) * (.90 + .20 * grain(P, 7., fine)); }   // rows of seats, one step up after the other
+        else if (made == ${MADE.RIBS}) { base *= (1. - .42 * joint(vOwn.y, .9, .28, max(fine, .02))) * (.92 + .16 * grain(P, 5., fine)); shine = .30; }   // slats
+        else if (made == ${MADE.LAWN}) { float s = grain(P, 6., fine) * .5 + grain(P, 1.1, fine) * .3 + grain(P, .13, fine) * .2; base *= .74 + .52 * s; base = mix(base, base * vec3(1.35, 1.12, .8), .35 * smoothstep(.5, .8, grain(P + 40., 3.1, fine))); }
         else if (made == ${MADE.GLASS}) shine = 1.;
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vMore.z;`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bumpy);')
@@ -84,13 +87,13 @@ function shaped(bytes, at, [size, n, faces], tones) {
 }
 
 export class Places {
-  constructor(base, small) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.now = { value: 0 }; this.most = 1; this.budget = small ? 60000 : 150000; this.fit = 1; this.parts = []; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3();
+  constructor(base, small, file = 'squares.json') {
+    this.file = file; this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.now = { value: 0 }; this.most = 1; this.budget = small ? 60000 : 150000; this.fit = 1; this.parts = []; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3();
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
   }
   async load() {
-    const d = await fetch(this.base + 'squares.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); this.take(d, bytes); this.was.x = 1e9; this.changed = true;
+    const d = await fetch(this.base + this.file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); this.take(d, bytes); this.was.x = 1e9; this.changed = true;
   }
   take(d, bytes) {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;
