@@ -198,7 +198,8 @@ def ferries():
     for u in f.spread(5, 4, w - 4): f.columns(2, u - 8.2, u - 6.4, 1.4, 7.2, 14, .5, cream, sides=6)
     f.columns(2, w - 5.6, w - 3.8, 1.4, 7.2, 14, .5, cream, sides=6)
     f = Front(b, (-48.6, -30), (48.5, -30)); f.arches(3, .74, 0, 14.6, dark, 2, f.width - 2, v=.12); f.cornice(21, 1, 1.4, cream); f.box(0, f.width, 15.8, 16.6, cream, .5)   # to the harbour: three ferry slips
-    b.prism(rect(0, -8, 66, 26), 16.4, 27.6, glazed('a9bcc0', '6b858e', bay=1.8, floor=3.7, night=.4)); return [*out, b]
+    b.prism(rect(0, -8, 66, 26), 16.4, 27.6, glazed('a9bcc0', '6b858e', bay=1.8, floor=3.7, night=.4))
+    p = Building('New Amsterdam Pavilion', -5343.6, -3097.4, 0); p.prism([(-1.8, -4.2), (-0.3, -3.1), (2.9, -7.7), (3.8, -6.8), (4.1, -2.1), (3.0, -0.6), (7.9, 3.3), (6.9, 4.1), (1.8, 3.9), (0.4, 2.7), (-3.4, 7.6), (-4.2, 6.7), (-4.1, 1.6), (-2.9, 0.2), (-7.9, -3.0), (-6.9, -3.9)], 0, 4.6, solid('eeeeea', shine=.15, night=.5), solid('f2f2ee')); return [*out, b, p]   # white, with four petals, by UNStudio
 
 
 def by_the_trade_center():
