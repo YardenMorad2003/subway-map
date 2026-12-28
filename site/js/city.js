@@ -12,6 +12,7 @@ import { Trees } from './trees.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
+import { Water } from './water.js';
 import { Life } from './life.js';
 import { Fronts } from './fronts.js';
 import { CornerSigns } from './corner-signs.js';
@@ -26,25 +27,6 @@ function photographed(m, real) {
       .replace('#include <color_fragment>', 'if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, photo(vSpot, dFdx(vSpot), dFdy(vSpot)) * uTone, uReal);');
   };
 }
-/** Water that ripples and mirrors the sky. */
-function wet(m, real, wind) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
-      float bump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
-      float swell(vec2 p) { return bump(p / 9. + uWind * .22) + .55 * bump(p / 3.7 - uWind * vec2(.31, .17)) + 1.6 * bump(p / 41. + uWind * .06); }`)
-      .replace('#include <color_fragment>', `if (uReal > 0.) {
-        vec3 v = normalize(vSpot - cameraPosition); float far = distance(vSpot, cameraPosition), calm = 1. / (1. + far / 1400.), wide = bump(vSpot.xz / 620.) * .6 + bump(vSpot.xz / 170. + 9.) * .4;
-        vec2 slope = vec2(swell(vSpot.xz + vec2(1.2, 0.)) - swell(vSpot.xz), swell(vSpot.xz + vec2(0., 1.2)) - swell(vSpot.xz)) * calm; vec3 n = normalize(vec3(-slope.x * .5, 1., -slope.y * .5)), r = reflect(v, n);
-        vec3 deep = mix(vec3(.034, .083, .098), vec3(.055, .118, .125), wide), above = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.6)); float edge = .03 + .72 * pow(1. - max(dot(-v, n), 0.), 4.);
-        vec3 c = mix(deep, above, edge) + vec3(1., .88, .66) * pow(max(dot(r, uSunWay), 0.), 90.) * .55 * calm;
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.006, .012, .024) + above * .2 * edge, c, uDay), uReal);
-      }`);
-  };
-}
-
 /** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. */
 function tiles(g, size) {
   const p = g.attributes.position.array, all = g.index.array, lists = new Map(), out = [];
@@ -69,7 +51,7 @@ export class City {
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
-    this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30; wet(this.water.material, real, this.wind = this.trees.near.wind); floored(this.water.material);
+this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); for (const m of [this.landMat, this.parkMat]) { photographed(m, real); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m);
@@ -128,12 +110,12 @@ export class City {
       for (const t of tiles(g, size)) { const m = new THREE.Mesh(t, mat); m.renderOrder = order; all.add(m); } return all;
     }, stand = (g, size = 4000) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
-    this.object.add(mesh(b.land, this.landMat, -20), mesh(b.parks, this.parkMat, -19));
+    const land = mesh(b.land, this.landMat, -20); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19));
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
-    this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
+    this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(this.bridges = m); }).catch(() => {});
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.around(mesh, stand);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
@@ -143,7 +125,7 @@ export class City {
     const json = f => fetch(this.base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }), unpack = v => { const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) pts.push([(x += v[q]) / 10, (y += v[q + 1]) / 10, 0]); return pts; };
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
-      this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2, 40000), mesh(b.parks, this.parkMat, -19.2, 40000))),
+      this.ask('base', 'wide.json').then(b => { const land = mesh(b.land, this.landMat, -20.2, 40000); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19.2, 40000)); }),
       json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
       json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),

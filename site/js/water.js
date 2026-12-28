@@ -1,0 +1,169 @@
+// The rivers, the bay and the ponds: waves of every size, the glitter of the sun, and the sky and the skyline mirrored in them.
+//
+// Waves: one picture of slopes, made at the start from many small waves that fit its edges, laid over the water five times at different sizes, turned and moving at the speed such waves have. The picture also holds the
+// squares of the slopes, so its smaller copies still say how rough the water is where waves are too small to see; that decides how wide the glitter spreads and how much the mirror blurs.
+// The mirror: now and then the buildings are drawn again, plainly, as seen from below the water, into a small picture that is lower than it is wide, since ripples smear a reflection up and down. Only while enough water is in view.
+// The shore: how much land lies around each place, from the land as it is drawn, blurred twice. Near it the water is greener and calmer.
+import * as THREE from 'three';
+import { floored, shared } from './railway.js';
+import { AIR } from './light.js';
+import { OWN } from './icons.js';
+
+/** Metres the water lies below the streets. */
+export const LEVEL = -1.7;
+const TILE = 256;
+//             size in metres, turned by, metres a second, steepness
+const LAYERS = [[8.3, .35, 1.0, .046], [14.9, -.85, 1.3, .040], [57, .12, 2.7, .036], [93, -.55, 3.4, .026], [430, .05, 6.2, .010]], WIND = [.82, .57];
+
+/** The picture of slopes: along x and z, and the square of each. Its smaller copies are made here, since not every graphics chip can. */
+function slopes() {
+  const n = TILE, f = new Float32Array(n * n * 4), waves = []; let seed = 7; const rand = () => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((seed ^ seed >>> 13) >>> 0) / 4294967296);
+  while (waves.length < 90) {   // most run with the wind, few against it
+    const k = 2 * Math.pow(21, rand()), a = (rand() + rand() + rand() - 1.5) * 1.9, x = Math.round(Math.cos(a) * k), y = Math.round(Math.sin(a) * k), r = Math.hypot(x, y); if (r < 2) continue; waves.push([x, y, rand() * 2 * Math.PI, 1 / Math.pow(r, .35) / r]);
+  }
+  for (const [x, y, phase, a] of waves) {
+    const c = Math.cos(2 * Math.PI * x / n), s = Math.sin(2 * Math.PI * x / n);
+    for (let j = 0, o = 0; j < n; j++) { const p = phase + 2 * Math.PI * y * j / n; let u = Math.cos(p), v = Math.sin(p); for (let i = 0; i < n; i++, o += 4) { f[o] += u * a * x; f[o + 1] += u * a * y; const w = u * c - v * s; v = u * s + v * c; u = w; } }
+  }
+  let sum = 0; for (let o = 0; o < f.length; o += 4) sum += f[o] ** 2 + f[o + 1] ** 2; const one = 1 / Math.sqrt(sum / (n * n));
+  for (let o = 0; o < f.length; o += 4) { f[o] *= one; f[o + 1] *= one; f[o + 2] = f[o] ** 2; f[o + 3] = f[o + 1] ** 2; }
+  const mipmaps = [], half = (a, n) => { const m = n / 2, b = new Float32Array(m * m * 4); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) for (let k = 0; k < 4; k++) b[(j * m + i) * 4 + k] = (a[(j * 2 * n + i * 2) * 4 + k] + a[(j * 2 * n + i * 2 + 1) * 4 + k] + a[((j * 2 + 1) * n + i * 2) * 4 + k] + a[((j * 2 + 1) * n + i * 2 + 1) * 4 + k]) / 4; return b; };
+  for (let a = f, m = n; m; a = m > 1 ? half(a, m) : a, m >>= 1) mipmaps.push({ data: Uint16Array.from(a, THREE.DataUtils.toHalfFloat), width: m, height: m });
+  const t = new THREE.DataTexture(mipmaps[0].data, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.mipmaps = mipmaps; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
+const WATER = `
+  uniform float uDay, uReal, uFlip, uSmear; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise; uniform vec4 uLay[5], uShoreBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
+  /** Slopes seen so far, and how much of the roughness is too fine to see. */
+  void wave(inout vec2 s, inout vec2 rough, vec4 lay, float size, float steep, float much) {
+    vec2 p = vRel / size; p = vec2(p.x * lay.x - p.y * lay.y, p.x * lay.y + p.y * lay.x) + lay.zw; vec4 t = texture2D(uSlopes, p); steep *= much; vec2 a = t.xy * steep, b = max(t.zw - t.xy * t.xy, 0.) * steep * steep;
+    s += vec2(a.x * lay.x + a.y * lay.y, a.y * lay.x - a.x * lay.y); rough += mix(b, vec2(.5 * (b.x + b.y)), .5);
+  }
+  vec3 plainSky(vec3 r) { return mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 3.1)); }
+  vec3 mirror(vec3 v, vec3 r, float rough, float far) {
+    vec3 above = plainSky(r); if (uFlip <= 0.) return above;
+    vec4 q = uSeen * vec4(r.x, -r.y, r.z, 0.), q0 = uSeen * vec4(v, 0.); if (q.w <= 0. || q0.w <= 0.) return above; vec2 at = q.xy / q.w * .5 + .5, at0 = q0.xy / q0.w * .5 + .5;
+    float d = textureLod(uMirror, at0, 1.).a; d = 400. * d / max(1.004 - d, .004); at = mix(at0, at, clamp((d - far) / max(d, 1.), .02, 1.));   // what stands right at the edge of the water is hardly bent
+    float wide = rough * uSmear, lod = clamp(log2(max(wide, 1.)), 0., 7.); vec2 up = vec2(0., wide * .55 / float(textureSize(uMirror, 0).y)); vec4 c = .5 * (textureLod(uMirror, at - up, lod) + textureLod(uMirror, at + up, lod));
+    vec2 e = abs(at - .5); float out_ = smoothstep(.40, .49, max(e.x, e.y)); if (out_ > 0.) c.rgb = mix(c.rgb, mix(textureLod(uMirror, clamp(at, .1, .9), max(lod, 5.)).rgb, above, .4), out_); return mix(above, c.rgb, uFlip);   // beyond the edge of the picture, its nearest part, much blurred
+  }`;
+const SHADE = `if (uReal > 0.) {
+    vec3 ray = vSpot - cameraPosition; float far = length(ray); vec3 v = ray / far; vec2 q = (vSpot.xz - uShoreBox.xy) * uShoreBox.z, e = abs(q - .5); vec2 land = uShoreBox.w > 0. && max(e.x, e.y) < .5 ? textureLod(uShore, vec2(q.x, 1. - q.y), 0.).rg : vec2(0.); land *= 1. - smoothstep(.42, .5, max(e.x, e.y));
+    vec3 c = vec3(.05, .08, .08);
+    if (land.r < .985) {   // else well under the land, where nobody sees it
+      vec4 n1 = texture2D(uNoise, (vRel + uMid) / 5200.), n2 = texture2D(uNoise, (vRel + uMid) / 1450. + .37); float gust = clamp(.5 + (n1.r - .5) * 1.3 + (n2.b - .5) * .9, 0., 1.), much = mix(.62, 1.22, gust) * mix(1., .45, smoothstep(.02, .60, land.g));   // cat's-paws, and the lee of the land
+      vec2 s = vec2(0.), rough = vec2(.0009 * much); wave(s, rough, uLay[0], ${LAYERS[0][0]}, ${LAYERS[0][3]}, much); wave(s, rough, uLay[1], ${LAYERS[1][0].toFixed(1)}, ${LAYERS[1][3]}, much); wave(s, rough, uLay[2], ${LAYERS[2][0]}., ${LAYERS[2][3]}, much);
+      #ifndef FEW
+        wave(s, rough, uLay[3], ${LAYERS[3][0]}., ${LAYERS[3][3]}, much); wave(s, rough, uLay[4], ${LAYERS[4][0]}., ${LAYERS[4][3]}, much);
+      #endif
+      vec2 back = -normalize(v.xz + 1e-5); float low = max(-v.y, .004), fuzz = sqrt(.5 * (rough.x + rough.y)); vec2 seen = s + back * min(fuzz * fuzz / low, fuzz * 1.1);   // seen at a flat angle, the sides of waves that face the eye hide the others
+      vec3 n = normalize(vec3(seen.x, 1., seen.y)); float cosine = max(dot(-v, n), .02); vec3 r = reflect(v, n); r.y = abs(r.y); r = normalize(r + vec3(0., .004, 0.));
+      float edge = .02 + .98 * pow(1. - cosine, 5. * exp(-2.7 * fuzz)) / (1. + 22. * pow(fuzz, 1.5));
+      float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.026, .058, .066), vec3(.036, .066, .060), mud); deep = mix(deep, vec3(.064, .088, .062), shoal * .45); deep *= .90 + .22 * gust;
+      deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
+      vec3 above = mirror(v, r, fuzz, far); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
+      vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
+      c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(3.));
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, c, uReal);
+  }`;
+
+/** A building in the mirror: its colour, sun and shade, windows as an even tone by day and as lamps by night. The last number says how far away it is. */
+const plainWalls = tint => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...shared, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() }, uStyle: { value: null }, uLow: { value: LEVEL } }, defines: tint ? { TINT: 1 } : {},
+  vertexShader: `varying vec3 vAt, vPaint; varying float vGlass;
+    #ifdef TINT
+      attribute vec4 tint;
+    #else
+      attribute vec4 wall, look; uniform highp sampler2D uStyle;
+    #endif
+    void main() { vec4 w = modelMatrix * vec4(position, 1.);
+      #ifdef TINT
+        vPaint = pow(tint.rgb, vec3(2.2)); vGlass = tint.a > .5 && tint.a < .6 ? 1. : 0.;
+      #else
+        float kind = floor(wall.a * 255. / 16. + .5); if (kind == ${OWN}.) { int id = int(look.b * 255. + .5) + 256 * int(floor(look.a * 255. + .5)); vec4 a = texelFetch(uStyle, ivec2(2, id), 0), b = texelFetch(uStyle, ivec2(4, id), 0); vPaint = mix(a.rgb, b.rgb, .4); } else vPaint = pow(wall.rgb, vec3(2.2)) * (.72 + .28 * look.g) * .86; vGlass = position.y > 3. ? 1. : 0.;
+      #endif
+      vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `${AIR} uniform vec3 uSunLight, uSkyLight, uHaze; uniform float uDay, uLow; varying vec3 vAt, vPaint; varying float vGlass;
+    float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    void main() {
+      if (vAt.y < uLow) discard; vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), ray = vAt - cameraPosition; if (dot(n, ray) > 0.) n = -n; float up = -n.y; n.y = up;   // the eye is under water: up and down change places
+      vec3 c = vPaint * (uSunLight * max(dot(vec3(n.x, abs(n.y), n.z), uSunWay), 0.) + uSkyLight * (.55 + .45 * abs(n.y)));
+      if (uDay < 1. && vGlass > .5 && abs(n.y) < .5) { vec2 g = floor(vec2(dot(vAt.xz, vec2(-n.z, n.x)) / 6.8, vAt.y / 3.7)); float on = step(.70, dice(g + floor(n.xz * 7.) * 31.)); c += vec3(1., .76, .45) * on * (1. - uDay) * .85; }
+      gl_FragColor = vec4(aired(c, ray), length(ray) / (length(ray) + 400.));
+    }` });
+
+export class Water extends THREE.Mesh {
+  constructor(city, renderer, small) {
+    const rings = [0, 6, 30, 150, 900, 6000, 40000, 150000], P = [], I = [], N = 40; for (const r of rings) for (let k = 0; k < N; k++) P.push(Math.cos(k / N * 2 * Math.PI) * r, 0, Math.sin(k / N * 2 * Math.PI) * r);
+    for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < N; k++) { const a = i * N + k, b = i * N + (k + 1) % N; I.push(a, b, a + N, b, b + N, a + N); }   // small triangles near the eye, or places on the water would be a little off and ripples would tremble
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+    super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
+    this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.mirrored = []; this.wetness = null; this.beat = 0; this.shoreKey = '';
+    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal };
+    const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${WATER}`).replace('#include <color_fragment>', SHADE);
+    }; floored(m); m.customProgramCacheKey = () => 'water';
+    this.walls = plainWalls(false); this.hulls = plainWalls(true); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
+    renderer.domElement.addEventListener('webglcontextrestored', () => this.shoreKey = '');
+  }
+  /** The pictures, made when the realistic look is first shown. */
+  ready() {
+    if (this.image) return; const s = this.small, u = this.uniforms; u.uSlopes.value = slopes();
+    this.image = new THREE.WebGLRenderTarget(s ? 512 : 1024, s ? 160 : 288, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); u.uMirror.value = this.image.texture;
+    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture;
+    this.white = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, fog: false, depthTest: false }); this.above = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000); this.above.up.set(0, 0, -1);
+    this.blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uWay: { value: new THREE.Vector2() }, uWide: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D uFrom; uniform vec2 uWay; uniform vec4 uWide; varying vec2 vUv; void main() { vec3 a = vec3(0.); for (int i = -6; i <= 6; i++) { float x = float(i) / 2.4, w = exp(-.5 * x * x); a += vec3(textureLod(uFrom, vUv + uWay * x * uWide.x, uWide.z).r, textureLod(uFrom, vUv + uWay * x * uWide.y, uWide.w).g, 1.) * w; } gl_FragColor = vec4(a.rg / a.b, 0., 1.); }' })); this.blur.frustumCulled = false; this.none = new THREE.Camera();
+  }
+  /** Land near (x, z), blurred over 30 and 260 metres. */
+  shoreline(x, z, D) {
+    const size = 3000 * 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(D, 200) * 4 / 3000))), box = this.uniforms.uShoreBox.value; if (size > 200000 || !this.lands.length) { box.w = 0; return; }
+    const grid = size / 8, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, key = [cx, cz, size, this.lands.length].join(); if (key === this.shoreKey) return; this.shoreKey = key;
+    const a = this.above, h = size / 2, s = this.stage, b = this.blur.material.uniforms; a.left = a.bottom = -h; a.right = a.top = h; a.position.set(cx, 500, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld();
+    this.apart(r => {
+      s.children = this.lands; s.overrideMaterial = this.white; r.setRenderTarget(this.plan); r.clear(); r.render(s, a); s.children = []; s.overrideMaterial = null;
+      const near = Math.max(30, size / this.n * 2.5) / size, wide = Math.max(260, size / this.n * 6) / size, lod = v => Math.max(0, Math.log2(v * this.n / 2.4)); b.uWide.value.set(near, wide, lod(near), lod(wide));
+      for (const [from, to, dx, dz] of [[this.plan, this.half, 1, 0], [this.half, this.shore, 0, 1]]) { b.uFrom.value = from.texture; b.uWay.value.set(dx, dz); r.setRenderTarget(to); r.render(this.blur, this.none); }
+    }); box.set(cx - h, cz - h, 1 / size, 1);
+  }
+  /** Draw something beside the picture itself, and leave everything as it was. */
+  apart(what) {
+    const r = this.renderer, was = r.getRenderTarget(), alpha = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate; r.setClearColor(0, 0); r.shadowMap.autoUpdate = false; r.autoClear = false;
+    try { what(r); } finally { r.setRenderTarget(was); r.setClearColor(colour, alpha); r.autoClear = auto; r.shadowMap.autoUpdate = shade; }
+  }
+  /** How many pixels high the nearest water in view is at most, as if nothing stood in front of it. */
+  extent(camera, D) {
+    const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
+    const n = Math.ceil(reach / w.size), cx = Math.floor(x / w.size), cy = Math.floor(-z / w.size);
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
+      const k = (j - w.y) * w.w + i - w.x; if (i < w.x || i >= w.x + w.w || j < w.y || j >= w.y + w.h || !(w.bits[k >> 3] >> (k & 7) & 1)) continue;
+      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; near = Math.max(1, a - wide);
+    }
+    return innerHeight * (y - LEVEL) / near / (2 * Math.tan(camera.fov * Math.PI / 360));
+  }
+  /** Before each picture. `sun`, `sky`: colour and strength of the light. */
+  update(camera, target, D, time, sun, sky, force) {
+    const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0)) return; this.ready(); this.shoreline(target.x, target.z, D);
+    u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
+    u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
+    const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 1300, 2200)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
+    if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 10; this.beat++; if (!go) { u.uFlip.value = 0; return; }
+    if (force || !u.uFlip.value || this.beat % (this.small ? 4 : 3) === 0) this.reflect(camera, sun, sky, D); u.uFlip.value = strong;
+  }
+  reflect(camera, sun, sky, D) {
+    const e = this.eye, c = this.city, s = this.stage, w = this.walls.uniforms, flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * LEVEL, 0, 0, 1, 0, 0, 0, 0, 1);
+    e.projectionMatrix.copy(camera.projectionMatrix); e.projectionMatrix.elements[0] /= -1.25; e.projectionMatrix.elements[5] /= 1.25; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.multiplyMatrices(flip, camera.matrixWorld); e.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, flip); e.near = camera.near; e.far = camera.far;
+    // Turned left to right as well, so that the front sides of things stay in front.
+    this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
+    for (const m of [this.walls, this.hulls]) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
+    const low = c.near.children.filter(m => m.userData.show); for (const m of low) { const { center, radius } = m.geometry.boundingSphere; m.userData.shade = D < 700 && Math.hypot(center.x + m.position.x - camera.position.x, center.z + m.position.z - camera.position.z) - radius < 500 ? 'far' : 'tall'; m.onBeforeShadow(); }
+    c.object.updateMatrixWorld(); this.apart(r => {
+      const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons, ...(c.bridges ? [c.bridges] : [])].filter(o => o.visible); r.render(s, e);
+      if (this.mirrored.length) { s.overrideMaterial = this.hulls; s.children = this.mirrored.filter(o => o.visible); r.render(s, e); } s.children = []; s.overrideMaterial = null;
+    });
+    for (const m of low) m.onAfterShadow();
+  }
+}
