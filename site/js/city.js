@@ -321,7 +321,11 @@ ${ROOF}
   /** Trees for a square outside the city, from the photo of it: see suburb-trees.js. Null if there is no photo to be had. */
   async plant(k, i, j) {
     const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
-    try { await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet), real = f => this.index.joined?.[f] || f; if (!own && !this.earth.live) return null; return await this.ask('grove', block, { cell: k, wood: { from: this.earth.live ? null : `${this.base}p/1/${sheet}.webp`, i, j, land: this.base + real(Math.abs(i + .5) < 22.5 && j > -23 && j < 19 ? 'base.json' : 'wide.json') } }); } catch { return null; }
+    try {
+      await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, land = this.base + (f => this.index.joined?.[f] || f)(Math.abs(i + .5) < 22.5 && j > -23 && j < 19 ? 'base.json' : 'wide.json');
+      const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
+      return own ? await from(own) : null;
+    } catch { return null; }
   }
   update(x, y, reach, D, camera) {
     this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
