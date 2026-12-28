@@ -1,6 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
-import { apart, bytes } from './bytes.js';
+import { apart, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { FINE, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
@@ -22,7 +22,7 @@ export async function faces({ list, faces }) {
       const back = b[ago + c] | b[ago + C + c] << 8; let p = (u - back) * 3; if (!back) { P[p] = x += step(X, u); P[p + 1] = y += step(Y, u); P[p + 2] = z += step(Z, u); u++; } out[at++] = P[p]; out[at++] = P[p + 1]; out[at++] = P[p + 2];
     }
   } }
-  return out;
+  free(b); free(P); return out;
 }
 
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
