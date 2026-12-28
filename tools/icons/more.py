@@ -4,9 +4,9 @@ from kit import modelled, plain, style
 DARK, STONE = dict(gloss=.8, vary=.4), dict(gloss=.6, vary=.5, deep=.3)
 # name, building number, wall, glass, what is between floors, and the rest of the style
 ROWS = [
-    ('4 Times Square', 1085682, '6f7678', '37434a', '606a6f', dict(bay=1.6, floor=4, x=(.08, .92), y=(.22, .96), shine=.25, gloss=.95)),
+    ('4 Times Square', 1085682, '808789', '47565e', '727c81', dict(bay=1.6, floor=4, x=(.08, .92), y=(.22, .96), shine=.25, gloss=.95)),
     ('One Penn Plaza', 1014387, '2c2926', '1e2124', '24211f', dict(kind='bands', bay=1.5, floor=3.7, x=(.06, .94), y=(.42, .96), gloss=.8)),
-    ('383 Madison Avenue', 1035404, '978f85', '31393f', None, dict(bay=1.6, floor=4, x=(.2, .8), y=(.3, .85), **STONE)),
+    ('383 Madison Avenue', 1035404, '978f85', '323a40', None, dict(bay=1.6, floor=4, x=(.2, .8), y=(.3, .85), **STONE)),
     ('200 West Street', 1087239, '525a5e', '435057', '4b5559', dict(bay=1.5, floor=4.2, x=(.03, .97), y=(.14, 1), shine=.6, gloss=1, vary=.2)),
     ('1251 Avenue of the Americas (Exxon Building)', 1022706, '9f9a8f', '2c3135', '5c5751', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
     ('1221 Avenue of the Americas (McGraw-Hill Building)', 1022693, '7f5b4d', '2b2c2f', '55413a', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
