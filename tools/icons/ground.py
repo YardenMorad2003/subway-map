@@ -72,8 +72,8 @@ def floors(all_):
         for k, *_, d in tall:
             if STYLES[b.faces[k][0]][2] < 2: by[b.faces[k][0]] += d
         if not by or sum(by.values()) < 8: continue
-        main = STYLES[max(by, key=by.get)]; want = 7.2 if top > 110 else 5.2; lines = [main[22] + i * main[1] for i in range(12)]; lines = [h for h in lines if LOW <= h <= HIGH]; H = round(min(lines, key=lambda h: abs(h - want)) if lines else want, 2); ends = np.array(ends)
-        luck = (abs(hash_(b.name)) % 997) / 997; row, clear = looks(main, top, luck); row = [*row]; row[1] = H; home = main[1] <= 3.25 and not clear; solid = [1, 1, 3, 0, 0, 0, 0, 0, *row[8:12], *row[8:11], 0, *row[8:11], 0, 0, 0, 0, 0]; made = []
+        main = getattr(b, 'ground', None) or STYLES[max(by, key=by.get)]; want = 7.2 if top > 110 else 5.2; lines = [main[22] + i * main[1] for i in range(12)]; lines = [h for h in lines if LOW <= h <= HIGH]; H = round(min(lines, key=lambda h: abs(h - want)) if lines else want, 2); ends = np.array(ends)
+        luck = getattr(b, 'luck', (abs(hash_(b.name)) % 997) / 997); row, clear = looks(main, top, luck); row = [*row]; row[1] = H; home = getattr(b, 'home', main[1] <= 3.25) and not clear; solid = [1, 1, 3, 0, 0, 0, 0, 0, *row[8:12], *row[8:11], 0, *row[8:11], 0, 0, 0, 0, 0]; made = []
         for k, t, n, d in tall:
             id_, p = b.faces[k]; mid = p[:, :2] @ t; at = (mid.min() + mid.max()) / 2 * t + (p[0, :2] @ n) * n; out, in_ = (inside(at + n * o, n, ends) for o in (.25, -.25))
             if out == in_: continue
