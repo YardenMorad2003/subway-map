@@ -1,6 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
-import { apart, bytes } from './bytes.js';
+import { apart, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
@@ -22,7 +22,7 @@ export async function faces({ list, faces }) {
       const back = b[ago + c] | b[ago + C + c] << 8; let p = (u - back) * 3; if (!back) { P[p] = x += step(X, u); P[p + 1] = y += step(Y, u); P[p + 2] = z += step(Z, u); u++; } out[at++] = P[p]; out[at++] = P[p + 1]; out[at++] = P[p + 2];
     }
   } }
-  return out;
+  free(b); free(P); return out;
 }
 
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
@@ -210,6 +210,8 @@ function oneDoor(parts) {
 }
 
 /** Builds one square in nine parts, so that those out of view can be skipped. `more`: from readTops(). `side` is the square's side in metres, `palette` that of looks.json, `behind` yards() from yards.js, if there is room for that. */
+const within = (X, Y, x, y) => { let c = false; for (let q = 0, e = X.length - 1; q < X.length; e = q++) if (Y[q] > y !== Y[e] > y && x < (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q]) + X[q]) c = !c; return c; };
+
 export function city(d, palette, side, more = [], behind = null) {
   const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
@@ -227,12 +229,13 @@ export function city(d, palette, side, more = [], behind = null) {
       parts.push([X, Y, feet, ring, front]);
     }
     if (shops === 128 && (face[3] === 16 || face[3] === 80)) oneDoor(parts);
+    const lone = d.top[first] > 200 && streets.length && !parts.some(([X, Y, feet], i) => feet.some((v, q) => { if (!v) return false; const e = (q + 1) % X.length, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy) || 1, x = (X[q] + X[e]) / 2 + dy / l * 4, y = (Y[q] + Y[e]) / 2 - dx / l * 4; return l > 20 && !parts.some((p, j) => j !== i && within(p[0], p[1], x, y)); }));   // a tower on a lawn has no blank side walls: nothing of it is hidden by a neighbour
     pile.brush.axis = axis(parts[0][0], parts[0][1]) * 255;
     for (let i = 0; i < parts.length; i++) {
       const [X, Y, feet, ring, front] = parts[i], m = X.length, at = first + i, brush = pile.brush; mark(high, X, Y, d.top[at]); let area = 0; for (let q = 0; q < m; q++) area += X[q] * Y[(q + 1) % m] - X[(q + 1) % m] * Y[q];
       // Walls that look onto a street have their own colour; so do those further up that look the same way, unless they are narrow, as in light courts.
       const turn = q => {
-        let flag = 0; if (q >= 0 && front[q]) flag = front[q] > 1 ? NO_DOOR : shops; else if (q >= 0 && streets.length) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); let near = 0; for (const [a, b] of streets) { const v = a * dx + b * dy; if (feet[q] > 0 && l > 50 && v > .94 * l) flag = 64; near = Math.max(near, Math.abs(v)); } if (!flag && near < .4 * l) flag = 32; }
+        let flag = 0; if (q >= 0 && front[q]) flag = front[q] > 1 ? NO_DOOR : shops; else if (q >= 0 && streets.length) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); let near = 0; for (const [a, b] of streets) { const v = a * dx + b * dy; if (feet[q] > 0 && l > 50 && v > .94 * l) flag = 64; near = Math.max(near, Math.abs(v)); } if (!flag && !lone && near < .4 * l) flag = 32; }
         brush.rgb = flag > 32 ? face : wall; return brush.front = flag;
       };
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : d.top[at] > 130 || area > 50000 ? pile.far : pile.small;   // porches and sheds don't show from afar, and houses of less than 250 square metres only up to some distance
