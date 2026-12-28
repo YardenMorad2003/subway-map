@@ -571,7 +571,7 @@ function input() {
 // --- start ------------------------------------------------------------------------------------
 async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  city = new City('data/', small, renderer); const land = city.start().then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
+  city = new City('data/', small, renderer); city.sun = sun; const land = city.start().then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   net = new Network(a); get('data/under.json').then(v => tunnels(net, v)).catch(e => console.warn('Tunnels did not load', e)); timetable = new Timetable(b, net); live = new Live(net, timetable);
   tracks = new Tracks(net, small); trains = new Trains(net, small); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);

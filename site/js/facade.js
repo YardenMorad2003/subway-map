@@ -2,6 +2,7 @@
 //
 // Nothing here is a photo of the real wall. In the city its colour was read from slanted aerial photos where they show it (tools/walls), and shops are only drawn on buildings that have some; windows, doors, ornament and what is in the shop windows are drawn to fit the kind.
 //
+// The graphics card carries the whole program for each pixel, used or not, so city.js makes three of it: CLOSE has everything, without it closeUp() is left out, for houses further away than it reaches, and OWN draws only the famous buildings of icons.js. On a laptop that halves the time for a view from above.
 // Three ways to draw a wall, by how much of it a pixel covers: over about a metre an even colour; from there on, windows as simple panes; under about 15 cm closeUp(), with materials, sashes, rooms, doors, shops and shadows.
 import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
@@ -350,10 +351,12 @@ export const FACADE = `
         c = mix(c, paint, .85 * clamp((deep - below) / max(wide.y, .02) + .5, 0., 1.) * min(1., .3 + deep / max(wide.y, .02))); c *= 1. - .42 * out_ * inside(deep, deep + .55, below, .05 + wide.y * .5);
       }
     }
+    #ifdef CLOSE
     if (close > 0.) {
       float shine0 = shine, lamp0 = lamp; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, start, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil *= close; bend *= close;
       c = mix(c, d, close);
     }
+    #endif
     c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; return c * dim;
   }
   /** Lit windows after dark. Where facade() drew them one by one it has already said which are lit. */
