@@ -1,23 +1,21 @@
 // What stands in the street: lamps, signals, hydrants, baskets, shelters, kiosks, benches, mailboxes, parked cars, subway stairs and newsstands.
-// Data: site/data/o/, made by tools/things/pack.py, which describes it. Shapes: thing-shapes.js.
+// Data: site/data/o/, made by tools/things/pack.py, which describes it. Shapes: thing-shapes.js; cars.js draws the parked cars.
 //
 // Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out, and each of the two is drawn in one go,
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
-import { SUNK } from './street-shapes.js';
 import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
+import { Parked } from './cars.js';
 
-const isCar = kind => kind > 8 && kind < 14;   // these stand on the road, which lies lower than the sidewalk
+const isCar = kind => kind > 8 && kind < 14;
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35]];   // half the length and width of the dark spot under each
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
-const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
-const CARS = [[.25, '#e6e8e8', '#dfe0dd', '#f0f0ee'], [.23, '#141517', '#1b1c1f', '#101214'], [.17, '#5b6065', '#474b50', '#6d7277'], [.12, '#a9adb0', '#b9bcbe', '#989da1'], [.09, '#1f3a63', '#2c5282', '#5b7ea3'], [.07, '#7d1a1c', '#9c2522', '#5a1518'], [.03, '#3c4a40', '#26352f'], [.04, '#8d8373', '#b8ad98', '#4a3a30']];
-const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 9: s => pick(CARS, s), 10: s => pick(CARS, s), 11: s => pick([[.62, '#e9eaea', '#dcdddb'], [.12, '#1a1b1e'], [.12, '#a7abae', '#62676b'], [.08, '#23426d'], [.06, '#8b2320']], s), 12: s => pick([[.70, '#e8e9e8', '#dddedb'], [.10, '#24487a'], [.08, '#9b2a24'], [.07, '#d2a520'], [.05, '#25603f']], s), 13: () => '#eeb111', 14: s => LINES[s % LINES.length] };
+const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length] };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
 
 export const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uNow;
@@ -78,10 +76,10 @@ export function placed(m, uniforms) {
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
-    this.budget = small ? 110000 : 230000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
+    this.budget = small ? 70000 : 150000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
-    this.dark(uniforms); this.shine(uniforms);
+    this.dark(uniforms); this.shine(uniforms); this.cars = new Parked(this, uniforms); this.object.add(this.cars.object);
     // The camera is first met while drawing (see dark()). From then on the lists are checked before each frame.
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
@@ -99,7 +97,7 @@ export class Things {
   dark(uniforms) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(2000 * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.instanceCount = 0;
     const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...uniforms, uFoot: { value: FOOT.map(v => new THREE.Vector2(...v)) } },
-      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, kind > 8 && kind < 14 ? ${.035 - SUNK} : .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
+      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
       fragmentShader: `varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }` })); m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
   /** Light at night: a pool on the ground under each lamp, and a glow round lamps and signals. */
@@ -160,8 +158,9 @@ export class Things {
     const e = this.eye, p = e.position, w = this.was, way = this.way || (this.way = new THREE.Vector3()); e.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 3 && way.dot(w.way) > .9997 && w.fov === e.projectionMatrix.elements[0] && w.most === this.most) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: e.projectionMatrix.elements[0], most: this.most }); w.way.copy(way); this.seen ||= new THREE.Frustum(); this.seen.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let tries = 0; tries < 4; tries++) { const faces = this.list(p, ox, oz); this.faces = faces; if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
+    this.cars.place(p, ox, oz, (x, z, r) => this.sees(this.seen.planes, x, z, r)); if (this.cars.fleet.missing) w.x = 1e9;   // some shapes are still to be built
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, isCar(q) ? -SUNK : 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
+    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
     this.under.position.set(ox, 0, oz); this.under.geometry.instanceCount = this.spots; if (this.spots) send(this.under.geometry.attributes.spot, this.spots);
   }
   list(p, ox, oz) {
@@ -173,7 +172,7 @@ export class Things {
       for (let a = lo(x); a <= hi(x); a++) for (let b = lo(y); b <= hi(y); b++) {
         const from = c.start[a * SIDE + b], to = c.start[a * SIDE + b + 1]; if (from === to) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > most + 71 || !this.sees(planes, mx, mz, 80 + gap * .04)) continue;
         for (let q = from; q < to; q++) {
-          const kind = c.kind[q], X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
+          const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
           const k = this.kinds[kind] || this.kind(kind), turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
           if (d < CLOSE[kind] * scale) { add(k.near, kind, x, z, turn, seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
           if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 16 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
