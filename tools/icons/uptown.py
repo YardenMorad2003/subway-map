@@ -204,7 +204,7 @@ def chatham(b):
 
 
 def grand_sutton(b):
-    roof = solid('8a6455', .1, .03); b.prism(box(-12, -5, 12, 5), 108, 111, roof, None); b.loft([(111, box(-12.6, -5.6, 12.6, 5.6)), (121.5, box(-8, -1.6, 8, 1.6))], roof, roof); [b.box(x, y, 2, 2, 108, 119, roof, roof) for x in (-10.8, 10.8) for y in (-4, 4)]; bay(b, 'w', .5, 6, 1.4, 14, 104, balconies('4e484b', '272a2d', 3., .3), z=60)
+    roof = solid('8a6455', .1, .03); b.prism(box(-7.4, -6.1, 8.5, 5.5), 108, 113, roof, None); b.loft([(113, box(-7.4, -6.1, 8.5, 5.5)), (121.8, box(-5.2, -4.2, 6.6, 2.6))], roof, roof); b.prism(box(-1.6, -3, 3.4, 1.4), 121.8, 124.4, roof); bay(b, 'w', .5, 6, 1.4, 14, 104, balconies('4e484b', '272a2d', 3., .3), z=60)
 
 
 def element(b):
@@ -227,7 +227,7 @@ def rio(b):
 def royale(b): cap = solid('d6d5cf', 0, .05); b.prism(circle(-.5, -10, 7.4, 8, 22.5), 124, 134, cap, cap); stacks('b9b2a6', 3., 12, 118, [('e', .3)], 5, 1.5)(b)
 
 
-def america(b): b.prism(circle(9.2, -7.4, 5.4, 14), 10, 100, balconies('77655c', '2f3437', 2.95, .34), None)
+def america(b): c = solid(dull(ROWS[b.name]['wall'])); b.prism(box(-12.3, -5.1, -1.3, 3.5), 108, 121.6, c); b.prism(circle(9.2, -7.4, 5.4, 14), 10, 100, balconies('77655c', '2f3437', 2.95, .34), None)
 
 
 def accordion(b):
@@ -256,4 +256,4 @@ BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
 def buildings():
     out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
     for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_new.NEW[name]() if name in uptown_new.NEW else uptown_new.stepped(name) if name in uptown_new.STEPPED else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
-    return [uptown_new.fresh(b) for b in finish([b for b in out if b.faces], 'uptown', BARE)]
+    return [uptown_new.fresh(b) for b in finish([uptown_new.true(b) for b in out if b.faces], 'uptown', BARE)]
