@@ -4,8 +4,6 @@ from kit import modelled, plain, style
 DARK, STONE = dict(gloss=.8, vary=.4), dict(gloss=.6, vary=.5, deep=.3)
 # name, building number, wall, glass, what is between floors, and the rest of the style
 ROWS = [
-    ('4 Times Square', 1085682, '9aa3a6', '5d7480', '87939a', dict(bay=1.6, floor=4, x=(.08, .92), y=(.22, .96), shine=.25, gloss=.95)),
-    ('One Penn Plaza', 1014387, '77736c', '2f353a', None, dict(kind='bands', bay=1.5, floor=3.7, x=(.06, .94), y=(.42, .96), gloss=.8)),
     ('383 Madison Avenue', 1035404, 'b9aea0', '3b464e', None, dict(bay=1.6, floor=4, x=(.2, .8), y=(.3, .85), **STONE)),
     ('200 West Street', 1087239, '9db0b8', '7993a1', '8ba0aa', dict(bay=1.5, floor=4.2, x=(.03, .97), y=(.14, 1), shine=.6, gloss=1, vary=.2)),
     ('1251 Avenue of the Americas (Exxon Building)', 1022706, 'd6cfc0', '2c3136', '77716a', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
