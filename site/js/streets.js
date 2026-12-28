@@ -130,7 +130,7 @@ export class Streets {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
       for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball); });
       const quads = (place, sort, order) => { if (!place.length) return; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('place', new THREE.InstancedBufferAttribute(place, 4)); g.setAttribute('sort', new THREE.InstancedBufferAttribute(sort, 3)); g.instanceCount = place.length / 4; add(g, this.paint, order); };
-      quads(v.place, v.sort, -11.5); quads(v.rampPlace, v.rampSort, -9); c.along = v.along; this.changed = true; this.onalong?.(k, v.along);
+      quads(v.place, v.sort, -11.5); quads(v.rampPlace, v.rampSort, -9); c.along = v.along; c.ways = v.ways; this.changed = true; this.onalong?.(k, v.along);
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(k); }); return c;
   }
 }
