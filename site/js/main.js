@@ -46,7 +46,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 90000);
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
-sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 1024 : 2048), openSky = new OpenSky(renderer, small);
+sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 704 : 2048), openSky = new OpenSky(renderer, small);
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 9, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
@@ -79,7 +79,8 @@ function daylight(now) {
 /** Colour sun, sky and air: even and pale in the plain look, by the hour in the realistic one. */
 function shine(D, ms, dt) {
   const k = city.earth.amount, a = S.plain, b = S.mood, blend = (to, name) => to.copy(a[name]).lerp(b[name], k), low = S.day > .1 && S.up < .42 ? .23 + .19 * Math.max(S.up, 0) / .42 : Math.max(S.up, .42);   // a sun lower than that would leave all streets in shade
-  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const above = 1 + k * S.day * .25 * THREE.MathUtils.smoothstep(D, 60, 320); sky.intensity = (a.soft + (b.soft - a.soft) * k) * above;   // from above, haze and distance fill the shade
+  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); { const c = sky.color, grey = c.r * .3 + c.g * .59 + c.b * .11, calm_ = k * .6 * (1 - THREE.MathUtils.smoothstep(D, 60, 420)) * THREE.MathUtils.smoothstep(S.up, .02, .25); c.setRGB(c.r + (grey - c.r) * calm_, c.g + (grey - c.g) * calm_, c.b + (grey - c.b) * calm_); }   // down in a street the eye takes the shade for grey, not blue
+  blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const above = 1 + k * S.day * .25 * THREE.MathUtils.smoothstep(D, 60, 320); sky.intensity = (a.soft + (b.soft - a.soft) * k) * above;   // from above, haze and distance fill the shade
   sun.intensity = a.strong + (b.strong - a.strong) * k;
   S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
   const got = setLight(b, S.sun, S.day, k, D), sky_ = got.sky.multiplyScalar(above), pale = sky_.r * .3 + sky_.g * .59 + sky_.b * .11, all = got.sun.clone().add(sky_.lerp(new THREE.Color(pale, pale, pale), .4)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
