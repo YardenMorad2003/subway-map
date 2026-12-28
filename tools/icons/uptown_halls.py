@@ -71,7 +71,7 @@ def rose_center():
     """A white ball in a cube of glass, and the great arch of the Roosevelt Memorial on Central Park West."""
     c = 'c4b2a0'; w = look('amnh park', wall=c, glass='3a4044', sill='ab9a89', bay=5.2, floor=7.6, x=(.3, .7), y=(.18, .8), gloss=.5, deep=.6); stone = solid('d2c4b2', 0, .05); roof = solid('6d716f'); steel = solid('aeb6bb', .3, .04); granite = solid('6f6c69'); dark = solid('2f3539', .4, .08)
     b = city('Rose Center', plain(w, slope=roof), title='American Museum of Natural History, Rose Center', least=.8); x0, y0, x1, y1 = -30.2, 8., 6.9, 45.1; drop(b, lambda p: p[:, 0].min() > x0 - 1 and p[:, 0].max() < x1 + 1 and p[:, 1].min() > y0 - 1 and p[:, 1].max() < y1 + 1)
-    b.prism(box(x0, y0, x1, y1), 0, 9, granite, granite); b.wall((x1, y0), (x0, y0), 9, 41, solid('9aa3a8', 0, .09)); b.prism(box(x0, y0, x1, y1), 40.2, 41, steel, solid('8d979c'), floor=solid('b9c0c4', 0, .07)); ball(b, -11.6, 26.6, 24.6, 13.2, solid('eef0f1', .05, .3), 18, 10)
+    b.prism(box(x0, y0, x1, y1), 0, 9, granite, granite); b.wall((x1, y0), (x0, y0), 9, 41, solid('9aa3a8', 0, .09)); b.prism(box(x0, y0, x1, y1), 40.2, 41, steel, solid('8d979c'), floor=solid('b9c0c4', 0, .07)); ball(b, -11.6, 26.6, 24.6, 13.2, solid('eef0f1', .05, .3), 16, 9)
     for k in np.linspace(0, 1, 7):
         for (ax, ay), (bx, by) in (((x0, y1), (x1, y1)), ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))):
             mx, my = ax + (bx - ax) * k, ay + (by - ay) * k; dx, dy = np.sign(bx - ax) * .13, np.sign(by - ay) * .13; b.face([(mx - dx, my - dy, 9), (mx + dx, my + dy, 9), (mx + dx, my + dy, 40.2), (mx - dx, my - dy, 40.2)], steel); z = 9 + 31.2 * k; b.face([(ax, ay, z - .11), (bx, by, z - .11), (bx, by, z + .11), (ax, ay, z + .11)], steel) if 0 < k < 1 else None

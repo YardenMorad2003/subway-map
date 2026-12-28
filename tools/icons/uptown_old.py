@@ -66,7 +66,9 @@ def cancer_hospital():
     castle, tall, slate = look('455 castle', wall=dull('96503f', .7), glass='3d4348', sill='7c5144', bay=3.6, floor=5.4, x=(.3, .7), y=(.2, .78), gloss=.5, deep=.35), look('455 tower', wall=dull('9c6856', .65), glass='4a555b', bay=3.6, floor=3., x=(.2, .8), y=(.3, .82), gloss=.6), solid('5b6166', .05, .02); b = modelled('455 Central Park West (New York Cancer Hospital)', 1081578, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else tall if hi > 34 else castle, least=1.6)
     for i, p in b.faces:
         if p[:, 2].max() < 30: p[:, 2] = np.minimum(p[:, 2], 22)
-    for x, y in ((5.3, 24.7), (25.7, -3.8), (-.6, -23.6), (25.4, 24.8)): b.loft([(22, circle(x, y, 7, 16)), (34, circle(x, y, .1, 16))], slate)
+    for x, y in ((5.3, 24.7), (25.7, -3.8), (-.6, -23.6), (25.4, 24.8)):
+        ring = circle(x, y, 7, 16)
+        for (ax, ay), (bx, by) in zip(ring, np.roll(ring, -1, axis=0)): b.face([(ax, ay, 22), (bx, by, 22), (x, y, 34)], slate)
     return b
 
 
