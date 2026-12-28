@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
 import { Helper } from './helper.js';
-import { WALLS_ABOVE, asphalt } from './above.js';
+import { ABOVE, WALLS_ABOVE, asphalt } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
@@ -80,7 +80,17 @@ export class City {
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
     this.roofs = new Roofs(small, this, near); this.famous = new Famous(this.base, small, near, this.glass);
-    this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color; this.learnt = new Map();   // see facade.js
+    this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color;   // see facade.js
+    this.wallPlain = this.wallMat.clone(); this.wallPlain.defines = {}; this.wallPlain.color = this.wallMat.color; this.instead = new Map([[this.wallNew, this.wallOwn], [this.wallMat, this.wallFar], [this.wallOwn, this.wallPlain], [this.wallFar, this.wallPlain]]);   // see ready.js
+    this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
+      s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.glass, this.styles, real);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec4 vPlain; varying vec3 vWall; varying float vShade; uniform highp sampler2D uStyle;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : .22); vWall = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
+        if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ivec2(1, id_), 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ivec2(2, id_), 0).rgb, texelFetch(uStyle, ivec2(4, id_), 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWall; varying float vShade; ' + ABOVE + WALLS_ABOVE)
+        .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level ? vec3(.30, .29, .28) : vPlain.rgb * (1. - vPlain.a * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
+        .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));\n#include <opaque_fragment>`);
+    };
     this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = this.wallNew.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -220,7 +230,7 @@ export class City {
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
     const flat = [0, 0, 0, 0, 22], squat = low && ((b, at) => { for (let k = 0; k < 4; k++) flat[k] = b[at + k]; return cover.box(flat[0], flat[1], flat[2], flat[3], 22); });   // low houses are at most that high
     // Further away than this a pixel covers more than 12 cm of a wall, wherever in the picture it is, and closeUp() in facade.js has nothing to say.
-    const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0, wall = this.wallMat) => { if (Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach) return true; if (!this.learnt.has(wall)) this.learn(camera, wall); return !this.learnt.get(wall); };
+    const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach;
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
@@ -229,16 +239,11 @@ export class City {
   }
   /** Walls of towers and drawn buildings: those close by get the program that shows what is in their windows, in a tile each building for itself. */
   dress(m, plain) {
-    const { box, own, lists } = m.userData, { runs } = m.geometry; if (!runs) { m.material = own ? plain(box, 0, this.wallNew) ? this.wallOwn : this.wallNew : plain(box) ? this.wallFar : this.wallMat; return; }
-    if (plain(box, 0, this.wallNew)) return this.undress(m); const list = m.geometry.groups = lists[1]; let n = 0;
-    for (const r of runs) { const by = +plain(r.box, 0, this.wallNew), last = list[n - 1]; if (n && last.materialIndex === by) { last.count += r.count; continue; } const g = list[n++] ||= {}; g.start = r.start; g.count = r.count; g.materialIndex = by; } list.length = n;
+    const { box, own, lists } = m.userData, { runs } = m.geometry; if (!runs) { m.material = own ? plain(box) ? this.wallOwn : this.wallNew : plain(box) ? this.wallFar : this.wallMat; return; }
+    if (plain(box)) return this.undress(m); const list = m.geometry.groups = lists[1]; let n = 0;
+    for (const r of runs) { const by = +plain(r.box), last = list[n - 1]; if (n && last.materialIndex === by) { last.count += r.count; continue; } const g = list[n++] ||= {}; g.start = r.start; g.count = r.count; g.materialIndex = by; } list.length = n;
   }
   undress(m) { if (m.userData.lists) m.geometry.groups = m.userData.lists[0]; }
-  /** Has the graphics card translate the program for walls from close by, which takes seconds on Windows, while the map goes on with the plainer one. */
-  learn(camera, wall) {
-    this.learnt.set(wall, false); const m = this.solid({ position: new Float32Array(9), wall: new Uint8Array(12), look: new Uint8Array(12), spot: new Int16Array(6), index: new Uint32Array(3) }, wall), job = 'walls' + this.learnt.size, done = () => { this.learnt.set(wall, true); this.jobs.delete(job); this.changed = true; m.geometry.dispose(); };
-    this.jobs.set(job, {}); this.earth.renderer.compileAsync(m, camera, this.object.parent).then(done, done);
-  }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
     const { D } = this.look, high = Math.min(1, this.scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high);
@@ -328,10 +333,11 @@ export class City {
   /** How far a place is from a loaded square, so that lists need not look into all of them. */
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
-  async warm(renderer, camera, scene) {
+  async warm(ready, scene) {
     const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.things.cars.fleet, CARS], [this.life.cars, CARS], [this.fronts, [...FRONTS.keys()]], ...this.lawns.small ? [] : [[this.lawns, [...Array(LAWNS).keys()]]]];
     for (const [part, kinds] of parts) for (const q of kinds) { await rest(); await part.kind(q); }
-    for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await renderer.compileAsync(o, camera, scene); }
+    while (ready.waiting) await new Promise(ok => setTimeout(ok, 200));   // what is in sight comes first
+    for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await ready.prepare(o); }
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
   spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
@@ -351,7 +357,7 @@ export class City {
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
   see(solid, reach, hole = 0) {
-    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = this.wallNew.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
+    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = this.wallNew.alphaToCoverage = this.wallPlain.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
   set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }
