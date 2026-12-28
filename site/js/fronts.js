@@ -7,7 +7,7 @@ import { shared } from './railway.js';
 import { ESCAPE, ROW, SHED } from './front-places.js';
 import { KINDS, MADE, WHEN, shape } from './front-shapes.js';
 import { Corners } from './front-kit.js';
-import { HOME, HOME_FAR, dress } from './rowhouses.js';
+import { HOME, HOME_FAR, PAVING, dress } from './rowhouses.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, SHORT = 235;   // metres; kinds drawn no further than SHORT are kept apart, so that they cost nothing further out
 const MOST = { near: 900, far: 5200 };
@@ -90,7 +90,7 @@ const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 
 export class Fronts {
   /** `ask` is City.ask. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
   constructor(base, small, ask, walls) {
-    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 110000 : 300000; this.dull = []; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.from = 0;
+    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 110000 : 300000; this.dull = []; this.paved = []; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.from = 0;
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSurface: walls?.uSurface || { value: blank() } }, make = side => placed(new THREE.MeshLambertMaterial({ side, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms);
     this.material = make(THREE.FrontSide); this.both = make(THREE.DoubleSide); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uniforms); this.dark();
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
@@ -121,7 +121,7 @@ export class Fronts {
     for (let i = Math.floor((u - reach) / CELL); i <= Math.floor((u + reach) / CELL); i++) for (let j = Math.floor((v - reach) / CELL); j <= Math.floor((v + reach) / CELL); j++) {
       const k = i + '_' + j; if (!reach || !have.has(k) || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start;
     }
-    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 4 : 9)) { this.cells.delete(k); c.dead = true; }
+    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 4 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
   }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
@@ -132,8 +132,14 @@ export class Fronts {
     const n = c.n = list.length / ROW, slots = SIDE * SIDE * 2, slot = new Uint16Array(n), start = new Uint32Array(slots + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))), rows = c.rows = new Float32Array(list.length);
     for (let q = 0; q < n; q++) { slot[q] = (side(list[q * ROW + 1]) * SIDE + side(list[q * ROW + 2])) * 2 + (KINDS[list[q * ROW]].far < SHORT ? 1 : 0); start[slot[q] + 1]++; } for (let q = 0; q < slots; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) rows.set(list.subarray(q * ROW, q * ROW + ROW), next[slot[q]]++ * ROW); c.start = start;
-    const m = homes.length / HOME, order = Array.from({ length: m }, (_, q) => [side(homes[q * HOME]) * SIDE + side(homes[q * HOME + 1]), q]).sort((a, b) => a[0] - b[0]), at = c.home = new Uint32Array(SIDE * SIDE + 1), sorted = c.homes = new Float32Array(homes.length); order.forEach(([p, q], i) => { at[p + 1]++; sorted.set(homes.subarray(q * HOME, q * HOME + HOME), i * HOME); }); for (let q = 0; q < SIDE * SIDE; q++) at[q + 1] += at[q]; c.dressed = new Map();
+    const m = homes.length / HOME, order = Array.from({ length: m }, (_, q) => [side(homes[q * HOME]) * SIDE + side(homes[q * HOME + 1]), q]).sort((a, b) => a[0] - b[0]), at = c.home = new Uint32Array(SIDE * SIDE + 1), sorted = c.homes = new Float32Array(homes.length); order.forEach(([p, q], i) => { at[p + 1]++; sorted.set(homes.subarray(q * HOME, q * HOME + HOME), i * HOME); }); for (let q = 0; q < SIDE * SIDE; q++) at[q + 1] += at[q]; c.dressed = new Map(); this.pave(c, list);
     this.was.x = 1e9; this.changed = true;
+  }
+
+  /** The paved ground of a square as one flat mesh, for lawns.js: no grass grows there. */
+  pave(c, list) {
+    const P = [], I = []; for (let o = 0; o < list.length; o += ROW) if (list[o] === PAVING) { const n = P.length / 3, x = list[o + 1], z = -list[o + 2], a = Math.cos(list[o + 4]), b = -Math.sin(list[o + 4]), d = list[o + 5], w = list[o + 7] / 2; P.push(x - b * w, 0, z + a * w, x + a * d - b * w, 0, z + b * d + a * w, x + a * d + b * w, 0, z + b * d - a * w, x + b * w, 0, z - a * w); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeBoundingSphere(); c.paved = new THREE.Mesh(g); c.paved.position.set(c.i * CELL, 0, -c.j * CELL); this.paved.push(c.paved);
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */

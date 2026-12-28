@@ -223,11 +223,14 @@ test('every city public school has a place, believable figures and a card for th
   assert.ok(!closed.some(s => /Hunter College/.test(s[0])));   // public, so no estimate of what its families earn
 });
 test('stoops, awnings and sheds stand on the fronts of buildings and stay out of the road', async () => {
-  const { city, read, unzip } = await import('../site/js/shapes.js'), P = await import('../site/js/front-places.js'), json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url))), real = json('fronts.json'), palette = json('looks.json').palette;
+  const { city, read, unzip } = await import('../site/js/shapes.js'), P = await import('../site/js/front-places.js'), H = await import('../site/js/rowhouses.js'), json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url))), real = json('fronts.json'), palette = json('looks.json').palette;
   const k = '-2_-4', walls = city(read(await unzip(json('d/-1_-2.json')[k])), palette, 2000)[0].walls, mids = new Set(); for (let i = 0; i < walls.length; i += 14) mids.add([0, 1].map(d => Math.round(((walls[i + d] + walls[i + 2 + d]) / 2 + 200) / 2400 * 65535)).join('_'));
   for (const [kind, size] of [['sheds', 2], ['cafes', 3]]) { const a = new Uint16Array(new Uint8Array(Buffer.from(real[kind][k], 'base64')).buffer); assert.ok(a.length > 0); for (let q = 0; q < a.length; q += size) assert.ok([-1, 0, 1].some(i => [-1, 0, 1].some(j => mids.has(a[q] + i + '_' + (a[q + 1] + j)))), `${kind} at a wall that is no longer there: run tools/fronts/pack.mjs again`); }
-  P.keep(k, walls); const { list } = await P.places(k, null, await unzip(json('g/-1_-2.json')[k]), real), many = {}; assert.ok(list.every(Number.isFinite)); for (let q = 0; q < list.length; q += P.ROW) many[list[q]] = (many[list[q]] || 0) + 1;
-  assert.ok(many[P.STOOP] > 2000 && many[P.AWNING] > 500 && many[P.SHED] > 300 && many[P.ESCAPE] > 1000, JSON.stringify(many));
+  P.keep(k, walls); const { list, homes } = await P.places(k, null, await unzip(json('g/-1_-2.json')[k]), real), many = {}; assert.ok(list.every(Number.isFinite)); for (let q = 0; q < list.length; q += P.ROW) many[list[q]] = (many[list[q]] || 0) + 1;
+  assert.ok(many[H.IRON_STOOP] + many[H.STONE_STOOP] > 2000 && many[P.AWNING] > 500 && many[P.SHED] > 300 && many[P.ESCAPE] > 1000, JSON.stringify(many));
+  assert.ok(homes.length % H.HOME === 0 && homes.length > 2000 * H.HOME); for (let o = 0; o < homes.length; o += H.HOME * 7) {   // what stands on a row house stays on it
+    const rows = H.dress(homes, o, P.ROW), [x, y, turn, long, high, foot] = homes.subarray(o, o + 6); assert.ok(rows.every(Number.isFinite)); for (let q = 0; q < rows.length; q += P.ROW) { const along = (rows[q + 1] - x) * Math.sin(turn) - (rows[q + 2] - y) * Math.cos(turn); if (rows[q] < H.POT) assert.ok(along > 0 && along < long && rows[q + 3] <= high && rows[q + 3] > .2, `${rows[q]} at ${along} of ${long}`); }
+  }
 });
 
 test('street signs unpack onto poles with known faces, and the corner of 5 Av and Broadway says so', async () => {
