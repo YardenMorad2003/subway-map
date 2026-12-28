@@ -292,10 +292,15 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json', rim: !this.small }), add = (e, order) => {
+    const piers = extra => this.ask('piers', 'piers.json', extra), whole = async () => { this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await piers({ land: this.base + 'base.json', rim: !this.small }); this.edges(v); return v; };
+    if (!this.small) { const v = await whole(); this.rims = v.rims; return v.land; }
+    this.rims = []; new Promise(r => { this.low = r; }).then(whole).catch(e => console.warn('The shore did not load', e)); return (await piers({ bare: true })).land;   // phones get the piers at once, or the houses on them would float, and the rest once the camera is low
+  }
+  edges(v) {
+    const add = (e, order) => {
       const g = new THREE.BufferGeometry(), [index, parts] = pieces(e.position, e.index); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(lean(g), [this.edge]); m.renderOrder = order; m.userData.parts = parts; m.visible = false; this.quays.add(m);
     };
-    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true; this.rims = v.rims; return v.land;
+    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true;
   }
   /** Only the pieces of the shore round (x, z): further off its shader shows nothing. */
   shore(x, z) {
