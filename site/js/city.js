@@ -13,6 +13,7 @@ import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
 import { Life } from './life.js';
+import { Fronts } from './fronts.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 /** Lay the aerial photo over a flat surface. */
@@ -62,6 +63,7 @@ export class City {
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
+    this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra));
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
@@ -76,7 +78,7 @@ export class City {
     this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } }; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms);
+      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -113,10 +115,10 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { file = this.index?.joined?.[file] || file; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
+  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
 
   async start() {
     const mesh = ({ position, index }, mat, order, size = 8000) => {
@@ -180,6 +182,7 @@ export class City {
   }
   update(x, y, reach, D) {
     if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
+    this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
     for (const m of this.near.children) if (m.userData.show) { const { center, radius } = m.geometry.boundingSphere, gap = Math.hypot(center.x + m.position.x - x, center.z + m.position.z + y) - radius; m.userData.near = D < 2000 && gap < 350 + D * .35; m.userData.shade = D < 900 && gap < 150 ? 'full' : D < 1800 ? 'far' : 'tall'; m.userData.show(m.userData.near); }
   }
   updateNear(x, y, reach) {

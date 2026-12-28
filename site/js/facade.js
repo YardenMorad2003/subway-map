@@ -25,7 +25,7 @@ async function read(url) {
 
 /** Shader code. Needs vPaint, vKind, vSeed, vFront (0 not on a street, 1 high up over one, 2 on a street, 4 with shops, .5 a side wall between neighbours), vWall, vTop, vWay (1 where a wall starts to 7 where it ends, 0 if unknown), uDay, uHaze, hash(), glow and shine. */
 export const FACADE = `
-  uniform highp sampler2DArray uSurface; uniform vec3 uSunAt;
+  uniform highp sampler2DArray uSurface; uniform vec3 uSunAt; uniform float uIron;   // uIron: how near fire escapes are real ones, hung by fronts.js
   // What closeUp() leaves for the lights: a tilt of the surface, how much of the sun is kept off, the colour of lamps, unevenness of glass, and how near it is (0 to 1).
   vec3 bend = vec3(0.), lampTone = vec3(1., .74, .40), warp = vec3(0.), facing = vec3(0., 0., 1.); float veil = 0., near = 0., lamp = 0., lampOn = 0.; vec2 tilt = vec2(0.); vec4 slope = vec4(0.);
   //                         bay, floor (m)    window: left, right          bottom, top              0 brick 1 row house 2 stone 3 glass 4 post-war slab 5 house 6 works 7 ray iron 8 panels (9: no windows)
@@ -291,7 +291,7 @@ export const FACADE = `
     bool bare = (k == 0 || k == 1 || k == 7) && vFront > .4 && vFront < .6 && high < 32. && hash(vec3(floor(g.x), face, vSeed)) > .16; if (bare) holes = false;   // most side walls between neighbours have few windows
     float unit = 5.2, nr = 0.; vec3 tone = vec3(0.); if (base > 0.) { if (run.y > 0.) unit = run.y / max(1., floor(run.y / 5.6 + .5)); float X = (run.y > 0. ? run.x : at.x) / unit; nr = floor(X); tone = mix(wall * .6, (vec3(hash(vec3(nr, face, 1.)), hash(vec3(nr, face, 2.)), hash(vec3(nr, face, 3.))) * .6 + .25) * vec3(.42, .30, .26), .5); }
     float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.10, .17, px), iron = 0., ironShade = 0., dim = mix(.70, 1., smoothstep(0., min(14., high * .6 + 1.), vWall.y)); vec3 c;   // less sky reaches the foot of a wall
-    if (sharp > 0. && !bare && (k == 0 || k == 1) && high > 12.5 && high < 25. && vFront > 1.5 && vSeed > .3 && hash(vec3(face, vSeed, 7.)) < .55 && vWall.y > 4.6 && below > 1.4) { vec3 v = normalize(vWall - cameraPosition); vec2 slip = vec2(dot(v.xz, vec2(-fn.z, fn.x)), v.y) / max(abs(dot(v, fn)), .22); iron = escape(g - slip * .9 / cell, cell, aa); ironShade = escape(g - vec2(.45, -.6) / cell, cell, aa * 2.); }
+    if (sharp > 0. && !bare && (k == 0 || k == 1) && high > 12.5 && high < 25. && vFront > 1.5 && vSeed > .3 && hash(vec3(face, vSeed, 7.)) < .55 && vWall.y > 4.6 && below > 1.4) { vec3 v = normalize(vWall - cameraPosition); vec2 slip = vec2(dot(v.xz, vec2(-fn.z, fn.x)), v.y) / max(abs(dot(v, fn)), .22); iron = escape(g - slip * .9 / cell, cell, aa) * smoothstep(uIron * .93, uIron + .01, distance(vWall, cameraPosition)); ironShade = escape(g - vec2(.45, -.6) / cell, cell, aa * 2.); }
     if (close < 1.) {
       float w = clamp(fine * .6, .012, .25), pane = inside(p.x, p.y, f.x, w) * inside(p.z, p.w, f.y, w) * body;
       float frame = k == 5 ? inside(p.x - .05, p.y + .05, f.x, w) * inside(p.z - .05, p.w + .06, f.y, w) : k == 3 ? 1. - inside(.03, .97, f.x, w) : inside(p.x - .05, p.y + .05, f.x, w) * (inside(p.w, p.w + .07, f.y, w) + inside(p.z - .05, p.z, f.y, w));
