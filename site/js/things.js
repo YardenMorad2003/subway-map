@@ -120,7 +120,7 @@ export class Things {
 
   /** Load the squares around (x, y), the place looked at from D metres away, and hide everything while `on` is false. `now` is a time in seconds, for the signals. */
   update(x, y, D, on, now) {
-    this.now.value = now % CYCLE / CYCLE; this.object.visible = on && D < 3200; if (!this.object.visible) return; if (!this.files) { if (!this.asked) { this.asked = true; fetch(this.base + 'index.json').then(r => r.json()).then(v => this.files = new Set(v.o || [])).catch(() => this.asked = false); } return; }
+    this.now.value = now % CYCLE / CYCLE; this.object.visible = on && D < 3200; if (!this.object.visible) return; if (!this.files) { if (!this.asked) { this.asked = true; fetch(this.base + 'index.json').then(r => r.json()).then(v => { this.joined = v.joined || {}; this.files = new Set(v.o || []); }).catch(() => this.asked = false); } return; }
     // Shapes are needed round the camera, light at night also round the place looked at.
     const ms = performance.now(), dark = shared.uDay.value < .7, e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], near = e && e.y > 460 ? 0 : 480, reach = dark ? D * .7 + 700 : 0, gap = (i, j, x, y) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); this.gleam.uniforms.uFar.value = (this.small ? 1300 : 2200) + D * .5;
     const lo = (a, b) => Math.floor(Math.min(a - near, b - reach) / CELL), hi = (a, b) => Math.floor(Math.max(a + near, b + reach) / CELL);
@@ -131,7 +131,7 @@ export class Things {
     for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 6 : 16)) { this.cells.delete(k); c.dead = true; if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); } } }
   }
   load(k, i, j) {
-    const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}`; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}o/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
+    const c = { used: 0, i, j, n: 0 }, own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
     p.then(all => all[k] && unzip(all[k])).then(b => { if (b && !c.dead) this.fill(c, b, this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
   /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */

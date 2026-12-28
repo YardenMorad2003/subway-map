@@ -50,11 +50,11 @@ export function floored(m) {
   else { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + back); }; }
   return m;
 }
-export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift = 0, opacity = 1, glow = false, up = null } = {}) {
+export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift = 0, opacity = 1, glow = false, up = null, lines = false } = {}) {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}) },
+    side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, ...(up ? { uGone: up } : {}) },
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, ...(up ? { uGone: up } : {}) },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
       #ifdef UP
         varying vec3 vW;
@@ -73,7 +73,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
         #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
-    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin; varying vec3 vA; varying float vD, vS;
+    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin, uWide; varying vec3 vA; varying float vD, vS;
       #ifdef TRACK
         varying vec3 v0, v1, v2;
       #endif
@@ -108,6 +108,9 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           c = mix(c, uHaze * .8, uDim * .75);
           // On a street seen from close by: only its rails and its colours, as if through the road.
           float edge = band(abs(x), h - .30, .22, aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
+          #ifdef LINES
+            c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa);
+          #endif
         #endif
         gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);
         #include <colorspace_fragment>
@@ -137,13 +140,19 @@ export class Tracks {
     }
     this.ground = ribbon(low, ribbonMaterial({ track: true, min: 1900 }));
     floored(this.ground.material); this.ground.renderOrder = -10;
+    this.lines = new THREE.Mesh(this.ground.geometry, floored(ribbonMaterial({ track: true, min: 1900, lines: true }))); this.lines.renderOrder = -10; this.lines.frustumCulled = false; this.lines.visible = false;   // in the streets: see sink()
     this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05, up: this.viaduct.gone })); this.deck.renderOrder = -9.5;   // before the highlighted line
-    this.object.add(this.ground, this.deck, this.sides(walls), this.piers = new THREE.Group());
+    this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group());
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete; box.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3));
     for (const list of posts.values()) {
       const m = new THREE.InstancedMesh(box, mat, list.length); list.forEach(([x, tone], i) => { m.setMatrixAt(i, x); m.setColorAt(i, tone); });
       m.computeBoundingSphere(); m.castShadow = true; this.piers.add(m);
     }
+  }
+  /** Where streets are drawn, tracks at or under the ground lie below them, and only their colours show on top, as thin lines. `thin`: 0 to 1, D: how far away the camera is. */
+  sink(thin, streets, D) {
+    this.ground.material.uniforms.uThin.value = this.lines.material.uniforms.uThin.value = thin; this.lines.material.uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400);
+    this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
   }
   sides(walls) {
     const P = [], I = [], C = [];
@@ -179,7 +188,7 @@ export class Tracks {
   /** Draw one route bright and everything else faint; null puts it back. */
   highlight(route) {
     if (this.lit) { this.object.remove(this.lit); this.lit.geometry.dispose(); this.lit.material.dispose(); this.lit = null; }
-    for (const m of [this.ground, this.deck]) m.material.uniforms.uDim.value = route ? 1 : 0;
+    for (const m of [this.ground, this.lines, this.deck]) m.material.uniforms.uDim.value = route ? 1 : 0;
     if (!route) return;
     const lines = this.net.tracks.filter(t => t.routes.some(r => serves(route, r))).map(t => ({ pts: t.pts, half: 3 }));
     const m = this.lit = ribbon(lines, ribbonMaterial({ color: this.net.routes[route].color, min: 900, lift: .2, glow: true }));
