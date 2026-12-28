@@ -93,7 +93,7 @@ export class TwoShadows {
     const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
     this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
     this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
-    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => this.maps[this.due[i]].frustum; s.updateMatrices = () => this.settle();
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const f = this.maps[this.due[i]].frustum; this.before?.(f); return f; }; s.updateMatrices = () => this.settle();
     s.normalBias = .3; s.radius = 1.4;
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
