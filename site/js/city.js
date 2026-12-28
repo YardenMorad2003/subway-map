@@ -32,7 +32,7 @@ import { KINDS as THINGS } from './thing-shapes.js';
 import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
 import { apart, free, lean, once } from './bytes.js';
-const T = 14, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js
+const T = 14, CELL = 2000, AFAR = 30000, LATER = { 'bridges.json': 700, 'tall_nj.json': 800, 'piers.json': 900, 'tall_metro.json': 5200, 'wide.json': 5200 };   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js. LATER: files for the whole map that can wait as long as a square so far away; others come first
 
 /** Lay the aerial photo over a flat surface. */
 function photographed(m, real, kind, lawns) {
@@ -66,7 +66,7 @@ export class City {
     const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
     this.shops = new Shops(this.base, small, this.signs, this.fronts);
     this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
-    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Helper(new URL('./city-worker.js', import.meta.url), small ? 4000 : 0, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
+    this.workers = Array.from({ length: small ? 1 : Math.min(4, Math.max(1, navigator.hardwareConcurrency >> 1)) }, () => new Helper(new URL('./city-worker.js', import.meta.url), small ? 4000 : 0, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
@@ -149,18 +149,24 @@ ${ROOF}
     this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
-    const at = kind === 'base' || kind === 'piers' ? 0 : [...file].reduce((a, c) => a + c.charCodeAt(0), 0) % this.workers.length;   // what needs the same file goes to the same worker, which still has it
-    return new Promise((ok, no) => { this.jobs.set(data.id, { ok, no }); this.queue.push({ data, w: this.workers[at], cell: extra?.cell?.split('_').map(Number) }); this.hand(); }); }
+  ask(kind, file, extra) { const late = extra?.what && !extra.what.plan ? undefined : LATER[file], real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
+    const at = kind === 'base' || kind === 'piers' ? 0 : [...file].reduce((a, c) => a + c.charCodeAt(0), 0) % this.workers.length;   // the worker that probably has the file already
+    return new Promise((ok, no) => { this.jobs.set(data.id, { ok, no }); this.queue.push({ data, late, home: this.workers[at], cell: extra?.cell?.split('_').map(Number) }); this.hand(); }); }
   /** How long a piece of work can wait: that is, how far its square is from the place looked at or the camera. What lies behind the camera comes later, as do small things that a house may hide. */
-  wait({ data, cell }) {
-    if (!cell) return -1; const [i, j] = cell, { x, y, ex, ey } = this.focus, box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], behind = ((i + .5) * CELL - ex) * (x - ex) + ((j + .5) * CELL - ey) * (y - ey) < 0;
+  wait({ data, late, cell }) {
+    if (!cell) return late ?? -1; const [i, j] = cell, { x, y, ex, ey } = this.focus, box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], behind = ((i + .5) * CELL - ex) * (x - ex) + ((j + .5) * CELL - ey) * (y - ey) < 0;
     return Math.min(gap(box, x, y), gap(box, ex, ey)) + (behind ? 1200 : 0) + (data.kind === 'fronts' ? 500 : data.kind === 'lawns' ? 250 : 0);
   }
-  /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. */
+  /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. What can wait does so until the first squares have been asked for. */
   hand() {
-    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= (this.small ? 2 : 5)) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.send(q.data); }
+    while (this.queue.length) {
+      const free = this.workers.reduce((a, w) => w.busy < a.busy ? w : a); if (free.busy >= (this.small ? 2 : this.workers.length > 2 ? 3 : 5)) return;
+      let best = -1, least = Infinity; this.queue.forEach((q, i) => { const v = this.wait(q); if (v < least && (this.begun || !q.late)) { least = v; best = i; } }); if (best < 0) return;
+      const [{ data, home }] = this.queue.splice(best, 1); (home.busy === free.busy ? home : free).send(data);
+    }
   }
+  /** Are houses still on their way that stand right where you look? */
+  get bare() { const { x, y } = this.focus; return !this.begun || !this.drawn || [...this.cells.values()].some(c => c.wait && this.apart(c, x, y) < 1200); }
   /** Receives finished parts, a few megabytes for each picture, so that none has to wait for many at once. */
   take(room = 6e6) {
     clearTimeout(this.late); this.late = 0; while (this.inbox.length && room > 0) { const { id, out, size, error } = this.inbox.shift(), j = this.jobs.get(id); this.jobs.delete(id); room -= size || 0; error ? j.no(new Error(error)) : j.ok(out); }
@@ -177,7 +183,7 @@ ${ROOF}
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
-    for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.ground) this.shops.ground(g.ground); if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
+    for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.ground) this.shops.ground(g.ground); if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {}).then(() => { if (kind === 'icons') this.drawn = true; });
     this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e)); this.around(mesh, stand);
@@ -306,6 +312,7 @@ ${ROOF}
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
     this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
+    if (!this.begun) { this.begun = true; this.hand(); }
   }
   updateNear(x, y, reach, D) {
     const far = reach > 5e4; this.near.visible = this.streets.visible = !far; if (far) return;   // whole-city view
