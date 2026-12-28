@@ -662,7 +662,7 @@ def one_high_line():
 
 # ---- the lofts, hotels, housing and warehouses between the towers ----
 
-TONES = dict(sand='b3a78f', buff='a4977f', tan='968672', brown='766353', greybrown='837a6d', grey='a19d94', red='7d5a4e', orange='9a7058', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
+TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='7d5a4e', orange='9a7058', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
 PLANS = dict(   # how the windows sit in the wall. sill: how light the wall between two floors is against the piers
     loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.27, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.86),   # Garment District, 1920s: three windows between piers
     store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.2, .84), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.9),   # stores and lofts before 1915: wide panes
@@ -675,13 +675,14 @@ PLANS = dict(   # how the windows sit in the wall. sill: how light the wall betw
     grid=dict(bay=3.2, floor=3.1, x=(.12, .88), y=(.12, .86), deep=.4, gloss=.9, vary=.9, sill=.8),   # hotels and flats since 2000: panes from pier to pier
     ribbon=dict(bay=1.55, floor=3.7, kind='bands', x=(.05, .95), y=(.40, .90), deep=.12, gloss=.8, vary=.9, sill=.35),   # offices of the fifties and sixties
 )
+SOOT = dict(loft=.64, pier=.68, store=.74, works=.78, flat=.76, punched=.8, house=.9)   # a hundred years of city air: from above the Garment District is brown and grey rather than cream
 SIDES = ('75675a', '73584e', '8b8479', '6b5f55', '948a78')   # common brick on walls that stand against a neighbour
 
 
 def masonry(what):
     """A wall from the two tables above, as 'tone plan'."""
     if what in NAMES: return what
-    tone, plan = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = TONES[tone]; return strong(what, c, '1b2024', shone(c, lambda m: m * s) if s < 1 else None, **k)
+    tone, plan = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = shone(TONES[tone], lambda m: m * SOOT.get(plan, 1)); return strong(what, c, '1b2024', shone(c, lambda m: m * s) if s < 1 else None, **k)
 
 
 OWN_WALLS = {
