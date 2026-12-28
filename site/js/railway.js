@@ -5,6 +5,7 @@ import { light } from './light.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
+import { lean } from './bytes.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
 export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
@@ -40,7 +41,7 @@ export function ribbon(lines, material) {
   g.setAttribute('across', new THREE.Float32BufferAttribute(L, 3));
   C.forEach((c, k) => c.length && g.setAttribute('c' + k, new THREE.Uint8BufferAttribute(c, 3, true)));
   g.setIndex(I);
-  const m = new THREE.Mesh(g, material); m.frustumCulled = false;
+  const m = new THREE.Mesh(lean(g), material); m.frustumCulled = false;
   return m;
 }
 
@@ -172,7 +173,7 @@ export class Tracks {
     this.concrete = new THREE.MeshLambertMaterial({ color: '#b9b2a6', flatShading: true, side: THREE.DoubleSide, vertexColors: true });
     this.concrete.onBeforeCompile = s => { s.uniforms.uGone = this.viaduct.gone; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', `#include <project_vertex>\nvec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\nvW = (modelMatrix * w).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uGone;').replace('#include <color_fragment>', '#include <color_fragment>\nif (distance(vW, cameraPosition) < uGone) discard; diffuseColor.rgb *= 1.7;'); };   // the colour is that of the piers in main.js, by day about .55
-    const m = this.side = new THREE.Mesh(g, this.concrete); m.castShadow = true; m.frustumCulled = false; return m;
+    const m = this.side = new THREE.Mesh(lean(g), this.concrete); m.castShadow = true; m.frustumCulled = false; return m;
   }
   /** The files the detailed lines need: where the stairs are, and the streets, which columns stand clear of. */
   async start(base, roads) { const v = this.viaduct, get = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); [v.doors, v.roads] = await Promise.all([get('stairs.json').catch(() => ({})), Promise.resolve(roads || get('streets.json')).catch(() => null)]); v.ready = true; }

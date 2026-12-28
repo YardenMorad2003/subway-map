@@ -1,4 +1,4 @@
-// Bytes written as text, because the data are JSON. Either base64, or the denser writing that tools/dense.mjs gives the copy for the Claude page, where space is short.
+// Bytes written as text, because the data are JSON, and how to let go of them. Either base64, or the denser writing that tools/dense.mjs gives the copy for the Claude page, where space is short.
 const PLACE = new Uint8Array(128); { let n = 0; for (let c = 32; c < 127; c++) if (c !== 34 && c !== 92) PLACE[c] = n++; }   // the 93 characters that JSON leaves as they are
 
 /** The dense writing: two characters hold a number up to 93 * 93, which stands for 13 bits, or for 14 where that leaves no doubt. It begins with ! or, if the last byte is only filling, with #. */
@@ -9,3 +9,10 @@ export function bytes(text) {
   for (let i = 1; i < text.length; i += 2) { const x = PLACE[text.charCodeAt(i)] + PLACE[text.charCodeAt(i + 1)] * 93; v |= x << n; n += x < 457 || x > 8191 ? 14 : 13; do { out[o++] = v; v >>= 8; n -= 8; } while (n > 7); }
   return out.slice(0, first === 35 ? o - 1 : o);
 }
+
+/** Gives the memory of a list back at once, for lists that nobody reads any more. Otherwise Safari keeps it until it next clears up everything, which can be 200 MB later. */
+export const free = list => { const b = list?.buffer; if (b?.transfer && !b.detached && b.byteLength === list.byteLength) b.transfer(0); };
+/** A list of shapes that is let go of as soon as the graphics card has it. */
+export const once = a => a.onUpload(function () { free(this.array); this.array = null; });
+/** The same for all lists of a geometry, once it is known how large it is, which three.js would ask too late. */
+export const lean = g => { if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [g.index, ...Object.values(g.attributes)]) if (a) once(a); return g; };

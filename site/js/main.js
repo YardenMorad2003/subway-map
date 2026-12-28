@@ -313,9 +313,9 @@ function frame(ms, force) {
   camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   shine(D, ms, force ? 9 : dt); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
-  const close = D < 6800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
+  const close = city.shadow.visible = D < 6800; sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800); tracks.piers.visible = D < 5000;   // the sun keeps casting: without it, three.js makes every drawing program a second time
   if (close) {
-    shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300)); sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800);
+    shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300));
   } sun.position.copy(S.sun).multiplyScalar(2200);
   if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
   tracks.sink(city.earth.amount, city.lanes.object.visible, D);
@@ -590,7 +590,7 @@ async function start() {
   if (!params.has('still')) renderer.setAnimationLoop(frame); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (params.has('test')) import('./phone-test.js').then(m => m.tour({ look, renderer, careful, S }));
-  if (!small && !params.has('still')) setTimeout(() => city.warm(renderer, camera, scene, sun).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
+  if (!small && !params.has('still')) setTimeout(() => city.warm(renderer, camera, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
 }
 start().catch(e => { console.error(e); $('loading').querySelector('p').textContent = 'The map couldn’t load. Check your connection and reload the page.'; });

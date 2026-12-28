@@ -20,6 +20,8 @@ const SPOTS = [[-2700, 2500, 1700, 1], [-5300, -2500, 1300, .9], [-3700, 400, 15
 const busy = (x, y) => { let v = .10; for (const [a, b, r, k] of SPOTS) v = max(v, k * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * r * r))); return v; };
 const island = (x, y) => { const s = x * sin(.5103) + y * cos(.5103), t = x * cos(.5103) - y * sin(.5103); return t > -5600 && t < -1300 + max(0, s - 6000) * .15 && s > -7600 && s < 13500; };   // Manhattan, roughly
 
+const SIZES = { 0: [.3, .3], 3: [.4, .4], 4: [.45, .45], 5: [2.5, 1.1], 6: [.6, .5], 7: [1.2, .5], 8: [.4, .4], 14: [2.7, 1.2], 15: [2.5, 1.3], 16: [.3, .3], 17: [.3, .3], 18: [.4, 2.3], 20: [.4, .5], 21: [.7, .6], 22: [.9, .7], 23: [.3, .3], 24: [.3, .3], 25: [.4, .4], 26: [1, .6], 27: [1.2, .8], 28: [1.5, .9], 29: [.6, .5], 34: [.7, .6], 35: [.3, .3], 36: [1.1, .6] };   // of the street objects that people walk around, by kind: half their length along the curb, half their depth
+
 class Path {   // a line of points with a length
   constructor(p) { this.p = p; this.s = [0]; for (let i = 2; i < p.length; i += 2) this.s.push(this.s.at(-1) + hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])); this.len = this.s.at(-1); }
   /** The place s metres along it, and which way it runs there: written into `to`. Before the start and after the end it goes straight on. */
@@ -203,7 +205,7 @@ export class Moves {
   round(b, side) {
     const own = b.clutter[side]; if (own) return own; const i = floor(b.x / CELL), j = floor(b.y / CELL), c = this.things.cells.get(i + '_' + j); if (!c?.start) return []; const out = b.clutter[side] = [], path = this.curb(b, side), room = b.room[side > 0 ? 0 : 1];
     const lo = v => max(0, floor(v / 100)), hi = v => min(19, floor(v / 100)), X = b.x - i * CELL, Y = b.y - j * CELL, r = b.r + 25; for (let u = lo(X - r); u <= hi(X + r); u++) for (let v = lo(Y - r); v <= hi(Y + r); v++) for (let k = c.start[u * 20 + v]; k < c.start[u * 20 + v + 1]; k++) {
-      const size = { 0: [.3, .3], 3: [.4, .4], 4: [.45, .45], 5: [2.5, 1.1], 6: [.6, .5], 7: [1.2, .5], 8: [.4, .4], 14: [2.7, 1.2], 15: [2.5, 1.3], 16: [.3, .3], 17: [.3, .3], 18: [.4, 2.3], 20: [.4, .5], 21: [.7, .6], 22: [.9, .7], 23: [.3, .3], 24: [.3, .3], 25: [.4, .4], 26: [1, .6], 27: [1.2, .8], 28: [1.5, .9], 29: [.6, .5], 34: [.7, .6], 35: [.3, .3], 36: [1.1, .6] }[c.kind[k]]; if (!size) continue; let x = i * CELL + c.spot[k * 3], y = j * CELL - c.spot[k * 3 + 1]; if (c.kind[k] === 14) { x -= cos(c.spot[k * 3 + 2]) * 2.3; y -= sin(c.spot[k * 3 + 2]) * 2.3; }
+      const size = SIZES[c.kind[k]]; if (!size) continue; let x = i * CELL + c.spot[k * 3], y = j * CELL - c.spot[k * 3 + 1]; if (c.kind[k] === 14) { x -= cos(c.spot[k * 3 + 2]) * 2.3; y -= sin(c.spot[k * 3 + 2]) * 2.3; }
       const [s, off] = path.find(x, y), lat = off * side; if (lat > 0 && lat < room + .5 && s > 0 && s < path.len) { out.push([s - size[0], s + size[0], lat + size[1]]); if (c.kind[k] === 14) out.gates = (out.gates || 0) + 1; } } return out;
   }
   /** The nearest and furthest from the curb that people walk. */

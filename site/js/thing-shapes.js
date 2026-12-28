@@ -1,9 +1,10 @@
 // The shapes of the things that stand in a street, built from a few numbers each. things.js draws them.
 //
 // Metres. x points to the front, y up, z to the right of someone looking the way the thing faces. Sizes follow common American ones; no brand's design is copied.
-import * as THREE from 'three';
-import { TILE } from './thing-prints.js';
+import { list, rgb } from './lists.js';
 
+/** The pictures of thing-prints.js. */
+export const TILE = { AD: 0, BOARD: 1, METER: 2, NEWS: 3, DOGS: 4, PRICE: 5, MAP: 6, P: 7, ALARM: 8, PULL: 9, MAIL: 10, TIMES: 11, AD2: 12 };
 /** What a face is made of. The shader in things.js looks at this; CROSS added to a light makes it one for the street across. */
 export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20 }, CROSS = 32;
 const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, EXTRA, PRINT, LIT } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
@@ -49,10 +50,10 @@ export class Kit {
     const at = new Map(), key = v => { const x = Math.round(v[0] * 2e3), y = Math.round(v[1] * 2e3), z = Math.round(v[2] * 2e3); return max(abs(x), abs(y), abs(z)) < 1e5 ? ((x + 1e5) * 2e5 + y + 1e5) * 2e5 + z + 1e5 : [x, y, z].join(); }, limit = cos(soft * PI / 180), P = [], N = [], C = [], I = [], paints = new Map();
     for (const f of this.list) { f.u = unit(f.n); f.k = f.t.map(key); f.w = f.k.map((k, i) => { const j = f.k.indexOf(k), q = f.t; return j < i ? 0 : Math.acos(max(-1, min(1, dot(unit(sub(q[(j + 1) % 3], q[j])), unit(sub(q[(j + 2) % 3], q[j])))))); }); for (const k of f.k) { let l = at.get(k); if (!l) at.set(k, l = { faces: [], made: [] }); l.faces.push(f); } }
     for (const f of this.list) { const own = Array.isArray(f.colour); f.t.forEach((p, i) => {
-      const colour = own ? f.colour[i] : f.colour; let c = paints.get(colour); if (!c) paints.set(colour, c = new THREE.Color(colour).convertLinearToSRGB());
+      const colour = own ? f.colour[i] : f.colour; let c = paints.get(colour); if (!c) paints.set(colour, c = rgb(colour));
       const n = [0, 0, 0], k = f.k[i], l = at.get(k); for (const o of l.faces) if (dot(o.u, f.u) > limit) { const w = o.w[o.k.indexOf(k)]; for (let d = 0; d < 3; d++) n[d] += o.u[d] * w; }
-      const u = unit(n).map(v => Math.round(v * 127)); let v = l.made.find(v => v.x === u[0] && v.y === u[1] && v.z === u[2] && v.colour === colour && v.made === f.made); if (!v) { l.made.push(v = { x: u[0], y: u[1], z: u[2], colour, made: f.made, id: P.length / 3 }); P.push(...p); N.push(...u); C.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), f.made); } I.push(v.id); }); }
-    return { position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.BufferAttribute(new Int8Array(N), 3, true), tint: new THREE.BufferAttribute(new Uint8Array(C), 4), index: new THREE.BufferAttribute(new Uint16Array(I), 1) };
+      const u = unit(n).map(v => Math.round(v * 127)); let v = l.made.find(v => v.x === u[0] && v.y === u[1] && v.z === u[2] && v.colour === colour && v.made === f.made); if (!v) { l.made.push(v = { x: u[0], y: u[1], z: u[2], colour, made: f.made, id: P.length / 3 }); P.push(...p); N.push(...u); C.push(...c, f.made); } I.push(v.id); }); }
+    return { position: list(P), normal: list(new Int8Array(N), 3, true), tint: list(new Uint8Array(C), 4), index: list(new Uint16Array(I), 1) };
   }
 }
 
@@ -172,6 +173,3 @@ export const KINDS = [
   { name: 'sedan' }, { name: 'suv' }, { name: 'van' }, { name: 'truck' }, { name: 'taxi' }, { name: 'entrance', draw: entrance }, { name: 'newsstand', draw: newsstand },
 ];
 export function shape(kind, fine) { const k = new Kit(); KINDS[kind].draw(k, fine); return k.done(48); }
-const made = {};
-/** The same, but made once and shared: for parked cars and those that drive. */
-export const shared = (kind, fine) => made[kind + (fine ? 'f' : '')] ||= shape(kind, fine);

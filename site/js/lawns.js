@@ -14,6 +14,7 @@ import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
 import { BASKET, BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
+import { lean } from './bytes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, PLAN = 320, FINE = 1024, OPEN = 40, PARK = 41, PIER = 42, STREET = 50;   // metres: a square, a patch of it, the plan; pixels of the plan; what the plan says where no outline lies
 const LOW = 700, HIGH = 1500;   // on a phone nothing here is loaded until the camera is so low, and all is given back when it is so high
@@ -143,28 +144,22 @@ const NEARBY = 900, FURTHER = 5200, LUMP = [BUSH, FLOWERS, REEDS, FERN, BOULDER]
 const BRIGHT = ['#c8321f', '#1d63ad', '#e0a313', '#2b8a4a', '#d9641c', '#5b3d91', '#1f9aa0', '#8a9298'], BLOOM = ['#d8416b', '#e7c93a', '#f1efe6', '#a24fb5', '#e2702a', '#c92a2a', '#6f77d6', '#f0b3c6'];
 const PLACE = `attribute vec4 spot; attribute vec4 tint; attribute vec3 leaf; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; uniform float uWind;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }`;
-/** `kind` is known to each material, so the shader can stretch a fence and sway a plant without asking. */
-const settle = `float made = floor(tint.a * 255. + .5), own = spot.w; vec3 shape = position;
-  #if KIND >= ${MESH} && KIND <= ${GUARD}
-    float reach = own / 64.; if (shape.z > .5) shape.z += reach - 1.; else if (shape.z > .06) shape.z *= reach; float seed = fract(spot.x * .173 + spot.y * .311);
-  #elif KIND == ${WALL}
-    shape.z *= own / 20.; float seed = .5;
-  #elif KIND >= ${BUSH} && KIND < ${BASKET}
-    float seed = own / 255.; shape *= KIND_SIZE * (.72 + .62 * fract(seed * 7.3)); shape.y *= .85 + .4 * fract(seed * 3.1);
-  #else
-    float seed = own / 255.;
-  #endif`;
+/** All kinds share one drawing program, which takes a phone less memory than one for each: a fence is stretched, a plant grows and sways. */
+const settle = `float made = floor(tint.a * 255. + .5), own = spot.w, seed = own / 255.; vec3 shape = position;
+  if (uKind >= ${MESH} && uKind <= ${GUARD}) { float reach = own / 64.; if (shape.z > .5) shape.z += reach - 1.; else if (shape.z > .06) shape.z *= reach; seed = fract(spot.x * .173 + spot.y * .311); }
+  else if (uKind == ${WALL}) { shape.z *= own / 20.; seed = .5; }
+  else if (uKind >= ${BUSH} && uKind < ${BASKET}) { shape *= uSize * (.72 + .62 * fract(seed * 7.3)); shape.y *= .85 + .4 * fract(seed * 3.1); }`, SOFT = `uKind >= ${BUSH} && uKind < ${BOULDER} || uKind == ${HEDGE}`;
 
 const EACH = '(floor(spot.w / 256.) * .07)';   // for what stands on hills: its own height comes with it, in steps of 7 cm
 function material(kind, uniforms, depth, lift = 0) {
-  const size = { [BUSH]: '1.05', [FLOWERS]: '1.', [REEDS]: '1.1', [FERN]: '1.1', [BOULDER]: '.95' }[kind] || '1.', defines = { KIND: kind, KIND_SIZE: size, LIFT: +lift === lift ? lift.toFixed(2) : lift };
+  const each = lift === EACH, own = { uKind: { value: kind }, uSize: { value: { [BUSH]: 1.05, [REEDS]: 1.1, [FERN]: 1.1, [BOULDER]: .95 }[kind] || 1 }, uLift: { value: each ? 0 : lift } };
   const m = depth ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-  m.defines = { ...m.defines, ...defines }; m.customProgramCacheKey = () => 'lawn' + kind + (depth ? 'd' : '') + lift;
+  m.customProgramCacheKey = () => 'lawn' + (depth ? 'd' : '') + (each ? 'e' : '');
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', depth ? '' : 'vec3 objectNormal = turned(normal);').replace('#include <begin_vertex>', `${lift === EACH ? settle.replace('own = spot.w', 'own = mod(spot.w, 256.)') : settle}
-      ${depth ? `if (made == ${OF.LINKS}. || made == ${OF.PICKETS}. || made == ${OF.NET}. || made == ${OF.PETALS}.) shape = vec3(0.);` : ''} vOwn = shape; vec3 transformed = turned(shape) + vec3(spot.x, LIFT, spot.y); ${LUMP.includes(kind) && kind !== BOULDER || kind === HEDGE ? 'transformed.xz += vec2(.05, .035) * shape.y * sin(uWind * 1.7 + spot.x * .7 + shape.x * 3.);' : ''} vTint = vec4(tint.rgb, made); vLeaf = leaf; vSeed = vec2(seed, own); vWhere = transformed + modelMatrix[3].xyz;`);
+    Object.assign(s.uniforms, uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform int uKind; uniform float uSize, uLift; ${PLACE}`).replace('#include <beginnormal_vertex>', depth ? '' : 'vec3 objectNormal = turned(normal);').replace('#include <begin_vertex>', `${each ? settle.replace('own = spot.w', 'own = mod(spot.w, 256.)') : settle}
+      ${depth ? `if (made == ${OF.LINKS}. || made == ${OF.PICKETS}. || made == ${OF.NET}. || made == ${OF.PETALS}.) shape = vec3(0.);` : ''} vOwn = shape; vec3 transformed = turned(shape) + vec3(spot.x, ${each ? EACH : 'uLift'}, spot.y); if (${SOFT}) transformed.xz += vec2(.05, .035) * shape.y * sin(uWind * 1.7 + spot.x * .7 + shape.x * 3.); vTint = vec4(tint.rgb, made); vLeaf = leaf; vSeed = vec2(seed, own); vWhere = transformed + modelMatrix[3].xyz;`);
     if (depth) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; varying vec4 vTint; varying vec3 vLeaf;').replace('#include <alphatest_fragment>', `if (vTint.a > ${OF.LEAVES}. - .5 && vTint.a < ${OF.LEAVES}. + .5 && texture(uLeaves, vLeaf).a < .4) discard; if (vTint.a > ${OF.REED}. - .5 && vTint.a < ${OF.REED}. + .5 && fract(vLeaf.x * 7.) > .4) discard;`); return; }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform sampler2DArray uGround; uniform float uDay; uniform vec3 uPaints[${BRIGHT.length}], uBlooms[${BLOOM.length}]; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; ${NOISE} ${READ}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform sampler2DArray uGround; uniform int uKind; uniform float uDay; uniform vec3 uPaints[${BRIGHT.length}], uBlooms[${BLOOM.length}]; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; ${NOISE} ${READ}
       float gritty(int l, vec2 p) { return texture(uGround, vec3(p, float(l))).r * 2.; } float thread(float x, float every, float wide, float w) { float d = abs(fract(x / every + .5) - .5) * every; return clamp((wide * .5 - d) / w + .5, 0., 1.); }`)
       .replace('#include <color_fragment>', `int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), ruffle = vec3(0.); float solid = 1., night = 1. - uDay, w = max(length(fwidth(vOwn)) * .7, .0008); vec2 face = vec2(vOwn.z, vOwn.y);
         if (made == ${OF.PAINT}) base *= uPaints[int(vSeed.x * 7.99)]; else if (made == ${OF.PAINT2}) base *= uPaints[int(fract(vSeed.x * 5.37 + .31) * 7.99)];
@@ -175,17 +170,17 @@ function material(kind, uniforms, depth, lift = 0) {
         else if (made == ${OF.BODY}) { vec3 l = readLeaf(texture(uLeaves, vLeaf).rgb); float near = 1. - smoothstep(.012, .06, w); if (abs(dot(normalize(vNormal), normalize(vViewPosition))) < .42 * (1. - l.y) * near) solid = 0.; base *= mix(vec3(.72, .92, .75), vec3(1.10, 1.0, .92), vSeed.x) * mix(.50, l.x * mix(.10, 1.05, smoothstep(.15, .85, l.y)), near) * (.55 + .8 * cloudy(vec2(vOwn.x + vOwn.y * 1.3, vOwn.z - vOwn.y) * 5.)); ruffle = mix(.5, 1.1, near) * (vec3(l.y, fract(l.y * 7.3), fract(l.y * 3.7)) - .5); }
         else if (made == ${OF.PETALS}) { vec2 g = vLeaf.xy * 4., i = floor(g), f = g - i - .5 - .22 * vec2(dice(i + vSeed.x * 91.) - .5, dice(i + vSeed.x * 47.) - .5); float r = length(f), a = atan(f.y, f.x); solid = 1. - smoothstep(.0, .10, r - .28 - .07 * cos(a * 5.)); if (dice(i + vSeed.x * 13.) < .35) solid = 0.; vec2 bed = floor(vWhere.xz / 5.); base = mix(uBlooms[int(dice(bed) * 7.99)], vec3(.60, .42, .05), 1. - smoothstep(.05, .10, r)) * .85; base *= 1. - .6 * night; }
         else if (made == ${OF.REED}) { float x = vLeaf.x * 9. + vLeaf.y * (vSeed.x - .5) * 2., i = floor(x), f = abs(x - i - .5), up = 1. - vLeaf.y, tall = .55 + .45 * dice(vec2(i, vSeed.x * 33.)); solid = step(up, tall) * (1. - smoothstep(.32, .42, f + .30 * up / tall)); base *= mix(.22, .85, up) * (.6 + .6 * dice(vec2(i, 2.))) * mix(vec3(1.), vec3(1.3, 1.1, .8), smoothstep(.7, 1., up / tall) * .6); }
-        else if (made == ${OF.WOOD}) base *= mix(1., gritty(1, vec2(vOwn.z * .35, (vOwn.y + vOwn.x) * 3.)), .5) * (KIND == ${MESH + 4} ? 1. - .55 * thread(vOwn.z, .14, .012, w) : 1.);
+        else if (made == ${OF.WOOD}) base *= mix(1., gritty(1, vec2(vOwn.z * .35, (vOwn.y + vOwn.x) * 3.)), .5) * (uKind == ${MESH + 4} ? 1. - .55 * thread(vOwn.z, .14, .012, w) : 1.);
         else if (made == ${OF.MASONRY}) { vec2 s = vec2(vWhere.x + vWhere.z, vOwn.y) / vec2(.62, .26); s.x += .5 * mod(floor(s.y), 2.) + .3 * dice(vec2(floor(s.y), 4.)); vec2 i = floor(s), f = (s - i) * vec2(.62, .26); float joint = max(1. - smoothstep(.008, .02 + w, min(f.x, .62 - f.x)), 1. - smoothstep(.008, .02 + w, min(f.y, .26 - f.y))); base *= (.78 + .44 * dice(i)) * mix(1., gritty(1, vec2(vWhere.x + vWhere.z, vOwn.y)), .6) * (1. - .45 * joint); }
-        else if (made == ${OF.CONCRETE}) { base *= mix(1., gritty(2, vec2(vOwn.z + vOwn.x, vOwn.y) / 2.3), .6) * mix(1., gritty(1, vec2(vOwn.z, vOwn.y) / 6.), .5); if (KIND == ${WALL} && vOwn.y < 1.2) base *= .9; }
+        else if (made == ${OF.CONCRETE}) { base *= mix(1., gritty(2, vec2(vOwn.z + vOwn.x, vOwn.y) / 2.3), .6) * mix(1., gritty(1, vec2(vOwn.z, vOwn.y) / 6.), .5); if (uKind == ${WALL} && vOwn.y < 1.2) base *= .9; }
         else if (made == ${OF.PLANKS}) { vec2 q = vLeaf.xy, i = vec2(floor(q.x / .30), 0.); i.y = floor(q.y / 2.7 + dice(vec2(i.x, 7.))); float along = abs(fract(q.y / 2.7 + dice(vec2(i.x, 7.)) + .5) - .5) * 2.7; base *= (.82 + .30 * dice(i)) * mix(1., gritty(2, q / 1.9), .6) * (1. - .6 * max(thread(q.x, .30, .012, w), clamp((.006 - along) / w + .5, 0., 1.))); float lamp_ = abs(fract(q.y / 5.) - .5) * 5.; glow = base * vec3(1.5, 1.05, .62) * night * (.16 + .22 * exp(-lamp_ * lamp_ * .55)); }
         else if (made == ${OF.SOIL}) { vec2 q = vWhere.xz; float moss = smoothstep(.35, .65, cloudy(q * 1.3) * .6 + cloudy(q * 5.) * .4); base = mix(base * (.5 + .7 * cloudy(q * 7.)), vec3(.050, .078, .024) * (.5 + .9 * cloudy(q * 9.)), moss); }
         else if (made == ${OF.TURF}) { vec2 q = vWhere.xz; float near = 1. - smoothstep(.01, .06, w); base *= (.45 + .55 * cloudy(q * .55) + .55 * cloudy(q * 2.3)) * mix(1., .55 + .9 * cloudy(q * 31.), near); base = mix(base, base * vec3(1.25, 1.05, .8), smoothstep(.45, .7, cloudy(q * .31 + 9.))); }
         else if (made == ${OF.SLAB}) { vec2 q = vWhere.xz + vOwn.y * vec2(.7, .7); float near = 1. - smoothstep(.01, .06, w); base *= (.86 + .28 * cloudy(q * .9)) * mix(1., gritty(2, q / 2.3), .6 * near); }
         else if (made == ${OF.ROCK}) base *= mix(1., gritty(1, vWhere.xz * .5 + vOwn.y), .8) * (.75 + .5 * cloudy(vWhere.xz * 1.9)) * mix(.55, 1., clamp(vOwn.y * 3., 0., 1.));
         else if (made == ${OF.LIGHT}) { base *= .8; glow = vec3(1.35, 1.05, .66) * night; }
-        if (KIND >= ${BUSH} && KIND < ${BOULDER} && made != ${OF.PETALS} || KIND == ${HEDGE}) base = mix(vec3(dot(base, vec3(.3, .59, .11))), base, .88) * .66; if (solid < .06) discard; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = solid;`)
-      .replace('#include <normal_fragment_begin>', kind >= BUSH && kind < BOULDER || kind === HEDGE ? 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal; normal = normalize(normal + ruffle);' : '#include <normal_fragment_begin>')
+        if (uKind >= ${BUSH} && uKind < ${BOULDER} && made != ${OF.PETALS} || uKind == ${HEDGE}) base = mix(vec3(dot(base, vec3(.3, .59, .11))), base, .88) * .66; if (solid < .06) discard; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = solid;`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nif (${SOFT}) normal = normalize(normalize(vNormal) + ruffle);`)
       .replace('#include <opaque_fragment>', `if (made == ${OF.METAL} || made == ${OF.PAINT} || made == ${OF.PAINT2}) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); outgoingLight += uDay * .09 * smoothstep(-.1, .9, r.y) * (1. - outgoingLight); }
         glow += base * vec3(1., .66, .34) * night * .05; outgoingLight += glow;\n#include <opaque_fragment>`);
   }; return m;
@@ -250,8 +245,6 @@ const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArr
 
 const cover = { depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
-/** Give back a shape's numbers once they are on the graphics card. */
-const lean = g => { for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; }); };
 export class Lawns {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param near the near trees, for their pictures of leaves and their wind; @param lanes the streets; @param dark the shadow's material */
   constructor(base, small, ask, real, near, lanes, dark, renderer) {
@@ -289,7 +282,7 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json' }), add = (e, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(e.index, 1)); const m = new THREE.Mesh(g, this.edge); m.renderOrder = order; this.quays.add(m); };
+    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json' }), add = (e, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(e.index, 1)); const m = new THREE.Mesh(lean(g), this.edge); m.renderOrder = order; this.quays.add(m); };
     this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.changed = true; return v.land;
   }
 

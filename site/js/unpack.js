@@ -1,4 +1,5 @@
 // Large pictures are unpacked one after another. Packed they are small, but open each takes tens of megabytes, and all at once is more than a phone allows a page.
+import { free } from './bytes.js';
 let last = Promise.resolve();
 
 /** Fetches a picture and hands `work` the file when it is its turn. */
@@ -11,4 +12,4 @@ export const opened = (url, width, height, work) => inTurn(url, async file => {
   try { return await work(image, c.getContext('2d', { willReadFrequently: true })); } finally { image.close(); c.width = c.height = 0; }
 });
 /** A stack of pictures for the graphics card. Once it is there, its numbers are forgotten here. */
-export const handOver = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; };
+export const handOver = t => { t.onUpdate = () => { free(t.image.data); t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; };

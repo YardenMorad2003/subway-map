@@ -3,8 +3,7 @@
 // 1024 x 2048: eight posters of 256 x 448, below them a row of sixteen small faces of 64 x 128 or 128 x 128, and in the lower half sixteen boards of 512 x 128 for the subway entrances near the camera.
 import * as THREE from 'three';
 
-/** What a face shows: a poster picked by the thing's number, the board of its station, or one of the small faces. */
-export const TILE = { AD: 0, BOARD: 1, METER: 2, NEWS: 3, DOGS: 4, PRICE: 5, MAP: 6, P: 7, ALARM: 8, PULL: 9, MAIL: 10, TIMES: 11, AD2: 12 };
+// What a face shows is one of TILE in thing-shapes.js: a poster picked by the thing's number, the board of its station, or one of the small faces.
 const SMALL = [[0, 128], [128, 128], [256, 192], [448, 64], [512, 128], [640, 64], [704, 64], [768, 64], [832, 64], [896, 128]], TOP = 896;   // x and width of the small faces, from METER on
 /** Shader: the place in the picture of a point (0 to 1 each way, from the lower left) of a face. */
 export const PRINTS = `uniform sampler2D uPrints; const vec2 SMALL[${SMALL.length}] = vec2[${SMALL.length}](${SMALL.map(v => `vec2(${v[0]}., ${v[1]}.)`).join(', ')});

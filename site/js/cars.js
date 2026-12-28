@@ -1,11 +1,13 @@
 // Cars, vans, trucks and buses near the camera: which model and colour each one is, and the lists of those to draw. car-shapes.js has the shapes and car-paint.js the looks.
 //
-// Everything of one model and form is drawn in one go. There are three forms: full within a few metres, plain within about 70 m, rough beyond; the rough one also throws the shadow of all. car-worker.js builds them, the
+// Everything of one model and form is drawn in one go. There are three forms: full within a few metres, plain within about 70 m, rough beyond; the rough one also throws the shadow of all. maker.js has them built, the
 // rough ones first, and a rougher one stands in until a form has come.
 import * as THREE from 'three';
 import { SUNK } from './street-shapes.js';
 import { MODELS } from './car-shapes.js';
 import { art, carMaterial } from './car-paint.js';
+import { made } from './maker.js';
+import { once } from './bytes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NAMES = Object.keys(MODELS), [SEDAN, SUV, VAN, TRUCK, TAXI] = [9, 10, 11, 12, 13], REACH = 430, ROOM = [40, 150, 1400];   // kinds as in the data; metres; how many of a model fit in each list
 /** Which models a kind of the data stands for, and how common each is, from 0 to 1. The city does not say, so this is a guess from what one sees. */
@@ -24,25 +26,23 @@ export function make(kind, seed, parked, small) {
 export const ROUND = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 7);   // three.js would like to work it out from lists that are gone by then
 /** What carShape() made, as a geometry. Its lists are given back once the graphics card has them. */
 export function geometry(s, g = new THREE.BufferGeometry()) {
-  const once = a => a.onUpload(function () { this.array = null; }), face = once(new THREE.InterleavedBuffer(s.face, 4)), set = (name, array, size, unit) => g.setAttribute(name, once(new THREE.BufferAttribute(array, size, unit))); set('position', s.place, 3); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(face, 3, 0, true)); g.setAttribute('shade', new THREE.InterleavedBufferAttribute(face, 1, 3, true));
+  const face = once(new THREE.InterleavedBuffer(s.face, 4)), set = (name, array, size, unit) => g.setAttribute(name, once(new THREE.BufferAttribute(array, size, unit))); set('position', s.place, 3); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(face, 3, 0, true)); g.setAttribute('shade', new THREE.InterleavedBufferAttribute(face, 1, 3, true));
   set('tint', s.tint, 4, true); set('art', s.art, 2, true); set('spin', s.spin, 3); g.setIndex(once(new THREE.BufferAttribute(s.index, 1))); g.boundingSphere = ROUND; return g;
 }
 /** The number of a model in a form, for shapeOf(). */
 export const keyOf = (name, form) => NAMES.indexOf(name) * 3 + form;
 /** Every model in every form, for City.warm(). */
 export const CARS = [2, 1, 0].flatMap(form => NAMES.map((_, model) => model * 3 + form));
-const shapes = new Map(), asked = new Set(), waiting = new Map(); let maker = null, idle = 0;
-/** Have the worker build shapes. It goes away when it has nothing left to do. */
+const shapes = new Map(), asked = new Map(), waiting = new Map();
 function ask(keys) {
-  keys = keys.filter(k => !shapes.has(k) && !asked.has(k)); if (!keys.length) return; if (!maker) { maker = new Worker(new URL('./car-worker.js', import.meta.url), { type: 'module' }); maker.onmessage = e => { const [k, s] = e.data; if (asked.delete(k)) shapes.set(k, geometry(s)); waiting.get(k)?.(); waiting.delete(k); clearTimeout(idle); if (!asked.size) idle = setTimeout(() => { maker.terminate(); maker = null; }, 1500); }; }
-  clearTimeout(idle); for (const k of keys) asked.add(k); maker.postMessage(keys.map(k => [k, NAMES[Math.floor(k / 3)], k % 3]));
+  for (const k of keys) if (!shapes.has(k) && !asked.has(k)) { const mine = made('car', NAMES[Math.floor(k / 3)], k % 3); asked.set(k, mine); mine.then(s => { if (asked.get(k) !== mine) return; asked.delete(k); shapes.set(k, geometry(s)); waiting.get(k)?.(); waiting.delete(k); }).catch(e => console.warn('No ' + NAMES[Math.floor(k / 3)], e)); }   // asked no longer: let go of in the meantime
 }
 /** The shape of a model in a form, or nothing as long as it is being built. The first question has all of them built; on phones only what is in view, the rough form first. */
 export function shapeOf(key, small) { const s = shapes.get(key); if (!s) ask(small ? [key - key % 3 + 2, key - key % 3 + 1, key] : CARS); return s; }
 /** Others who draw these shapes, such as the traffic on bridges. Their rest() is called before the shapes go. */
 export const others = new Set();
 /** On phones: forget all shapes and the painted sheet once the camera is far above the streets. */
-export function letGo(...fleets) { for (const f of [...fleets, ...others]) f.rest(); shapes.clear(); asked.clear(); maker?.terminate(); maker = null; clearTimeout(idle); art.drop(); }
+export function letGo(...fleets) { for (const f of [...fleets, ...others]) f.rest(); shapes.clear(); asked.clear(); art.drop(); }
 const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // as in things.js: covering only some of a pixel's samples needs no sorting
 
 /** The lists for one crowd of cars. `place` is the shader code of those that move (see carMaterial); without it they stand where their `spot` says. */

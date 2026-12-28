@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { readSigns, unzip } from './shapes.js';
+import { lean } from './bytes.js';
 const CELL = 2000, PART = 500, EM = 48, PAD = 6;   // EM: pixels to a letter's full height
 // Lettering: what every device has something like. [font, how wide to draw it, room between letters, all capitals, how tall]
 const [BOLD, NARROW, SERIF, SCRIPT, FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6], FACES = [
@@ -37,7 +38,7 @@ export class Flat {
   constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.G = []; this.S = []; this.I = []; }
   /** Four corners against the clock, their place in the picture, the way they face, a colour, how much of it shines at night, and the place whose distance decides if it is drawn: [x, z, 1 to fold up near the camera, 0 never, -1 far away]. */
   quad(p, [u, v, w, h], n, colour, shade, glow, spot) { const k = this.P.length / 3; for (const c of p) this.P.push(...c); this.U.push(u, v + h, u + w, v + h, u + w, v, u, v); for (let i = 0; i < 4; i++) { this.N.push(...n); this.C.push(colour.r * shade, colour.g * shade, colour.b * shade); this.G.push(glow); this.S.push(...spot); } this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-  mesh(material) { const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3], ['glow', this.G, 1], ['spot', this.S, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.I); return new THREE.Mesh(g, material); }
+  mesh(material) { const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3], ['glow', this.G, 1], ['spot', this.S, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.I); return new THREE.Mesh(lean(g), material); }
 }
 
 /** For fragment shaders of Lambert materials: when a wall stands in the way of the view, what is on it opens the same round window (see city.see). */

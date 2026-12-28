@@ -116,11 +116,16 @@ function dog(t, goes) {
 /** Where a rider sits, holds on and pedals: RIDE in life-shapes.js, and the grips. */
 const SADDLE = { hip: [-.24, .97], crank: [-.06, .29], arm: .165, hands: [.385, 1.06, .25] };
 
-/** All poses as one picture: {wide, high, data (four numbers a texel), walk(rig, name), stand(rig, name), dog: [walking, standing], at(rig): the first row of each}. Every round ends with its first moment again, so that rows may be mixed. */
+/** Where in the picture of all poses something starts, for the rigs with these names: walk(rig, name), stand(rig, name), dog: [walking, standing], at(rig). */
+export function rows(names) {
+  const w = Object.keys(WALKS), per = w.length * (WALK + 1) + STANDS.length * (STAND + 1), dogs = names.length * per, home = dogs + WALK + STAND + 2, first = rig => names.indexOf(rig) * per;
+  return { high: home + names.length + 1, walk: (rig, h) => first(rig) + w.indexOf(h) * (WALK + 1), stand: (rig, h) => first(rig) + w.length * (WALK + 1) + STANDS.indexOf(h) * (STAND + 1), dog: [dogs, dogs + WALK + 1], at: rig => home + names.indexOf(rig) };
+}
+/** All poses as one picture: {wide, high, data (four numbers a texel)}; rows() says what is where. Every round ends with its first moment again, so that rows may be mixed. */
 export function poses(rigs) {
-  const names = Object.keys(rigs), w = Object.keys(WALKS), per = w.length * (WALK + 1) + STANDS.length * (STAND + 1), dogs = names.length * per, home = dogs + WALK + STAND + 2, wide = BONES.length * 3, high = home + names.length + 1, data = new Float32Array(wide * high * 4);
-  const row = (y, [R, T], at) => { for (let b = 0; b < T.length; b++) { const m = R[b], o = sub(T[b], on(m, at[b])); for (let k = 0; k < 3; k++) data.set([m[k * 3], m[k * 3 + 1], m[k * 3 + 2], o[k]], (y * wide + b * 3 + k) * 4); } }, round = (y, all, at) => { all.forEach((p, i) => row(y + i, p, at)); row(y + all.length, all[0], at); }, base = {};
-  names.forEach((n, r) => { const { at: A, toe } = rigs[n], at = [...A, [0, 0, 0]], from = base[n] = r * per; w.forEach((h, k) => round(from + k * (WALK + 1), h === 'ride' ? ride(at, toe) : walk(at, toe, h), at)); STANDS.forEach((h, k) => round(from + w.length * (WALK + 1) + k * (STAND + 1), stand(at, toe, h), at)); at.forEach((p, b) => data.set([...p, 1], ((home + r) * wide + b * 3) * 4)); });
-  for (const [y, n, goes] of [[dogs, WALK, true], [dogs + WALK + 1, STAND, false]]) round(y, Array.from({ length: n }, (_, i) => dog(i / n, goes)), DOG_AT);
-  return { wide, high, data, walk: (rig, h) => base[rig] + w.indexOf(h) * (WALK + 1), stand: (rig, h) => base[rig] + w.length * (WALK + 1) + STANDS.indexOf(h) * (STAND + 1), dog: [dogs, dogs + WALK + 1], at: rig => home + names.indexOf(rig) };
+  const names = Object.keys(rigs), where = rows(names), wide = BONES.length * 3, { high } = where, data = new Float32Array(wide * high * 4);
+  const row = (y, [R, T], at) => { for (let b = 0; b < T.length; b++) { const m = R[b], o = sub(T[b], on(m, at[b])); for (let k = 0; k < 3; k++) data.set([m[k * 3], m[k * 3 + 1], m[k * 3 + 2], o[k]], (y * wide + b * 3 + k) * 4); } }, round = (y, all, at) => { all.forEach((p, i) => row(y + i, p, at)); row(y + all.length, all[0], at); };
+  for (const n of names) { const { at: A, toe } = rigs[n], at = [...A, [0, 0, 0]]; for (const h in WALKS) round(where.walk(n, h), h === 'ride' ? ride(at, toe) : walk(at, toe, h), at); for (const h of STANDS) round(where.stand(n, h), stand(at, toe, h), at); at.forEach((p, b) => data.set([...p, 1], (where.at(n) * wide + b * 3) * 4)); }
+  for (const [y, n, goes] of [[where.dog[0], WALK, true], [where.dog[1], STAND, false]]) round(y, Array.from({ length: n }, (_, i) => dog(i / n, goes)), DOG_AT);
+  return { wide, high, data };
 }

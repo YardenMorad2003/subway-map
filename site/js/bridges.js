@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
+import { once } from './bytes.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
 
@@ -107,7 +108,7 @@ export class Bridges {
   /** A mesh of something the worker built. A phone keeps no copy of it in the page once the graphics card has it. */
   solid(g) {
     const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingSphere();
-    if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) a.onUpload(function () { this.array = null; });
+    if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) once(a);
     const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; return m;
   }
   make(v, fine) {

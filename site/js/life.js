@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { SUNK } from './street-shapes.js';
-import { CLOTH, HAS, PART, RIDE, cyclist } from './life-shapes.js';
+import { CLOTH, HAS, PART, RIDE } from './life-shapes.js';
+import { geometry, made } from './maker.js';
 import { People } from './person-shapes.js';
 import { Fleet, UNDER, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
@@ -70,12 +71,13 @@ export class Life {
     const places = new THREE.InstancedInterleavedBuffer(new Float32Array(most * 16), 16).setUsage(THREE.DynamicDrawUsage), extra = {}; for (let k = 0; k < 4; k++) g.setAttribute('a' + k, new THREE.InterleavedBufferAttribute(places, 4, k * 4));
     for (const [name, bytes] of own) { const a = extra[name] = new THREE.InstancedBufferAttribute(new (bytes ? Uint8Array : Float32Array)(most * 4), 4, bytes); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); } g.instanceCount = 0; return { places, extra, most, n: 0, all: 0 };
   }
-  /** A kind's detailed and cheap shape, made when the first one comes into view. The cheap one also throws the shadow of both, whose places are kept at the end of its list. */
-  kind(q) {
-    if (q === 'people') return this.people.all(); let k = this.kinds.get(q); if (k) return k; const make = (fine, most) => {
-      const g = new THREE.InstancedBufferGeometry(), s = cyclist(fine); for (const a of ['position', 'normal', 'limb']) g.setAttribute(a, s[a]); g.setIndex(s.index); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
+  /** Has a kind's detailed and cheap shape made when the first one comes into view. The cheap one also throws the shadow of both, whose places are kept at the end of its list. */
+  kind(q) { return q === 'people' ? this.people.all() : this.wanted ||= Promise.all([made('bike', false), made('bike', true)]).then(s => this.show(q, ...s)).catch(e => console.warn('No bikes', e)); }
+  show(q, rough, fine) {
+    const make = (s, most) => {
+      const g = geometry(s, new THREE.InstancedBufferGeometry()); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
     };
-    k = { near: make(true, 60), far: make(false, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); return k;
+    const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
   }
   /** The dark spot under each, where the sky does not reach. */
   dark() {
@@ -116,7 +118,7 @@ export class Life {
     const corners = (a, o, h, round = 1024) => { for (let k = 0; k < 4; k++) { const q = h[k], i = o + k * 4; a[i] = q[0] - ox; a[i + 1] = -q[1] - oz; a[i + 2] = q[2]; a[i + 3] = q[3] - (h[0][3] - h[0][3] % round); } }, put = this.put = (m, h, round) => { if (m.n >= m.most) return -1; corners(m.places.array, m.n * 16, h, round); return m.n++; };
     const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups ||= SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
     const show = (q, v, reach, close, foot, low) => {
-      const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04) || v.car && p.y < 3.6 && d < v.long / 2 + 1.8) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kind(q);
+      const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04) || v.car && p.y < 3.6 && d < v.long / 2 + 1.8) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kinds.get(q); if (!k && !v.car) return void this.kind(q);
       if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
       if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } } if (v.look) this.people.add(v, d, close * .28, close, fade);

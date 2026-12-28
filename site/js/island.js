@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Bed, OF, shape } from './lawn-things.js';
 import { BENCH, BUSH, FERN, FLOWERS, LAMP, REEDS } from './lawn-shapes.js';
 import { unzip } from './shapes.js';
+import { once } from './bytes.js';
 
 const WIDE = 140, HALF = WIDE / 2, STEP = .07, SMOOTH = 4, WATER = -2.6;   // the grid of heights in metres, a step of it; the first so many surfaces are ground, whose light runs on from face to face; how deep the pots go
 const TILE = 20, NEAR = 45, FAR = 220, LAND = 5200;   // metres: a square of plants; up to where plants are detailed, and seen; up to where the island is drawn
@@ -66,7 +67,7 @@ export class Island {
       });
     }
     const s = { position: new THREE.BufferAttribute(new Float32Array(P), 3), normal: new THREE.BufferAttribute(new Int8Array(N), 3, true), tint: new THREE.BufferAttribute(new Uint8Array(C), 4), leaf: new THREE.BufferAttribute(new Float32Array(L), 3), index: new THREE.BufferAttribute(P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1) };
-    this.land = this.mesh(s, null, [0, 0, 0, 90], this.x, this.z, 130); for (const a of [...Object.values(s)]) a.onUpload(function () { this.array = null; }); this.object.add(this.land); this.set(d);
+    this.land = this.mesh(s, null, [0, 0, 0, 90], this.x, this.z, 130); for (const a of [...Object.values(s)]) once(a); this.object.add(this.land); this.set(d);
   }
   /** Where things grow and stand, in tiles. */
   set({ high, grows, benches, lamps }) {

@@ -30,6 +30,7 @@ import { Lawns, NEAR, TELL } from './lawns.js';
 import { KINDS as THINGS } from './thing-shapes.js';
 import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
+import { free, lean, once } from './bytes.js';
 const T = 13, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js
 
 /** Lay the aerial photo over a flat surface. */
@@ -64,7 +65,7 @@ export class City {
     const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
     this.shops = new Shops(this.base, small, this.signs, this.fronts);
     this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
-    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Helper(new URL('./city-worker.js', import.meta.url), small, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
+    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Helper(new URL('./city-worker.js', import.meta.url), small ? 4000 : 0, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
@@ -138,8 +139,8 @@ export class City {
 
   async start() {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
-    }, stand = (g, size = 700) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
+    }, stand = (g, size = 700) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = lean(t); this.boxed(part); this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
@@ -173,13 +174,13 @@ export class City {
 
   /** Once the graphics card has a part of a square, forget its numbers here: 140 of 170 MB. lend() can still ask for its shape. */
   lighten(m) {
-    const { gl } = this.earth, { attributes: { position, wall, look, spot }, index } = m.geometry; for (const a of [wall, look, spot]) a.onUpload(function () { this.array = null; });
-    for (const [a, bound] of [[position, gl.ARRAY_BUFFER_BINDING], [index, gl.ELEMENT_ARRAY_BUFFER_BINDING]]) a.onUpload(function () { this.there = gl.getParameter(bound); this.type = this.array.constructor; this.array = null; });
+    const { gl } = this.earth, { attributes: { position, wall, look, spot }, index } = m.geometry; for (const a of [wall, look, spot]) once(a);
+    for (const [a, bound] of [[position, gl.ARRAY_BUFFER_BINDING], [index, gl.ELEMENT_ARRAY_BUFFER_BINDING]]) a.onUpload(function () { this.there = gl.getParameter(bound); this.type = this.array.constructor; free(this.array); this.array = null; });
     return m;
   }
   /** Fetches the corners and triangles of a part back from the graphics card, for the last three parts asked for and for two seconds. */
   lend(m) {
-    const { gl } = this.earth, both = [m.geometry.attributes.position, m.geometry.index], back = m => { this.lent.delete(m); for (const a of [m.geometry.attributes.position, m.geometry.index]) if (a.there) a.array = null; }; this.lent ||= new Set();
+    const { gl } = this.earth, both = [m.geometry.attributes.position, m.geometry.index], back = m => { this.lent.delete(m); for (const a of [m.geometry.attributes.position, m.geometry.index]) if (a.there) { free(a.array); a.array = null; } }; this.lent ||= new Set();
     if (!both[0].array || !both[1].array) for (const a of both) { gl.bindBuffer(gl.COPY_READ_BUFFER, a.there); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, a.array = new a.type(a.count * a.itemSize)); gl.bindBuffer(gl.COPY_READ_BUFFER, null); }
     this.lent.delete(m); this.lent.add(m); if (this.lent.size > 3) back(this.lent.values().next().value); clearTimeout(this.lending); this.lending = setTimeout(() => this.lent.forEach(back), 2000);
   }
@@ -301,10 +302,10 @@ export class City {
   /** How far a place is from a loaded square, so that lists need not look into all of them. */
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
-  async warm(renderer, camera, scene, sun) {
+  async warm(renderer, camera, scene) {
     const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.things.cars.fleet, CARS], [this.life.cars, CARS], [this.fronts, [...FRONTS.keys()]], ...this.lawns.small ? [] : [[this.lawns, [...Array(LAWNS).keys()]]]];
     for (const [part, kinds] of parts) for (const q of kinds) { await rest(); await part.kind(q); }
-    for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
+    for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await renderer.compileAsync(o, camera, scene); }
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
   spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
