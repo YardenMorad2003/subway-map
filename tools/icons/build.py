@@ -44,10 +44,20 @@ def roofed(all_):
         if n > 400: print(f'{b.name}: {n:.0f} square metres of roof had windows')
 
 
+def fewer(all_):
+    """Equal styles become one, and so do walls without windows whose colours nobody can tell apart: the table may not be longer than the largest picture of an older phone is high, 4,096 rows."""
+    rows, new = {}, []
+    for r in STYLES:
+        if r and r[2] == 3: c = [round((round(v ** (1 / 2.2) * 64) / 64) ** 2.2, 4) for v in r[8:11]]; r = [1, 1, 3, 0, 0, 0, 0, 0, *c, round(r[11], 2), *c, 0, 0, 0, 0, 0, 0, 0, 0, r[23]]   # icons.js reads no more than colour, shine and floodlight of these
+        new.append(rows.setdefault(tuple(r) if r else None, len(rows)))
+    for b in all_: b.faces = [(new[i], p) for i, p in b.faces]
+    print(len(STYLES), 'styles,', len(rows), 'of them different'); STYLES[:] = [list(r) if r else None for r in rows]
+
+
 PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'boroughs', 'civic', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); base = floors(all_); settled(all_); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); fewer(all_); base = floors(all_); settled(all_); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)
