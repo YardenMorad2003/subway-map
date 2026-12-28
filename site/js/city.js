@@ -129,7 +129,7 @@ export class City {
     }, stand = (g, size = 4000) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     this.object.add(mesh(b.land, this.landMat, -20), mesh(b.parks, this.parkMat, -19));
-    this.index = await fetch(this.base + 'index.json').then(r => r.json());
+    this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
@@ -221,6 +221,8 @@ export class City {
     }).catch(() => {});
     return c;
   }
+  /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
+  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
