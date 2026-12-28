@@ -23,7 +23,7 @@ def rgb(v): return [round((int(v[i:i + 2], 16) / 255) ** 2.2, 4) for i in (0, 2,
 def style(name, wall, glass='20262c', sill=None, bay=1.5, floor=3.9, kind='strips', x=(.2, .8), y=(.25, .95), every=0, thick=0., shine=.0, gloss=.7, vary=.5, deep=0., start=0., night=0.):
     """Adds a style and returns its name. Colours are what a camera sees in daylight."""
     NAMES[name] = len(STYLES)
-    STYLES.append([bay, floor, dict(strips=0, bands=1, net=2, solid=3)[kind], every, *x, *y, *rgb(wall), shine, *rgb(sill or wall), thick, *rgb(glass), gloss, vary, deep, start, night]); assert len(STYLES) < 512; return name
+    STYLES.append([bay, floor, dict(strips=0, bands=1, net=2, solid=3)[kind], every, *x, *y, *rgb(wall), shine, *rgb(sill or wall), thick, *rgb(glass), gloss, vary, deep, start, night]); assert len(STYLES) < 4096; return name
 
 
 def place(lat, lon): return (lon + 73.95) * 84478, (lat - 40.73) * 111049   # latitude and longitude to map metres

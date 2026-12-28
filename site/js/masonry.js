@@ -1,5 +1,16 @@
 // Stone, brick and plaster from close by, and what each building chose of them: its trim, the shade of its brick, where its windows lie. Shader code for facade.js; walls-same.js has the same sums for shapes that sit on the walls.
 export const MASONRY = `
+  // The building's style, a row of wall-styles.js: A bay, floor, depth of the windows, sash; B the window in its bay; C rhythm, how much it shifts, arch, which floors have it; D lintel, sill, corner stones, courses; E frames, panels between floors, piers, top of the wall;
+  // F height of the top floor, floors of stone, balcony, fire escape; G trim, glass, rough stone, no high stoop.
+  vec4 sA, sB, sC, sD, sE, sF, sG;
+  /** One of two or three choices, see choice() in wall-styles.js. */
+  float choice(float v, float a) { float b = floor(fract(v) * 16. + .001), c = floor(fract(v * 16.) * 16. + .01); return c > 0. && a > .72 ? c - 1. : b > 0. && a > .45 ? b - 1. : floor(v); }
+  void style(int k) {
+    int id = START[k] + int(vStyle + .5); sA = texelFetch(uStyle, ivec2(6, id), 0); sB = texelFetch(uStyle, ivec2(7, id), 0); sC = texelFetch(uStyle, ivec2(8, id), 0); sD = texelFetch(uStyle, ivec2(9, id), 0); sE = texelFetch(uStyle, ivec2(10, id), 0); sF = texelFetch(uStyle, ivec2(11, id), 0); sG = texelFetch(uStyle, ivec2(12, id), 0);
+    float a = fract(vSeed * 61.7); sA.w = choice(sA.w, fract(vSeed * 23.3)); sD.x = choice(sD.x, a); sD.w = choice(sD.w, fract(vSeed * 47.9)); sE.x = choice(sE.x, fract(vSeed * 13.7)); sE.w = choice(sE.w, fract(vSeed * 31.1)); sG.x = choice(sG.x, a);
+    if (vFront < .9 && k != 3 && k != 4 && k != 6 && k != 8) { if (sC.x != 3.) sC.x = 0.; sC.zw = vec2(min(sC.z, .14), 0.); sD = vec4(k == 5 ? sD.x : sC.z > 0. ? 4. : 1., min(sD.y, .05), 0., 0.); sE.yzw = vec3(1., 0., 0.); sF = vec4(0.); }   // back walls and those between houses are plainer
+  }
+  bool has(float bits, float one) { return mod(floor(bits / one + .01), 2.) > .5; }
   float tall = 0.; float faced = 0.; vec2 storeys = vec2(0.);   // tall: the building's height, rounded; faced: the stone in front of this spot: 1 the building's trim, 2 brownstone; and foundation() for the whole building
   bool brownstone(int k) { return k == 1 && vPaint.g / max(vPaint.r, .001) > .33 && dot(vPaint, vec3(.3, .59, .11)) < .2; }
   /** Neighbours were built of different brick. This only shifts the colour a building already has (it was read from photos): redder, browner, darker, never from dark to light. */
@@ -8,35 +19,39 @@ export const MASONRY = `
     if (brownstone(k)) t = vec3(.80, .92, 1.);
     return wall * mix(vec3(1.), t * (.86 + .28 * b), warm) * mix(1., .93 + .14 * b, 1. - warm);
   }
-  /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted. */
+  /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted; the style may say which. */
   vec3 trimOf(int k, vec3 wall) {
-    float f = fract(vSeed * 37.7), light_ = dot(vPaint, vec3(.3, .59, .11)); if (k == 5) return vec3(.78); if (k == 3) return vPaint * .55; if (k == 2 || k == 6 || k == 8) return wall * (f < .5 ? .86 : 1.06); if (k == 7) return mix(wall, vec3(.60, .55, .47), .38);
-    if (brownstone(k)) return wall * vec3(1.05, 1.03, 1.02);
+    float f = fract(vSeed * 37.7), light_ = dot(vPaint, vec3(.3, .59, .11)); if (k == 5) return vec3(.78); if (k == 3) return vPaint * .55;
+    if (sG.x > 1.5 && sG.x < 2.5) return light_ > .40 ? wall * 1.12 : f < .5 ? vec3(.58, .54, .46) : vec3(.48, .45, .39); if (sG.x > .5 && sG.x < 1.5 || k == 2 || k == 6 || k == 8) return wall * (f < .5 ? .86 : 1.06); if (k == 7) return mix(wall, vec3(.60, .55, .47), .38);
+    if (brownstone(k)) return wall * vec3(1.05, 1.03, 1.02); if (sG.x > 2.5) return vec3(.25, .155, .11) * (.8 + .5 * f);
     if (light_ > .33) return f < .5 ? wall * 1.08 : f < .8 ? vec3(.58, .54, .46) : vec3(.36, .33, .29);
     return f < .30 ? vec3(.25, .155, .11) : f < .56 ? vec3(.50, .46, .38) : f < .74 ? vec3(.60, .56, .47) : f < .88 ? vec3(.36, .345, .315) : wall * .80;
   }
-  /** Where the window lies in its bay: as PANE says, but on many buildings in pairs or in threes, or of different widths, as the rooms behind differ. i counts bays from one end, n is how many there are. */
-  vec4 pane(int k, float i, float n, float high) {
-    vec4 p = PANE[k]; float s = fract(vSeed * 19.1); if (n < 2.5 || k != 0 && k != 2 && k != 4) return p; float j = min(i, n - 1. - i), one = i < n * .5 ? 1. : -1., mid = abs(i - (n - 1.) * .5) < .2 ? 0. : 1.;
-    if (k == 0) {
-      if (high < 16.) return p; if (s < .32) { p.xy = vec2(.27, .73) + one * mid * (mod(j, 2.) < .5 ? .13 : -.13); return p; }
-      if (s < .70) { float q = hash(vec3(j, floor(vSeed * 255. + .5), 5.)); if (q < .20) { p.xy = vec2(.38, .62); p.z = .46; } else if (q > .58) p.xy = vec2(.16, .84); else p.xy = vec2(.27, .73); return p; }
-      p.xy = vec2(.25, .75); return p;
-    }
-    if (k == 4) { float q = hash(vec3(j, floor(vSeed * 255. + .5), 5.)); if (q < .34) p.xy = vec2(.30, .70); return p; }
-    if (s < .34) { p = vec4(.22, .78, .20, .84); p.xy += one * mid * (mod(j, 2.) < .5 ? .11 : -.11); return p; }
-    if (s < .72) { p = vec4(.13, .87, .20, .86); p.xy += .07 * (1. - mod(i, 3.)); return p; }
-    return vec4(.23, .77, .20, .84);
+  /** Where the window lies in its bay: as the style says, a little different from house to house. i counts bays from one end, n is how many there are, y the floor. */
+  vec4 pane(float i, float n, float y, float last) {
+    vec4 p = sB; float d = sC.y, e = (fract(vSeed * 43.1) - .5) * .07; if (p.y - p.x < .85) p.xy += vec2(-e, e); if (p.w < .9) p.w += (fract(vSeed * 57.7) - .5) * .06; if (sF.x > .5 && last > 2.5 && y > last - 1.5) p.w -= .13 * sF.x;
+    if (n < 2.5 || sC.x < .5) return p; float j = min(i, n - 1. - i), one = i < n * .5 ? 1. : -1., off = abs(i - (n - 1.) * .5); vec2 wide = vec2(-d, d);
+    if (sC.x < 1.5) { if (off > .2) p.xy += one * (mod(j, 2.) < .5 ? d : -d); }
+    else if (sC.x < 2.5) p.xy += d * (1. - mod(i, 3.));
+    else if (sC.x < 3.5) { float q = hash(vec3(j, floor(vSeed * 255. + .5), 5.)); if (q < .22) { p.xy = vec2(.39, .61); p.z += .15; } else if (q > .58) p.xy += wide; }
+    else if (sC.x < 4.5) { if (j < .5) p.xy += wide; }
+    else if (sC.x < 5.5) { if (mod(j, 2.) > .5) p.xy -= wide; }
+    else if (sC.x < 6.5) { if (off < .7) p.xy += wide; }
+    else if (i < .5) p.x = 0.; else if (i > n - 1.5) p.y = 1.;
+    return p;
   }
-  /** How many floors above the ground are of stone (x), and how many at the top (y), on tall buildings of brick and stone. */
-  vec2 foundation(int k, float high, float foot, float last, float shop) {
-    if (k != 0 && k != 2 || high < 19. || vFront < .9) return vec2(0.); float a = fract(vSeed * 53.3), b = fract(vSeed * 29.9); return vec2(vFront > 1.5 && (k == 2 || a > .25) ? (high > 45. ? 3. : high > 28. ? 2. : 1.) - shop * (high > 28. ? 1. : 0.) : 0., last > 6.5 && b > .5 ? (high > 40. ? 2. : 1.) : 0.);
+  /** Which bays have a balcony. */
+  bool balcony(float i, float n) { float s = fract(vSeed * 83.1), j = min(i, n - 1. - i); return n < 2.5 ? i > n - 1.5 : s < .4 ? mod(i, 3.) > .5 && mod(i, 3.) < 1.5 : s < .7 ? j < .5 || j > 2.5 && mod(j, 3.) < .5 : mod(i, 2.) > .5; }
+  /** How many floors above the ground are of stone (x), and how many at the top (y). */
+  vec2 foundation(float high, float last, float shop) {
+    if (sF.y == 0. || high < 11. || sF.y < 0. && high < 19. || vFront < .9) return vec2(0.); float low = sF.y > 0. ? sF.y : high > 45. ? 3. : high > 28. ? 2. : 1.;
+    return vec2(vFront > 1.5 ? max(low - shop * (sF.y > 0. || high > 28. ? 1. : 0.), 0.) : 0., sF.y < 0. && last > 6.5 && fract(vSeed * 29.9) > .5 ? (high > 40. ? 2. : 1.) : 0.);
   }
   vec3 trimmed(vec3 wall, vec3 trim) { return dot(trim, vec3(.33)) > dot(wall, vec3(.33)) * 1.15 ? mix(trim, wall, .15) : mix(wall, vec3(.47, .43, .36), dot(wall, vec3(.33)) < .3 ? .75 : .15); }
   /** Less light under a ledge: d metres below it, one that sticks out by "far". */
   float under(float d, float far) { return step(0., d) * exp(-max(d, 0.) / far); }
   /** Windows in threes between wide piers: these buildings need a number of bays that three goes into. */
-  bool threes(int k) { float s = fract(vSeed * 19.1); return k == 2 && s >= .34 && s < .72; }
+  bool threes() { return sC.x > 1.5 && sC.x < 2.5; }
 
   /** The wall's own surface: grain, joints and relief of its material. "cut" is how deep the joints between blocks of stone are. */
   vec3 skin(vec3 wall, int m, vec2 at, vec2 wide, float face, float cut) {

@@ -3,6 +3,7 @@
 // The names are real, from public licence lists. How a sign looks is not: colours are made up, except those of some well-known chains, and so are lettering and kind of sign.
 // Near the camera shops.js puts the same names on the fronts it builds; the ones here fold up there (uNear).
 import * as THREE from 'three';
+import { hushed } from './famous-list.js';
 import { shared } from './railway.js';
 import { readSigns, unzip } from './shapes.js';
 import { lean } from './bytes.js';
@@ -75,7 +76,7 @@ export class Signs {
   load(k, file) {
     const c = { used: 0, parts: [], all: null }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}s/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
     p.then(async all => {
-      if (!all[k]) { c.all = []; return; } const [i, j] = k.split('_').map(Number), parts = new Map(), list = readSigns(await unzip(all[k])); c.all = list.map(s => ({ ...s, x: s.x + i * CELL, y: s.y + j * CELL }));
+      if (!all[k]) { c.all = []; return; } const [i, j] = k.split('_').map(Number), parts = new Map(), list = readSigns(await unzip(all[k])).filter(s => !hushed(s.x + i * CELL, s.y + j * CELL)); c.all = list.map(s => ({ ...s, x: s.x + i * CELL, y: s.y + j * CELL }));
       for (const s of list) { const a = Math.floor(s.x / PART), b = Math.floor(s.y / PART), key = a * 9 + b; let q = parts.get(key); if (!q) parts.set(key, q = { x: i * CELL + a * PART, y: j * CELL + b * PART, list: [] }); s.x -= a * PART; s.y -= b * PART; q.list.push(s); }
       if (!c.dead) { c.parts = [...parts.values()]; this.changed = true; }
     }).catch(() => this.cells.delete(k));
