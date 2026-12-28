@@ -926,9 +926,18 @@ def hilton():
     return modelled('New York Hilton Midtown', 1023163, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 27 else end if abs(n[0]) > .7 else top if lo > 138 else side, cuts=[21, 140.6])
 
 
+def fifteen_penn():
+    """The Hotel Pennsylvania, 1919, was torn down in 2023, and nothing has been built in its place yet (November 2026). The city's list still has it. Here: its lot, of gravel, behind a fence of boards; the lot is as large as the hotel was, colour and height of the fence are guesses."""
+    lot = strong('empty lot', '8b857a', kind='solid'); fence = strong('site fence', '3f5a49', kind='solid'); b = Building('15 Penn Plaza (empty lot)', *Model.read(1015191)[2], GRID); p = np.array(shapely.simplify(max(shapely.get_parts(Model.read(1015191)[1]), key=shapely.area).minimum_rotated_rectangle, .5).exterior.coords)[:-1, :2]
+    q = (p - (b.x, b.y)) @ b.R.T; x0, y0 = q.min(0); x1, y1 = q.max(0); ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    b.flat(ring, .12, lot)
+    for i in range(4): u, v = ring[i], ring[(i + 1) % 4]; b.face([(*u, 0), (*v, 0), (*v, 2.6), (*u, 2.6)], fence); m = np.array([(x0 + x1) / 2, (y0 + y1) / 2]); k = lambda w: np.array(w) + np.sign(m - w) * .12; b.face([(*k(v), .12), (*k(u), .12), (*k(u), 2.6), (*k(v), 2.6)], fence)
+    return b
+
+
 ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower', '53 West 53', '1301 Avenue', 'New York Hilton', '1345 Avenue', 'Nelson Tower')   # tops drawn by hand, or a twin in site/js/famous-*.js
 
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson()] + [loft(*r) for r in LOFTS]
+    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn()] + [loft(*r) for r in LOFTS]
