@@ -15,7 +15,7 @@ export const ABOVE = `
   /** Woods and lawns are drab in the photos, which were taken in flat light; here they get the green of the trees that stand on them closer by. */
   vec3 groundAbove(vec3 c) { float l = dot(c, vec3(.3, .59, .11)), leaf = smoothstep(1.03, 1.30, c.g / max(max(c.r, c.b), .004)); return mix(c, mix(graded(c, .30, 1.22, .90) * vec3(.84, .87, .92), l * vec3(1.02, 1.42, .46), leaf * .7), above()); }
   /** What is left of the sky's light in the shade, bluer and darker between the houses than in the open. */
-  vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.10, 1.36), above() * uDay); }`;
+  vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.0, 1.0), above() * uDay); }`;
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
 export const WALLS_ABOVE = `
   /** Glass keeps its colour, brick and stone lose some. */
