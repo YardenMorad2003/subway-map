@@ -95,13 +95,13 @@ def notched(w, d, cx, cy=None):
 def bevelled(w, d, c, e=None): e = c if e is None else e; a, b = w / 2, d / 2; return np.array([(-a + c, -b), (a - c, -b), (a, -b + e), (a, b - e), (a - c, b), (-a + c, b), (-a, b - e), (-a, -b + e)])
 
 
-def save(buildings, path):
+def save(buildings, path, **more):
     out, rows = [], []
     for b in buildings:
         top = max(p[:, 2].max() for _, p in b.faces); rows.append([b.name, b.x, b.y, round(float(top), 1), len(b.faces)])
         for s, p in b.faces: out.append(np.r_[s, len(p), np.round(p * 20).astype(int).ravel()])
     v = np.concatenate(out); assert np.abs(v).max() < 32768; z = zlib.compressobj(9, zlib.DEFLATED, -15); z = z.compress(v.astype('<i2').tobytes()) + z.flush()
-    json.dump(dict(styles=STYLES, list=rows, data=base64.b64encode(z).decode()), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(STYLES) - 1, 'styles,', len(out), 'faces,', round(len(z) * 4 / 3000), 'KB')
+    json.dump(dict(**more, styles=STYLES, list=rows, data=base64.b64encode(z).decode()), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(STYLES) - 1, 'styles,', len(out), 'faces,', round(len(z) * 4 / 3000), 'KB')
 
 
 class Model:
