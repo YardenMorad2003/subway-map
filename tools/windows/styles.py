@@ -3,7 +3,7 @@
 usage: python3 tools/windows/styles.py WORK TABLE       after facts.py; writes TABLE, which put.mjs adds to site/data/d/
 
 Real: the style, year and architect in the city's list of historic districts, and elsewhere the year, use and size of a building. Chosen here: which of our styles comes closest, and where the records leave several open, one of them by chance.
-A row: neighbours with the same year, use, width and height (and architect, where one is on record). They get the same number for everything that differs within a style.
+A row: neighbours with the same year, use, width and height (and architect, where one is on record). They get the same number for everything that differs within a style. Many years in the city's records are guesses (1900, 1920, 1931): there the houses must be of the very same size.
 TABLE is a .npz: x and y of each building's first corner in 0.1 m, its style, and the number of its row, 0 for none.
 """
 import json, os, subprocess, sys, zlib
@@ -30,7 +30,9 @@ def pick(r, a):
     """The style of one building, r, as a name; `a` is a number of its own, 0 to 1, for what the records leave open."""
     k, h, w, y, use, one = r.kind, r.high, r.front or (r.area ** .5), r.year, r.bldgclass, r.bldgclass[:1]; of = lambda *l: l[min(len(l) - 1, int(a * len(l)))]; s = (r.l_style_prim if r.l_style_prim not in ('', 'Not determined') else r.l_style_sec if r.l_style_sec != 'Not determined' else '').lower(); tall, office = h > 23, one in 'OKJLP' or use[:2] in ('RB', 'RK')
     if k == IRON:
-        return 'store and loft' if h > 24 or y > 1888 or w > 20 else 'cast iron with arches' if 'italianate' in s or y and y < 1872 or a < .35 else 'cast iron'
+        if 'italianate' in s or 'empire' in s or 1 < y < 1872: return 'cast iron with arches' if a < .7 else 'cast iron'
+        if 'grec' in s or 'renaissance' in s and y < 1896 or y < 1889: return of('cast iron', 'cast iron', 'cast iron', 'cast iron with arches', 'store and loft')
+        return 'store and loft' if h > 20 or a < .6 else 'cast iron'
     if k == GLASS:
         if not y: y = 2015
         if y < 1975: return 'glass, 1950s' if a < .7 else 'bronze and glass'
@@ -105,6 +107,7 @@ def rows(D):
     """Numbers houses that were built together, from 1; 0 for the others."""
     ok = np.flatnonzero((D.front.values > 3) & (D.front.values < 16) & (D.high.values > 4.5) & (D.high.values < 22) & (D.year.values > 1780)); E = D.iloc[ok]; P = np.c_[E.mx, E.my]; code = pd.factorize(E.year.astype(str) + E.bldgclass.str[:1] + E.l_arch_build.where(E.l_arch_build != 'Not determined', '') + E.l_style_prim + '_' + E.kind.astype(str))[0]
     pairs = cKDTree(P).query_pairs(17, output_type='ndarray'); a, b = pairs.T; f, h, s = E.front.values, E.high.values, E.area.values; gap = np.hypot(*(P[a] - P[b]).T); same = (code[a] == code[b]) & (np.abs(f[a] - f[b]) < .45) & (np.abs(h[a] - h[b]) < .8) & (np.abs(s[a] - s[b]) < .12 * s[a]) & (gap < (f[a] + f[b]) * .5 + 3.2)
+    vague = E.year.isin((1899, 1900, 1901, 1910, 1920, 1925, 1930, 1931)).values & (E.l_arch_build.isin(('', 'Not determined'))).values; same &= ~vague[a] | (np.abs(f[a] - f[b]) < .12) & (np.abs(h[a] - h[b]) < .3) & (np.abs(s[a] - s[b]) < .03 * s[a])   # years that stand for "about then": only houses of the very same size count
     n, who = connected_components(coo_matrix((np.ones(same.sum()), (a[same], b[same])), (len(E), len(E))), directed=False); many = np.bincount(who); out = np.zeros(len(D), int); out[ok] = np.where(many[who] > 1, who + 1, 0); return out
 
 

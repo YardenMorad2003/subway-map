@@ -20,7 +20,7 @@ export function trimOf(k, seed, paint, wall, made) {
 }
 /** Where the window lies in bay i of n on floor y: left, right, bottom and top, as shares of the bay and the floor. `s` is what styleOf() in wall-styles.js found. */
 export function pane(s, i, n, y, last, seed) {
-  const p = [...s.pane], d = s.by, e = (fract(seed * 43.1) - .5) * .05, r = s.rhythm, move = (a, b) => { p[0] += a; p[1] += b; return p; }; if (p[1] - p[0] < .9) move(-e, e); if (p[3] < .9) p[3] += (fract(seed * 57.7) - .5) * .04; if (s.attic && last > 2.5 && y > last - 1.5) p[3] -= .13 * s.attic;
+  const p = [...s.pane], d = s.by, e = (fract(seed * 43.1) - .5) * .07, r = s.rhythm, move = (a, b) => { p[0] += a; p[1] += b; return p; }; if (p[1] - p[0] < .85) move(-e, e); if (p[3] < .9) p[3] += (fract(seed * 57.7) - .5) * .06; if (s.attic && last > 2.5 && y > last - 1.5) p[3] -= .13 * s.attic;
   if (n < 2.5 || r < .5) return p; const j = Math.min(i, n - 1 - i), one = i < n * .5 ? 1 : -1, off = Math.abs(i - (n - 1) * .5);
   if (r === 1) { const by = off > .2 ? one * (j % 2 < .5 ? d : -d) : 0; return move(by, by); } if (r === 2) return move(d * (1 - i % 3), d * (1 - i % 3));
   if (r === 3) { const q = hash(j, Math.floor(seed * 255 + .5), 5); if (q < .22) { p[2] += .15; p[0] = .39; p[1] = .61; } else if (q > .58) move(-d, d); return p; }
