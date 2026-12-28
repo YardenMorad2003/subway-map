@@ -65,7 +65,10 @@ try { const v = JSON.parse(sessionStorage.getItem('view')); sessionStorage.remov
 const DAY = { sky: '#d3dadb', water: '#7890a0', land: '#aaa399', park: '#95a083', street: '#cbc5bb', wall: '#cfc7bb', pier: '#c4bdb1', hemi: 1.75, sun: 2.4 };
 const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35], 'JFK Airport': [40.6405, -73.7815, 6200, .5, .95], 'Whole metro area': [40.86, -73.72, 235000, 0, .2] };
 const NIGHT = { sky: '#0e1319', water: '#111f2d', land: '#25282d', park: '#212c26', street: '#3b3f46', wall: '#454952', pier: '#5a5d63', hemi: .95, sun: .55 };
+/** The city by day, whatever the hour is: eleven in the morning in September, when the light is clear and reaches the streets. Trains, planes and all numbers stay in the present. */
+const MORNING = Date.UTC(2026, 8, 10, 15) / 1000, sunny = () => S.sunny && !week?.on;
 function daylight(now) {
+  if (sunny()) now = MORNING;
   // Rough position of the sun over New York.
   const t = new Date(now * 1000), day = (Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()) - Date.UTC(t.getUTCFullYear(), 0, 0)) / 864e5;
   const decl = -.4093 * Math.cos(2 * Math.PI * (day + 10) / 365), hour = ((t.getUTCHours() + t.getUTCMinutes() / 60 - 73.95 / 15) - 12) * Math.PI / 12, lat = .711;
@@ -356,8 +359,8 @@ function realism(ms, dt, D, force) {
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted()); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
-  city.life.update(camera, real && !e.quiet && !painted(), S.hour);
-  city.farCars.update(camera, real && !e.quiet && !painted(), S.hour, city.things.object.visible ? city.things.cars.reach : 0, city.life.object.visible ? city.life.moves.far : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.life.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour);
+  city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : 0, city.life.object.visible ? city.life.moves.far : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.places.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); if (city.places.changed) { city.places.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -541,6 +544,9 @@ function input() {
   $('employers-scale').onclick = () => act.employers();
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  const sunlit = on => { S.sunny = on; lightAt = -1e9; $('sunny').setAttribute('aria-pressed', on); for (const r of document.querySelectorAll('[name=light]')) r.checked = (r.value === 'day') === on; S.still = performance.now(); };
+  sunlit(params.has('day') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
+  $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
   for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.spare(1); careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {

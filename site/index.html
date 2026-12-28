@@ -21,6 +21,7 @@
   <button id="clock" aria-expanded="false" aria-controls="week" title="Simulate a week"></button>
   <button id="status" class="plain" aria-expanded="false"><i></i><span>Loading</span></button>
   <button id="find" class="icon" aria-label="Find a station, line or view"><svg viewBox="0 0 24 24" class="line"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+  <button id="sunny" class="icon" aria-label="Show the city by day" aria-pressed="false" title="Show the city by day"><svg viewBox="0 0 24 24" class="line"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.500v2.400M12 19.100v2.400M2.500 12h2.400M19.100 12h2.400M5.300 5.300 7 7M17 17l1.700 1.700M5.300 18.700 7 17M17 7l1.700-1.700"/></svg></button>
   <button id="north" class="icon" aria-label="Turn the map to face north"><svg viewBox="0 0 24 24"><path d="M12 2.5 16 12H8z" fill="#d82233"/><path d="M12 21.5 8 12h8z" opacity=".45"/></svg></button>
   <button id="about" class="icon" aria-label="About this map"><svg viewBox="0 0 24 24" class="line"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.4v.2"/></svg></button>
 </header>
@@ -76,6 +77,10 @@
   <fieldset><legend>Look</legend>
     <label><input type="radio" name="look" value="real" checked> Realistic</label>
     <label><input type="radio" name="look" value="plain"> Plain</label>
+  </fieldset>
+  <fieldset><legend>Light</legend>
+    <label><input type="radio" name="light" value="now" checked> As in New York now</label>
+    <label><input type="radio" name="light" value="day"> Always day</label>
   </fieldset>
   <fieldset><legend>Building height</legend>
     <label><input type="radio" name="tall" value="auto" checked> Automatic</label>
