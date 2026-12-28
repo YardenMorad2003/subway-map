@@ -15,8 +15,8 @@ const NOISE = `float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31
   float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(vec3(i, 3.)), hash(vec3(i + vec2(1., 0.), 3.)), f.x), mix(hash(vec3(i + vec2(0., 1.), 3.)), hash(vec3(i + 1., 3.)), f.x), f.y); }
   float seam(float x, float h, float w) { return clamp((min(x + w * .5, h) - max(x - w * .5, -h)) / w, 0., 1.); }
   uniform highp sampler2DArray uSurface; float stuff(vec2 p, float size, int layer) { return texture(uSurface, vec3(p / size, float(layer))).r - .5; }
-  uniform float uDay, uSolid, uGlassTo; uniform vec3 uHaze;
-  float solid(float far) { return mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., far)); }`;
+  uniform float uDay, uSolid, uGlassTo, uHole; uniform vec3 uHaze;
+  float solid(vec3 p) { return mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(p)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(p.xy) / max(p.z, .1)) : 0.)); }`;
 const COLOUR = `vec3 paint(float v) { v = floor(v + .5); return pow(vec3(floor(v / 65536.), floor(mod(v, 65536.) / 256.), mod(v, 256.)) / 255., vec3(2.2)); }`;
 
 const thingVertex = `attribute vec3 share, plus, of; attribute vec4 spot, size; attribute float tone; varying vec4 vPlace, vSize; varying vec3 vTone; varying vec2 vRing; uniform float uSmall; ${COLOUR}
@@ -54,7 +54,7 @@ const thingFragment = `
   else if (of == ${OF.BLACK}) c = vec3(.035); else if (of == ${OF.WHITE}) c = vec3(.55, .56, .56) * (1. + dirt * .3); else if (of == ${OF.CLAY}) c = vec3(.33, .13, .07) * (1. + dirt * .6);
   else if (of == ${OF.LAMP}) { c = vec3(.5, .47, .40); glow = seed < .7 ? 2.6 : 0.; }
   c *= mix(.72, 1., smoothstep(0., .5, at.y));   // the sky reaches less far down
-  diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(length(vViewPosition));`;
+  diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
 const thingLight = `
   if (gloss > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); vec3 sky = mix(uHaze, vec3(.20, .36, .60), 1. - exp(-max(r.y, 0.) * 2.4)) * mix(.05, 1., uDay); outgoingLight = mix(outgoingLight, mix(vec3(.12) * uDay, sky, smoothstep(-.1, .1, r.y)), gloss * (.10 + .6 * pow(1. - max(dot(-v, n), 0.), 4.))); }
   outgoingLight += vec3(1., .72, .38) * glow * (1. - uDay);
@@ -74,7 +74,7 @@ const edgeFragment = `
   else {   // inside: brick, coated or bare, with the roofing turned up along its foot
     c = vTone * .85; vec4 b = texture(uSurface, vec3(vec2(s, y) / vec2(1.68, 1.608), 0.)); c *= 1. + (b.r - .5) * .8; c = mix(c, c * .6 + .04, smoothstep(.62, .22, b.a) * .7); if (kind > .55) c = mix(c, vec3(.36, .37, .37), .75) ; float turned = .30 + .03 * puff(vec2(s * .8, seed * 9.)); c = mix(c, seed > .55 ? vec3(.30, .31, .31) : vec3(.05, .05, .053), smoothstep(w, -w, y - turned)); c *= 1. + dirt * .6; c *= mix(.62, 1., smoothstep(0., .5, y)); c *= 1. - .35 * smoothstep(.22, 0., vAbout.x - y);
   }
-  diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(length(vViewPosition));`;
+  diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
 
 export class Roofs {
   /** @param city for its worker, its squares and how see-through it is; @param surface the materials of the walls */
@@ -102,10 +102,10 @@ export class Roofs {
   dark() {
     const uniforms = { ...this.shared, uFar: { value: EDGE } }, base = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, uniforms }, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); ['from', 'to', 'paint_'].forEach((k, i) => g.setAttribute(k, this.edgeLists[i]));
     this.dirt = this.mesh(g, new THREE.ShaderMaterial({ ...base, vertexShader: `${edgeVertex.replace('attribute vec4 part, from;', 'attribute vec4 from;')} varying vec3 vWorld; void main() { float code = mod(paint_.y, 8.), type = mod(code, 4.), thick = type > 1.5 ? 0. : (code > 3.5 ? .20 : .32) * .9; vec3 p = along(thick + position.y * 1.25, from.y + .02, position.x); vPlace = vec4(position.x * length(to.xy - from.xz), position.y, 0., 0.); vAbout = vec4(to.z, floor(paint_.y / 8.) / 31., type, 0.); vTone = vec3(0.); vec4 at = modelMatrix * vec4(p, 1.); vWorld = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }`,
-      fragmentShader: `varying vec4 vPlace, vAbout; varying vec3 vWorld; ${NOISE} uniform float uFar; void main() { float far = distance(vWorld, cameraPosition), y = vPlace.y, a = .50 * exp(-y * 9.) + .42 * smoothstep(1., 0., y / (.30 + .70 * puff(vec2(vPlace.x * .7, vAbout.y * 50.)))) * (.55 + .45 * puff(vWorld.xz * 2.7)); gl_FragColor = vec4(vec3(.020, .018, .015) * mix(.3, 1., uDay), a * .85 * (1. - smoothstep(uFar * .55, uFar * .9, far)) * step(.9, solid(far)));\n#include <colorspace_fragment>\n}` }));
+      fragmentShader: `varying vec4 vPlace, vAbout; varying vec3 vWorld; ${NOISE} uniform float uFar; void main() { float far = distance(vWorld, cameraPosition), y = vPlace.y, a = .50 * exp(-y * 9.) + .42 * smoothstep(1., 0., y / (.30 + .70 * puff(vec2(vPlace.x * .7, vAbout.y * 50.)))) * (.55 + .45 * puff(vWorld.xz * 2.7)); gl_FragColor = vec4(vec3(.020, .018, .015) * mix(.3, 1., uDay), a * .85 * (1. - smoothstep(uFar * .55, uFar * .9, far)) * step(.9, solid(vec3(0., 0., far))));\n#include <colorspace_fragment>\n}` }));
     const f = new THREE.InstancedBufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); f.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(f, new THREE.ShaderMaterial({ ...base, vertexShader: `attribute vec4 spot, size; varying vec2 vAt, vHalf; varying vec3 vWorld; void main() { vHalf = size.xy; vAt = position.xz * (vHalf + .6); float c = cos(spot.w), s = sin(spot.w); vec4 at = modelMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, spot.y + .03, vAt.y * c - vAt.x * s + spot.z, 1.); vWorld = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }`,
-      fragmentShader: `varying vec2 vAt, vHalf; varying vec3 vWorld; ${NOISE} uniform float uFar; void main() { vec2 q = abs(vAt) - vHalf + .1; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), far = distance(vWorld, cameraPosition); gl_FragColor = vec4(0., 0., 0., .60 * (1. - smoothstep(-.1, .62, d)) * (1. - smoothstep(${NEAR * .8}., ${NEAR}., far)) * step(.9, solid(far))); }` })); this.under.lists = [this.list(f, 'spot', 1600, 4), this.list(f, 'size', 1600, 4)]; this.under.most = 1600; this.dirt.renderOrder = this.under.renderOrder = 1;
+      fragmentShader: `varying vec2 vAt, vHalf; varying vec3 vWorld; ${NOISE} uniform float uFar; void main() { vec2 q = abs(vAt) - vHalf + .1; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), far = distance(vWorld, cameraPosition); gl_FragColor = vec4(0., 0., 0., .60 * (1. - smoothstep(-.1, .62, d)) * (1. - smoothstep(${NEAR * .8}., ${NEAR}., far)) * step(.9, solid(vec3(0., 0., far)))); }` })); this.under.lists = [this.list(f, 'spot', 1600, 4), this.list(f, 'size', 1600, 4)]; this.under.most = 1600; this.dirt.renderOrder = this.under.renderOrder = 1;
   }
 
   /** Whether to draw at all, from how far away one looks. Loads the squares near the camera. */
