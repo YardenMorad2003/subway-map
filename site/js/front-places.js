@@ -3,6 +3,7 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 export const [STOOP, SIDE, STEP, HOOD, FENCE, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 19 }, (_, i) => i);
+import { pane, threes, trimOf, wallColour } from './walls-same.js';
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
 const NET = 25, W = 14, { floor, max, min, hypot, fround: f32 } = Math, fract = v => v - floor(v);
 
@@ -48,9 +49,9 @@ export function wallOf(w, i) {
   const [x0, y0, x1, y1, high, kind, byte, flag, sx, sy, r, g, b, id] = w.subarray(i, i + W), long = hypot(x1 - x0, y1 - y0), tx = (x0 - x1) / long, ty = (y0 - y1) / long, seed = byte / 255, k = min(8, kind), nx = -ty, ny = tx;
   // The way out of the building is to the right of the wall's direction, so (-ty, tx) of the direction back.
   const face = floor(f32(f32((x1 - sx) * nx + (y1 + sy) * ny) / 7) + .3) + seed * 57 + .5, shops = flag > 200; let cx = GRID[k][0] * (.93 + .14 * seed), cy = GRID[k][1] * (.93 + .14 * seed);
-  const foot = shops ? max(2.6, min(4.6, high - .1)) : k === 1 && high > 8 ? 2.2 : 0, n = max(floor(long / cx + .5), long >= (k === 3 || k === 8 ? 0 : .42 * cx) ? 1 : 0); cx = long / max(1, n); const room = high - foot - (k === 3 || k === 8 ? .4 : .9); if (high < 40 && room > cy * .6) cy = room / max(1, floor(room / cy + .5));
-  const lin = [r, g, b].map(v => (v / 255) ** 2.2), grey = lin[0] * .3 + lin[1] * .59 + lin[2] * .11, wall = lin.map(v => (grey + (v - grey) * .72) * 1.22);
-  return { x: x1, y: y1, tx, ty, nx, ny, turn: Math.atan2(ny, nx), long, high, k, kind, seed, face, shops, cx, cy, foot, n, last: floor(room / cy + .02), wall, lin, grey, own: fract(seed * 7.31), own3: fract(seed * 29.3), id, flag, at: s => [x1 + tx * s, y1 + ty * s] };
+  const foot = shops ? max(2.6, min(4.6, high - .1)) : k === 1 && high > 8 ? 2.2 : 0, bays = max(floor(long / cx + .5), long >= (k === 3 || k === 8 ? 0 : .42 * cx) ? 1 : 0), n = bays > 2.5 && threes(k, seed) ? max(1, floor(bays / 3 + .5)) * 3 : bays; cx = long / max(1, n); const room = high - foot - (k === 3 || k === 8 ? .4 : .9); if (high < 40 && room > cy * .6) cy = room / max(1, floor(room / cy + .5));
+  const lin = [r, g, b].map(v => (v / 255) ** 2.2), grey = lin[0] * .3 + lin[1] * .59 + lin[2] * .11, wall = wallColour(k, seed, lin);
+  return { x: x1, y: y1, tx, ty, nx, ny, turn: Math.atan2(ny, nx), long, high, k, kind, seed, face, shops, cx, cy, foot, n, last: floor(room / cy + .02), wall, trim: trimOf(k, seed, lin, wall), lin, grey, own: fract(seed * 7.31), own3: fract(seed * 29.3), id, flag, at: s => [x1 + tx * s, y1 + ty * s] };
 }
 
 /** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json. */
@@ -124,7 +125,7 @@ export async function places(cell, make, ground, real) {
       for (let y = 0; y < v.last; y++) { const up = foot + (y + .12) * cy; if (up < 4.6 || up + 1.1 > high - 1.2) continue; const top = up + cy + 1.1 > high - 1.2; add(ESCAPE, s, .04, up, 0, 1, cy, y % 2 ? -wide : wide, top ? .7 : .2, tone); if (first && !shops) { first = false; add(LADDER, s + (y % 2 ? 1 : -1) * (wide / 2 - .45), .04, up, 0, 1, 1, 1, .5, tone); } }
     }
     // Air conditioners in the windows, those facade.js draws.
-    if (k === 0 || k === 4 && own > .4) { const p = k ? [.16, .84, .36, .84] : [.29, .71, .28, .80]; for (let y = shops ? 0 : 1; y < min(v.last, 9); y++) for (let x = 0; x < n; x++) if (hash(x, y, face + 41) < .11) add(COOLER, (x + (p[0] + p[1]) / 2) * cx, -.22, foot + (y + p[2]) * cy + .02, 0, 1, 1, 1, hash(x, y, 5), [.40, .40, .37]); }
+    if (k === 0 || k === 4 && own > .4) { for (let y = shops ? 0 : 1; y < min(v.last, 9); y++) for (let x = 0; x < n; x++) if (hash(x, y, face + 41) < .11) { const p = pane(k, x, n, high, seed); if ((p[1] - p[0]) * cx > .8) add(COOLER, (x + (p[0] + p[1]) / 2) * cx, -.22, foot + (y + p[2]) * cy + .02, 0, 1, 1, 1, hash(x, y, 5), [.40, .40, .37]); } }
 
     // Rubbish waits at the curb: bags in front of large buildings and shops. Small houses have bins, above.
     if (C > 2.6 && C < 9 && high > 8 && long > 5 && k !== 1 && k !== 5 && luck(28) < .30) { const s = long * (luck(29) < .5 ? .22 : .78); if (Math.abs(curb(s) - C) < .3 && (!lobby || Math.abs(s - mid) > 2.2)) for (let q = 0, many = 1 + floor(luck(31) * 2.6); q < many; q++) if (s + q * 1.5 < long - .5) add(BAGS, s + q * 1.5, C - (shed ? .75 : .95), 0, luck(q + 32) * 6.28, .85 + luck(q + 33) * .4, .8 + .5 * luck(q + 34), .85 + luck(q + 35) * .4, luck(q + 36), luck(37) < .8 ? [.012, .012, .014] : [.10, .19, .36]); }
