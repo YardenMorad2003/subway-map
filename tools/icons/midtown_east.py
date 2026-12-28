@@ -10,7 +10,7 @@ import os
 import numpy as np
 import shapely
 
-from kit import NAMES, STYLES, Building, Model, circle, modelled, plain, rect, sliced, style
+from kit import shared, NAMES, STYLES, Building, Model, circle, modelled, plain, rect, sliced, style
 from parts import parted
 
 AREA, SEEN, SIDES = 'midtown-east', {}, {}
@@ -563,7 +563,7 @@ def sided(b):
         if out[0] == out[1]: continue
         n = n if out[0] else -n; ray = shapely.LineString([mid + n * .4, mid + n * 95]); beyond = ray.difference(ground); beyond = max(shapely.get_parts(beyond), key=lambda g: g.distance(shapely.Point(mid + n * 95)) * -1) if not beyond.is_empty else ray; first = np.array(beyond.coords[0]); near = shapely.LineString([first, first + n * 27])
         if len(streets().query(near, predicate='intersects')) or z.max() > 75 and np.hypot(*(first - mid)) > 3: continue
-        r = STYLES[s]; w = (np.round((np.array(r[8:11]) * .25 + brick * .75) ** (1 / 2.2) * 24) / 24) ** 2.2; bay = round(max(r[0], 2.) * (thin := (2., 3.3, 2.6, 4.4, 2.2)[luck]) * 2) / 2; key = (luck, bay, r[1], r[22], *np.round(w, 3).tolist())
+        r = STYLES[s]; w = shared(np.array(r[8:11]) * .25 + brick * .75, 24); bay = round(max(r[0], 2.) * (thin := (2., 3.3, 2.6, 4.4, 2.2)[luck]) * 2) / 2; key = (luck, bay, r[1], r[22], *w)
         if key not in SIDES: SIDES[key] = len(STYLES); STYLES.append([bay, r[1], 0, 0, .5 - .32 / thin, .5 + .32 / thin, .3, .72, *key[4:], 0, *key[4:], 0, .008, .011, .014, .6, .6, .3, r[22], 0])
         b.faces[k] = (SIDES[key], p)
     return b

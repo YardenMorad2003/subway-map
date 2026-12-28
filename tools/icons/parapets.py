@@ -15,14 +15,14 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from kit import NAMES, STYLES, style
+from kit import NAMES, STYLES, shared, style
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def colour(rgb, by=1.):
     """A plain style in about this colour (linear numbers), one of a few hundred for the whole city."""
-    v = [int(np.clip(round((max(c * by, 0) ** (1 / 2.2)) * 255 / 9) * 9, 0, 255)) for c in rgb]; return plain(''.join(f'{q:02x}' for q in v))
+    v = [int(np.clip(round(c ** (1 / 2.2) * 255), 0, 255)) for c in shared(np.asarray(rgb) * by)]; return plain(''.join(f'{q:02x}' for q in v))
 
 
 def plain(hex_, **q):

@@ -12,7 +12,7 @@ import sys
 import numpy as np
 import shapely
 
-from kit import STYLES
+from kit import shared, STYLES
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SHIFT = np.array([-.122, .918]); STEP = .5   # as in tools/shapes/roofs.py; the scan has two points to a metre
 LEAST, THICK, FOOT, MOST = 50., .45, .6, 260   # smallest roof that gets one, m2; how thick it is and how far its dark inside leans in, m; triangles for one building, its largest roofs first
@@ -97,7 +97,7 @@ def famous():
 def rimmed(all_):
     f = f'{HERE}/rims.json'; known = json.load(open(f)) if os.path.exists(f) else {}; skip, styles, n, done = famous(), {}, 0, 0
     def solid(colour, shine):
-        c = [round((round(float(v) ** (1 / 2.2) * 16) / 16) ** 2.2, 3) for v in colour]; k = (*c, shine)
+        c = shared(colour); k = (*c, shine)
         if k not in styles: styles[k] = len(STYLES); STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, *c, shine, *c, 0, *c, 0, 0, 0, 0, 0])
         return styles[k]
     for b in all_:   # b.tops: its own file has seen to its roofs (uptown.py)

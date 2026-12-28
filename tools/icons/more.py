@@ -21,7 +21,7 @@ ROWS = [
     ('277 Park Avenue', 1076268, '787b7c', '31383d', '6a6e71', dict(bay=1.5, floor=3.8, x=(.16, .9), y=(.32, .96), shine=.15, **DARK)),
     ('299 Park Avenue', 1036223, '444546', '2a2f33', '383a3c', dict(bay=1.5, floor=3.8, x=(.16, .9), y=(.32, .96), **DARK)),
     ('245 Park Avenue', 1036205, '8b8174', '2e3134', '615951', dict(bay=1.5, floor=3.8, x=(.3, .94), y=(.3, .97), **STONE)),
-    ('500 Fifth Avenue', 1034199, 'a4957c', '2d3135', '8c7e67', dict(bay=2.1, floor=3.6, x=(.28, .74), y=(.26, .84), every=3, thick=.2, **STONE)),
+    ('500 Fifth Avenue', 1034199, 'a2978a', '2d3135', '8b8072', dict(bay=2.1, floor=3.6, x=(.28, .74), y=(.26, .84), every=3, thick=.2, **STONE)),
     ('1585 Broadway (Morgan Stanley)', 1076193, '768188', '3b4d5b', '5e727f', dict(bay=1.5, floor=4, x=(.06, .94), y=(.24, .96), every=6, thick=.2, shine=.25, gloss=.95)),
     ('New York Marriott Marquis', 1024727, '958c7f', '394248', None, dict(kind='bands', bay=3.6, floor=3.1, x=(.05, .95), y=(.36, .92), gloss=.8)),
     ('One Astor Plaza', 1024714, '6f6458', '292d30', None, dict(bay=1.6, floor=3.9, x=(.2, .92), y=(.32, .94), every=6, thick=.25, **STONE)),

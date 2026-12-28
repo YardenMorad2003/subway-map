@@ -16,8 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); OWN = {}
 
 def plain(colour):
     """A style without windows; colours that look alike share one. `colour`: how much light it gives back, red, green and blue."""
-    c = np.clip(colour, .01, .8) ** .45; near = min(OWN, key=lambda n: np.abs(OWN[n] - c).max(), default=None)
-    if near is None or np.abs(OWN[near] - c).max() > .045: near = f'top {len(OWN)}'; kit.style(near, '808080', kind='solid'); STYLES[-1][8:11] = STYLES[-1][12:15] = [round(float(v), 3) for v in c ** (1 / .45)]; OWN[near] = c
+    c = tuple(kit.shared(np.clip(colour, .01, .8), 24))
+    if c not in OWN: OWN[c] = f'top {len(OWN)}'; kit.style(OWN[c], '808080', kind='solid'); STYLES[-1][8:11] = STYLES[-1][12:15] = list(c)
+    near = OWN[c]
     return near
 
 
