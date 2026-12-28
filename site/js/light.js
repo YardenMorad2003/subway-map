@@ -128,6 +128,7 @@ export class TwoShadows {
       c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
       s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
     }
+    s.map.texture.format = THREE.RedFormat;   // only the depth is read; in full colour the picture that comes with it takes four times the memory
     s.map.scissorTest = one; const b = this.maps[this.due[0]].box; if (one) s.map.scissor.set(b.x * side, 0, side, side);   // or drawing one would wipe the other
     const [x, y, z, h] = this.wide.place, [u, v, w, n] = this.close.place, k = h / n; light.uClose.value.set([k, k, 1, 0, .5 - .5 * k + (x - u) / (2 * n), .5 - .5 * k + (y - v) / (2 * n), (w - z) / DEEP, -Math.max(.10, n / side * 6) / DEEP]); s.bias = -Math.max(.6, h / side * 7) / DEEP;
   }
