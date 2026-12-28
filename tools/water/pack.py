@@ -133,7 +133,7 @@ def berth(x, y, l, w, most):
                 if e < 9: continue
                 t = (b - a) / e; m = np.array([-t[1], t[0]]); turn = np.arctan2(t[1], t[0])
                 for s in np.arange(min(e / 2, l * .35), max(e - l * .35, e / 2) + .1, 5):
-                    for side in (1, -1): q = a + t * s + m * side * (w / 2 + .5); found.append((np.hypot(q[0] - x, q[1] - y) + max(0, l * .6 - e) * 2, q[0], q[1], turn + (np.pi if side < 0 else 0)))   # the pier on the right-hand side
+                    for side in (1, -1): q = a + t * s + m * side * (w / 2 + .5); found.append((np.hypot(q[0] - x, q[1] - y) + max(0, l * .7 - e) * 7, q[0], q[1], turn + (np.pi if side < 0 else 0)))   # the pier on the right-hand side
         firm_ = firm; shapely.prepare(firm_); taken = []
         for _, u, v, turn in sorted(found):
             h = hull(u, v, turn, l, w)
@@ -168,6 +168,22 @@ for a, b, wide in fingers:
                 if not len(floor.query(hull, 'intersects')) and not len(wires.query(hull, 'intersects')) and not any(hull.distance(o) < .4 for i in (-1, 0, 1) for j in (-1, 0, 1) for o in cells[key[0] + i, key[1] + j]):
                     cells[key].append(hull); turn = np.arctan2(t[1], t[0]) + (np.pi if rand.random() < .5 else 0); moored.append((c[0], c[1], turn, size, rand.random() < (.42 if size > 8 else .1)))
             s += size + 1.4
+# the floating docks they lie at, where the city's own records have none: pieces of 6 metres, written among the boats with size 0
+docks = 0; dry = shapely.STRtree(np.array(polys + [p.buffer(1) for p in piers], object))
+for g in infra:
+    if not marinas.intersects(g) or g.geom_type not in ('LineString', 'Polygon'): continue
+    if g.geom_type == 'Polygon':
+        c = np.array(g.minimum_rotated_rectangle.exterior.coords) if g.area > 1 else None
+        if c is None or min(np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))) > 6: continue
+        g = shapely.LineString([(c[0] + c[1]) / 2, (c[2] + c[3]) / 2]) if np.hypot(*(c[1] - c[0])) < np.hypot(*(c[2] - c[1])) else shapely.LineString([(c[1] + c[2]) / 2, (c[3] + c[0]) / 2])
+    on = dry.geometries[dry.query(g, 'intersects')]; g = shapely.difference(g, shapely.union_all(on)) if len(on) else g
+    for part in shapely.get_parts(g):
+        if part.geom_type != 'LineString': continue
+        for a, b in zip(np.array(part.coords), np.array(part.coords)[1:]):
+            l = np.hypot(*(b - a)); k = int(np.ceil(l / 6))
+            if l < 2.5: continue
+            for i in range(k): c = a + (b - a) / l * (3 + (l - 6) * (i / (k - 1) if k > 1 else .5) if k > 1 else l / 2); moored.append((c[0], c[1], np.arctan2(b[1] - a[1], b[0] - a[0]), 0, False)); docks += 1
+print('pieces of dock', docks)
 print('moored', len(moored), 'marinas', len(shapely.get_parts(marinas)))
 moored.sort(key=lambda b: (b[0] // 2000, b[1] // 2000)); M = np.array(moored); small = lambda a, kind: base64.b64encode(np.asarray(a, kind).tobytes()).decode()
 out = {'wet': {'x': X0 // 500, 'y': Y0 // 500, 'w': n // 10, 'h': n // 10, 'size': 500, 'bits': small(bits, 'u1')}, 'lines': lines, 'patterns': patterns, 'ferry': ferry, 'shuttles': shuttles, 'trade': trade, 'sails': delta(sails, 1), 'anchored': delta(anchored, 1),

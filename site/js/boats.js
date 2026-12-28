@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
-import { boat, landing, MADE, posts, SIZE } from './boat-shapes.js';
+import { boat, dock, landing, MADE, posts, SIZE } from './boat-shapes.js';
 import { LEVEL } from './water.js';
 
 const TAU = 2 * Math.PI, HAZE = 'uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;', unpack = (s, Kind) => { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Kind(b.buffer); };
@@ -54,10 +54,10 @@ const wakes = uniforms => floored(new THREE.ShaderMaterial({ transparent: true, 
   fragmentShader: `${AIR} ${HAZE} ${NOISE} varying vec4 vAbout; varying vec2 vMore; varying vec3 vAt;
     void main() {
       float back = vAbout.x, beam = vAbout.z, wide = vMore.y, x = vAbout.y * wide, far = length(vAt - cameraPosition), w = max(fwidth(x), .01), behind = back - vMore.x * 2., soft = smoothstep(.25, 1.6, w); vec2 p = vAt.xz;
-      float rough = mix(cloudy(p * .9) * .5 + cloudy(p * 2.7) * .3 + cloudy(p * .23) * .3, .52, soft), middle = beam * (.75 + .012 * max(behind, 0.)), churn = (1. - smoothstep(middle * .55, middle, abs(x) + (rough - .5) * beam * .6)) * smoothstep(-2., 4., behind) * exp(-max(behind, 0.) / (38. + beam * 16.));
-      float arm = beam * .9 + back * .165, crest = exp(-pow((abs(x) - arm) / (.5 + beam * .10 + back * .018), 2.)) * exp(-back / (60. + beam * 14.)), comb = mix(.5 + .5 * sin((back * .85 + abs(x) * .5) * 6.2832 / (3. + beam * .8)), .5, smoothstep(1., 4., w));
-      float foam = clamp(churn * smoothstep(.22, .75, rough + churn * .5) * 1.25 + crest * mix(1., comb, smoothstep(5., 40., back)) * smoothstep(.15, .7, rough + crest * .45), 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 260.);
-      float a = vAbout.w * max(foam * .9, slick); a *= 1. - smoothstep(.86, 1., abs(vAbout.y)); if (a < .004) discard; vec3 c = mix(vec3(.17, .25, .26), vec3(.74, .79, .80), foam / max(foam + slick, .001)) * mix(vec3(.07, .09, .13), vec3(1.), uDay);
+      float fine = cloudy(p * 2.9 + 7.), rough = mix(cloudy(p * .9) * .45 + fine * .35 + cloudy(p * .23) * .3, .52, soft), middle = beam * (.75 + .012 * max(behind, 0.)), age = max(behind, 0.) / (38. + beam * 16.), churn = (1. - smoothstep(middle * .45, middle * 1.05, abs(x) + (rough - .5) * beam * 1.1)) * smoothstep(-2., 4., behind) * exp(-age);
+      float arm = beam * .9 + back * .165, off = (arm - abs(x)) / (.5 + beam * .10 + back * .02), crest = exp(-off * off * (off > 0. ? .22 : 1.6)) * exp(-back / (60. + beam * 14.)), comb = mix(pow(.5 + .5 * sin((back * .62 - abs(x) * 1.25) * 6.2832 / (3. + beam * .8) + rough * 2.4), 2.5), .3, smoothstep(1., 4., w));
+      float lace = smoothstep(.12 + .45 * age, .50 + .45 * age, mix(rough, fine, .35 * (1. - soft))), foam = clamp(churn * (.25 + .85 * lace) * 1.2 + crest * mix(1., comb, smoothstep(3., 26., back)) * smoothstep(.2, .72, rough + crest * .25) * .9, 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 260.);
+      float a = vAbout.w * max(foam * .9, slick); a *= 1. - smoothstep(.86, 1., abs(vAbout.y)); if (a < .004) discard; vec3 c = mix(vec3(.17, .25, .26), vec3(.74, .79, .80), foam / max(foam + slick, .001)) * mix(vec3(.04, .05, .07), vec3(1.), uDay);
       gl_FragColor = vec4(mix(aired(film(c), vAt - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)), a);
       #include <colorspace_fragment>
     }` }));
@@ -168,7 +168,8 @@ export class Boats {
   /** Boats in the marinas near the camera, gathered anew when it has moved. */
   moor(c, D) {
     this.lying = { x: c.x, y: c.z, D }; const reach = this.small ? 700 : 1500, m = { mast: this.kind('mast', 700), motor: this.kind('motor', 700) }, by = []; for (const b of this.moored) { const far = Math.hypot(b.x - c.x, -b.y - c.z, c.y); if (far < reach) by.push([far, b]); } by.sort((a, b) => a[0] - b[0]);
-    for (const [far, b] of by.slice(0, this.small ? 160 : 600)) { const k = m[b.kind]; this.put(far < 110 && k.fine.n < k.fine.most ? k.fine : k.far, b.x, b.y, b.a, b.size, b.own, .30); } for (const v of Object.values(m)) { this.close(v.fine); this.close(v.far); }
+    this.docks ||= this.mesh(dock(), 700); let left = this.small ? 160 : 600;
+    for (const [far, b] of by) { if (!b.size) { this.put(this.docks, b.x, b.y, b.a, 1, null, .02); continue; } if (left-- <= 0) continue; const k = m[b.kind]; this.put(far < 110 && k.fine.n < k.fine.most ? k.fine : k.far, b.x, b.y, b.a, b.size, b.own, .30); } for (const v of Object.values(m)) { this.close(v.fine); this.close(v.far); } this.close(this.docks);
   }
 }
 const V = new THREE.Vector3();

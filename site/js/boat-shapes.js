@@ -141,5 +141,7 @@ export function landing(fine, out) {
   for (const [x, z] of [[-13.8, -5], [-13.8, 5], [13.8, -5], [13.8, 5]]) { k.tube(x, z, -2, 5.4, .45, .45, '#3a3532'); k.tube(x, z, 5.4, 6.0, .5, .1, '#e8eaea'); }
   if (out > 4) { k.quad([-1.3, 1.05, -4.5], [1.3, 1.05, -4.5], [1.3, 1.75, -4.5 - out], [-1.3, 1.75, -4.5 - out], '#7b8285', M.DECK); for (const x of [-1.3, 1.3]) { k.quad([x, 1.05, -4.5], [x, 1.75, -4.5 - out], [x, 2.95, -4.5 - out], [x, 2.25, -4.5], '#d5dadb', M.RAIL, [0, 0, out, 0, out, 1.15, 0, 1.15]); } k.box(-1.4, 1.4, .65, 1.05, -5, -4.5, '#5d6467'); } k.rail([[-12.8, 4.3], [-4, 4.3]], 1.0); k.rail([[4, 4.3], [12.8, 4.3]], 1.0); return k.done();
 }
+/** Six metres of a floating dock in a marina, with a post at one end. */
+export function dock() { const k = new Kit(false); k.box(-3.05, 3.05, -.3, .5, -1, 1, '#8b8478', M.DECK); k.tube(2.6, 1.1, -2, 2.1, .14, .14, '#4a4038'); return k.done(); }
 /** The posts beside a berth: the boat lies at 0, the pier to its right. */
 export function posts() { const k = new Kit(true); for (const x of [-9.5, 9.5]) { k.tube(x, 5.0, -2, 5.6, .42, .42, '#35312e'); k.tube(x, 5.0, 5.6, 6.2, .46, .08, '#e8eaea'); } return k.done(); }
