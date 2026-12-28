@@ -2,22 +2,28 @@
 //
 // Metres. x points to the front, y up, z to the right of someone looking the way the thing faces. A piece of fence runs along z from its post at 0 to 1; the shader stretches it to its real length.
 import * as THREE from 'three';
-import { Kit, shape as street } from './thing-shapes.js';
-import { BACKSTOP, BENCH, BOARDS, BOULDER, BUSH, CLIMBER, FERN, FLOWERS, GOAL, GUARD, HEDGE, HOOP, HOOPS, IRON, KINDS, LAMP, LOW_MESH, MESH, REEDS, SEESAW, SPRING, STONE, SWINGS, TABLE, TENNIS_NET, VOLLEY_NET, WALL } from './lawn-shapes.js';
+import { Kit } from './thing-shapes.js';
+import { IVY, LITTER } from './trees-near.js';
+import { BACKSTOP, BASKET, BENCH, BOARDS, BOULDER, BUSH, CLIMBER, FERN, FLOWERS, FOUNTAIN, GOAL, GUARD, HEDGE, HOOP, HOOPS, IRON, KINDS, LAMP, LOW_MESH, MESH, REEDS, SEESAW, SPRING, STONE, SWINGS, TABLE, TENNIS_NET, VOLLEY_NET, WALL } from './lawn-shapes.js';
 
 /** What a face is made of; the shader in lawns.js looks at this. */
-export const OF = { MATT: 0, PAINT: 1, METAL: 2, LINKS: 3, PICKETS: 4, LEAVES: 5, WOOD: 6, MASONRY: 7, NET: 8, LIGHT: 9, PETALS: 10, CONCRETE: 11, REED: 12, PAINT2: 13, ROCK: 14 };
-const { MATT, PAINT, METAL, LINKS, PICKETS, LEAVES, WOOD, MASONRY, NET, LIGHT, PETALS, CONCRETE, REED, PAINT2, ROCK } = OF, { cos, sin, PI, max, min, hypot, abs, floor } = Math;
+export const OF = { MATT: 0, PAINT: 1, METAL: 2, LINKS: 3, PICKETS: 4, LEAVES: 5, WOOD: 6, MASONRY: 7, NET: 8, LIGHT: 9, PETALS: 10, CONCRETE: 11, REED: 12, PAINT2: 13, ROCK: 14, BODY: 15, PLANKS: 16, SOIL: 17 };
+const { MATT, PAINT, METAL, LINKS, PICKETS, LEAVES, WOOD, MASONRY, NET, LIGHT, PETALS, CONCRETE, REED, PAINT2, ROCK, BODY } = OF, { cos, sin, PI, max, min, hypot, abs, floor } = Math;
 const STEEL = '#8d9395', BLACK = '#17191a', TIMBER = '#8a6a48', chance = n => { const v = sin(n * 127.1 + 3.7) * 43758.5453; return v - floor(v); };
 
 /** A kit that also takes flat cards with a picture of leaves on them. */
-class Bed extends Kit {
+export class Bed extends Kit {
   constructor() { super(); this.cards = []; }
+  /** A dense skin of small leaves over rings of points from the foot up; the leaves of it are `size` metres from one repeat of the picture to the next. Deep in and at the foot it is dark. */
+  skin(rings, size, colour, dark = .35) {
+    const n = rings[0].length, m = rings.length, long = rings[Math.floor(m / 2)].reduce((a, p, i, r) => a + hypot(...p.map((v, d) => v - r[(i + 1) % n][d])), 0), turns = max(1, Math.round(long / size)), mid = [0, 1, 2].map(d => rings.flat().reduce((a, p) => a + p[d], 0) / (n * m)); let v = 0; const rows = rings.map((r, i) => v += i ? hypot(...r[0].map((q, d) => q - rings[i - 1][0][d])) / size : 0), face = ([x, y, z]) => { const q = [x - mid[0], max(.12, y - mid[1] * .5), z - mid[2]], l = hypot(...q) || 1; return q.map(c => c / l); };
+    for (let i = 1; i < m; i++) for (let j = 0; j < n; j++) { const k = (j + 1) % n, at = [[i - 1, k, j + 1], [i - 1, j, j], [i, j, j], [i, k, j + 1]]; this.cards.push({ p: at.map(([a, b]) => rings[a][b]), n: at.map(([a, b]) => face(rings[a][b])), uv: at.map(([a, , b]) => [b / n * turns, rows[a]]), shade: at.map(([a]) => dark + (1 - dark) * min(1, a / (m - 1) * 1.5)), layer: LITTER, colour, made: BODY }); }
+  }
   /** A card from `foot`, `up` long and `wide` broad; light falls on it as if it faced `normal`. */
-  card(foot, up, wide, layer, colour, made, normal) { this.cards.push({ foot, up, wide, layer, colour, made, normal }); }
+  card(foot, up, wide, layer, colour, made, normal) { const at = [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]], l = hypot(...normal) || 1; this.cards.push({ p: at.map(([u, v]) => foot.map((f, d) => f + up[d] * v + wide[d] * u)), n: at.map(() => normal.map(v => v / l)), uv: at.map(([u, v]) => [u + .5, 1 - v]), shade: [1, 1, 1, 1], layer, colour, made }); }
   done(soft) {
     const s = super.done(soft), n = s.position.count, k = this.cards.length, P = new Float32Array((n + k * 4) * 3), N = new Int8Array(P.length), C = new Uint8Array((n + k * 4) * 4), L = new Float32Array(P.length), I = [...s.index.array]; P.set(s.position.array); N.set(s.normal.array); C.set(s.tint.array);
-    this.cards.forEach(({ foot, up, wide, layer, colour, made, normal }, q) => { const c = new THREE.Color(colour).convertLinearToSRGB(), a = n + q * 4, l = hypot(...normal) || 1; [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]].forEach(([u, v], i) => { const o = (a + i) * 3; for (let d = 0; d < 3; d++) { P[o + d] = foot[d] + up[d] * v + wide[d] * u; N[o + d] = normal[d] / l * 127; } L.set([u + .5, 1 - v, layer], o); C.set([c.r * 255, c.g * 255, c.b * 255, made], (a + i) * 4); }); I.push(a, a + 1, a + 2, a, a + 2, a + 3); });
+    this.cards.forEach(({ p, n: way, uv, shade, layer, colour, made }, q) => { const c = new THREE.Color(colour).convertLinearToSRGB(), a = n + q * 4; for (let i = 0; i < 4; i++) { const o = (a + i) * 3, s = shade[i] * 255; P.set(p[i], o); N.set(way[i].map(v => v * 127), o); L.set([...uv[i], layer], o); C.set([c.r * s, c.g * s, c.b * s, made], (a + i) * 4); } I.push(a, a + 1, a + 2, a, a + 2, a + 3); });
     return { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3, true), tint: new THREE.BufferAttribute(C, 4), leaf: new THREE.BufferAttribute(L, 3), index: new THREE.BufferAttribute(new Uint16Array(I), 1) };
   }
 }
@@ -32,9 +38,32 @@ function hoops(k, fine) { const line = Array.from({ length: fine ? 9 : 5 }, (_, 
 function boards(k, fine) { k.box(-.05, .05, 0, 1.75, -.05, .05, '#6f5a43', WOOD, 'y'); sheet(k, .05, .98, .06, 1.7, '#8b7355', WOOD, .03); if (fine) for (const y of [.35, 1.4]) k.box(-.03, .02, y - .04, y + .04, .05, .97, '#6f5a43', WOOD, 'zZ'); }
 function masonry(k) { k.box(-.20, .20, 0, .78, 0, .999, '#8d877b', MASONRY, 'yYzZ'); k.box(-.26, .26, .78, .90, 0, .999, '#a29c8f', CONCRETE, 'zZ'); }
 function guard(k, fine) { k.box(-.03, .03, 0, 1.07, -.03, .03, '#4a5254', METAL, 'y'); for (const y of fine ? [.18, .36, .54, .72, .90] : [.36, .72]) k.box(-.010, .010, y - .010, y + .010, .03, .97, '#6b7375', METAL, 'zZ'); k.box(-.045, .045, 1.05, 1.10, 0, 1, '#5d4a36', WOOD, 'zZ'); }
-function hedge(k, fine) { k.box(-.30, .30, 0, .82, 0, 1, '#1b2a10', MATT, 'yzZ'); const n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const z = (i + .5) / n * .9 + .05; for (const s of [-1, 1]) k.card([s * .30, .02, z], [s * .10, .92, 0], [0, 0, fine ? .55 : .9], 4, '#5a7a32', LEAVES, [s, .4, 0]); k.card([-.42, .86, z], [.84, .06 * (i % 2), 0], [0, 0, fine ? .55 : .9], 4, '#6b8c3c', LEAVES, [0, 1, 0]); } }
+function hedge(k, fine) {   // clipped: a dense body with sprays that stick out a little
+  const n = fine ? 5 : 1, row = (x, y, lump) => Array.from({ length: n + 1 }, (_, i) => [x + lump * (chance(i * 3.1 + y * 7 + x) - .5), y + (y > .5 ? lump * (chance(i * 1.7 + x * 5) - .5) : 0), i / n]), rows = fine ? [[-.27, 0], [-.31, .35], [-.30, .78], [-.20, .88], [.20, .88], [.30, .78], [.31, .35], [.27, 0]] : [[-.28, 0], [-.30, .85], [.30, .85], [.28, 0]];
+  for (let i = 1; i < rows.length; i++) { const a = row(...rows[i - 1], fine && i > 1 ? .05 : 0), b = row(...rows[i], fine && i < rows.length - 1 ? .05 : 0), way = p => { const l = hypot(p[0], max(.05, p[1] - .45)); return [p[0] / l, max(.05, p[1] - .45) / l, 0]; }, v = (p, q) => (q + p[1] * 1.8) * 1.3; for (let j = 0; j < n; j++) { const p = [a[j], a[j + 1], b[j + 1], b[j]]; k.cards.push({ p, n: p.map(way), uv: p.map(q => [q[2] * 3, v(q, i < rows.length / 2 ? 0 : 3) + (rows[i - 1][1] === rows[i][1] ? q[0] * 1.8 : 0)]), shade: p.map(q => min(1, .3 + q[1] * .9)), layer: LITTER, colour: '#4a6330', made: BODY }); } }
+  for (let i = 0; i < (fine ? 9 : 3); i++) { const z = (i + .5) / (fine ? 9 : 3), s = i % 3 - 1; k.card([s * .24, .74 + .06 * (s === 0), z], [s * .10, .20 + .08 * chance(i), .06 * (i % 2 - .5)], [s ? .05 : .30, 0, fine ? .24 : .5], 2, '#5a7538', LEAVES, [s * .6, 1, 0]); }
+}
 
 // --- things
+/** The bench of the city's parks: slats on three frames of cast iron, with a hoop for each arm. */
+function bench(k, fine) {
+  const L = 1.12, slat = '#41352a', iron = '#1c2320', plank = (x, y, X, Y, thick) => { const l = hypot(X - x, Y - y), a = (Y - y) / l * thick, b = -(X - x) / l * thick, ring = [[x, y], [X, Y], [X + a, Y + b], [x + a, y + b]]; k.loft([-L, L].map(z => ring.map(([u, v]) => [u, v, z])), slat, WOOD, fine ? 'ab' : '', false, [(x + X) / 2 + a / 2, (y + Y) / 2 + b / 2, 0]); };
+  if (fine) { for (let i = 0; i < 6; i++) { const x = .27 - i * .083, y = .445 - .012 * i + (i ? 0 : -.012); plank(x, y, x - .07, y - .010, .032); } for (let i = 0; i < 4; i++) { const y = .50 + i * .105, x = -.235 - i * .032; plank(x, y, x - .024, y + .082, .030); } }
+  else { plank(.27, .445, -.21, .40, .03); plank(-.235, .50, -.34, .90, .03); }
+  for (const z of fine ? [-L + .12, 0, L - .12] : [-L + .12, L - .12]) {
+    const n = fine ? 5 : 3, r = .018, part = line => k.pipe(line.map(([x, y]) => [x, y, z]), r, n, iron, METAL); part([[.30, 0], [.235, .10], [.215, .28], [.25, .42]]); part([[-.36, 0], [-.27, .14], [-.225, .40], [-.27, .60], [-.36, .92]]); part([[.25, .41], [.0, .385], [-.225, .38]]); if (fine) part([[.225, .20], [.0, .27], [-.25, .20]]);
+    if (z || !fine) part(Array.from({ length: fine ? 11 : 6 }, (_, i, a = i / (fine ? 10 : 5) * 4.4 - .9) => [.06 + .205 * cos(a), .60 + .175 * sin(a)]));
+  }
+}
+/** The litter basket of the parks: upright bars round a bag. */
+function basket(k, fine) {
+  const green = '#1d2a22', n = fine ? 14 : 7; k.turned(0, 0, [[.20, .06], [.245, .84]], n, '#22241f', MATT, 'a'); k.turned(0, 0, [[.255, .80], [.285, .84], [.285, .87], [.25, .89]], n, green, METAL); k.turned(0, 0, [[.22, .05], [.235, .09]], n, green, METAL); k.turned(0, 0, [[.245, .87], [.02, .74]], n, '#3b3d3a', MATT);
+  if (fine) { for (let i = 0; i < 20; i++) { const a = i / 20 * 2 * PI, c = cos(a), s = sin(a), t = .013; k.sheet([[.225 * c - t * s, .07, .225 * s + t * c], [.225 * c + t * s, .07, .225 * s - t * c], [.272 * c + t * s, .83, .272 * s - t * c], [.272 * c - t * s, .83, .272 * s + t * c]], green, METAL); } for (let i = 0; i < 3; i++) k.box(.18 * cos(i * 2.1) - .02, .18 * cos(i * 2.1) + .02, 0, .06, .18 * sin(i * 2.1) - .02, .18 * sin(i * 2.1) + .02, green, METAL, 'yY'); k.turned(.02, .03, [[.07, .77], [.075, .90], [.0, .92]], 7, '#d8d4c8', MATT); }
+}
+/** A drinking fountain: a stone post with a steel bowl. */
+function fountain(k, fine) {
+  const n = fine ? 12 : 6; k.turned(0, 0, [[.24, 0], [.24, .08], [.17, .12], [.145, .62], [.19, .74], [.27, .82], [.27, .88], [.23, .90]], n, '#726e66', CONCRETE); k.turned(0, 0, [[.23, .895], [.12, .84], [.02, .835]], n, '#a5abad', METAL); if (fine) { k.pipe([[-.14, .86, 0], [-.14, .95, 0], [-.09, .98, 0], [-.05, .97, 0]], .013, 5, '#b9bec0', METAL); k.box(.262, .285, .80, .84, -.03, .03, '#a5abad', METAL); k.box(.10, .42, 0, .012, -.2, .2, '#55585a', METAL, 'y'); }
+}
 function lamp(k, fine) {
   const n = fine ? 10 : 5, green = '#1b2520'; k.turned(0, 0, [[.20, 0], [.20, .10], [.15, .22], [.12, .62], [.075, .78], [.06, 1.1], [.045, 3.0], [.075, 3.05], [.05, 3.12]].filter((_, i) => fine || [0, 3, 6].includes(i)), n, green, METAL);
   k.turned(0, 0, [[.06, 3.12], [.17, 3.28], [.21, 3.5], [.19, 3.72], [.11, 3.86]], n, '#f2ead6', LIGHT); k.turned(0, 0, [[.13, 3.84], [.16, 3.88], [.05, 4.02], [.0, 4.14]], n, green, METAL); if (fine) for (let i = 0; i < 4; i++) { const a = i * PI / 2; k.pipe([[.06, 3.1, 0], [.18, 3.28, 0], [.22, 3.5, 0], [.20, 3.72, 0], [.12, 3.87, 0]].map(([r, y]) => [r * 1.02 * cos(a), y, r * 1.02 * sin(a)]), .009, 3, green, METAL); }
@@ -64,21 +93,26 @@ function backstop(k, fine) { const H = 5.5, pts = [[4.2, -6.2], [0, -3], [0, 3],
 function table(k) { k.box(-.38, .38, .72, .77, -.95, .95, TIMBER, WOOD); for (const x of [-.72, .72]) k.box(x - .14, x + .14, .42, .46, -.95, .95, TIMBER, WOOD); for (const z of [-.6, .6]) { k.pipe([[-.7, 0, z], [-.2, .72, z]], .04, 4, TIMBER, WOOD); k.pipe([[.7, 0, z], [.2, .72, z]], .04, 4, TIMBER, WOOD); k.box(-.8, .8, .36, .42, z - .03, z + .03, TIMBER, WOOD); } }
 
 // --- plants: sprays of leaves on flat cards, lit like the round shape they make up
+function dome(k, rows, n, size, colour, lump, dark) { k.skin(rows.map(([r, y], j) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI, q = r * (1 + lump * (chance(i * 2.3 + j * 5.1) - .5)); return [q * cos(a), y * (1 + (j ? lump * .4 * (chance(i + j * 3.7) - .5) : 0)), q * sin(a)]; })), size, colour, dark); }
 function bush(k, fine) {
-  const n = fine ? 16 : 5; for (let i = 0; i < n; i++) { const a = i * 2.39996, up = fine ? .12 + .85 * (i + .5) / n : .5, r = Math.sqrt(1 - up * up), out = [cos(a) * r, up, sin(a) * r], s = fine ? .60 : 1.15, foot = [out[0] * .10, .04 + up * .22, out[2] * .10], lean = fine ? out : [out[0] * .3, 1, out[2] * .3]; k.card(foot, lean.map((v, d) => v * (fine ? .72 : .95) * (d === 1 ? .9 : 1)), [-sin(a) * s, .1 * (chance(i) - .5), cos(a) * s], i % 2 ? 4 : 1, i % 3 ? '#5f7f35' : '#4c6b2b', LEAVES, [out[0], up + .35, out[2]]); }
+  dome(k, fine ? [[.47, -.03], [.53, .16], [.51, .40], [.41, .60], [.23, .74], [.02, .79]] : [[.52, -.03], [.54, .40], [.30, .74], [.02, .82]], fine ? 9 : 6, .38, '#48602c', fine ? .34 : .2, .22);
+  const n = fine ? 34 : 6; for (let i = 0; i < n; i++) { const a = i * 2.39996, up = fine ? .05 + .93 * (i + .5) / n   : .15 + .15 * i, r = Math.sqrt(1 - up * up), out = [cos(a) * r, up, sin(a) * r], s = fine ? .34 + .12 * chance(i + 9) : .6, long = fine ? .24 + .14 * chance(i) : .42; k.card([out[0] * .44, .03 + up * .64, out[2] * .44], [out[0] * long * .8, long * (.35 + .6 * up), out[2] * long * .8], [-sin(a) * s, .12 * (chance(i + 3) - .5), cos(a) * s], i % 4 ? 2 : 1, i % 3 ? '#567038' : '#62793a', LEAVES, [out[0], up + .3, out[2]]); }
 }
 function flowers(k, fine) {
-  const n = fine ? 9 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .42 * Math.sqrt((i + .5) / n), x = r * cos(a), z = r * sin(a), h = .26 + .16 * chance(i), w = fine ? .34 : .75; k.card([x, 0, z], [.10 * cos(a), h, .10 * sin(a)], [-sin(a) * w, 0, cos(a) * w], 1, '#4f7a30', LEAVES, [cos(a) * .4, 1, sin(a) * .4]); if (fine || i < 2) k.card([x * .9 - .13, h * .86, z * .9], [.26, .07, 0], [0, .03, .26], 9, '#ffffff', PETALS, [0, 1, 0]); }
+  const n = fine ? 11 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = .44 * Math.sqrt((i + .5) / n), x = r * cos(a), z = r * sin(a), h = .22 + .18 * chance(i), w = fine ? .30 : .75; k.card([x, -.01, z], [.12 * cos(a), h, .12 * sin(a)], [-sin(a) * w, 0, cos(a) * w], i % 2 ? 2 : 0, '#4c6a2e', LEAVES, [cos(a) * .4, 1, sin(a) * .4]); if (fine ? i % 4 : i < 2) k.card([x - .11, h * .92, z], [.22, .06 - .12 * (i % 2), 0], [0, .05, .22], 9, '#ffffff', PETALS, [.2 * cos(a), 1, .2 * sin(a)]); }
 }
-function reeds(k, fine) { const n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996, w = fine ? .5 : .8, h = .75 + .4 * chance(i + 5); k.card([.10 * cos(a), 0, .10 * sin(a)], [.30 * cos(a), h, .30 * sin(a)], [-sin(a) * w, 0, cos(a) * w], 9, i % 2 ? '#8d8a4c' : '#75803d', REED, [cos(a) * .5, 1, sin(a) * .5]); } }
-function fern(k, fine) { const n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const a = i * 2.39996; k.card([0, .02, 0], [.42 * cos(a), .20 + .1 * chance(i), .42 * sin(a)], [-sin(a) * .34, 0, cos(a) * .34], 4, '#55752f', LEAVES, [cos(a) * .3, 1, sin(a) * .3]); } }
+function reeds(k, fine) { const n = fine ? 11 : 4; for (let i = 0; i < n; i++) { const a = i * 2.39996, w = fine ? .36 : .7, h = .62 + .45 * chance(i + 5), q = fine ? .11 : .10, c = cos(a), d = sin(a), at = [[q, -.01], [q + .10, h * .62], [q + .16 + .26 * chance(i), h * (.9 + .1 * chance(i + 2))]], v = [1, .42, 0]; for (let j = 1; j < 3; j++) { const p = (i, s) => [at[i][0] * c - s * w / 2 * d * (1 + i * .25), at[i][1], at[i][0] * d + s * w / 2 * c * (1 + i * .25)]; k.cards.push({ p: [p(j - 1, -1), p(j - 1, 1), p(j, 1), p(j, -1)], n: Array(4).fill([c * .45, .85, d * .45]), uv: [[0, v[j - 1]], [1, v[j - 1]], [1, v[j]], [0, v[j]]], shade: [1, 1, 1, 1], layer: 9, colour: i % 3 ? '#55662f' : '#756f40', made: REED }); } } }
+function fern(k, fine) { const n = fine ? 9 : 4; for (let i = 0; i < n; i++) { const a = i * 2.39996, w = fine ? .26 : .4, up = .16 + .16 * chance(i), c = cos(a), s = sin(a), at = [[0, .01], [.26, up], [.52, up * .75]]; for (let j = 1; j < (fine ? 3 : 2); j++) { const [r0, y0] = at[j - 1], [r1, y1] = fine ? at[j] : at[2], v = fine ? [[1, .5], [.5, 0]][j - 1] : [1, 0], p = (r, y, z) => [r * c - z * s, y, r * s + z * c]; k.cards.push({ p: [p(r0, y0, -w / 2), p(r0, y0, w / 2), p(r1, y1, w / 2), p(r1, y1, -w / 2)], n: Array(4).fill([c * .3, .95, s * .3]), uv: [[0, v[0]], [1, v[0]], [1, v[1]], [0, v[1]]], shade: j > 1 ? [1, 1, 1, 1] : [.45, .45, 1, 1], layer: 4, colour: '#506b30', made: LEAVES }); } } }
 function boulder(k, fine) { const n = fine ? 9 : 6, rows = [[.95, -.1], [1.0, .18], [.82, .44], [.45, .62]]; k.loft(rows.map(([r, y], j) => Array.from({ length: n }, (_, i) => { const a = -i / n * 2 * PI, q = r * (.74 + .42 * chance(i * 3 + j * .7)); return [q * cos(a), y * (.8 + .4 * chance(i + j * 9)), q * .8 * sin(a)]; })), '#837f78', ROCK, 'b'); }
 
-const DRAW = []; Object.entries({ [LAMP]: lamp, [CLIMBER]: climber, [SWINGS]: swings, [SPRING]: spring, [SEESAW]: seesaw, [HOOP]: hoop, [TENNIS_NET]: net(6.4, .02, 1.0, 1.07), [VOLLEY_NET]: net(4.75, 1.35, 2.35, 2.5), [WALL]: wall, [GOAL]: goal, [BACKSTOP]: backstop, [TABLE]: table,
+const DRAW = []; Object.entries({ [BENCH]: bench, [BASKET]: basket, [FOUNTAIN]: fountain, [LAMP]: lamp, [CLIMBER]: climber, [SWINGS]: swings, [SPRING]: spring, [SEESAW]: seesaw, [HOOP]: hoop, [TENNIS_NET]: net(6.4, .02, 1.0, 1.07), [VOLLEY_NET]: net(4.75, 1.35, 2.35, 2.5), [WALL]: wall, [GOAL]: goal, [BACKSTOP]: backstop, [TABLE]: table,
   [MESH]: links(3, [.05, 2.96]), [LOW_MESH]: links(1.5, [1.46]), [IRON]: iron, [HOOPS]: hoops, [BOARDS]: boards, [STONE]: masonry, [HEDGE]: hedge, [GUARD]: guard, [BUSH]: bush, [FLOWERS]: flowers, [REEDS]: reeds, [FERN]: fern, [BOULDER]: boulder }).forEach(([i, f]) => DRAW[i] = f);
-/** The detailed or the cheap shape of a kind. */
+/** The detailed or the cheap shape of a kind, made once; the meshes that show it share its buffers. */
+const made = new Map(); export const forget = () => made.clear();
 export function shape(kind, fine) {
-  if (kind === BENCH) { const s = street(7, fine), t = s.tint.array; s.leaf = new THREE.BufferAttribute(new Float32Array(s.position.count * 3), 3); for (let i = 3; i < t.length; i += 4) if (t[i] === 10) t[i] = METAL; else { if (t[i] === 17) t.set([112, 84, 56], i - 3); t[i] = t[i] === 17 ? WOOD : MATT; } return s; }
+  const name = kind * 2 + fine; if (!made.has(name)) made.set(name, draw(kind, fine)); return made.get(name);
+}
+function draw(kind, fine) {
   const k = new Bed(); DRAW[kind](k, fine); return k.done(kind === BOULDER ? 20 : 44);
 }
 export { KINDS };

@@ -1,25 +1,26 @@
 // Works out where cars, bikes and people can go on one square's streets: lanes between the curbs, stop lines, crosswalks and how wide the sidewalks are. Runs in city-worker.js, for life.js.
 // It reads back from the packed lines (tools/streets/pack.py) what tools/streets/lines.py knew about each street: a left and a right curb of the same stretch, and the paint between them.
-import { BIKE, BUS, DASH, DOUBLE, GREEN, LADDER, LINES, PLAZA, RED, SOLID, STOP, WALK, ZEBRA } from './street-shapes.js';
+import { BIKE, BUS, DASH, DOUBLE, GREEN, LADDER, LINES, PLAZA, RED, ROAD, SOLID, STOP, WALK, ZEBRA } from './street-shapes.js';
 
 const CELL = 2000, NET = 25, { abs, cos, sin, min, max, hypot, floor } = Math;
-export const [CAR, COACH, CYCLE] = [0, 1, 2];   // who a lane is for: everyone, buses, bikes
+export const SQUARE = floor(CELL / 3), [CAR, COACH, CYCLE] = [0, 1, 2];   // who a lane is for: everyone, buses, bikes
 const turnBy = (a, b) => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
 
-/** Which square metres are sidewalk or plaza. */
+/** Which square metres are sidewalk (1), square (2) or road (4), by bits. */
 function paved({ position: P, about: A, index: I }) {
   const on = new Uint8Array(CELL * CELL);
   for (let t = 0; t < I.length; t += 3) {
-    const kind = A[I[t] * 4]; if (kind !== WALK && kind !== PLAZA) continue; const [ax, ay, bx, by, cx, cy] = [0, 1, 2].flatMap(k => [P[I[t + k] * 3] - .5, -P[I[t + k] * 3 + 2] - .5]), size = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (abs(size) < 1e-6) continue;
+    const kind = A[I[t] * 4]; if (kind !== WALK && kind !== PLAZA && kind !== ROAD) continue; const bit = kind === ROAD ? 4 : kind === PLAZA ? 2 : 1; const [ax, ay, bx, by, cx, cy] = [0, 1, 2].flatMap(k => [P[I[t + k] * 3] - .5, -P[I[t + k] * 3 + 2] - .5]), size = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (abs(size) < 1e-6) continue;
     for (let y = max(0, Math.ceil(min(ay, by, cy))), Y = min(CELL - 1, max(ay, by, cy)); y <= Y; y++) for (let x = max(0, Math.ceil(min(ax, bx, cx))), X = min(CELL - 1, max(ax, bx, cx)); x <= X; x++) {
-      const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / size, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / size; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) on[y * CELL + x] = 1;
+      const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / size, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / size; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) on[y * CELL + x] |= bit;
     }
   }
   return (x, y) => x >= 0 && y >= 0 && x < CELL && y < CELL ? on[floor(y) * CELL + floor(x)] : 0;
 }
 
 /** Streets from one crossing to the next, each {p, wide, room, lanes, halt, zebra}: the middle of the road as x, y, x, y ... from the square's corner; metres from curb to curb; metres of sidewalk to the left and right;
- *  lanes as [metres to the left of the middle, 1 or -1 for along or against the line, who it is for]; whether traffic arriving at the start and at the end has a stop line; and the crosswalk there as [x, y, angle, length, depth]. */
+ *  lanes as [metres to the left of the middle, 1 or -1 for along or against the line, who it is for]; whether traffic arriving at the start and at the end has a stop line; and the crosswalk there as [x, y, angle, length, depth].
+ *  `plaza` holds the squares without cars: places i * SQUARE + j, three metres apart. */
 export function ways(marks, curbs, ground) {
   const net = new Map(), key = (x, y) => floor(x / NET) * 1000 + floor(y / NET), put = (x, y, v) => { const k = key(x, y); let l = net.get(k); if (!l) net.set(k, l = []); l.push(v); };
   const near = function* (x, y) { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yield* net.get(key(x + i * NET, y + j * NET)) || []; };
@@ -34,7 +35,7 @@ export function ways(marks, curbs, ground) {
   }
   // Join the stretches of a bent street.
   const starts = new Map(), at = (x, y) => Math.round(x / 3) * 1000 + Math.round(y / 3); for (const p of pieces) if (!p.from) { const k = at(p.x0, p.y0); if (!starts.has(k)) starts.set(k, []); starts.get(k).push(p); }
-  const on = paved(ground), out = [], used = new Set(), follow = p => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of starts.get(at(p.x1, p.y1) + i * 1000 + j) || []) if (!used.has(n) && hypot(n.x0 - p.x1, n.y0 - p.y1) < 1.6 && abs(turnBy(n.a, p.a)) < .9) return n; };
+  const what = paved(ground), on = (x, y) => what(x, y) & 3, square = (x, y) => { const v = what(x, y); return v & 2 && !(v & 4); }, out = [], used = new Set(), follow = p => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of starts.get(at(p.x1, p.y1) + i * 1000 + j) || []) if (!used.has(n) && hypot(n.x0 - p.x1, n.y0 - p.y1) < 1.6 && abs(turnBy(n.a, p.a)) < .9) return n; };
   pieces.sort((a, b) => b.from - a.from);
   for (const first of pieces) {
     if (used.has(first)) continue; const chain = [first]; used.add(first); for (let p = first, n; !p.to && (n = follow(p)); p = n) { used.add(n); chain.push(n); }
@@ -48,6 +49,8 @@ export function ways(marks, curbs, ground) {
     const room = [1, -1].map(side => { const got = []; for (const c of chain) { const u = cos(c.a), v = sin(c.a); for (let s = 3; s < c.l - 2; s += 5) { let d = .7; for (; d < 9 && on(c.x0 + u * s - v * side * (c.wide / 2 + d), c.y0 + v * s + u * side * (c.wide / 2 + d)); d += .5); got.push(d - .2); } } got.sort((a, b) => a - b); return got[floor(got.length * .25)] || 0; });
     out.push({ p, wide: main.wide, room, lanes: main.lanes, halt, zebra, long });
   }
+  // Squares without cars, as a grid of places 3 m apart that have room on all sides.
+  out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4)) out.plaza.push(i * SQUARE + j); }
   return out;
 }
 

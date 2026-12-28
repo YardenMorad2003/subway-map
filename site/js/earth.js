@@ -5,19 +5,22 @@
 // and memory never grows. A small table per level says which piece is in each slot, and how far it has faded in.
 import * as THREE from 'three';
 import { sky } from './sky.js';
+import { Helper } from './helper.js';
+import { ABOVE } from './above.js';
 
 const PIECE = 512, WHOLE = { x: -125000, z: -162000, size: 320000 };
-const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 3600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
+const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 5600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
 
 /** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. */
 export const PHOTO = `
   uniform sampler2D uP0, uP1, uP2, uP3, uP4; uniform highp sampler2D uS0, uS1, uS2, uS3; uniform vec4 uSlots; uniform float uReal, uMute, uDay;
+  ${ABOVE}
   void level(inout vec3 c, sampler2D tiles, highp sampler2D slots, float n, float size, float skip, vec2 w, vec2 dx, vec2 dy, float px) {
     if (px > skip) return; vec2 q = floor(w / size); vec4 e = texelFetch(slots, ivec2(mod(q, n)), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
     float k = 1. / (size * n); c = mix(c, textureGrad(tiles, w * k, dx * k, dy * k).rgb, e.z * (1. - smoothstep(skip * .6, skip, px)));
   }
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {
-    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}.; vec3 c = textureGrad(uP4, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
+    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(); dx *= crisp; dy *= crisp; vec3 c = textureGrad(uP4, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     level(c, uP3, uS3, uSlots.w, 8000., 400., w, dx, dy, px); level(c, uP2, uS2, uSlots.z, 2000., 100., w, dx, dy, px);
     level(c, uP1, uS1, uSlots.y, 500., 26., w, dx, dy, px); level(c, uP0, uS0, uSlots.x, 250., 2.5, w, dx, dy, px);
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
@@ -39,16 +42,15 @@ export class Earth {
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
-    this.worker = new Worker(new URL('./earth-worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); };
+    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); });
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.levels.forEach((l, i) => l.sheets = new Set(list[Math.max(0, i - 1)] || [])); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const im = await this.ask({ url: `${this.base}p/3.webp`, sy: this.small ? 2048 : 0 }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
+      const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { const t = this.light; return t.gain[t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0]; }
-  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, ...what }); }); }
+  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, ...what }); }); }
 
   /** Make the empty textures. On phones a pixel takes two bytes instead of four. */
   room() { for (const l of this.levels) { l.held.clear(); l.table.image.data.fill(0); l.table.needsUpdate = true; this.store(l.texture, l.n * PIECE, null); } }
@@ -99,5 +101,5 @@ export class Earth {
     return busy;
   }
   /** After the phone took the graphics memory back. */
-  again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.terminate(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
+  again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.end(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
 }

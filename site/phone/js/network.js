@@ -1,0 +1,91 @@
+// The fixed part of the railway: stations, track shapes, and the stop patterns trains follow.
+// Units are metres: x is east, y is north, h is height above the street.
+export const KX = 84478, KY = 111049, LON0 = -73.95, LAT0 = 40.73;
+export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
+
+// Cars per train and car length in metres. The MTA mixes fleets on some lines, so these are the usual ones.
+const LONG = { B: [8, 22.9], D: [8, 22.9], FS: [2, 22.9], H: [4, 22.9] }, CARS = { 7: 11, GS: 6, C: 8, L: 8, M: 8, J: 8, Z: 8, G: 5, SI: 5 };
+const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [8, 25.9], AM: [8, 25.9] };   // railroads: typical trains
+const OWN = { NJ4: [2, 27.4], NJ13: [1, 27.4], NJ8: [6, 25.9], NJ15: [2, 25.9], NJ6: [6, 25.9], NJ14: [6, 25.9],
+  AM36921: [5, 25.9], AM68: [5, 25.9], AM95: [5, 25.9], AM36949: [5, 25.9], AM94: [5, 25.9], AM41042: [3, 25.9], AM41044: [3, 25.9] };   // NJ Transit's light rail and shorter trains, Amtrak's trains to Albany, Harrisburg and Springfield
+const SYSTEM = { LI: 'LIRR', MN: 'MNR', PA: 'PATH', NJ: 'NJT', AM: 'Amtrak', Am: 'Amtrak', NJ6: 'MNR', NJ14: 'MNR' };   // NJ Transit runs two of Metro-North's lines
+const system = route => SYSTEM[route] || SYSTEM[route.slice(0, 2)];
+export function consist(route) {
+  const rail = OWN[route] || RAIL[route.slice(0, 2)]; if (rail) return rail;
+  const r = route.length === 2 && route[1] === 'X' ? route[0] : route;
+  return LONG[r] || [CARS[r] || 10, /^[1-7]$|^GS$/.test(r) ? 15.6 : 18.4];
+}
+
+export class Network {
+  constructor(raw) {
+    const n = raw.nodes;
+    this.routes = raw.routes;
+    this.node = i => [n[i * 3] / 10, n[i * 3 + 1] / 10, n[i * 3 + 2] / 10];
+    this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
+      ({ i, id, name, x: x / 10, y: y / 10, h: h / 10, complex, routes, north, south }));
+    this.byId = new Map(this.stations.map(s => [s.id, s]));
+    this.shapes = raw.shapes.map(([name, ids]) => {
+      const pts = new Float32Array(ids.length * 3), cum = new Float32Array(ids.length);
+      ids.forEach((k, i) => {
+        pts.set(this.node(k), i * 3);
+        if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
+      });
+      return { name, pts, cum, length: cum[cum.length - 1] };
+    });
+    this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(this.node) }));
+    this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
+      // Two trains running opposite ways share one centre line; lanes push each to its right.
+      const [cars, carLength] = consist(route);
+      return { i, route, shape: this.shapes[shape], dir, head, stops, pos: pos.map(v => v / 10), lanes, cars, carLength, length: cars * carLength };
+    });
+    this.byShape = new Map();
+    for (const p of this.patterns) this.byShape.set(p.shape.name, [...(this.byShape.get(p.shape.name) || []), p]);
+    // Stations that are one place to a rider: same transfer complex and same name.
+    const groups = new Map();
+    for (const s of this.stations) {
+      if (s.name === '~edge') continue;   // where a train leaves the map
+      const k = s.complex + '|' + s.name;
+      if (!groups.has(k)) groups.set(k, { key: k, name: s.name, complex: s.complex, members: [], routes: [] });
+      const g = groups.get(k); g.members.push(s); s.group = g;
+      for (const r of s.routes) if (!g.routes.includes(r)) g.routes.push(r);
+    }
+    this.groups = [...groups.values()];
+    for (const g of this.groups) {
+      for (const k of ['x', 'y', 'h']) g[k] = g.members.reduce((a, s) => a + s[k], 0) / g.members.length;
+      g.routes = [...new Set(g.routes.map(r => bullet(r).letter))].sort();
+    }
+  }
+}
+
+export function bullet(route) {
+  if (system(route)) return { letter: system(route), diamond: false };
+  if (route === 'GS' || route === 'FS' || route === 'H') return { letter: 'S', diamond: false };
+  if (route === 'SI' || route === 'SS') return { letter: 'SIR', diamond: false };
+  if (route.length === 2 && route[1] === 'X') return { letter: route[0], diamond: true };
+  return { letter: route, diamond: false };
+}
+
+/** Is this route on the chosen line? The line can be one route or a whole railroad (such as LIRR or Amtrak). */
+export const serves = (line, route) => route === line || line.length > 2 && bullet(route).letter === line;
+
+/** Point on a shape at distance d; runs straight on past either end. */
+export function at(shape, d, out) {
+  const { cum, pts } = shape; let lo = 0, hi = cum.length - 2;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= d) lo = m; else hi = m - 1; }
+  const a = lo * 3, L = cum[lo + 1] - cum[lo] || 1, t = (d - cum[lo]) / L, tc = Math.max(0, Math.min(1, t));
+  const dx = pts[a + 3] - pts[a], dy = pts[a + 4] - pts[a + 1];
+  out.x = pts[a] + dx * t; out.y = pts[a + 1] + dy * t; out.h = pts[a + 2] + (pts[a + 5] - pts[a + 2]) * tc;
+  out.tx = dx / L; out.ty = dy / L;
+  return out;
+}
+
+/** How far right of the centre line a train on this pattern runs at distance d. */
+export function laneAt(p, d) {
+  const n = p.lanes.length; let i = 0;
+  while (i < n - 1 && d > p.pos[i + 1]) i++;
+  const B = 110, here = p.lanes[i];
+  const mix = (a, b, t) => a + (b - a) * t * t * (3 - 2 * t);
+  if (i < n - 1 && p.pos[i + 1] - d < B) return mix(here, (here + p.lanes[i + 1]) / 2, 1 - (p.pos[i + 1] - d) / B);
+  if (i > 0 && d - p.pos[i] < B) return mix((here + p.lanes[i - 1]) / 2, here, Math.max(0, (d - p.pos[i]) / B));
+  return here;
+}

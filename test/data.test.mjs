@@ -1,7 +1,8 @@
 // node --test test/   (uses feeds captured from the MTA on 22 December 2026)
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
-import assert from 'node:assert/strict'; import fs from 'node:fs';
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
@@ -181,7 +182,7 @@ test('famous buildings are sound shapes with walls of their own, and stand nowhe
     assert.ok(Math.abs(top - high) < .2, `${name} ${top}`);
   }
   assert.equal(at, v.length);
-  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 93], ['Flatiron Building', 93]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
+  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 47], ['Flatiron Building', 93]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
   const old = json('landmarks.json'); for (const m of old) for (const [name, x, y] of list) assert.ok(Math.hypot(m.x / 10 - x, m.y / 10 - y) > 12, `${name} is drawn twice`);
 });
 
@@ -197,7 +198,7 @@ test('every large building has a wall material, and the photo files are all ther
   const looks = json('looks.json'), photos = json('p/index.json'), bytes = k => Buffer.from(looks.by[k], 'base64'), here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
   for (const p of looks.palette) assert.ok(p.length === 4 && p.every(v => v >= 0 && v < 256) && p[3] <= 9);
   for (const f of ['tall', 'tall_nj', 'tall_metro', 'landmarks']) assert.equal(bytes(f).length, json(f + '.json').length, f);
-  assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
+  assert.ok(here('p/3.webp') && here('p/3s.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
 });
 
 test('every big employer says what its number counts, and only those without a main site have no pin', () => {
@@ -223,11 +224,14 @@ test('every city public school has a place, believable figures and a card for th
   assert.ok(!closed.some(s => /Hunter College/.test(s[0])));   // public, so no estimate of what its families earn
 });
 test('stoops, awnings and sheds stand on the fronts of buildings and stay out of the road', async () => {
-  const { city, read, unzip } = await import('../site/js/shapes.js'), P = await import('../site/js/front-places.js'), json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url))), real = json('fronts.json'), palette = json('looks.json').palette;
+  const { city, read, unzip } = await import('../site/js/shapes.js'), P = await import('../site/js/front-places.js'), H = await import('../site/js/rowhouses.js'), json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url))), real = json('fronts.json'), palette = json('looks.json').palette;
   const k = '-2_-4', walls = city(read(await unzip(json('d/-1_-2.json')[k])), palette, 2000)[0].walls, mids = new Set(); for (let i = 0; i < walls.length; i += 14) mids.add([0, 1].map(d => Math.round(((walls[i + d] + walls[i + 2 + d]) / 2 + 200) / 2400 * 65535)).join('_'));
   for (const [kind, size] of [['sheds', 2], ['cafes', 3]]) { const a = new Uint16Array(new Uint8Array(Buffer.from(real[kind][k], 'base64')).buffer); assert.ok(a.length > 0); for (let q = 0; q < a.length; q += size) assert.ok([-1, 0, 1].some(i => [-1, 0, 1].some(j => mids.has(a[q] + i + '_' + (a[q + 1] + j)))), `${kind} at a wall that is no longer there: run tools/fronts/pack.mjs again`); }
-  P.keep(k, walls); const { list } = await P.places(k, null, await unzip(json('g/-1_-2.json')[k]), real), many = {}; assert.ok(list.every(Number.isFinite)); for (let q = 0; q < list.length; q += P.ROW) many[list[q]] = (many[list[q]] || 0) + 1;
-  assert.ok(many[P.STOOP] > 2000 && many[P.AWNING] > 500 && many[P.SHED] > 300 && many[P.ESCAPE] > 1000, JSON.stringify(many));
+  P.keep(k, walls); const { list, homes } = await P.places(k, null, await unzip(json('g/-1_-2.json')[k]), real), many = {}; assert.ok(list.every(Number.isFinite)); for (let q = 0; q < list.length; q += P.ROW) many[list[q]] = (many[list[q]] || 0) + 1;
+  assert.ok(many[H.IRON_STOOP] + many[H.STONE_STOOP] > 2000 && many[P.AWNING] > 500 && many[P.SHED] > 300 && many[P.ESCAPE] > 1000, JSON.stringify(many));
+  assert.ok(homes.length % H.HOME === 0 && homes.length > 2000 * H.HOME); for (let o = 0; o < homes.length; o += H.HOME * 7) {   // what stands on a row house stays on it
+    const rows = H.dress(homes, o, P.ROW), [x, y, turn, long, high, foot] = homes.subarray(o, o + 6); assert.ok(rows.every(Number.isFinite)); for (let q = 0; q < rows.length; q += P.ROW) { const along = (rows[q + 1] - x) * Math.sin(turn) - (rows[q + 2] - y) * Math.cos(turn); if (rows[q] < H.POT) assert.ok(along > 0 && along < long && rows[q + 3] <= high && rows[q + 3] > .2, `${rows[q]} at ${along} of ${long}`); }
+  }
 });
 
 test('street signs unpack onto poles with known faces, and the corner of 5 Av and Broadway says so', async () => {
@@ -241,9 +245,23 @@ test('street signs unpack onto poles with known faces, and the corner of 5 Av an
   assert.ok(poles > 290000 && stops > 30000, `${poles} poles, ${stops} stop signs`); assert.ok(corner.includes('g5 Av') && corner.includes('gBroadway'));
 });
 
+test('the denser text for the Claude page reads back as the same bytes', () => {
+  for (let n = 0; n < 600; n++) { const b = Uint8Array.from({ length: n % 211 }, (_, i) => n % 5 === 0 ? 0 : n % 5 === 1 ? 255 : (i * 2654435761 + n * 97) >>> 13 & 255), t = dense(b); assert.deepEqual(bytes(t), b); assert.equal(JSON.stringify(t).length, t.length + 2); assert.deepEqual(bytes(Buffer.from(b).toString('base64')), b); }
+});
+
 test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
   const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };
   for (const [route, name, deep] of [['R', '23 St', true], ['Q', 'Canal St', true], ['7', 'Court Sq', false], ['1', '125 St', false], ['F', 'Smith-9 Sts', false], ['MN1', 'Grand Central', true], ['LI10', 'Woodside', false]]) assert.equal(under(...way(route, name)), deep, `${route} at ${name}`);
   const [q, canal] = way('Q', 'Canal St'), [, dekalb] = way('Q', 'DeKalb Av'); assert.equal(under(q, (canal + dekalb) / 2), false, 'the Manhattan Bridge');
+});
+
+test('the squares have whole shapes, and everything stands somewhere in the area', () => {
+  const d = json('squares.json'), size = zlib.inflateRawSync(Buffer.from(d.data, 'base64')).length; assert.equal(size, d.parts.reduce((a, [, ...v]) => a + v.reduce((a, [, n, faces]) => a + n * 8 + faces * 6, 0), 0));
+  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && v[i][2] <= v[i - 1][2], name); }
+  for (const p of d.put) { assert.ok(p.length === 7 && p.every(Number.isFinite) && d.parts[p[0]] && p[5] > 0 && p[6] >= 0 && p[6] < 256); assert.ok(Math.abs(p[1]) < 30000 && Math.abs(p[2]) < 30000, d.parts[p[0]][0]); }
+  for (const s of d.screens) assert.ok(s[5] > s[4] && Math.hypot(s[2] - s[0], s[3] - s[1]) > .5 && Math.hypot(s[0] + 2990, s[1] - 3100) < 500, String(s));
+  // The Statue of Liberty stands on her pedestal, which is one of the famous buildings (47 m), and holds her torch 93 m up.
+  const raw = zlib.inflateRawSync(Buffer.from(d.data, 'base64')); let at = 0; for (const [name, ...v] of d.parts) { if (name === 'liberty') { const [step, n] = v[0]; let z = 0, top = 0; for (let i = 0; i < n; i++) { const q = raw[at + n * 4 + i] | raw[at + n * 5 + i] << 8; z += q & 1 ? -(q + 1) / 2 : q / 2; top = Math.max(top, z); } const p = d.put.find(p => d.parts[p[0]][0] === name); assert.ok(Math.abs(p[3] + top * step * p[5] - 93) < 1.5, String(p[3] + top * step)); } for (const [, n, faces] of v) at += n * 8 + faces * 6; }
+  for (const name of ['washington arch', 'unisphere', 'liberty', 'wonder wheel', 'red steps', 'bull']) assert.ok(d.put.some(p => d.parts[p[0]][0] === name), name);
 });

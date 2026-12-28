@@ -1,11 +1,11 @@
 // People walking, bikes and cars, street by street and hour by hour. All of it is our estimate (see tools/walk/, tools/bike/ and tools/cars/).
 import * as THREE from 'three';
+import { bytes } from './bytes.js';
 import { shared } from './railway.js';
 
 // Colours run from quiet to busy; pace is in metres an hour; lo and span set the ends of the colour scale.
 export const FEET = { kind: 'feet', pace: 4700, lo: 40, span: 150, wide: [7.5, 12], up: .06, order: -10, day: ['.93,.66,.78', '.86,.16,.48', '.42,.0,.24'], night: ['.36,.13,.27', '.93,.25,.56', '1.,.87,.93'], dress: ['.86,.16,.48', '.95,.55,.7', '.45,.1,.28'], speed: [1.05, .5], bob: .07, most: [7000, 22000], grow: 230 };
 export const BIKES = { kind: 'bikes', pace: 16000, lo: 8, span: 100, wide: [3.2, 4.2], up: .1, order: -9, day: ['.55,.80,.76', '.0,.56,.50', '.0,.20,.22'], night: ['.07,.29,.26', '.08,.80,.68', '.85,1.,.96'], dress: ['.0,.56,.50', '.95,.75,.2', '.0,.28,.3'], speed: [3.6, 2], bob: 0, most: [1500, 4000], grow: 200 };
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 // Turns a street's average level and weekly shape into people per hour right now.
 const FLOW = `uniform highp sampler2D uShapes; uniform float uHour, uShapeScale;

@@ -11,7 +11,7 @@ const TOP = 450, quad = 'varying vec2 vUv; void main() { vUv = position.xy * .5 
 const AROUND = `vec3 way(vec2 p) { vec3 d = vec3(p.x, 1. - abs(p.x) - abs(p.y), p.y); if (d.y < 0.) d.xz = (1. - abs(d.zx)) * vec2(d.x < 0. ? -1. : 1., d.z < 0. ? -1. : 1.); return normalize(d); }`;
 export class OpenSky {
   constructor(renderer, small) {
-    this.renderer = renderer; this.n = small ? 512 : 768; this.side = this.n / (small ? 8 : 6); const target = (w, h, depthBuffer, filter) => new THREE.WebGLRenderTarget(w, h, { depthBuffer, minFilter: filter, magFilter: filter, generateMipmaps: false }), { n, side } = this;
+    this.renderer = renderer; this.n = small ? 384 : 768; this.side = this.n / (small ? 8 : 6); this.small = small; const target = (w, h, depthBuffer, filter) => new THREE.WebGLRenderTarget(w, h, { depthBuffer, minFilter: filter, magFilter: filter, generateMipmaps: false }), { n, side } = this;
     this.high = target(n, n, true, THREE.NearestFilter); this.rough = target(n, n, false, THREE.NearestFilter); this.done = target(n, n + side, false, THREE.LinearFilter); this.round = target(side, side, false, THREE.LinearFilter); this.key = this.seen = ''; this.due = 0; this.todo = [];
     this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.stage.overrideMaterial = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float vY; void main() { vec4 w = modelMatrix * vec4(position, 1.); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `varying float vY; void main() { gl_FragColor = vec4(sqrt(clamp(vY / ${TOP}., 0., 1.)), 0., 0., 1.); }` });
     // Crowns of trees: how dense they are in green, how high in blue. Where they overlap, the larger number stays.
@@ -32,7 +32,7 @@ export class OpenSky {
       }`);
     this.blur = pass(from(this.rough), `void main() {   // places inside houses count for nothing, so that walls find the light of the street in front of them
         vec4 sum = vec4(0.); float all = 0., tall = 0.; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec4 t = texture2D(uFrom, vUv + vec2(i, j) / ${n}.); float w = (step(.01, t.r) + .002) * (i * i + j * j > 7 ? .4 : 1.); sum += vec4(t.rgb, t.a * t.b) * w; tall += t.b * w; all += w; }
-        float o = sum.r / all; gl_FragColor = vec4(mix(.42, 1., pow(o, .85)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
+        float o = sum.r / all; gl_FragColor = vec4(mix(.34, 1., pow(o, .9)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
       }`);
     // Everything around the camera. Which house stands where is right, its colour and windows are not known here.
     this.around = null; this.make = sky => pass({ ...from(this.high), ...sky, uEye: { value: new THREE.Vector4() }, uBox: { value: new THREE.Vector2() } }, `${SKY} ${AROUND} uniform vec4 uEye; uniform vec2 uBox;
@@ -59,7 +59,9 @@ export class OpenSky {
   }
   /** `x`, `z`: the middle; `camera`: where one looks from; `strong`: 0 to 1; `sky`: the values of the sky's material; `force`: all at once. */
   update(city, x, z, D, strong, camera, sky, ms, force) {
-    const box = light.uOpenBox.value, { n, side } = this; strong *= 1 - smoothstep(D, 1500, 2600); this.strong = strong; box[3] = this.box ? strong : 0; if (city.earth.amount <= 0) { light.uAround.value[0] = 0; return; }
+    const box = light.uOpenBox.value, { n, side } = this; strong *= this.small ? 1 - smoothstep(D, 450, 650) : 1 - smoothstep(D, 1500, 2600);
+    if (this.small && D > 700) { if (D > 1500 && this.key + this.seen) { light.uOpen.value.sourceTexture = null; for (const t of [this.high, this.rough, this.done, this.round]) t.dispose(); this.key = this.seen = ''; this.box = null; this.todo = []; } box[3] = light.uAround.value[0] = 0; return; }   // a phone has no room for this from high up, where one hardly sees it
+    this.strong = strong; box[3] = this.box ? strong : 0; if (city.earth.amount <= 0) { light.uAround.value[0] = 0; return; }
     if (strong > 0 && !this.todo.length) {
       const size = D < 130 ? 700 : D < 350 ? 1200 : D < 900 ? 2000 : 3600, grid = size / n * 32, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, trees = [...city.trees.cells.values()].reduce((a, c) => a + c.parts.length, 0), key = [cx, cz, size, city.near.children.length, city.icons.children.length, trees, city.scale].join();
       if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), () => { this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
@@ -81,7 +83,7 @@ export class OpenSky {
       if (Math.abs(p.x + 250 - cx) > size / 2 + 260 || Math.abs(p.y + 250 + cz) > size / 2 + 260 || !p.mesh.visible) continue; if (!p.crown) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.card); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('tree', p.mesh.geometry.attributes.tree); g.instanceCount = p.n; p.crown = new THREE.Mesh(g, this.leaves); p.crown.frustumCulled = false; p.crown.matrixAutoUpdate = false; }
       p.crown.matrixWorld.makeTranslation(p.mesh.position.x, 0, p.mesh.position.z); crowns.push(p.crown);
     }
-    this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
+    city.whole(); this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
   }
   /** How thickly the trees stand around a place in the map's axes, 0 to 1: about a dozen within 28 metres close the roof of leaves over a street. */
   leafy(city, x, z) {

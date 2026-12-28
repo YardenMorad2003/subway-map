@@ -3,33 +3,36 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { felled, unzip } from './shapes.js';
+import { Litter } from './litter.js';
 import { KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH } from './trees-near.js';
+
 const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
 const FULL = 600;   // metres from the camera up to which every tree is drawn
+const LOW = 700, HIGH = 1500;   // phones have room for trees only near the ground: they load when the camera comes below the first height, in metres, and go when it rises above the second
 
 export class Trees {
   constructor(base, small, renderer) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.most = 1; this.size = { value: 1 }; this.near = new NearTrees(this, renderer); this.object.add(this.near.object);
+    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.most = 1; this.size = { value: 1 }; this.near = new NearTrees(this, renderer); this.waiting = 0; this.low = !small; this.grown = small ? 0 : 1; this.litter = new Litter(this); this.loaded = 0; this.object.add(this.near.object, this.litter.object);
     // Each far tree is one flat card that always faces you, with a small picture of the near model on it: millions of real trees are too much for an ordinary computer. The second half of the card is its trunk, for the shadow only.
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute(Array(8).fill([0, 1, 0]).flat(), 3)); this.card.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const own = (s, more, eye, rest) => {
-      Object.assign(s.uniforms, { uSize: this.size, uFar: this.near.far, uKind: KINDS.uniform, uDay: shared.uDay, uPictures: this.near.pictures }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tree; uniform float uSize; uniform vec2 uFar; ${more} ${KINDS.shape}`).replace('#include <begin_vertex>', `
+      Object.assign(s.uniforms, { uSize: this.size, uFar: this.near.far, uKind: KINDS.uniform, uDay: shared.uDay, uFall: shared.uFall, uPictures: this.near.pictures }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tree; uniform float uSize, uFall; uniform vec2 uFar; ${more} ${KINDS.shape}`).replace('#include <begin_vertex>', `
         int sort = int(tree.w); float own = fract(tree.w), grown = modelMatrix[1][1], big = abs(tree.z) * .88 * uSize * grown; vec3 wide = big * uKind[sort].xyx, mid = vec3(tree.x, middle(sort, big), tree.y), toward = ${eye};
         vec3 out1 = normalize(toward / wide), right = abs(out1.y) > .999 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), out1)), up = cross(out1, right), transformed; ${rest}
         transformed.y /= grown;`); };   // how much a thinned square's trees grow comes as the height of its mesh
-    const seen = 'varying vec2 vPic; varying vec3 vPick, vTint, vRight, vUp, vOut; varying float vFade, vWood, vLamp;';
+    const seen = 'varying vec2 vPic; varying vec3 vPick, vTint, vTint2, vRight, vUp, vOut; varying float vFade, vWood, vLamp, vLost;';
     this.material = new THREE.MeshLambertMaterial({ color: '#fff', side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // the canvas itself stays solid, as with the walls
     this.material.onBeforeCompile = s => {
       own(s, seen, 'cameraPosition - modelMatrix[3].xyz - mid', `
         vec2 at = vec2(position.x * ${PICTURE.side}, position.y > 0. ? ${PICTURE.side} : -max(${PICTURE.side}, mid.y / wide.y * up.y + .04)); float flip = fract(own * 7.) < .5 ? 1. : -1., high = clamp((asin(out1.y) - ${LOOKS[0]}) / ${LOOKS[1] - LOOKS[0]}, 0., 1.999);
         vFade = smoothstep(-6., 0., length(toward) - swap(uFar, own)); transformed = vFade > 0. ? mid + (right * at.x + up * at.y) * wide : mid; vPic = vec2(at.x * flip * ${PICTURE.x} + .5, (at.y - ${PICTURE.low}) * ${PICTURE.y}); vWood = up.y > .55 ? at.y / up.y : 0.;
-        vPick = vec3(float(sort * 6) + step(.5, fract(own * 13.)) * 3. + floor(high), 0., smoothstep(.2, .8, fract(high))); vPick.y = vPick.x + 1.; vTint = green(sort, own); vLamp = lamp(tree.z, own, transformed.y); mat3 v = mat3(viewMatrix); vRight = v * right * flip; vUp = v * up; vOut = v * out1;`);
+        vPick = vec3(float(sort * 6) + step(.5, fract(own * 13.)) * 3. + floor(high), 0., smoothstep(.2, .8, fract(high))); vPick.y = vPick.x + 1.; vec2 season = autumn(sort, own, uFall); vTint = dress(sort, own, .2, season.x); vTint2 = dress(sort, own, .8, season.x); vLost = season.y; vLamp = lamp(tree.z, own, transformed.y); mat3 v = mat3(viewMatrix); vRight = v * right * flip; vUp = v * up; vOut = v * out1;`);
       s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <common>', `#include <common>\nuniform lowp sampler2DArray uPictures; uniform float uDay; ${seen}`).replace('#include <color_fragment>', `
-        vec4 t = mix(texture(uPictures, vec3(vPic, vPick.x)), texture(uPictures, vec3(vPic, vPick.y)), vPick.z); float solid = clamp((t.a - .38) / max(fwidth(t.a), .15) + .5, 0., 1.);
+        vec4 t = mix(texture(uPictures, vec3(vPic, vPick.x)), texture(uPictures, vec3(vPic, vPick.y)), vPick.z); float solid = clamp((t.a - .10 - .30 * vLost) * 1.35, 0., 1.);
         if (solid < .06 || vFade < 1. && vFade <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
-        t.rgb /= max(t.a, .02); diffuseColor = vec4(mix(vec3(.42, .37, .33), vTint, max(smoothstep(-1.05, -.95, vWood), smoothstep(.05, .06, abs(vPic.x - .5)))) * t.r * 2., solid); ${NIGHT}`)
+        t.rgb /= max(t.a, .02); diffuseColor = vec4(mix(vec3(.27, .235, .20), mix(vTint, vTint2, fract(t.r * 9.)), max(smoothstep(-1.05, -.95, vWood), smoothstep(.05, .06, abs(vPic.x - .5)))) * t.r * 2., solid); ${NIGHT}`)
         .replace('#include <normal_fragment_begin>', 'vec2 lie = t.gb * 2. - 1.; vec3 normal = normalize(vRight * lie.x + vUp * lie.y + vOut * sqrt(max(1. - dot(lie, lie), .01))), nonPerturbedNormal = normal;')
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${THROUGH('t.r * 2.')}`); };
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${THROUGH(small ? 't.r' : 't.r * 2.')}`); };   // phones draw no shade on the trees, so less light comes through
     // In the shadow map the card faces the sun, and stands behind the crown so that a tree never shades itself. Where the map is fine enough, light falls through between the leaves.
     this.cast = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); this.cast.onBeforeCompile = s => {
       own(s, 'varying vec2 vAt; varying vec2 vLeaf;', 'vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])', `vec3 sun = normalize(toward);
@@ -41,21 +44,26 @@ export class Trees {
   }
   /** Show the trees around (x, y), all of them close by and a thinner sample of larger ones further out. */
   update(x, y, D, on, camera, dt = 9) {
-    const eye = camera?.position; this.object.visible = on && D < 4200 && this.near.ready; if (on && D < 4200 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = Math.min(Math.max(D * 1.4, 700), this.small ? 1500 : 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-    const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = 1 / Math.sqrt(Math.max(share, .3));
+    const eye = camera?.position, up = eye ? eye.y : D; if (this.small) { if (up < LOW) this.low = true; else if (up > HIGH && this.low) this.release(); on &&= this.low; }
+    this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = Math.min(Math.max(D * 1.4, 700), this.small ? 900 : 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3));   // from there on the photo's own green stands in for them
+    if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file)) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, file)); c.used = now;
       for (const p of c.parts) {   // distant ones are thinned out further, and what is left grows a little, not so much that it hides the houses
-        const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max(FULL / Math.max(off, 1), .3)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 110 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 110 ? 12 : 6;
+        const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max((this.small ? FULL / 2 : FULL) / Math.max(off, 1), .3)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 110 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 110 ? 12 : 6;
       }
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 9 : 25)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { this.object.remove(p.mesh); p.mesh.geometry.dispose(); } this.near.stale = true; } }
-    if (camera) this.near.update(camera, dt);
+    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 4 : 25)) this.drop(k, c); }
+    if (camera) { this.near.update(camera, dt); this.litter.update(camera); }
   }
+  drop(k, c) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { const g = p.mesh.geometry; this.object.remove(p.mesh); g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); g.dispose(); } this.near.stale = true; }
+  /** Let go of everything, on a phone that is far above the ground again. */
+  release() { this.low = false; this.grown = this.loaded = 0; for (const [k, c] of this.cells) this.drop(k, c); this.packs.clear(); this.near.release(); this.litter.release(); }
   load(k, i, j, file) {
-    const c = { used: 0, parts: [], k, i, j }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => all[k] && unzip(all[k])).then(b => {
+    const c = { used: 0, parts: [], k, i, j }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
+    this.waiting++; p.then(all => all[k] && unzip(all[k])).then(b => {
       if (c.dead || !b) return; const { n, x, y, kind } = felled(b), side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
@@ -67,8 +75,8 @@ export class Trees {
         if (!p) continue; const g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal']) g.setAttribute(a, this.card.attributes[a]); g.setIndex(this.card.index); g.setAttribute('tree', new THREE.InstancedBufferAttribute(p.t, 4)); g.instanceCount = 0; g.setDrawRange(0, 6); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.x - i * CELL + PART / 2, 8, j * CELL - p.y - PART / 2), PART * .73);
         const m = p.mesh = new THREE.Mesh(g, this.material); m.customDepthMaterial = this.cast; m.receiveShadow = !this.small; m.position.set(i * CELL, 0, -j * CELL); m.visible = false; m.onBeforeShadow = () => g.setDrawRange(0, p.trunks || 6); m.onAfterShadow = () => g.setDrawRange(0, 6); this.object.add(m); c.parts.push(p);
       }
-      this.changed = this.near.stale = true;
-    }).catch(() => this.cells.delete(k));
+      this.changed = this.near.stale = true; this.loaded++;
+    }).catch(() => { if (!c.dead) this.cells.delete(k); }).finally(() => { if (!--this.waiting && this.small) this.packs.clear(); });
     return c;
   }
 }
