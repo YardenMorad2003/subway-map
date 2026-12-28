@@ -30,7 +30,7 @@ export class Trees {
       s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <common>', `#include <common>\nuniform lowp sampler2DArray uPictures; uniform float uDay; ${seen}`).replace('#include <color_fragment>', `
         vec4 t = mix(texture(uPictures, vec3(vPic, vPick.x)), texture(uPictures, vec3(vPic, vPick.y)), vPick.z); float solid = clamp((t.a - .10 - .30 * vLost) * 1.35, 0., 1.);
         if (solid < .06 || vFade < 1. && vFade <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
-        t.rgb /= max(t.a, .02); diffuseColor = vec4(mix(vec3(.42, .37, .33), mix(vTint, vTint2, fract(t.r * 9.)), max(smoothstep(-1.05, -.95, vWood), smoothstep(.05, .06, abs(vPic.x - .5)))) * t.r * 2., solid); ${NIGHT}`)
+        t.rgb /= max(t.a, .02); diffuseColor = vec4(mix(vec3(.27, .235, .20), mix(vTint, vTint2, fract(t.r * 9.)), max(smoothstep(-1.05, -.95, vWood), smoothstep(.05, .06, abs(vPic.x - .5)))) * t.r * 2., solid); ${NIGHT}`)
         .replace('#include <normal_fragment_begin>', 'vec2 lie = t.gb * 2. - 1.; vec3 normal = normalize(vRight * lie.x + vUp * lie.y + vOut * sqrt(max(1. - dot(lie, lie), .01))), nonPerturbedNormal = normal;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${THROUGH(small ? 't.r' : 't.r * 2.')}`); };   // phones draw no shade on the trees, so less light comes through
     // In the shadow map the card faces the sun, and stands behind the crown so that a tree never shades itself. Where the map is fine enough, light falls through between the leaves.
