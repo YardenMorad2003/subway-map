@@ -81,14 +81,14 @@ export class Famous {
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
-  /** Takes the walls of the famous ones out of the shapes of icons.json, so that they can step aside; roofs with the photo on them stay, and so does what is higher than the detail goes: walls that reach past it are cut in two. Where the detail was drawn on the city's own shape (`bins`), all level roofs stay, painted ones too. Leaves the triangles that stay in g.index and returns [place, its triangles]. */
+  /** Takes the walls of the famous ones out of the shapes of icons.json, so that they can step aside; roofs with the photo on them stay, and so does what is higher than the detail goes: walls that reach past it are cut in two. Leaves the triangles that stay in g.index and returns [place, its triangles]. */
   split(g) {
     const { index, names, ends } = g, left = [], out = [], more = { position: [], wall: [], look: [], spot: [] }, size = { position: 3, wall: 4, look: 4, spot: 2 }, count = g.position.length / 3; let n = count, at = 0;
     const get = (k, i, o) => i < count ? g[k][i * size[k] + o] : more[k][(i - count) * size[k] + o], between = (a, b, t) => { for (const k in more) for (let o = 0; o < size[k]; o++) more[k].push(get(k, a, o) + (get(k, b, o) - get(k, a, o)) * (k === 'wall' ? 0 : t)); return n++; };
     names.forEach((name, i) => {
       const own = this.places.find(p => p.name === name), to = ends[i], low = [], cut = own?.cut ?? 1e4; if (!own) { for (; at < to; at++) left.push(index[at]); return; }
       for (; at < to; at += 3) {
-        const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if ((g.wall[t[0] * 4 + 3] === 144 || own.bins && Math.max(...h) - Math.min(...h) < .3) && !this.bare(own, t, g.position, 0, 0) || Math.min(...h) >= cut - .06) { left.push(...t); continue; } if (Math.max(...h) <= cut + .06) { low.push(...t); continue; }
+        const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if (g.wall[t[0] * 4 + 3] === 144 && !this.bare(own, t, g.position, 0, 0) || Math.min(...h) >= cut - .06) { left.push(...t); continue; } if (Math.max(...h) <= cut + .06) { low.push(...t); continue; }
         const under = [], over = []; for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], ha = h[q], hb = h[(q + 1) % 3]; (ha > cut ? over : under).push(a); if (ha > cut !== hb > cut) { const m = between(a, b, (cut - ha) / (hb - ha)); under.push(m); over.push(m); } } for (const [l, r] of [[under, low], [over, left]]) for (let q = 2; q < l.length; q++) r.push(l[0], l[q - 1], l[q]);
       } if (low.length) out.push([own, new Uint32Array(low)]);
     }); if (n > count) for (const k in more) { const v = new g[k].constructor(n * size[k]); v.set(g[k]); v.set(more[k], count * size[k]); g[k] = v; } g.index = new Uint32Array(left); return out;

@@ -27,7 +27,7 @@ export const FAMOUS = [
   { name: 'Metropolitan Museum of Art', file: 'park', draw: 'met', x: -1115, y: 5486, turn: -29.24, r: 165, bins: [[-1146.7, 5597.4]], quiet: [95, -70, 110, -40] },
   { name: 'Guggenheim Museum', file: 'park', draw: 'guggenheim', x: -758.6, y: 5885.6, turn: -29.24, r: 45, quiet: [15, -20, 30, -5] },
   { name: 'The Dakota', file: 'park', draw: 'dakota', x: -2209.7, y: 5195.5, turn: -29.24, r: 48 },
-  { name: 'Carnegie Hall', file: 'park', draw: 'carnegie', x: -2526, y: 3898, turn: -29.24, r: 50, bins: [[-2532.1, 3925.1]] },
+  { name: 'Carnegie Hall', file: 'park', draw: 'carnegie', x: -2526, y: 3898, turn: -29.24, r: 50, bins: [[-2532.1, 3925.1]], bare: [[-19, -23.5, 35.5, 15.2, 21, 37], [-10.5, -38, 58, -4, -31, 59]] },
   { name: 'Woolworth Building', file: 'downtown', draw: 'woolworth', x: -4928.3, y: -1947.6, turn: -31.07, r: 40, cut: 60 },
   { name: 'New York City Hall', file: 'downtown', draw: 'cityHall', x: -4730.41, y: -1915.6, turn: -33.5, r: 40, bins: [[-4729.2, -1916.8]] },
   { name: 'New York Stock Exchange', file: 'downtown', draw: 'stockExchange', x: -5170, y: -2565, turn: -26.07, r: 40, bins: [[-5186.6, -2558.7]] },
