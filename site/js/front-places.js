@@ -69,13 +69,13 @@ export async function places(cell, make, ground, real) {
   return { list: new Float32Array(out), homes: new Float32Array(homes) };
 
   /** How far the sidewalk begins from a wall: no plan of the streets covers what lies between. 0 where it touches. */
-  function strip(v) { let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 9), c = roads.hit(...a, 16); if (d < 7.5 && d < c - 1) most = max(most, d); } return most; }
+  function strip(v) { const far = v.k === 1 ? 12.5 : 7.5; let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 13), c = roads.hit(...a, 16); if (d < far && d < c - 1) most = max(most, d); } return most; }
   /** Pave that, or the photo of the ground would show there. The walls of a building that look the same way get one piece, from the one furthest back. */
   function before(own) {
     const sides = []; const first = v => v.long + (v.k === 1 && v.flag < NO_DOOR - 4 ? 1e3 : 0); for (const v of [...own].sort((a, b) => first(b) - first(a))) { if (v.k === 5) continue; let g = sides.find(g => g.v.nx * v.nx + g.v.ny * v.ny > .5); if (!g) sides.push(g = { v, all: [] }); g.all.push(v); }
     for (const { v, all } of sides) {
       let from = 1e9, to = -1e9, a = 1e9, b = -1e9, fenced = 0; for (const o of all) for (const s of [0, o.long]) { const [x, y] = o.at(s), d = (x - v.x) * v.nx + (y - v.y) * v.ny, l = (x - v.x) * v.tx + (y - v.y) * v.ty; from = min(from, d); a = min(a, l); b = max(b, l); if (o.gap) to = max(to, d + o.gap); }
-      for (const o of all) { o.mates = all.length; } if (to - from > .05 && b - a > .8) v.paved = [a, b, from, min(to + .08, from + 9)];
+      for (const o of all) { o.mates = all.length; } if (to - from > .05 && b - a > .8) v.paved = [a, b, from, min(to + .08, from + (v.k === 1 ? 14 : 9))];
     }
   }
 
@@ -93,7 +93,7 @@ export async function places(cell, make, ground, real) {
     if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, f32(seed), 7) < .16 });
     if (v.paved) pave(add, v, k === 1 && !shops, luck);
     if (long < 1.6) return;
-    if (k === 5 && !shops && n > .5) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
+    if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
 
     // A lobby in the middle: on some a canopy, out to the curb where there is a doorman.
     const lobby = !shops && long > 8 && k !== 3 && k !== 1 && k < 5, mid = long / 2;

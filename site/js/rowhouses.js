@@ -16,7 +16,7 @@ const made = v => { const [r, g] = v.lin, warm = g / max(r, .001); return v.grey
 /** @param v what wallOf() found; `t` the tools of front() in front-places.js */
 export function plan(v, t) {
   const { long, n, cx, cy, foot, high, seed, last: floors, own: own2, own3 } = v, { luck, clear, busy, shed, homes } = t; if (n < .5) return;
-  const add = (kind, along, off, up, turned, sx, sy, sz, a, colour) => t.add(kind, along, off, up, turned, sx, sy, sz, a, colour), m = made(v), trim = v.trim, door = v.flag < NO_DOOR - 4, end = own2 >= .5, at = ((end ? n - 1 : 0) + .5) * cx, room = min(t.curb(at), 12), iron = pick(IRON, luck(1)), tall = min(2.75, cy * .84);
+  const add = (kind, along, off, up, turned, sx, sy, sz, a, colour) => t.add(kind, along, off, up, turned, sx, sy, sz, a, colour), m = made(v), trim = v.trim, door = v.flag < NO_DOOR - 4, end = own2 >= .5, at = ((end ? n - 1 : 0) + .5) * cx, room = t.curb(at), iron = pick(IRON, luck(1)), tall = min(2.75, cy * .84);
   const heavy = m === 2 ? luck(40) < .5 : m === 0 ? luck(40) < .14 : luck(40) < .42, stone = m === 2 || m === 1 ? v.wall.map(c => c * .97) : m === 3 ? trim.map(c => c * .9) : luck(41) < .72 ? BROWNSTONE.map(c => c * (.85 + .3 * luck(42))) : LIMESTONE.map(c => c * .82);
   const kind = luck(43) < (m === 2 ? .52 : m === 0 ? .26 : .30) ? PEDIMENT : luck(43) < (m === 2 ? .88 : m === 0 ? .52 : .74) ? ARCHED : BEAM, paint = luck(44); let deep = 0, yard = 0, bay = 0, bays = 0, from = 0;
   if (!door) { } else if (foot > 0 && !shed && long > 1.7) {
@@ -27,7 +27,7 @@ export function plan(v, t) {
   const lamp = luck(48) < .62; if (!door) { } else if (foot > 0) add(kind, at, 0, foot, 0, 1, tall, 1.3, own(luck(49) < .5, luck(50) < .4, lamp, paint), trim); else if (high > 3.4) add(kind === PEDIMENT ? BEAM : kind, at, 0, .3, 0, 1, 2.32, 1.02, own(0, 0, lamp, paint), trim);
 
   // Bays come in rows: a builder put the same front on several houses.
-  const escape = high > 12.5 && high < 25 && seed > .3 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 6) : min(1.55, room - 2.1);
+  const escape = high > 12.5 && high < 25 && seed > .3 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 12.5) : min(1.55, room - 2.1);
   if (foot > 0 && door && v.mates < 2 && n > 2.5 && floors > .5 && !escape && !shed && luck(51) < (rows ? .72 : m === 0 ? .05 : .10)) {
     const mid = end ? cx : long - cx, wide = min(2 * cx - .34, 3.9), F = floors < 5 && luck(52) < .6 ? floors : min(floors, 1 + floor(luck(53) * 2)), tone = m === 0 ? trim : v.wall.map(c => c * .98); if (clear(mid - wide / 2, mid + wide / 2, 1)) {
       from = end ? 0 : n - 2; bays = 2; bay = F; const down = yard > 1.05 && room > 3.2; add(down ? BAY_FOOT : BAY_UNDER, mid, 0, down ? 0 : foot, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone); for (let q = 0; q < F; q++) add(BAY, mid, 0, foot + q * cy, 0, 1, cy, wide, own(0, 0, 0, luck(54)), tone); add(BAY_TOP, mid, 0, foot + F * cy, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone);
@@ -45,7 +45,7 @@ export function plan(v, t) {
 
 /** Paving from the walls of a building out to where the sidewalk begins; in the yard of a row house often bluestone or brick. */
 export function pave(add, v, rowhouse, luck) {
-  const [a, b, from, to] = v.paved, kind = luck(60), deep = to - from; if (!rowhouse || deep > 9) return add(PAVING, (a + b) / 2, from, 0, 0, deep, 1, b - a, own(0, 0, 0, luck(61)), CONCRETE);
+  const [a, b, from, to] = v.paved, kind = luck(60), deep = to - from; if (!rowhouse || deep > 14) return add(PAVING, (a + b) / 2, from, 0, 0, deep, 1, b - a, own(0, 0, 0, luck(61)), CONCRETE);
   add(PAVING, (a + b) / 2, from, 0, 0, deep, 1, b - a, kind < .46 ? own(1, 0, 0, luck(61)) : kind < .62 ? own(0, 1, 0, luck(61)) : own(0, 0, 0, luck(61)), kind < .46 ? BLUESTONE : kind < .62 ? OLD_BRICK : CONCRETE);
 }
 
@@ -67,10 +67,11 @@ export function dress(h, o, ROW) {
   // Green things: pots at the foot of the stoop and in the yard, a bed behind the fence, ivy between the windows.
   const s = (bare ? -.6 : door + .5) * cx, side = end ? -1 : 1, clay = [.30, .115, .055], blue = [.05, .085, .16], tone = q => luck(q) < .72 ? clay : luck(q) < .86 ? [.10, .10, .105] : blue, pot = (along, off, q) => add(POT, along, off, 0, luck(q) * 6.28, .85 + .5 * luck(q + 1), .85 + .6 * luck(q + 2), .85 + .5 * luck(q + 1), own(luck(q + 3) < .55, luck(q + 4) < .45, luck(q + 5) < .5, luck(q + 6)), tone(q + 7));
   if (fenced) {
-    const a = end ? A + .5 : s + 1.45, b = end ? s - 1.45 : B - .5, garden = fenced > 2.4; if (b > a) if (garden ? luck(77) < .72 : luck(77) < .30 && !bay) { const parts = max(1, round((b - a) / 1.25)); for (let q = 0; q < parts; q++) for (let row = 0; row < (garden ? 2 : 1); row++) add(BED, a + (q + .5) * (b - a) / parts, fenced - .42 - row * .66, 0, 0, 1.1, .8 + .5 * luck(110 + q + row * 7) + row * .35, (b - a) / parts / 1.25, own(luck(78 + row) < .7, 0, 0, luck(79 + row)), clay); } else for (let q = 0, many = floor(luck(78) * 3.4); q < many; q++) pot(a + (b - a) * (q + .3 + .4 * luck(120 + q)) / max(1, many), fenced - .34 - .25 * luck(130 + q), 140 + q * 10);
+    const a = end ? A + .5 : s + 1.45, b = end ? s - 1.45 : B - .5, garden = fenced > 2.4; if (b > a) if (garden ? luck(77) < .72 : luck(77) < .30 && !bay) { const parts = max(1, round((b - a) / 1.25)); for (let q = 0; q < parts; q++) for (let row = 0; row < (garden ? fenced > 6 ? 4 : 2 : 1); row++) add(BED, a + (q + .5) * (b - a) / parts, fenced - .42 - row * .66, 0, 0, 1.1, .8 + .5 * luck(110 + q + row * 7) + row * .35, (b - a) / parts / 1.25, own(luck(78 + row) < .7, 0, 0, luck(79 + row)), clay); } else for (let q = 0, many = floor(luck(78) * 3.4); q < many; q++) pot(a + (b - a) * (q + .3 + .4 * luck(120 + q)) / max(1, many), fenced - .34 - .25 * luck(130 + q), 140 + q * 10);
     if (b > a && luck(79) < .42 && room - fenced > 2.4) for (let q = 0, many = 1 + floor(luck(170) * 2.4); q < many; q++) pot(a + (b - a) * (q + .5) / many, fenced + .30, 180 + q * 10);
-  } else if (!foot && !bare && luck(77) < .5) pot(s + side * 1.25, .35, 140);
-  if (deep > 2 && luck(171) < .45) pot(s + side * 1.28, min(deep - .1, room - 1.75), 210);
+  } else if (!foot) { if (!bare && luck(77) < .62) { pot(s + side * 1.25, .35, 140); if (luck(179) < .4) pot(s + side * 1.95, .33, 150); } }
+  else if (!bay && room > 2.7 && luck(77) < .55) for (let q = 0; q < n - 1; q++) { const at = (end ? q : q + 2) * cx; if (at > .4 && at < long - .4 && Math.abs(at - s) > 1.5 && luck(200 + q) < .7) pot(at, .36 + .1 * luck(205 + q), 140 + q * 10); }   // against the wall, between the windows
+  if (deep > 2 && luck(171) < .62) pot(s + side * 1.28, min(deep - .1, room - 1.75), 210);
   if (m !== 1 && !bay && !escape && n > 1.5 && luck(172) < .16) { const at = luck(173) < .5 ? (end ? 0 : n) * cx - (end ? -.75 : .75) : (end ? n - 1 : 1) * cx, up = min(high - 1.4, 3 + 6 * luck(174)); add(IVY, at, 0, 0, 0, 1, up, 1.5 + .6 * luck(175), own(0, 0, 0, luck(176)), clay); if (luck(177) < .5) add(IVY, at + (end ? 1 : -1) * .7, 0, 0, 0, 1, up * .55, 1.5, own(0, 0, 0, luck(178)), clay); }
   return new Float32Array(out);
 }
