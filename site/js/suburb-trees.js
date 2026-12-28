@@ -44,15 +44,26 @@ const outside = (x, y) => { let out = true; for (let q = 0, n = CITY.length, p =
 /** Is any of a square outside the city? To about 200 m. */
 export function suburban(i, j) { for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) if (outside((i + a / 10) * SIDE, (j + b / 10) * SIDE)) return true; return false; }
 
+const coasts = new Map(), ROWS = SIDE / 4, kept = url => { if (!coasts.has(url)) { const p = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(v => v.land.flat().map(r => { const out = new Float32Array(r.length); for (let q = 0, x = 0, y = 0; q < r.length; q += 2) { out[q] = (x += r[q]) / 10; out[q + 1] = (y += r[q + 1]) / 10; } return out; })); p.catch(() => coasts.delete(url)); coasts.set(url, p); } return coasts.get(url); };
+/** Which places of a square are land, by the outlines of land and lakes in the file `url` (base.json or wide.json): in rows of 4 m, between which crossings of the shore. */
+async function dry(url, i, j) {
+  const cuts = Array.from({ length: ROWS }, () => []), west = i * SIDE, south = j * SIDE;
+  for (const r of await kept(url)) for (let q = 0, n = r.length, p = n - 2; q < n; p = q, q += 2) {
+    const y0 = (r[p + 1] - south) / 4 - .5, y1 = (r[q + 1] - south) / 4 - .5, lo = max(0, Math.ceil(min(y0, y1))), hi = min(ROWS, Math.ceil(max(y0, y1))); if (lo >= hi) continue;
+    const x0 = r[p] - west, k = (r[q] - r[p]) / (y1 - y0); for (let row = lo; row < hi; row++) cuts[row].push(x0 + (row - y0) * k);
+  }
+  return (x, y) => { let land = false; for (const c of cuts[min(ROWS - 1, floor(y / 4))]) if (c < x) land = !land; return land; };
+}
+
 const SORTS = [0, 0, 1, 1, 2, 2, 2, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 7];   // kinds of trees, about as often as they grow in the city
-/** The trees of a square, as felled() in shapes.js gives them; none inside the five boroughs, whose trees are listed. */
-export async function planted({ from, i, j, rings }) {
-  const score = crowns(await picture(from, i, j)), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
+/** The trees of a square, as felled() in shapes.js gives them; none inside the five boroughs, whose trees are listed. `land`: the file with the shores there. */
+export async function planted({ from, i, j, rings, land }) {
+  const [photo, ground] = await Promise.all([picture(from, i, j), dry(land, i, j)]), score = crowns(photo), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
   const at = (x, y) => score[min(N - 1, floor((SIDE - y) / PX) + EDGE) * N + min(N - 1, floor(x / PX) + EDGE)];
   for (let b = 0; b < many; b++) for (let a = 0; a < many; a++) {
     const own = luck(a + i * many, b + j * many); let best = LEAST, x = 0, y = 0;   // of four places in each step of the grid the greenest
     for (let q = 0; q < 4; q++) { const u = (a + (q % 2 + luck(a * 4 + q, b + own)) / 2) * GAP, w = (b + ((q >> 1) + luck(b * 4 + q, a + own)) / 2) * GAP, s = u < SIDE && w < SIDE ? at(u, w) : -9; if (s > best) { best = s; x = u; y = w; } }
-    if (best <= LEAST || house(x, y) || !outside(i * SIDE + x, j * SIDE + y)) continue;
+    if (best <= LEAST || !ground(x, y) || house(x, y) || !outside(i * SIDE + x, j * SIDE + y)) continue;
     let near = 0; for (const [u, w] of [[-8, 0], [8, 0], [0, -8], [0, 8], [-6, -6], [6, 6], [-6, 6], [6, -6]]) near += at(max(0, min(SIDE - 1, x + u)), max(0, min(SIDE - 1, y + w))) > LEAST;
     if (near < 2 && own < .5) continue;   // one green pixel alone is often a hedge or a shadow
     X[n] = x / SIDE * 4096; Y[n] = y / SIDE * 4096; K[n++] = min(12, floor(4.6 + near * .5 + own * 3)) | SORTS[floor(luck(y, x) * SORTS.length)] << 4;
