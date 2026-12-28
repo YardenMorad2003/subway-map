@@ -56,6 +56,9 @@ def merged(all_):
     print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
 
 
+ALIKE = [.4, .2, 1e-9, 1e-9, *[.06] * 4, *[.028] * 3, .15, *[.045] * 3, .06, *[.025] * 3, .3, .5, .3, .3, .06]   # styles closer than this look the same, number by number (see kit.py)
+
+
 def thrifty(all_, base, most=150):
     """The table of styles has room for 8,192 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too."""
     first, last = base['first'], base['first'] + len(base['kinds']); part = lambda s: (0, '') if s < first else (1, base['kinds'][s - first]) if s < last else (2, ''); area, there = {}, set()

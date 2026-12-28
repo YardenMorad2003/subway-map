@@ -29,6 +29,14 @@ export function lows(fine) {
   return out;
 }
 
+/** Only those faces of icons.json that solids() looks at, about a third, for phones, where the list has to wait in memory for its turn. */
+export function bones(list, v) {
+  const out = new Int16Array(v.length); let from = 0, at = 0; const less = list.map(l => { let kept = 0; for (let f = 0; f < l[4]; f++) {
+    const n = v[from + 1], a = from + 2, end = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;
+    for (let p = a, q; p < end; p += 3) { q = p + 3 < end ? p + 3 : a; const z = v[p + 2]; nx += (v[p + 1] - v[q + 1]) * (z + v[q + 2]); ny += (z - v[q + 2]) * (v[p] + v[q]); nz += (v[p] - v[q]) * (v[p + 1] + v[q + 1]); if (z < low) low = z; if (z > top) top = z; }
+    if (Math.abs(nz) > .5 * Math.hypot(nx, ny, nz) ? low > 60 : low < 20 && top > 64) { out.set(v.subarray(from, end), at); at += end - from; kept++; } from = end;
+  } return [...l.slice(0, 4), kept]; }); return [less, out.slice(0, at)];
+}
 /** The same for the towers that are drawn one by one (icons.json), which are not among the houses of a square. Solid is what lies between walls that stand on the ground, up to the lowest roof above it; so nobody
  * looks through under a canopy or an overhang. `v`: their faces, see icons() in city-worker.js. For each square with such towers: { i, j, at, high }, places on the map of LEVELS[1] and their numbers. */
 export function solids(list, v) {
