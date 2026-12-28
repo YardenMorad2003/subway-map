@@ -6,6 +6,8 @@ Where the city's 3-D model of 2014 shows today's tower, that is its shape; newer
 import numpy as np
 
 import uptown_bronx
+import uptown_campus
+import uptown_large
 import uptown_halls
 import uptown_new
 import uptown_old
@@ -254,6 +256,6 @@ BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
 
 
 def buildings():
-    out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
+    out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings() + uptown_campus.buildings() + uptown_large.buildings()
     for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_new.NEW[name]() if name in uptown_new.NEW else uptown_new.stepped(name) if name in uptown_new.STEPPED else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
     return [uptown_new.fresh(b) for b in finish([uptown_new.true(b) for b in out if b.faces], 'uptown', BARE)]
