@@ -16,7 +16,7 @@ def tone(*c): return ''.join(f'{round(255 * v ** (1 / 2.2)):02x}' for v in c)   
 
 def looks():
     """The styles of this file; `tile` is clay from the outside and the same in the hall."""
-    brick, stone, stucco, glass, white = tone(.21, .085, .055), tone(.42, .385, .32), tone(.40, .375, .335), tone(.035, .042, .05), tone(.55, .55, .53)
+    brick, stone, stucco, glass, white = tone(.195, .092, .066), tone(.42, .385, .32), tone(.40, .375, .335), tone(.035, .042, .05), tone(.55, .55, .53)
     s = lambda n, wall, g=glass, sill=None, **k: kit.style('ellis ' + n, wall, g, sill, **{**dict(kind='strips', gloss=.6, vary=.5), **k})
     solid = dict(tile=tone(.36, .15, .085), brick=brick, stone=stone, stucco=stucco, copper=tone(.17, .30, .245), white=white, dark=tone(.05, .05, .05), glass=glass, soot=tone(.28, .22, .17), grey=tone(.25, .25, .24))
     L = {k: kit.style('ellis ' + k, v, kind='solid') for k, v in solid.items()}
@@ -95,7 +95,7 @@ def hospital():
 def terminal():
     """The Central Railroad of New Jersey's terminal in Liberty State Park, 1889, across the water from the island: brick under steep slate roofs, dormers, a clock in the gable toward the river and a slender lantern above it.
     Here u runs up the river and v away from it; walls and roofs come from the scan of 2014, windows and ornament from photographs."""
-    red = tone(.23, .085, .05); glass = tone(.035, .05, .05); S = lambda n, **k: kit.style('jersey central ' + n, red, glass, tone(.25, .1, .06), kind='strips', gloss=.6, vary=.5, **k); L = looks_kept(); copper, dark, brick = L['copper'], L['dark'], kit.style('jersey central brick', red, kind='solid')
+    red = tone(.205, .09, .062); glass = tone(.035, .05, .05); S = lambda n, **k: kit.style('jersey central ' + n, red, glass, tone(.25, .1, .06), kind='strips', gloss=.6, vary=.5, **k); L = looks_kept(); copper, dark, brick = L['copper'], L['dark'], kit.style('jersey central brick', red, kind='solid')
     front, low, slate, face = S('front', bay=4.4, floor=5.25, x=(.27, .73), y=(.2, .82), deep=.4), S('low', bay=5, floor=8.4, x=(.2, .8), y=(.12, .72), deep=.4), kit.style('slate', tone(.105, .12, .125), kind='solid'), kit.style('clock face', tone(.6, .6, .56), kind='solid')
     b = Building('Central Railroad of New Jersey Terminal', -7198, -2529, 81.36); f = lambda u0, v0, u1, v1, z0, z1, look, roof=None: b.prism([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], z0, z1, look, roof); m = 3.5
 
