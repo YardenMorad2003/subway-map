@@ -2,9 +2,11 @@
 //
 // plan() runs in the worker, as part of front-places.js, and decides what needs the neighbours: is there room? dress() runs when the camera comes near a house and lists its many small parts, so that they take no room in memory before.
 // All of it is made up to fit the kind of house. Doors, windows and cornices sit where facade.js draws its flat ones, so the sums are the same as there: change both together.
-export const FIRST = 16, NO_DOOR = 160, [IRON_STOOP, STONE_STOOP, SIDE_STOOP, PEDIMENT, BEAM, ARCHED, STONE, GABLE, LOW, ROUND, GUARD, SHUTTERS, BOX, BAY, BAY_FOOT, BAY_UNDER, BAY_TOP, CORNICE, RAILS, POT, BED, IVY, PAVING] = Array.from({ length: 23 }, (_, i) => FIRST + i);   // their numbers in KINDS of front-shapes.js
+import { ALL, FRAMED, HOOD, LEDGE, PARLOUR, UPPERMOST, styleOf } from './wall-styles.js';
+import { pane } from './walls-same.js';
+export const FIRST = 16, NO_DOOR = 160, [IRON_STOOP, STONE_STOOP, SIDE_STOOP, PEDIMENT, BEAM, ARCHED, STONE, GABLE, FLATTER, ROUND, GUARD, SHUTTERS, BOX, BAY, BAY_FOOT, BAY_UNDER, BAY_TOP, CORNICE, RAILS, POT, BED, IVY, PAVING] = Array.from({ length: 23 }, (_, i) => FIRST + i);   // their numbers in KINDS of front-shapes.js
 export const HOME = 24, HOME_FAR = 86;   // numbers for each house; metres to which its small parts are drawn
-const { floor, max, min, hypot, round, cos, sin, PI } = Math, fract = v => v - floor(v), L = .27, R = .73, LO = .22, HI = .82, SILL = .55;   // the window of kind 1 in PANE, as shares of a bay and a floor
+const { floor, max, min, hypot, round, cos, sin, PI } = Math, fract = v => v - floor(v), SILL = .55;
 /** A thing's own number, 0 to 1: three yes-or-no bits that choose its form, the rest its paint. */
 const own = (a, b, c, rest) => ((a ? 128 : 0) + (b ? 64 : 0) + (c ? 32 : 0) + floor(min(.999, max(0, rest)) * 32) + .5) / 255.99, luckOf = (x, y) => fract(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453), pick = (list, a) => list[min(list.length - 1, floor(a * list.length))];
 export const pack = c => c.reduce((s, v, i) => s + round(255 * min(1, max(0, v)) ** (1 / 2.2)) * 256 ** i, 0);   // a linear colour as one number
@@ -27,7 +29,7 @@ export function plan(v, t) {
   const lamp = luck(48) < .62; if (!door) { } else if (foot > 0) add(kind, at, 0, foot, 0, 1, tall, 1.3, own(luck(49) < .5, luck(50) < .4, lamp, paint), trim); else if (high > 3.4) add(kind === PEDIMENT ? BEAM : kind, at, 0, .3, 0, 1, 2.32, 1.02, own(0, 0, lamp, paint), trim);
 
   // Bays come in rows: a builder put the same front on several houses.
-  const escape = v.tall > 12.5 && v.tall < 25 && seed > .3 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 12.5) : min(1.55, room - 2.1);
+  const escape = v.tall > 12.5 && v.tall < 25 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 12.5) : min(1.55, room - 2.1);
   if (foot > 0 && door && v.mates < 2 && n > 2.5 && floors > .5 && !escape && !shed && luck(51) < (rows ? .72 : m === 0 ? .05 : .10)) {
     const mid = end ? cx : long - cx, wide = min(2 * cx - .34, 3.9), F = floors < 5 && luck(52) < .6 ? floors : min(floors, 1 + floor(luck(53) * 2)), tone = m === 0 ? trim : v.wall.map(c => c * .98); if (clear(mid - wide / 2, mid + wide / 2, 1)) {
       from = end ? 0 : n - 2; bays = 2; bay = F; const down = yard > 1.05 && room > 3.2; add(down ? BAY_FOOT : BAY_UNDER, mid, 0, down ? 0 : foot, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone); for (let q = 0; q < F; q++) add(BAY, mid, 0, foot + q * cy, 0, 1, cy, wide, own(0, 0, 0, luck(54)), tone); add(BAY_TOP, mid, 0, foot + F * cy, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone);
@@ -40,7 +42,7 @@ export function plan(v, t) {
     const left = rails(A + .08, at - 1.06), right = rails(at + 1.06, B - .08); if (left || right) fenced = yard; const edge = end ? A + .08 : B - .08, far = max(1, round(yard / 1.25)); if (end ? left : right) for (let q = 0; q < far; q++) add(RAILS, edge, yard * (q + .5) / far, 0, PI / 2, 1, 1, yard / far, own(1, curls, 0, 0), iron);
     if (!bay && v.mates < 2 && fenced) { const many = floor(luck(7) * 3.1), side = end ? 1 : -1; for (let q = 0; q < many; q++) { const s = (end ? at - 1.5 : at + 1.5) - side * q * .68; if (s > .4 && s < long - .4) add(t.BIN, s, .42 + luck(q + 30) * .1, 0, (luck(q + 8) - .5) * .3, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } }
   }
-  const id = homes.length; homes.length += HOME; [v.x, v.y, v.turn, long, high, foot, n, cx, cy, floors, seed, own3, pack(trim), from, bays, bay, (m) + (escape ? 8 : 0) + (shed ? 16 : 0) + (end ? 32 : 0) + (door ? 0 : 64), deep, fenced, room, A, B, 0, 0].forEach((q, i) => homes[id + i] = q);
+  const id = homes.length; homes.length += HOME; [v.x, v.y, v.turn, long, high, foot, n, cx, cy, floors, seed, own3, pack(trim), from, bays, bay, (m) + (escape ? 8 : 0) + (shed ? 16 : 0) + (end ? 32 : 0) + (door ? 0 : 64), deep, fenced, room, A, B, v.sub, 0].forEach((q, i) => homes[id + i] = q);
 }
 
 /** Paving from the walls of a building out to where the sidewalk begins; in the yard of a row house often bluestone or brick. */
@@ -51,17 +53,17 @@ export function pave(add, v, rowhouse, luck) {
 
 /** All small parts of a house as rows of `ROW` numbers, like those of front-places.js. `h` holds HOME numbers from `o` on. */
 export function dress(h, o, ROW) {
-  const [x, y, turn, long, high, foot, n, cx, cy, floors, seed, own3, trim, from, bays, bay, flags, deep, fenced, room, A, B] = h.subarray(o, o + HOME), nx = cos(turn), ny = sin(turn), tx = ny, ty = -nx, m = flags & 7, escape = flags & 8, shed = flags & 16, end = flags & 32, bare = flags & 64, out = [];
+  const [x, y, turn, long, high, foot, n, cx, cy, floors, seed, own3, trim, from, bays, bay, flags, deep, fenced, room, A, B, sub] = h.subarray(o, o + HOME), style = styleOf(1, sub, seed), { over } = style, nx = cos(turn), ny = sin(turn), tx = ny, ty = -nx, m = flags & 7, escape = flags & 8, shed = flags & 16, end = flags & 32, bare = flags & 64, out = [];
   const luck = q => luckOf(x * 1.7 + q * 9.1, y + long + q * 3.7), add = (kind, along, off, up, turned, sx, sy, sz, a, colour) => out.push(kind, x + tx * along + nx * off, y + ty * along + ny * off, up, turn + turned, sx, sy, sz, floor(a * 255.99), typeof colour === 'number' ? colour : pack(colour));
-  const W = (R - L) * cx, door = bare ? -9 : end ? n - 1 : 0, grand = m === 2 ? luck(70) < .8 : luck(70) < .35, gables = grand && luck(71) < .35, leafy = luck(72) < .36, blinds = m !== 2 && own3 <= .55 && cx > 1.9 && !escape && !bay && luck(73) < .24, planks = pick([[.012, .025, .018], [.016, .022, .045], [.012, .012, .013], [.05, .012, .01], [.30, .31, .30]], luck(74)), tub = pick([[.55, .54, .50], [.014, .030, .020], [.23, .085, .045], [.016, .016, .018]], luck(75));
+  const door = bare ? -9 : end ? n - 1 : 0, framed = over === LEDGE || over === HOOD || over === FRAMED, grand = over === HOOD ? luck(70) < .8 : over !== LEDGE && luck(70) < .3, gables = over === HOOD && grand && luck(71) < .35, leafy = luck(72) < .36, blinds = m !== 2 && style.sash === 2 && cx > 1.9 && !escape && !bay && luck(73) < .24, planks = pick([[.012, .025, .018], [.016, .022, .045], [.012, .012, .013], [.05, .012, .01], [.30, .31, .30]], luck(74)), tub = pick([[.55, .54, .50], [.014, .030, .020], [.23, .085, .045], [.016, .016, .018]], luck(75));
   for (let r = 0; r < floors; r++) for (let q = 0; q < n; q++) {
-    const first = r === 0; if (first && q === door || bay > r && q >= from && q < from + bays) continue; const s = (q + .5) * cx, lo = foot + (r + (first && foot > 0 ? .10 : LO)) * cy, hi = foot + (r + HI) * cy, tall = hi - lo; if (hi < 1.4 || lo < .3) continue;
-    const arc = own3 > .55 ? own3 > .85 && (r > floors - 1.5 || foot > 0 && first) ? W / 2 : .13 : 0, rich = grand && r < 2, a = own(rich, gables && first, arc > 0, 0);
-    add(STONE, s, 0, lo, 0, 1, tall - arc, W, a, trim); if (arc > .2) add(ROUND, s, 0, hi - W / 2, 0, 1, W, W, a, trim); else if (arc) add(LOW, s, 0, hi, 0, 1, 1, W, a, trim); else if (rich && !escape) add(GABLE, s, 0, hi, 0, 1, 1, W, a, trim);
+    const first = r === 0; if (first && q === door || bay > r && q >= from && q < from + bays) continue; const [L, R, LO, HI] = pane(style, q, n, r, floors, seed), W = (R - L) * cx, s = (q + (L + R) / 2) * cx, lo = foot + (r + (first && foot > 0 ? .10 : LO)) * cy, hi = foot + (r + HI) * cy, tall = hi - lo; if (hi < 1.4 || lo < .3) continue;
+    const up = r > floors - 1.5, arc = style.arch && (style.where === ALL || style.where === UPPERMOST && up || style.where === PARLOUR && (up || foot > 0 && first)) ? style.arch < .9 ? style.arch : min(W / 2, 1.15) : 0, rich = grand && r < 2, a = own(rich, gables && first, arc > 0, 0);
+    if (framed) add(STONE, s, 0, lo, 0, 1, tall - arc, W, a, trim); if (arc > .2) add(ROUND, s, 0, hi - W / 2, 0, 1, W, W, a, trim); else if (arc && framed) add(FLATTER, s, 0, hi, 0, 1, 1, W, a, trim); else if (rich && over === HOOD && !escape) add(GABLE, s, 0, hi, 0, 1, 1, W, a, trim);
     if (blinds) add(SHUTTERS, s, 0, lo, 0, 1, tall, W, 0, planks); if (leafy && r < 2 && !escape && luck(80 + q + r * 9) < .75) add(BOX, s, .13, lo + .02, 0, 1, 1, W * .98, own(0, 0, 0, luck(76)), tub);
   }
-  if (foot > 0) for (let q = 0; q < n; q++) { if (q === door || bay && q >= from && q < from + bays) continue; const s = (q + .5) * cx, tall = min(foot - .45, 1.95) - SILL; add(STONE, s, 0, SILL, 0, 1, tall, W, own(0, 0, 0, 0), trim); if (!shed) add(GUARD, s, 0, SILL, 0, 1, tall, W, 0, IRON[0]); }
-  if (high > 5) { const many = max(1, floor(long / .82 + .5)), wide = long / many; for (let q = 0; q < many; q++) add(CORNICE, (q + .5) * wide, 0, high, 0, 1, 1, wide, own(q === 0, q === many - 1, 0, 0), trim); }
+  if (foot > 0) for (let q = 0; q < n; q++) { if (q === door || bay && q >= from && q < from + bays) continue; const s = (q + .5) * cx, tall = min(foot - .45, 1.95) - SILL; const [L, R] = pane(style, q, n, 0, floors, seed), W = (R - L) * cx; if (framed) add(STONE, s, 0, SILL, 0, 1, tall, W, own(0, 0, 0, 0), trim); if (!shed) add(GUARD, s, 0, SILL, 0, 1, tall, W, 0, IRON[0]); }
+  if (high > 5 && (style.crown === 1 || style.crown === 2 || style.crown === 4)) { const many = max(1, floor(long / .82 + .5)), wide = long / many; for (let q = 0; q < many; q++) add(CORNICE, (q + .5) * wide, 0, high, 0, 1, 1, wide, own(q === 0, q === many - 1, 0, 0), trim); }
   if (shed) return new Float32Array(out);
 
   // Green things: pots at the foot of the stoop and in the yard, a bed behind the fence, ivy between the windows.

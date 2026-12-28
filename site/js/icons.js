@@ -1,18 +1,17 @@
 // Famous buildings, drawn one by one in tools/icons, each with walls of its own.
 import * as THREE from 'three';
+import { STYLES, WIDE } from './wall-styles.js';
 
 export const OWN = 10;   // the kind of wall that looks its pattern up in the table of styles
 
-/** The table of wall patterns as a texture: a row for each style, six texels of four numbers. tools/icons/kit.py says what they mean. */
-export function table(styles) {
-  const t = new THREE.DataTexture(Float32Array.from(styles.flat()), 6, styles.length, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
+/** The table of wall patterns as a texture: a row for each style, six texels of four numbers. tools/icons/kit.py says what they mean. Beside them, from the seventh texel on, those of all other buildings, from wall-styles.js. */
+export function table(styles = []) {
+  const wide = 6 + WIDE, high = Math.max(styles.length, STYLES.length), v = new Float32Array(wide * high * 4); styles.forEach((s, i) => v.set(s, i * wide * 4)); STYLES.forEach((s, i) => v.set(s.numbers, (i * wide + 6) * 4));
+  const t = new THREE.DataTexture(v, wide, high, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 
-/** Shader code. Needs what facade.js needs, and uStyle. `fit` is how much wider a bay is than the style says, so that whole bays fill the wall; 0 is a wall too narrow for windows. */
+/** Shader code. Needs facade.js, which has uStyle and share(), and what that needs. `fit` is how much wider a bay is than the style says, so that whole bays fill the wall; 0 is a wall too narrow for windows. */
 export const STYLED = `
-  uniform highp sampler2D uStyle;
-  /** How much of a stretch w wide around x lies between a and b of every whole number. */
-  float share(float x, float a, float b, float w) { vec2 e = x + vec2(-.5, .5) * w, f = floor(e) * (b - a) + clamp(fract(e) - a, 0., b - a); return clamp((f.y - f.x) / w, 0., 1.); }
   vec3 styled(int id, float fit, vec2 at, vec2 wide, float face, vec3 fn) {
     #define S(k) texelFetch(uStyle, ivec2(k, id), 0)
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);

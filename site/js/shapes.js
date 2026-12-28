@@ -3,6 +3,7 @@
 import { bytes } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { FINE, fill, lows } from './hidden.js';
+import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
 export const THING = 3;   // the mark of what stands on a roof, in the place of how far along its wall a corner is
@@ -35,10 +36,10 @@ export function felled(b) { const n = b.length / 5, c = columns(b); return { n, 
 
 /** The packed numbers, list by list. */
 export function read(bytes) {
-  const [B, R, C, S, F, T] = new Uint32Array(bytes.slice(0, 28).buffer); let at = 28;
+  const [B, R, C, S, F, T, styled] = new Uint32Array(bytes.slice(0, 28).buffer); let at = 28;
   const one = n => bytes.subarray(at, at += n), two = n => { const lo = one(n), hi = one(n), out = new Int32Array(n); for (let i = 0; i < n; i++) out[i] = lo[i] | hi[i] << 8; return out; };
   const signed = n => { const v = two(n); for (let i = 0; i < n; i++) v[i] = v[i] & 1 ? -(v[i] + 1 >> 1) : v[i] >> 1; return v; };
-  const d = { roofs: one(B), wall: one(B), face: one(B), many: one(B), small: one(B), n: two(R), top: two(R), kind: one(R), x: signed(C), y: signed(C), edge: one(Math.ceil(C / 4)), foot: two(F), eaves: two(S), rise: one(S), on: one(T), tx: signed(T), ty: signed(T), w: one(T), d: one(T), turn: one(T), h: one(T) };
+  const d = { roofs: one(B), wall: one(B), face: one(B), many: one(B), small: one(B), n: two(R), top: two(R), kind: one(R), x: signed(C), y: signed(C), edge: one(Math.ceil(C / 4)), foot: two(F), eaves: two(S), rise: one(S), on: one(T), tx: signed(T), ty: signed(T), w: one(T), d: one(T), turn: one(T), h: one(T), style: one(styled && B), row: one(Math.max(0, styled - 1)) };   // the last two from tools/windows/put.py
   if (at !== bytes.length) throw new Error('This square is not packed as expected'); return d;
 }
 
@@ -49,6 +50,9 @@ export function readSigns(bytes) {
   for (let i = 0; i < n; i++) out.push({ x: x[i], y: y[i], z: z[i] * (size[i] > 40 ? 2 : .1), turn: turn[i] * Math.PI / 128, w: w[i] / 5, size: size[i] / 20, colour: colour[i], text: text.decode(bytes.subarray(at, at += long[i])) }); return out;
 }
 
+/** What the last number of `look` says: where a wall is, 0 to 5, for a `front` of 0, 32, 64, 128, 160 or 255, and six times its style. */
+const PLACE = [0, 1, 2, 2, 3, 4, 5, 5];
+
 /** Corners and triangles, growing as needed. From nearby the map draws `fine` and `close`, from further off only `tall`, `far` and `small`, which make do with fewer of the same corners. Each list is kept apart for 3 x 3 tiles, so that those out of sight can be left out. */
 class Pile {
   constructor() { this.n = 0; this.room(4096); this.tiles = Array.from({ length: 9 }, () => ({ tall: [], far: [], small: [], fine: [], close: [] })); this.open(0); }
@@ -57,7 +61,7 @@ class Pile {
   /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
   corner(x, y, up, share, way = 0) {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
-    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
+    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
   /** The triangles come in the order tall, far, small, and then for each tile its full shape. `tiles` holds thirteen numbers for each: x, y, x, y and height of the box around it, and where its tall, far, small and full triangles begin and how many corners they take. */
   done() {
@@ -184,11 +188,12 @@ function oneDoor(parts) {
 
 /** Builds one square in nine parts, so that those out of view can be skipped. `side` is the square's side in metres, `palette` that of looks.json. */
 export function city(d, palette, side) {
-  const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
+  const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
-    bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, seed = v - Math.floor(v), k = .97 + seed * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
-    const paint = i => { const p = palette[i] || palette[0]; return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16]; }, wall = paint(d.wall[b]), face = paint(d.face[b]), shops = d.small[b] & 2 ? 255 : 128;
-    pile.open(ninth(bx) % 3 + ninth(by) % 3 * 3); pile.brush = { rgb: wall, front: 0, axis: 0, seed: seed * 255, x: Math.round(bx / 10), y: Math.round(-by / 10) };
+    bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, own = v - Math.floor(v), k = .97 + own * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
+    const known = STYLES[d.style[b] & 127], seed = d.style[b] > 127 ? d.row[row++] * 8 + 4 : own * 255;   // houses of one row share their number
+    let style = 0; const paint = i => { const p = palette[i] || palette[0], kind = p[3] > 8 ? p[3] : known ? known.kind : p[3]; style = p[3] > 8 ? 0 : known ? (d.style[b] & 127) - FIRST_OF[kind] : likely(kind, d.top[first] / 10, own); return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), kind * 16]; }, wall = paint(d.wall[b]), face = paint(d.face[b]), shops = d.small[b] & 2 ? 255 : 128;
+    pile.open(ninth(bx) % 3 + ninth(by) % 3 * 3); pile.brush = { rgb: wall, front: 0, axis: 0, seed, style, x: Math.round(bx / 10), y: Math.round(-by / 10) };
     for (; r < end; r++) {
       const m = d.n[r], X = new Array(m), Y = new Array(m), feet = new Array(m), ring = new Array(m * 2), front = new Uint8Array(m); let x = bx, y = by;
       for (let q = 0; q < m; q++, c++) {
@@ -210,7 +215,7 @@ export function city(d, palette, side) {
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : d.top[at] > 130 || area > 50000 ? pile.far : pile.small;   // porches and sheds don't show from afar, and houses of less than 250 square metres only up to some distance
       const P = kind ? planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48) : null;
       fill(fine, X, Y, P ? Math.min(...X.map((x, q) => lowest(P, x, Y[q]))) * 10 : d.top[at]);
-      for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(lowest(P, X[q], Y[q]), lowest(P, X[e], Y[e]), lowest(P, (X[q] + X[e]) / 2, (Y[q] + Y[e]) / 2)) : (d.top[at] + more) / 10, brush.rgb[3] / 16, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
+      for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(lowest(P, X[q], Y[q]), lowest(P, X[e], Y[e]), lowest(P, (X[q] + X[e]) / 2, (Y[q] + Y[e]) / 2)) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
       if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
     }
     for (let e = t + d.many[b]; t < e; t++) thing(pile, bx + d.tx[t], by + d.ty[t], d.top[first + d.on[t]] / 10, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, d.h[t] / 10);
