@@ -63,7 +63,7 @@ def floors(all_):
         return known[k]
     for b in all_:
         top = max(p[:, 2].max() for _, p in b.faces)
-        if top < 25 or b.name in skip or OTHER.search(b.name): continue
+        if top < 25 or b.name in skip or OTHER.search(b.name) or getattr(b, 'foot', None) is False: continue
         ends, tall = [], []
         for k, (id_, p) in enumerate(b.faces):
             if p[:, 2].min() > .6: continue
