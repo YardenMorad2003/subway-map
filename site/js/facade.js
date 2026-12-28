@@ -303,7 +303,7 @@ export const FACADE = `
       }
       vec3 stone = sD.w > 7.5 ? mix(wall, vec3(.46, .45, .42), .8) : trim, mid = mix(shut, sD.x > 3.5 && sD.x < 4.5 ? wall * .84 : trim, frame * (k == 3 ? 0. : 1.)); if (sE.y != 1.) mid = mix(mid, (k == 3 ? vPaint * .50 : wall) * sE.y, X * (1. - Y) * (k == 3 ? 1. : floors)); mid = mix(mid, stone, band);
       if (streetish && run.y > 5. && own2 < sD.z && tall > 6. && at.y > foot) mid = mix(mid, trim, .8 * (1. - smoothstep(.5 - wide.x * .5, .5 + wide.x * .5, min(run.x, run.y - run.x))) * min(1., .52 / wide.x));
-      float soot = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)) * (vFront < .9 ? 1.2 : .8); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * exp(-below / 5.) * step(0., -soot));   // rain and soot run down in streaks, more so where nobody cleans
+      float soot = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)) * (vFront < .9 ? .9 : .7); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * exp(-below / 5.) * step(0., -soot));   // rain and soot run down in streaks, more so where nobody cleans
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .15 + .9 * fract(who * 7.3)) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them
         float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each) * (sC.x > 6.5 ? inside(.5, n - .5, g.x, .01) : 1.); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
