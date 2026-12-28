@@ -148,7 +148,7 @@ export const FACADE = `
     vec2 id = floor(g), q = (g - id) * cell, lo = p.xz * cell, hi = p.yw * cell; float D = DEEP[k], arch = 0.; int what = holes && at.y > foot && id.y < last ? 1 : 0;   // 0 nothing 1 a window 2 a house door 3 a lobby 4 a low window with bars 5 a gate
     float topY = foot + hi.y + id.y * cell.y; if (what == 1 && (topY < 1.4 || foot + lo.y + id.y * cell.y < .3)) what = 0;
     if (k == 5 && hash(vec3(id, face)) < .25) what = 0;
-    float doorBay = own2 < .5 ? 0. : n - 1.;
+    float doorBay = vFront > 2.2 && vFront < 3.5 ? -9. : own2 < .5 ? 0. : n - 1.;
     if (what == 1) {
       if (k == 1 && foot > 0. && id.y < .5) lo.y = .10 * cell.y;                                             // tall parlour windows
       if ((k == 0 || k == 1) && own3 > .55) arch = own3 > .85 && (id.y > last - 1.5 || k == 1 && foot > 0. && id.y < .5) ? min((hi.x - lo.x) * .5, 1.) : .13; if (k == 2 && own3 > .55 && high > 20. && hi.x - lo.x < 2.2 && (id.y > last - 1.5 || storeys.x > 1. && abs(id.y - storeys.x + 1.) < .1)) arch = (hi.x - lo.x) * .5; if (k == 7 && own3 > .5) arch = (hi.x - lo.x) * (own3 > .75 ? .5 : .2);
@@ -271,7 +271,7 @@ export const FACADE = `
         vec3 v = normalize(vWall - cameraPosition); vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); float into = max(abs(dot(v, fn)), .22); vec2 slip = vec2(dot(v.xz, t), v.y) / into, h = f + slip * DEEP[k] / cell;
         float seen = inside(p.x, p.y, h.x, w) * inside(p.z, p.w, h.y, w); vec3 side = wall * (h.y < p.z ? .95 : h.y > p.w ? .34 : .55);
         if (k == 0 && hash(vec3(floor(g), face + 5.)) < .10) pan = mix(pan, vec3(.34, .34, .33), inside(p.z, p.z + .13, h.y, w) * inside(p.x + .05, p.y - .05, h.x, w));     // air conditioner
-        if (k != 3 && k != 6) { float part = drawn(floor(g), face), up = (h.y - p.z) / (p.w - p.z); pan = mix(vec3(.035, .042, .050), blindPaint(floor(g), face) * .52, step(1. - part, up) * step(.01, part)); vec2 rim_ = min(vec2(h.x - p.x, h.y - p.z), vec2(p.y - h.x, p.w - h.y)) * cell; float bar = k == 4 || k == 8 ? 0. : line(up - .5, .03, w); pan = mix(pan, framePaint(k), max(bar, 1. - smoothstep(.05, .05 + wide.y, min(rim_.x, rim_.y))) * .8); }
+        if (k != 3 && k != 6) { float part = drawn(floor(g), face), up = (h.y - p.z) / (p.w - p.z); pan = mix(vec3(.035, .042, .050), blindPaint(floor(g), face) * .52, step(1. - part, up) * step(.01, part)); vec2 rim_ = min(vec2(h.x - p.x, h.y - p.z), vec2(p.y - h.x, p.w - h.y)) * cell; float bar = k == 4 || k == 8 ? 0. : line(up - .5, .03, w); pan = mix(pan, framePaint(k), max(bar, 1. - smoothstep(.05, .05 + wide.y, min(rim_.x, rim_.y))) * .8 * min(1., .10 / wide.y)); }
         pan *= mix(.55, 1., smoothstep(0., .13, p.w - h.y)); pan = mix(side, pan, seen);
       }
       vec3 mid = mix(mix(wall, trim, clamp(frame, 0., 1.) * body * (k == 3 ? .8 : 1.)), pan, pane), away = k == 3 ? vPaint * (.42 + .26 * area) * (1. - .22 * inside(-.02, .24, f.y, aa.y) * (1. - smoothstep(.5, 1.6, aa.y))) : mix(wall, vec3(.07, .08, .09), all * body * (vFront > .4 && vFront < .6 && k < 2 && high < 32. ? .12 : .62) * mix(1., .75 + .5 * inside(p.z, p.w, f.y, max(aa.y, .02)) , 1. - smoothstep(.4, 1.3, aa.y)));

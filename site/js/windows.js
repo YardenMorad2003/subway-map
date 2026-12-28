@@ -11,7 +11,7 @@ export const WINDOWS = `
       vec2 t = vec2(-facing.z, facing.x); float x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / across * 20., y = rise, home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
       vec3 wall = mix(vec3(.24, .13, .09), vec3(.46, .41, .33), step(.45, b) * (.5 + .5 * a)) * (.34 + .80 * max(-dot(uSunAt, facing), 0.) + .012 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); float pane = inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
       wall = mix(wall, mix(vec3(.05), uHaze * .5, smoothstep(6., 22., y)), pane * .8) * (1. + .5 * inside(.17, .25, g.y, .03)); wall *= 1. - .55 * smoothstep(9., 1., y + 3. * sin(x * .9) + 2. * sin(x * 2.3 + 1.));   // darker low down, where trees and cars stand
-      vec3 open_ = reflected(vec3(r.x, max(r.y, .45), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105), wall, smoothstep(-.4, .1, y)) * day, open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
+      vec3 open_ = reflected(vec3(r.x, max(r.y, .32), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105), wall, smoothstep(-.4, .1, y)) * day, open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
     }
     return c;
   }
