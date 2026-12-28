@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Flights, WEEK, pairs } from './flights.js';
 import { floored, ribbon, ribbonMaterial } from './railway.js';
+import { Tiled, within } from './cull.js';
 
 const LONG = [34, 42, 66];   // metres nose to tail for small, usual and wide-body planes
 const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
@@ -27,7 +28,7 @@ export class Planes extends Flights {
     const apron = new THREE.Mesh(new THREE.ShapeGeometry(flat).rotateX(-Math.PI / 2), this.paving = new THREE.MeshLambertMaterial({ color: '#a29f98' }));
     this.tar = [['#8d8c88', 2e5], ['#4d5055', 5000], ['#f4f2ec', 1e6]].map(([color, min]) => ribbonMaterial({ color, min }));
     // Flat on the ground, so they are painted in order instead of being compared by depth.
-    [apron, ...[roads, strips, marks].map((v, i) => ribbon(v, this.tar[i]))].forEach((m, i) => { floored(m.material); m.renderOrder = -12 + i * .1; box.add(m); }); this.marks = box.children[3];
+    [apron, ...[roads, strips, marks].map((v, i) => ribbon(v, this.tar[i]))].forEach((m, i) => { floored(m.material); m.renderOrder = -12 + i * .1; box.add(m); }); this.marks = box.children[3]; this.tiled = box.children.map(m => new Tiled(m, 3000));
     return box;
   }
   /** One plane of length 1, nose towards +x, built from a tube and flat wings. The tail fin is separate because it carries the airline's colour. */
@@ -55,21 +56,22 @@ export class Planes extends Flights {
   plane(i) { let p = this.made.get(i); if (!p) { const a = this.about(i); this.made.set(i, p = { i, about: a, length: LONG[a.size], pos: {}, color: new THREE.Color(a.color) }); } return p; }
 
   /** Move every plane to a second of the week, and draw those near enough to see. */
-  update(w, camera, D, night, chosen) {
+  update(w, camera, D, night, chosen, cover = null) {
     const f = this.flights, n = f.at.length; w = (w % WEEK + WEEK) % WEEK;
     if (!(Math.abs(w - this.checked) < 1)) {   // which flights are on the map changes slowly, so once a second is enough
       this.checked = w; const old = this.made, list = []; this.made = new Map(); const spot = {};
       for (let i = this.first((w - 9000 + WEEK) % WEEK), k = 0; k < n && (f.at[i] - w + 9000 + 2 * WEEK) % WEEK < 18000; k++, i = (i + 1) % n) if (this.locate(i, w, spot)) { if (old.has(i)) this.made.set(i, old.get(i)); list.push(this.plane(i)); }
       this.list = list;
     }
-    const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YZX'), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(); let count = 0; this.marks.visible = D < 9000;
+    const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YZX'), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(); let count = 0, close = false; this.marks.visible = D < 9000;
+    const { planes } = (this.view ||= new THREE.Frustum()).setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), x = camera.position.x, y = -camera.position.z; for (const t of this.tiled) t.pick(b => { const more = 60 + D * .1; return within(planes, b[0] - more, b[1] - more, b[2] + more, b[3] + more, b[4]); });   // the camera is that of the picture before, so there is some room to spare
     for (const p of this.list) {
       const o = p.pos; o.on = this.locate(p.i, w, o); if (!o.on) continue; o.D = v.set(o.x, o.y, o.z).distanceTo(camera.position);
       if (D > 22000 && p !== chosen || o.D > 60000 || count >= 700) continue;   // from further away the labels draw a small plane instead
-      const big = o.up > 0 || o.speed ? planeScale(o.D) : Math.min(1.6, planeScale(o.D)), size = p.length * big; e.set(o.bank, Math.atan2(o.ty, o.tx), o.pitch); q.setFromEuler(e); m.compose(v.set(o.x, o.y + size * .035, o.z), q, s.setScalar(size));
+      const big = o.up > 0 || o.speed ? planeScale(o.D) : Math.min(1.6, planeScale(o.D)), size = p.length * big, wide = size + 60 + o.D * .06; if (o.D > D + 4000 && (!within(planes, o.x - wide, -o.z - wide, o.x + wide, -o.z + wide, o.y + wide) || cover?.box(o.x - wide, -o.z - wide, o.x + wide, -o.z + wide, o.y + size))) continue; close ||= o.D < D + 4000; e.set(o.bank, Math.atan2(o.ty, o.tx), o.pitch); q.setFromEuler(e); m.compose(v.set(o.x, o.y + size * .035, o.z), q, s.setScalar(size));
       this.body.setMatrixAt(count, m); this.tail.setMatrixAt(count, m); this.tail.setColorAt(count++, p.color);
     }
-    this.body.count = this.tail.count = count; this.body.instanceMatrix.needsUpdate = this.tail.instanceMatrix.needsUpdate = true; if (this.tail.instanceColor) this.tail.instanceColor.needsUpdate = true;
+    this.body.count = this.tail.count = count; this.body.visible = this.tail.visible = count > 0; this.body.castShadow = this.tail.castShadow = close; this.body.instanceMatrix.needsUpdate = this.tail.instanceMatrix.needsUpdate = true; if (this.tail.instanceColor) this.tail.instanceColor.needsUpdate = true;
     if (this.night !== night) { this.night = night; this.body.material.emissiveIntensity = night ? .3 : .06; this.tail.material.emissiveIntensity = night ? .08 : 0; this.paving.color.set(night ? '#4a4d52' : '#a29f98'); ['#8d8c88', '#4d5055', '#f4f2ec'].forEach((c, i) => this.tar[i].uniforms.uColor.value.set(night ? ['#3a3d42', '#5d626a', '#d9dad8'][i] : c)); }
   }
   /** Show the whole path of one plane as a line in the sky, or none. */
