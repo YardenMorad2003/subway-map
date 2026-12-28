@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { light } from './light.js';
 import { SKY } from './sky.js';
 import { KINDS } from './trees-near.js';
+import { aside, blank } from './ready.js';
 
 const TOP = 450, quad = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', { smoothstep } = THREE.MathUtils;
 /** A direction for each place in a square: the sky overhead in the middle, the horizon a diamond around it. The reverse is in reflected(). */
@@ -63,7 +64,8 @@ export class OpenSky {
   update(city, x, z, D, strong, camera, sky, ms, force) {
     const box = light.uOpenBox.value, { n, side } = this; strong *= this.small ? 1 - smoothstep(D, 450, 650) : 1 - smoothstep(D, 1500, 2600);
     if (this.small && D > 700) { if (D > 1500 && this.key + this.seen) { light.uOpen.value.sourceTexture = null; for (const t of [this.high, this.rough, this.done, this.round]) t.dispose(); this.key = this.seen = ''; this.box = null; this.todo = []; } box[3] = light.uAround.value[0] = 0; return; }   // a phone has no room for this from high up, where one hardly sees it
-    this.strong = strong; box[3] = this.box ? strong : 0; if (city.earth.amount <= 0) { light.uAround.value[0] = 0; return; }
+    this.strong = strong; box[3] = this.box ? strong : 0; this.early ||= aside(this.renderer, this.eye, this.look, [...[this.look, this.blur, this.around ||= this.make(sky), this.soften].map(s => [s.children[0], s.children[0].material]), [blank(), this.stage.overrideMaterial], [blank(), this.leaves]]);
+    if (city.earth.amount <= 0 || !force && !this.early()) { light.uAround.value[0] = 0; return; }
     if (strong > 0 && !this.todo.length) {
       const size = D < 130 ? 700 : D < 350 ? 1200 : D < 900 ? 2000 : 3600, grid = size / n * 32, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, trees = [...city.trees.cells.values()].reduce((a, c) => a + c.parts.length, 0), key = [cx, cz, size, city.near.children.length, city.icons.children.length, trees, city.scale].join();
       if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), () => { this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
