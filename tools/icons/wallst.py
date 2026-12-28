@@ -157,7 +157,10 @@ def civic():
     add(b)
     for n in ('Independence Plaza North', 'Independence Plaza II'): add(osm(n, S('927d6d', '424b50', 'a89a88', bay=3.6, floor=2.75, x=(.16, .84), y=(.3, .86), gloss=.6, vary=.7, deep=.4)))
     add(osm('Fiterman Hall', S('7d5146', '4d5f69', '8c5f52', bay=2.9, floor=4.5, x=(.16, .84), y=(.12, .9), gloss=.8, vary=.35)))
-    add(osm('200 Rector Place', S('b89a80', '434d52', 'cbb79e', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6)))
+    # the steps of its crown and its heights are from the laser scan of 2017
+    w = S('b89a80', '434d52', 'cbb79e', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6); b = osm('200 Rector Place', w); b.faces = [(i, np.c_[p[:, :2], np.interp(p[:, 2], (0, 8, 31.1, 134.2), (0, 8, 26.5, 115))]) for i, p in b.faces]
+    for x0, y0, x1, y1, low, top in ((-2, -25.8, 24.5, 3.2, 115, 122.6), (.5, -18.8, 22, -3.8, 122.6, 129), (4.5, -18.8, 17.5, -3.8, 129, 134)): b.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], low, top, w)
+    add(b)
     add(osm('Tribeca Pointe', S('b38c70', '434d52', 'c9b294', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6)))
     add(city('Potter Building', 1001355, [(9, stone('6f5a50', '2d3235', bay=3.2, floor=4.5, x=(.16, .84), y=(.1, .82))), (400, stone('8f4f3e', '2f3437', 'a9674f', bay=1.9, floor=3.9, x=(.28, .72), y=(.18, .8), every=3, thick=.24, deep=.6))], least=1.5))
     add(city('41 Park Row (New York Times)', 1001356, [(14, stone('a8a194', bay=4.4, floor=7, x=(.2, .8), y=(.08, .82))), (400, stone('c5bba6', bay=2.2, floor=4.2, x=(.26, .74), y=(.16, .82), every=3, thick=.22, deep=.5))], slope=solid('8d9088')))
