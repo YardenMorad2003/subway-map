@@ -33,7 +33,7 @@ export const STYLED = `
     }
     #endif
     vec3 c = wall.rgb * (1. + grain * .05 * (1. - smoothstep(.2, .9, wide.y)));
-    float below = vTop * 510.; if (wall.a < .3) { float e = max(wide.y * .5, .06); c *= (1. + .8 * sooty(at + face * vec2(1.7, 2.3))) * (1. - .14 * exp(-below / 5.)) * (1. + .12 * inside(-9., .55, below, e)) * (1. - .36 * inside(.55, 1.6, below, e)); }   // rain and soot on stone, and a ledge at the top of every wall with its shade
+    float below = vTop * 510.; if (wall.a < .3) { float e = max(wide.y * .5, .06); c *= (1. + .8 * sooty(at + face * vec2(1.7, 2.3))) * (1. - .14 * max(1. - below * .1, 0.)) * (1. + .12 * inside(-9., .55, below, e)) * (1. - .36 * inside(.55, 1.6, below, e)); }   // rain and soot on stone, and a ledge at the top of every wall with its shade
     // After dark a crown is lit by floodlights, which show what it is made of, and what is brighter than those is a lamp itself; each window has a lamp of its own, warm or cool, bright or dim, and whole floors are left.
     const vec3 FLOOD = vec3(1., .80, .54); glow = more.w * (1. - uDay); shine = wall.a; lampTone = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); if (kind == 3 || fit < .01) return c * foot;
     float X = share(g.x, b.x, b.y, aa.x), Y = share(g.y, b.z, b.w, aa.y), pier = a.w > 0. ? share(g.x / a.w + sill.a * .5, 0., sill.a, aa.x / a.w) : 0., sharp = 1. - smoothstep(.3, .85, max(aa.x, aa.y)), who = hash(vec3(floor(g), face)), area = hash(vec3(floor(vec2((g.x + 2. * mod(floor(g.y), 2.)) / 5., g.y)), face + 2.)), tone = mix(hash(vec3(floor(g / vec2(11., 6.)), face)), .5 * (area + who), sharp);   // one pane, a stretch of a floor, and for afar a patch of the front

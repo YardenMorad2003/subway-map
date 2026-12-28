@@ -79,8 +79,8 @@ export const MASONRY = `
   }
   /** Large stains, read the cheap way: they are soft anyway. */
   float stain(vec2 q, vec2 size) { vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 0., 8.)).r; }
-  /** The same from the air: soft streaks some metres wide, around 0. */
-  float sooty(vec2 q) { const vec2 size = vec2(34., 80.); vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 3.8, 8.)).r - .5; }
+  /** The same from the air: soft streaks some metres wide, around 0, one plain read of a small copy of the picture. */
+  float sooty(vec2 q) { return textureLod(uSurface, vec3(q / vec2(34., 80.), 7.), 4.).r - .5; }
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
     float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
