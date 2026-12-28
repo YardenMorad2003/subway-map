@@ -1,0 +1,11 @@
+// Bytes written as text, because the data are JSON. Either base64, or the denser writing that tools/dense.mjs gives the copy for the Claude page, where space is short.
+const PLACE = new Uint8Array(128); { let n = 0; for (let c = 32; c < 127; c++) if (c !== 34 && c !== 92) PLACE[c] = n++; }   // the 93 characters that JSON leaves as they are
+
+/** The dense writing: two characters hold a number up to 93 * 93, which stands for 13 bits, or for 14 where that leaves no doubt. It begins with ! or, if the last byte is only filling, with #. */
+export function bytes(text) {
+  const first = text.charCodeAt(0);
+  if (first !== 33 && first !== 35) { const s = atob(text), out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+  const out = new Uint8Array(text.length * 7 >> 3); let v = 0, n = 0, o = 0;
+  for (let i = 1; i < text.length; i += 2) { const x = PLACE[text.charCodeAt(i)] + PLACE[text.charCodeAt(i + 1)] * 93; v |= x << n; n += x < 457 || x > 8191 ? 14 : 13; do { out[o++] = v; v >>= 8; n -= 8; } while (n > 7); }
+  return out.slice(0, first === 35 ? o - 1 : o);
+}

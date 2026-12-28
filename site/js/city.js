@@ -73,8 +73,8 @@ export class City {
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
     this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra));
     this.corners = new CornerSigns(this.base, small, renderer);
-    this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
+    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
+    for (const w of this.workers) { w.busy = 0; w.onmessage = ({ data }) => { w.busy--; this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); }; }
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30; wet(this.water.material, real, this.wind = this.trees.near.wind); floored(this.water.material);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
@@ -128,7 +128,23 @@ export class City {
     this.object.add(this.earth.object, this.water, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
+  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra };
+    const at = kind === 'base' || kind === 'piers' ? 0 : [...file].reduce((a, c) => a + c.charCodeAt(0), 0) % this.workers.length;   // what needs the same file goes to the same worker, which still has it
+    return new Promise((ok, no) => { this.jobs.set(data.id, { ok, no }); this.queue.push({ data, w: this.workers[at], cell: extra?.cell?.split('_').map(Number) }); this.hand(); }); }
+  /** How long a piece of work can wait: that is, how far its square is from the place looked at or the camera. What lies behind the camera comes later, as do small things that a house may hide. */
+  wait({ data, cell }) {
+    if (!cell) return -1; const [i, j] = cell, { x, y, ex, ey } = this.focus, box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], behind = ((i + .5) * CELL - ex) * (x - ex) + ((j + .5) * CELL - ey) * (y - ey) < 0;
+    return Math.min(gap(box, x, y), gap(box, ex, ey)) + (behind ? 1200 : 0) + (data.kind === 'fronts' ? 500 : data.kind === 'lawns' ? 250 : 0);
+  }
+  /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. */
+  hand() {
+    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= 5) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.busy++; q.w.postMessage(q.data); }
+  }
+  /** Receives finished parts, a few megabytes for each picture, so that none has to wait for many at once. */
+  take(room = 6e6) {
+    clearTimeout(this.late); this.late = 0; while (this.inbox.length && room > 0) { const { id, out, size, error } = this.inbox.shift(), j = this.jobs.get(id); this.jobs.delete(id); room -= size || 0; error ? j.no(new Error(error)) : j.ok(out); }
+    if (this.inbox.length) this.late = setTimeout(() => this.take(), 50);
+  }
 
   async start() {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
@@ -165,6 +181,10 @@ export class City {
     const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
+  /** Once the graphics card has a square's walls, forget all here but the corners, which a tap still needs: 70 of 160 MB. */
+  lighten(m) { for (const name of ['wall', 'look', 'spot']) m.geometry.attributes[name].onUpload(function () { this.array = null; }); return m; }
+  /** After the graphics card lost everything, the squares have to come again. */
+  again() { for (const [k, c] of [...this.cells]) this.drop(k, c); for (const c of this.large.values()) { c.dead = true; if (c.mesh) { this.mid.remove(c.mesh); c.mesh.geometry.dispose(); } } this.large.clear(); }
   /** Remember the box around a mesh, as [x, y, x, y, height] of the map: cull() draws it only when that is in sight. */
   boxed(m) {
     m.userData.box = boxOf(m.geometry.attributes.position.array, m.geometry.index.array, m.position); m.userData.on = true; m.frustumCulled = false; return m;
@@ -177,6 +197,7 @@ export class City {
   }
   /** Before each picture: draw only the houses in sight, those close by in their full shape. (x, y) is the place looked at from D metres away. */
   cull(camera, x, y, D) {
+    if (this.inbox.length) this.take();
     const e = camera.position, { cover, view, scale } = this, { planes } = view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), low = D < 1500 && e.y < 250 && !(scale < .999) && this.glass.uSolid.value > .98;
     this.eye = { x: e.x, y: -e.z }; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
@@ -217,14 +238,14 @@ export class City {
       let c = this.large.get(k); if (c) { c.used = now; continue; } if (++fresh > 40) break;
       this.large.set(k, c = { used: now, mesh: null });
       this.ask('packed', `f/${file}.json`, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-        if (c.dead || !g.index.length) return; const m = c.mesh = this.solid(g); m.castShadow = false; m.position.set(i * CELL, 0, -j * CELL); this.levels(m, g); this.mid.add(m); this.changed = true;
+        if (c.dead || !g.index.length) return; const m = c.mesh = this.lighten(this.solid(g)); m.castShadow = false; m.position.set(i * CELL, 0, -j * CELL); this.levels(m, g); this.mid.add(m); this.changed = true;
       }).catch(() => this.large.delete(k));
     }
     for (const [k, c] of this.large) if (c.used < now) { if (this.large.size > want.length * 1.4) { c.dead = true; this.large.delete(k); if (c.mesh) { this.mid.remove(c.mesh); c.mesh.geometry.dispose(); } } }
     for (const [k, c] of this.large) if (c.mesh) { const all = this.near.visible && this.cells.get(k); c.mesh.userData.on = !(all && all.wait === 0 && all.on); }
   }
-  update(x, y, reach, D) {
-    if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
+  update(x, y, reach, D, camera) {
+    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
   }
@@ -248,7 +269,7 @@ export class City {
     const c = { used: 0, parts: [], names: [], wait: 0, i, j };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); m.userData.on = c.on !== false; this.changed = true; } };
     const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-      c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.solid(part); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); this.levels(m, part); keep(this.near, m); }
+      c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
     if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
