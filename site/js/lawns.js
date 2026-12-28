@@ -10,6 +10,7 @@ import { PHOTO } from './earth.js';
 import { FALLEN } from './litter.js';
 import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
+import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
 import { BASKET, BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
@@ -154,12 +155,13 @@ const settle = `float made = floor(tint.a * 255. + .5), own = spot.w; vec3 shape
     float seed = own / 255.;
   #endif`;
 
+const EACH = '(floor(spot.w / 256.) * .07)';   // for what stands on hills: its own height comes with it, in steps of 7 cm
 function material(kind, uniforms, depth, lift = 0) {
-  const size = { [BUSH]: '1.05', [FLOWERS]: '1.', [REEDS]: '1.1', [FERN]: '1.1', [BOULDER]: '.95' }[kind] || '1.', defines = { KIND: kind, KIND_SIZE: size, LIFT: lift.toFixed(2) };
+  const size = { [BUSH]: '1.05', [FLOWERS]: '1.', [REEDS]: '1.1', [FERN]: '1.1', [BOULDER]: '.95' }[kind] || '1.', defines = { KIND: kind, KIND_SIZE: size, LIFT: +lift === lift ? lift.toFixed(2) : lift };
   const m = depth ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   m.defines = { ...m.defines, ...defines }; m.customProgramCacheKey = () => 'lawn' + kind + (depth ? 'd' : '') + lift;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', depth ? '' : 'vec3 objectNormal = turned(normal);').replace('#include <begin_vertex>', `${settle}
+    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', depth ? '' : 'vec3 objectNormal = turned(normal);').replace('#include <begin_vertex>', `${lift === EACH ? settle.replace('own = spot.w', 'own = mod(spot.w, 256.)') : settle}
       ${depth ? `if (made == ${OF.LINKS}. || made == ${OF.PICKETS}. || made == ${OF.NET}. || made == ${OF.PETALS}.) shape = vec3(0.);` : ''} vOwn = shape; vec3 transformed = turned(shape) + vec3(spot.x, LIFT, spot.y); ${LUMP.includes(kind) && kind !== BOULDER || kind === HEDGE ? 'transformed.xz += vec2(.05, .035) * shape.y * sin(uWind * 1.7 + spot.x * .7 + shape.x * 3.);' : ''} vTint = vec4(tint.rgb, made); vLeaf = leaf; vSeed = vec2(seed, own); vWhere = transformed + modelMatrix[3].xyz;`);
     if (depth) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; varying vec4 vTint; varying vec3 vLeaf;').replace('#include <alphatest_fragment>', `if (vTint.a > ${OF.LEAVES}. - .5 && vTint.a < ${OF.LEAVES}. + .5 && texture(uLeaves, vLeaf).a < .4) discard; if (vTint.a > ${OF.REED}. - .5 && vTint.a < ${OF.REED}. + .5 && fract(vLeaf.x * 7.) > .4) discard;`); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform sampler2DArray uGround; uniform float uDay; uniform vec3 uPaints[${BRIGHT.length}], uBlooms[${BLOOM.length}]; varying vec4 vTint; varying vec3 vOwn, vLeaf, vWhere; varying vec2 vSeed; ${NOISE} ${READ}
@@ -178,6 +180,8 @@ function material(kind, uniforms, depth, lift = 0) {
         else if (made == ${OF.CONCRETE}) { base *= mix(1., gritty(2, vec2(vOwn.z + vOwn.x, vOwn.y) / 2.3), .6) * mix(1., gritty(1, vec2(vOwn.z, vOwn.y) / 6.), .5); if (KIND == ${WALL} && vOwn.y < 1.2) base *= .9; }
         else if (made == ${OF.PLANKS}) { vec2 q = vLeaf.xy, i = vec2(floor(q.x / .30), 0.); i.y = floor(q.y / 2.7 + dice(vec2(i.x, 7.))); float along = abs(fract(q.y / 2.7 + dice(vec2(i.x, 7.)) + .5) - .5) * 2.7; base *= (.82 + .30 * dice(i)) * mix(1., gritty(2, q / 1.9), .6) * (1. - .6 * max(thread(q.x, .30, .012, w), clamp((.006 - along) / w + .5, 0., 1.))); float lamp_ = abs(fract(q.y / 5.) - .5) * 5.; glow = base * vec3(1.5, 1.05, .62) * night * (.16 + .22 * exp(-lamp_ * lamp_ * .55)); }
         else if (made == ${OF.SOIL}) { vec2 q = vWhere.xz; float moss = smoothstep(.35, .65, cloudy(q * 1.3) * .6 + cloudy(q * 5.) * .4); base = mix(base * (.5 + .7 * cloudy(q * 7.)), vec3(.050, .078, .024) * (.5 + .9 * cloudy(q * 9.)), moss); }
+        else if (made == ${OF.TURF}) { vec2 q = vWhere.xz; float near = 1. - smoothstep(.01, .06, w); base *= (.45 + .55 * cloudy(q * .55) + .55 * cloudy(q * 2.3)) * mix(1., .55 + .9 * cloudy(q * 31.), near); base = mix(base, base * vec3(1.25, 1.05, .8), smoothstep(.45, .7, cloudy(q * .31 + 9.))); }
+        else if (made == ${OF.SLAB}) { vec2 q = vWhere.xz + vOwn.y * vec2(.7, .7); float near = 1. - smoothstep(.01, .06, w); base *= (.86 + .28 * cloudy(q * .9)) * mix(1., gritty(2, q / 2.3), .6 * near); }
         else if (made == ${OF.ROCK}) base *= mix(1., gritty(1, vWhere.xz * .5 + vOwn.y), .8) * (.75 + .5 * cloudy(vWhere.xz * 1.9)) * mix(.55, 1., clamp(vOwn.y * 3., 0., 1.));
         else if (made == ${OF.LIGHT}) { base *= .8; glow = vec3(1.35, 1.05, .66) * night; }
         if (KIND >= ${BUSH} && KIND < ${BOULDER} && made != ${OF.PETALS} || KIND == ${HEDGE}) base = mix(vec3(dot(base, vec3(.3, .59, .11))), base, .88) * .66; if (solid < .06) discard; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = solid;`)
@@ -262,7 +266,7 @@ export class Lawns {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(much * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('patch_', a); g.instanceCount = 0; const uniforms = { ...lit, ...u, uReach: { value: reach }, uFrom: { value: from } }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, lights: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; this.object.add(m); return { m, a, side, reach, much };
     };
     this.patches = []; this.sow = () => { this.patches = [patch(blades(small ? .30 : .165, 6), bladeVertex, bladeFragment, 6, small ? 13 : 21, 90), patch(stones(13), stoneVertex, stoneFragment, 13, small ? 60 : 110, 330), patch(shrubs(12, false), shrubVertex, shrubFragment, 12, small ? 45 : 85, 230, small ? 10 : 20), patch(shrubs(12, true), shrubVertex, shrubFragment, 12, small ? 10 : 20, 24)]; };
-    this.high = new HighLine(small, (kind, lift, depth) => material(kind ?? TABLE, u, depth, lift)); this.glow(u); this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
+    this.high = new HighLine(small, (kind, lift, depth) => material(kind ?? TABLE, u, depth, lift)); this.island = new Island(small, base, (kind, own, depth) => material(kind ?? TABLE, u, depth, own ? EACH : 0)); this.glow(u); this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
   /** Tell it which meshes are land, so that the plan can show them: `kind` is one of TELL. */
   under(group, kind) { for (const m of group.children) this.land.push([m, kind]); }
@@ -299,6 +303,7 @@ export class Lawns {
 
   /** Load the squares round the camera at (x, y), h metres up, and draw them if `on`; `amount` is how far the realistic look has faded in. */
   update(x, y, h, on, amount) {
+    if (this.island.update(x, -y, h, on)) this.changed = true;
     if (this.small) { if (h < LOW && on) { if (this.low) { this.low(); this.low = null; } else if (!this.begun && this.quays) this.begin(); } else if (h > HIGH && this.begun && this.quays) this.letGo(); if (!this.begun) { this.object.visible = this.high.object.visible = false; this.close.value = 0; return; } }
     if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {

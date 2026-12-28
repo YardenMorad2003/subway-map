@@ -7,6 +7,7 @@ import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
+import { island } from './island.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 /** Lay the aerial photo over a flat surface. */
@@ -131,6 +132,7 @@ export class City {
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
       this.ask('base', 'piers.json').then(b => this.object.add(mesh(b.land, this.landMat, -19.5))),   // without them the trees on the piers seem to stand on the water
+      island(this.own).then(m => this.object.add(m)),
       this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2, 40000), mesh(b.parks, this.parkMat, -19.2, 40000))),
       json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
