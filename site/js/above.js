@@ -20,8 +20,8 @@ export const ABOVE = `
   vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.10, 1.36), above() * uDay); }`;
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
 export const WALLS_ABOVE = `
-  /** vPaint is what a wall really sends back of the light (tools/walls/true.py), so there is little left to do: from above one sees more of the soot, which differs from house to house, and is thickest under ledges and near the street. */
-  vec3 wallAbove(vec3 c, float own, bool glass) { return glass ? c : mix(c, graded(c, .22, 1.10, 1.04) * (.80 + .32 * own), above()); }`;
+  /** vPaint is what a wall really sends back of the light (tools/walls/true.py), so there is little left to do: from above one sees more of the soot, which differs from house to house, and is thickest under ledges and near the street. The film (picture.js) adds colour to brick, so a little is taken out here. */
+  vec3 wallAbove(vec3 c, float own, bool glass) { if (glass) return c; float l = dot(c, vec3(.3, .59, .11)); return mix(c, mix(vec3(l), c, .88) * (1.2 - .088 / (l + .22)) * (.80 + .32 * own), above()); }`;
 
 /** In the aerial photos streets are a smear of cars, trees and their shade. Further off than streets.js draws them, they get an even coat of asphalt in the same grey, with a paler rim for the sidewalks. `m` is the material of the plain look's streets. */
 export function asphalt(m) {

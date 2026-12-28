@@ -44,7 +44,7 @@ ROWS = [
     ('712 Fifth Avenue', 1077363, 'afaba2', '33393c', None, dict(bay=2.3, floor=3.8, x=(.26, .74), y=(.24, .78), **STONE)),
     ('Nelson Tower', 1014408, 'a39682', '32373a', None, dict(bay=2.3, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
     ('Jacob K. Javits Federal Building', 1001674, '828582', '343b3f', None, dict(bay=1.6, floor=3.9, x=(.16, .84), y=(.18, .84), gloss=.7, vary=.9)),
-    ('10 East 40th Street', 1017601, '948472', '333638', None, dict(bay=2.2, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
+    ('10 East 40th Street', 1017601, '928778', '333638', None, dict(bay=2.2, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
 ]
 
 
