@@ -21,7 +21,7 @@ def true(rgb, kind):
     """rgb 0 to 255, one row for each colour; kind as in looks.py: 3 is glass, 5 a small house."""
     c = (np.asarray(rgb, float) / 255) ** 2.2; kind = np.asarray(kind); l = c @ LUM; to = np.select([kind == 3, kind == 5], [np.interp(l, *GLASS.T), np.interp(l, *HOME.T)], np.interp(l, *WALL.T))
     sat = 1 - c.min(1) / np.maximum(c.max(1), 1e-4); red = np.clip((sat - .45) / .33, 0, 1)
-    calm = np.where(kind == 3, .9, (1 - .14 * np.clip((l - .22) / .3, 0, 1)) * (1 - .28 * red * red * (3 - 2 * red)))[:, None]   # part of the cream of light stone was the evening sun; brick is seldom as red as it looks beside a blue sky: it sends back about half as much green as red
+    calm = np.where(kind == 3, .9, (1 - .14 * np.clip((l - .22) / .3, 0, 1)) * (1 - .45 * red * red * (3 - 2 * red)))[:, None]   # part of the cream of light stone was the evening sun; brick is seldom as red as it looks beside a blue sky: it sends back about half as much green as red
     c = c / np.maximum(l, 1e-4)[:, None] * to[:, None]; return np.clip(np.maximum(to[:, None] + (c - to[:, None]) * calm, .004), 0, 1) ** (1 / 2.2) * 255
 
 

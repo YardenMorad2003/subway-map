@@ -21,8 +21,8 @@ export const ABOVE = `
   vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.0, 1.0), above() * uDay); }`;
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
 export const WALLS_ABOVE = `
-  /** vPaint is what a wall really sends back of the light (tools/walls/true.py), so there is little left to do: from above one sees more of the soot, which differs from house to house, and is thickest under ledges and near the street. */
-  vec3 wallAbove(vec3 c, float own, bool glass) { return glass ? c : mix(c, graded(c, .22, 1.10, 1.04) * (.80 + .32 * own), above()); }`;
+  /** vPaint is what a wall really sends back of the light (tools/walls/true.py), so there is little left to do: from above one sees more of the soot, which differs from house to house, and is thickest under ledges and near the street. The film (picture.js) adds colour to brick, so a little is taken out here. */
+  vec3 wallAbove(vec3 c, float own, bool glass) { if (glass) return c; float l = dot(c, vec3(.3, .59, .11)); return mix(c, mix(vec3(l), c, .88) * (1.2 - .088 / (l + .22)) * (.80 + .32 * own), above()); }`;
 
 /** Where water is (water.js fills these in): white is land, seen straight from above, and the square it shows: corner, 1 / size, whether it is there. */
 export const wet = { uPlan: { value: null }, uShoreBox: { value: new THREE.Vector4() } };
