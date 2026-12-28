@@ -46,16 +46,27 @@ def solow():
 
 
 def grace():
-    b = Building('W. R. Grace Building', -2760.2, 2741.7, -28.84); stone = style('grace stone', 'efebe2', kind='solid'); w0, w1, top, low = -33.2, 31.6, 192.3, 6.; z, y = sweep(15, low, 74, 9.2, 18.7, 2.7); z, y = np.r_[z, 184.5], np.r_[y, y[-1]]
-    wall = style('grace', 'efebe2', '1a1e22', 'e6e1d6', bay=1.32, floor=3.72, kind='bands', x=(.05, .95), y=(.36, .97), every=7, thick=.12, gloss=.7, vary=.7, deep=.5, start=6.); end = style('grace end', 'efebe2', '1a1e22', bay=4.6, floor=3.72, kind='bands', x=(.03, .97), y=(.36, .97), every=2, thick=.1, gloss=.7, deep=.5, start=6.)
+    """White travertine that sweeps out to 42nd and 43rd Street. Eight ribs run down each front, so that the curve shows from anywhere; behind them the floors are dark glass between stone bands."""
+    b = Building('W. R. Grace Building', -2760.2, 2741.7, -28.84); white = 'e9e3d6'; stone = style('grace stone', white, kind='solid', shine=.04); w0, w1, top, low = -33.2, 31.6, 192.3, 7.4; eave = 184.5; z, y = sweep(12, low, 78, 9.6, 18.7, 2.5); z, y = np.r_[z, eave], np.r_[y, y[-1]]
+    wall = style('grace', 'ddd6c7', '14181c', 'cfc7b6', bay=64.8 / 49, floor=3.72, kind='bands', x=(.06, .94), y=(.33, .97), gloss=.8, vary=.8, deep=.5, start=7.4); end = style('grace end', white, '14181c', bay=4.6, floor=3.72, kind='bands', x=(.04, .96), y=(.36, .97), every=2, thick=.1, gloss=.8, deep=.5, start=7.4)
+    lobby = style('grace lobby', '6a5f4c', '20272c', '2a2c2c', bay=3.2, floor=7.2, x=(.03, .97), y=(.02, .96), gloss=.8, vary=.3, night=.45); under = style('grace under', 'b5ad9d', kind='solid')
+    ribs = np.linspace(w0, w1, 8); half, out = .62, .85   # the ribs' half width and how far they stand out: read off photographs
     for s in (1, -1):
-        f = lambda x: x if s > 0 else w0 + w1 - x
-        for i in range(len(z) - 1): b.face([(f(w0), -s * y[i], z[i]), (f(w1), -s * y[i], z[i]), (f(w1), -s * y[i + 1], z[i + 1]), (f(w0), -s * y[i + 1], z[i + 1])], wall)
-        b.wall((f(w0), -s * y[-1]), (f(w1), -s * y[-1]), 184.5, top, stone); e = w1 if s > 0 else w0
-        for t in (1, -1): b.face([(e, t * (y[-1] - 5), low)] + [(e, t * v, u) for u, v in zip(z, y)] + [(e, t * (y[-1] - 5), 184.5)], stone)
-        b.wall((e, -s * (y[-1] - 5)), (e, s * (y[-1] - 5)), low, 184.5, end); b.wall((e, -s * y[-1]), (e, s * y[-1]), 184.5, top, stone)
-        b.prism(np.array([(f(w0), -s * y[0]), (f(w1), -s * y[0]), (f(w1), 0), (f(w0), 0)]), 0, low, style(f'grace foot {s}', 'e4dfd3', '20262a', bay=8, floor=6, x=(.1, .9), y=(.0, .8), gloss=.5, deep=1.), False)
-    c = (w0 + w1) / 2; b.flat(rect(c, 0, w1 - w0, 2 * y[-1]), 190.8); inner = rect(c, 0, w1 - w0 - 1, 2 * y[-1] - 1)
+        for i in range(len(z) - 1):
+            q = lambda a, c, u, v: [(a, -s * (y[i] + u), z[i]), (c, -s * (y[i] + v), z[i]), (c, -s * (y[i + 1] + v), z[i + 1]), (a, -s * (y[i + 1] + u), z[i + 1])]
+            b.face(q(w0, w1, 0, 0) if s > 0 else q(w1, w0, 0, 0), wall)
+        for x in ribs:   # one rib: its front and its two sides, bending with the wall
+            l, r = max(x - half, w0), min(x + half, w1)
+            for i in range(len(z) - 1):
+                for u, v in ((l, r),) if s > 0 else ((r, l),): b.face([(u, -s * (y[i] + out), z[i]), (v, -s * (y[i] + out), z[i]), (v, -s * (y[i + 1] + out), z[i + 1]), (u, -s * (y[i + 1] + out), z[i + 1])], stone)
+                for x_ in (l, r): b.face([(x_, -s * y[i], z[i]), (x_, -s * (y[i] + out), z[i]), (x_, -s * (y[i + 1] + out), z[i + 1]), (x_, -s * y[i + 1], z[i + 1])], stone)
+            b.face([(l, -s * y[-1], eave), (r, -s * y[-1], eave), (r, -s * (y[-1] + out), eave), (l, -s * (y[-1] + out), eave)], stone)
+            b.box((l + r) / 2, -s * (y[0] + out - 1.), r - l, 2., 0, low, stone, stone)   # and down to the sidewalk as a pier
+        b.wall(*(((w0, -s * (y[-1] + out)), (w1, -s * (y[-1] + out))) if s > 0 else ((w1, -s * (y[-1] + out)), (w0, -s * (y[-1] + out)))), eave, top, stone); b.face([(w0, -s * y[-1], eave), (w1, -s * y[-1], eave), (w1, -s * (y[-1] + out), eave), (w0, -s * (y[-1] + out), eave)], under)
+        b.face([(w0, -s * (y[0] + out), low), (w1, -s * (y[0] + out), low), (w1, -s * (y[0] - 3.2), low), (w0, -s * (y[0] - 3.2), low)], under); e = w1 if s > 0 else w0
+        for t in (1, -1): b.face([(e, t * (y[-1] - 5), low)] + [(e, t * v, u) for u, v in zip(z, y)] + [(e, t * (y[-1] - 5), eave)], stone)
+        b.wall((e, -s * (y[-1] - 5)), (e, s * (y[-1] - 5)), low, eave, end); b.wall((e, -s * (y[-1] + out)), (e, s * (y[-1] + out)), eave, top, stone)
+    c = (w0 + w1) / 2; b.prism(rect(c, 0, w1 - w0 - 1, 2 * y[0] - 6.4), 0, low, lobby, False); deep = 2 * (y[-1] + out); b.flat(rect(c, 0, w1 - w0, deep), 190.8); inner = rect(c, 0, w1 - w0 - 1, deep - 1)
     b.prism(inner[::-1], 190.8, top, stone, False); b.box(c + 9, 0, 30, 14, 190.8, 195.4, style('grace plant', '9a968d', kind='solid')); return b
 
 
