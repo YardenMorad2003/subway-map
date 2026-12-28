@@ -168,8 +168,24 @@ export class City {
     const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
-  /** Once the graphics card has a square's walls, forget all here but the corners, which a tap still needs: 70 of 160 MB. */
-  lighten(m) { for (const name of ['wall', 'look', 'spot']) m.geometry.attributes[name].onUpload(function () { this.array = null; }); return m; }
+  /** Once the graphics card has a part of a square, forget its numbers here: 140 of 170 MB. lend() can still ask for its shape. */
+  lighten(m) {
+    const { gl } = this.earth, { attributes: { position, wall, look, spot }, index } = m.geometry; for (const a of [wall, look, spot]) a.onUpload(function () { this.array = null; });
+    for (const [a, bound] of [[position, gl.ARRAY_BUFFER_BINDING], [index, gl.ELEMENT_ARRAY_BUFFER_BINDING]]) a.onUpload(function () { this.there = gl.getParameter(bound); this.type = this.array.constructor; this.array = null; });
+    return m;
+  }
+  /** Fetches the corners and triangles of a part back from the graphics card, for the last three parts asked for and for two seconds. */
+  lend(m) {
+    const { gl } = this.earth, both = [m.geometry.attributes.position, m.geometry.index], back = m => { this.lent.delete(m); for (const a of [m.geometry.attributes.position, m.geometry.index]) if (a.there) a.array = null; }; this.lent ||= new Set();
+    if (!both[0].array || !both[1].array) for (const a of both) { gl.bindBuffer(gl.COPY_READ_BUFFER, a.there); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, a.array = new a.type(a.count * a.itemSize)); gl.bindBuffer(gl.COPY_READ_BUFFER, null); }
+    this.lent.delete(m); this.lent.add(m); if (this.lent.size > 3) back(this.lent.values().next().value); clearTimeout(this.lending); this.lending = setTimeout(() => this.lent.forEach(back), 2000);
+  }
+  /** Where a ray (of a THREE.Raycaster) meets the houses, the nearest first. */
+  struck(ray) {
+    const hits = [], box = new THREE.Box3(), high = Math.min(1, this.scale ?? 1);
+    for (const m of [...this.near.children, ...this.mid.children]) { const { on, box: b, whole } = m.userData; if (!on || !ray.ray.intersectsBox(box.set(box.min.set(b[0], -1, -b[3]), box.max.set(b[2], b[4] * high + 1, -b[1])))) continue; this.lend(m); const was = m.geometry.groups; m.geometry.groups = whole; m.raycast(ray, hits); m.geometry.groups = was; }
+    return hits.sort((a, b) => a.distance - b.distance);
+  }
   /** After the graphics card lost everything, the squares have to come again. */
   again() { for (const [k, c] of [...this.cells]) this.drop(k, c); for (const c of this.large.values()) { c.dead = true; if (c.mesh) { this.mid.remove(c.mesh); c.mesh.geometry.dispose(); } } this.large.clear(); }
   /** Remember the box around a mesh, as [x, y, x, y, height] of the map: cull() draws it only when that is in sight. */
@@ -180,7 +196,7 @@ export class City {
   levels(m, { tiles, tall, big, far }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }
     const g = m.geometry, own = m.userData = { tiles, tall, big, far, box, on: true, whole: [{ start: 0, count: far, materialIndex: 0 }], lists: [0, 1].map(() => ({ all: Array.from({ length: 36 }, () => ({ start: 0, count: 0, materialIndex: 0 })), used: [] })) };
-    m.material = [this.wallMat]; g.groups = own.whole; m.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((box[0] + box[2]) / 2 - x, box[4] / 2, -(box[1] + box[3]) / 2 - z), Math.hypot(box[2] - box[0], box[3] - box[1], box[4]) / 2); m.raycast = (ray, hits) => { const was = g.groups; g.groups = own.whole; THREE.Mesh.prototype.raycast.call(m, ray, hits); g.groups = was; };
+    m.material = [this.wallMat]; g.groups = own.whole; m.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((box[0] + box[2]) / 2 - x, box[4] / 2, -(box[1] + box[3]) / 2 - z), Math.hypot(box[2] - box[0], box[3] - box[1], box[4]) / 2);
   }
   /** Before each picture: draw only the houses in sight, those close by in their full shape. (x, y) is the place looked at from D metres away. */
   cull(camera, x, y, D) {

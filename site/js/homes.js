@@ -50,14 +50,14 @@ export class Homes {
 
 /** The spot on a building closest to the middle of a lot, looking straight down in growing circles. On a large lot the house can stand far from the middle. `ray` is any raycaster. */
 export function house(l, ray, city) {
-  const at = { x: l.x, y: l.y }, meshes = [...city.near.children, ...city.mid.children.filter(m => m.userData.on)]; ray.ray.direction.set(0, -1, 0);
+  const at = { x: l.x, y: l.y }; ray.ray.direction.set(0, -1, 0);
   for (const r of [0, 9, 18, 30, 45, 60]) for (let k = 0; k < (r ? 8 : 1); k++) {
-    const x = l.x + r * Math.cos(k * Math.PI / 4), y = l.y + r * Math.sin(k * Math.PI / 4); ray.ray.origin.set(x, 900, -y); if (ray.intersectObjects(meshes, false).length) return { x, y };
+    const x = l.x + r * Math.cos(k * Math.PI / 4), y = l.y + r * Math.sin(k * Math.PI / 4); ray.ray.origin.set(x, 900, -y); if (city.struck(ray).length) return { x, y };
   } return at;
 }
 
 /** Where a tap lands on the buildings, moved a little way inside the wall. */
 export function touch(ray, city) {
-  const hit = ray.intersectObjects([...city.near.children, ...city.mid.children.filter(m => m.userData.on)], false)[0]; if (!hit) return null;
+  const hit = city.struck(ray)[0]; if (!hit) return null;
   const n = hit.face.normal.clone(); if (Math.abs(n.y) > .5) return hit.point; if (n.dot(ray.ray.direction) > 0) n.negate(); return hit.point.clone().addScaledVector(n.setY(0).normalize(), -4);
 }
