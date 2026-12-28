@@ -6,8 +6,9 @@ colours, the width of a bay and the share of glass are close, not measured. What
 import numpy as np
 import shapely
 
-from kit import NAMES, Building, modelled, style
-from ornament import finished, lean
+from heights import moved
+from kit import NAMES, Building, ccw, circle, modelled, style
+from ornament import finished, lean, spire
 from parts import parted
 
 GRID = -29.24
@@ -54,6 +55,44 @@ def city(name, bin_, tiers, slope=None, roof=None, turn=GRID, least=0., steep=.6
     return modelled(name, bin_, looks(tiers, None, slope, roof, steep), turn, least, [t for t, _ in tiers[:-1]] if isinstance(tiers, list) else ())
 
 
+def without(b, outline, top):
+    """Takes out what stands on an outline (in the building's own axes) and is no higher than that."""
+    g = shapely.Polygon(outline).buffer(.25); b.faces = [(s, p) for s, p in b.faces if p[:, 2].max() > top + .1 or not shapely.covers(g, shapely.MultiPoint(p[:, :2] @ b.R.T))]; return b
+
+
+def raised(b, pairs): b.faces = [(s, np.c_[p[:, :2], moved(pairs, p[:, 2])]) for s, p in b.faces]; return b
+
+
+def transportation():
+    """225 Broadway: steps and roof in the shape of OpenStreetMap, at the heights of the laser scan of 2017, which also shows the low wing behind it."""
+    base, wall = stone('d6cbb2', bay=4.4, floor=9, x=(.2, .8), y=(.1, .85)), stone('c9ae86', bay=2.7, floor=3.65); b = osm('225 Broadway (Transportation Building)', [(18, base), (400, wall)], slope=solid('7f9a86'))
+    without(b, [(25.1, 13.9), (23.5, -16.7), (-25.2, -13.9), (-23.5, 16.6)], 75); raised(b, [[87, 87], [93, 100], [105, 112], [150, 158], [166, 166.5]])
+    p = [(25.1, 13.9), (23.5, -16.7), (-18.2, -14.4), (-17, 16.2)]; b.prism(p, 0, 18, base, False); b.prism(p, 18, 87, wall); b.prism([(-17, 16.2), (-17.7, -3), (-24.4, -3), (-23.5, 16.6)], 0, 60, wall); b.prism([(-17.7, -3), (-18.2, -14.4), (-25.2, -13.9), (-24.4, -3)], 0, 12, wall); return b
+
+
+def warren():
+    """101 Warren Street, with its forest of pines on the roof of the shops. Heights are from the laser scan of 2017; it shows the trees too, but where each one stands is made up."""
+    grid = S('cdc6b4', '4a5a62', '9aa39b', bay=1.55, floor=3.5, x=(.3, .94), y=(.08, .94), gloss=.8, vary=.4, deep=.3); b = osm('101 Warren Street', grid, {'#405e5e': glazed('6f8a88', '486866', floor=3.5), '#000000': glazed('4b5a5e', '35444a', floor=3.5)}, least=.5)
+    wing = [(42.3, 38.4), (60.9, 37.8), (80.1, -21.1), (21, -40.2), (22.1, -21.4), (58.5, -10.8)]; without(b, wing, 47.4); raised(b, [[16, 16], [50, 42], [53, 45], [120, 118], [130.5, 124]])
+    b.prism([(42.3, 38.4), (60.9, 37.8), (77.1, -12), (58.5, -10.8)], 0, 33.5, grid); b.prism([(58.5, -10.8), (77.1, -12), (80.1, -21.1), (21, -40.2), (22.1, -21.4)], 0, 47, grid)
+    rng = np.random.default_rng(101); pine = [solid('4d5f3c'), solid('435537')]; bed = shapely.Polygon([(-61, -8.5), (-67, 9.5), (33, 7), (43, 34), (55, -7), (24, -9.5)]).buffer(-1.5)
+    for k, q in enumerate(q for q in ((x + rng.uniform(-1.6, 1.6), y + rng.uniform(-1.4, 1.4)) for x in np.arange(-66, 56, 6.2) for y in np.arange(-8, 36, 5.6)) if shapely.contains_xy(bed, *q)): spire(b, circle(*q, rng.uniform(2, 2.8), 5, rng.uniform(0, 72)), 17, rng.uniform(21.5, 24.5), pine[k % 2])
+    return b
+
+
+def moynihan():
+    """Daniel Patrick Moynihan Courthouse: a slab with hollowed ends between four corner blocks, bays of two heights at its ends, and a lower wing. All of it is drawn from the laser scan of 2017."""
+    base, wall, pale = stone('bdb5a6', '3a4145', bay=4.4, floor=8.6, x=(.26, .74), y=(.14, .84), deep=.5), stone('c4bcac', '3f484d', bay=2.2, floor=4.3, x=(.24, .76), y=(.24, .82)), solid('c4bcac'); b = Building('Daniel Patrick Moynihan Courthouse', -4279, -1804.2, GRID)
+    slab = [(-34.5, -41), (18, -43.2), (20.5, -12.5), (-35.1, -9.8)]; west, east = [(-35.2, -13.5), (-39.5, -17.7), (-41.1, -23.7), (-40.3, -30.8), (-37, -36), (-34.7, -37)], [(18.4, -39), (21.7, -39.2), (23.8, -34.6), (25.1, -28.6), (24.8, -22.6), (22.6, -16.8), (20.1, -16.5)]
+    for p, z in ((slab, 128), (west, 104), (east, 74)): b.prism(p, 0, 34.4, base, False); b.prism(p, 34.4, z, wall)
+    body = ccw([(-34.4, -10.4), (-33.5, -15.5), (-28, -17.5), (-24.5, -21.5), (-23.3, -25.5), (-24.5, -29.5), (-28.5, -33.5), (-34, -35.5), (-33.9, -40.4), (17.4, -42.6), (14.5, -37), (11, -34), (8.5, -30), (8, -26), (9, -22), (12, -18.5), (16, -16.5), (19.9, -13.1)]); deck = ccw([(-19.5, -13.6), (5, -14.8), (5.5, -20), (4.6, -26), (5, -32), (7.5, -39), (-21, -37.7), (-20.3, -32), (-19.5, -25.5), (-20, -19)])
+    b.prism(body, 128, 138, wall, False); b.flat(body, 138, pale, [deck]); b.prism(deck, 131, 138, pale, False); b.flat(deck, 131)
+    for p in ([(-33.5, -10.8), (-21, -11.4), (-21.3, -15.4), (-33, -15)], [(5.5, -12.9), (19.2, -13.5), (16, -16.3), (12, -18), (5.7, -17.5)], [(-33.6, -36), (-33.4, -40.1), (-21, -40.6), (-21.5, -36.5)], [(4.5, -41.7), (16.8, -42.2), (14.2, -37.3), (4.6, -36.8)]): b.prism(p, 138, 140.4, pale)
+    for x in (-15, -5.5, 2): b.box(x, -25.8, 7 if x < 0 else 4, 6, 131, 137, solid('a9a69c'))
+    b.prism([(-24.5, -9.5), (-1.5, -11), (3, 48), (-19, 49)], 0, 47.8, wall); b.prism([(-1.5, -11), (6.5, -11.5), (10, 37.5), (2.2, 38)], 0, 32.4, wall); b.prism([(-32.3, -9.5), (-24.5, -9.8), (-20.6, 39.5), (-28.9, 40.4)], 0, 8.4, base)
+    b.prism([(30.4, -44.4), (25.1, -50.2), (2.2, -46.7), (2.5, -42.4), (18, -43.1), (18.4, -39), (21.7, -39.2), (23.8, -34.6), (25.1, -28.6)], 0, 32.5, base); return b
+
+
 def towers():
     """Tall ones that need no more than their own walls."""
     out = []; add = out.append
@@ -70,7 +109,7 @@ def towers():
     add(osm('Millennium Hilton (55 Church Street)', glazed('15181b', '1e252b', '181c1f', bay=1.6, floor=3, x=(.03, .97), y=(.05, .97), shine=.6, vary=.2)))
     add(osm('32 Old Slip', S('9d978d', '3b4a50', '4a5558', bay=1.6, floor=3.95, kind='bands', x=(.03, .97), y=(.38, .96), gloss=.9, vary=.25), {'#505e61': glazed('3f4d52', '2e3b41', '3a474c', y=(.34, .98), vary=.25)}))
     add(osm('17 State Street', glazed('a9b9c4', '7f98a8', '93aab8', floor=3.75, y=(.08, 1), shine=.85, vary=.12), {'#ffffff': stone('d9d9d4', '4a565d', bay=1.8, floor=3.75), '#d3d2cf': glazed('b9c3c9', '8297a4', floor=3.75, shine=.7)}))
-    add(osm('225 Broadway (Transportation Building)', [(18, stone('d6cbb2', bay=4.4, floor=9, x=(.2, .8), y=(.1, .85))), (400, stone('c9ae86', bay=2.7, floor=3.65))], slope=solid('7f9a86')))
+    add(transportation())
     add(osm('2 Gold Street', stone('c4b592', '434d52', bay=2.9, floor=2.95, x=(.2, .8), y=(.25, .85))))
     add(osm('125 Broad Street', S('c3bdaf', '343b40', bay=1.7, floor=3.85, x=(.16, .84), y=(.28, .84), gloss=.6, vary=.35, deep=.6)))
     add(osm('Tribeca Tower', S('b27a63', '4a555b', bay=2.8, floor=2.9, kind='bands', x=(.06, .94), y=(.34, .88), gloss=.7, vary=.5)))
@@ -89,7 +128,7 @@ def towers():
     add(osm('99 Washington Street', stone('d6d5ca', '57636a', bay=3, floor=2.85, x=(.2, .8), y=(.26, .86), deep=.12)))
     add(osm('32 Avenue of the Americas (AT&T Long Lines)', stone('a98a68', '37393a', '8d7054', bay=2.1, floor=3.95, x=(.3, .7), y=(.24, .8), every=4, thick=.2), {'#778899': glazed('9aa6ac', '5f737e', bay=1.6, floor=4)}, slope=solid('9aa4a8', shine=.3), least=1))
     add(osm('39 Broadway (Harriman Building)', [(18, stone('d0c4a8', bay=4.2, floor=6)), (400, stone('cfbf9d', bay=2.5, floor=3.6))]))
-    add(osm('Daniel Patrick Moynihan Courthouse', [(34, stone('bdb5a6', '3a4145', bay=4.4, floor=8.6, x=(.26, .74), y=(.14, .84), deep=.5)), (400, stone('c4bcac', '3f484d', bay=2.2, floor=4.3, x=(.24, .76), y=(.24, .82)))]))
+    add(moynihan())
     add(osm('22 Cortlandt Street', S('c8c2ac', '2f363a', 'a7a290', bay=1.6, floor=3.85, x=(.22, .82), y=(.28, .9), gloss=.7, vary=.35, deep=.3), {'#201d1f': glazed('26282a', '2c3338')}))
     add(osm('50 Broadway', stone('c6bea9', bay=2.5, floor=3.6)))
     add(osm('63 Wall Street', [(22, stone('d3c6ab', bay=3.6, floor=5)), (400, stone('d6c7a9', bay=2.3, floor=3.6))], slope=solid('8d8a7f')))
@@ -106,7 +145,7 @@ def towers():
     add(osm('One Exchange Plaza', S('c5a987', '3f4a50', bay=1.6, floor=3.85, kind='bands', x=(.05, .95), y=(.42, .92), gloss=.8)))
     add(osm('80 Broad Street', [(16, stone('b9a58e', bay=3.4, floor=5.2)), (400, stone('d6cbb8', '383d40', bay=2.3, floor=3.6))]))
     add(osm('200 Water Street', S('b9bdb4', '3d474c', '93a097', bay=1.55, floor=3.85, x=(.08, .92), y=(.34, .94), shine=.15, gloss=.8)))
-    add(osm('101 Warren Street', S('cdc6b4', '4a5a62', '9aa39b', bay=1.55, floor=3.5, x=(.3, .94), y=(.08, .94), gloss=.8, vary=.4, deep=.3), {'#405e5e': glazed('6f8a88', '486866', floor=3.5), '#000000': glazed('4b5a5e', '35444a', floor=3.5)}, least=.5))
+    add(warren())
     add(osm('55 Broad Street', glazed('63676a', '30383e', '4a5054', floor=3.85, x=(.08, .92), y=(.3, .96), shine=.25, vary=.4)))
     add(osm('175 Water Street', S('b3a08b', '3c464c', bay=1.6, floor=3.9, kind='bands', x=(.05, .95), y=(.4, .92), gloss=.85), {'#5b656e': glazed('7d8c96', '485a66', floor=3.9)}))
     add(osm('The Visionaire', S('c89f72', '5d707a', '9b8465', bay=1.6, floor=3.35, x=(.12, .88), y=(.28, .94), gloss=.9, vary=.35), {'': glazed('b4c2c8', '75909c', floor=3.35)}))
