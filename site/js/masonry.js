@@ -62,7 +62,7 @@ export const MASONRY = `
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
     float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
-    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .42 + runs * .30) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
+    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .40 + runs * .24) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
     if (m == 0 && below > 1.5) {   // mended patches, their edges along the courses
       vec2 q = at / vec2(3.36, 2.68), i = floor(q), f = fract(q); float h = hash(vec3(i, face + 51.)); if (h < .055) { vec2 lo = vec2(.05 + .3 * fract(h * 97.), .1 + .3 * fract(h * 231.)), hi = lo + vec2(.25 + .4 * fract(h * 411.), .2 + .35 * fract(h * 713.)), w = wide / vec2(3.36, 2.68) + .004; c *= mix(vec3(1.), h < .028 ? vec3(1.18, 1.16, 1.12) : vec3(.84, .86, .90), inside(lo.x, hi.x, f.x + .016 * mod(floor(at.y / .067), 2.), w.x) * inside(lo.y, hi.y, f.y, w.y)); }
     }
