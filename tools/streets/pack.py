@@ -75,8 +75,10 @@ def paved(r, s, p, m, wide, i, j):
     h = np.concatenate([houses(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]); h = h[shapely.intersects(h, wide)]
     if not len(h): return s
     join, cut, both, grow = shapely.union_all, shapely.difference, shapely.intersection, lambda g, by: shapely.buffer(g, by, quad_segs=2)   # without a grid, which makes these five times slower; whole() puts the result on one
-    h = join(grow(h, .05)); bare = join([p, m, r]); curb = cut(both(grow(r, 5.5), grow(h, 5.5)), join([bare, h])); lone = cut(curb, grow(s, 5)); s = join([s, both(curb, grow(lone, 6))])
-    gap = cut(both(shapely.buffer(shapely.buffer(join([s, h]), 1.7, join_style='mitre'), -1.7, join_style='mitre'), grow(s, 3.6)), join([bare, shapely.buffer(h, -.3)])); return whole(shapely.set_precision(join([s, gap]), .01))
+    h = join(grow(h, .05)); each = polygons(h); large = shapely.area(each) > 220; rows, lots = join(each[large]), join(each[~large])   # rows of houses and large buildings; houses that stand alone keep their front yards
+    bare = join([p, m, r]); curb = cut(both(grow(r, 5.5), grow(rows, 5.5)), join([bare, h])); lone = cut(curb, grow(s, 5)); s = join([s, both(curb, grow(lone, 6))])
+    close = lambda g, by: both(shapely.buffer(shapely.buffer(join([s, g]), by, join_style='mitre', mitre_limit=2), -by, join_style='mitre', mitre_limit=2), grow(s, by * 2 + .2)); gap = cut(join([close(rows, 2.5), close(lots, .8)]), join([bare, shapely.buffer(h, -.3)]))
+    return whole(shapely.set_precision(join([s, shapely.buffer(shapely.buffer(gap, -.25, join_style='mitre'), .3, join_style='mitre', mitre_limit=2)]), .01))
 
 
 def cell(job):
