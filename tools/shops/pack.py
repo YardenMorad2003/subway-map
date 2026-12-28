@@ -39,15 +39,16 @@ def papers():
 
 
 def scrawl():
-    """Spray paint on a shutter: loops and strokes, no words."""
-    k = 3; tone = Image.new('RGB', (W * k, H * k), '#20242c'); mask = Image.new('L', tone.size, 0); d, a = ImageDraw.Draw(tone), ImageDraw.Draw(mask); inks = ['#1c1c22', '#d8dce0', '#c02a3a', '#2a5ac0', '#20a090', '#e0a020']
-    def stroke(p, wide, ink):
-        q = [tuple(np.array(p[i]) * (1 - t) ** 2 + 2 * t * (1 - t) * np.array(p[i + 1]) + t * t * np.array(p[i + 2])) for i in range(0, len(p) - 2, 2) for t in np.linspace(0, 1, 40)]
-        for x, y in q: r = wide * R.uniform(.85, 1.1); d.ellipse([x - r * 1.6, y - r * 1.6, x + r * 1.6, y + r * 1.6], fill=ink); a.ellipse([x - r, y - r, x + r, y + r], fill=255)
-    for g in range(4):
-        x, y, ink, size = (.08 + g * .24) * W * k, R.uniform(.35, .75) * H * k, inks[(g * 2 + 1) % 6], R.uniform(110, 190); p = [(x, y)]
-        for i in range(12): x += R.uniform(-.12, .55) * size * .6; p.append((x, y + (-1) ** i * R.uniform(.2, 1.) * size))
-        stroke(p, R.uniform(9, 15), ink)
+    """Spray paint on a shutter, no words: two quick tags, and two rows of fat outlined shapes. One in each quarter of the picture."""
+    k = 3; tone = Image.new('RGB', (W * k, H * k), '#20242c'); mask = Image.new('L', tone.size, 0); d, a = ImageDraw.Draw(tone), ImageDraw.Draw(mask); q = W * k / 4
+    def spray(points, wide, ink):
+        for x, y in points: d.ellipse([x - wide * 1.5, y - wide * 1.5, x + wide * 1.5, y + wide * 1.5], fill=ink); a.ellipse([x - wide, y - wide, x + wide, y + wide], fill=255)
+    for g, ink in ((0, '#16161b'), (2, '#b9bec4')):   # one line of loops, each of another height, and a stroke under it
+        t = np.linspace(0, 1, 900); n = 5; high = np.interp(t * n, range(n + 1), [R.uniform(28, 95) for _ in range(n + 1)]); lean = np.interp(t * n, range(n + 1), [R.uniform(20, 52) for _ in range(n + 1)]); x, y = g * q + q * (.16 + .62 * t) + lean * np.cos(t * n * 2 * np.pi), H * k * R.uniform(.42, .56) - high * np.sin(t * n * 2 * np.pi) - 30 * t
+        spray(zip(x, y), 7, ink); u = np.linspace(0, 1, 300); spray(zip(g * q + q * (.12 + .74 * u), H * k * .68 - 40 * u + 14 * np.sin(u * 7)), 6, ink)
+    for g, fill, edge in ((1, '#c9ccd2', '#1b1d26'), (3, '#3f8fb5', '#0e1a2c')):   # shapes that lean on each other
+        for i in range(3):
+            cx, cy, t = g * q + q * (.24 + .25 * i), H * k * .56 + R.uniform(-22, 22), np.linspace(0, 2 * np.pi, 90); r = 74 * (1 + .20 * np.sin(2 * t + R.uniform(0, 6)) + .13 * np.sin(3 * t + R.uniform(0, 6))); out = list(zip(cx + r * np.cos(t) * .92, cy + r * np.sin(t) * 1.35)); a.polygon(out, fill=255); d.polygon(out, fill=fill); spray(out, 6, edge); h = R.uniform(-14, 14); spray([(cx + h + v * R.uniform(.9, 1.1), cy - 30 + v * 1.6) for v in range(0, 32, 2)], 6, edge)
     return tone.resize((W, H), Image.LANCZOS), mask.filter(ImageFilter.GaussianBlur(3)).resize((256, 152), Image.LANCZOS)
 
 

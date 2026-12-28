@@ -86,6 +86,7 @@ def shelves(k, x0, x1, y, z0=.12, z1=2.1, rows=5, deep=.38, goods='mix', frame='
     s = Kit(); s.box(x0, x1, y + deep, y + deep + .02, 0, z1 + .15, back or frame); s.box(x0, x1, y + .01, y + deep, 0, z0 - .02, frame); step = (z1 - z0) / rows
     for i in range(rows + 1): s.box(x0, x1, y, y + deep, z0 - .025 + i * step, z0 + i * step, frame, 'satin'); s.box(x0, x1, y - .006, y, z0 - .03 + i * step, z0 + .012 + i * step, 'f6f0d0' if goods != 'wine' else frame, 'satin')
     for x in (x0, x1 - .03): s.box(x, x + .03, y, y + deep, 0, z1 + .1, frame)
+    if turn: s.box(x0 - .04, x0 - .01, y - .01, y + deep + .02, 0, z1 + .16, frame)   # the end that faces the window
     for i in range(rows):
         x, z = x0 + .05, z0 + i * step
         while x < x1 - .09:

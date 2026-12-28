@@ -5,7 +5,7 @@
 // The rooms are not modelled: they are pictures with a depth to each point (site/data/shops.webp, tools/shops), and the shader finds what a look through the glass meets. So a shop costs a few hundred triangles.
 // Further off than uNear, facade.js draws shops flat on the wall. Both take the same number for the same stretch of wall (hash()), so doors, shutters and awnings mostly agree.
 import * as THREE from 'three';
-import { floored, shared } from './railway.js';
+import { shared } from './railway.js';
 import { hash, SHOP } from './front-places.js';
 import { Flat } from './signs.js';
 
@@ -85,19 +85,19 @@ export class Shops {
       Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tint; attribute vec3 extra; varying vec4 vTint; varying vec3 vExtra; varying float vHigh; uniform float uDay; ${NEAR}`).replace('#include <project_vertex>', `#include <project_vertex>
         vTint = vec4(pow(tint.rgb / 255., vec3(2.2)), tint.a); vExtra = extra; vHigh = position.y; ${GONE} if (vTint.a > 15.5 && uDay > .5) gl_Position = vec4(2., 2., 2., 1.);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vTint; varying vec3 vExtra; varying float vHigh, vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
-        float rand(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1, 0)), f.x), mix(rand(i + vec2(0, 1)), rand(i + 1.), f.x), f.y); }`)
+        float roll(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(roll(i), roll(i + vec2(1, 0)), f.x), mix(roll(i + vec2(0, 1)), roll(i + 1.), f.x), f.y); }`)
         .replace('#include <color_fragment>', `
           int made = int(mod(vTint.a + .5, 16.)); vec3 base = vTint.rgb, glow = vec3(0.); vec2 q = vExtra.xy; float px = max(length(dFdx(q)), length(dFdy(q))), clear = 1., shine = 0., fine = 1. - smoothstep(.006, .03, px);
           if (made == ${MATT}) base *= .88 + .24 * noise(q * 5.); else if (made == ${PAINT}) { shine = .16; base *= .90 + .16 * noise(q * vec2(2.3, .9)) + .10 * fine * noise(q * 60.); }
           else if (made == ${METAL}) { shine = .55; base *= .9 + .2 * noise(q * vec2(40., 1.5)) * fine; } else if (made == ${CLOTH} || made == ${STRIPES}) { if (made == ${STRIPES}) base = mix(base, vec3(.60, .58, .52), mix(step(.5, fract(q.x / .5)), .5, smoothstep(.1, .4, px))); base *= .86 + .22 * noise(q * vec2(1.3, 3.)); }
-          else if (made == ${WALL}) { vec2 b = q / vec2(.21, .067); b.x += .5 * mod(floor(b.y), 2.); vec2 j = abs(fract(b) - .5); float brick = step(base.g / max(base.r, .001), .62), seam = max(step(.46, j.x), step(.40, j.y)); base = brick > .5 ? mix(base * (.72 + .5 * rand(floor(b))), base * .4 + .10, seam * (1. - smoothstep(.01, .035, px))) : base * (.84 + .2 * noise(q * 3.) + .14 * fine * noise(q * 70.)); }
-          else if (made == ${RIBS}) { float f = fract(q.y / .078); base *= mix(1., .55 + .75 * smoothstep(0., .35, f) * smoothstep(1., .8, f), 1. - smoothstep(.015, .045, px)) * (.8 + .4 * noise(q * vec2(1.1, 5.))); base = mix(base, vec3(.13, .08, .05), .5 * smoothstep(.62, .9, noise(q * vec2(6., .8) + 7.))); shine = .12; if (vExtra.z > 0.) { vec4 t = texture(uRooms, vec3(fract(q.x / 5.2 + vExtra.z), 1. - q.y / 2.9, ${at.scrawl}.)); base = mix(base, t.rgb * .8, .85 * smoothstep(.3, .6, t.a) * step(q.y, 2.8)); } }
+          else if (made == ${WALL}) { vec2 b = q / vec2(.21, .067); b.x += .5 * mod(floor(b.y), 2.); vec2 j = abs(fract(b) - .5); float brick = step(base.g / max(base.r, .001), .62), seam = max(step(.46, j.x), step(.40, j.y)); base = brick > .5 ? mix(base * (.72 + .5 * roll(floor(b))), base * .4 + .10, seam * (1. - smoothstep(.01, .035, px))) : base * (.84 + .2 * noise(q * 3.) + .14 * fine * noise(q * 70.)); }
+          else if (made == ${RIBS}) { float f = fract(q.y / .078); base *= mix(1., .55 + .75 * smoothstep(0., .35, f) * smoothstep(1., .8, f), 1. - smoothstep(.015, .045, px)) * (.8 + .4 * noise(q * vec2(1.1, 5.))); base = mix(base, vec3(.13, .08, .05), .5 * smoothstep(.62, .9, noise(q * vec2(6., .8) + 7.))); shine = .12; if (vExtra.z > 0.) { vec4 t = texture(uRooms, vec3(fract(q.x / 5.2 + vExtra.z), 1. - q.y / 2.9, ${at.scrawl}.)); base = mix(base, t.rgb * .8, .85 * smoothstep(.3, .6, t.a) * step(q.y, 2.8) * step(.5, fract(sin(floor((q.x / 5.2 + vExtra.z) * 4.) * 12.7 + vExtra.z * 311.) * 437.5))); } }
           else if (made == ${PICTURE}) { vec4 t = texture(uRooms, vec3(q, floor(vExtra.z + .5))); base = t.rgb * 1.05; clear = smoothstep(.35, .65, t.a); if (clear < .05) discard; }
-          else if (made == ${LAMP}) glow = base * mix(2.2, .5, uDay); else if (made == ${TILE}) { vec2 b = abs(fract(q / .15) - .5); base *= (.85 + .3 * rand(floor(q / .15))) * (1. - .4 * step(.47, max(b.x, b.y)) * (1. - smoothstep(.01, .03, px))); shine = .3; } else if (made == ${LEAF}) base *= .55 + .9 * noise(q * 30.);
+          else if (made == ${LAMP}) glow = base * mix(2.2, .5, uDay); else if (made == ${TILE}) { vec2 b = abs(fract(q / .15) - .5); base *= (.85 + .3 * roll(floor(q / .15))) * (1. - .4 * step(.47, max(b.x, b.y)) * (1. - smoothstep(.01, .03, px))); shine = .3; } else if (made == ${LEAF}) base *= .55 + .9 * noise(q * 30.);
           base *= mix(.74, 1., smoothstep(0., 1.4, vHigh)); vec3 own = base; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vShown;`)
         .replace('#include <opaque_fragment>', `
-          float night = 1. - uDay; if (night > 0.) outgoingLight += own * vec3(1., .72, .42) * night * (.16 + .10 * smoothstep(3.5, .5, vHigh));   // lamps, and light from the windows
+          float night = 1. - uDay; if (night > 0.) outgoingLight += own * vec3(1., .72, .42) * night * (.09 + .10 * smoothstep(3.5, .5, vHigh));   // lamps, and light from the windows
           if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.); outgoingLight = mix(outgoingLight, reflected(r, .5), clamp(shine * (.12 + .6 * edge), 0., 1.)); }
           outgoingLight += glow;
           #include <opaque_fragment>`);
@@ -110,11 +110,14 @@ export class Shops {
       Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 at; attribute vec4 box, door; attribute vec3 metal; varying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; ${NEAR}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\nvAt = at; vBox = box; vDoor = door; vMetal = metal; vec3 to = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; vLook = vec3(dot(to, vec3(normal.z, 0., -normal.x)), to.y, -dot(to, normal)); ${GONE}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
-        const vec2 ROOM = vec2(5.2, 3.0875); vec2 onto(vec3 p) { vec2 v = (p.xy - ROOM * .5) * 6. / (6. + p.z) / ROOM + .5; return vec2(v.x, 1. - v.y); }
+        const float STEPS = ${this.small ? 6 : 12}.; const vec2 ROOM = vec2(5.2, 3.0875); vec2 onto(vec3 p) { vec2 v = (p.xy - ROOM * .5) * 6. / (6. + p.z) / ROOM + .5; return vec2(v.x, 1. - v.y); }
         /** What a look into the room meets. p, d: from where and which way, x to the right, y up, z in. */
         vec4 look(vec3 p, vec3 d, float layer, vec2 dx, vec2 dy, float close) {
           vec3 inv = 1. / (d + vec3(1e-5)), far = max((vec3(0.) - p) * inv, (vec3(ROOM, 5.) - p) * inv); float t = max(min(far.x, min(far.y, far.z)), 0.); vec3 h = p + d * t; vec2 v = onto(h);
-          if (close > .1) for (int i = 0; i < 4; i++) { float z = textureLod(uRooms, vec3(v, layer), 0.).a * 5., s = clamp((z - p.z) / d.z, 0., t); h = mix(h, p + d * s, i == 0 ? 1. : .6); v = onto(h); }   // step back to where the picture says that something stands
+          if (close > .1) {   // walk along the look until the picture says that something stands in the way, then find where
+            float a = 0., b = t, n = STEPS, more = t / n; bool met = false; for (float i = 1.; i <= n; i++) { vec3 q = p + d * (more * i); float over = q.z - textureLod(uRooms, vec3(onto(q), layer), 0.).a * 5.; if (over > .02 && over < d.z * more + .15) { a = more * (i - 1.); b = more * i; met = true; break; } }
+            if (met) { for (int i = 0; i < 4; i++) { float m = (a + b) * .5; vec3 q = p + d * m; if (q.z > textureLod(uRooms, vec3(onto(q), layer), 0.).a * 5. + .02) b = m; else a = m; } h = p + d * b; v = onto(h); }   // what is far behind the thing in the picture is not hit: lamps and chairs are thin
+          }
           return vec4(textureGrad(uRooms, vec3(v, layer), dx, dy).rgb, h.z);
         }
         float bar(float x, float half_, float w) { return 1. - smoothstep(half_ - w, half_ + w, abs(x)); }`)
@@ -125,22 +128,22 @@ export class Shops {
           float side = .14, a = vDoor.x - side, b = vDoor.x + vDoor.y + side;
           if (back > .01 && vAt.x > a && vAt.x < b) {   // the door stands back from the street, between two panes
             float tx = ((d.x > 0. ? b : a) - vAt.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), tz = back / d.z, ty = ((d.y > 0. ? 2.75 : 0.) - vAt.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), t = min(tz, min(tx, ty)); vec3 h = vec3(vAt, 0.) + d * t; from += go * t; dim = .8;
-            if (t == ty) { hard = 1.; vec2 c = abs(fract(h.xz / .3) - .5); solid_ = d.y > 0. ? vec3(.30, .28, .25) : mix(vec3(.16, .15, .14), vec3(.24, .23, .21), step(.5, fract(h.x / .6 + floor(h.z / .3) * .5))); solid_ *= .75; }
+            if (t == ty) { hard = 1.; vec2 c = abs(fract(h.xz / .3) - .5); solid_ = d.y > 0. ? vec3(.13, .12, .11) : mix(vec3(.16, .15, .14), vec3(.24, .23, .21), step(.5, fract(h.x / .6 + floor(h.z / .3) * .5))); solid_ *= .75; }
             else if (t == tx) { hard = max(max(1. - smoothstep(.44 - w, .44 + w, h.y), bar(h.y - 2.72, .05, w)), max(bar(h.z - .03, .03, w), bar(h.z - back, .05, w))); solid_ = vMetal * .8; inset = 1.; }
             else { float x = h.x - vDoor.x, y = h.y; hard = 1. - smoothstep(.07 - w, .07 + w, x) * (1. - smoothstep(vDoor.y - .07 - w, vDoor.y - .07 + w, x)) * smoothstep(.18 - w, .18 + w, y) * (1. - bar(y - 2.2, .05, w)) * (1. - smoothstep(2.66, 2.70, y)); solid_ = vMetal; float grip = bar(x - vDoor.y + .16, .014, w) * bar(y - 1.1, .28, w); hard = max(hard, grip); solid_ = mix(solid_, vec3(.5, .5, .48), grip); inset = 1.; }
           }
           vec4 room = look(from, go, layer, gx, gy, close); vec3 seen = room.rgb * mix(1., .72, room.a / 5. * uDay); float item = 0.; vec3 thing = vec3(0.);
           if (show > 0. && from.z < .1 && hard < 1.) { vec3 h = from + go * (.40 / d.z); if (h.x > .02 && h.x < ROOM.x - .02 && h.y > 0. && h.y < ROOM.y) { vec4 t = textureGrad(uRooms, vec3(onto(h), show), gx, gy); item = smoothstep(.35, .65, t.a); thing = t.rgb; } }
           float lit = mix(late < .30 ? .05 : 1., 1., uDay); vec3 inside = seen * mix(1.18, .42, uDay) * lit; inside = mix(inside, thing * mix(.85 * max(lit, .12), .36, uDay), item); inside = mix(inside, solid_ * mix(.35, .45, uDay), hard) * dim; pane = 1. - hard;
-          vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); float gleam = (.10 + .75 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
+          vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); float gleam = (.17 + .75 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
           diffuseColor.rgb = mix(vec3(.03), thing * .55, item * uDay) + solid_ * hard * .5 * uDay; diffuseColor.a = vShown;`)
         .replace('#include <opaque_fragment>', 'vec3 out_ = normalize((vec4(normal, 0.) * viewMatrix).xyz), across = vec3(out_.z, 0., -out_.x), mirror = reflected(normalize(across * bent.x + vec3(0., bent.y, 0.) + out_ * d.z), .06); outgoingLight = mix(outgoingLight + inside, mirror, gleam);\n#include <opaque_fragment>');
     }; return m;
   }
   /** At night: light from the windows on the sidewalk. */
   light(uniforms) {
-    return floored(new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, uniforms: { uDay: uniforms.uDay, uNear: uniforms.uNear }, vertexShader: `attribute vec3 way; varying vec3 vWay; ${NEAR} void main() { vWay = way; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${GONE} }`,
-      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-.9, 1., s) * exp(-vWay.y * .62) * smoothstep(5., 3.2, vWay.y); gl_FragColor = vec4(vec3(1., .78, .48) * .34 * k * vShown * (1. - uDay), 1.); }' }));
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay: uniforms.uDay, uNear: uniforms.uNear }, vertexShader: `attribute vec3 way; varying vec3 vWay; ${NEAR} void main() { vWay = way; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${GONE} }`,
+      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-.9, 1., s) * exp(-vWay.y * .62) * smoothstep(5., 3.2, vWay.y); gl_FragColor = vec4(vec3(1., .78, .48) * .34 * k * vShown * (1. - uDay), 1.); }' });
   }
 
   // ---- Where shops are
@@ -202,13 +205,13 @@ export class Shops {
     if (covered) {
       k.small = false; const cloth = boxed ? back : CLOTHS[floor(fold * 23.5)], made = !boxed && fract(fold * 97) < .4 ? STRIPES : CLOTH, u = .08, U = W - .08, out = 1.05, hi = boxed ? T + 1.02 : T + .08, front = boxed ? T + .62 : T - .50, low = boxed ? T - .12 : T - .74, dark = cloth.map(c => c * .5); k.face([[u, front, out], [U, front, out], [U, hi, .18], [u, hi, .18]], cloth, made); k.face([[u, hi - .02, .18], [U, hi - .02, .18], [U, front - .02, out - .01], [u, front - .02, out - .01]], dark, CLOTH); k.face([[u, low, out], [U, low, out], [U, front, out], [u, front, out]], cloth, made); k.face([[U, low, out - .01], [u, low, out - .01], [u, front, out - .01], [U, front, out - .01]], dark, CLOTH);
       for (const [x, s] of [[u, 1], [U, -1]]) k.sheet([[x, boxed ? low : front, .18], [x, boxed ? low : front, out], [x, front, out], [x, hi, .18]].filter((q, i) => boxed || i), cloth.map(c => c * .85), CLOTH); if (!boxed) { k.small = true; for (const x of [u + .02, U - .02]) k.tube([[x, low + .06, .1], [x, low + .06, out - .02]], .012, 4, [.4, .4, .4], METAL); }
-      p.caster.push([where, [u, U, hi, front, low, out]]); if (sign) { const f = boxed ? colours[1] : new THREE.Color('#f2eee2'); this.signs.write(p.ink, sign.text, look.face, (q, y, o) => where(W / 2 + q, (front + low) / 2 + y, out + .008 + o), N, { wide: W - .7, tall: boxed ? .44 : .125, colour: made === STRIPES ? new THREE.Color('#16181c') : f, glow: boxed ? .55 : .05, spot: S }); }
+      p.caster.push([where, [u, U, hi, front, low, out]]); if (sign && made !== STRIPES) { const f = boxed ? colours[1] : new THREE.Color('#f2eee2'); this.signs.write(p.ink, sign.text, look.face, (q, y, o) => where(W / 2 + q, (front + low) / 2 + y, out + .008 + o), N, { wide: W - .7, tall: boxed ? .44 : .125, colour: f, glow: boxed ? .55 : .05, spot: S }); }
     }
     p.caster.push([where, [0, W, T + 1.2, T + 1.2, T, .28]]); const room_ = w.C - 1.9, side = dx > W / 2 ? [P, dx - .4] : [dx + dw + .4, W - P];
     // A sign that stands out over the sidewalk.
     if (sign && !w.shed && w.high > 6.5 && luck(24) < .42 && w.C > 2) this.blade(k, p, sign, look, colours, W, F, where, turn, spot, luck);
     // What shops put outside.
-    if (!w.tables && !shut && w.C > 3 && kind !== 'empty') {
+    if (!w.tables && !shut && !(late && outside !== 'fruit') && w.C > 3 && kind !== 'empty') {
       k.small = false; if (outside === 'fruit' && side[1] - side[0] > 1.3 && luck(25) < .75) this.stand(k, side[0], side[1], min(1.05, room_), luck); else if (outside === 'flowers' || outside === 'fruit' && luck(26) < .5) { const n = min(6, floor((side[1] - side[0]) / .62)); for (let i = 0; i < n; i++) this.bunch(k, side[0] + .32 + i * .62, .36, floor(luck(i + 60) * 6), luck(i + 70)); }
       else if (outside === 'board' && luck(27) < .34 && room_ > .8) this.easel(k, side[0] + .6, min(1.1, room_), luck);
     }
@@ -221,7 +224,7 @@ export class Shops {
   }
   /** A sloping stand of fruit, in wooden boxes. */
   stand(k, a, b, deep, luck) {
-    const n = max(1, floor((b - a) / 1.05)), w = (b - a) / n; for (let i = 0; i < n; i++) { const u = a + i * w + .02, U = a + (i + 1) * w - .02, c = floor(luck(i + 80) * 5), s = c / 5, tex = (t, T) => [[s + .003, T], [s + .197, T], [s + .197, t], [s + .003, t]]; k.box(u, U, 0, .46, .12, deep, [.20, .13, .07], MATT, 'BT'); k.face([[u, .52, deep], [U, .52, deep], [U, .78, deep / 2 + .1], [u, .78, deep / 2 + .1]], [1, 1, 1], PICTURE, { layer: at.fruit, tex: tex(.01, .49) }); k.face([[u, .80, deep / 2 + .1], [U, .80, deep / 2 + .1], [U, 1.12, .14], [u, 1.12, .14]], [1, 1, 1], PICTURE, { layer: at.fruit, tex: tex(.51, .99) }); k.box(u, U, .44, .56, deep, deep + .025, [.36, .24, .13], MATT, 'B'); for (const x of [u, U]) k.sheet([[x, .46, .12], [x, .46, deep], [x, .54, deep], [x, 1.14, .13]], [.30, .20, .11], MATT); k.small = true; k.box(U - .32, U - .10, .60, .78, deep + .026, deep + .03, [.75, .72, .60], MATT); k.small = false; }
+    const n = max(1, floor((b - a) / 1.05)), w = (b - a) / n; for (let i = 0; i < n; i++) { const u = a + i * w + .02, U = a + (i + 1) * w - .02, c = floor(luck(i + 80) * 5), s = c / 5, tex = (t, T) => [[s + .003, T], [s + .197, T], [s + .197, t], [s + .003, t]]; k.box(u, U, 0, .46, .12, deep, [.20, .13, .07], MATT, 'BT'); k.face([[u, .52, deep], [U, .52, deep], [U, .78, deep / 2 + .1], [u, .78, deep / 2 + .1]], [1, 1, 1], PICTURE, { layer: at.fruit, tex: tex(.01, .49) }); k.face([[u, .80, deep / 2 + .1], [U, .80, deep / 2 + .1], [U, 1.12, .14], [u, 1.12, .14]], [1, 1, 1], PICTURE, { layer: at.fruit, tex: tex(.51, .99) }); k.box(u, U, .44, .56, deep, deep + .025, [.36, .24, .13], MATT, 'B'); for (const x of [i ? null : u, i < n - 1 ? null : U]) if (x !== null) k.sheet([[x, .46, .12], [x, .46, deep], [x, .53, deep], [x, 1.12, .13]], [.30, .20, .11], MATT); k.small = true; k.box(U - .32, U - .10, .60, .78, deep + .026, deep + .03, [.75, .72, .60], MATT); k.small = false; }
   }
   /** Cut flowers in a bucket. */
   bunch(k, u, o, which, turn) {
@@ -253,7 +256,7 @@ export class Shops {
       const P = [], N = [], A = [], B = [], D = [], M = [], S = [], I = []; for (const [where, n, spot, g] of p.glass) { const q = P.length / 3; for (const [u, y] of [[g.u0, 0], [g.u1, 0], [g.u1, g.T], [g.u0, g.T]]) { P.push(...where(u, y, g.G)); N.push(...n); A.push(u - g.L, y); B.push(g.W, g.T, g.room, g.show); D.push(g.dx, g.dw, g.deep, g.own); M.push(...g.metal); S.push(...spot); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); }
       const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['normal', N, 3], ['at', A, 2], ['box', B, 4], ['door', D, 4], ['metal', M, 3], ['spot', S, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(I); add(new THREE.Mesh(g, this.glass), -39.4);
     }
-    if (p.pools.length) { const P = [], W = [], S = [], I = []; for (const [where, spot, w, on, late] of p.pools) { if (!on || late) continue; const q = P.length / 3; for (const [u, o] of [[-1.5, 0], [w + 1.5, 0], [w + 1.5, 5], [-1.5, 5]]) { P.push(...where(u, .02, o)); W.push(u, o, w); S.push(...spot); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); } if (I.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(S, 2)); g.setIndex(I); p.pool = add(new THREE.Mesh(g, this.pool), -2, false); } }
+    if (p.pools.length) { const P = [], W = [], S = [], I = []; for (const [where, spot, w, on, late] of p.pools) { if (!on || late) continue; const q = P.length / 3; for (const [u, o] of [[-1.5, 0], [w + 1.5, 0], [w + 1.5, 5], [-1.5, 5]]) { P.push(...where(u, .035, o)); W.push(u, o, w); S.push(...spot); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); } if (I.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(S, 2)); g.setIndex(I); p.pool = add(new THREE.Mesh(g, this.pool), 1, false); } }
     if (p.caster.length) { const P = [], I = []; for (const [where, [u, U, hi, front, low, out]] of p.caster) { const q = P.length / 3; for (const [a, y, o] of [[u, hi, .05], [U, hi, .05], [U, front, out], [u, front, out], [U, low, out], [u, low, out]]) P.push(...where(a, y, o)); I.push(q, q + 1, q + 2, q, q + 2, q + 3, q + 3, q + 2, q + 4, q + 3, q + 4, q + 5); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = add(new THREE.Mesh(g, this.shade), -39.6, false); m.castShadow = true; }   // awnings and ledges, for their shadows only
     p.ink = p.glass = p.pools = p.caster = null; this.changed = true;
   }
@@ -268,6 +271,6 @@ export class Shops {
       for (const p of c.patches.values()) { const d = hypot(p.x - x, p.y - y) - 36; if (d < reach) { if (!p.meshes) { if (todo++) continue; this.build(p); } this.faces += p.count; const fine = d < (this.small ? 22 : 48), u = p.solid.userData; p.solid.geometry.setDrawRange(0, fine ? u.all : u.core); if (p.pool) p.pool.visible = shared.uDay.value < .95; for (const m of p.meshes) if (m !== p.pool) m.visible = true; } else if (p.meshes) { for (const m of p.meshes) m.visible = false; gone.push([d, p]); } }
     }
     if (gone.length > 24) { gone.sort((a, b) => b[0] - a[0]); for (const [, p] of gone.slice(0, gone.length - 24)) this.drop(p); }
-    this.waiting = todo > 1 || !ready; if (this.waiting) this.changed = true; this.near.value = this.cells.size && ready && todo < 2 && this.rooms.value.image.width > 1 ? far : this.near.value;   // the flat ones stay until these are there
+    this.waiting = todo > 1 || !ready || this.rooms.value.image.width < 2; if (this.waiting) this.changed = true; this.near.value = this.cells.size && ready && todo < 2 && this.rooms.value.image.width > 1 ? far : this.near.value;   // the flat ones stay until these are there
   }
 }
