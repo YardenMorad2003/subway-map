@@ -3,11 +3,13 @@
 // From further off all that is plain boxes in the square's own shapes (thing() in shapes.js). Within `reach` of the camera the walls' shader folds those boxes up (TIDY) and this draws them instead, so both go by patches of 50 m.
 // roof-shapes.js finds the places when the camera comes near a square; roof-models.js has the shapes. The lists of what to draw are written anew when the camera has moved a few metres.
 import * as THREE from 'three';
+import { WALLS_ABOVE } from './above.js';
+import { PHOTO } from './earth.js';
 import { shared } from './railway.js';
 import { THING } from './shapes.js';
 import { MADE_UP, OF, PATCH, SIDE, SORT, SPARE, model } from './roof-models.js';
 
-const CELL = 2000, KINDS = Object.keys(SORT).length, NEAR = 130, SMALL = 170, EDGE = 280, WIDE = 420, UP = 700;   // metres: how far from the camera full shapes, small things, parapets and simple shapes reach; above UP nothing is drawn
+const CELL = 2000, KINDS = Object.keys(SORT).length, NEAR = 130, SMALL = 170, EDGE = 280, WIDE = 420, UP = 700, RIM = 1100, TOP = 950;   // metres: how far from the camera full shapes, small things, parapets and simple shapes reach; above UP nothing else is drawn. RIM: how far the light tops of parapets reach, seen from below TOP
 /** For the vertices of the walls: folds up a box that this file draws. uTidy is the camera's x and z, and the square of the reach. */
 export const TIDY = `if (vKindAt == 9. && vWay > ${THING - 0.5}) { vec2 gap = (floor(spot / ${PATCH}.) + .5) * ${PATCH}. + modelMatrix[3].xz - uTidy.xy; if (dot(gap, gap) < uTidy.z) transformed = vec3(spot.x, 0., spot.y); }`;
 
@@ -19,9 +21,9 @@ const NOISE = `float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31
   float solid(vec3 p) { return mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(p)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(p.xy) / max(p.z, .1)) : 0.)); }`;
 const COLOUR = `vec3 paint(float v) { v = floor(v + .5); return pow(vec3(floor(v / 65536.), floor(mod(v, 65536.) / 256.), mod(v, 256.)) / 255., vec3(2.2)); }`;
 
-const thingVertex = `attribute vec3 share, plus, of; attribute vec4 spot, size; attribute float tone; varying vec4 vPlace, vSize; varying vec3 vTone; varying vec2 vRing; uniform float uSmall; ${COLOUR}
+const thingVertex = `attribute vec3 share, plus, of; attribute vec4 spot, size; attribute float tone; varying vec4 vPlace, vSize; varying vec3 vTone; varying vec2 vRing; varying vec3 vFlat; uniform float uSmall; ${COLOUR}
   vec3 shaped() { vec3 p = share * vec3(size.x, size.z, size.y) + plus + vec3(of.x, 0., of.y) * min(size.x * .5, size.y); if (of.z == ${OF.DOOR}. || of.z == ${OF.STEEL}. && plus.y > 2. || of.z == ${OF.LAMP}.) p.y = min(p.y, size.z - .2 + (of.z == ${OF.LAMP}. ? .1 : 0.)); return p; }`;
-const thingPlace = `vec3 own = shaped(); vPlace = vec4(own, of.z); vSize = size; vTone = paint(tone); vRing = of.xy; float c = cos(spot.w), s = sin(spot.w); vec3 transformed = vec3(own.x * c + own.z * s, own.y, own.z * c - own.x * s) + spot.xyz; if (uSmall > 0.) { float far = distance((modelMatrix * vec4(transformed, 1.)).xyz, cameraPosition); transformed = mix(transformed, spot.xyz, smoothstep(uSmall * .8, uSmall, far)); }`;
+const thingPlace = `vec3 own = shaped(); vPlace = vec4(own, of.z); vSize = size; vTone = paint(tone); vRing = of.xy; float c = cos(spot.w), s = sin(spot.w); vec3 transformed = vec3(own.x * c + own.z * s, own.y, own.z * c - own.x * s) + spot.xyz; if (uSmall > 0.) { float far = distance((modelMatrix * vec4(transformed, 1.)).xyz, cameraPosition); transformed = mix(transformed, spot.xyz, smoothstep(uSmall * .8, uSmall, far)); } vFlat = (modelMatrix * vec4(transformed, 1.)).xyz;`;
 
 const thingFragment = `
   int of = int(vPlace.w + .5); vec3 at = vPlace.xyz, dx = dFdx(at), dy = dFdy(at), side = abs(normalize(cross(dx, dy) + 1e-9)); float seed = abs(vSize.w), seed2 = fract(seed * 7.31), px = max(length(dx), length(dy)), w = max(px * .8, .002), glow = 0., gloss = 0.; vec2 p = side.y > .7 ? at.xz : side.x > side.z ? at.zy : at.xy; vec3 c = vTone;
@@ -53,6 +55,11 @@ const thingFragment = `
   else if (of == ${OF.GLASS}) { vec2 g = vec2(at.x / .62, at.z / .8); float bars = seam((.5 - abs(fract(g.x) - .5)) * .62, .022, w); c = mix(vec3(.16, .20, .205) * (1. + dirt * .9), vec3(.34, .35, .345), bars); gloss = .9 * (1. - bars); glow = step(.62, seed2) * (1. - bars) * .55; }
   else if (of == ${OF.BLACK}) c = vec3(.035); else if (of == ${OF.WHITE}) c = vec3(.55, .56, .56) * (1. + dirt * .3); else if (of == ${OF.CLAY}) c = vec3(.33, .13, .07) * (1. + dirt * .6);
   else if (of == ${OF.LAMP}) { c = vec3(.5, .47, .40); glow = seed < .7 ? 2.6 : 0.; }
+  #ifdef PHOTOGRAPHED
+  if (of == ${OF.WALL} || of == ${OF.BRICK}) c = wallAbove(c, seed, false);
+  float seen = smoothstep(.045, .10, px) * smoothstep(.7, .8, side.y) * step(vSize.z * .7, at.y); if (of == ${OF.WOOD} || of == ${OF.CONE} || of == ${OF.STEEL}) seen = 0.; if (of == ${OF.FANS}) seen *= 1. - .6 * smoothstep(50., 90., vFlat.y);   // photos of tall buildings lean, so their fans are not where they should be
+  vec2 east = dFdx(vFlat.xz), north = dFdy(vFlat.xz); if (seen > 0.) c = mix(c, roofAbove(photo(vFlat.xz, east, north), 0.), seen);
+  #endif
   c *= mix(.72, 1., smoothstep(0., .5, at.y));   // the sky reaches less far down
   diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
 const thingLight = `
@@ -76,17 +83,26 @@ const edgeFragment = `
   }
   diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
 
+// The same edges from further off: only the top of the parapet, never thinner than a pixel. All of a square's lie ready on the graphics card.
+const rimVertex = `attribute vec4 from, to; varying vec3 vAbout; uniform vec4 uRim;`;   // uRim: metres to a pixel at a metre, from how far, up to how far, how much of the width is left
+const rimPlace = `vec3 a = (modelMatrix * vec4(from.xyz, 1.)).xyz; vec2 d = vec2(from.w, to.x) - from.xz; float l = max(length(d), .01), far = distance(a + vec3(d.x, 0., d.y) * .5, cameraPosition), wide = clamp(far * uRim.x * .9, .32, .95) * uRim.w * step(uRim.y, far) * smoothstep(uRim.z, uRim.z * .85, far); d /= l;
+  float in_ = position.y > 0. ? wide : -.06 * step(.01, wide), s = mix(min(to.y * in_, l * .5), max(l + to.z * in_, l * .5), position.x); vec2 q = from.xz + d * s + vec2(d.y, -d.x) * in_; vec3 transformed = vec3(q.x, from.y + .03, q.y); if (wide <= 0.) transformed = vec3(from.x, 0., from.z); vAbout = vec3(to.w, position.x * l, wide);`;
+const rimFragment = `
+  float kind = fract(vAbout.x * 5.3); vec3 c = kind < .45 ? vec3(.47, .45, .40) : kind < .72 ? vec3(.40, .33, .28) : vec3(.44, .46, .47); c *= .9 + .2 * hash(vec3(floor(vAbout.y / 2.4), vAbout.x * 71., 6.));
+  diffuseColor.rgb = c * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
+
 export class Roofs {
   /** @param city for its worker, its squares and how see-through it is; @param surface the materials of the walls */
   constructor(small, city, surface) {
     this.small = small; this.city = city; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.uniforms = { uTidy: { value: new THREE.Vector4(0, 0, 0, 0) } }; this.was = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.looking = new THREE.Vector3(); this.frustum = new THREE.Frustum(); this.mix = new THREE.Matrix4();
     const uniforms = this.shared = { uDay: shared.uDay, uHaze: shared.uHaze, ...surface, ...city.glass }, solid = { flatShading: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-    const stuff = (vertex, place, fragment, light, more = {}) => { const m = new THREE.MeshLambertMaterial(solid); m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms, more); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${vertex}`).replace('#include <begin_vertex>', place); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${vertex.match(/varying[^;]*;/g).join(' ')} ${NOISE}`).replace('#include <color_fragment>', fragment); if (light) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', light); }; m.customProgramCacheKey = () => fragment.length + '' + !!more.uSmall; return m; };
-    this.far = { value: SMALL }; this.big = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: { value: 0 } }); this.little = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: this.far }); this.edge = stuff(edgeVertex, edgePlace, edgeFragment); this.shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); this.shade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${edgeVertex}`).replace('#include <begin_vertex>', edgePlace); };
+    const photo = small ? '' : `\n#define PHOTOGRAPHED\n#define vWall vFlat\n${PHOTO}${WALLS_ABOVE}`;
+    const stuff = (vertex, place, fragment, light, more = {}) => { const m = new THREE.MeshLambertMaterial(solid), seen = light && photo; m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms, more, seen ? city.earth.uniforms : {}); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${vertex}`).replace('#include <begin_vertex>', place); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${vertex.match(/varying[^;]*;/g).join(' ')} ${seen ? seen + NOISE.replace('uniform float uDay, ', 'uniform float ') : NOISE}`).replace('#include <color_fragment>', fragment); if (light) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', light); }; m.customProgramCacheKey = () => fragment.length + '' + !!more.uSmall; return m; };
+    this.far = { value: SMALL }; this.big = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: { value: 0 } }); this.little = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: this.far }); this.edge = stuff(edgeVertex, edgePlace, edgeFragment); this.rim = stuff(rimVertex, rimPlace, rimFragment, '', { uRim: this.reach = { value: new THREE.Vector4(0, EDGE, RIM, 1) } }); this.strip = new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3); this.shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); this.shade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${edgeVertex}`).replace('#include <begin_vertex>', edgePlace); };
     this.kinds = []; this.edges = this.border(this.edge, small ? 3000 : 8000); this.dark();
     const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.object.visible) this.place(); move.call(this.object, force); };
   }
-  see(solid) { this.big.alphaToCoverage = this.little.alphaToCoverage = this.edge.alphaToCoverage = solid < 1; }
+  see(solid) { this.rim.alphaToCoverage = this.big.alphaToCoverage = this.little.alphaToCoverage = this.edge.alphaToCoverage = solid < 1; }
   list(g, name, n, size) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }
   mesh(g, material) { g.instanceCount = 0; const m = new THREE.Mesh(g, material); m.frustumCulled = false; m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return m; }
   /** The two shapes of a kind, made when the first of them comes near. */
@@ -108,20 +124,29 @@ export class Roofs {
       fragmentShader: `varying vec2 vAt, vHalf; varying vec3 vWorld; ${NOISE} uniform float uFar; void main() { vec2 q = abs(vAt) - vHalf + .1; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), far = distance(vWorld, cameraPosition); gl_FragColor = vec4(0., 0., 0., .60 * (1. - smoothstep(-.1, .62, d)) * (1. - smoothstep(${NEAR * .8}., ${NEAR}., far)) * step(.9, solid(vec3(0., 0., far)))); }` })); this.under.lists = [this.list(f, 'spot', 1600, 4), this.list(f, 'size', 1600, 4)]; this.under.most = 1600; this.dirt.renderOrder = this.under.renderOrder = 1;
   }
 
+  /** The tops of a square's parapets, in nine parts, so that those out of view can be skipped. They stay as they are. */
+  rims(v) {
+    const all = new THREE.InstancedInterleavedBuffer(v.rim, 8), box = new THREE.Vector3(CELL / 6, 200, CELL / 6).length(); v.rims = [];
+    for (let k = 0; k < 9; k++) {
+      const n = v.rimAt[k + 1] - v.rimAt[k]; if (!n) continue; const g = new THREE.InstancedBufferGeometry(), at = v.rimAt[k] * 8; g.setAttribute('position', this.strip); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('from', new THREE.InterleavedBufferAttribute(all, 4, at)); g.setAttribute('to', new THREE.InterleavedBufferAttribute(all, 4, at + 4)); g.instanceCount = n;
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(((k / 3 | 0) + .5) * CELL / 3, 100, (k % 3 + .5) * CELL / 3 - CELL), box); const m = new THREE.Mesh(g, this.rim); m.position.set(v.i * CELL, 0, -v.j * CELL); m.receiveShadow = true; this.object.add(m); v.rims.push(m); m.fixed = true;
+    }
+    v.rim = null;
+  }
   /** Whether to draw at all, from how far away one looks. Loads the squares near the camera. */
   update(D) {
-    const c = this.city, e = this.eye = c.things.eye, on = !!e && c.earth.amount > .5 && !c.earth.quiet && D < 3200 && e.position.y < UP && c.near.visible; if (!on) { this.object.visible = false; this.uniforms.uTidy.value.z = 0; return; } this.object.visible = true;
-    const x = e.position.x, y = -e.position.z, now = performance.now(), reach = WIDE + 260; for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
-      const k = i + '_' + j; if (!c.have.d.has(k)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); c.ask('roofs', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(g => { Object.assign(v, g); this.was.x = 1e9; c.changed = true; }).catch(e => { console.warn('Roofs did not load', e); v.failed = true; }); } v.used = now;
+    const c = this.city, e = this.eye = c.things.eye, on = !!e && c.earth.amount > .5 && !c.earth.quiet && D < 3200 && e.position.y < (this.small ? UP : TOP) && c.near.visible; if (!on) { this.object.visible = false; this.uniforms.uTidy.value.z = 0; return; } this.object.visible = true;
+    const x = e.position.x, y = -e.position.z, now = performance.now(), reach = this.small ? WIDE + 260 : RIM; for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
+      const k = i + '_' + j; if (!c.have.d.has(k)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); c.ask('roofs', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(g => { Object.assign(v, g); if (!this.small && this.cells.get(k) === v) this.rims(v); this.was.x = 1e9; c.changed = true; }).catch(e => { console.warn('Roofs did not load', e); v.failed = true; }); } v.used = now;
     }
-    for (const [k, v] of this.cells) if (v.used < now && this.cells.size > (this.small ? 2 : 8)) this.cells.delete(k);
+    for (const [k, v] of this.cells) if (v.used < now && this.cells.size > (this.small ? 2 : 8)) { this.cells.delete(k); for (const m of v.rims || []) { this.object.remove(m); m.geometry.dispose(); } }
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
   place() {
     const e = this.eye; if (!e) return; const p = e.position; e.getWorldDirection(this.looking); const fov = e.projectionMatrix.elements[0], ready = this.ready(p); if (ready === this.whole && p.distanceTo(this.was) < 3 && this.looking.dot(this.way) > .9997 && fov === this.fov) return; this.was.copy(p); this.way.copy(this.looking); this.fov = fov; this.whole = ready;
     this.frustum.setFromProjectionMatrix(this.mix.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)); const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, ex = Math.round(p.x), ez = Math.round(p.z), scale = this.small ? .7 : 1, wide = ready ? Math.floor(WIDE * scale * Math.min(1, Math.max(0, (UP - p.y) / 150))) : 0, tidy = this.uniforms.uTidy.value.set(ex, ez, wide * wide + .5, 0); if (!wide) tidy.z = 0;
-    this.far.value = SMALL * scale; for (const m of this.object.children) m.n = 0; const near = [];
+    this.far.value = SMALL * scale; for (const m of this.object.children) if (!m.fixed) m.n = 0; const near = [];
     if (wide) for (const c of this.cells.values()) {
       if (!c.edge) continue; const cx = c.i * CELL, cz = -c.j * CELL, lo = (v, o) => Math.max(0, Math.floor((v - o - wide) / PATCH) + SPARE), hi = (v, o) => Math.min(SIDE - 1, Math.floor((v - o + wide) / PATCH) + SPARE);
       for (let a = lo(ex, cx); a <= hi(ex, cx); a++) for (let b = lo(ez, cz - CELL); b <= hi(ez, cz - CELL); b++) {
@@ -135,8 +160,8 @@ export class Roofs {
       const x = c.i * CELL - ox, z = -c.j * CELL - oz, to = c.edgeAt[at + 1]; for (let k = c.edgeAt[at]; k < to && E.n < E.most; k++) { const o = k * 10, v = c.edge; if (v[o + 1] > p.y + 1) break; const n = E.n++ * 4; A[n] = v[o] + x; A[n + 1] = v[o + 1]; A[n + 2] = v[o + 2] + z; A[n + 3] = v[o + 6]; B[n] = v[o + 3] + x; B[n + 1] = v[o + 4] + z; B[n + 2] = v[o + 5]; B[n + 3] = Math.floor(v[o + 7] * 100); C[n / 2] = v[o + 9]; C[n / 2 + 1] = v[o + 8]; }
       if (E.n >= E.most) { last = d; break; }
     }
-    this.dirt.material.uniforms.uFar.value = Math.max(40, last); this.dirt.n = E.n; let faces = E.n * 10;
-    for (const m of this.object.children) { m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
+    this.dirt.material.uniforms.uFar.value = Math.max(40, last); this.reach.value.set(2 / (e.projectionMatrix.elements[5] * innerHeight), wide ? last - 30 : 0, RIM, Math.min(1, Math.max(0, (TOP - p.y) / 150))); this.dirt.n = E.n; let faces = E.n * 10;
+    for (const m of this.object.children) { if (m.fixed) { m.visible = true; continue; } m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
   }
   /** Have the boxes of every square within reach arrived, and those that stand in for them? */
   ready(p) { let n = 0; for (const c of this.cells.values()) { const x = c.i * CELL, z = -c.j * CELL, gap = Math.hypot(Math.max(x - p.x, 0, p.x - x - CELL), Math.max(z - CELL - p.z, 0, p.z - z)); if (gap > WIDE + 60) continue; if (!c.edge && !c.failed || this.city.cells.get(c.i + '_' + c.j)?.wait !== 0) return false; n++; } return n > 0; }
