@@ -3,8 +3,8 @@
 // Each stretch of road is a row of a small table of places in a picture; every car has a row, a start and a speed, and the shader finds where it is, so a frame costs no JavaScript.
 import * as THREE from 'three';
 import { shared } from './railway.js';
-import { carShape } from './car-shapes.js';
-import { carMaterial } from './car-paint.js';
+import { keyOf, others, ROUND, shapeOf } from './cars.js';
+import { art, carMaterial } from './car-paint.js';
 
 const CLOSE = 170, FINE = 45, STRIDE = 150, ROOM = [300, 28], MODELS = ['sedan', 'cross', 'van', 'box', 'taxi'];   // metres: nearer than this a car has its shape from car-shapes.js, first the rough one, then the plain one; how many of each model may; the lists are made anew when the camera has gone a STRIDE
 const STEPS = 64, ROWS = 512, { max, min, hypot, floor } = Math, chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - floor(v); };
@@ -15,9 +15,9 @@ const PLACE = `#include <common>\nattribute vec4 ride, look; uniform highp sampl
 const WHERE = `float whole = texelFetch(uPath, ivec2(0, int(ride.x + .5)), 0).w, s = fract(ride.y + uTime * ride.w / whole); vec3 here = place(s), a0 = place(s - 6. / whole), a1 = place(s + 6. / whole); ahead = normalize(a1 - a0); vec3 rightward = normalize(vec3(-ahead.z, 0., ahead.x)); turned = mat3(ahead, cross(rightward, ahead), rightward); float near = distance(here, cameraPosition);`, GONE = 'smoothstep(0., 8. / whole, s) * smoothstep(0., 8. / whole, 1. - s)';
 
 /** For carMaterial(): where a car of the real shapes is, how it leans and how far its wheels have turned. The last number of its tone is 1 more if there is a plain shape for nearby, too. */
-const lies = shown => ({ own: `attribute vec4 ride; attribute vec2 spin; uniform highp sampler2D uPath; uniform float uTime; vec4 spot; float rise, lean, shown, gone;
+const lies = shown => ({ own: `attribute vec4 ride; attribute vec3 spin; uniform highp sampler2D uPath; uniform float uTime; vec4 spot; float rise, lean, shown, gone, steer = 0.;
     vec3 place(float s) { float k = clamp(s, 0., 1.) * ${STEPS - 1}., i = min(floor(k), ${STEPS - 2}.); int r = int(ride.x + .5); return mix(texelFetch(uPath, ivec2(int(i), r), 0).xyz, texelFetch(uPath, ivec2(int(i) + 1, r), 0).xyz, k - i); }
-    vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin; p.xy = spin + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
+    vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin.xy; p.xy = spin.xy + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
     vec3 spun(vec3 v) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); v.xy = vec2(v.x * c - v.y * n, v.x * n + v.y * c); } return v; }`,
   go: `{ float whole = texelFetch(uPath, ivec2(0, int(ride.x + .5)), 0).w, s = fract(ride.y + uTime * ride.w / whole); vec3 here = place(s), way = place(s + 6. / whole) - place(s - 6. / whole); vec2 on = normalize(way.xz); here.xz += vec2(-on.y, on.x) * ride.z; float near = distance(here, cameraPosition);
     spot = vec4(here.xz, atan(-on.y, on.x), 0.); rise = here.y; lean = way.y / length(way.xz); gone = s * whole; shown = step(.5, ${GONE} * (${shown} ? 1. : 0.)); }`,
@@ -47,8 +47,16 @@ export class Flow {
           diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay);`).replace('#include <opaque_fragment>', 'outgoingLight += glow;\n#include <opaque_fragment>'); };
     const real = [0, 1].map(form => { const q = carMaterial(new THREE.MeshLambertMaterial(), { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uPath: { value: this.map }, uTime: this.time }, form ? NEARBY : ROUGH), looks = q.onBeforeCompile; q.customProgramCacheKey = () => 'car on a bridge' + form;
       q.onBeforeCompile = s => { looks(s); s.vertexShader = s.vertexShader.replaceAll('vec3(spot.x, 0., spot.y)', 'vec3(spot.x, rise, spot.y)').replace('vec3 transformed = turned(own)', 'vec3 transformed = shown * turned(own + vec3(0., own.x * lean, 0.))'); }; return q; });
-    this.near = (small ? [0] : [0, 1]).map(form => MODELS.map(name => { const v = carShape(name, 2 - form), g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'shade', 'tint', 'art', 'spin']) g.setAttribute(k, v[k]); g.setIndex(v.index); for (const k of ['ride', 'tone']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM[form] * 4), 4)); g.instanceCount = 0; const q = new THREE.Mesh(g, real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -37; this.object.add(q); return q; }));
+    this.small = small; this.real = small ? [real[0]] : real; this.rest(); others.add(this);
     const mesh = this.mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -37; this.object.add(mesh); this.object.visible = false;
+  }
+  /** Give back the lists of the real shapes; they are made again when needed. */
+  rest() { for (const own of this.near || []) for (const m of own) if (m) { this.object.remove(m); m.geometry.dispose(); } this.near = this.real.map(() => MODELS.map(() => null)); this.missing = false; this.key = ''; }
+  /** The list of a model with its real shape: 0 the rough one, 1 the plain one. Nothing as long as the shape is being built. */
+  car(form, model) {
+    const own = this.near[form]; if (!own) return null; if (own[model]) return own[model]; const s = shapeOf(keyOf(MODELS[model], 2 - form), this.small); if (!s) { this.missing = true; return null; }
+    art.ready(this.small); const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'shade', 'tint', 'art', 'spin']) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); g.boundingSphere = ROUND; for (const k of ['ride', 'tone']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM[form] * 4), 4)); g.instanceCount = 0;
+    const q = new THREE.Mesh(g, this.real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -37; this.object.add(q); return own[model] = q;
   }
   /** New places for the cars when other roads have come near. */
   fill(items, p) {
@@ -57,12 +65,12 @@ export class Flow {
       if (row > ROWS - 3 || n > this.most - 60) break; const q = r.path, N = q.length / 3, cum = [0]; for (let i = 1; i < N; i++) cum.push(cum[i - 1] + hypot(q[i * 3] - q[i * 3 - 3], q[i * 3 + 1] - q[i * 3 - 2]));
       for (const way of r.way ? [r.way] : [1, -1]) {
         for (let k = 0, i = 0; k < STEPS; k++) { const s = long * k / (STEPS - 1); while (i < N - 2 && cum[i + 1] < s) i++; const t = max(0, min(1, (s - cum[i]) / (cum[i + 1] - cum[i] || 1))), at = (row * STEPS + (way > 0 ? k : STEPS - 1 - k)) * 4, o = c => q[i * 3 + c] + (q[i * 3 + 3 + c] - q[i * 3 + c]) * t; this.data[at] = v.x + o(0); this.data[at + 1] = o(2) + .04; this.data[at + 2] = -(v.y + o(1)); this.data[at + 3] = long; }
-        const lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = 34 + 22 * chance(row * 3.7 + l), many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, paint = kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)], tint = new THREE.Color(paint).convertLinearToSRGB(), model = paint === CAB ? 4 : kind; this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, 15.5 - 1.5 * l); const real = by < CLOSE + STRIDE && close[0][model] < ROOM[0], fine = real && this.near[1] && by < FINE + STRIDE && close[1][model] < ROOM[1]; this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1));
+        const lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = 34 + 22 * chance(row * 3.7 + l), many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, paint = kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)], tint = new THREE.Color(paint).convertLinearToSRGB(), model = paint === CAB ? 4 : kind; this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, 15.5 - 1.5 * l); const real = by < CLOSE + STRIDE && close[0][model] < ROOM[0] && this.car(0, model), fine = real && by < FINE + STRIDE && close[1][model] < ROOM[1] && this.car(1, model); this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1));
           for (const form of real ? fine ? [0, 1] : [0] : []) { const g = this.near[form][model].geometry.attributes, c = close[form][model]++; g.ride.array.set(this.a.array.subarray(n * 4, n * 4 + 4), c * 4); g.tone.setXYZW(c, tint.r, tint.g, tint.b, floor(chance(n * 5.3) * 255) + (fine ? .5 : .1)); } n++; } }
         row++;
       }
     }
-    this.near.forEach((own, form) => own.forEach((m, k) => { const g = m.geometry; g.instanceCount = close[form][k]; m.visible = close[form][k] > 0; g.attributes.ride.needsUpdate = g.attributes.tone.needsUpdate = true; })); this.shape.instanceCount = n; this.map.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true;
+    this.near.forEach((own, form) => own.forEach((m, k) => { if (!m) return; const g = m.geometry; g.instanceCount = close[form][k]; m.visible = close[form][k] > 0; g.attributes.ride.needsUpdate = g.attributes.tone.needsUpdate = true; })); this.shape.instanceCount = n; this.map.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true;
   }
-  update(items, p, on, time) { this.object.visible = on && this.shape.instanceCount > 0; this.time.value = time % 3600; if (!on) return; const key = items.reduce((a, v, i) => a + (v.traffic && v.d < 2600 ? 1 + i * 1000 : 0), 0); if (key !== this.key || !this.at || p.distanceToSquared(this.at) > STRIDE * STRIDE) { this.key = key; (this.at ||= new THREE.Vector3()).copy(p); this.fill(items, p); this.object.visible = this.shape.instanceCount > 0; } }
+  update(items, p, on, time) { this.object.visible = on && this.shape.instanceCount > 0; this.time.value = time % 3600; if (!on) return; if (this.missing && performance.now() > this.due) { this.key = ''; this.missing = false; } const key = items.reduce((a, v, i) => a + (v.traffic && v.d < 2600 ? 1 + i * 1000 : 0), 0); if (key !== this.key || !this.at || p.distanceToSquared(this.at) > STRIDE * STRIDE) { this.key = key; (this.at ||= new THREE.Vector3()).copy(p); this.due = performance.now() + 400; this.fill(items, p); this.object.visible = this.shape.instanceCount > 0; } }
 }
