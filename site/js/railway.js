@@ -111,7 +111,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           // On a street seen from close by: only its rails and its colours, as if through the road.
           float edge = band(abs(x), h - .30, max(.22, uWide), aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
           #ifdef LINES
-            c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa);
+            c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa) * mix(.42, 1., smoothstep(6., 45., cameraPosition.y));   // faint for those who stand in the street
           #endif
         #endif
         gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);
