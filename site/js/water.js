@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
+import { wet } from './above.js';
 import { OWN } from './icons.js';
 
 /** Metres the water lies below the streets. */
@@ -100,7 +101,7 @@ export class Water extends THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
     this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.sight = new THREE.Frustum(); this.wetness = null; this.beat = 0; this.shoreKey = '';
-    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal, uHigh: { value: 0 } };
+    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: wet.uShoreBox, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal, uHigh: { value: 0 } };
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
@@ -115,7 +116,7 @@ export class Water extends THREE.Mesh {
   ready() {
     if (this.image) return; const s = this.small, u = this.uniforms; u.uSlopes.value = slopes();
     this.image = new THREE.WebGLRenderTarget(s ? 512 : 1024, s ? 160 : 288, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); u.uMirror.value = this.image.texture;
-    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture;
+    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture; wet.uPlan.value = this.plan.texture;
     this.white = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, fog: false, depthTest: false }); this.above = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000); this.above.up.set(0, 0, -1);
     this.blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uWay: { value: new THREE.Vector2() }, uWide: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: 'uniform sampler2D uFrom; uniform vec2 uWay; uniform vec4 uWide; varying vec2 vUv; void main() { vec3 a = vec3(0.); for (int i = -6; i <= 6; i++) { float x = float(i) / 2.4, w = exp(-.5 * x * x); a += vec3(textureLod(uFrom, vUv + uWay * x * uWide.x, uWide.z).r, textureLod(uFrom, vUv + uWay * x * uWide.y, uWide.w).g, 1.) * w; } gl_FragColor = vec4(a.rg / a.b, 0., 1.); }' })); this.blur.frustumCulled = false; this.none = new THREE.Camera();
@@ -152,7 +153,7 @@ export class Water extends THREE.Mesh {
     const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0)) return; this.ready(); this.shoreline(target.x, target.z, D);
     u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
-    u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 60, 280);   // from the air: calm, grey-green, and hardly a mirror
+    u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 40, 190);   // from the air: calm, grey-green, and hardly a mirror
     const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
     if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 10; this.beat++; if (!go) { u.uFlip.value = 0; return; }
     if (force || !u.uFlip.value || this.beat % (this.small ? 4 : 3) === 0) this.reflect(camera, sun, sky, D); u.uFlip.value = strong;

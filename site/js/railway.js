@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { at, laneAt, serves, under } from './network.js';
 import { light } from './light.js';
+import { OVER, wet } from './above.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
@@ -57,7 +58,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? { uPlan: { value: null }, uShoreBox: { value: new THREE.Vector4() } } : {}) },
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? wet : {}) },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
       #if defined(UP) || defined(TRACK)
         varying vec3 vW;
@@ -86,7 +87,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
       #ifdef UP
         uniform float uGone;
       #elif defined(TRACK)
-        uniform sampler2D uPlan; uniform vec4 uShoreBox;
+        ${OVER}
       #endif
       float band(float x, float at, float w, float aa) { return 1. - smoothstep(w, w + aa, abs(x - at)); }
       void main() {
@@ -117,7 +118,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           // On a street seen from close by: only its rails and its colours, as if through the road.
           float edge = band(abs(x), h - .30, max(.22, uWide), aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
           #ifndef UP   // a tunnel under a river: nothing of its bed shows on the water, seen from close by
-            if (uShoreBox.w > 0.) { vec2 q = (vW.xz - uShoreBox.xy) * uShoreBox.z; if (max(abs(q.x - .5), abs(q.y - .5)) < .5) solid *= mix(1., smoothstep(.2, .6, textureLod(uPlan, vec2(q.x, 1. - q.y), 0.).r), uThin); }
+            solid *= mix(1., smoothstep(.2, .6, land(vW)), uThin);
           #endif
           #ifdef LINES
             c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa) * mix(.42, 1., smoothstep(6., 45., cameraPosition.y));   // faint for those who stand in the street
@@ -164,10 +165,9 @@ export class Tracks {
     }
   }
   /** Where streets are drawn, tracks at or under the ground lie below them, and only their colours show on top, as thin lines. `thin`: 0 to 1, D: how far away the camera is. */
-  sink(real, streets, D, water) {   // `real`: how far the realistic look is switched on
+  sink(real, streets, D) {   // `real`: how far the realistic look is switched on
     const thin = real * (1 - THREE.MathUtils.smoothstep(D, 1500, 2600));
-    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1500, 2600);
-    if (water?.plan) for (const { uniforms: u } of [this.ground.material[0], this.lines.material[0]]) { u.uPlan.value = water.plan.texture; u.uShoreBox.value.copy(water.uniforms.uShoreBox.value); }
+    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1300, 1700);
     this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
   }
   sides(walls) {
