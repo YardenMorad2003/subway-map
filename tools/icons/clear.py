@@ -1,4 +1,4 @@
-"""Takes the plain shapes out of site/data where icons.json has a building drawn by hand: from d/ (near) and f/ (further away).
+"""Takes the plain shapes out of site/data where icons.json has a building drawn by hand: from d/ (the city), m/ (outside it) and f/ (both, from further away).
 
 usage: python3 tools/icons/clear.py site/data      after build.py; needs numpy, shapely, pandas and node; safe to run again
 """
@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from multiprocessing import Pool
 
 import numpy as np
 import shapely
@@ -34,29 +35,35 @@ def near(site, marks):
     return out
 
 
-def far(site, marks):
-    """The same for f/, which keeps no names: a shape goes if it lies mostly inside a mark. tools/tight.py describes the bytes."""
-    gone = 0; back = lambda v: np.where(v & 1, -(v + 1) // 2, v // 2)
-    for f in glob.glob(f'{site}/f/*.json'):
-        blocks, changed = json.load(open(f)), False
-        for k, v in blocks.items():
-            i, j = map(int, k.split('_')); mid = np.array([i * CELL + CELL / 2, j * CELL + CELL / 2])
-            if not shapely.STRtree(marks).query(shapely.box(*(mid - CELL), *(mid + CELL))).size: continue
-            b = np.frombuffer(unpack(v), np.uint8); B, S, E = np.frombuffer(b[:12].tobytes(), '<u4').astype(int); at = 12 + 8 * B
-            def one(n): nonlocal at; at += n; return b[at - n:at].astype(np.int64)
-            def both(n): return one(n) | one(n) << 8
-            n, high, x, y = one(S), both(S), np.cumsum(back(both(S))), np.cumsum(back(both(S))); u, w = back(both(E)), back(both(E)); assert at == len(b), k
-            ends = np.cumsum(n - 1); parts = [np.r_[[[0, 0]], np.cumsum(np.c_[u[e - c:e], w[e - c:e]], 0)] + (x[q], y[q]) for q, (c, e) in enumerate(zip(n - 1, ends))]
-            g = shapely.make_valid(np.array([shapely.Polygon(p / 4 + mid) if len(p) > 2 else shapely.Point(p[0] / 4 + mid) for p in parts], object)); keep = ~under(g, marks) if S else np.zeros(0, bool)
-            if keep.all(): continue
-            gone += int((~keep).sum()); changed = True; stay = np.repeat(keep, n - 1)
-            blocks[k] = pack(np.array([B, keep.sum(), stay.sum()], '<u4').tobytes() + b[12:12 + 8 * B].tobytes() + n[keep].astype(np.uint8).tobytes() + two(high[keep]) + two(steps(x[keep])) + two(steps(y[keep])) + two(signed(u[stay]).astype(np.int64)) + two(signed(w[stay]).astype(np.int64)))
-        if changed: json.dump(blocks, open(f, 'w'), separators=(',', ':'))
+def thin(job):
+    """One file of m/ or f/, which keep no names: a shape goes if it lies mostly inside a mark, a box if its middle does. tools/tight.py describes the bytes. How many went."""
+    f, marks = job; blocks, gone = json.load(open(f)), 0; back = lambda v: np.where(v & 1, -(v + 1) // 2, v // 2); tree = shapely.STRtree(marks)
+    for k, v in blocks.items():
+        i, j = map(int, k.split('_')); corner = np.array([i * CELL, j * CELL]); mid = corner + CELL / 2
+        if not tree.query(shapely.box(*(mid - CELL), *(mid + CELL))).size: continue
+        b = np.frombuffer(unpack(v), np.uint8); B, S, E = np.frombuffer(b[:12].tobytes(), '<u4').astype(int); at = 12
+        def one(n): nonlocal at; at += n; return b[at - n:at].astype(np.int64)
+        def both(n): return one(n) | one(n) << 8
+        X, Y, wide, deep, turn, tall = np.cumsum(back(both(B))), np.cumsum(back(both(B))), one(B), one(B), np.cumsum(one(B)) & 255, one(B)
+        n, high, x, y = one(S), both(S), np.cumsum(back(both(S))), np.cumsum(back(both(S))); u, w = back(both(E)), back(both(E)); assert at == len(b), k
+        ends = np.cumsum(n - 1); parts = [np.r_[[[0, 0]], np.cumsum(np.c_[u[e - c:e], w[e - c:e]], 0)] + (x[q], y[q]) for q, (c, e) in enumerate(zip(n - 1, ends))]
+        g = shapely.make_valid(np.array([shapely.Polygon(p / 4 + mid) if len(p) > 2 else shapely.Point(p[0] / 4 + mid) for p in parts], object)); keep = ~under(g, marks) if S else np.zeros(0, bool)
+        house = np.ones(B, bool)
+        if B: house[tree.query(shapely.points(np.c_[X, Y] / 16384 * CELL + corner), 'within')[0]] = False
+        if keep.all() and house.all(): continue
+        gone += int((~keep).sum() + (~house).sum()); stay = np.repeat(keep, n - 1); column = lambda v: v.astype(np.uint8).tobytes()
+        blocks[k] = pack(np.array([house.sum(), keep.sum(), stay.sum()], '<u4').tobytes() + two(steps(X[house])) + two(steps(Y[house])) + column(wide[house]) + column(deep[house]) + column(np.diff(turn[house], prepend=0) & 255) + column(tall[house])
+                         + column(n[keep]) + two(high[keep]) + two(steps(x[keep])) + two(steps(y[keep])) + two(signed(u[stay]).astype(np.int64)) + two(signed(w[stay]).astype(np.int64)))
+    if gone: json.dump(blocks, open(f, 'w'), separators=(',', ':'))
     return gone
+
+
+def far(site, marks, kind):
+    with Pool(4) as pool: return sum(pool.map(thin, [(f, marks) for f in glob.glob(f'{site}/{kind}/*.json')], 4))
 
 
 if __name__ == '__main__':
     site = sys.argv[1]; marks = outlines(site); places = near(site, marks)
     if places:
         with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
-    left = near(site, marks); print(len(marks), 'drawn buildings;', len(places) - len(left), 'plain ones taken out of d/,', len(left), 'left there,', far(site, marks), 'out of f/')
+    left = near(site, marks); print(len(marks), 'drawn buildings;', len(places) - len(left), 'plain ones taken out of d/,', len(left), 'left there,', far(site, marks, 'm'), 'out of m/,', far(site, marks, 'f'), 'out of f/')
