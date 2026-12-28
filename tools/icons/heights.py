@@ -15,7 +15,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); FILE = HERE + '/heights.json'
 # read off the scan by eye, because their roofs are too uneven for the rule; the two at the World Trade Center are the heights their owners give
-HAND = {'33 Beekman Street': [[117.3, 105]], '99 Washington Street': [[149, 140]], '65 Broadway (American Express)': [[16.2, 17.5], [77, 90.5], [85, 99.5]], 'The Dominick': [[25.2, 17.6], [138.4, 143.5]],
+HAND = {'33 Beekman Street': [[117.3, 105]], '99 Washington Street': [[149, 140]], '65 Broadway (American Express)': [[16.2, 17.5], [77, 90.5], [85, 99.5]], '2 Rector Street': [[18, 12], [97, 109], [104, 114]], '21 West Street': [[34, 38.5], [54, 58], [71, 77.5], [88, 95], [101, 109.5], [108, 115], [111, 120]], '32 Broadway': [[55.8, 12], [73.4, 74.5]], 'The Rollins (145 Clinton Street)': [[7.2, 10.5], [25.2, 25.2], [39.6, 37.8], [48.8, 50.5]],
+        'The Dominick': [[25.2, 17.6], [138.4, 143.5]],
         '3 World Trade Center': [[75, 62.8], [220, 219], [281, 284], [352, 329]], '4 World Trade Center': [[25, 23], [220, 218], [310, 297.5]]}
 # drawn from the scan already, or changed since 2017
 LEAVE = {'111 Murray Street', '44 Union Square (Tammany Hall)', '25 Water Street', 'Battery Maritime Building', 'Paulson Center', 'W Union Square (Guardian Life)', 'Stuyvesant High School'}
