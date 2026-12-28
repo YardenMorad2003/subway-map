@@ -323,7 +323,7 @@ ${ROOF}
     const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
     try {
       await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, land = this.base + (f => this.index.joined?.[f] || f)(Math.abs(i + .5) < 22.5 && j > -23 && j < 19 ? 'base.json' : 'wide.json');
-      const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land } }); if (this.earth.live) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
+      const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
       return own ? await from(own) : null;
     } catch { return null; }
   }
