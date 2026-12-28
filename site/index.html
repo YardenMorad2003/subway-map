@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>if (location.hostname.endsWith('github.io') && matchMedia('(pointer: coarse)').matches && !/[?&]full\b/.test(location.search)) location.replace('phone/' + location.search + location.hash);   // phones and tablets: the lighter map, until this version has run on a real phone; then take this line away, the next one stays</script>
 <script>if (location.hostname.endsWith('github.io') && !/[?&]full\b/.test(location.search)) try { const v = JSON.parse(localStorage.getItem('subway-map-open')); if (v && v.make === 2 && (v.level > 2 || v.open && v.level > 0 && Date.now() - v.at < 6e5)) { localStorage.setItem('subway-map-open', JSON.stringify({ ...v, level: 3, open: false })); location.replace('phone/' + location.search + location.hash); } } catch {}   // a phone that closed the map twice (see js/careful.js) gets the lighter one of 27 December</script>
 <title>Live 3D subway map</title>
 <meta name="claude:search" content="A 3D map of the New York City subway with every train moving along its track. Drag, tilt and zoom over the city, tap a train to see its next stops, ride along with it, or tap a station for upcoming arrivals.">
