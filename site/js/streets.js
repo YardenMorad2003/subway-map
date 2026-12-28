@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
+import { FALLEN } from './litter.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 
 const CELL = 2000, SIDE = 1024, LAYERS = 4, ORDER = [-13, -12, -11], [ASPHALT, WORN, CONCRETE] = [0, 1, 2];   // pixels and number of the pictures in data/ground.webp
@@ -24,7 +25,7 @@ const COMMON = `
     return mix(aired(c * uTone, vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec3 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about.xyz; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const groundFragment = `${PHOTO} ${COMMON} varying vec3 vAbout; uniform vec2 uCorner;
+const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec3 vAbout; uniform vec2 uCorner;
   vec3 asphalt(vec2 p, vec2 q, float w) {
     float fine = grain(${ASPHALT}, p / 2.6), rough = grain(${ASPHALT}, p.yx / 7.3 + .3), old = grain(${WORN}, q / vec2(23., 19.)), wide = cloud(p / 55.) * .6 + cloud(p / 21. + 7.) * .4;
     float c = .150 * mix(.80, 1.22, wide) * mix(1., fine, .62) * mix(1., rough, .30) * mix(1., old, .50);
@@ -51,7 +52,7 @@ const groundFragment = `${PHOTO} ${COMMON} varying vec3 vAbout; uniform vec2 uCo
     return mix(vec3(.33, .325, .315), vec3(.40, .385, .36), cloud(p / 60.)) * mix(1., grain(${CONCRETE}, p / 2.3 + one), .45) * mix(1., cloud(p / 8.) + .5, .22) * (1. + (one - .5) * .20 * clamp(.5 / w, 0., 1.)) * (1. - .45 * joint);
   }
   void main() {
-    float a = left(); if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} ? 2. : 1.); vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c; float shine = .16;
+    float a = left(), all = a; if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} ? 2. : 1.); vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c; float shine = .16;
     if (kind == ${ROAD} || kind == ${GUTTER}) {
       if (kind == ${GUTTER}) { float dirt = vAbout.z / 255.; a *= dirt * dirt * (.55 + .5 * cloud(p * 1.4)) * .62; c = vec3(.055, .052, .046); shine = 0.; } else c = asphalt(p, q, w);
     } else if (kind == ${WALK}) c = slabs(p, q, w);
@@ -60,6 +61,7 @@ const groundFragment = `${PHOTO} ${COMMON} varying vec3 vAbout; uniform vec2 uCo
       float s = q.x / 2.1, joint = span(-.007, .007, (s - floor(s + .5)) * 2.1, w), one = rand(vec2(floor(s), floor(q.y / 4.))); c = vec3(.37, .365, .355) * mix(1., grain(${CONCRETE}, vec2(q.x, q.y + vWorld.y) / 1.7), .5) * (.9 + .2 * one) * (1. - .5 * joint);
       if (kind == ${FACE}) { vec3 n = vec3(-d.y, 0., -d.x); float lit = max(dot(n, uSunAt), 0.), up = clamp(vWorld.y / ${SUNK} + 1., 0., 1.); c *= (.46 + .75 * lit) * mix(.55, 1., up); shine = 0.; }
     }
+    if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .28 : kind == ${GUTTER} ? .28 + 2.2 * edge * edge : .75); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
     gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;

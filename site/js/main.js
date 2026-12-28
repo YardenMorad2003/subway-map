@@ -32,6 +32,7 @@ const params = new URLSearchParams(location.search), shift = params.has('at') ? 
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
+shared.uFall.value = Math.min(1, Math.max(0, +params.get('fall') || 0));   // ?fall=0.6: how far autumn has come, 0 to 1
 const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || saved('look') || 'real', solid: 1, dark: .3, squash: 1 };
 let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);

@@ -6,7 +6,7 @@ import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, footing, paint } from './viaduct.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, ...light };
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
 const HAZE = `uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;
   vec3 haze(vec3 c, float d) { return mix(c, uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 

@@ -9,6 +9,7 @@ import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
+import { FALLEN } from './litter.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
@@ -20,10 +21,10 @@ const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away
 /** Lay the aerial photo over a flat surface. */
 function photographed(m, real) {
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real);
+    for (const k of ['uTone', 'uFall', 'uLitter', 'uLitterBox', 'uLeaves']) s.uniforms[k] = shared[k]; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; ${PHOTO}`)
-      .replace('#include <color_fragment>', 'if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, photo(vSpot, dFdx(vSpot), dFdy(vSpot)) * uTone, uReal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; ${PHOTO} ${FALLEN}`)
+      .replace('#include <color_fragment>', 'if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, fallenGround(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot, length(fwidth(vSpot)) * .7) * uTone, uReal);');
   };
 }
 /** Water that ripples and mirrors the sky. */
