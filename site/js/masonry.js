@@ -29,7 +29,7 @@ export const MASONRY = `
   }
   /** Where the window lies in its bay: as the style says, a little different from house to house. i counts bays from one end, n is how many there are, y the floor. */
   vec4 pane(float i, float n, float y, float last) {
-    vec4 p = sB; float d = sC.y, e = (fract(vSeed * 43.1) - .5) * .05; if (p.y - p.x < .9) p.xy += vec2(-e, e); if (p.w < .9) p.w += (fract(vSeed * 57.7) - .5) * .04; if (sF.x > .5 && last > 2.5 && y > last - 1.5) p.w -= .13 * sF.x;
+    vec4 p = sB; float d = sC.y, e = (fract(vSeed * 43.1) - .5) * .07; if (p.y - p.x < .85) p.xy += vec2(-e, e); if (p.w < .9) p.w += (fract(vSeed * 57.7) - .5) * .06; if (sF.x > .5 && last > 2.5 && y > last - 1.5) p.w -= .13 * sF.x;
     if (n < 2.5 || sC.x < .5) return p; float j = min(i, n - 1. - i), one = i < n * .5 ? 1. : -1., off = abs(i - (n - 1.) * .5); vec2 wide = vec2(-d, d);
     if (sC.x < 1.5) { if (off > .2) p.xy += one * (mod(j, 2.) < .5 ? d : -d); }
     else if (sC.x < 2.5) p.xy += d * (1. - mod(i, 3.));

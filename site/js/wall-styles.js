@@ -21,12 +21,12 @@ const plain = { bay: 2.7, floor: 3.1, deep: .2, pane: [.29, .71, .28, .80], sash
 /** An entry with two values, as [KEY, FLAT], has the second on some of the houses. `stone`: floors of stone at the foot, -1: more of them the taller the house. `low`: a row house without a high stoop. `escape`: how many have a fire escape on the front. */
 const list = [
   // 0: apartments and lofts of brick
-  [0, 'old tenement', { bay: 1.88, floor: 3.05, pane: [.25, .75, .19, .80], sash: [TWO, ONE], over: [HOOD, LEDGE], sill: .10, crown: BRACKETS, escape: .9, deep: .22 }],
+  [0, 'old tenement', { bay: 1.88, floor: 3.05, pane: [.25, .75, .19, .80], sash: [TWO, ONE], over: [HOOD, LEDGE, KEY], sill: .10, crown: BRACKETS, escape: .9, deep: .22 }],
   [0, 'tenement with arches', { bay: 2.0, floor: 3.15, pane: [.23, .77, .18, .82], arch: ROUND, where: UPPERMOST, over: ROUGH, courses: SILLS, crown: BRACKETS, escape: .8, deep: .26, trim: [BROWN, USUAL] }],
-  [0, 'new law tenement', { bay: 2.35, floor: 2.95, pane: [.26, .74, .24, .80], rhythm: MIXED, by: .06, over: [KEY, FLAT], courses: BASE + TOP, quoins: .3, crown: BRACKETS, stone: 1, escape: .75, trim: PALE }],
+  [0, 'new law tenement', { bay: 2.35, floor: 2.95, pane: [.26, .74, .24, .80], rhythm: MIXED, by: .06, over: [KEY, FLAT, FRAMED], courses: BASE + TOP, quoins: .3, crown: BRACKETS, stone: 1, escape: .75, trim: PALE }],
   [0, 'grand apartment house', { bay: 2.55, floor: 3.25, pane: [.25, .75, .19, .83], rhythm: PAIRS, by: .13, arch: ROUND, where: EDGES, over: [FRAMED, KEY], courses: BASE + TOP, quoins: .85, crown: STONE, stone: -1, trim: PALE, deep: .28, balcony: 1, frame: CREAM }],
   [0, 'Georgian apartment house', { bay: 2.95, floor: 3.1, pane: [.30, .70, .22, .81], sash: SIX, over: [KEY, SOLDIERS], courses: BASE + TOP, quoins: .3, crown: [STONE, PARAPET], stone: -1, trim: PALE, frame: CREAM }],
-  [0, 'six storeys, 1920s', { bay: 2.45, floor: 2.95, pane: [.27, .73, .27, .80], sash: [SIX, ONE], rhythm: MIXED, by: .12, over: SOLDIERS, crown: PARAPET, stone: 1, escape: .35, courses: BASE }],
+  [0, 'six storeys, 1920s', { bay: 2.45, floor: 2.95, pane: [.27, .73, .27, .80], sash: [SIX, ONE], rhythm: MIXED, by: .12, over: [SOLDIERS, FLAT, BARE], crown: PARAPET, stone: 1, escape: .35, courses: BASE }],
   [0, 'Tudor apartment house', { bay: 2.8, floor: 2.95, pane: [.20, .80, .28, .81], sash: CASEMENT, rhythm: TURNS, by: .12, over: [FLAT, FRAMED], quoins: .7, crown: PARAPET, stone: 1, frame: DARK, trim: PALE }],
   [0, 'Art Deco apartment house', { bay: 2.9, floor: 2.9, pane: [.17, .83, .29, .82], sash: [CASEMENT, PICTURE], rhythm: CORNERS, by: .1, over: BARE, sill: .04, panel: .58, pier: .07, crown: PARAPET, stone: 1, frame: [DARK, METAL], trim: PALE }],
   [0, 'garden apartments', { bay: 3.05, floor: 2.75, pane: [.24, .76, .30, .80], sash: [SIX, ACROSS], rhythm: TURNS, by: .10, over: [SOLDIERS, FLAT], crown: COPING, frame: WHITE, deep: .12 }],
@@ -37,13 +37,13 @@ const list = [
   // 1: row houses
   [1, 'Federal house', { bay: 2.0, floor: 2.9, pane: [.27, .73, .24, .79], sash: SIX, over: [FLAT, LEDGE], sill: .06, crown: WOODEN, attic: 1, deep: .16, frame: [CREAM, DARK], trim: [BROWN, PALE] }],
   [1, 'Greek Revival house', { bay: 2.1, floor: 3.25, pane: [.26, .74, .20, .81], sash: SIX, over: FLAT, sill: .07, crown: WOODEN, attic: 1, frame: [DARK, CREAM], trim: BROWN }],
-  [1, 'Italianate house', { escape: .1, bay: 2.05, floor: 3.5, pane: [.25, .75, .16, .82], sash: TWO, arch: LOW, where: ALL, over: HOOD, sill: .14, crown: BRACKETS, deep: .28, frame: [DARK, OLD] }],
-  [1, 'neo-Grec house', { escape: .1, bay: 2.0, floor: 3.35, pane: [.25, .75, .18, .80], over: LEDGE, sill: .13, crown: BRACKETS, deep: .26, frame: [DARK, OLD], courses: [0, BASE] }],
+  [1, 'Italianate house', { escape: .1, bay: 2.05, floor: 3.5, pane: [.25, .75, .16, .82], sash: TWO, arch: LOW, where: ALL, over: [HOOD, HOOD, FRAMED], sill: .14, crown: BRACKETS, deep: .28, frame: [DARK, OLD] }],
+  [1, 'neo-Grec house', { escape: .1, bay: 2.0, floor: 3.35, pane: [.25, .75, .18, .80], sash: [ONE, TWO], over: [LEDGE, HOOD, FRAMED], sill: .13, crown: BRACKETS, deep: .26, frame: [DARK, OLD], courses: [0, BASE] }],
   [1, 'Romanesque house', { bay: 2.25, floor: 3.4, pane: [.17, .83, .18, .84], sash: [ONE, OVER], arch: ROUND, where: PARLOUR, over: ROUGH, courses: SILLS, crown: BRACKETS, deep: .32, rough: 1, trim: BROWN, frame: DARK }],
   [1, 'Queen Anne house', { bay: 2.15, floor: 3.2, pane: [.20, .80, .20, .81], sash: OVER, rhythm: TURNS, by: .08, arch: LOW, where: PARLOUR, over: ROUGH, courses: SILLS + TOP, crown: BRACKETS, frame: [DARK, GREEN], trim: BROWN }],
   [1, 'limestone house', { bay: 2.2, floor: 3.35, pane: [.22, .78, .17, .81], over: FRAMED, courses: BASE + TOP, crown: STONE, deep: .30, frame: [DARK, CREAM], trim: [SAME, PALE] }],
-  [1, 'plain row house', { escape: .15, bay: 1.98, floor: 3.05, pane: [.28, .72, .24, .80], over: [FLAT, LEDGE], crown: BRACKETS, frame: OLD }],
-  [1, 'two-family house, 1910s', { bay: 1.72, floor: 2.95, pane: [.13, .87, .25, .83], sash: [ONE, OVER], over: FLAT, courses: SILLS, crown: [BRACKETS, PARAPET], trim: PALE, frame: [WHITE, OLD], deep: .18 }],
+  [1, 'plain row house', { escape: .15, bay: 1.98, floor: 3.05, pane: [.28, .72, .24, .80], over: [FLAT, LEDGE, SOLDIERS], crown: BRACKETS, frame: OLD }],
+  [1, 'two-family house, 1910s', { bay: 1.72, floor: 2.95, pane: [.13, .87, .25, .83], sash: [ONE, OVER], over: [FLAT, SOLDIERS], courses: SILLS, crown: [BRACKETS, PARAPET], trim: PALE, frame: [WHITE, OLD], deep: .18 }],
   [1, 'attached house, 1950s', { low: 1, bay: 2.95, floor: 2.75, pane: [.17, .83, .33, .81], sash: [PICTURE, SLIDE], rhythm: TURNS, by: .12, over: BARE, sill: .05, crown: EDGE, frame: [WHITE, METAL], deep: .09, trim: PALE }],
   [1, 'recent row house', { low: 1, bay: 2.8, floor: 2.9, pane: [.20, .80, .20, .82], sash: [SLIDE, FIXED], over: [SOLDIERS, BARE], sill: .04, crown: EDGE, frame: [BRONZE, WHITE], balcony: 1, deep: .12 }],
   [1, 'Tudor row house', { low: 1, bay: 2.5, floor: 2.85, pane: [.18, .82, .28, .80], sash: CASEMENT, rhythm: TURNS, by: .10, over: [SOLDIERS, FLAT], quoins: .5, crown: PARAPET, frame: DARK, trim: PALE }],
