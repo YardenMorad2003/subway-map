@@ -28,3 +28,8 @@ export function apart(p, ...lists) {
   for (const l of lists) for (let i = 0; i < l.length; i += 3) if (upright[t++]) for (let k = 0; k < 3; k++) walls[q++] = l[i + k]; else for (let k = 0; k < 3; k++) roofs[r++] = l[i + k];
   return [walls, roofs];
 }
+/** The box around some triangles of a mesh, as [x, y, x, y, height] of the map. */
+export function boxOf(p, all, at = { x: 0, z: 0 }, from = 0, to = all.length) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0;
+  for (let i = from; i < to; i++) { const v = all[i] * 3, x = p[v] + at.x, y = -p[v + 2] - at.z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (p[v + 1] > top) top = p[v + 1]; } return [x0, y0, x1, y1, top];
+}

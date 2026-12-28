@@ -75,8 +75,8 @@ export function tops(d, palette, side, more) {
   /** What a box most likely is, by its size and place. */
   const stand = (x0, y0, x, y, shade, up, w, d2, turn, h, homes, low, rgb) => {
     spot = [Math.round(x0 / 10), Math.round(-y0 / 10)]; const a = chance(x, y); if (!d2) { put(SORT.TANK, x, y, up, turn, w, w, h, [98, 84, 71], shade); return; }
-    const size = w * d2 * .04, long = Math.max(w, d2) / Math.min(w, d2), own = h > 2.1 && size > 8;
-    const kind = own ? up > 450 && size > 14 && size < 140 && h > 2.6 && h < 7 && long < 4 && a < .4 ? SORT.COOLER : SORT.HOUSE : h > 1.5 && size < 5.5 && low && homes && a < .75 ? SORT.CHIMNEY : h < 1.65 && size > 1.6 && size < 34 && low && a < (size < 6 ? .2 : .3) ? SORT.SKYLIGHT : size < 7 && h < 2.2 ? SORT.CONDENSER : SORT.UNIT;
+    const size = w * d2 * .04, long = Math.max(w, d2) / Math.min(w, d2), own = h > 2.1 && size > 8 || h > 3.4;   // what is high and narrow is a shaft or a stack of the house's own brick, no machine
+    const kind = own ? size < 3.5 ? SORT.CHIMNEY : up > 450 && size > 14 && size < 140 && h > 2.6 && h < 7 && h < 1.1 * Math.sqrt(size) && long < 4 && a < .4 ? SORT.COOLER : SORT.HOUSE : h > 1.5 && size < 5.5 && low && homes && a < .75 ? SORT.CHIMNEY : h < 1.65 && size > 1.6 && size < 34 && low && a < (size < 6 ? .2 : .3) ? SORT.SKYLIGHT : size < 7 && h < 2.2 ? SORT.CONDENSER : SORT.UNIT;
     put(kind, x, y, up, turn, w, d2, h, own ? plain(rgb) : METAL, shade);
   };
   for (const [x, y, up, w, d2, turn, h, rgb] of more || []) stand(x, y, x, y, true, up * 10, w, d2, turn, h, false, false, rgb);
