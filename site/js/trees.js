@@ -52,7 +52,7 @@ export class Trees {
         const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max(FULL / Math.max(off, 1), .3)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 110 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 110 ? 12 : 6;
       }
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 9 : 25)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { this.object.remove(p.mesh); p.mesh.geometry.dispose(); } this.near.stale = true; } }
+    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 9 : 25)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { const g = p.mesh.geometry; this.object.remove(p.mesh); g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); g.dispose(); } this.near.stale = true; } }
     if (camera) { this.near.update(camera, dt); this.litter.update(camera); }
   }
   load(k, i, j, file) {
