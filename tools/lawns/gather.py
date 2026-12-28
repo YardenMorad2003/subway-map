@@ -25,6 +25,22 @@ rng = np.random.default_rng(7); xy = lambda p: np.c_[shapely.get_x(p), shapely.g
 
 
 def polygons(g): q = shapely.get_parts(shapely.get_parts(shapely.make_valid(np.atleast_1d(g)))); return q[shapely.get_type_id(q) == 3]
+
+def clear(ground, road):
+    """Takes roads, sidewalks and paths out of the ground on which the page scatters plants and boulders. The room beside them is half a metre, and what a plant may stand outside
+    its ground: a third of the distance between plants (see plant() in lawn-shapes.js), and for woods and rough ground also the coarse steps of pack.py."""
+    out = []; room = {WOODS: (4.1, .7), ROUGH: (3.4, .7), GARDEN: (1.2, .1), ROCK: (1.35, .1)}
+    for k in {k for k, _ in ground}:
+        g = np.array([g for q, g in ground if q == k], object)
+        if k in room:
+            by, coarse = room[k]; a, b = road.tree.query(g, 'dwithin', distance=by); near = np.unique(b); wide = np.empty(len(road.g), object); wide[near] = shapely.simplify(shapely.buffer(road.g[near], by, quad_segs=2), coarse); on = {}
+            for i, j in zip(a, b): on.setdefault(i, []).append(j)
+            for i, l in on.items(): g[i] = shapely.difference(g[i], shapely.union_all(wide[l], grid_size=.05), grid_size=.05)
+            g = polygons(g); g = g[shapely.area(g) > (40 if k in (WOODS, ROUGH) else 3)]
+        out += [(k, q) for q in g]
+    return out
+
+
 def lines(g): q = shapely.get_parts(shapely.line_merge(np.atleast_1d(g))); return q[(shapely.get_type_id(q) == 1) & (shapely.length(q) > .01)]
 
 
@@ -194,6 +210,7 @@ def main(work, site):
     nets = shapely.union_all(shapely.buffer(np.array([g for g, c in rect if c == '491060'], object), 3.4, join_style='mitre')); known = Layer([x for _, x in fences], []); fence(MESH, shapely.get_exterior_ring(polygons(shapely.simplify(nets, .8))), 2.5)
     squares = Layer(shapely.points([m[1:3] for m in marks if m[0] in (FULL, TENNIS, HANDBALL, VOLLEY)]), []); known_ = squares.near(shapely.centroid([g for _, g in ground]), .4)   # the page lays these courts itself, from their painted lines
     ground = [(k, g) for (k, g), q in zip(ground, known_) if not (q and k == COURT and shapely.area(g) > .93 * shapely.area(shapely.oriented_envelope(g)))]
+    ground = clear(ground, road)
     pickle.dump({'ground': [(k, g.wkb) for k, g in ground], 'things': things, 'fences': [(k, g.wkb) for k, g in fences if g.length > .4], 'marks': marks, 'paths': [(k, w, g.wkb) for k, w, g in paths], 'piers': shapely.to_wkb(piers), 'shore': [(k, g.simplify(8 if k == 1 else .9).wkb) for k, g in joined if k < 2]}, open(work + '/lawns.pkl', 'wb'))
     count = lambda l: dict(sorted({k: sum(1 for x in l if x[0] == k) for k in {x[0] for x in l}}.items())); print('ground', count(ground)); print('things', count(things)); print('fences km', {k: round(sum(g.length for q, g in fences if q == k) / 1000) for k in range(8)}); print('marks', count(marks)); print('paths', count(paths), 'piers', len(piers), 'shore', count(joined))
 
