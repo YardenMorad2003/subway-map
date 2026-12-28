@@ -300,6 +300,30 @@ def lincoln_fountain(q):
     if q == 2: s.turned([(4.2, .1), (4.0, 2.0), (2.6, 3.0), (1.0, 4.6)], 10, MIST)
     return s
 
+def lincoln_paving(s):
+    """The plaza of Lincoln Center, traced from the city's aerial photo: dark stone with a wheel of travertine, twelve spokes and three rings around the fountain."""
+    A, B, C, D = (np.array(p) for p in ((-14., 33.3), (35.6, 6.3), (13.1, -32.4), (-36.5, -5.4))); e = (B - A) / np.hypot(*(B - A)); flat = lambda p, z, t: s.face([(x, y, z) for x, y in p][::-1], t); dark, pale = tone('5c5d60', 'stone'), tone('cdb395', 'stone')
+    flat([A - e * 23, B + e * 13, C + e * 13, D - e * 23], .06, pale); f = (D - A) / np.hypot(*(D - A)); flat([A + e + f, B - e + f, C - e - f, D + e - f], .12, dark); inside = lambda p: min((p - A) @ e, (B - p) @ e, (p - A) @ f, (D - p) @ f)
+    for r in (9.3, 14.3, 20.6):
+        for i in range(60):
+            a, b = (np.array((np.cos(q), np.sin(q))) for q in (i / 60 * 2 * np.pi, (i + 1) / 60 * 2 * np.pi)); p = [a * (r - .65), a * (r + .65), b * (r + .65), b * (r - .65)]
+            if min(inside(v) for v in p) > .5: flat(p[::-1], .18, pale)
+    for i in range(12):
+        d = np.array((np.cos(i * np.pi / 6), np.sin(i * np.pi / 6))); n = np.array((-d[1], d[0])); r = 9.
+        while inside(d * (r + .4)) > .6: r += .25
+        flat([d * 7.2 + n * .6, d * r + n * .6, d * r - n * .6, d * 7.2 - n * .6], .18, pale)
+
+
+def bryant_lawn(s):
+    """The lawn of Bryant Park in mown stripes, for the view from above; its outline is traced from the city's aerial photo."""
+    from shapely.geometry import Polygon, box; from shapely.affinity import rotate
+    lawn = Polygon([(-46.9, 50.4), (31.5, 6.3), (11.9, -28.), (-52.5, 7.), (-43.4, 29.4)]); green = tone('66774a'), tone('6d7e50'); rim = tone('a59f92', 'stone')
+    up = lambda p, z, t: s.face([(x, y, z) for x, y in list((p.exterior if p.exterior.is_ccw else p.exterior.reverse()).coords)[:-1]], t); up(lawn.buffer(1.2, join_style=2), .05, rim)
+    for i in range(-14, 15):
+        q = lawn.intersection(rotate(box(i * 4.6, -90, i * 4.6 + 4.6, 90), -29.24, origin=(0, 0)))
+        if q.area > .5: up(q, .10, green[i % 2])
+
+
 def lamp(s, x, y, z, h, t=IRON, q=0):
     """An iron post with a cluster of globes."""
     n = [8, 5, 4][q]; s.turned([(.22, z), (.2, z + .4), (.09, z + .6), (.07, z + h - .7), (.12, z + h - .6)], n, t, x, y); s.turned([(.02, z + h - .62), (.2, z + h - .5), (.25, z + h - .28), (.2, z + h - .08), (.02, z + h)], n, LAMP, x, y)
@@ -535,6 +559,7 @@ def build():
     P('memorial pool', pool, 90, 1400, shade=False, step=(.02, .02)); put('memorial pool', -5336.7, -1985, -28, seed=LIT); put('memorial pool', -5329, -2106, -28, seed=LIT)
     # and around
     f = (-1760.2, 4921); P('bethesda fountain', bethesda, 84, 800); put('bethesda fountain', *f, 174, seed=LIT); figure('angel', *f, 174, 4.5, 2.9); [figure('athlete', *spot(f, 174 + k * 90, 0, .95), 174 + k * 90, 2.42, 1.25) for k in range(4)]
+    flat = lambda name, make, far, near=0: part(name, *([(solid(lambda s: s.face([(0, 0, -2), (.1, 0, -2), (0, .1, -2)], GREY)), near)] if near else []), (solid(make), far), shade=False); flat('lincoln center paving', lincoln_paving, 3500); put('lincoln center paving', -2821.2, 4699.3); flat('bryant lawn', bryant_lawn, 4000, 170); put('bryant lawn', -2815, 2632)   # the lawn close by is lawns.js's
     f = (-2821.2, 4699.3); P('lincoln center fountain', lincoln_fountain, 84, 700); put('lincoln center fountain', *f, seed=LIT); [put('water jet', round(f[0] + r * np.cos(a), 1), round(f[1] + r * np.sin(a), 1), 0, 0, h) for r, m, h in ((1.6, 9, 4.2), (2.9, 14, 3.2), (4.2, 20, 2.2)) for a in circle(m)]
     f = (-4828, -1980.3); P('city hall fountain', city_hall_fountain, 70, 600); put('city hall fountain', *f, 34, seed=LIT); put('old lamp', *f, 34, 4.0, .5, LIT); [put('old lamp', *spot(f, 34, x * 4.47, y * 4.47), 34, 1.2, 1., LIT) for x in (-1, 1) for y in (-1, 1)]
     rk = (-2400.3, 3181.5); P('sunk plaza', rink, 60, 700); put('sunk plaza', *rk, UP, seed=LIT); put('prometheus', *on_grid(rk, -8.9, 0), EAST, .3, 1., LIT); [P(f'flagpole {i}', lambda q: flagpole(q, i), 40, 500, shade=False, step=(.01, .02)) for i in range(4)]

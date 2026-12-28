@@ -10,7 +10,7 @@ import uptown_halls
 import uptown_new
 import uptown_old
 from kit import NAMES, Building, circle, rect, sliced
-from tops import finish
+from parapets import finish
 from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, drop, dull, look, lot, solid, start, tower, walls
 
 # ---- towers newer than the city's model, or not the way it shows them ----

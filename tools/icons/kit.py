@@ -17,6 +17,11 @@ import shapely
 STYLES, NAMES = [[1, 1, 3, 0] + [0] * 20], {}
 
 
+def shared(c, steps=20):
+    """A colour near this one that many walls can share: brightness goes in steps, and so does the tint, but finely and apart from it, or grey walls would turn pink."""
+    c = np.maximum(np.asarray(c, float), .002); g = (round(float(c @ (.3, .6, .1)) ** (1 / 2.2) * steps) / steps) ** 2.2; t = np.round(c / c[1] / .05) * .05; return [round(float(v), 4) for v in t * max(g, .002) / (t @ (.3, .6, .1))]
+
+
 def rgb(v): return [round((int(v[i:i + 2], 16) / 255) ** 2.2, 4) for i in (0, 2, 4)]
 
 

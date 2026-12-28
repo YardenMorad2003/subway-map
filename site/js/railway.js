@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { at, laneAt, serves, under } from './network.js';
 import { light } from './light.js';
+import { OVER, wet } from './above.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
@@ -57,9 +58,9 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}) },
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? wet : {}) },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
-      #ifdef UP
+      #if defined(UP) || defined(TRACK)
         varying vec3 vW;
       #endif
       #ifdef TRACK
@@ -68,7 +69,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
       void main() {
         vec3 p = position; vD = distance(cameraPosition, p); vS = max(1., vD / uMin);
         p.xz += side * across.x * vS; p.y += uLift; vA = across;
-        #ifdef UP
+        #if defined(UP) || defined(TRACK)
           vW = p;
         #endif
         #ifdef TRACK
@@ -80,8 +81,13 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
       #ifdef TRACK
         varying vec3 v0, v1, v2;
       #endif
+      #if defined(UP) || defined(TRACK)
+        varying vec3 vW;
+      #endif
       #ifdef UP
-        varying vec3 vW; uniform float uGone;
+        uniform float uGone;
+      #elif defined(TRACK)
+        ${OVER}
       #endif
       float band(float x, float at, float w, float aa) { return 1. - smoothstep(w, w + aa, abs(x - at)); }
       void main() {
@@ -111,6 +117,9 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           c = mix(c, uHaze * .8, uDim * .75);
           // On a street seen from close by: only its rails and its colours, as if through the road.
           float edge = band(abs(x), h - .30, max(.22, uWide), aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
+          #ifndef UP   // a tunnel under a river: nothing of its bed shows on the water, seen from close by
+            solid *= mix(1., smoothstep(.2, .6, land(vW)), uThin);
+          #endif
           #ifdef LINES
             c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa) * mix(.42, 1., smoothstep(6., 45., cameraPosition.y));   // faint for those who stand in the street
           #endif
@@ -297,7 +306,7 @@ export class Trains {
   /** `cover` knows what the houses hide; it and the camera are those of the picture before, so there is some room to spare. */
   update(trains, camera, only, goal = 1000, cover = null, chosen = null, force = false) {
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal < 3800 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };
     const sees = (x, y, X, Y, top) => within(planes, x, y, X, Y, top) && !cover?.box(x, y, X, Y, top);
     const w = this.stood ||= new THREE.Vector3(), jump = w.distanceTo(camera.position) > 100; w.copy(camera.position);   // after a jump all wake up
