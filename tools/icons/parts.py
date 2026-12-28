@@ -77,10 +77,10 @@ def stacked(blocks):
         seen = set()
         for q in shapely.get_parts(now):
             if q.geom_type != 'Polygon' or q.is_empty: continue
-            for r in (q.exterior, *q.interiors):
+            for hole, r in enumerate((q.exterior, *q.interiors)):
                 c = ring(r)
                 if len(c) < 3: continue
-                c = c if shapely.LinearRing(c).is_ccw == (r is q.exterior) else c[::-1]
+                c = c if shapely.LinearRing(c).is_ccw == (not hole) else c[::-1]
                 for a, b in zip(c, np.roll(c, -1, 0)):
                     d = b - a; inside = shapely.Point((a + b) / 2 + np.array([-d[1], d[0]]) / np.hypot(*d) * .4); own = [t for t in live if shapely.contains(t[0], inside)]; tag = min(own, key=lambda t: t[0].area)[8] if own else (live[0][8] if live else ''); k = (*np.round(a, 1), *np.round(b, 1), tag); seen.add(k)
                     if k in open_: open_[k][3] = high

@@ -15,7 +15,7 @@ GRID = -29.24
 def seen(hex_):
     """The colour to paint so that it looks like hex_ on the map: the map's warm sun makes browns orange and greens greener, so strong colours are given a little weaker."""
     v = np.array([int(hex_[i:i + 2], 16) for i in (0, 2, 4)], float); luma = v @ (.3, .59, .11); k = np.clip(((v.max() - v.min()) / max(v.max(), 1) - .12) / .3, 0, 1)
-    return '%02x%02x%02x' % tuple(int(round(min(255, max(0, q)))) for q in (v + (luma - v) * .34 * k) * (1 - .1 * k))
+    return '%02x%02x%02x' % tuple(int(round(min(255, max(0, q)))) for q in (v + (luma - v) * (.42 + .1 * (v[0] > 1.35 * v[2])) * k) * (1 - .12 * k))
 
 
 def S(wall, glass='363b3f', sill=None, bay=2.6, floor=3.7, x=(.28, .72), y=(.22, .8), **more):
