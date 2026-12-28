@@ -10,6 +10,7 @@ import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
+import { FALLEN } from './litter.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
@@ -25,10 +26,10 @@ const T = 13, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how 
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
+    for (const k of ['uTone', 'uDay', 'uFall', 'uLitter', 'uLitterBox', 'uLeaves']) s.uniforms[k] = shared[k]; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${near.code}`)
-      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = photo(vSpot, dFdx(vSpot), dFdy(vSpot)); ${near.use} diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${FALLEN} ${near.code}`)
+      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
   };
 }
 /** Water that ripples and mirrors the sky. */

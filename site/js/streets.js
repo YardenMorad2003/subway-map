@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
+import { FALLEN } from './litter.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 
@@ -25,7 +26,7 @@ const COMMON = `
     return mix(aired(c * uTone, vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const groundFragment = `${PHOTO} ${COMMON} varying vec4 vAbout;
+const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   vec3 asphalt(vec2 p, float w) {
     float fine = grain(${ASPHALT}, p / 2.3), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
     float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * 1.15) * (1. + (rough - 1.) * .80) * (1. + (old - 1.) * .66); c = max(c, .018) + .060 * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.);   // pale stones show where the tar has gone
@@ -61,7 +62,7 @@ const groundFragment = `${PHOTO} ${COMMON} varying vec4 vAbout;
     return c * mix(.82, 1.18, cloud(p / 12.));
   }
   void main() {
-    float a = left(); if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} && kind != ${SETT} ? 2. : 1.); bool old = vAbout.w > .5; vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c; float shine = .16;
+    float a = left(), all = a; if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} && kind != ${SETT} ? 2. : 1.); bool old = vAbout.w > .5; vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c; float shine = .16;
     if (kind == ${ROAD}) c = asphalt(p, w);
     else if (kind == ${GUTTER}) {   // dirt, damp and litter along the curb
       float t = (1. - vAbout.z / 255.) * .7; vec2 toward = (cameraPosition.xz - vWorld.xz) * ${SUNK} / (cameraPosition.y + ${SUNK}); if (t + dot(vec2(toward.x, -toward.y), vec2(-d.y, d.x)) < 0.) discard;   // behind the curb on this side of the road
@@ -80,6 +81,7 @@ const groundFragment = `${PHOTO} ${COMMON} varying vec4 vAbout;
       float mark = rand(vec2(floor(q.x / 7.5), floor(q.y / 9.) + 3.)); if (mark < .045) { float kept = smoothstep(.35, .62, cloud(at * vec2(3., 9.)) * .55 + grain(${ASPHALT}, at / 1.1) * .22 + .24 * cloud(at / 2.)); c = mix(c, mark < .036 ? vec3(.52, .35, .045) : vec3(.27, .055, .042), kept * .8); }
       if (kind == ${FACE}) { float up = clamp(vWorld.y / ${SUNK} + 1., 0., 1.); vec3 n = vec3(-d.y, 0., -d.x); float lit = max(dot(n, uSunAt), 0.); if (!granite && block > .72) c = mix(c, mix(vec3(.13, .085, .06), vec3(.20, .19, .18), cloud(q / vec2(.8, .2))), smoothstep(.55, .62, up)); c *= (.46 + .75 * lit) * mix(.42, 1., smoothstep(0., .8, up)); shine = 0.; }
     }
+    if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .4 : kind == ${GUTTER} ? .4 + 2.4 * edge * edge : 1.); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
     gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;
