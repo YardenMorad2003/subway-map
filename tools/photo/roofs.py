@@ -1,7 +1,7 @@
 """Reads the colour of every roof outside the city from the states' free photos from above, and which way its ridge runs.
 
 usage: python3 tools/photo/roofs.py read WORK [squares at most]     one photo of each square of 2 km, about 1 m to a pixel; only the numbers are kept
-       python3 tools/photo/roofs.py pack WORK site/data             writes site/data/r/   (run it again after tools/tight.py changes the houses)
+       python3 tools/photo/roofs.py pack WORK site/data             writes site/data/r/   (read and pack again after tools/tight.py changes the houses)
 
 The photos are taken before the trees have leaves: New Jersey 2020 (NJ Office of GIS), New York's latest (NYS ITS GIS), Connecticut 2023 (CT ECO), elsewhere US Geological Survey.
 A roof's colour is the middle of its pixels, without the darkest (shade, trees) and the brightest (skylights). Its ridge is where the light changes: the two halves of a pitched roof are not equally bright.
