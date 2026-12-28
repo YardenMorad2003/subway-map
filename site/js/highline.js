@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Bed, OF, shape } from './lawn-things.js';
 import { BENCH, BUSH, FERN, FLOWERS, REEDS } from './lawn-shapes.js';
 
-const EACH = 30, NEAR = 36, FAR = 200, DECK = 2600, PATH = 1.75;   // places in a piece; metres from which it is simpler, without plants, and gone; half the width of the path
+const EACH = 30, NEAR = 45, FAR = 200, DECK = 2600, PATH = 1.75;   // places in a piece; metres from which it is simpler, without plants, and gone; half the width of the path
 const { METAL, CONCRETE, PLANKS, SOIL, LINKS } = OF, { sin, max, min, hypot, atan2 } = Math, chance = n => { const v = sin(n * 91.7 + 1.3) * 43758.5453; return v - Math.floor(v); };
 
 export class HighLine {

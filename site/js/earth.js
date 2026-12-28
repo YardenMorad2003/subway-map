@@ -45,7 +45,7 @@ export class Earth {
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); };
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.levels.forEach((l, i) => l.sheets = new Set(list[Math.max(0, i - 1)] || [])); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const im = await this.ask({ url: `${this.base}p/3.webp`, sy: this.small ? 2048 : 0 }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
+      const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** Each state was photographed in another light; this evens it out. */
