@@ -151,7 +151,7 @@ export class Roofs {
       if (!c.edge) continue; const cx = c.i * CELL, cz = -c.j * CELL, lo = (v, o) => Math.max(0, Math.floor((v - o - wide) / PATCH) + SPARE), hi = (v, o) => Math.min(SIDE - 1, Math.floor((v - o + wide) / PATCH) + SPARE);
       for (let a = lo(ex, cx); a <= hi(ex, cx); a++) for (let b = lo(ez, cz - CELL); b <= hi(ez, cz - CELL); b++) {
         const mx = cx + (a - SPARE + .5) * PATCH, mz = cz - CELL + (b - SPARE + .5) * PATCH, gx = mx - ex, gz = mz - ez, flat = gx * gx + gz * gz; if (flat >= tidy.z) continue; const at = a * SIDE + b, up = p.y - c.high[at], d = Math.max(0, Math.hypot(Math.sqrt(flat), Math.max(0, up)) - 25); if (!this.sees(mx, mz, c.high[at])) continue;
-        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL * scale || !above)) break; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR * scale && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
+        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL * scale || !above)) break; if (!above && (q === SORT.CONDENSER || q === SORT.SKYLIGHT)) continue; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR * scale && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
         if (above && d < EDGE * scale && c.edgeAt[at] < c.edgeAt[at + 1]) near.push([d, c, at]);
       }
     }
@@ -161,7 +161,7 @@ export class Roofs {
       if (E.n >= E.most) { last = d; break; }
     }
     this.dirt.material.uniforms.uFar.value = Math.max(40, last); this.reach.value.set(2 / (e.projectionMatrix.elements[5] * innerHeight), wide ? last - 30 : 0, RIM, Math.min(1, Math.max(0, (TOP - p.y) / 150))); this.dirt.n = E.n; let faces = E.n * 10;
-    for (const m of this.object.children) { if (m.fixed) { m.visible = true; continue; } m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
+    for (const m of this.object.children) { if (m.fixed) { m.visible = p.y > 25; continue; }   m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
   }
   /** Have the boxes of every square within reach arrived, and those that stand in for them? */
   ready(p) { let n = 0; for (const c of this.cells.values()) { const x = c.i * CELL, z = -c.j * CELL, gap = Math.hypot(Math.max(x - p.x, 0, p.x - x - CELL), Math.max(z - CELL - p.z, 0, p.z - z)); if (gap > WIDE + 60) continue; if (!c.edge && !c.failed || this.city.cells.get(c.i + '_' + c.j)?.wait !== 0) return false; n++; } return n > 0; }
