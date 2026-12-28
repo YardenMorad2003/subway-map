@@ -107,6 +107,9 @@ Three more tools prepare the rest, from raw files that are not part of this fold
 
 `npm test` checks the timetable and live-feed code against feeds captured on 22 December 2026, and the data files.
 
+## The trains in Google's 3D city
+`site/google-3d/` is a page of its own, without a link from the map. It shows Google's 3D map of New York (Maps JavaScript API, `Map3DElement`) with our lines and live trains on it. Visitors bring their own key, which stays in their browser (localStorage). Never put a key in this repository. A free [Maps Demo Key](https://developers.google.com/maps/documentation/javascript/demo-key) is enough to try it: no payment card, 100 openings a day, for testing only. For the public it needs a normal key with billing, limited to the website's address. Google's rules: its logo and sources stay visible (nothing of ours lies on the bottom edge), and nothing is measured, copied or kept from its city. So never use it to improve our own buildings.
+
 ## Put it online
 
 Pushing to `main` publishes `site/` with GitHub Pages, once Settings > Pages > Source is set to "GitHub Actions".
