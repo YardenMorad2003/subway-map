@@ -114,7 +114,7 @@ export class Roofs {
     const x = e.position.x, y = -e.position.z, now = performance.now(), reach = WIDE + 260; for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j; if (!c.have.d.has(k)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); c.ask('roofs', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(g => { Object.assign(v, g); this.was.x = 1e9; c.changed = true; }).catch(e => { console.warn('Roofs did not load', e); v.failed = true; }); } v.used = now;
     }
-    for (const [k, v] of this.cells) if (v.used < now && this.cells.size > (this.small ? 4 : 8)) this.cells.delete(k);
+    for (const [k, v] of this.cells) if (v.used < now && this.cells.size > (this.small ? 2 : 8)) this.cells.delete(k);
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */

@@ -34,19 +34,19 @@ export class Network {
     this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
       ({ i, id, name, x: x / 10, y: y / 10, h: h / 10, complex, routes, north, south }));
     this.byId = new Map(this.stations.map(s => [s.id, s]));
-    this.shapes = raw.shapes.map(([name, ids]) => {
+    const before = []; this.shapes = raw.shapes.map(([name, ids]) => {   // before: how far along the line each corner was, before it was straightened
       const pts = new Float32Array(ids.length * 3), cum = new Float32Array(ids.length), old = new Float64Array(ids.length);
       ids.forEach((k, i) => {
         pts.set(this.node(k), i * 3);
         if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]), old[i] = old[i - 1] + Math.hypot(was[k * 3] - was[ids[i - 1] * 3], was[k * 3 + 1] - was[ids[i - 1] * 3 + 1]) / 10;
       });
       const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
-      return { name, pts, cum, old, narrow, length: cum[cum.length - 1] };
+      before.push(old); return { name, pts, cum, narrow, length: cum[cum.length - 1] };
     });
     this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(this.node) }));
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
-      const [cars, carLength] = consist(route), { old, cum } = this.shapes[shape]; let k = 0;
+      const [cars, carLength] = consist(route), { cum } = this.shapes[shape], old = before[shape]; let k = 0;
       const moved = v => { while (k < old.length - 2 && old[k + 1] < v) k++; return cum[k] + (v - old[k]) * (old[k + 1] > old[k] ? (cum[k + 1] - cum[k]) / (old[k + 1] - old[k]) : 1); };   // stops keep their place on the straightened line
       return { i, route, shape: this.shapes[shape], dir, head, stops, pos: pos.map(v => moved(v / 10)), lanes, cars, carLength, length: cars * carLength };
     });

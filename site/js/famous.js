@@ -78,7 +78,7 @@ export class Famous {
     const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; this.shared.uOrnament.value = t;
   }
   ask(kind, extra) {
-    if (!this.worker) { this.worker = new Helper(new URL('./famous-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); });
+    if (!this.worker) { this.worker = new Helper(new URL('./famous-worker.js', import.meta.url), this.small ? 1500 : 0, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); });
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }

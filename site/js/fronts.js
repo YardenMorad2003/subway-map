@@ -129,7 +129,7 @@ export class Fronts {
     for (let i = Math.floor((u - reach) / CELL); i <= Math.floor((u + reach) / CELL); i++) for (let j = Math.floor((v - reach) / CELL); j <= Math.floor((v + reach) / CELL); j++) {
       const k = i + '_' + j; if (!reach || !have.has(k) || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start;
     }
-    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 4 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
+    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
   }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });

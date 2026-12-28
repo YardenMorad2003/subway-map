@@ -5,7 +5,7 @@ import { light } from './light.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
-import { lean } from './bytes.js';
+import { lean, once } from './bytes.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
 export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
@@ -17,9 +17,9 @@ export const trainScale = d => Math.max(1, Math.pow(d / 520, .86));
 
 /** A flat strip along each line. The shader widens it with distance so it never vanishes. */
 export function ribbon(lines, material) {
-  const P = [], N = [], L = [], C = [[], [], []], I = [];
+  lines = lines.filter(l => l.pts.length > 1); const all = lines.reduce((n, l) => n + l.pts.length * 2, 0), P = new Float32Array(all * 3), N = new Float32Array(all * 2), L = new Float32Array(all * 3), C = lines[0]?.colors ? [0, 1, 2].map(() => new Uint8Array(all * 3)) : [], I = new Uint32Array((all / 2 - lines.length) * 6); let q = 0, o = 0;
   for (const { pts, half, colors } of lines) {
-    const n = pts.length; if (n < 2) continue;
+    const n = pts.length;
     let along = 0;
     for (let i = 0; i < n; i++) {
       const [x, y, h] = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -29,18 +29,18 @@ export function ribbon(lines, material) {
       let tx = d1x + d2x, ty = d1y + d2y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
       const m = Math.min(1.8, 1 / Math.max(.4, l1 && l2 ? tx * d1x + ty * d1y : 1));
       for (const s of [-1, 1]) {
-        P.push(x, h || 0, -y); N.push(ty * m, tx * m); L.push(s * half, half, along);
-        if (colors) for (let k = 0; k < 3; k++) C[k].push(...colors[k % colors.length]);
+        P[q * 3] = x; P[q * 3 + 1] = h || 0; P[q * 3 + 2] = -y; N[q * 2] = ty * m; N[q * 2 + 1] = tx * m; L[q * 3] = s * half; L[q * 3 + 1] = half; L[q * 3 + 2] = along;
+        C.forEach((c, k) => c.set(colors[k % colors.length], q * 3)); q++;
       }
-      if (i) { const q = P.length / 3; I.push(q - 4, q - 3, q - 2, q - 3, q - 1, q - 2); }
+      if (i) for (const v of [4, 3, 2, 3, 1, 2]) I[o++] = q - v;
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('side', new THREE.Float32BufferAttribute(N, 2));
-  g.setAttribute('across', new THREE.Float32BufferAttribute(L, 3));
-  C.forEach((c, k) => c.length && g.setAttribute('c' + k, new THREE.Uint8BufferAttribute(c, 3, true)));
-  g.setIndex(I);
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('side', new THREE.BufferAttribute(N, 2));
+  g.setAttribute('across', new THREE.BufferAttribute(L, 3));
+  C.forEach((c, k) => g.setAttribute('c' + k, new THREE.BufferAttribute(c, 3, true)));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
   const m = new THREE.Mesh(lean(g), material); m.frustumCulled = false;
   return m;
 }
@@ -146,11 +146,13 @@ export class Tracks {
     this.lines = new THREE.Mesh(this.ground.geometry, floored(ribbonMaterial({ track: true, min: 1900, lines: true }))); this.lines.renderOrder = -10; this.lines.frustumCulled = false; this.lines.visible = false;   // in the streets: see sink()
     this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05, up: this.viaduct.gone })); this.deck.renderOrder = -9.5;   // before the highlighted line
     this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group()); this.tiled = [[this.ground, 1500, true], [this.deck, 1500, true], [this.side, 700]].map(v => new Tiled(...v)); this.lines.material = [this.lines.material];
-    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete; box.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3));
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete; box.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); const at = new THREE.Matrix4(), p = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color(), e = at.elements;
     for (const list of posts.values()) {
-      const m = new THREE.InstancedMesh(box, mat, list.length); list.forEach(([x, tone], i) => { m.setMatrixAt(i, x); m.setColorAt(i, tone); });
-      const round = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (const [{ elements: e }] of list) { round[0] = Math.min(round[0], e[12] - 10); round[1] = Math.min(round[1], -e[14] - 10); round[2] = Math.max(round[2], e[12] + 10); round[3] = Math.max(round[3], -e[14] + 10); round[4] = Math.max(round[4], e[13] + e[5]); }
-      m.userData.box = round; m.frustumCulled = false; m.castShadow = true; this.piers.add(m);
+      const n = list.length / 10, m = new THREE.InstancedMesh(box, mat, n), round = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let i = 0; i < n; i++) {
+        const q = i * 10; m.setMatrixAt(i, at.compose(p.fromArray(list, q), turn.setFromAxisAngle(up, list[q + 3]), size.fromArray(list, q + 4))); m.setColorAt(i, tone.fromArray(list, q + 7));
+         round[0] = Math.min(round[0], e[12] - 10); round[1] = Math.min(round[1], -e[14] - 10); round[2] = Math.max(round[2], e[12] + 10); round[3] = Math.max(round[3], -e[14] + 10); round[4] = Math.max(round[4], e[13] + e[5]);
+      }
+      once(m.instanceMatrix); once(m.instanceColor); m.boundingSphere = new THREE.Sphere(new THREE.Vector3((round[0] + round[2]) / 2, 0, -(round[1] + round[3]) / 2), 2000); m.userData.box = round; m.frustumCulled = false; m.castShadow = true; this.piers.add(m);
     }
   }
   /** Where streets are drawn, tracks at or under the ground lie below them, and only their colours show on top, as thin lines. `thin`: 0 to 1, D: how far away the camera is. */
@@ -160,16 +162,13 @@ export class Tracks {
     this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
   }
   sides(walls) {
-    const P = [], I = [], C = [];
-    for (const [a, b, half, tone] of walls) {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!l) continue;
-      const nx = (b[1] - a[1]) / l * half, ny = -(b[0] - a[0]) / l * half;
-      const q = P.length / 3;
-      for (const [p, s, y] of [[a, 1, .5], [b, 1, .5], [a, 1, -1.5], [b, 1, -1.5], [a, -1, .5], [b, -1, .5], [a, -1, -1.5], [b, -1, -1.5]])
-        P.push(p[0] + nx * s, Math.max(0, p[2] + y), -(p[1] + ny * s)), C.push(tone.r, tone.g, tone.b);
-      I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2, q + 4, q + 6, q + 5, q + 5, q + 6, q + 7, q + 2, q + 3, q + 6, q + 3, q + 7, q + 6);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    walls = walls.filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])); const N = walls.length, P = new Float32Array(N * 24), C = new Float32Array(N * 24), I = new Uint32Array(N * 18), FACES = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 2, 3, 6, 3, 7, 6]; let o = 0;
+    walls.forEach(([a, b, half, tone], k) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l * half, ny = -(b[0] - a[0]) / l * half;
+      for (const s of [1, -1]) for (const y of [.5, -1.5]) for (const p of [a, b]) { C[o] = tone.r; P[o++] = p[0] + nx * s; C[o] = tone.g; P[o++] = Math.max(0, p[2] + y); C[o] = tone.b; P[o++] = -(p[1] + ny * s); }
+      FACES.forEach((f, i) => { I[k * 18 + i] = k * 8 + f; });
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
     this.concrete = new THREE.MeshLambertMaterial({ color: '#b9b2a6', flatShading: true, side: THREE.DoubleSide, vertexColors: true });
     this.concrete.onBeforeCompile = s => { s.uniforms.uGone = this.viaduct.gone; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', `#include <project_vertex>\nvec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\nvW = (modelMatrix * w).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uGone;').replace('#include <color_fragment>', '#include <color_fragment>\nif (distance(vW, cameraPosition) < uGone) discard; diffuseColor.rgb *= 1.7;'); };   // the colour is that of the piers in main.js, by day about .55
@@ -179,15 +178,16 @@ export class Tracks {
   async start(base, roads) { const v = this.viaduct, get = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); [v.doors, v.roads] = await Promise.all([get('stairs.json').catch(() => ({})), Promise.resolve(roads || get('streets.json')).catch(() => null)]); v.ready = true; }
   /** Draw the lines near the camera as they are built. */
   update(camera, on, budget) { const v = this.viaduct, more = v.update(camera, on && !!v.ready, budget); this.side.castShadow = this.piers.visible && v.gone.value < 200; for (const m of this.piers.children) m.castShadow = this.side.castShadow; return more; }
+  /** Two columns and the beam on them every 15 m, by squares of 1400 m: place, turn, size and colour in ten numbers each. */
   columns(cells, a, b, half, steel, tone) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 15)), yaw = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
     for (let i = 0; i < n; i++) {
       const t = (i + .5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, h = a[2] + (b[2] - a[2]) * t - 1.5;
       if (h < 2 || carried(x, y)) continue;
       const k = Math.floor(x / 1400) + '_' + Math.floor(y / 1400); if (!cells.has(k)) cells.set(k, []);
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), rx = (b[1] - a[1]) / (L || 1), ry = -(b[0] - a[0]) / (L || 1), w = footing(half), wide = steel ? .55 : 1.1;
-      for (const s of [-1, 1]) cells.get(k).push([new THREE.Matrix4().compose(new THREE.Vector3(x + rx * w * s, 0, -(y + ry * w * s)), q, new THREE.Vector3(wide, h, wide)), tone]);
-      cells.get(k).push([new THREE.Matrix4().compose(new THREE.Vector3(x, h - .9, -y), q, new THREE.Vector3(half * 2 - .6, 1, .9)), tone]);
+      const list = cells.get(k), rx = (b[1] - a[1]) / (L || 1), ry = -(b[0] - a[0]) / (L || 1), w = footing(half), wide = steel ? .55 : 1.1;
+      for (const s of [-1, 1]) list.push(x + rx * w * s, 0, -(y + ry * w * s), yaw, wide, h, wide, tone.r, tone.g, tone.b);
+      list.push(x, h - .9, -y, yaw, half * 2 - .6, 1, .9, tone.r, tone.g, tone.b);
     }
   }
   /** Before each picture: leave out what is out of sight or too thin to be seen. `cover` knows what the houses hide. */

@@ -69,7 +69,7 @@ export class Signs {
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, file)); c.used = now;
       for (const p of c.parts) { const gap = Math.hypot(Math.max(p.x - x, 0, x - p.x - PART), Math.max(p.y - y, 0, y - p.y - PART)); if (gap < reach && !p.board) this.build(p); if (p.board) { p.board.visible = gap < reach; p.ink.visible = gap < words && D < 1100; } }
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) if (p.board) p.board.visible = p.ink.visible = false; if (this.cells.size > (this.small ? 6 : 14)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) if (p.board) for (const m of [p.board, p.ink]) { this.object.remove(m); m.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) if (p.board) p.board.visible = p.ink.visible = false; if (this.cells.size > (this.small ? 3 : 14)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) if (p.board) for (const m of [p.board, p.ink]) { this.object.remove(m); m.geometry.dispose(); } } }
   }
   /** All names in a square, for shops.js: an empty list where there are none, nothing while they load. */
   names(k) { const [i, j] = k.split('_').map(Number); if (!this.files) return null; if (!this.files.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) return []; return this.cells.get(k)?.all; }

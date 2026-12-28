@@ -164,7 +164,7 @@ export class Streets {
       const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (!this.have.has(k) || gap > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now;
       for (const m of c.meshes) if (m.userData.ball) { const [bx, by, r] = m.userData.ball; m.visible = Math.hypot(bx + i * CELL - x, -by + j * CELL - y) - r < Math.min(reach, m.userData.near); }
     }
-    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 4 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 2 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
   }
   load(k, i, j) {
     const c = { used: 0, meshes: [] }, add = (g, mat, order, ball, near = 1e9) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; m.userData.near = near; if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };

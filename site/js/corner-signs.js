@@ -94,7 +94,7 @@ export class CornerSigns {
     const p = camera.position; this.object.visible = on && p.y < 330; if (!this.object.visible) return; if (!this.book) { this.start(); return; }
     const x = p.x, y = -p.z, reach = 430, now = performance.now(); let loading = false;
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) { const k = i + '_' + j; let c = this.cells.get(k); if (!c) { if (loading) continue; loading = true; this.cells.set(k, c = this.load(k, i, j)); } c.used = now; }
-    if (this.cells.size > (this.small ? 5 : 10)) for (const [k, c] of this.cells) if (c.used < now) { this.cells.delete(k); break; }
+    if (this.cells.size > (this.small ? 2 : 10)) for (const [k, c] of this.cells) if (c.used < now) { this.cells.delete(k); break; }
     this.place(camera, amount); this.paint();
   }
   start() { if (this.asked) return; this.asked = true; fetch(this.base + 'c/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(async v => { const book = await open(v); this.files = new Set(v.files); this.picture(); this.book = book; this.changed = true; }).catch(e => { console.warn('Street signs did not load', e); setTimeout(() => this.asked = false, 20000); }); }

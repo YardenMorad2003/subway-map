@@ -159,7 +159,7 @@ export class Things {
       const k = i + '_' + j; if (!this.files.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) c.glow.visible = dark;
     }
-    for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 6 : 16)) { this.cells.delete(k); c.dead = true; this.unlight(c); } }
+    for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 2 : 16)) { this.cells.delete(k); c.dead = true; this.unlight(c); } }
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }, own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
