@@ -133,7 +133,7 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
       float gone = smoothstep(-soft, soft, wear - .02 - .42 * mix(1., fine, clamp(.05 / w, .25, 1.)) - .16 * worn) * mix(1., .45, smoothstep(.15, .7, w)); a *= on * keep * (1. - .9 * gone); c *= (1. + (fine - 1.) * .30) * (.80 + .22 * cloud(vAt / 2.7 + 3.)) * (1. - .18 * vSort.w);
     } else a *= on * keep;
     if (a < .004) discard;
-    if (kind == ${GREEN} || kind == ${RED}) c *= mix(vec3(1.), kind == ${RED} ? vec3(1.15, .80, .80) : vec3(.95, 1.12, 1.05), smoothstep(100., 420., cameraPosition.y));   // from the air one sees the fresh parts of a painted lane more than its worn tracks
+    if (kind == ${GREEN} || kind == ${RED}) c *= mix(vec3(1.), kind == ${RED} ? vec3(1.55, .92, .88) : vec3(.95, 1.12, 1.05), smoothstep(100., 420., cameraPosition.y));   // from the air one sees the fresh parts of a painted lane more than its worn tracks
     gl_FragColor = vec4(finish(lifted(c, ${UP[2]}), shine), a);
     #include <colorspace_fragment>
   }`;
@@ -157,7 +157,7 @@ const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5
 /** The part of pave.json for one square, in metres from its corner. */
 function around(all, k, i, j) {
   const X = i * CELL, Y = j * CELL, near = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let q = 0; q < r.length; q += 2) { a = Math.min(a, r[q]); c = Math.max(c, r[q]); b = Math.min(b, r[q + 1]); d = Math.max(d, r[q + 1]); } return a < X + CELL && c > X && b < Y + CELL && d > Y; };
-  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))) };
+  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [] };
 }
 
 export class Streets {
@@ -172,7 +172,7 @@ export class Streets {
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
     this.wear = floored(new THREE.ShaderMaterial({ vertexShader: wearVertex(SUNK), fragmentShader: wearFragment(COMMON, CRACKS), uniforms, ...mix, side: THREE.DoubleSide }));
   }
-  /** Old quarters and streets of stone blocks; without the file all is asphalt and concrete. */
+  /** Old quarters, streets of stone blocks and more bus lanes; without the file all is asphalt and concrete. */
   old() { return this.pave ||= fetch(this.base + 'pave.json').then(r => r.ok ? r.json() : {}).catch(() => ({})); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
