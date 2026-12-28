@@ -24,6 +24,8 @@ KINDS = {
     'towers': dict(shaft=dict(bay=3.3, x=(.24, .76), y=(.32, .8), glass='454e53', gloss=.6, vary=.75, deep=.12)),   # co-ops and projects
     'bpc': dict(shaft=dict(bay=2.9, x=(.18, .82), y=(.26, .84), glass='47525a', gloss=.75, vary=.55, deep=.18), base=(2, 'c9beab', dict(bay=2.9, x=(.2, .8), y=(.16, .86)))),   # Battery Park City: brick on two floors of stone
     'bands': dict(shaft=dict(bay=1.6, x=(.05, .95), y=(.36, .92), kind='bands', glass='3c474d', gloss=.8, vary=.4, deep=.25)),
+    'steel': dict(shaft=dict(bay=2.7, x=(.3, .7), y=(.3, .7), glass='39444a', gloss=.8, vary=.4, shine=.4, deep=.15)),   # plates of stainless steel with portholes, drawn square
+    'port': dict(shaft=dict(bay=3.5, x=(.26, .74), y=(.26, .72), glass='3d484e', gloss=.75, vary=.5, deep=.3)),   # one large porthole to a room, drawn square
     'glass': dict(shaft=dict(bay=1.5, x=(.05, .95), y=(.16, .98), glass='46565f', gloss=1, vary=.3, shine=.35)),
 }
 
@@ -53,7 +55,7 @@ def house(name, bin_, kind, wall, floors, high, turn, free, side=None, slope=Non
     if b_: n, c, more = b_; cuts.append(round(n * f, 2)); tiers.append((cuts[-1], S(wall if c is None else c if isinstance(c, str) else times(wall, c), '3b4246', floor=f, gloss=.6, deep=.35, **more)))
     if t_: n, c, more = t_; cuts.append(round(high - n * f, 2)); tiers.append((cuts[-1], look)); tiers.append((999, S(c if isinstance(c, str) else times(wall, c), '3b4246', floor=f, gloss=.6, deep=.35, **more)))
     else: tiers.append((999, look))
-    plain = S(side or (wall if kind in ('towers', 'white', 'bpc', 'bands', 'glass') else (ASH, BUFF, RED)[sum(map(ord, name)) % 3]), '3b4246', bay=6.4, floor=f, x=(.42, .58), y=(.3, .72), gloss=.5, vary=.6)
+    plain = S(side or (wall if kind in ('towers', 'white', 'bpc', 'bands', 'steel', 'port', 'glass') else (ASH, BUFF, RED)[sum(map(ord, name)) % 3]), '3b4246', bay=6.4, floor=f, x=(.42, .58), y=(.3, .72), gloss=.5, vary=.6)
     faces, g, mid = Model.read(bin_); faces = faces or shell(g, high); a = np.radians(turn); inv = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]); inside = inner(faces, inv, mid); q = (np.concatenate([np.array(p.exterior.coords)[:, :2] for p in shapely.get_parts(g) if p.geom_type == 'Polygon']) - mid) @ inv; lo, hi = q.min(0), q.max(0)
     def out(n, c, z):
         """Outward direction of a wall, by where there is a roof above."""
@@ -252,6 +254,43 @@ ROWS = [
     ('Bayard Rustin Educational Complex', 1013096, 'office', 'cbb08c', 10, 50.9, -29.0, 'NS'),
     ('521 West Street', 1012154, 'loft', 'aa7259', 10, 37.4, -0.3, 'NESW'),
     ('150 Charles Street', 1089743, 'bpc', 'a3705b', 17, 57.3, 10.9, 'NS'),
+    # more that stood there as plain boxes
+    ('160 Water Street (Pearl House)', 1001135, 'glass', '4a4d4f', 30, 103.3, -47.1, 'ESW'),
+    ('110 Wall Street', 1000872, 'glass', '3f4244', 27, 106.8, -40.2, 'SW'),
+    ('201 Pearl Street', 1087832, 'bpc', 'bdb6a3', 28, 90.1, -49.1, 'ES'),
+    ("St. Margaret's House (49 Fulton Street)", 1001290, 'towers', 'c3b393', 21, 60.6, -58.1, 'NESW'),
+    ('Lafayette Hall (80 Lafayette Street)', 1001870, 'office', 'a87058', 19, 78.5, -33.6, 'NES'),
+    ('Grand Chelsea (270 West 17th Street)', 1076135, 'bpc', 'b08b6d', 21, 63.4, -28.9, 'NSW'),
+    ('100 Gold Street', 1001289, 'bands', 'c6bfb2', 10, 40.3, -44.9, 'NESW'),
+    ('Palladium Hall (140 East 14th Street)', 1085790, 'bpc', 'b4957a', 16, 50.6, -29.1, 'NS'),
+    ('75 Park Place', 1001415, 'bands', 'bfbfb4', 14, 58.7, -30.9, 'NESW'),
+    ('35 Irving Place', 1017821, 'pier', 'a5624c', 12, 48.8, -29.1, 'ES'),
+    ('65 West 13th Street (The Greenwich)', 1009706, 'pier', 'd6cdb8', 13, 54.9, -29.1, 'NSW'),
+    ('River Lofts (92 Laight Street)', 1002832, 'flats', 'a5624c', 14, 49.7, -8.1, 'NESW'),
+    ('The Victoria (7 East 14th Street)', 1016062, 'white', 'e6e3da', 21, 57.4, -29.0, 'NSW'),
+    ('The Westminster (180 West 20th Street)', 1086049, 'bpc', 'cbb492', 15, 45, -29.0, 'NSW'),
+    ('125 Barclay Street', 1001417, 'loft', '978267', 11, 44.4, -11.2, 'NESW'),
+    ('SoHo Grand Hotel', 1087764, 'flats', 'b89272', 17, 56.5, -32.0, 'NESW'),
+    ('40 Delancey Street', 1087549, 'bpc', 'aa7a62', 19, 60.3, -21.1, 'SW'),
+    ('156 William Street', 1001281, 'white', '8c5546', 13, 54.2, -33.2, 'SW'),
+    ('Rutherford Place (305 Second Avenue)', 1069344, 'flats', 'b3937a', 12, 51.5, -29.0, 'NES'),
+    ('63 East 9th Street', 1009099, 'white', '906a50', 14, 38.1, -29.1, 'NES'),
+    ('Silver Center (32 Waverly Place)', 1008820, 'pier', 'cfbd9b', 11, 49.4, -32.8, 'NSW'),
+    ('11 West 19th Street', 1015472, 'pier', 'cfbf9f', 11, 46.4, -29.3, 'NS'),
+    ('Gramercy Park Towers (205 Third Avenue)', 1019580, 'white', 'e6e4dc', 20, 53.8, -29.1, 'NESW'),
+    ('549 Broadway (Rouss Building)', 1007576, 'pier', 'bdb5a8', 12, 47.9, -33.3, 'EW'),
+    ('120 West 21st Street', 1014753, 'bpc', 'c5a987', 15, 44.5, -29.0, 'NE'),
+    ('329 Second Avenue', 1019603, 'white', 'cfcabd', 21, 59.5, -28.8, 'NES'),
+    ('323 Hudson Street', 1010375, 'bands', 'c4b89f', 11, 48.5, -7.1, 'ES'),
+    ('111 Worth Street', 1086161, 'bpc', 'c0a783', 20, 57.7, -31.9, 'ES'),
+    ('Second Avenue telephone building (204 Second Avenue)', 1006480, 'office', 'b07a60', 13, 59.4, -29.0, 'NW'),
+    ('Water Street Plaza (125 Maiden Lane)', 1087484, 'bands', 'cdc7a8', 16, 69.5, -46.1, 'NESW'),
+    ('5 Hanover Square', 1000832, 'office', 'd3cebc', 24, 91.6, 14.8, 'NES'),
+    ('52 Broadway', 1000814, 'bands', 'b9b5a4', 20, 79.2, -31.1, 'NEW'),
+    ('Police Academy (235 East 20th Street)', 1019613, 'bands', 'cdbfa8', 9, 40.2, -27.6, 'NS'),
+    ('205 Hudson Street', 1002933, 'loft', 'bba583', 12, 52.7, -7.5, 'NES'),
+    ('Dream Downtown', 1088885, 'steel', 'b7bab9', 13, 52.1, -28.8, 'NS'),
+    ('Maritime Hotel', 1013044, 'port', 'e4e1d8', 13, 50.8, -28.8, 'NSW'),
 ]
 
 
@@ -333,6 +372,7 @@ def odd():
         b = osm(name, S(wall, '3c464b', bay=4.4, floor=floor, x=(.12, .88), y=(.14, .84), every=2, thick=.14, **f_)); top = max(p[:, 2].max() for _, p in b.faces); crown(b, sides, top, 1.2, 1.4, solid(wall)); add(b)
     # the East Side
     brick = S('a08a72', '48545a', bay=3.1, floor=3.2, x=(.16, .84), y=(.2, .86), gloss=.75, vary=.5, deep=.25); add(osm('One Essex Crossing (202 Broome Street)', [(18, glazed('8f8a80', '52616a', bay=3, floor=4.5)), (99, brick)]))
+    add(pile('The Suffolk (55 Suffolk Street)', -3177.9, -1447.3, -21.3, [((5.5, -29, 29.5, 29), 0, 20, brick), ((-30, 20, 5.5, 29), 0, 9, brick), ((8, -8, 27, 27), 20, 107, S('a2917f', '4a565c', bay=3.0, floor=3.1, x=(.2, .8), y=(.2, .84), gloss=.75, vary=.5, deep=.2)), ((9.5, -21, 25.5, -8), 20, 24, mech), ((11, -5, 25, 24), 107, 112, mech)]))   # brick; its colour and the height of the base are guesses
     add(osm('The Rollins (145 Clinton Street)', S('a59d92', '4a565c', '6f7173', bay=3.0, floor=3.3, x=(.18, .82), y=(.2, .86), gloss=.75, vary=.5, deep=.2)))
     add(osm('Hotel Indigo (180 Orchard Street)', glazed('9a968c', '4d5a61', '7f7d76', bay=2.8, floor=3.2, x=(.08, .92), y=(.2, .96), vary=.45), {'#aa7c65': S('a07560', '48535a', bay=2.8, floor=3.2, x=(.2, .8), y=(.22, .84), gloss=.7)}))
     metal = S('d2d5d2', '566871', 'b7bcba', bay=3.1, floor=3.15, x=(.1, .9), y=(.14, .88), every=2, thick=.1, gloss=.9, vary=.45, shine=.2)
