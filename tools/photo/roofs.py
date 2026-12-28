@@ -132,6 +132,7 @@ def pack(work, site):
     for c in cells:
         i, j = map(int, c.split('_')); part = files.setdefault(f'{i // 24}_{j // 24}', {'palette': np.clip(np.round(hues), 0, 255).astype(int).tolist()})
         for k, a in raw[c].items():
+            if not len(a): continue
             v = a[:, :3] * gain[c]; near = np.concatenate([((v[q:q + 4000, None] - hues[None]) ** 2).sum(2).argmin(1) for q in range(0, len(v), 4000)]); u, w, vary = (a[:, q].astype(float) for q in (3, 4, 5)); long, wide = longer(work, site, c, k, len(a)); n = len(long)
             step = np.zeros((len(a), 2)); step[:n] = np.where(long[:, None], np.c_[w[:n], u[:n]], np.c_[u[:n], w[:n]])   # a step of the light across the house, and along it
             sign = np.where((step[:, 0] > 55) & (step[:, 0] > 1.7 * step[:, 1]), 1, np.where((step[:, 1] > 90) & (step[:, 1] > 3 * step[:, 0]), 2, np.where((vary < 45) & (vary > 0) & (step.max(1) < 55), 3, 0))); sign[a[:, 6] == 0] = 0; count += np.bincount(sign, minlength=4)

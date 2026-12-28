@@ -11,6 +11,7 @@ import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
+import { suburban } from './suburb-trees.js';
 import { FALLEN } from './litter.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
@@ -316,7 +317,7 @@ ${ROOF}
   roofed(i, j) { const f = `${Math.floor(i / 24)}_${Math.floor(j / 24)}`, file = `r/${f}.json`; return !this.small && this.have.r.has(f) ? this.base + (this.index.joined?.[file] || file) : undefined; }
   /** Trees for a square outside the city, from the photo of it: see suburb-trees.js. Null if there is no photo to be had. */
   async plant(k, i, j) {
-    const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || this.have.d.has(k)) return null;
+    const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
     try { await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet); if (!own && !this.earth.live) return null; return await this.ask('grove', block, { cell: k, wood: { from: this.earth.live ? null : `${this.base}p/1/${sheet}.webp`, i, j } }); } catch { return null; }
   }
   update(x, y, reach, D, camera) {

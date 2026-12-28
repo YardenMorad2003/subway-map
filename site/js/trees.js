@@ -9,6 +9,8 @@ import { KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH } from './trees
 const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
 const FULL = 600;   // metres from the camera up to which every tree is drawn
 const LOW = 700, HIGH = 1500;   // phones have room for trees only near the ground: they load when the camera comes below the first height, in metres, and go when it rises above the second
+/** Two lists of trees as one. */
+const joined = (a, b) => { const all = { n: a.n + b.n }; for (const k of ['x', 'y', 'kind']) { all[k] = new a[k].constructor(all.n); all[k].set(a[k].subarray(0, a.n)); all[k].set(b[k].subarray(0, b.n), a.n); } return all; };
 
 export class Trees {
   constructor(base, small, renderer) {
@@ -61,10 +63,11 @@ export class Trees {
   drop(k, c) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { const g = p.mesh.geometry; this.object.remove(p.mesh); g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); g.dispose(); } this.near.stale = true; }
   /** Let go of everything, on a phone that is far above the ground again. */
   release() { this.low = false; this.grown = this.loaded = 0; for (const [k, c] of this.cells) this.drop(k, c); this.packs.clear(); this.near.release(); this.litter.release(); }
-  /** `plant(k, i, j)`, if there is one, gives the trees of a square that has no list, see suburb-trees.js. */
+  /** `plant(k, i, j)`, if there is one, gives the trees outside the city, which are in no list: see suburb-trees.js. */
   load(k, i, j, file) {
     const c = { used: 0, parts: [], k, i, j }; let p = this.files.has(file) ? this.packs.get(file) : Promise.resolve({}); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
-    this.waiting++; p.then(all => Promise.all([all[k] ? unzip(all[k]).then(felled) : this.plant?.(k, i, j), this.raised?.cell === k && this.raised.ground()])).then(([b, high]) => {
+    this.waiting++; p.then(all => Promise.all([all[k] && unzip(all[k]).then(felled), this.plant?.(k, i, j), this.raised?.cell === k && this.raised.ground()])).then(([listed, planted, high]) => {
+      const b = listed?.n && planted?.n ? joined(listed, planted) : listed?.n ? listed : planted;
       if (c.dead || !b?.n) return; const { n, x, y, kind } = b, i0 = i * CELL, j0 = -j * CELL, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
