@@ -12,7 +12,7 @@ export const ROOF = `
   vec4 stuff(vec2 q, float size, int layer, vec2 dx, vec2 dy) { return textureGrad(uSurface, vec3(q / size, float(layer)), dx / size, dy / size); }
 
   vec3 roof(vec3 dx, vec3 dy, vec3 fn, bool steep) {
-    float px = max(length(dx.xz), length(dy.xz)), close = vWall.y < 1. ? 0. : 1. - smoothstep(.13, .40, px); vec3 raw = vec3(0.); if (close < 1. || CRISP && px > .05) { raw = photo(vWall.xz, dx.xz, dy.xz); if (vWall.y >= 1.) close = min(close, 1. - crisply * smoothstep(.05, .14, px)); shown = crisply * (1. - close); if (steep) raw = mix(raw, vPaint, .7 - .4 * crisply); if (close <= 0.) return raw; }
+    float px = max(length(dx.xz), length(dy.xz)), close = vWall.y < 1. ? 0. : 1. - smoothstep(.13, .40, px); vec3 raw = vec3(0.); if (close < 1. || CRISP && px > .02) { raw = photo(vWall.xz, dx.xz, dy.xz); if (vWall.y >= 1.) close = min(close, 1. - crisply * smoothstep(.02, .05, px)); shown = crisply * (1. - close); if (steep) raw = mix(raw, vPaint, .7 - .4 * crisply); if (close <= 0.) return raw; }
     float turn = vAxis * 1.5707963, w = max(px * .8, .002), own = vSeed, own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3), low = abs(fn.y); vec2 t = vec2(cos(turn), -sin(turn)), n = vec2(-t.y, t.x), q = vec2(dot(vBy.xz, t), dot(vBy.xz, n)), gx = vec2(dot(dx.xz, t), dot(dx.xz, n)), gy = vec2(dot(dy.xz, t), dot(dy.xz, n)); vec3 c; vec2 tip = vec2(0.); float blur = low > .985 ? 5. : 3.2; vec3 wide = photo(vWall.xz, vec2(blur, 0.), vec2(0., blur));
     if (low > .985) {
       float tone = grey(wide); bool office = vKind > 1.5 && vKind < 4.5 || vKind > 7.5;
