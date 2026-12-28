@@ -43,6 +43,7 @@ for (const k of only.length ? only : index.g) {
   }
   const o = pack('o', k); if (o) { const b = raw(o), n = b.length / 8, two = (q, c) => (b[n * c + q] | b[n * (c + 1) + q] << 8) / 65536 * CELL; for (let q = 0; q < n; q++) things.push([b[q], two(q, 2), two(q, 4), b[n * 6 + q] / 128 * Math.PI]); }
   for (const [kind, x, y, turn] of things) {
+    if (kind > 15) { if (kind !== 18 && kind !== 21) { const v = at(x, y); count('newer things in the road or a building', v > 0, X + x, Y + y, 1); } continue; }   // docks and racks may stand on the road: tools/things/more.mjs sees to those
     const size = LONG[kind]; if (!size) { const v = at(x, y); count(NAMES[kind] + ' in the road', kind !== 14 && kind !== 15 && v & 1 && v >= 0, X + x, Y + y, 1); count(NAMES[kind] + ' in a building', v & 2 && v >= 0, X + x, Y + y, 1); continue; }
     let off = 0, inside = 0, n = 0; for (const u of [-1, -.5, 0, .5, 1]) for (const w of [-1, 0, 1]) { const px = x + Math.cos(turn) * u * size[0] - Math.sin(turn) * w * size[1], py = y + Math.sin(turn) * u * size[0] + Math.cos(turn) * w * size[1], v = at(px, py); if (v < 0) continue; n++; if (!(v & 1)) off++; if (v & 2) inside++; }
     if (n) { count('car off the road', off / n > .34, X + x, Y + y, off / n); count('car in a building', inside / n > .1, X + x, Y + y, inside / n); }
