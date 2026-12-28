@@ -290,7 +290,7 @@ export class City {
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
   async warm(renderer, camera, scene, sun) {
-    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()]], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
+    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
     for (const [part, kinds] of parts) for (const q of kinds) { await rest(); part.kind(q); }
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
   }

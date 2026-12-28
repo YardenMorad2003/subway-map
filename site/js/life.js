@@ -9,8 +9,8 @@ import { CLOTH, HAS, PART, RIDE, cyclist, person } from './life-shapes.js';
 import { Fleet, UNDER } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
-/** All that moves, for City.warm(). */
-export const LIVE = [0, BIKE, ...KINDS];
+/** People and riders, for City.warm(); cars.js makes the cars. */
+export const LIVE = [0, BIKE];
 //             half length and width, front lamps: ahead, up, aside; tail lamps: behind, up, aside. For cars see `size` in car-shapes.js.
 const RIDER = [.85, .25, .45, .95, 0, .30, .82, 0];
 const SPLINE = `uniform float uPart;
