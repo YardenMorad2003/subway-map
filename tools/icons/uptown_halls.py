@@ -138,10 +138,6 @@ def butler():
     s = solid(COL, 0, .05); w = windows('butler', COL, sill='b7ad9a', bay=4.4, floor=5.2, x=(.3, .7), y=(.2, .8)); b = city('Butler Library', plain(w), title='Butler Library'); y = side(b, 'n', .5, 14)[1]; b.face([(29, y + .1, 7), (-29, y + .1, 7), (-29, y + .1, 20.5), (29, y + .1, 20.5)], look('butler glass', wall='8f8778', glass='353c40', bay=4.4, floor=13.5, x=(.24, .76), y=(.06, .9), gloss=.5, night=.1)); colonnade(b, (-28.6, y + 1.3), (28.6, y + 1.3), 14, .78, 7, 20.5, s); b.box(0, y + 1, 61, 3, 20.5, 24, s, s); b.box(0, y + 1, 61, 3, 0, 7, look('butler foot', wall=COL, glass='3b4145', bay=4.4, floor=7, x=(.36, .64), y=(.2, .7), deep=.4), s); return b
 
 
-def chapel():
-    brick = dull('946b59', .62); return city("St Paul's Chapel", plain(windows('columbia chapel', brick, sill='c4b79f', bay=5, floor=10, x=(.34, .66), y=(.3, .78), deep=.5), slope=solid('7e8f82', 0, .01)), title="St. Paul's Chapel, Columbia")
-
-
 def riverside():
     """The tower is 120 m high: buttresses at the corners, three tall lancets on every side, a small copper spire."""
     c = 'c9bfab'; s = solid(c, 0, .04); w = look('riverside', wall=c, glass='3e444c', sill='b9af9c', bay=5.2, floor=26, x=(.32, .68), y=(.2, .78), gloss=.4, deep=.9, night=.05); t = look('riverside tower', wall=c, glass='4a4b4b', bay=3.0, floor=5.2, x=(.38, .62), y=(.25, .75), gloss=.3, deep=.5, night=.04); dark = solid('3b3c3f', 0, .05); lead = solid('7a8580')
@@ -232,4 +228,4 @@ def apthorp():
 
 
 def buildings():
-    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, natural_history, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, chapel, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
+    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, natural_history, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
