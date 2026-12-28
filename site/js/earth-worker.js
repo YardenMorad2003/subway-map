@@ -56,7 +56,7 @@ const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/res
 const JERSEY = 'https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile';
 const part = async (url, sx, sy, side) => { two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); return two.getImageData(0, 0, SIDE, SIDE).data; };
 const LIFT = Float32Array.from({ length: 280 }, (_, l) => l < 110 ? l + 52 * (1 - l / 110) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
-async function best(list, ours, over, tone = [1.054, 1.061, .99, .5, 89]) {
+async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120]) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }

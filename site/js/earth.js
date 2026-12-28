@@ -34,12 +34,12 @@ export const PHOTO = `
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
   }`;
 
-const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), BALL = new THREE.Sphere();
+const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE.Box3();
 
 export class Earth {
   constructor(base, small, renderer, wind) {
     this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
-    this.sites = { city: { lost: 0, pause: 0 }, nj: { lost: 0, pause: 0 }, usgs: { lost: 0, pause: 0 } };
+    this.tops = new Map(); this.sites = { city: { lost: 0, pause: 0 }, nj: { lost: 0, pause: 0 }, usgs: { lost: 0, pause: 0 } };
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
     this.levels = LEVELS.map((l, i) => { const v = { ...l, i, row: ROWS[i], texture: new THREE.ExternalTexture(), held: new Map(), sheets: new Set() }; this.uniforms['uP' + i] = { value: v.texture }; return v; });
@@ -59,7 +59,7 @@ export class Earth {
     }));
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
+      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) fetch(this.base + 'p/tall.json').then(r => r.json()).then(v => { this.tall = v; }, () => {}); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** Each state was photographed in another light; this evens it out. */
@@ -84,17 +84,22 @@ export class Earth {
     for (let l = 0, o = 0, s = PIECE; l < COPIES; l++, s >>= 1) { const n = s * s / 2; gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, x >> l, y >> l, s, s, this.inside, image.subarray(o, o + n)); o += n; } free(image);   // with its smaller copies
   }
 
+  /** How high the houses of a piece are at most: in metres, from p/tall.json. */
+  top(size, i, j) {
+    const key = size + '_' + i + '_' + j; let h = this.tops.get(key); if (h !== undefined || !this.tall) return h ?? 20; h = 20; const n = size / 62.5;
+    for (let a = i * n; a < (i + 1) * n; a++) for (let b = j * n; b < (j + 1) * n; b++) { const row = this.tall[(a >> 3) + '_' + (b >> 3)]; if (row) h = Math.max(h, (row.charCodeAt((b & 7) * 8 + (a & 7)) - 40) * 5); } this.tops.set(key, h); return h;
+  }
   /** Ask for the pieces around (x, y), nearest first. `D` is how far away the camera is. */
   want(x, y, D, camera) {
     const most = this.small ? 12 : 28; if (!this.ready || !this.on || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
     const per = 2 * Math.tan(camera.fov * Math.PI / 360) / this.gl.drawingBufferHeight; SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of this.levels) {
       const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue;   // near the street, streets.js and roof.js draw what no photo shows
-      const h = (l.n - 1) / 2, cx = Math.round(x / l.size - .5), cz = Math.round(z / l.size - .5), far = Math.max(D * 1.5, l.size);
+      const h = (l.n - 1) / 2, to = l.live === 20 ? .45 : 0, mx = x + (e.x - x) * to, mz = z + (e.z - z) * to, cx = Math.round(mx / l.size - .5), cz = Math.round(mz / l.size - .5), far = Math.max(D * 1.5, l.size);
       for (let i = Math.ceil(cx - h); i <= cx + h; i++) for (let j = Math.ceil(cz - h); j <= cz + h; j++) {
         const slot = ((i % l.n) + l.n) % l.n + (((j % l.n) + l.n) % l.n) * l.n, at = l.held.get(slot); if (at && at.i === i && at.j === j) { at.used = now; continue; }
-        const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - x, Z - z); if (d >= far + l.size) continue;
-        if (near) { BALL.center.set(X, 20, Z); BALL.radius = l.size * .75 + 20; if (!SEEN.intersectsSphere(BALL) || Math.hypot(Math.max(0, Math.hypot(X - e.x, Z - e.z) - l.size * .7), e.y * .85) * per > l.skip * .9) continue; }   // only what is in sight, and near enough to be seen
+        const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - mx, Z - mz); if (d >= far + l.size) continue;
+        if (near) { const high = this.top(l.size, i, j); HOUSES.min.set(i * l.size, 0, j * l.size); HOUSES.max.set((i + 1) * l.size, high, (j + 1) * l.size); if (!SEEN.intersectsBox(HOUSES) || HOUSES.distanceToPoint(e) * per > l.skip * .9) continue; }   // only what is in sight, and near enough to be seen: a high roof near the camera is, even where the ground below it isn't
         list.push([d / l.size + (last - l.i) * (last > 3 ? 1.3 : 2), l, i, j, slot]);
       }
     }
