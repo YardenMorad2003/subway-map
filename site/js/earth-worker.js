@@ -1,6 +1,7 @@
 // Cuts the aerial photos into the small pieces the map asks for, away from the main thread.
 import { KX, KY, LAT0, LON0 } from './network.js';
-const SIDE = 512, files = new Map(), queue = []; let open = null, busy = false;
+import { pack } from './etc.js';
+const SIDE = 512, COPIES = 8, files = new Map(), queue = []; let open = null, busy = false;
 
 /** A file as it comes over the network, still packed. The last few are kept, because neighbouring pieces come from the same sheet. */
 function file(url) {
@@ -40,16 +41,19 @@ async function sharper(list, url, sx, sy, side) {
   return im;
 }
 
+/** A piece of an open picture, packed for a phone's graphics card. */
+const cut = (image, x, y) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 0, SIDE, SIDE); return pack(two.getImageData(0, 0, SIDE, SIDE).data, SIDE, COPIES); };
+
 /** Unpack the pieces one after another, those from the open sheet first. */
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, gain, list }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, gain, list, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = url ? await sharper(list, url, sx, sy, side) : await outside(list, gain); piece = await createImageBitmap(im); }
-      else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; }
-      else piece = await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
-      postMessage({ id, piece }, [piece]);
+      let piece; if (live) { const im = url ? await sharper(list, url, sx, sy, side) : await outside(list, gain); piece = tight ? pack(im.data, SIDE, COPIES) : await createImageBitmap(im); }
+      else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y)); image.close(); } }
+      else piece = tight ? cut(await sheet(url), sx, sy) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
+      postMessage({ id, piece }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
     } catch (e) { postMessage({ id, error: String(e), live: !!live }); }
   }
   open?.image.close(); open = null; busy = false;

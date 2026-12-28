@@ -58,6 +58,7 @@ function look(x, y, D, az, polar, h = 0) {
   controls.target.set(x, h, -y); camera.position.setFromSphericalCoords(D, polar, az).add(controls.target); camera.lookAt(controls.target);
 }
 look(...toXY(40.7535, -73.968), 3900, .95, 1.19);
+try { const v = JSON.parse(sessionStorage.getItem('view')); sessionStorage.removeItem('view'); if (v) look(...v); } catch {}   // see webglcontextrestored
 
 const DAY = { sky: '#d3dadb', water: '#7890a0', land: '#aaa399', park: '#95a083', street: '#cbc5bb', wall: '#cfc7bb', pier: '#c4bdb1', hemi: 1.75, sun: 2.4 };
 const VIEWS = { 'Midtown skyline': [40.7535, -73.972, 3000, .95, 1.27], 'Downtown skyline': [40.709, -74.004, 2800, 1.0, 1.28], 'Whole city': [40.735, -73.94, 42000, 0, .35], 'JFK Airport': [40.6405, -73.7815, 6200, .5, .95], 'Whole metro area': [40.86, -73.72, 235000, 0, .2] };
@@ -506,7 +507,10 @@ function input() {
   addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));   // iPhones report the old size at first
   c.addEventListener('touchend', e => e.cancelable && e.preventDefault(), { passive: false });   // or the click that follows a tap lands on a button that moved under the finger
   c.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, e => e.preventDefault());
-  c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { for (const p of [people, schools]) if (p) p.key = ''; city.earth.again(); city.again(); S.still = performance.now(); });
+  c.addEventListener('webglcontextlost', () => { toast('Your phone paused the map to save memory. If it stays blank, reopen the page.'); if (small && !document.hidden) careful.level = Math.min(2, careful.level + 1); });
+  c.addEventListener('webglcontextrestored', () => {   // most shapes and pictures were only on the graphics card, so start again, at the same place
+    const { x, y, z } = controls.target; try { sessionStorage.setItem('view', JSON.stringify([x, -z, dist(), controls.getAzimuthalAngle(), controls.getPolarAngle(), y])); } catch {} location.reload();
+  });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
   $('down').onclick = () => {

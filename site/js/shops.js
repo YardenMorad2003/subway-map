@@ -67,7 +67,7 @@ export class Shops {
   /** `fronts` and `signs` are those of City. */
   constructor(base, small, signs, fronts) {
     this.base = base; this.small = small; this.signs = signs; this.fronts = fronts; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.far = small ? 62 : 105; this.near = signs.near; fronts.shops = this.near; this.faces = 0; fronts.onshops = (k, rows) => { const [i, j] = k.split('_').map(Number); for (const p of this.cells.get(k)?.patches?.values() || []) if (p.meshes) this.drop(p); this.cells.set(k, { i, j, rows, patches: null }); };
-    const t = this.rooms = { value: null }, flat = () => handOver(new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length)); t.value = flat(); this.again = () => { t.value = flat(); this.loading = null; }; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
+    const t = this.rooms = { value: null }, flat = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length); flat.needsUpdate = true; t.value = flat; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
