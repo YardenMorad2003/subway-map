@@ -22,7 +22,7 @@ export const MASONRY = `
   /** Backs, and side walls between neighbours: a pale front goes round no corner, behind it comes plain brick, brown, buff or grey, now and then painted. y: how high up, 0 to 1. */
   vec3 common_(vec3 wall, int k, float y) {
     float a = fract(vHouse * 41.3 + vSeed * 3.1), b = fract(vSeed * 91.7), l = dot(wall, vec3(.3, .59, .11)); vec3 t = a < .30 ? vec3(.285, .190, .130) : a < .56 ? vec3(.345, .270, .195) : a < .74 ? vec3(.225, .180, .148) : a < .88 ? vec3(.255, .135, .095) : vec3(.42, .39, .345);
-    wall = mix(wall * vec3(.86, .88, .88), t * (.70 + .32 * b), smoothstep(.13, .23, l) * (k == 4 ? .25 : vFront > .4 ? .94 : .80)); return vFront > .4 && b < .45 && y < .25 + b ? wall * (a < .5 ? 1.22 : .80) : wall;   // where a lower neighbour once stood
+    wall = mix(wall * vec3(.86, .88, .88), t * (.70 + .32 * b), smoothstep(.20, .31, l) * (k == 4 ? .25 : vFront > .4 ? .94 : .80)); return vFront > .4 && b < .45 && y < .25 + b ? wall * (a < .5 ? 1.22 : .80) : wall;   // where a lower neighbour once stood
   }
   /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted; the style may say which. */
   vec3 trimOf(int k, vec3 wall) {
