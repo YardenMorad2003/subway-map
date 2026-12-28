@@ -69,9 +69,9 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
   [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
-  [-.07, '#6a789c', '#223a72', '#93a8da', .50, '#a9b8dc', 1.75, '#807c80', '#5a3426'],
-  [.00, '#d2a68c', '#3a5288', '#ff9c58', 3.60, '#c8c2d4', 1.75, '#a89080', '#a85420'],
-  [.10, '#e4ccaa', '#4470b0', '#ffc98a', 5.80, '#d9d2d8', 1.66, '#bda284', '#8a5a24'],
+  [-.07, '#7482a8', '#223c7a', '#93a8da', .50, '#9db2e6', 1.80, '#807c80', '#7c4424'],
+  [.00, '#dcb096', '#3a5a9c', '#ff924c', 5.20, '#b2c0ec', 1.78, '#968a88', '#b85c22'],
+  [.10, '#e4ccb0', '#4470b4', '#ffc07a', 6.40, '#c2cdf0', 1.66, '#ae9c8c', '#94602a'],
   [.32, '#cbdae6', '#3468b0', '#ffe4bc', 5.60, '#d2ddf2', 1.62, '#bda88c', '#54422a'],
   [1.0, '#c8dae8', '#2c62ae', '#ffecd0', 4.90, '#d8e3f5', 1.70, '#bfac92', '#2c2618'],
 ].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
@@ -86,7 +86,7 @@ function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.
 /** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
 export function setLight(m, way, day, amount, D) {
   const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.085, .105, .16];
-  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + (v * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
+  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + ((v + (bright - v) * .3) * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
   const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20) * (1 + .7 * street)]); light.uAirFrom.value.set([1700 - 1590 * street, amount * (1 - day)]);   // down in the streets the haze begins close by, and builds up along an avenue
   light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
   return { sun, sky };
