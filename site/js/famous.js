@@ -131,8 +131,10 @@ export class Famous {
   /** (x, y) is where the camera is on the map, h how high; `busy`: other things are loading, so phones wait, and then build one model after another. */
   update(x, y, h, on, busy) {
     const far = this.small ? 170 : 340, close = this.small ? -1e3 : 80;   // phones have one level only
+    for (const p of this.places) p.d = on ? Math.hypot(Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), Math.max(0, h - 60)) : 1e9;
+    const order = p => p.d - (p.shown === 2 ? 12 : 0), finest = [...this.places].sort((a, b) => order(a) - order(b)).slice(0, 2);   // only two at their finest: three stand together at Lexington Avenue and 42nd Street
     for (const p of this.places) {
-      const d = on ? Math.hypot(Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), Math.max(0, h - 60)) : 1e9, now = p.shown || 0, want = d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + 90 && !(this.small && (busy || this.waiting))) { const first = d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
+      const { d } = p, now = p.shown || 0, near = finest.includes(p), want = near && d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + 90 && !(this.small && (busy || this.waiting))) { const first = near && d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
       const best = want && (p.models[want]?.mesh ? want : p.models[3 - want]?.mesh ? 3 - want : 0); if (best !== now) { for (const f of [1, 2]) if (p.models[f]?.mesh) p.models[f].mesh.visible = f === best; for (const m of p.simple) m.userData.away = !!best; p.shown = best; this.changed = true; }
       for (const f of [1, 2]) if (p.models[f]?.mesh && f !== best && d > (f === 2 ? close + 80 : far + 140) || p.models[f]?.mesh && f === 1 && best === 2) this.drop(p, f);
     }

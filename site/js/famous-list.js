@@ -6,7 +6,7 @@
 // quiet: [x0, y0, x1, y1] in the building's own axes: shop signs in there are left out, because they would hang in a portico or say what the detail says in stone.
 // bare: roofs that must go too: true for all of them, or boxes [x0, y0, z0, x1, y1, z1] in the building's own axes.
 export const FAMOUS = [
-  { name: 'Flatiron Building', file: 'flatiron', x: -3352.9, y: 1230.1, turn: -29.24, r: 34 },
+  { name: 'Flatiron Building', file: 'flatiron', x: -3352.9, y: 1230.1, turn: -29.24, r: 34, cut: 87.15 },
   { name: 'Grand Central Terminal', file: 'midtown', draw: 'grandCentral', x: -2301.1, y: 2523.8, turn: -29.24, r: 62, bare: [[-14, -50, 37, 14, -20, 60]] },
   { name: 'Chrysler Building', file: 'midtown', draw: 'chrysler', x: -2141.2, y: 2401.2, turn: -29.24, r: 46, cut: 100.65 },
   { name: 'Helmsley Building', file: 'midtown', draw: 'helmsleyOpen', x: -2205.2, y: 2709.5, turn: -29.24, r: 62, cut: 62.1, bare: [[-18.5, 23.5, 20, 31, 31, 24]] },

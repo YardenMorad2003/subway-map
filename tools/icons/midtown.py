@@ -101,7 +101,7 @@ def clock(b, out, way, z, r, face, rim, hand, at=(0, 0)):
     for h in range(12): g = h * np.pi / 6; d, s = np.array([np.cos(g), np.sin(g)]), np.array([-np.sin(g), np.cos(g)]) * .035 * r; b.face([p(*v, .3) for v in (d * r * .8 + s, d * r * .8 - s, d * r * .95 - s, d * r * .95 + s)], hand)
 
 
-def flatiron(): return modelled('Flatiron Building', 1016278, plain(style('flatiron', 'cbbb9b', '2b2d2e', 'b3a384', bay=2.25, floor=4.05, x=(.24, .76), y=(.22, .82), deep=.4)))
+def flatiron(): return modelled('Flatiron Building', 1016278, plain(style('flatiron', 'cfc5b0', '2b2d2e', 'b9ae99', bay=2.25, floor=4.05, x=(.24, .76), y=(.22, .82), deep=.4)))
 
 
 def worldwide():

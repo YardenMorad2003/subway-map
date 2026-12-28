@@ -76,8 +76,17 @@ def brooklyn_tower():
 
 
 def liberty():
-    fort, stone = style('liberty fort', '9d9484', kind='solid'), style('liberty pedestal', 'b9ab92', '6d6455', bay=5, floor=9, x=(.3, .7), y=(.2, .75), gloss=.05, deep=.8, night=.7)
-    return drawn('Statue of Liberty', lambda z, n, c, lo, hi, a: False if hi > 47.4 or lo > 46 else None if z < 14 and n[2] > .9 else fort if hi < 25 else stone, turn=32.7)   # the pedestal and the fort only: the figure stands in tools/places/rides.py
+    fort, terrace, stone = style('liberty fort', '857c6d', kind='solid'), style('liberty terrace', 'b5b0a5', kind='solid'), style('liberty pedestal', 'b9ae9b', '6d6455', bay=5, floor=9, x=(.3, .7), y=(.2, .75), gloss=.05, deep=.8, night=.7)
+    return drawn('Statue of Liberty', lambda z, n, c, lo, hi, a: False if hi > 47.4 or lo > 46 else None if z < 14 and n[2] > .9 else terrace if abs(n[2]) > .9 and hi < 30 else fort if hi < 25 else stone, turn=32.7)   # the pedestal and the fort only: the figure stands in tools/places/rides.py
 
 
-def buildings(): return [f() for f in (grand_central, guggenheim, garden, barclays, st_patricks, court_square, brooklyn_tower, liberty)]
+def trinity():
+    """Only the tower and the spire: the city's own shape of the church, which stays, has neither. Measures as in site/js/famous-rockefeller.js, which takes over from close by."""
+    b = Building('Trinity Church', -5246.28, -2443.3, turn=-31.77); wall = style('trinity', '786356', '2b2620', '6b584c', bay=4.4, floor=14.6, x=(.32, .68), y=(.2, .85), gloss=.1, deep=.6); stone = style('trinity spire', '7d6a5c', kind='solid', night=.1)
+    x, y = 21.9, .08; b.box(x, y, 8.8, 8.8, 0, 43.8, wall, stone); ring = lambda r, x=x, y=y, n=8: circle(x, y, r, n, 180 / n); b.loft([(43.8, ring(3.95)), (83, ring(.18)), (86, ring(.05))], stone)
+    for i in (-1, 1):
+        for j in (-1, 1): b.loft([(q, ring(r, x + 4.3 * i, y + 4.3 * j, 4)) for q, r in ((38, .95), (46, .9), (51.5, .05))], stone)
+    return b
+
+
+def buildings(): return [f() for f in (grand_central, guggenheim, garden, barclays, st_patricks, court_square, brooklyn_tower, liberty, trinity)]
