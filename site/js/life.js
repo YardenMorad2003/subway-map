@@ -125,6 +125,6 @@ export class Life {
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far]), ...this.people.meshes.values()]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
   }
 }
-const SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.17, .22];
+const SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.30, .33];
 /** Someone's colours as bytes: top and what they have, legs and height, skin and a number of their own, hair and how solid they are. */
 function paints(l) { const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return new Uint8Array([...rgb(l.top), l.has, ...rgb(l.low), Math.round((l.tall - .82) / .30 * 255), ...rgb(l.skin), l.seed, ...rgb(l.hair), 255]); }

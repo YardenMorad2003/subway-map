@@ -37,7 +37,7 @@ export class Moves {
   /** @param streets,things what streets.js and things.js have loaded: their `cells` */
   constructor(streets, things, small) {
     this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
-    this.far = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1100];   // metres from the camera that cars and people reach; how many there may be
+    this.far = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1;   // metres from the camera that cars and people reach; how many there may be
   }
 
   // --- the streets ---
@@ -96,9 +96,9 @@ export class Moves {
   /** One step. (x, y) is where the camera is, `reach` how much of the usual distance to fill, `hour` the hour of the day. */
   step(x, y, up, hour) {
     const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; const fresh = this.learn(); if (!this.blocks.length) return;
-    const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30; this.reach = reach; this.walk = walk;
+    const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = (up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30) * (jump ? 1 : this.close); this.reach = reach; this.walk = walk;
     if (jump || fresh || !this.swept || this.clock - this.swept > 1) {   // which streets are close
-      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); }
+      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); } if (walk) this.shareOut(all, x, y, fresh);
       for (const b of all.sort((a, c) => hypot(a.x - x, a.y - y) - hypot(c.x - x, c.y - y))) { if (!this.active.has(b)) this.fill(b, true); else this.fill(b, false); } this.active = now; this.settle(x, y, jump);
     }
     this.drive(); if (this.crossing.size > 200) this.crossing.clear(); this.stroll();
@@ -107,6 +107,14 @@ export class Moves {
     if (first && !this.warming) { this.warming = true; const now = this.clock; for (let i = 60; i > 0; i--) { this.clock = now - i * STEP; this.step(x, y, up, hour); } this.clock = now; this.warming = false; }   // so that cars have already queued at the lights
   }
   empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); this.set.clear(); }
+  /** How many walk on one side of a street at this hour. */
+  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .5) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
+  /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
+  shareOut(all, x, y, fresh) {
+    const stroll = line(STROLL, this.hour), full = this.walk / this.close, most = this.most[1] * .8, sum = r => { let n = 0; for (const b of all) { let part = 0; for (let k = 0; k < 6; k++) { b.path.at((k + .5) / 6 * b.path.len, A); if (hypot(A.x - x, A.y - y) < r) part++; } if (part) n += part / 6 * (this.wanted(b, 1, stroll) + this.wanted(b, -1, stroll)); } return n; }, want = sum(full);
+    this.close = min(1, max(.7, sqrt(most / max(want, 1)))); this.walk = full * this.close; this.share = min(1, most / max(this.close < 1 ? sum(this.walk) : want, 1)); if (!fresh || this.folk.length < most * .9) return;
+    for (const b of all) for (const side of [1, -1]) { const here = this.folk.filter(p => p.b === b && p.side === side && !p.with && p.mode !== 'still'); for (let n = here.length - Math.ceil(this.wanted(b, side, stroll) * this.share); n > 0; n--) here[n - 1].spare = true; } this.folk = this.folk.filter(p => !(p.with || p).spare);
+  }
   /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come. */
   fill(b, all) {
     const [x, y] = this.at, h = this.hour, drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
@@ -116,7 +124,7 @@ export class Moves {
       for (; n > 0 && this.cars.length < this.most[0]; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); }
     }
     if (this.walk && hypot(b.x - x, b.y - y) - b.r < this.walk) for (const side of [1, -1]) {
-      const room = b.room[side > 0 ? 0 : 1]; if (room < 1.7) continue; const want = b.path.len * (.006 + .23 * b.busy ** 1.4) * (b.main ? 1.45 : .5) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)), have = all ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
+      const want = this.wanted(b, side, stroll) * this.share; if (!want) continue; const have = all ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
       let n = floor(want + random()) - have; if (!all) n = min(n, 3); for (; n > 0 && this.folk.length < this.most[1] * .8; n--) { const s = random() * b.path.len; this.curb(b, side).at(s, A); const d = hypot(A.x - x, A.y - y); if (d < this.walk && (all || d > this.walk - 28)) this.enter(b, side, s); }
     }
   }

@@ -81,9 +81,9 @@ def fewer(V, F, count, weight=None, edge=2., small=0):
     m.meshing_remove_unreferenced_vertices(); q = m.current_mesh(); return q.vertex_matrix(), q.face_matrix()
 
 
-def tucked(S, kinds, V, F):
-    """Skin drawn a little inwards where cloth lies over it."""
-    n = normals(V, F); f, _, _ = S.rays.cast(V - n * .004, n, np.full(len(V), .05)); return V - n * (.012 * ((f >= 0) & (kinds[np.maximum(f, 0)] != d.KIND['skin'])))[:, None]
+def tucked(S, kinds, V, F, over):
+    """Skin, or trousers, drawn a little inwards where the clothes of these kinds lie over it."""
+    n = normals(V, F); f, _, _ = S.rays.cast(V - n * .004, n, np.full(len(V), .05)); return V - n * (.012 * ((f >= 0) & np.isin(kinds[np.maximum(f, 0)], [d.KIND[k] for k in over])))[:, None]
 
 
 def neck(V):
@@ -127,7 +127,8 @@ def made(what):
                     c = S.V[S.F].mean(1); hand = (abs(c[:, 2]) > .17) & (c[:, 1] < .92); tag = np.where(hand, 1, 0); bits = [(m & (tag == 1), n * .62), (m & (tag == 0), n * .38 if name not in ('dress', 'office', 'tee', 'top') else n * .75)]
                 else: bits = [(m, n)]
                 got = [fewer(S.V, S.F[q], c, small={'near': .06 if k == 'skin' else .012, 'middle': .05, 'far': .09}[size]) for q, c in bits if q.sum() > 6]; got = [g for g in got if len(g[1])]
-                if k == 'skin': got = [(neck(tucked(S, kinds, g[0], g[1])), g[1]) for g in got]
+                if k == 'skin': got = [(neck(tucked(S, kinds, g[0], g[1], ('top', 'low', 'shoe', 'extra'))), g[1]) for g in got]
+                if k == 'low': got = [(tucked(Scene([q for q in s.shapes if q.kind != d.KIND[k]]), np.concatenate([np.full(len(q.F), q.kind) for q in s.shapes if q.kind != d.KIND[k]]), g[0], g[1], ('top',)), g[1]) for g in got]
                 if not got: continue
                 V = np.concatenate([g[0] for g in got]); o = np.cumsum([0] + [len(g[0]) for g in got]); F = np.concatenate([g[1] + i for g, i in zip(got, o)]); B = two(weights(Scene([q for q in s.shapes if q.kind == d.KIND[k]]), V, F)); out[size, k] = V, apart(F, B), B
         rough = None
