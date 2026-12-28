@@ -18,6 +18,7 @@ import { Water } from './water.js';
 import { AFLOAT, Boats } from './boats.js';
 import { LIVE, Life } from './life.js';
 import { Fronts } from './fronts.js';
+import { Shops } from './shops.js';
 import { CornerSigns } from './corner-signs.js';
 import { Hidden } from './hidden.js';
 import { Tiled, boxOf, gap, within } from './cull.js';
@@ -57,6 +58,7 @@ export class City {
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
     const near = surfaces(this.base, this.trees.near.wind); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
+    this.shops = new Shops(this.base, small, this.signs, this.fronts);
     this.corners = new CornerSigns(this.base, small, renderer);
     this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     for (const w of this.workers) { w.busy = 0; w.onmessage = ({ data }) => { w.busy--; this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); }; }
@@ -71,7 +73,7 @@ export class City {
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } }; this.styles = { uStyle: { value: null } };
+    this.glass = this.signs.glass; this.styles = { uStyle: { value: null } };
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
@@ -110,7 +112,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.spans = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra };
@@ -241,6 +243,7 @@ export class City {
   update(x, y, reach, D, camera) {
     this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
+    this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
   }
   updateNear(x, y, reach) {
