@@ -21,8 +21,8 @@ screen.n = 0
 
 
 def wall(a, b, out, *rows):
-    """Screens on a wall from a to b, `out` metres in front of it: rows of (foot, top, [share of the length of each], gap)."""
-    a, b = np.array(a, float), np.array(b, float); L = np.hypot(*(b - a)); d = (b - a) / L; n = np.array((d[1], -d[0])); a = a + n * out
+    """Screens on a wall from a to b, `out` metres in front of it, and far enough to clear fire escapes and ledges: rows of (foot, top, [share of the length of each], gap)."""
+    out = max(out, 1.45); a, b = np.array(a, float), np.array(b, float); L = np.hypot(*(b - a)); d = (b - a) / L; n = np.array((d[1], -d[0])); a = a + n * out
     for low, high, shares, gap in rows:
         at = 0.; whole = sum(abs(s) for s in shares)
         for s in shares:
