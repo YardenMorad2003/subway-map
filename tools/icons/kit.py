@@ -103,7 +103,7 @@ def bevelled(w, d, c, e=None): e = c if e is None else e; a, b = w / 2, d / 2; r
 def save(buildings, path, **more):
     """Styles that no wall uses are left out: the table is a texture with a row for each, and 4,096 rows are the most that every graphics card takes."""
     used = sorted({0} | {int(s) for b in buildings for s, _ in b.faces}); row = {s: i for i, s in enumerate(used)}; out, rows = [], []
-    if 'base' in more: base = more['base']; more['base'] = {**base, 'first': sum(s < base['first'] for s in used), 'kinds': ''.join(base['kinds'][s - base['first']] for s in used if s >= base['first'])}
+    if 'base' in more: base = more['base']; more['base'] = {**base, 'first': sum(s < base['first'] for s in used), 'kinds': ''.join(base['kinds'][s - base['first']] for s in used if base['first'] <= s < base['first'] + len(base['kinds']))}   # rims.py adds its own after those
     for b in buildings:
         top = max(p[:, 2].max() for _, p in b.faces); rows.append([b.name, b.x, b.y, round(float(top), 1), len(b.faces)])
         for s, p in b.faces: out.append(np.r_[row[int(s)], len(p), np.round(p * 20).astype(int).ravel()])
