@@ -1,0 +1,83 @@
+// Works out, for one square of the city, what its roofs need close to the camera: the edges of flat roofs, and what stands on them. Runs in city-worker.js; roof-things.js draws it.
+// Measured: outlines, heights, parapets, and the boxes and tanks (see shapes.js). A guess: which box is a lift house, a chimney or an air conditioner. Made up: pipes, vents, small coolers and dishes.
+import { PATCH, SIDE, SORT, SPARE } from './roof-models.js';
+
+const area = (X, Y) => { let a = 0; for (let q = 0, m = X.length; q < m; q++) { const e = (q + 1) % m; a += X[q] * Y[e] - X[e] * Y[q]; } return a / 200; };   // from 0.1 m to m²
+const inside = (X, Y, x, y) => { let on = false; for (let q = 0, m = X.length, e = m - 1; q < m; e = q++) if (Y[q] > y !== Y[e] > y && x < X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])) on = !on; return on; };
+const gap = (X, Y, x, y) => { let d = 1e9; for (let q = 0, m = X.length, e = m - 1; q < m; e = q++) { const dx = X[q] - X[e], dy = Y[q] - Y[e], t = Math.max(0, Math.min(1, ((x - X[e]) * dx + (y - Y[e]) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(X[e] + dx * t - x, Y[e] + dy * t - y)); } return d; };
+/** Moves a box that hangs over the edge of its roof inwards, and says whether there is room for its shade as well. */
+function settle({ X, Y }, x, y, w, d, turn) {
+  const c = Math.cos(turn), s = Math.sin(turn), m = X.length, corners = more => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [i * (w + more) * c - j * (d + more) * s, i * (w + more) * s + j * (d + more) * c]), out = (px, py) => !inside(X, Y, px, py);
+  for (let k = 0; k < 4; k++) {
+    let mx = 0, my = 0; for (const [a, b] of corners(2)) { const px = x + a, py = y + b; if (!out(px, py)) continue; let best = 1e9, gx = 0, gy = 0; for (let q = 0, e = m - 1; q < m; e = q++) { const dx = X[q] - X[e], dy = Y[q] - Y[e], t = Math.max(0, Math.min(1, ((px - X[e]) * dx + (py - Y[e]) * dy) / (dx * dx + dy * dy || 1))), ax = X[e] + dx * t - px, ay = Y[e] + dy * t - py, l = Math.hypot(ax, ay); if (l < best) { best = l; gx = ax; gy = ay; } } if (best < 40) { if (Math.abs(gx) > Math.abs(mx)) mx = gx; if (Math.abs(gy) > Math.abs(my)) my = gy; } }
+    if (!mx && !my) break; x += mx * 1.02; y += my * 1.02;
+  }
+  return [x, y, corners(5).every(([a, b]) => !out(x + a, y + b))];
+}
+const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/** Rows sorted by kind and patch, and where each patch of each kind starts. */
+function sorted(rows, kinds, size) {
+  const n = rows.length, start = new Uint32Array(kinds * SIDE * SIDE + 1), out = new Float32Array(n * size); rows.sort((a, b) => a.slot - b.slot || a.v[1] - b.v[1]);
+  rows.forEach((r, k) => { start[r.slot + 1]++; out.set(r.v, k * size); }); for (let k = 1; k < start.length; k++) start[k] += start[k - 1]; return [out, start];
+}
+
+/** `d` is what read() in shapes.js returns, `side` the square's side in metres. */
+export function tops(d, palette, side) {
+  const all = [], grid = new Map(), BOX = 250, cells = (x0, y0, x1, y1, f) => { for (let i = Math.floor(x0 / BOX); i <= Math.floor(x1 / BOX); i++) for (let j = Math.floor(y0 / BOX); j <= Math.floor(y1 / BOX); j++) f(i * 4096 + j); };
+  const buildings = []; let r = 0, c = 0, s = 0, t = 0, bx = 0, by = 0;
+  for (let b = 0; b < d.roofs.length; b++) {   // the same walk over the lists as in city()
+    bx += d.x[c]; by += d.y[c]; const first = r, end = r + d.roofs[b], v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, seed = v - Math.floor(v), k = .97 + seed * .06, p = palette[d.wall[b]] || palette[0], B = { bx, by, seed, kind: p[3], rgb: [0, 1, 2].map(i => Math.min(255, p[i] * k)), roofs: [], top: 0, things: [] };
+    for (; r < end; r++) {
+      const m = d.n[r], X = new Array(m), Y = new Array(m), shut = new Uint8Array(m); let x = bx, y = by, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let q = 0; q < m; q++, c++) {
+        if (q === 3 && m === 4) { x = X[0] + X[2] - X[1] + d.x[c]; y = Y[0] + Y[2] - Y[1] + d.y[c]; } else if (q || r > first) { x += d.x[c]; y += d.y[c]; }
+        X[q] = x; Y[q] = y; shut[q] = (d.edge[c >> 2] >> (c & 3) * 2 & 3) === 1 ? 1 : 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      const R = { X, Y, shut, B, top: d.top[r], rim: d.kind[r] & 7 ? 0 : d.kind[r] >> 3, flat: !(d.kind[r] & 7), box: [x0, y0, x1, y1], size: Math.abs(area(X, Y)) }; B.roofs.push(R); B.top = Math.max(B.top, R.top); all.push(R); cells(x0, y0, x1, y1, k => { const l = grid.get(k); l ? l.push(R) : grid.set(k, [R]); });
+    }
+    for (const e = t + d.many[b]; t < e; t++) B.things.push([bx + d.tx[t], by + d.ty[t], B.roofs[d.on[t]], d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, d.h[t] / 10]); buildings.push(B);
+  }
+  /** The highest other roof over a place, if any. */
+  const over = (x, y, own) => { let best = null; for (const R of grid.get(Math.floor(x / BOX) * 4096 + Math.floor(y / BOX)) || []) if (R !== own && (!best || R.top > best.top) && x >= R.box[0] && x <= R.box[2] && y >= R.box[1] && y <= R.box[3] && inside(R.X, R.Y, x, y)) best = R; return best; };
+  const at = v => Math.max(0, Math.min(SIDE - 1, Math.floor(v / PATCH) + SPARE)), patch = (x, z) => at(x) * SIDE + at(z + side), edges = [], things = [], high = new Float32Array(SIDE * SIDE), low = new Float32Array(SIDE * SIDE).fill(1e4);
+
+  // Edges. Each is [x, top, z, ex, ez, height of its parapet, how much longer (or shorter) it is for each metre inwards at its two ends, sort + colour].
+  for (const R of all) {
+    if (!R.flat || R.top < 25 || R.size < 14) continue; const { X, Y, B } = R, m = X.length, type = new Uint8Array(m), ux = new Float64Array(m), uy = new Float64Array(m), long = new Float64Array(m);
+    for (let q = 0; q < m; q++) {
+      const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = long[q] = Math.hypot(dx, dy) || 1e-6; ux[q] = dx / l; uy[q] = dy / l; if (!R.shut[q]) continue;
+      const next = over((X[q] + X[e]) / 2 + uy[q] * 5, (Y[q] + Y[e]) / 2 - ux[q] * 5, R); if (!next) continue; type[q] = next.top > R.top + R.rim + 3 ? 2 : next.top < R.top - 4 ? 0 : next.B === B ? 3 : 1;   // 0 free, 1 a neighbour as high, 2 against a wall, 3 the same roof going on
+    }
+    for (let q = 0; q < m; q++) {
+      if (type[q] === 3 || long[q] < 3) continue; const e = (q + 1) % m, w = (q + m - 1) % m, meet = o => { const cross = ux[q] * uy[o] - uy[q] * ux[o], cos = ux[q] * ux[o] + uy[q] * uy[o]; if (Math.abs(cross) < .12) return 0; return Math.max(-1.6, Math.min(1.6, (type[o] > 1 ? -cos : 1 - cos) / Math.abs(cross) * -Math.sign(cross))); };
+      const x = X[q] / 10, z = -Y[q] / 10, sort = type[q] + (R.size < 160 ? 4 : 0);   // small roofs have thinner parapets
+      edges.push({ slot: patch(X[q] / 10, z), v: [x, R.top / 10, z, X[e] / 10, -Y[e] / 10, R.rim / 10, meet(w), meet(e), sort + Math.floor(B.seed * 31) * 8, Math.round(B.rgb[0]) * 65536 + Math.round(B.rgb[1]) * 256 + Math.round(B.rgb[2])] });
+    }
+    if (R.size > 25) for (let q = 0; q < m; q++) { const p = patch(X[q] / 10, -Y[q] / 10); high[p] = Math.max(high[p], R.top / 10 + 4); low[p] = Math.min(low[p], R.top / 10); }
+  }
+
+  // Things: [x, up, z, turn, half width, half depth, height, seed, colour].
+  let spot = null;   // where the plain box stands, which says what patch it goes by
+  const put = (kind, x, y, up, turn, w, d, h, rgb, shade = true) => { if (kind && d > w) { [w, d] = [d, w]; turn += Math.PI / 2; } const [sx, sz] = spot || [Math.round(x / 10), Math.round(-y / 10)]; things.push({ slot: kind * SIDE * SIDE + patch(sx, sz), v: [x / 10, up / 10, -y / 10, turn, w / 10, d / 10, h, (chance(x, y) * .98 + .01) * (shade ? 1 : -1), Math.round(rgb[0]) * 65536 + Math.round(rgb[1]) * 256 + Math.round(rgb[2])] }); };
+  const METAL = [150, 150, 146];
+  for (const B of buildings) {
+    const homes = B.kind < 2 || B.kind === 5, taken = [];
+    for (const [x0, y0, R, w, d2, turn, h] of B.things) {
+      const [x, y, shade] = settle(R, x0, y0, w, d2 || w, turn), sx = Math.round(x0 / 10), sz = Math.round(-y0 / 10); spot = [sx, sz]; taken.push([x, y, Math.max(w, d2) + 6]); const a = chance(x, y); if (!d2) { put(SORT.TANK, x, y, R.top, turn, w, w, h, [104, 80, 60], shade); continue; }
+      const size = w * d2 * .04, long = Math.max(w, d2) / Math.min(w, d2), own = h > 2.1 && size > 8;
+      const kind = own ? R.top > 450 && size > 14 && size < 140 && h > 2.6 && h < 7 && long < 4 && a < .4 ? SORT.COOLER : SORT.HOUSE : h > 1.5 && size < 5.5 && B.top < 300 && homes && a < .75 ? SORT.CHIMNEY : h < 1.65 && size > 1.6 && size < 34 && B.top < 400 && a < (size < 6 ? .3 : .45) ? SORT.SKYLIGHT : size < 7 && h < 2.2 ? SORT.CONDENSER : SORT.UNIT;
+      put(kind, x, y, R.top, turn, w, d2, h, own ? B.rgb.map(v => v * .94) : METAL, shade);
+    }
+    spot = null; for (const R of B.roofs) {
+      if (!R.flat || R.size < 32 || R.top < 40) continue; const [x0, y0, x1, y1] = R.box, few = Math.min(9, 2 + Math.floor(R.size / 70)), way = facing(R);
+      for (let k = 0; k < few; k++) {
+        const x = x0 + (x1 - x0) * chance(x0 + k * 7.1, y1 + k * 3.7), y = y0 + (y1 - y0) * chance(y0 + k * 5.3, x1 - k * 2.9), a = chance(x * 1.7, y * 2.3), b = chance(y, x), office = !homes || B.top > 350;
+        const [kind, w, d2, h] = a < .34 ? [SORT.PIPE, .9, .9, .5 + b * .5] : a < .52 ? [SORT.CAP, 2.4 + b, 2.4 + b, .55 + b * .4] : a < .74 ? [SORT.CONDENSER, 4.4 + b * 2, 3.8 + b, .75 + b * .35] : a < .86 && R.size > 90 ? [SORT.RUN, 16 + 40 * b, .9, .28] : a < .92 || office ? [SORT.PIPE, 1.3, 1.3, .8 + b * .6] : a < .96 ? [SORT.DISH, 4, 4, 1.1] : [SORT.SKYLIGHT, 5 + 3 * b, 4.5, .55], need = Math.max(w, d2) + 5;
+        if (!inside(R.X, R.Y, x, y) || gap(R.X, R.Y, x, y) < need + 2 || taken.some(o => Math.hypot(o[0] - x, o[1] - y) < o[2] + need)) continue; const top = over(x, y, R); if (top && top.top >= R.top) continue; taken.push([x, y, need]); put(kind, x, y, R.top, way + (b < .5 ? 0 : Math.PI / 2), w, d2, h, METAL);
+      }
+    }
+  }
+  const [edge, edgeAt] = sorted(edges, 1, 10), [thing, thingAt] = sorted(things, Object.keys(SORT).length, 9); return { edge, edgeAt, thing, thingAt, high, low };
+}
+function facing({ X, Y }) { let best = -1, a = 0; for (let q = 0, m = X.length; q < m; q++) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], d = dx * dx + dy * dy; if (d > best) { best = d; a = Math.atan2(dy, dx); } } return a; }

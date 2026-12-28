@@ -3,6 +3,7 @@
 import earcut from '../vendor/earcut.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
+export const THING = 3;   // the mark of what stands on a roof, in the place of how far along its wall a corner is
 const METAL = [150, 150, 146], WOOD = [104, 80, 60], STEEL = [70, 68, 66];
 
 export async function unzip(text) {
@@ -33,12 +34,17 @@ class Pile {
   /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
   corner(x, y, up, share, way = 0) {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
-    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.tone * (.72 + .28 * share); this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
+    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
   done() {
     const { n } = this, lists = [this.tall, this.far, this.fine, this.close], index = new Uint32Array(lists.reduce((s, l) => s + l.length, 0)); let at = 0; for (const l of lists) { index.set(l, at); at += l.length; }
     return { position: this.position.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall: this.tall.length, far: this.tall.length + this.far.length };
   }
+}
+
+/** Which way an outline faces, by its longest side: 0 to 1 for a quarter turn from the map's x. */
+export function axis(X, Y) {
+  let best = -1, a = 0; for (let q = 0, m = X.length; q < m; q++) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], d = dx * dx + dy * dy; if (d > best) { best = d; a = Math.atan2(dy, dx); } } return (a / Math.PI * 2 % 1 + 1) % 1;
 }
 
 /** The planes of a sloping roof, [a, b, c] for height = a + b x + c y in metres; the roof is the lowest of them. They hang on a box along the longest edge, as in tools/shapes/roofs.py. */
@@ -118,7 +124,7 @@ function level(pile, small, away, ring, X, Y, feet, top, rim, turn) {
 
 /** What stands on a roof: a box, or a wooden water tank on legs. */
 function thing(pile, x, y, up, w, d, turn, h) {
-  const to = pile.close, b = pile.brush, own = b.rgb, c = Math.cos(turn), s = Math.sin(turn), paint = rgb => { b.rgb = [...rgb, PLAIN * 16]; };
+  const to = pile.close, b = pile.brush, own = b.rgb, c = Math.cos(turn), s = Math.sin(turn), paint = rgb => { b.rgb = [...rgb, PLAIN * 16 + THING]; }, { x: bx, y: by } = b; b.x = Math.round(x / 10); b.y = Math.round(-y / 10);   // roof-things.js draws it instead from close by, and finds it by this place
   if (d) {
     paint(h > 2.1 && w * d > 200 ? own.slice(0, 3).map(v => v * .94) : METAL); const at = [];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (w * i * c - d * j * s), py = y + (w * i * s + d * j * c); at.push(pile.corner(px, py, up, 0), pile.corner(px, py, up + h, 1)); }
@@ -128,7 +134,7 @@ function thing(pile, x, y, up, w, d, turn, h) {
     paint(WOOD); band(ring(w, low, .3), ring(w * .96, high, .9)); paint(WOOD.map(v => v * .8)); const edge = ring(w * 1.08, high, .8), tip = pile.corner(x, y, up + h, 1); for (let i = 0; i < 8; i++) to.push(edge + i, edge + (i + 1) % 8, tip);
     paint(STEEL); for (let i = 0; i < 4; i++) { const a = turn + Math.PI / 4 + i * Math.PI / 2, px = x + Math.cos(a) * w * .8, py = y + Math.sin(a) * w * .8, tx = -Math.sin(a) * 1.8, ty = Math.cos(a) * 1.8, f = pile.corner(px - tx, py - ty, up, 0); pile.corner(px + tx, py + ty, up, 0); pile.corner(px - tx, py - ty, low, 1); pile.corner(px + tx, py + ty, low, 1); to.push(f, f + 1, f + 2, f + 2, f + 1, f + 3); }
   }
-  b.rgb = own;
+  b.rgb = own; b.x = bx; b.y = by;
 }
 
 /** Marks a roof on a coarse map of heights, 5 m to a step and 2 m to a number, which tells what hides behind what. */
@@ -147,7 +153,7 @@ export function city(d, palette, side) {
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, seed = v - Math.floor(v), k = .97 + seed * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
     const paint = i => { const p = palette[i] || palette[0]; return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16]; }, wall = paint(d.wall[b]), face = paint(d.face[b]), shops = d.small[b] & 2 ? 255 : 128;
-    pile.brush = { rgb: wall, front: 0, tone: 205 + Math.floor(seed * 9) * 5, seed: seed * 255, x: Math.round(bx / 10), y: Math.round(-by / 10) };
+    pile.brush = { rgb: wall, front: 0, axis: 0, seed: seed * 255, x: Math.round(bx / 10), y: Math.round(-by / 10) };
     for (; r < end; r++) {
       const m = d.n[r], X = new Array(m), Y = new Array(m), feet = new Array(m), ring = new Array(m * 2), front = new Uint8Array(m); let x = bx, y = by;
       for (let q = 0; q < m; q++, c++) {
@@ -157,6 +163,7 @@ export function city(d, palette, side) {
       for (let q = 0; q < m; q++) if (front[q]) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); if (l > 15) streets.push([dx / l, dy / l]); }
       parts.push([X, Y, feet, ring, front]);
     }
+    pile.brush.axis = axis(parts[0][0], parts[0][1]) * 255;
     for (let i = 0; i < parts.length; i++) {
       const [X, Y, feet, ring, front] = parts[i], m = X.length, at = first + i, brush = pile.brush; mark(high, X, Y, d.top[at]); let area = 0; for (let q = 0; q < m; q++) area += X[q] * Y[(q + 1) % m] - X[(q + 1) % m] * Y[q];
       // Walls that look onto a street have their own colour; so do those further up that look the same way, unless they are narrow, as in light courts.
