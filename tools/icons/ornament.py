@@ -2,6 +2,8 @@
 
 Looks are names of styles from kit.style(). Everything stands a hand's width in front of the wall behind it, so that the two don't flicker.
 """
+import os
+
 import numpy as np
 import shapely
 
@@ -124,7 +126,8 @@ def aged(b, k):
 
 
 def parapets(b, high=1.1, wide=.55, least=90, budget=110):
-    """The edge of a roof as one sees it from the air: the wall goes on a little above it, with light coping. Only where nothing taller stands next to it, the highest and largest roofs first, until `budget` triangles are used up."""
+    """Nothing if rims.py is there, with which build.py gives all drawn buildings a parapet as high as the laser scan shows it. Else the edge of a roof as one sees it from the air: the wall goes on a little above it, with light coping. Only where nothing taller stands next to it, the highest and largest roofs first, until `budget` triangles are used up."""
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rims.py')): return b
     walls, roofs = [], {}
     for i, p in b.faces:
         n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2; a = np.linalg.norm(n)
