@@ -9,31 +9,32 @@ import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
+import { groundShade } from './light.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 /** Lay the aerial photo over a flat surface. */
 function photographed(m, real) {
   m.onBeforeCompile = s => {
-    s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real);
+    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; ${PHOTO}`)
-      .replace('#include <color_fragment>', 'if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, photo(vSpot, dFdx(vSpot), dFdy(vSpot)) * mix(vec3(.085, .105, .16), vec3(1.), uDay), uReal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; ${PHOTO}`)
+      .replace('#include <color_fragment>', 'if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, photo(vSpot, dFdx(vSpot), dFdy(vSpot)) * uTone, uReal);');
   };
 }
 /** Water that ripples and mirrors the sky. */
 function wet(m, real, wind) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uReal: real.uReal, uWind: wind, uSun: { get value() { return wind.sun || new THREE.Vector3(0, 1, 0); } } });
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSun; varying vec3 vSpot;
+      uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
       float bump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
       float swell(vec2 p) { return bump(p / 9. + uWind * .22) + .55 * bump(p / 3.7 - uWind * vec2(.31, .17)) + 1.6 * bump(p / 41. + uWind * .06); }`)
       .replace('#include <color_fragment>', `if (uReal > 0.) {
         vec3 v = normalize(vSpot - cameraPosition); float far = distance(vSpot, cameraPosition), calm = 1. / (1. + far / 1400.), wide = bump(vSpot.xz / 620.) * .6 + bump(vSpot.xz / 170. + 9.) * .4;
         vec2 slope = vec2(swell(vSpot.xz + vec2(1.2, 0.)) - swell(vSpot.xz), swell(vSpot.xz + vec2(0., 1.2)) - swell(vSpot.xz)) * calm; vec3 n = normalize(vec3(-slope.x * .5, 1., -slope.y * .5)), r = reflect(v, n);
-        vec3 deep = mix(vec3(.034, .083, .098), vec3(.055, .118, .125), wide), above = mix(uHaze, vec3(.16, .33, .58), 1. - exp(-max(r.y, 0.) * 2.6)); float edge = .03 + .72 * pow(1. - max(dot(-v, n), 0.), 4.);
-        vec3 c = mix(deep, above, edge) + vec3(1., .88, .66) * pow(max(dot(r, uSun), 0.), 90.) * .55 * calm;
+        vec3 deep = mix(vec3(.034, .083, .098), vec3(.055, .118, .125), wide), above = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.6)); float edge = .03 + .72 * pow(1. - max(dot(-v, n), 0.), 4.);
+        vec3 c = mix(deep, above, edge) + vec3(1., .88, .66) * pow(max(dot(r, uSunWay), 0.), 90.) * .55 * calm;
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.006, .012, .024) + above * .2 * edge, c, uDay), uReal);
       }`);
   };
@@ -56,7 +57,7 @@ export class City {
   constructor(base, small, renderer) {
     this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
-    this.earth = new Earth(this.base, small, renderer); this.trees = new Trees(this.base, small, renderer); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
+    this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list);
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
@@ -71,11 +72,11 @@ export class City {
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } }; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
     this.wallMat.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near);
+      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay; float vKind, vSeed, vFront, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${FACADE} ${STYLED}`)
         .replace('#include <color_fragment>', `
@@ -101,11 +102,11 @@ export class City {
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal;')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)));
-          if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); }
+          if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
           outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
     };
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3, depthWrite: false }));
-    this.shadow.receiveShadow = true; this.shadow.position.y = .02;
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), groundShade());
+    this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
     this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.signs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);

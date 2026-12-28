@@ -44,7 +44,7 @@ export const FACADE = `
   vec4 surface(vec2 q, int m) { return textureGrad(uSurface, vec3(q / SIZE[m], float(m)), slope.xy / SIZE[m], slope.zw / SIZE[m]); }
   /** What glass and water reflect in a direction. */
   vec3 mirrored(vec3 r) {
-    vec3 up = mix(uHaze, vec3(.17, .36, .66), 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.17, .17, .165), c = mix(low, up, smoothstep(-.12, .06, r.y));
+    vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.17, .17, .165), c = mix(low, up, smoothstep(-.12, .06, r.y));
     if (near > 0.) {   // the houses across the street, 20 m away
       vec2 t = vec2(-facing.z, facing.x); float out_ = max(abs(dot(r, facing)), .1), x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / out_ * 20., y = vWall.y + r.y / out_ * 20., home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
       vec3 wall = mix(vec3(.24, .15, .11), vec3(.42, .38, .31), step(.45, b) * (.5 + .5 * a)) * (.42 + .58 * max(-dot(uSunAt, facing), 0.) + .02 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); wall *= 1. - .62 * inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
@@ -52,6 +52,8 @@ export const FACADE = `
     }
     return mix(vec3(.01, .014, .024), c, uDay);
   }
+  /** The sun itself in a pane, where nothing stands between them. */
+  vec3 sunOn(vec3 r) { float s = max(dot(r, uSunAt), 0.); return uDay * uReal * (pow(s, 700.) * 2.4 + pow(s, 40.) * .16) * vec3(1., .86, .62); }
   /** A fire escape hanging a metre in front of the wall: platforms, railings and stairs. g counts windows and floors, cell is the size of one. */
   float escape(vec2 g, vec2 cell, vec2 aa) {
     float bay = mod(floor(g.x), 5.), x = (g.x - 5. * floor(g.x / 5.) - 1.) / 2.; if (bay < 1. || bay > 2. || g.y < 0.) return 0.;

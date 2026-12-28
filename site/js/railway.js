@@ -1,9 +1,10 @@
 // Tracks, viaducts and trains.
 import * as THREE from 'three';
 import { at, laneAt, serves } from './network.js';
+import { light } from './light.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 } };
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, ...light };
 const HAZE = `uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;
   vec3 haze(vec3 c, float d) { return mix(c, uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 

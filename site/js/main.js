@@ -7,6 +7,8 @@ import { Live } from './live.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
 import { City } from './city.js';
+import { TwoShadows, mood, setLight } from './light.js';
+import { OpenSky } from './open-sky.js';
 import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
 import { Week } from './week.js';
@@ -39,7 +41,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 90000);
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
-sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.autoUpdate = false; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
+sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 1024 : 2048), openSky = new OpenSky(renderer, small);
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 9, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
@@ -60,13 +62,21 @@ function daylight(now) {
   const up = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hour);
   const east = -Math.cos(decl) * Math.sin(hour), north = Math.cos(lat) * Math.sin(decl) - Math.sin(lat) * Math.cos(decl) * Math.cos(hour);
   const d = THREE.MathUtils.smoothstep(up, -.1, .12), mix = k => new THREE.Color(NIGHT[k]).lerp(new THREE.Color(DAY[k]), d);
-  scene.background.copy(mix('sky')); scene.fog.color.copy(scene.background); shared.uHaze.value.copy(scene.background); shared.uDay.value = d;
+  shared.uDay.value = d;
   city.water.material.color.copy(mix('water')); city.landMat.color.copy(mix('land')); city.parkMat.color.copy(mix('park'));
   for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier')); city.bridgeMat.color.copy(mix('pier'));
-  sky.intensity = NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d; sun.intensity = NIGHT.sun + (DAY.sun - NIGHT.sun) * d;
-  S.sun = new THREE.Vector3(d > .1 ? east : .5, Math.max(up, .42), d > .1 ? -north : -.5).normalize(); city.wind.sun = S.sun; city.earth.sky.material.uniforms.uSun.value.copy(S.sun); S.day = d;
+  S.plain = { air: mix('sky'), sky: new THREE.Color('#ffffff'), ground: new THREE.Color('#8d8578'), soft: NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d, sun: new THREE.Color('#fff3dd'), strong: NIGHT.sun + (DAY.sun - NIGHT.sun) * d };
+  S.mood = mood(up); S.up = up; S.way = [d > .1 ? east : .5, d > .1 ? -north : -.5]; S.day = d;
   S.dark = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
   document.querySelector('meta[name=theme-color]').content = S.night ? '#1b1d21' : '#ece9e3';
+}
+
+/** Colour sun, sky and air: even and pale in the plain look, by the hour in the realistic one. */
+function shine(D) {
+  const k = city.earth.amount, a = S.plain, b = S.mood, blend = (to, name) => to.copy(a[name]).lerp(b[name], k), low = S.day > .1 && S.up < .42 ? .23 + .19 * Math.max(S.up, 0) / .42 : Math.max(S.up, .42);   // a sun lower than that would leave all streets in shade
+  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); sky.intensity = a.soft + (b.soft - a.soft) * k; sun.intensity = a.strong + (b.strong - a.strong) * k;
+  S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
+  const got = setLight(b, S.sun, S.day, k, D), pale = got.sky.r * .3 + got.sky.g * .59 + got.sky.b * .11, all = got.sun.clone().add(got.sky.lerp(new THREE.Color(pale, pale, pale), .4)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
 }
 
 // --- moving the camera -----------------------------------------------------------
@@ -277,14 +287,12 @@ function frame(ms, force) {
   }
   if (camera.position.y < 1.7) camera.position.y = 1.7;
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
+  shine(D); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
   const close = D < 3800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
   if (close) {
-    const r = Math.max(260, D * .95), c = sun.shadow.camera, step = r * 2 / sun.shadow.mapSize.x * 8, tx = Math.round(controls.target.x / step) * step, tz = Math.round(controls.target.z / step) * step;
-    if (Math.abs(c.right - r) > r * .08) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 10; c.far = 5000; c.updateProjectionMatrix(); }
-    sun.target.position.set(tx, 0, tz); sun.position.copy(S.sun).multiplyScalar(2200).add(sun.target.position); city.shadow.position.set(tx, .02, tz);
-  } else sun.position.copy(S.sun).multiplyScalar(2200), sun.target.position.set(0, 0, 0);
+    shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z);
+  } sun.position.copy(S.sun).multiplyScalar(2200);
   if (D > 170) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
   tracks.ground.material.uniforms.uThin.value = city.earth.amount * (1 - THREE.MathUtils.smoothstep(D, 700, 1500));
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
@@ -297,11 +305,12 @@ function frame(ms, force) {
   S.walker?.draw(camera);
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
-  if (force || turn++ % (small ? 3 : 2) === 0) sun.shadow.needsUpdate = true;   // shadows are costly, and nobody sees them lag a frame
+  if (force || turn++ % (small ? 3 : 2) === 0) shadows.next(force);   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
+  { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), ms, force); }
   renderer.render(scene, camera);
   const s = $('sheet'), streets = [], behind = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
