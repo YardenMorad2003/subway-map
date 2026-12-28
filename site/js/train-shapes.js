@@ -137,7 +137,7 @@ const PAINT = `
   float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float soft(float d, float a) { return 1. - smoothstep(-a, a, d); }   // 1 inside
   float round_(vec2 q, vec2 h, float r) { q = abs(q) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
-  vec3 sky(vec3 r) { vec3 up = mix(uHaze, vec3(.24, .38, .58), 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.13, .125, .118), town = vec3(.30, .27, .24); vec3 c = mix(low, town, smoothstep(-.12, .02, r.y)); c = mix(c, up, smoothstep(.05, .34, r.y)); return mix(vec3(.022, .025, .034) + vec3(.05, .036, .02) * smoothstep(.3, 0., abs(r.y)), c, uDay); }
+  vec3 reflected(vec3 r, float rough); vec3 sky(vec3 r) { return reflected(r, 0.); }
   /** Where along the car: x the distance from the nearest door's middle, y from the middle of the nearest window, z the edge of the row of windows. */
   vec3 along(float z) {
     float m = z - uL * .5, k = clamp(floor(m / uPitch + uDoors * .5), 0., uDoors - 1.), l = m - (k - (uDoors - 1.) * .5) * uPitch, a = abs(l); bool end = (k < .5 && l < 0.) || (k > uDoors - 1.5 && l > 0.);

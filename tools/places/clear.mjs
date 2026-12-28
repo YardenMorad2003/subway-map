@@ -1,4 +1,4 @@
-// Takes the city's plain shapes out of site/data/d/ where places.json has something better: the Washington Arch, kiosks, the Parachute Jump.   node tools/places/clear.mjs site/data
+// Takes the city's plain shapes out of site/data/d/ where squares.json has something better: the Washington Arch, kiosks, the Parachute Jump.   node tools/places/clear.mjs site/data
 // gone.json, written by build.py, lists places as [x, y, metres]: a building whose first corner lies there goes. Safe to run again; needed again after tools/shapes/pack.py.
 import fs from 'fs'; import zlib from 'zlib'; import { read } from '../../site/js/shapes.js';
 const site = process.argv[2], gone = JSON.parse(fs.readFileSync(new URL('gone.json', import.meta.url))), CELL = 2000, files = new Map();

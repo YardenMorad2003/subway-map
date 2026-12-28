@@ -1,5 +1,5 @@
 // Famous squares and what stands in them: statues, fountains, arches, flagstaffs, the rides of Coney Island, the Unisphere, the red steps of Times Square. The lit screens there are in screens.js.
-// Data: site/data/places.json, made by tools/places, whose build.py says what is measured and what was shaped by hand.
+// Data: site/data/squares.json, made by tools/places, whose build.py says what is measured and what was shaped by hand.
 //
 // Every part has a few versions, from detailed to plain. Each is drawn in one go, from a list of places that is written anew when the camera has moved a few metres. Large ones show from kilometres away and in the plain look too.
 import * as THREE from 'three';
@@ -89,7 +89,7 @@ export class Places {
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
   }
   async load() {
-    const d = await fetch(this.base + 'places.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); this.take(d, bytes); this.was.x = 1e9; this.changed = true;
+    const d = await fetch(this.base + 'squares.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); this.take(d, bytes); this.was.x = 1e9; this.changed = true;
   }
   take(d, bytes) {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;

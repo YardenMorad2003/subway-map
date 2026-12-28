@@ -1,12 +1,11 @@
 // The lit screens of Times Square: moving adverts for things that do not exist, on the real walls. All brands, shows and pictures are invented and drawn here in code.
-// Where the screens hang and how large they are comes from tools/places/times.py (places.json, `screens`).
+// Where the screens hang and how large they are comes from tools/places/times.py (squares.json, `screens`).
 //
 // A screen shows three adverts in turn. Each is put together in the shader from a moving background, a picture and a name out of one sheet that is drawn when the first screen comes near,
 // so that an advert fits a tower as well as a ribbon, and nothing has to be downloaded or written anew while it runs.
 import * as THREE from 'three';
-import { shared } from './railway.js';
-import { AIR } from './light.js';
-import { floored } from './railway.js';
+import { AIR, light } from './light.js';
+import { floored, shared } from './railway.js';
 
 const NAMES = ['VELTRANO', 'Zuppli', 'KORBY', 'mirellune', 'QUIBBO', 'Tumbry & Vole', 'NUVARRO', 'Frostibell', 'THE LAST LAMPLIGHTER', 'Midnight on Marrow St.', 'Oh, Penelope!', 'halvorix', 'Pim Pam Cola', 'WEARTHLY', 'SKYLARKIN', 'Dottie’s Noodles'];
 const LINES = ['the new season', 'fizz for everyone', 'run like nobody’s watching', 'eau de parfum', 'play it loud', 'time, well kept', 'now in every pocket', 'soft serve, strong opinions', 'a new musical', 'eight times a week', 'strictly limited run', 'see further', 'ice cold since tuesday', 'wear the weather', 'fly somewhere silly', 'open all night'];
@@ -47,7 +46,8 @@ function sheet(side) {
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-const SHOW = `uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; ${AIR}
+const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7., 8., 10., 14., 15.), ELSE[12] = float[12](0., 2., 1., 11., 4., 5., 6., 7., 8., 9., 13., 15.);   // which names suit a picture
+  uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; ${AIR}
   float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float smoke(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(die(i), die(i + vec2(1., 0.)), f.x), mix(die(i + vec2(0., 1.)), die(i + 1.), f.x), f.y); }
   vec3 hue(float h, float s, float v) { return v * mix(vec3(1.), clamp(abs(fract(h + vec3(1., .667, .333)) * 6. - 3.) - 1., 0., 1.), s); }
@@ -63,7 +63,7 @@ const SHOW = `uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 v
     else if (way == 3) { c = mix(vec3(.93, .92, .89), strong, smoothstep(.55, .75, drift + .25 * (u.x - .5))); } else c = mix(deep * .4, other, pow(drift, 3.) * 1.6);
     // sparks that rise
     { vec2 g = q * 9. + vec2(sin(t * .3) * .6, -t * (.5 + h.z)), i = floor(g); float r = die(i + n); vec2 o = fract(g) - .5 - .3 * vec2(sin(r * 40.), cos(r * 17.)); c += vec3(1., .95, .85) * smoothstep(.10 * r + .02, .0, length(o)) * step(.72, r) * .5; }
-    float pic = floor(h.w * 12.), name = floor(fract(h.z * 7.3) * 16.); vec4 a, b; float dark = way == 3 ? 1. : way == 2 ? step(.75, dot(strong, vec3(.3, .59, .11))) : 0.; vec3 ink = mix(vec3(1., .99, .96), deep * .5, dark);
+    float pic = floor(h.w * 12.), other_ = step(.5, fract(h.z * 7.3)), name = wide > 6. ? floor(fract(h.z * 7.3) * 16.) : mix(FITS[int(pic)], ELSE[int(pic)], other_); vec4 a, b; float dark = way == 3 ? 1. : way == 2 ? step(.75, dot(strong, vec3(.3, .59, .11))) : 0.; vec3 ink = mix(vec3(1., .99, .96), deep * .5, dark);
     if (wide > 6.) {   // a ribbon: the name runs along it
       float high = s.y * .92, run = high * 4.; float x = p.x + t * 2.2, k = floor(x / (run * 1.25)); vec2 v = vec2((x - k * run * 1.25) / run, p.y / s.y); float which = mod(k * 5. + name, 16.); b = cell(vec2(mod(which, 4.) * .25, .75 + floor(which / 4.) * .0625), vec2(.25, .0625), vec2(v.x, (v.y - .04) / .92), vec2(w / run, w / high)); return mix(c * .55, vec3(1.), b.a);
     }
@@ -86,7 +86,7 @@ export class Screens {
       quad([at(-rim, -rim, -deep), at(-rim, -rim, .06), at(-rim, h + rim, .06), at(-rim, h + rim, -deep)], z, [1, 1], f); quad([at(w + rim, -rim, .06), at(w + rim, -rim, -deep), at(w + rim, h + rim, -deep), at(w + rim, h + rim, .06)], z, [1, 1], f); quad([at(-rim, h + rim, .06), at(w + rim, h + rim, .06), at(w + rim, h + rim, -deep), at(-rim, h + rim, -deep)], z, [1, 1], f); quad([at(-rim, -rim, -deep), at(w + rim, -rim, -deep), at(w + rim, -rim, .06), at(-rim, -rim, .06)], z, [1, 1], f); quad([at(w + rim, -rim, -deep), at(-rim, -rim, -deep), at(-rim, h + rim, -deep), at(w + rim, h + rim, -deep)], z, [1, 1], f);
     }
     const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['at', A, 2], ['size', S, 2], ['about', B, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(I);
-    this.now = { value: 0 }; this.map = { value: null }; const uniforms = this.uniforms = { uNow: this.now, uSheet: this.map, uDay: shared.uDay, uAir: shared.uAir, uAirSun: shared.uAirSun, uSunWay: shared.uSunWay, uAirFrom: shared.uAirFrom, uHaze: shared.uHaze };
+    this.now = { value: 0 }; this.map = { value: null }; const uniforms = this.uniforms = { uNow: this.now, uSheet: this.map, uDay: shared.uDay, uAir: shared.uAir, uAirSun: shared.uAirSun, uSunWay: shared.uSunWay, uAirFrom: shared.uAirFrom, uFilm: light.uFilm, uFrame: light.uFrame };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: `attribute vec2 at, size; attribute vec3 about; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; void main() { vAt = at; vSize = size; vAbout = about; vec4 p = modelMatrix * vec4(position, 1.); vRay = p.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * p; }`,
       fragmentShader: `${SHOW} void main() {
         vec3 c; float id = floor(vAbout.x + .5), w = max(length(dFdx(vAt)), length(dFdy(vAt))) * .8;   // rounded: a varying is never quite whole, and the dice below would fall differently in every pixel

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the famous squares and what stands in them, and writes places.json.
+"""Builds the famous squares and what stands in them, and writes squares.json.
 
-usage: python3 tools/places/build.py site/data/places.json [MODULE ...]      (needs numpy, scipy, scikit-image, trimesh, embreex, fast_simplification and mapbox_earcut)
+usage: python3 tools/places/build.py site/data/squares.json [MODULE ...]      (needs numpy, scipy, scikit-image, trimesh, embreex, fast_simplification and mapbox_earcut)
 With modules (statues, monuments, squares, rides, times) only those are built, to try them: give another file then, and look at it with look.mjs.
 """
 import hashlib
