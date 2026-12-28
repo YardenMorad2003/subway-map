@@ -36,7 +36,7 @@ const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 +
     if (mod(floor(sort / ${FIRST}.), 2.) > .5) show *= smoothstep(0., 12., s); if (mod(floor(sort / ${LAST}.), 2.) > .5) show *= smoothstep(0., 12., lane.x - s); at += on * s;
     look = coach ? ${look(BUS, 0)}. : uPick[int(floor(luck(n + 3.1) * ${PICKS - .01}) + (mod(floor(sort / ${TOWN}.), 2.) > .5 ? 0. : ${PICKS}.))]; glide = 1.;
   }
-  float kind = floor(look / ${MANY}. + .001); vec4 size = uSize[int(kind)], cabin = uCabin[int(kind)]; vec3 mid = vec3(at.x, 0., at.y); float away = distance(mid, cameraPosition), limit = goes ? uNear.y : uNear.x; show *= smoothstep(limit * .90, limit * .98 + .01, away) * (1. - smoothstep(uFar * .8, uFar, away));
+  float kind = floor(look / ${MANY}. + .001); vec4 size = uSize[int(kind)], cabin = uCabin[int(kind)]; vec3 mid = vec3(at.x, 0., at.y); float away = distance(mid, cameraPosition), limit = goes ? uNear.y : uNear.x; show *= smoothstep(limit * (goes ? .94 : .90), limit * (goes ? .99 : .98) + .01, away) * (1. - smoothstep(uFar * .8, uFar, away));
   float ring = position.y, wide = size.y * .5, x = position.x * .5, y = ring < -.5 ? .03 : ring < .5 ? .20 : ring < 2.5 ? size.z : ring < 3.5 ? size.w : ring < 4.5 ? mix(size.z, size.w, kind < 1.5 ? .45 : 1.) : size.z, dark = part == ${SHADE}. ? 1. : 0.;
   if (ring > 1.5 && ring < 2.5) { x = position.x < 0. ? cabin.x : cabin.y; wide *= .95; } else if (ring > 2.5 && ring < 3.5) { x = position.x < 0. ? cabin.z : cabin.w; wide *= kind < 1.5 ? .76 : .97; } else if (ring > 4.5) wide *= 1.12;
   vec3 own = vec3(x * size.x, y, position.z * wide); vOn = vec4(x, position.z, y / size.w, part + .5 + (goes ? 16. : 0.));
