@@ -18,6 +18,7 @@ import shapely
 from ground import floors
 from kit import STYLES, save
 from tops import dress
+from rims import rimmed
 from where import clear
 
 
@@ -44,10 +45,18 @@ def roofed(all_):
         if n > 400: print(f'{b.name}: {n:.0f} square metres of roof had windows')
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'airports', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'jersey', 'uptown']
+def merged(all_):
+    """Files write down the same wall more than once, and the table of styles may not be longer than a phone's largest picture is high (4,096 rows): equal rows become one, and those that no wall wears go."""
+    used, first, new = {s for b in all_ for s, _ in b.faces}, {tuple(STYLES[0]): 0}, []
+    for k, row in enumerate(STYLES): new.append(first.setdefault(tuple(row), len(first)) if k in used else 0)
+    for b in all_: b.faces = [(new[s], p) for s, p in b.faces]
+    print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
+
+
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); base = floors(all_); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)

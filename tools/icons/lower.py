@@ -7,7 +7,7 @@ import numpy as np
 import shapely
 
 from kit import NAMES, Building, modelled, style
-from ornament import finished
+from ornament import finished, lean
 from parts import parted
 
 GRID = -29.24
@@ -96,7 +96,7 @@ def towers():
     add(osm('88 Greenwich Street', [(20, stone('d6c9a9', bay=3.4, floor=5)), (400, stone('d3c19b', bay=2.4, floor=3.5, every=4, thick=.12))], {'#606966': solid('606966')}, slope=solid('8f9b8c')))
     add(osm('Ritz-Carlton Battery Park', stone('bd9068', '46525a', bay=2.8, floor=3.2, x=(.2, .8), y=(.24, .84), deep=.2), {'#778899': glazed('a7b8c1', '69838f', floor=3.2)}, slope=glazed('a7b8c1', '69838f', floor=3.2)))
     add(osm('One Seaport Plaza', S('a48f7c', '333b41', bay=1.55, floor=3.85, kind='bands', x=(.04, .96), y=(.4, .92), gloss=.8, vary=.4)))
-    add(osm('Confucius Plaza', S('91705a', '3c4347', bay=3.2, floor=2.75, x=(.2, .8), y=(.3, .86), gloss=.5, vary=.7, deep=.3)))
+    add(osm('Confucius Plaza', S('a3624c', '3c4347', bay=3.2, floor=2.75, x=(.2, .8), y=(.3, .86), gloss=.5, vary=.7, deep=.3)))
     add(osm('45 Broadway', S('b5a180', '3f4d55', bay=1.6, floor=3.85, kind='bands', x=(.04, .96), y=(.42, .94), gloss=.85)))
     add(osm('120 Wall Street', [(20, stone('c7a58c', bay=3.6, floor=6.4, x=(.2, .8), y=(.1, .84))), (400, stone('e4dcc4', '3b4246', bay=2.3, floor=3.6))]))
     add(osm('116 John Street', [(14, stone('cfc5ae', bay=3.4, floor=6.5)), (400, stone('dfd7bf', '3b4246', bay=2.3, floor=3.6))]))
@@ -260,4 +260,5 @@ SOOT = {'30 Park Place': 1.1, 'Barclay Tower': 1, 'Equitable Building (120 Broad
         '111 Eighth Avenue': .92, 'Westbeth': .86, 'Bellevue Hospital': .84, 'Civil Courthouse': .86, 'Health Building': .92, '346 Broadway (New York Life)': 1, '200 Park Avenue South (Everett Building)': .95}
 
 
+@lean
 def buildings(): return finished(towers() + others(), SOOT, ['One Manhattan Square'])

@@ -9,7 +9,8 @@ import { THREES, styleOf } from './wall-styles.js';
 export const SHOP = 17;   // numbers for each wall with shops, for shops.js: where its end is, x and y; the way along it, x and y; length; top of the shops; height; face and seed as in facade.js; kind; colour; metres to the curb; 1 under a sidewalk shed; which units have room for an awning, a bit each; 1 with tables outside
 export const [STEP, HOOD, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 16 }, (_, i) => i);
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
-const NET = 25, W = 14, { floor, max, min, hypot, fround: f32 } = Math, fract = v => v - floor(v);
+export const W = 14;   // numbers for each wall, see city() in shapes.js
+const NET = 25, { floor, max, min, hypot, fround: f32 } = Math, fract = v => v - floor(v);
 
 /** hash() of city.js, rounded as a graphics card does. */
 export function hash(x, y, z) {
@@ -23,7 +24,7 @@ const kept = new Map();
 export function keep(cell, walls) { kept.delete(cell); kept.set(cell, walls); if (kept.size > 12) kept.delete(kept.keys().next().value); }
 
 /** Pieces of line in a grid, to look up what is near. */
-class Net {
+export class Net {
   constructor() { this.at = new Map(); this.lines = []; }
   add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 2); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
   /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. `into` says whether that line leads into an area (true) or out of one. */

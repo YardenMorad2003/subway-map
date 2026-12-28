@@ -17,6 +17,11 @@ import shapely
 STYLES, NAMES = [[1, 1, 3, 0] + [0] * 20], {}
 
 
+def shared(c, steps=20):
+    """A colour near this one that many walls can share: brightness goes in steps, and so does the tint, but finely and apart from it, or grey walls would turn pink."""
+    c = np.maximum(np.asarray(c, float), .002); g = (round(float(c @ (.3, .6, .1)) ** (1 / 2.2) * steps) / steps) ** 2.2; t = np.round(c / c[1] / .05) * .05; return [round(float(v), 4) for v in t * max(g, .002) / (t @ (.3, .6, .1))]
+
+
 def rgb(v): return [round((int(v[i:i + 2], 16) / 255) ** 2.2, 4) for i in (0, 2, 4)]
 
 
@@ -96,14 +101,12 @@ def bevelled(w, d, c, e=None): e = c if e is None else e; a, b = w / 2, d / 2; r
 
 
 def save(buildings, path, **more):
-    """Styles that no wall uses are left out: the table is a texture with a row for each, and 4,096 rows are the most that every graphics card takes."""
-    used = sorted({0} | {int(s) for b in buildings for s, _ in b.faces}); row = {s: i for i, s in enumerate(used)}; out, rows = [], []
-    if 'base' in more: base = more['base']; more['base'] = {**base, 'first': sum(s < base['first'] for s in used), 'kinds': ''.join(base['kinds'][s - base['first']] for s in used if s >= base['first'])}
+    out, rows = [], []
     for b in buildings:
         top = max(p[:, 2].max() for _, p in b.faces); rows.append([b.name, b.x, b.y, round(float(top), 1), len(b.faces)])
-        for s, p in b.faces: out.append(np.r_[row[int(s)], len(p), np.round(p * 20).astype(int).ravel()])
+        for s, p in b.faces: out.append(np.r_[s, len(p), np.round(p * 20).astype(int).ravel()])
     v = np.concatenate(out); assert np.abs(v).max() < 32768; z = zlib.compressobj(9, zlib.DEFLATED, -15); z = z.compress(v.astype('<i2').tobytes()) + z.flush()
-    json.dump(dict(**more, styles=[STYLES[s] for s in used], list=rows, data=base64.b64encode(z).decode()), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(used) - 1, 'styles,', len(out), 'faces,', round(len(z) * 4 / 3000), 'KB')
+    json.dump(dict(**more, styles=STYLES, list=rows, data=base64.b64encode(z).decode()), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(STYLES) - 1, 'styles,', len(out), 'faces,', round(len(z) * 4 / 3000), 'KB')
 
 
 class Model:

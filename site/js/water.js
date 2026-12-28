@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
+import { wet } from './above.js';
 import { OWN } from './icons.js';
 
 /** Metres the water lies below the streets. */
@@ -33,7 +34,7 @@ function slopes() {
 }
 
 const WATER = `
-  uniform float uDay, uReal, uFlip, uSmear; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise; uniform vec4 uLay[5], uShoreBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
+  uniform float uDay, uReal, uFlip, uSmear, uHigh; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise; uniform vec4 uLay[5], uShoreBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
   /** Slopes seen so far, and how much of the roughness is too fine to see. */
   void wave(inout vec2 s, inout vec2 rough, vec4 lay, float size, float steep, float much) {
     vec2 p = vRel / size; p = vec2(p.x * lay.x - p.y * lay.y, p.x * lay.y + p.y * lay.x) + lay.zw; vec4 t = texture2D(uSlopes, p); steep *= much; vec2 a = t.xy * steep, b = max(t.zw - t.xy * t.xy, 0.) * steep * steep;
@@ -51,17 +52,18 @@ const SHADE = `if (uReal > 0.) {
     vec3 ray = vSpot - cameraPosition; float far = length(ray); vec3 v = ray / far; vec2 q = (vSpot.xz - uShoreBox.xy) * uShoreBox.z, e = abs(q - .5); vec2 land = uShoreBox.w > 0. && max(e.x, e.y) < .5 ? textureLod(uShore, vec2(q.x, 1. - q.y), 0.).rg : vec2(0.); land *= 1. - smoothstep(.42, .5, max(e.x, e.y));
     vec3 c = vec3(.05, .08, .08);
     if (land.r < .985) {   // else well under the land, where nobody sees it
-      vec4 n1 = texture2D(uNoise, (vRel + uMid) / 5200.), n2 = texture2D(uNoise, (vRel + uMid) / 1450. + .37); float gust = clamp(.5 + (n1.r - .5) * 1.3 + (n2.b - .5) * .9, 0., 1.), much = mix(.62, 1.22, gust) * mix(1., .45, smoothstep(.02, .60, land.g));   // cat's-paws, and the lee of the land
-      vec2 s = vec2(0.), rough = vec2(.0009 * much); wave(s, rough, uLay[0], ${LAYERS[0][0]}, ${LAYERS[0][3]}, much); wave(s, rough, uLay[1], ${LAYERS[1][0].toFixed(1)}, ${LAYERS[1][3]}, much); wave(s, rough, uLay[2], ${LAYERS[2][0]}., ${LAYERS[2][3]}, much);
+      vec4 n1 = texture2D(uNoise, (vRel + uMid) / 5200.), n2 = texture2D(uNoise, (vRel + uMid) / 1450. + .37); float gust = clamp(.5 + (n1.r - .5) * 1.3 + (n2.b - .5) * .9, 0., 1.), much = mix(.62, 1.22, gust) * mix(1., .45, smoothstep(.02, .60, land.g)) * mix(1., .72, uHigh), swell = much * mix(1., .34, uHigh);   // cat's-paws, and the lee of the land
+      vec2 s = vec2(0.), rough = vec2(.0009 * much); wave(s, rough, uLay[0], ${LAYERS[0][0]}, ${LAYERS[0][3]}, much); wave(s, rough, uLay[1], ${LAYERS[1][0].toFixed(1)}, ${LAYERS[1][3]}, much); wave(s, rough, uLay[2], ${LAYERS[2][0]}., ${LAYERS[2][3]}, swell);
       #ifndef FEW
-        wave(s, rough, uLay[3], ${LAYERS[3][0]}., ${LAYERS[3][3]}, much); wave(s, rough, uLay[4], ${LAYERS[4][0]}., ${LAYERS[4][3]}, much);
+        wave(s, rough, uLay[3], ${LAYERS[3][0]}., ${LAYERS[3][3]}, swell); wave(s, rough, uLay[4], ${LAYERS[4][0]}., ${LAYERS[4][3]}, swell);
       #endif
       vec2 back = -normalize(v.xz + 1e-5); float low = max(-v.y, .004), fuzz = sqrt(.5 * (rough.x + rough.y)); vec2 seen = s + back * min(fuzz * fuzz / low, fuzz * 1.1);   // seen at a flat angle, the sides of waves that face the eye hide the others
       vec3 n = normalize(vec3(seen.x, 1., seen.y)); float cosine = max(dot(-v, n), .02); vec3 r = reflect(v, n); r.y = abs(r.y); r = normalize(r + vec3(0., .004, 0.));
       float edge = .02 + .98 * pow(1. - cosine, 5. * exp(-2.7 * fuzz)) / (1. + 22. * pow(fuzz, 1.5));
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep *= .90 + .22 * gust;
+      float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55, 0., 1.)) * (.94 + .12 * gust), uHigh);   // the harbour's grey-green, with paler clouds of silt
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
-      vec3 above = mirror(v, r, fuzz, far); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
+      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
       vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
       c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(1.7));
     }
@@ -86,8 +88,8 @@ const plainWalls = tint => new THREE.ShaderMaterial({ side: THREE.DoubleSide, un
   fragmentShader: `${AIR} uniform vec3 uSunLight, uSkyLight, uHaze; uniform float uDay, uLow; varying vec3 vAt, vPaint; varying float vGlass;
     float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main() {
-      if (vAt.y < uLow) discard; vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), ray = vAt - cameraPosition; if (dot(n, ray) > 0.) n = -n; float up = -n.y; n.y = up;   // the eye is under water: up and down change places
-      vec3 c = vPaint * (uSunLight * max(dot(vec3(n.x, abs(n.y), n.z), uSunWay), 0.) + uSkyLight * (.55 + .45 * abs(n.y)));
+      if (vAt.y < uLow) discard; vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), ray = vAt - cameraPosition; if (dot(n, ray) > 0.) n = -n;    // the eye is under water, so it sees decks from below, where the sun does not reach
+      vec3 c = vPaint * (uSunLight * max(dot(n, uSunWay), 0.) + uSkyLight * (.55 + .40 * n.y));
       if (uDay < 1. && vGlass > .5 && abs(n.y) < .5) { vec2 g = floor(vec2(dot(vAt.xz, vec2(-n.z, n.x)) / 6.8, vAt.y / 3.7)); float on = step(.70, dice(g + floor(n.xz * 7.) * 31.)); c += vec3(1., .76, .45) * on * (1. - uDay) * .85; }
       gl_FragColor = vec4(aired(c, ray), length(ray) / (length(ray) + 400.));
     }` });
@@ -99,7 +101,7 @@ export class Water extends THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
     this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.sight = new THREE.Frustum(); this.wetness = null; this.beat = 0; this.shoreKey = '';
-    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal };
+    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: wet.uShoreBox, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal, uHigh: { value: 0 } };
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
@@ -114,7 +116,7 @@ export class Water extends THREE.Mesh {
   ready() {
     if (this.image) return; const s = this.small, u = this.uniforms; u.uSlopes.value = slopes();
     this.image = new THREE.WebGLRenderTarget(s ? 512 : 1024, s ? 160 : 288, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); u.uMirror.value = this.image.texture;
-    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture;
+    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture; wet.uPlan.value = this.plan.texture;
     this.white = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, fog: false, depthTest: false }); this.above = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000); this.above.up.set(0, 0, -1);
     this.blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uWay: { value: new THREE.Vector2() }, uWide: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: 'uniform sampler2D uFrom; uniform vec2 uWay; uniform vec4 uWide; varying vec2 vUv; void main() { vec3 a = vec3(0.); for (int i = -6; i <= 6; i++) { float x = float(i) / 2.4, w = exp(-.5 * x * x); a += vec3(textureLod(uFrom, vUv + uWay * x * uWide.x, uWide.z).r, textureLod(uFrom, vUv + uWay * x * uWide.y, uWide.w).g, 1.) * w; } gl_FragColor = vec4(a.rg / a.b, 0., 1.); }' })); this.blur.frustumCulled = false; this.none = new THREE.Camera();
@@ -136,24 +138,35 @@ export class Water extends THREE.Mesh {
     const r = this.renderer, was = r.getRenderTarget(), alpha = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate; r.setClearColor(0, 0); r.shadowMap.autoUpdate = false; r.autoClear = false;
     try { what(r); } finally { r.setRenderTarget(was); r.setClearColor(colour, alpha); r.autoClear = auto; r.shadowMap.autoUpdate = shade; }
   }
-  /** How many pixels high the nearest water in view is at most, as if nothing stood in front of it. */
+  /** How many pixels high the nearest water in view is at most. Water that houses hide doesn't count, as long as hidden.js looks from the same place. */
   extent(camera, D) {
-    const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
+    const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(), { cover } = this.city, houses = cover.on && Math.abs(cover.x - x) + Math.abs(cover.y + z) + Math.abs(cover.h - y) < 1; camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
     const n = Math.ceil(reach / w.size), cx = Math.floor(x / w.size), cy = Math.floor(-z / w.size);
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const k = (j - w.y) * w.w + i - w.x; if (i < w.x || i >= w.x + w.w || j < w.y || j >= w.y + w.h || !(w.bits[k >> 3] >> (k & 7) & 1)) continue;
-      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; near = Math.max(1, a - wide);
+      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; if (houses && cover.box(i * w.size, j * w.size, (i + 1) * w.size, (j + 1) * w.size, 0)) continue; near = Math.max(1, a - wide);
     }
     return innerHeight * (y - LEVEL) / near / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
-  /** Before each picture. `sun`, `sky`: colour and strength of the light. */
-  update(camera, target, D, time, sun, sky, force) {
+  /** From above only the water at a building's foot shows it, on the side of the camera. Tells of a box of the map, as cull.js has them, whether there is none. */
+  inland(camera) {
+    const w = this.wetness, { x, y: up, z } = camera.position; if (!w) return null; const S = w.size;
+    return (b, at, high) => {
+      const x0 = b[at], y0 = b[at + 1], x1 = b[at + 2], y1 = b[at + 3], dx = x - (x0 + x1) / 2, dy = -z - (y0 + y1) / 2, d = Math.hypot(dx, dy) || 1, steep = Math.atan2(up, d + Math.hypot(x1 - x0, y1 - y0) / 2) - .08; if (steep < .1) return false;   // .08: the waves bend it a little
+      const far = b[at + 4] * high / Math.tan(steep), u = dx / d * far, v = dy / d * far, wide = 60 + far * .15; if (far > 4000) return false;
+      for (let i = Math.floor((x0 + Math.min(u, 0) - wide) / S), i1 = (x1 + Math.max(u, 0) + wide) / S; i <= i1; i++) for (let j = Math.floor((y0 + Math.min(v, 0) - wide) / S), j1 = (y1 + Math.max(v, 0) + wide) / S; j <= j1; j++) { const k = (j - w.y) * w.w + i - w.x; if (i >= w.x && i < w.x + w.w && j >= w.y && j < w.y + w.h && w.bits[k >> 3] >> (k & 7) & 1) return false; }
+      return true;
+    };
+  }
+  /** Before each picture. `sun`, `sky`: colour and strength of the light; `busy`: a shadow map is drawn with this picture. */
+  update(camera, target, D, time, sun, sky, force, busy) {
     const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0)) return; this.ready(); this.shoreline(target.x, target.z, D);
     u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
-    const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 1300, 2200)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
+    u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 40, 190);   // from the air: calm, grey-green, and hardly a mirror
+    const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
     if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 10; this.beat++; if (!go) { u.uFlip.value = 0; return; }
-    if (force || !u.uFlip.value || this.beat % (this.small ? 4 : 3) === 0) this.reflect(camera, sun, sky, D); u.uFlip.value = strong;
+    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { this.old = 0; this.reflect(camera, sun, sky, D); } u.uFlip.value = strong;   // not in the same picture as a shadow map, which costs as much
   }
   reflect(camera, sun, sky, D) {
     const e = this.eye, c = this.city, s = this.stage, w = this.walls.uniforms, flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * LEVEL, 0, 0, 1, 0, 0, 0, 0, 1);
@@ -161,10 +174,10 @@ export class Water extends THREE.Mesh {
     // Turned left to right as well, so that the front sides of things stay in front.
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
     for (const m of [this.walls, this.hulls, this.decks]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
-    c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D);
+    c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D, this.inland(camera));
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
-      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(); r.render(s, e);
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(camera.position.y); r.render(s, e);
       if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
   }

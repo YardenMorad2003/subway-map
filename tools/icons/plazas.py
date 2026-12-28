@@ -13,8 +13,8 @@ def sweep(rows, low, high, flare, half, bend):
 
 def solow():
     b = Building('Solow Building', -2106.5, 3757.4, GRID)
-    glass = style('solow glass', '151515', '15171b', '151518', bay=1.5, floor=4.05, x=(.03, .97), y=(.0, .93), gloss=1, vary=.3); stone = style('solow stone', 'd2cfc9', kind='solid'); slot = style('solow slot', '151719', '262a2d', '151515', bay=1.5, floor=4.05, x=(.12, .88), y=(.3, .95), gloss=.6)
-    steel = style('solow braces', '1b1c1d', kind='solid', shine=.15); lobby = style('solow lobby', '443725', '25292a', bay=5, floor=4.8, x=(.02, .98), y=(.02, .98), gloss=.6, night=.25); nine = style('nine', 'd04a26', kind='solid', shine=.05)
+    glass = style('solow glass', '151515', '171b1f', '151518', bay=1.5, floor=4.05, x=(.03, .97), y=(.0, .93), gloss=1, vary=.3); stone = style('solow stone', 'd2cfc9', kind='solid'); slot = style('solow slot', '151719', '2b3034', '151515', bay=1.5, floor=4.05, x=(.12, .88), y=(.3, .95), gloss=.6)
+    steel = style('solow braces', '1b1c1d', kind='solid', shine=.15); lobby = style('solow lobby', '40382f', '2a2f31', bay=5, floor=4.8, x=(.02, .98), y=(.02, .98), gloss=.6, night=.25); nine = style('nine', 'b5665b', kind='solid', shine=.05)
     w, top, eave = 38.6, 206.8, 203.; z, y = sweep(16, 6.6, 73, 6.4, 16.3, 2.5); z, y = np.r_[z, eave], np.r_[y, y[-1]]; edge = 1.1
     for s in (1, -1):
         for i in range(len(z) - 1):   # the long sides: glass that sweeps out to the street, between edges of travertine
@@ -48,8 +48,8 @@ def solow():
 def grace():
     """White travertine that sweeps out to 42nd and 43rd Street. Eight ribs run down each front, so that the curve shows from anywhere; behind them the floors are dark glass between stone bands."""
     b = Building('W. R. Grace Building', -2760.2, 2741.7, -28.84); white = 'c9c5bb'; stone = style('grace stone', white, kind='solid', shine=.04); w0, w1, top, low = -33.2, 31.6, 192.3, 7.4; eave = 184.5; z, y = sweep(12, low, 78, 9.6, 18.7, 2.5); z, y = np.r_[z, eave], np.r_[y, y[-1]]
-    wall = style('grace', 'bab5aa', '151518', 'aaa498', bay=64.8 / 49, floor=3.72, kind='bands', x=(.06, .94), y=(.33, .97), gloss=.8, vary=.8, deep=.5, start=7.4); end = style('grace end', white, '151518', bay=4.6, floor=3.72, kind='bands', x=(.04, .96), y=(.36, .97), every=2, thick=.1, gloss=.8, deep=.5, start=7.4)
-    lobby = style('grace lobby', '5e5444', '1c2226', '272929', bay=3.2, floor=7.2, x=(.03, .97), y=(.02, .96), gloss=.8, vary=.3, night=.45); under = style('grace under', '948e82', kind='solid')
+    wall = style('grace', 'bab5aa', '15181c', 'aaa498', bay=64.8 / 49, floor=3.72, kind='bands', x=(.06, .94), y=(.33, .97), gloss=.8, vary=.8, deep=.5, start=7.4); end = style('grace end', white, '15181c', bay=4.6, floor=3.72, kind='bands', x=(.04, .96), y=(.36, .97), every=2, thick=.1, gloss=.8, deep=.5, start=7.4)
+    lobby = style('grace lobby', '5d5548', '21272b', '272929', bay=3.2, floor=7.2, x=(.03, .97), y=(.02, .96), gloss=.8, vary=.3, night=.45); under = style('grace under', '948e82', kind='solid')
     ribs = np.linspace(w0, w1, 8); half, out = .62, .85   # the ribs' half width and how far they stand out: read off photographs
     for s in (1, -1):
         for i in range(len(z) - 1):
@@ -71,7 +71,7 @@ def grace():
 
 
 def citigroup():
-    alum, ribbon = 'b2b4b4', '242d36'; band = style('citi', alum, ribbon, '8f9395', bay=1.6, floor=3.97, kind='bands', x=(.04, .96), y=(.46, .98), shine=.25, gloss=.9, vary=.4, start=35); skin = style('citi skin', alum, kind='solid', shine=.25, night=.12); leg = style('citi leg', 'a7aaaa', kind='solid', shine=.2); core = style('citi core', '525a5f', '262c30', bay=3, floor=5, x=(.05, .95), y=(.05, .95)); slope = style('citi slope', '787f82', '52595d', '787f82', bay=2.4, floor=2.4, x=(.04, .96), y=(.04, .96), shine=.2, gloss=.25, vary=.3, night=.5)
+    alum, ribbon = 'b2b4b4', '262d33'; band = style('citi', alum, ribbon, '878c8d', bay=1.6, floor=3.97, kind='bands', x=(.04, .96), y=(.46, .98), shine=.25, gloss=.9, vary=.4, start=35); skin = style('citi skin', alum, kind='solid', shine=.25, night=.12); leg = style('citi leg', 'a7aaaa', kind='solid', shine=.2); core = style('citi core', '525a5f', '2c3337', bay=3, floor=5, x=(.05, .95), y=(.05, .95)); slope = style('citi slope', '787f82', '42474a', '787f82', bay=2.4, floor=2.4, x=(.04, .96), y=(.04, .96), shine=.2, gloss=.25, vary=.3, night=.5)
     low = style('citi low', 'a0a2a2', ribbon, bay=1.6, floor=4.6, kind='bands', x=(.03, .97), y=(.4, .95)); church = style('st peter', '78736e', kind='solid')
     x0, x1, y0, y1, foot, eave, top = -44.2, 3.4, -28.6, 19., 34.8, 236.5, 283.7   # the low buildings around it are the city's own shapes
     b = modelled('Citigroup Center', 1036474, lambda z, n, c, lo, hi, a: False if hi > 45 or lo < 1 and hi > 45 or x0 - .5 < c[0] < x1 + .5 and c[1] < y1 + .3 and hi > 24 else (None if abs(n[2]) > .6 else church if c[0] < -40 and c[1] > 13 else low), cuts=[31])
@@ -85,7 +85,7 @@ def citigroup():
 
 
 def lipstick():
-    red = '8f5345'; wall = style('lipstick', red, '191c1e', 'a4a29e', bay=1.5, floor=3.85, kind='bands', x=(.03, .97), y=(.42, .93), shine=.12, gloss=.8, vary=.3); foot = style('lipstick foot', '7f463a', '191c1e', bay=4.6, floor=9, x=(.16, .84), y=(.0, .95), deep=1.2); rim = style('lipstick rim', red, kind='solid', shine=.12)
+    red = '875a4d'; wall = style('lipstick', red, '1d2023', 'a4a29e', bay=1.5, floor=3.85, kind='bands', x=(.03, .97), y=(.42, .93), shine=.12, gloss=.8, vary=.3); foot = style('lipstick foot', '724f4a', '1d2023', bay=4.6, floor=9, x=(.16, .84), y=(.0, .95), deep=1.2); rim = style('lipstick rim', red, kind='solid', shine=.12)
     return modelled('Lipstick Building', 1038549, plain((9, foot), (72, wall), (75, rim), (103, wall), (106, rim), (134, wall), (150, rim)), cuts=[9, 72.4, 103.4, 134.6])
 
 

@@ -9,7 +9,7 @@ import numpy as np
 
 from kit import Building, circle, modelled, notched, rect, style
 from lower import GRID, WALL, S, city, glazed, osm, solid, stone, tone
-from ornament import Front, dome, finished, grown, ledge, spire
+from ornament import Front, dome, finished, grown, lean, ledge, spire
 
 DARK, BRONZE, SLATE, COPPER = '2b3237', '6a5a44', '767c7d', '93ab9b'
 
@@ -221,6 +221,7 @@ SOOT = {'Federal Hall': 1, "St. Paul's Chapel": .92, 'Tweed Courthouse': 1.06, "
         '150 Nassau Street (American Tract Society)': .88, 'Chatham Towers': .92, '1 Broadway (International Mercantile Marine)': 1.05, 'St. Nicholas National Shrine': 1.1, 'New Amsterdam Pavilion': 1.1, 'Castle Clinton': .9, 'One Police Plaza': .9, 'Perelman Performing Arts Center': 1.12}
 
 
+@lean
 def buildings():
     return finished([federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small(), *ferries(), *by_the_trade_center()], SOOT,
                     ['Federal Hall', 'Castle Clinton', 'New Amsterdam Pavilion', 'St. Nicholas National Shrine', 'Museum of Jewish Heritage', 'Whitehall Terminal (Staten Island Ferry)'])

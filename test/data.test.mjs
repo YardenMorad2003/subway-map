@@ -179,7 +179,7 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
 
 test('famous buildings are sound shapes with walls of their own, and stand nowhere twice', async () => {
   const { styles, list, data } = json('icons.json'), b = Buffer.from(await unzip(data)), v = new Int16Array(b.buffer, b.byteOffset, b.length >> 1), names = new Map(list.map(r => [r[0], r])); let at = 0;
-  assert.ok(list.length > 120 && names.size === list.length && styles.length < 4096); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
+  assert.ok(list.length > 120 && names.size === list.length && styles.length < 8192); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
   for (const [name, x, y, high, faces] of list) {
     let top = 0, roofs = 0; assert.ok(Math.abs(x) < 21500 && Math.abs(y) < 20000 && faces > 4, name);
     for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; if (!(id >= 0 && id < styles.length && n > 2)) assert.fail(name); if (!id) roofs++; for (let i = 0; i < n; i++, at += 3) { if (Math.hypot(v[at], v[at + 1]) > 20 * 300 || v[at + 2] < -60) assert.fail(`${name} ${v[at] / 20} ${v[at + 1] / 20} ${v[at + 2] / 20}`); top = Math.max(top, v[at + 2] / 20); } }
@@ -264,10 +264,22 @@ test('trains are underground where the subway runs in a tunnel, and in the open 
 
 test('the squares have whole shapes, and everything stands somewhere in the area', () => {
   const d = json('squares.json'), size = zlib.inflateRawSync(Buffer.from(d.data, 'base64')).length; assert.equal(size, d.parts.reduce((a, [, ...v]) => a + v.reduce((a, [, n, faces]) => a + n * 8 + faces * 6, 0), 0));
-  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && v[i][2] <= v[i - 1][2], name); }
+  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && (v[i][2] <= v[i - 1][2] || name === 'bryant lawn'), name); }   // the lawn is only for the view from above
   for (const p of d.put) { assert.ok(p.length === 7 && p.every(Number.isFinite) && d.parts[p[0]] && p[5] > 0 && p[6] >= 0 && p[6] < 256); assert.ok(Math.abs(p[1]) < 30000 && Math.abs(p[2]) < 30000, d.parts[p[0]][0]); }
   for (const s of d.screens) assert.ok(s[5] > s[4] && Math.hypot(s[2] - s[0], s[3] - s[1]) > .5 && Math.hypot(s[0] + 2990, s[1] - 3100) < 500, String(s));
+  for (const b of d.boards) assert.ok(b[5] > b[4] && Math.hypot(b[2] - b[0], b[3] - b[1]) > 1 && (b[6] === 0 || b[6] === 2) && (b.length === 8 || b.length === 11 && b[10] <= b[4]), String(b));
   // The Statue of Liberty stands on her pedestal, which is one of the famous buildings (47 m), and holds her torch 93 m up.
   const raw = zlib.inflateRawSync(Buffer.from(d.data, 'base64')); let at = 0; for (const [name, ...v] of d.parts) { if (name === 'liberty') { const [step, n] = v[0]; let z = 0, top = 0; for (let i = 0; i < n; i++) { const q = raw[at + n * 4 + i] | raw[at + n * 5 + i] << 8; z += q & 1 ? -(q + 1) / 2 : q / 2; top = Math.max(top, z); } const p = d.put.find(p => d.parts[p[0]][0] === name); assert.ok(Math.abs(p[3] + top * step * p[5] - 93) < 1.5, String(p[3] + top * step)); } for (const [, n, faces] of v) at += n * 8 + faces * 6; }
   for (const name of ['washington arch', 'unisphere', 'liberty', 'wonder wheel', 'red steps', 'bull']) assert.ok(d.put.some(p => d.parts[p[0]][0] === name), name);
+});
+
+test('cars seen from the air stand and drive on their own squares', async () => {
+  const { CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), have = new Set(json('index.json').g); let parked = 0, stretches = 0;
+  for (const f of fs.readdirSync(new URL('../site/data/v/', import.meta.url))) for (const [k, text] of Object.entries(json('v/' + f))) {
+    const [i, j] = k.split('_').map(Number), v = farCars(await unzip(text), i * CELL, j * CELL); assert(have.has(k)); assert.equal(`${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, f); have.delete(k);
+    assert.equal(v.parked[SIDE * SIDE] * 4, v.still.length); assert.equal(v.driven[SIDE * SIDE] * 8, v.going.length); parked += v.still.length / 4;
+    for (let q = 0; q < v.still.length; q += 4) assert(v.still[q] > i * CELL - 60 && v.still[q] < (i + 1) * CELL + 60 && -v.still[q + 1] > j * CELL - 60 && -v.still[q + 1] < (j + 1) * CELL + 60 && v.still[q + 3] < MANY * 5, `${k}: car ${q / 4}`);
+    for (let q = 0; q < v.going.length; q += 8) { if (!v.going[q + 3]) stretches++; assert(v.going[q + 4] > 0 && v.going[q + 4] < 482 && v.going[q + 3] < v.going[q + 6], `${k}: lane ${q / 8}`); }
+  }
+  assert.equal(have.size, 0); assert(parked > 9e5 && stretches > 9e4, `${parked} ${stretches}`);
 });

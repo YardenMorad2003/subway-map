@@ -7,7 +7,7 @@ import numpy as np
 
 from kit import Building, ccw, circle, modelled, rect, style
 from lower import GRID, WALL, S, city, glazed, looks, osm, solid, stone, tone
-from ornament import Front, dome, finished, fronts, grown, ledge, spire
+from ornament import Front, dome, finished, fronts, grown, lean, ledge, spire
 from wallst import scaled
 
 DARK = '2b3237'
@@ -234,4 +234,5 @@ def bowery():
     return out
 
 
+@lean
 def buildings(): return finished([*soho(), police_hq(), *union_square(), *cooper(), *village(), *riverside(), *bowery()])
