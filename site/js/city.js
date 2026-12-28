@@ -73,7 +73,7 @@ export class City {
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
-    this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra));
+    const near = surfaces(this.base, this.trees.near.wind); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
     this.corners = new CornerSigns(this.base, small, renderer);
     this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     for (const w of this.workers) { w.busy = 0; w.onmessage = ({ data }) => { w.busy--; this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); }; }
@@ -81,14 +81,14 @@ export class City {
     this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30; wet(this.water.material, real, this.wind = this.trees.near.wind); floored(this.water.material);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
-    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
+    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.lawns.paved = this.fronts.paved; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat);
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } }; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
+    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } }; this.styles = { uStyle: { value: null } };
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });

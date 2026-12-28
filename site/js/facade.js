@@ -25,7 +25,7 @@ async function read(url) {
   image.close(); return out;
 }
 
-/** Shader code. Needs vPaint, vKind, vSeed, vFront (0 not on a street, 1 high up over one, 2 on a street, 4 with shops, .5 a side wall between neighbours), vWall, vTop, vWay (1 where a wall starts to 7 where it ends, 0 if unknown), uDay, uHaze, hash(), glow and shine. */
+/** Shader code. Needs vPaint, vKind, vSeed, vFront (0 not on a street, 1 high up over one, 2 on a street, 2.5 the same without a door, 4 with shops, .5 a side wall between neighbours), vWall, vTop, vWay (1 where a wall starts to 7 where it ends, 0 if unknown), uDay, uHaze, hash(), glow and shine. */
 export const FACADE = `
   uniform highp sampler2DArray uSurface; uniform vec3 uSunAt; uniform float uIron;   // uIron: how near fire escapes are real ones, hung by fronts.js
   // What closeUp() leaves for the lights: a tilt of the surface, how much of the sun is kept off, the colour of lamps, unevenness of glass, and how near it is (0 to 1).
