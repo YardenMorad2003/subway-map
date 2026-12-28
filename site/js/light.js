@@ -43,10 +43,16 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
     #endif\n` + C.opaque_fragment;
   C.lights_lambert_pars_fragment += `\n#ifdef USE_FOG\n${OPEN}\n#endif`;
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
+  // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      if (uOpenBox.w > 0.) irradiance *= openAt(cameraPosition + (geometryNormal * 1.4 - vViewPosition) * mat3(viewMatrix));
-      if (uFilm.y > 0.) { vec3 face = geometryNormal * mat3(viewMatrix); float foot = exp(-1.7 * max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) + .1, 0.)); irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * foot * (1. - .7 * max(face.y, 0.)));
-        if (uAirFrom.y > 0.) irradiance += vec3(4.6, 2.75, 1.05) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) - 3., 0.) / 5.); }   // what the street lamps throw on the lower floors
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= free;
+        if (uFilm.y > 0.) {
+          irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
+          #if NUM_DIR_LIGHTS > 0
+            irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));
+          #endif
+          if (uAirFrom.y > 0.) irradiance += vec3(4.6, 2.75, 1.05) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / 5.);   // what the street lamps throw on the lower floors
+        } }
     #endif\n` + C.lights_fragment_end;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
@@ -63,9 +69,9 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
   [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
-  [-.07, '#6a789c', '#223a72', '#93a8da', .50, '#a9b8dc', 1.75, '#807c80', '#5a3426'],
-  [.00, '#d2a68c', '#3a5288', '#ff9c58', 3.60, '#c8c2d4', 1.75, '#a89080', '#a85420'],
-  [.10, '#e4ccaa', '#4470b0', '#ffc98a', 5.80, '#d9d2d8', 1.66, '#bda284', '#8a5a24'],
+  [-.07, '#7482a8', '#223c7a', '#93a8da', .50, '#9db2e6', 1.80, '#807c80', '#7c4424'],
+  [.00, '#dcb096', '#3a5a9c', '#ff924c', 5.20, '#b2c0ec', 1.78, '#968a88', '#b85c22'],
+  [.10, '#e4ccb0', '#4470b4', '#ffc07a', 6.40, '#c2cdf0', 1.66, '#ae9c8c', '#94602a'],
   [.32, '#cbdae6', '#3468b0', '#ffe4bc', 5.60, '#d2ddf2', 1.62, '#bda88c', '#54422a'],
   [1.0, '#c8dae8', '#2c62ae', '#ffecd0', 4.90, '#d8e3f5', 1.70, '#bfac92', '#2c2618'],
 ].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
@@ -79,9 +85,9 @@ function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.
 
 /** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
 export function setLight(m, way, day, amount, D) {
-  const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.085, .105, .16];
-  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + (v * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
-  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20) * (1 + .7 * street)]); light.uAirFrom.value.set([1700 - 1590 * street, amount * (1 - day)]);   // down in the streets the haze begins close by, and builds up along an avenue
+  const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.092, .104, .140];
+  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + ((v + (bright - v) * .3) * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
+  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20) * (1 + .2 * street)]); light.uAirFrom.value.set([1700 - 1420 * street, amount * (1 - day)]);   // down in the streets the haze begins sooner, and builds up along an avenue
   light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
   return { sun, sky };
 }
@@ -92,7 +98,7 @@ export function groundShade() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.32 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .48); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;

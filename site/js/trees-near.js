@@ -11,7 +11,7 @@ import { shared } from './railway.js';
 export const NEEDLE = 6, IVY = 9, LITTER = 10;
 const AIRY = 0, PLANE = 1, EGG = 2, NARROW = 3, VASE = 4, ROUND = 5, SMALL = 7, ROUGH = 6, PATCHY = 7, SMOOTH = 8, BARE = 11, SHEETS = 12;   // honeylocust; London plane; pear and linden; ginkgo; zelkova and elm; oak and maple; needle trees; cherry
 const table = [   // width, height and middle of the crown (in half crowns), and its green
-  [1.08, .95, 1.62, .128, .172, .046], [1.08, 1.3, 1.92, .096, .143, .046], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .112, .165, .046], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
+  [1.08, .95, 1.62, .112, .168, .048], [1.08, 1.3, 1.92, .096, .143, .046], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .112, .165, .046], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary
 export const KINDS = {
   uniform: { value: table.map(t => new THREE.Vector3(...t)) },
@@ -19,7 +19,7 @@ export const KINDS = {
     float middle(int sort, float big) { return big * uKind[sort].z + 1.2; }
     float swap(vec2 span, float own) { return mix(span.x + 9., span.y - 6., fract(own * 29.)); }   // at what distance the card takes over: every tree has its own, so that few are half gone at a time
     float lamp(float size, float own, float height) { return size < 0. && fract(own * 17.) < .6 ? smoothstep(12., 3.5, height) : 0.; }   // trees in the sidewalk, whose size is stored as less than nothing, may stand by a street light
-    vec3 green(int sort, float own) { return GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.32, 1.18, 1.1), own); }
+    vec3 green(int sort, float own) { return GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
@@ -34,7 +34,7 @@ export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
 export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = texture( shadowMap, shadowCoord.xyz );');
 /** Sunlight that shines through the leaves towards you. */
-export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.62, .60, .22) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .10 + against * against * against * .85);`;
+export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .46, .20) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .10 + against * against * against * .85);`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
 export const LOOKS = [.1, .675, 1.25], PICTURE = { side: 1.24, x: 1 / 2.5, y: 1 / 3.4, low: -2.14 };
 

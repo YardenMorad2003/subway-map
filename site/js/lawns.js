@@ -181,7 +181,7 @@ const PLANTED = `uniform sampler2D uPlan; uniform vec3 uPlanAt; attribute vec2 p
   int ground(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; if (min(u.x, u.y) < 0. || max(u.x, u.y) > 1.) return 0; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5); }`;
 const shaded = { vertex: '\n#include <common>\n#include <shadowmap_pars_vertex>\n', world: 'vec3 transformedNormal = normalize(mat3(viewMatrix) * vec3(0., 1., 0.)); vec4 worldPosition = vec4(at, 1.);\n#include <shadowmap_vertex>\n', fragment: '\n#include <common>\n#include <packing>\n#include <bsdfs>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n' + `${FINISH} ${SKYLIGHT} uniform vec3 uSunPart; uniform float uAmount;
   /** The light on level ground, the same as groundShade() in light.js gives the lawn around. */
-  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.71 + .13 * uFilm.x)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .48), uAmount); }` };
+  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.71 + .13 * uFilm.x)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .72), uAmount); }` };
 
 /** Blades of grass: four to a tuft. They take their colour from lawn(), so they melt into the ground. */
 function blades(step, side) {
