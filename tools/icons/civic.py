@@ -43,7 +43,7 @@ def refinery():
     """Domino's refinery of 1884: a shell of brick with arched windows around a new glass house with a round roof. The chimney stands where volunteers mapped it."""
     b = Building('Domino Sugar Refinery', -1462, -1730, -19.7); red = W('8f4d3b', '3b464c', bay=3.35, floor=4.5, x=(.32, .7), y=(.2, .8), gloss=.7, vary=.7, deep=.5); plain = bare('8a4a39'); glass = W('9db4b6', '6f9aa3', '8aa7ab', bay=2.2, floor=3.4, x=(.05, .95), y=(.06, .94), gloss=1, shine=.4, vary=.3, night=.05)
     low = turned(b, [(-33.5, -28.9), (8.3, -43.9), (34.1, 28.1), (-7.7, 43.0)]); b.prism(low, 0, 5.5, W('a89c90', '55646c', bay=4, floor=5.5, x=(.12, .88), y=(.08, .82), gloss=.9)); T = 46.5
-    b.prism([(1, -33.8), (17.9, -33.8), (17.9, 33.8), (1, 33.8)], 0, 40, red); o = [(1, 33.8), (-18.1, 33.8), (-18.1, 7.4), (-18.1, -33.8), (1, -33.8)]; [b.wall(p, q, 0, T, red) for p, q in zip(o, o[1:])]; b.flat([o[0], o[1], o[3], o[4]], T, None)   # the river side in two pieces: the yellow sign finds its place beside the chimney
+    b.prism([(1, -33.8), (17.9, -33.8), (17.9, 33.8), (1, 33.8)], 0, 40, red); b.prism([(-18.1, -33.8), (1, -33.8), (1, 33.8), (-18.1, 33.8)], 0, T, red)
     ribs(b, plain, 6.7, .55, 1.5, high=T - 2); b.prism(rect(-8.6, 0, 19.6, 68.2), T - 2.6, T + .5, plain, plain); a = np.linspace(np.pi, 0, 9); v = np.c_[np.cos(a) * 14.2, T + 3 + np.sin(a) * 9.1]   # the vault is 30 feet high (Architectural Record, 2023); where it starts is read from pictures
     for (x0, z0), (x1, z1) in zip(v, v[1:]): b.face([(x0, -30, z0), (x0, 30, z0), (x1, 30, z1), (x1, -30, z1)][::-1], glass)
     for s in (-1, 1): b.face([(x, s * 30, z) for x, z in v][::-s], glass)
@@ -122,7 +122,7 @@ def posts_round(b, m, r, n, w, low, high, look):
 
 def eggs():
     """The eight steel eggs that digest the city's sludge at Newtown Creek, with glass walks between their tops."""
-    steel, walk = bare('b9c4cc', .55, .06), W('9fb0b8', '7f9aa6', bay=2.5, floor=3.4, x=(.06, .94), y=(.1, .9), shine=.4, night=.1); out = []
+    steel, walk = bare('b9c4cc', .55, .03), W('9fb0b8', '7f9aa6', bay=2.5, floor=3.4, x=(.06, .94), y=(.1, .9), shine=.4, night=.1); out = []
     for name, c in (('north', [(490, 424), (451, 419), (494, 395), (454, 390)]), ('south', [(504, 308), (466, 304), (463, 333), (500, 337)])):
         c = np.array(c, float); m = c.mean(0); b = Building(f'Newtown Creek digester eggs ({name})', *m); c = kit.ccw((c - m)[np.argsort(np.arctan2(*(c - m).T))])
         for p in c: lathe(b, *p, [(0, 7.2), (5, 10.2), (12, 12.3), (20, 11.7), (27, 9.1), (33, 5.6), (37.3, 2.8)], steel, 12, steel)
