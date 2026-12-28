@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
-import { FACADE } from './facade.js';
+import { FACADE, surfaces } from './facade.js';
 import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
@@ -66,25 +66,25 @@ export class City {
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } }; this.styles = { uStyle: { value: null } };
+    this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 } }; this.styles = { uStyle: { value: null } }; const near = surfaces(this.base, this.wind);
     this.wallMat.onBeforeCompile = s => {
-      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+      s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); vTone = look.r; vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt; float vKind, vSeed, vFront, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo; uniform vec3 uHaze; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${FACADE} ${STYLED}`)
         .replace('#include <color_fragment>', `
           vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.;
           diffuseColor.rgb *= pow(vTone, 1.);
           glow = 0.; shine = 0.; vec3 ddx = dFdx(vBy), ddy = dFdy(vBy),   // measured from the building itself: far from the map's middle there are too few digits left
-            fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5;
+            fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5; vec2 run = measure(fn, ddx, ddy);
           vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vSeed * 57. + .5;
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
             if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); }
-            else if (upright) real = facade(at, wide, face, fn);
+            else if (upright) real = facade(at, wide, face, fn, run);
             else { real = photo(vWall.xz, ddx.xz, ddy.xz); if (vWall.y < 1.) real *= .8; else if (abs(fn.y) < .8 && vKind != 5.) real = mix(real, vPaint, .7); }
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
@@ -96,9 +96,10 @@ export class City {
           diffuseColor.rgb = mix(diffuseColor.rgb, real, uReal); shine *= uReal;
           if (upright && vKind < 8.5) lights(at, wide, face);
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal;')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)));
-          if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = dot(fn, v) > 0. ? -fn : fn, r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); }
-          outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : vec3(1., .74, .40)) * glow * .9;\n#include <opaque_fragment>`);
+          if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); }
+          outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
     };
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3, depthWrite: false }));
     this.shadow.receiveShadow = true; this.shadow.position.y = .02;

@@ -18,8 +18,8 @@ function likely(x, y, h, floor) {
   const a = scatter(x, y), b = scatter(y, x), kind = h < 13 ? floor < 420 ? HOUSE : floor < 900 && a < .6 ? BRICK : WORKS : h < 32 ? a < .55 ? BRICK : a < .8 ? SLAB : PANEL : a < .4 ? GLASS : a < .75 ? SLAB : BRICK, of = kinds[kind];
   return of ? of[Math.floor(b * of.length)] : 0;
 }
-/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind; `look` is the plain look's shade, foot (0) or top (1) of the wall, and a number that differs per building. */
-const paint = (W, L, at, tone, foot, seed) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16); L.push(tone, foot, seed * 255, 0); };
+/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the plain look's shade, foot (0) or top (1) of the wall, and a number that differs per building. */
+const paint = (W, L, at, tone, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(tone, foot, seed * 255, 0); };
 
 function buildings(list, ox, oy, known) {
   const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
@@ -31,12 +31,12 @@ function buildings(list, ox, oy, known) {
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
     for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
-      P.push(x, low, z, x, top, z); paint(W, L, at, tone * .72, 0, seed); paint(W, L, at, tone, 255, seed);
+      P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone * .72, 0, seed, way); paint(W, L, at, tone, 255, seed, way);
       const a = q + i * 2, c = q + ((i + 1) % n) * 2; I.push(a, c, a + 1, a + 1, c, c + 1);
     }
     if (gable) {   // a pitched roof, its ridge along the longer side
       const c = i => [r[i * 2 % 8] - ox, r[i * 2 % 8 + 1] - oy], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), s = len(c(0), c(1)) > len(c(1), c(2)) ? 1 : 0, mid = i => { const a = c(i), b = c(i + 1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, v = i => q + ((i % 4) * 2) + 1, e = q + 8;
-      for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed); }
+      for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed, 4); }
       I.push(v(s), v(s + 1), e, v(s + 2), v(s + 3), e + 1, v(s + 1), v(s + 2), e + 1, v(s + 1), e + 1, e, v(s + 3), v(s), e, v(s + 3), e, e + 1); return;
     }
     for (const t of earcut(r)) I.push(q + t * 2 + 1);
