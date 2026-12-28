@@ -66,13 +66,13 @@ function placed(m, uniforms) {
         else if (made == ${MADE.GRATE}) { base *= own; if (vOwn.y < .1) base *= .8 + .4 * step(.5, fract((vOwn.x + vOwn.z) * 14.)) * (1. - smoothstep(.01, .03, fine)); clear = vSeed >= 0. && vHigh > 1. ? max(.5, bars(vOwn.x, .06, .034, fine)) : 1.; }
         else if (made == ${MADE.MARK}) base *= .9;
         base *= mix(.72, 1., smoothstep(0., 9., vHigh));   // less sky reaches the foot of a wall, as in facade.js
-        diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
+        diffuseColor.rgb = base * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
           if (made == ${MADE.LEAVES} || made == ${MADE.BLOOM}) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.9, 1., .35) * directionalLights[0].color * .09 * max(dot(reflect(normalize(vViewPosition), normal), -directionalLights[0].direction) * .5 + .5, 0.);   // sun through leaves
         #endif`)
       .replace('#include <opaque_fragment>', `
-        if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.05 + .15 * max(dot(normal, vec3(viewMatrix[1])), 0.)) * mix(1., .2, smoothstep(1.8, 4.5, vHigh));   // the street's lamps, from above
+        if (night > 0.) glow += base * vec3(1., .80, .56) * night * (.014 + .17 * max(dot(normal, vec3(viewMatrix[1])), 0.)) * mix(1., .2, smoothstep(1.8, 4.5, vHigh));   // the street's lamps, from above
         if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); float edge = pow(1. - max(dot(-v, n), 0.), 4.); outgoingLight = mix(outgoingLight, sky(reflect(v, n)), clamp(shine * .08 + shine * .5 * edge, 0., 1.));
           #if NUM_DIR_LIGHTS > 0
             outgoingLight += shine * uDay * clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.) * vec3(1., .94, .84) * .8 * pow(max(dot(reflect(-directionalLights[0].direction, normal), normalize(vViewPosition)), 0.), 40.);

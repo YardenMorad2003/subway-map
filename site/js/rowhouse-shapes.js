@@ -22,8 +22,9 @@ function cheek(k, fine, w, o, lift, coping, end = .05) {
   k.face([[0, 0, o], [DEEP + end, 0, o], at(2, o), at(1, o), at(0, o)], '#e2e2e2', TONE); k.face([[DEEP + end, 0, o], [DEEP + end, 0, w], at(2, w), at(2, o)], '#ececec', TONE);
   for (let q = 0; q < 2; q++) k.face([at(q, w, -lift - (q ? .12 : .3)), at(q, w), at(q + 1, w), at(q + 1, w, -lift - .1)].reverse(), '#cfcfcf', TONE, [1.5, 1, 9]);
   const e = coping ? .035 : 0, h = coping ? .075 : 0; for (let q = 0; q < 2; q++) {   // its top, a little wider
-    const a = z => at(q, z, h), b = z => at(q + 1, z, h); k.face([a(w - e), a(o + e), b(o + e), b(w - e)], WHITE, TONE, [1.5, -9, o]); if (coping && fine) for (const z of [w - e, o + e]) k.face([at(q, z), at(q, z, h), at(q + 1, z, h), at(q + 1, z)], '#f0f0f0', TONE, [1.5, 1, (w + o) / 2]);
+    const a = z => at(q, z, h), b = z => at(q + 1, z, h); k.face([a(w - e), a(o + e), b(o + e), b(w - e)], WHITE, TONE, [1.5, -9, o]); if (coping && fine) for (const [z, wall] of [[w - e, w], [o + e, o]]) { k.face([at(q, z), at(q, z, h), at(q + 1, z, h), at(q + 1, z)], '#f0f0f0', TONE, [1.5, 1, (w + o) / 2]); k.face([at(q, z), at(q + 1, z), at(q + 1, wall, -.02), at(q, wall, -.02)], '#8a8a8a', TONE, [1.5, 9, (w + o) / 2]); }
   }
+  if (coping && fine) k.face([at(2, w - e, -.02), at(2, o + e, -.02), at(2, o + e, h), at(2, w - e, h)], '#f0f0f0', TONE, [1, 1, (w + o) / 2]);
   if (!fine) return;
   // Under the landing a door leads to the low floor; along the foot a course of stone sticks out.
   const D = o + .012; k.face([[.10, .03, D], [.84, .03, D], [.84, 1.62, D], [.47, 1.82, D], [.10, 1.62, D]], '#0a0a0b', MATT); k.box(.06, .11, 0, 1.62, o, o + .05, '#ededed', TONE, 'zyx'); k.box(.83, .88, 0, 1.62, o, o + .05, '#ededed', TONE, 'zy'); for (const [a, b] of [[[.085, 1.62], [.47, 1.86]], [[.47, 1.86], [.855, 1.62]]]) bar(k, [...a, o + .025], [...b, o + .025], .06, '#ededed', TONE, .06);
