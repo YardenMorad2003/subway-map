@@ -83,5 +83,12 @@ export class OpenSky {
     }
     this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
   }
+  /** How thickly the trees stand around a place in the map's axes, 0 to 1: about a dozen within 28 metres close the roof of leaves over a street. */
+  leafy(city, x, z) {
+    let n = 0; if (city.trees.object.visible) for (const c of city.trees.cells.values()) for (const p of c.parts) {
+      const u = x - p.mesh.position.x, v = z - p.mesh.position.z, a = p.mesh.geometry.attributes.tree.array; if (!p.mesh.visible || Math.abs(p.x + 250 - x) > 540 || Math.abs(p.y + 250 + z) > 540) continue; for (let i = 0; i < p.n * 4; i += 4) if ((a[i] - u) ** 2 + (a[i + 1] - v) ** 2 < 784) n++;
+    }
+    return Math.min(1, n / 12);
+  }
   ready() { const { n, side } = this; light.uOpen.value.sourceTexture = this.renderer.properties.get(this.done.texture).__webglTexture; light.uAround.value.set([n / (n + side), side / n, .5 * (1 - 4 / side)], 1); }
 }
