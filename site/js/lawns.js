@@ -79,7 +79,7 @@ const SURFACE = `
 export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('precision highp sampler2DArray;', '')}`, use: `
     { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); found = mix(found, lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen), k); } }
-    { float up = smoothstep(120., 450., cameraPosition.y); if (up > 0.) { float leaf = smoothstep(1.02, 1.16, found.g / max(max(found.r, found.b), .004)); vec2 p = vec2(vSpot.x, -vSpot.y); found *= mix(1., .60 + .16 * cloudy(p / 23.) + .10 * cloudy(p / 6.), leaf * up); } }` });   // from the air, grass and the ground of woods are deeper than in the photos
+    { float up = smoothstep(30., 300., cameraPosition.y); if (up > 0.) { float leaf = smoothstep(1.02, 1.16, found.g / max(max(found.r, found.b), .004)); vec2 p = vec2(vSpot.x, -vSpot.y); found *= mix(1., .60 + .16 * cloudy(p / 23.) + .10 * cloudy(p / 6.), leaf * up); } }` });   // from the air, grass and the ground of woods are deeper than in the photos
 export const TELL = { YARD, GREEN, DECK };
 
 const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;

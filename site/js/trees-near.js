@@ -40,7 +40,7 @@ export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
 export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
 /** Sunlight that shines through the leaves towards you. */
-export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft());`;
+export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft()); reflectedLight.indirectDiffuse *= 1. + .3 * aloft();`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
 export const LOOKS = [.1, .675, 1.25], PICTURE = { side: 1.24, x: 1 / 2.5, y: 1 / 3.4, low: -2.14 };
 
@@ -146,9 +146,9 @@ export class NearTrees {
   /** Pick the trees in view near the camera, again only after it has moved or turned a little. */
   update(camera, dt) {
     this.camera = camera;
-    const p = camera.position, low = p.y < 95,   // from higher up the cards look better: a crown shown with few sprays has holes
+    const p = camera.position, low = p.y < 62,   // from higher up the cards look better: a crown shown with few sprays has holes
        e = camera.projectionMatrix.elements, lens = e[0] * 31 + e[5] + this.trees.share, slow = this.trees.most < 1 ? .6 : 1;
-    const goal = low ? min(this.reach * slow * (1 - .5 * min(max(p.y - 40, 0) / 55, 1)), this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
+    const goal = low ? min(this.reach * slow * (1 - .6 * min(max(p.y - 22, 0) / 40, 1)), this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
     if (!this.stale && lens === this.lens && far === this.last && p.distanceToSquared(this.at) < 9 && this.turn.dot(camera.quaternion) ** 2 > .9998) return;
     this.stale = false; this.lens = lens; this.last = far; this.at.copy(p); this.turn.copy(camera.quaternion); this.pick(far, low);
     // Too many of them: come a little closer next time.
