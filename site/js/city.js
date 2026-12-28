@@ -197,7 +197,7 @@ export class City {
     m.userData.box = boxOf(m.geometry.attributes.position.array, m.geometry.index.array, m.position); m.userData.on = true; m.frustumCulled = false; return m;
   }
   /** A mesh of only the triangles `list` of another one. */
-  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = this.wallMat; part.userData = {}; return this.boxed(part); }
+  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = this.wallMat; part.userData = {}; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
   /** A part of a square, in 3 x 3 tiles. The shape from afar comes first in its list of triangles, tall buildings before low ones, then the full shape of each tile (see Pile.done() in shapes.js). Which of them to draw is written into its groups anew for each picture, and for each shadow map. */
   levels(m, { tiles, tall, big, far }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }

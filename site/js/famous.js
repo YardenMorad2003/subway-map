@@ -93,8 +93,8 @@ export class Famous {
   /** The same for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
   take(m, i, j, make) {
     for (const p of this.places) for (const [bx, by] of p.bins || []) if (Math.floor(bx / 2000) === i && Math.floor(by / 2000) === j) {
-      const g = m.geometry, spot = g.attributes.spot.array, y = g.attributes.position.array, list = g.index.array, x0 = Math.round(bx - i * 2000), y0 = -Math.round(by - j * 2000), seen = new Set(), low = [], cut = (p.cut ?? 1e4) + .06;
-      for (let t = 0; t < list.length; t += 3) { const a = list[t], b = list[t + 1], c = list[t + 2]; if (Math.abs(spot[a * 2] - x0) > 1 || Math.abs(spot[a * 2 + 1] - y0) > 1) continue; const h = [a, b, c].map(k => y[k * 3 + 1]), top = Math.max(...h); if (top > cut || top - Math.min(...h) < .3 && !this.bare(p, [a, b, c], y, i * 2000, -j * 2000)) continue; const key = [a, b, c].sort().join(); if (!seen.has(key)) { seen.add(key); low.push(a, b, c); } list[t + 1] = list[t + 2] = a; }
+      const g = m.geometry, spot = g.attributes.spot.array, y = g.attributes.position.array, list = g.index.array, x0 = Math.round(bx - i * 2000), y0 = -Math.round(by - j * 2000), seen = new Set(), low = [], cut = (p.cut ?? 1e4) + .06, boxes = Array.isArray(p.bare);
+      for (let t = 0; t < list.length; t += 3) { const a = list[t], b = list[t + 1], c = list[t + 2]; const mine = Math.abs(spot[a * 2] - x0) < 1.5 && Math.abs(spot[a * 2 + 1] - y0) < 1.5; if (!mine && (!boxes || Math.abs(spot[a * 2] - x0) + Math.abs(spot[a * 2 + 1] - y0) > 3 * p.r)) continue; const bare = p.bare && (mine || boxes) && this.bare(p, [a, b, c], y, i * 2000, -j * 2000); if (!bare) { if (!mine) continue; const h = [a, b, c].map(k => y[k * 3 + 1]), top = Math.max(...h); if (top > cut || top - Math.min(...h) < .3) continue; } const key = [a, b, c].sort().join(); if (!seen.has(key)) { seen.add(key); low.push(a, b, c); } list[t + 1] = list[t + 2] = a; }
       if (low.length) this.stand(p, make(new Uint32Array(low)));
     }
   }
