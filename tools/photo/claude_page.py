@@ -10,14 +10,14 @@ site,out=sys.argv[1:3]; shutil.rmtree(out,ignore_errors=True); shutil.copytree(s
 load=lambda f:json.load(open(f)); size=lambda f:os.path.getsize(f)
 def dump(f,v): os.makedirs(os.path.dirname(f),exist_ok=True); json.dump(v,open(f,'w'),separators=(',',':'))
 index=load(D+'index.json'); index['joined']={}
-for kind,small in (('m',330_000),('f',330_000),('g',450_000),('o',100_000),('l',300_000)):
+for kind,small in (('m',600_000),('f',330_000),('g',450_000),('o',100_000),('l',300_000)):
     todo=sorted((f for f in os.listdir(D+kind) if size(D+kind+'/'+f)<small),key=lambda f:[int(v)//4 for v in f[:-5].split('_')]); part={}; names=[]; total=0; n=0
     def close():
         global part,names,total,n
         if names: dump(f'{D}{kind}/s{n}.json',part); index['joined'].update({f'{kind}/{f}':f'{kind}/s{n}.json' for f in names}); n+=1
         part,names,total={},[],0
     for f in todo:
-        if total+size(D+kind+'/'+f)>700_000: close()
+        if total+size(D+kind+'/'+f)>1_000_000: close()
         v=load(D+kind+'/'+f); assert not set(v)&set(part); part.update(v); names.append(f); total+=size(D+kind+'/'+f); os.remove(D+kind+'/'+f)
     close()
 dump(D+'index.json',index)
