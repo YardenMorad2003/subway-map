@@ -1,1 +1,1 @@
-{"type":"module","private":true,"scripts":{"test":"node --test test/data.test.mjs test/walls.test.mjs","start":"python3 -m http.server 8080 -d site"}}
+{"type":"module","private":true,"scripts":{"test":"node --test test/data.test.mjs test/walls.test.mjs test/careful.test.mjs","start":"python3 -m http.server 8080 -d site"}}
