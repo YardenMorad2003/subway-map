@@ -155,7 +155,7 @@ ${ROOF}
     };
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
-    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal, this.base);
+    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal, this.base, real);
     this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
