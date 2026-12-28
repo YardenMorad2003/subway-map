@@ -59,4 +59,4 @@ if __name__=='__main__':
             for f in glob.glob(WORK + '/l2s/*.npy'):
                 I,J=map(int,os.path.basename(f)[:-4].split('_')); s=cv2.resize(np.load(f),(410,410),interpolation=cv2.INTER_AREA); u=round((I*32000+125000)/r); v=round((162000-(J+1)*32000)/r)
                 a0,b0=max(v,0),max(u,0); w=s[a0-v:4096-v,b0-u:4096-u]; o[a0:a0+w.shape[0],b0:b0+w.shape[1]]=w
-            print('L3',save(f'{OUT}/3.webp',o,72)/1e6)
+            print('L3',save(f'{OUT}/3.webp',o,72)/1e6,save(f'{OUT}/3s.webp',cv2.resize(o,(2048,2048),interpolation=cv2.INTER_AREA),80)/1e6)   # the second is for phones
