@@ -526,7 +526,7 @@ def second():
         modelled('150 East 52nd Street', 1036463, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 767 third' if c[1] < -4.5 else black),
         tower('Tower 31', 1087290, buff), tower('The Savoy', 1043547, slate, top=(118, grey)), tower('580 Fifth Avenue', 1034484, stone), tower('747 Third Avenue', 1081179, 'east 641 lex'), tower('750 Third Avenue', 1036207, 'east 99 park'),
         tower('Tower 56', 1081163, 'east park ave tower'), tower('The Vanderbilt (235 East 40th Street)', 1037178, 'east horizon'),
-        tower('575 Lexington Avenue (Grolier Building)', 1036461, w('grolier', '6d665c', '443a30', None, GLASS, bay=3.1, floor=3.75, x=(.05, .95), y=(.07, .95), shine=.3)), tower('Bridge Tower Place', 1087436, 'east 805 third'),
+        tower('575 Lexington Avenue (Grolier Building)', 1036461, w('grolier', '6d665c', '443a30', None, GLASS, bay=3.1, floor=3.75, x=(.05, .95), y=(.07, .95), shine=.3)), tower('One Sutton Place North', 1087436, 'east 805 third'),
         modelled('950 Third Avenue', 1036882, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 437 madison' if hi > 119 and c[0] < -4 else black),
         tower('The Westin New York Grand Central', 1037547, 'east 605 third'), tower('420 Fifth Avenue', 1081017, 'east 450 lex'), tower('Pfizer Building', 1037552, 'east 600 third'), tower('49 East 34th Street', 1017101, rose), tower('The Future', 1077352, cream),
         tower('475 Park Avenue South', 1018471, 'east 535 madison'), tower('The Aurora', 1018967, 'east plaza 400'), tower('866 Third Avenue', 1036469, black), tower('418 East 59th Street', 1072003, buff),
