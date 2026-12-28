@@ -8,14 +8,14 @@ import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { FALLEN } from './litter.js';
 import { handOver, opened } from './unpack.js';
-import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
+import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 import { lean } from './bytes.js';
 
-const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp
+const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11, -11.9], FAR = 2600, UP = ['1.95', '1.75', '1.5'], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp; FAR: how many metres off streets still show from the air on computers; UP: how much lighter roads, sidewalks and paint are from the air
 
 const COMMON = `
-  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
+  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
   float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1., 0.)), f.x), mix(rand(i + vec2(0., 1.)), rand(i + 1.), f.x), f.y); }
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
@@ -25,7 +25,11 @@ const COMMON = `
   // The car tunnels under the rivers, from shore to shore: the city's list of roads has them, but no one sees them from above.
   bool tunnel() { vec2 p = vWorld.xz; if (p.x < -7000. || p.x > -900. || p.y < -4000. || p.y > 4900.) return false;
     return under(vec2(-5554., -3182.), vec2(-5506., -3370.), 26.) || under(vec2(-5512., -3345.), vec2(-5200., -4298.), 34.) || under(vec2(-5230., -4220.), vec2(-4933., -4846.), 34.) || under(vec2(-6842., -93.), vec2(-5208., -449.), 45.) || under(vec2(-5550., 3872.), vec2(-4485., 3385.), 55.) || under(vec2(-1514., 1999.), vec2(-928., 1422.), 50.); }
-  float left() { if (tunnel()) return 0.; float far = distance(vWorld, cameraPosition); return uAmount * (1. - smoothstep(uNear * .55, uNear, far)); }
+  float left() { if (tunnel()) return 0.; float far = distance(vWorld, cameraPosition); return uAmount * (1. - smoothstep(uNear * uFades, uNear, far)); }
+  /** 1 where the small things are drawn: wear, curbs, dirt along them. */
+  float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
+  /** Seen from a plane, old asphalt is a middle grey and concrete nearly white; standing on it one sees both darker, with the sun low over them. By eye. */
+  vec3 lifted(vec3 c, float most) { return c * mix(1., most, smoothstep(100., 420., cameraPosition.y)); }
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
@@ -33,6 +37,13 @@ const COMMON = `
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
+  /** From where a pixel takes half a metre or more, one tone does for each surface: no pictures are read. */
+  vec3 broad(int kind, vec2 p, vec2 q, float w) {
+    float wide = cloud(p / 55.), some = cloud(p / 14. + 7.);
+    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4);
+    if (kind == ${SETT}) return vec3(.150, .148, .144) * mix(.84, 1.16, some);
+    vec2 l = floor(q / vec2(6.1, 4.6)); return (kind == ${PLAZA} ? vec3(.295, .286, .272) : vec3(.292, .286, .275)) * mix(.86, 1.12, cloud(p / 31.)) * (1. + (rand(l + 11.) - .5) * .34 * clamp(2.5 / w, 0., 1.));
+  }
   vec3 asphalt(vec2 p, float w) {
     float fine = grain(${ASPHALT}, p / 2.3), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
     float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * 1.15) * (1. + (rough - 1.) * .80) * (1. + (old - 1.) * .66); c = max(c, .018) + .060 * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.);   // pale stones show where the tar has gone
@@ -68,11 +79,12 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
     return c * mix(.82, 1.18, cloud(p / 12.));
   }
   void main() {
-    float a = left(), all = a; if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} && kind != ${SETT} ? 2. : 1.); bool old = vAbout.w > .5; vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c; float shine = .16;
-    if (kind == ${ROAD}) c = asphalt(p, w);
+    float a = left(), all = a; if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} && kind != ${SETT} ? 2. : 1.); bool old = vAbout.w > .5; vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c = vec3(0.); float shine = .16, plain = kind == ${ROAD} || kind == ${WALK} || kind == ${PLAZA} || kind == ${SETT} ? smoothstep(.30, .62, w) : 0.;
+    if (plain >= 1.) c = broad(kind, p, q, w);
+    else if (kind == ${ROAD}) c = asphalt(p, w);
     else if (kind == ${GUTTER}) {   // dirt, damp and litter along the curb
       float t = (1. - vAbout.z / 255.) * .7; vec2 toward = (cameraPosition.xz - vWorld.xz) * ${SUNK} / (cameraPosition.y + ${SUNK}); if (t + dot(vec2(toward.x, -toward.y), vec2(-d.y, d.x)) < 0.) discard;   // behind the curb on this side of the road
-      float edge = 1. - t / .7, dirt = edge * edge * (.30 + .62 * cloud(p * 1.3)), damp = smoothstep(.60, .74, cloud(vec2(q.x / 5.3, 7.)) * .7 + cloud(vec2(q.x / 1.1, q.y)) * .3) * smoothstep(.55, .30, t + .16 * cloud(q * 3.)); float k = max(max(dirt * .72, damp * .62), .62 * (1. - smoothstep(.0, .09, t)));
+      float edge = 1. - t / .7, dirt = edge * edge * (.30 + .62 * cloud(p * 1.3)), damp = smoothstep(.60, .74, cloud(vec2(q.x / 5.3, 7.)) * .7 + cloud(vec2(q.x / 1.1, q.y)) * .3) * smoothstep(.55, .30, t + .16 * cloud(q * 3.)); float k = max(max(dirt * .72, damp * .62), .62 * (1. - smoothstep(.0, .09, t))) * nearby();
       c = mix(vec3(.060, .053, .043), vec3(.022, .023, .025), max(damp, 1. - smoothstep(0., .07, t))); shine = damp * .35;
       vec2 h = vec2(q.x / .23, t / .175), g = floor(h); float r = rand(g + 17.), full = (g.y < 1. ? .34 : g.y < 2. ? .12 : .04) * smoothstep(.25, .75, cloud(vec2(q.x / 4.1, 2.))); if (r < full && w < .06) {
         float turn_ = rand(g + 1.) * 6.3; vec2 u = (h - g - .5) * vec2(.23, .175); u = vec2(u.x * cos(turn_) + u.y * sin(turn_), u.y * cos(turn_) - u.x * sin(turn_)); float n = rand(g + 2.), e = n < .74 ? .033 - length(u * vec2(1., 1.7)) - .010 * sin(atan(u.y, u.x) * 5.) : n < .86 ? min(.045 - abs(u.x), .03 - abs(u.y)) : n < .95 ? min(.035 - abs(u.x), .005 - abs(u.y)) : .032 - length(u);
@@ -87,17 +99,21 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
       float mark = rand(vec2(floor(q.x / 7.5), floor(q.y / 9.) + 3.)); if (mark < .045) { float kept = smoothstep(.35, .62, cloud(at * vec2(3., 9.)) * .55 + grain(${ASPHALT}, at / 1.1) * .22 + .24 * cloud(at / 2.)); c = mix(c, mark < .036 ? vec3(.52, .35, .045) : vec3(.27, .055, .042), kept * .8); }
       if (kind == ${FACE}) { float up = clamp(vWorld.y / ${SUNK} + 1., 0., 1.); vec3 n = vec3(-d.y, 0., -d.x); float lit = max(dot(n, uSunAt), 0.); if (!granite && block > .72) c = mix(c, mix(vec3(.13, .085, .06), vec3(.20, .19, .18), cloud(q / vec2(.8, .2))), smoothstep(.55, .62, up)); c *= (.46 + .75 * lit) * mix(.42, 1., smoothstep(0., .8, up)); shine = 0.; }
     }
+    if (plain > 0. && plain < 1.) c = mix(c, broad(kind, p, q, w), plain);
+    c = lifted(c, kind == ${ROAD} || kind == ${SETT} ? ${UP[0]} : kind == ${GUTTER} ? 1. : ${UP[1]});
     if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .4 : kind == ${GUTTER} ? .4 + 2.4 * edge * edge : 1.); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
     gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;
 
-const paintVertex = `attribute vec4 place, sort; varying vec2 vAt, vOn; varying vec3 vWorld; varying vec4 vSort; varying float vLong; void main() {
-  float c = cos(place.z), s = sin(place.z), kind = sort.x; bool ramp = kind > ${RAMP - 0.5}; vec2 on = ramp ? vec2(position.x + .5, position.y) * vec2(place.w, sort.y) : position.xy * vec2(place.w, sort.y), at = place.xy + vec2(on.x * c - on.y * s, on.x * s + on.y * c);
-  vOn = on; vSort = sort; vLong = place.w; vAt = at; vec4 w = modelMatrix * vec4(at.x, ramp ? -${SUNK} * (.5 - position.x) : -${SUNK}, -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} varying vec2 vOn; varying vec4 vSort; varying float vLong;
+const paintVertex = `attribute vec4 place, sort; varying vec2 vAt, vOn; varying vec3 vWorld; varying vec4 vSort; varying float vLong, vThin; uniform float uPixel; void main() {
+  float c = cos(place.z), s = sin(place.z), kind = sort.x; bool ramp = kind > ${RAMP - 0.5};
+  // Lines thinner than a pixel are drawn a pixel wide and fainter, or they would flicker; a little stronger than that, because the eye follows them.
+  float px = distance(cameraPosition, (modelMatrix * vec4(place.x, 0., -place.y, 1.)).xyz) * uPixel, more = kind < ${DOUBLE + .5} || kind == ${STOP}. ? max(1., px / sort.y) : 1.; vThin = pow(more, -.62); vec2 on = ramp ? vec2(position.x + .5, position.y) * vec2(place.w, sort.y) : position.xy * vec2(place.w, sort.y * more), at = place.xy + vec2(on.x * c - on.y * s, on.x * s + on.y * c);
+  vOn = vec2(on.x, on.y / more); vSort = sort; vLong = place.w; vAt = at; vec4 w = modelMatrix * vec4(at.x, ramp ? -${SUNK} * (.5 - position.x) : -${SUNK}, -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} varying vec2 vOn; varying vec4 vSort; varying float vLong, vThin;
   void main() {
-    float a = left(); if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60); float on = 1., shine = .12;
+    float a = left() * vThin; if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60); float on = 1., shine = .12;
     float worn = grain(${WORN}, vAt / 6.1) * .55 + grain(${ASPHALT}, vAt / 1.9) * .45, keep = .90;
     if (kind == ${RAMP}) {
       float g = grain(${CONCRETE}, vAt / 2.2); c = vec3(.40, .39, .37) * mix(1., g, .5); float edge = min(y, wide - y); on = clamp(edge / max(w, .02) + .5, 0., 1.); c *= 1. - .25 * (1. - smoothstep(0., .09, edge));
@@ -114,10 +130,11 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     // Tires take the paint off, first in their tracks and where the stones stick out. Every line was painted in another year.
     if (kind != ${RAMP}) {
       float fine = grain(${ASPHALT}, vAt / 2.3), wear = .25 + .38 * vSort.w + (cloud(vAt / 1.3) - .5) * .55 + (cloud(vAt / 47.) - .5) * .45 + (kind == ${ZEBRA} || kind == ${LADDER} ? .13 * sin(x * 3.6 + vSort.w * 9.) : kind == ${RED} ? .26 * exp(-pow((abs(vOn.y) - .85) / .30, 2.)) - .06 : 0.), soft = .10 + min(w * 3., .5);
-      float gone = smoothstep(-soft, soft, wear - .02 - .42 * mix(1., fine, clamp(.05 / w, .25, 1.)) - .16 * worn); a *= on * keep * (1. - .9 * gone); c *= (1. + (fine - 1.) * .30) * (.80 + .22 * cloud(vAt / 2.7 + 3.)) * (1. - .18 * vSort.w);
+      float gone = smoothstep(-soft, soft, wear - .02 - .42 * mix(1., fine, clamp(.05 / w, .25, 1.)) - .16 * worn) * mix(1., .45, smoothstep(.15, .7, w)); a *= on * keep * (1. - .9 * gone); c *= (1. + (fine - 1.) * .30) * (.80 + .22 * cloud(vAt / 2.7 + 3.)) * (1. - .18 * vSort.w);
     } else a *= on * keep;
     if (a < .004) discard;
-    gl_FragColor = vec4(finish(c, shine), a);
+    if (kind == ${GREEN} || kind == ${RED}) c *= mix(vec3(1.), kind == ${RED} ? vec3(1.15, .80, .80) : vec3(.95, 1.12, 1.05), smoothstep(100., 420., cameraPosition.y));   // from the air one sees the fresh parts of a painted lane more than its worn tracks
+    gl_FragColor = vec4(finish(lifted(c, ${UP[2]}), shine), a);
     #include <colorspace_fragment>
   }`;
 
@@ -149,7 +166,7 @@ export class Streets {
     this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.changed = false; const up = new THREE.Vector3(0, 1, 0);
     const make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 4 : 8; t.unpackAlignment = 1; return handOver(t); };
     const uGround = this.ground = { value: make(new Uint8Array(16 * LAYERS).fill(128), 4) }; this.pictures = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); };
-    const uniforms = { ...real, ...shared, uGround, uNear: this.near = { value: 900 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
+    const uniforms = { ...real, ...shared, uGround, uNear: this.near = { value: 900 }, uFades: { value: small ? .55 : .75 }, uDetail: this.detail = { value: 600 }, uPixel: this.pixel = { value: .001 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
     // Over the photo, not see-through in the sense of three.js: these must be drawn before everything that stands on them.
     const mix = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
@@ -157,22 +174,27 @@ export class Streets {
   }
   /** Old quarters and streets of stone blocks; without the file all is asphalt and concrete. */
   old() { return this.pave ||= fetch(this.base + 'pave.json').then(r => r.ok ? r.json() : {}).catch(() => ({})); }
-  /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes. */
-  update(x, y, h, on, amount, pixel) {
-    const reach = this.near.value = Math.min(this.small ? 800 : 1100, .62 / pixel); this.amount.value = amount; this.object.visible = on && h < reach; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
+  /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
+  update(x, y, h, on, amount, pixel, D) {
+    const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && D < 3000; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
-      const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (!this.have.has(k) || gap > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now;
-      for (const m of c.meshes) if (m.userData.ball) { const [bx, by, r] = m.userData.ball; m.visible = Math.hypot(bx + i * CELL - x, -by + j * CELL - y) - r < Math.min(reach, m.userData.near); }
+      const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (!this.have.has(k) || gap > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; if (c.wait && gap < 1200) { c.along = c.wait.along; c.ways = c.wait.ways; c.wait = null; this.onalong?.(k, c.along); }
+      for (const q of c.far) q.whole = Math.hypot(Math.max(q.x - x, 0, x - q.x - CELL / 2), Math.max(q.y - y, 0, y - q.y - CELL / 2), h) > few;   // a quarter of the square all at once
+      for (const m of c.meshes) if (m.userData.ball) { const [bx, by, r] = m.userData.ball, { near, flat, q } = m.userData, away = Math.hypot(bx + i * CELL - x, -by + j * CELL - y) - r; m.visible = m.userData.whole ? c.far[q].whole && away < reach : !(flat && c.far[q]?.whole) && (flat ? away < reach : Math.hypot(Math.max(away, 0), h) < Math.min(sharp, near)); }
     }
-    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 2 : 9)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 2 : 16)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
   }
   load(k, i, j) {
-    const c = { used: 0, meshes: [] }, add = (g, mat, order, ball, near = 1e9) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; m.userData.near = near; if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };
+    const c = { used: 0, meshes: [], far: this.small ? [] : [0, 1, 2, 3].map(q => ({ x: i * CELL + (q & 1) * CELL / 2, y: j * CELL + (q >> 1) * CELL / 2 })), wait: null }, add = (g, mat, order, ball, near = 1e9, flat = false, q = -1, whole = false) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; Object.assign(m.userData, { near, flat, q, whole }); if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };
     this.old().then(all => this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
-      for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball); lean(g); });
-      for (const [layer, from, n, ball] of v.spans) { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, [this.small ? 300 : 520, 1e9, this.small ? 150 : 260, 700][layer]); }
-      c.along = v.along; c.ways = v.ways; this.changed = true; this.onalong?.(k, v.along);
+      for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball, 1e9, q < 2, quarter(t.t)); lean(g); });
+      const marks = (layer, from, n, ball, near, ...more) => { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, near, ...more); };
+      for (const [layer, from, n, ball, t] of v.spans) marks(layer, from, n, ball, [this.small ? 300 : 520, 1e9, this.small ? 150 : 260, 700][layer], layer === 1, quarter(t));
+      if (!this.small) for (let q = 0; q < 4; q++) {   // for far off: sidewalks with roads, and lines, of a quarter of the square at once
+        const ball = [((q & 1) + .5) * CELL / 2, -((q >> 1) + .5) * CELL / 2, 780], [from, n] = v.quarters[q]; if (n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[0], ball, 1e9, false, q, true); lean(g); } if (v.far[q][1]) marks(1, ...v.far[q], ball, 1e9, false, q, true);
+      }
+      c.wait = { along: v.along, ways: v.ways }; this.changed = true;
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(k); }); return c;
   }
 }

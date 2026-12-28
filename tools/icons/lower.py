@@ -7,24 +7,30 @@ import numpy as np
 import shapely
 
 from kit import NAMES, Building, modelled, style
+from ornament import finished
 from parts import parted
 
 GRID = -29.24
 
 
-def seen(hex_):
-    """The colour to paint so that it looks like hex_ on the map: the map's warm sun makes browns orange and greens greener, so strong colours are given a little weaker."""
-    v = np.array([int(hex_[i:i + 2], 16) for i in (0, 2, 4)], float); luma = v @ (.3, .59, .11); k = np.clip(((v.max() - v.min()) / max(v.max(), 1) - .12) / .3, 0, 1)
-    return '%02x%02x%02x' % tuple(int(round(min(255, max(0, q)))) for q in (v + (luma - v) * (.42 + .1 * (v[0] > 1.35 * v[2])) * k) * (1 - .12 * k))
+def tone(hex_, curve, tint=.62):
+    """A colour made darker or lighter along a curve [(light it had, light it gets), ...], both as shares of the light that falls on it, with so much of its tint left: photos in the sun show brick and stone more colourful than they are."""
+    v = np.array([(int(hex_[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]); light = v @ (.25, .67, .08); v = (light + (v - light) * tint) * np.interp(light, *zip(*curve)) / max(light, 1e-4); return '%02x%02x%02x' % tuple(int(round(255 * min(q, 1) ** (1 / 2.2))) for q in v)
 
 
-def S(wall, glass='363b3f', sill=None, bay=2.6, floor=3.7, x=(.28, .72), y=(.22, .8), **more):
+# Colours below are written down as a photo in the sun shows them. Paint wants the share of light a wall really gives back: limestone in the city's air .30 to .40, buff brick .2 to .3, red brick .15 to .2, white glazed brick and marble .5 to .6, dark bronze .05; glass .03 to .12, and the sky in it comes on top.
+WALL = [(0, 0), (.05, .045), (.15, .145), (.30, .205), (.45, .27), (.60, .345), (.70, .42), (.80, .56), (1, .75)]
+GLASS = [(0, 0), (.03, .03), (.06, .042), (.30, .095), (.60, .17), (1, .4)]
+SKIN = [(0, 0), (.04, .035), (.20, .11), (.50, .22), (.75, .36), (1, .7)]   # posts and plates of a glass front
+
+
+def S(wall, glass='363b3f', sill=None, bay=2.6, floor=3.7, x=(.28, .72), y=(.22, .8), skin=WALL, **more):
     """A style by its looks alone, so that buildings that match share one."""
-    key = 'lower ' + ' '.join(map(str, (wall, glass, sill, bay, floor, *x, *y, *sorted(more.items())))); return key if key in NAMES else style(key, seen(wall), glass, sill and seen(sill), bay=bay, floor=floor, x=x, y=y, **more)
+    t = .9 if skin is SKIN else .62; wall, glass, sill = tone(wall, skin, t), tone(glass, GLASS, 1), sill and tone(sill, skin, t); key = 'lower ' + ' '.join(map(str, (wall, glass, sill, bay, floor, *x, *y, *sorted(more.items())))); return key if key in NAMES else style(key, wall, glass, sill, bay=bay, floor=floor, x=x, y=y, **more)
 
 
 def stone(wall, glass='363b3f', sill=None, **more): return S(wall, glass, sill, **{**dict(gloss=.55, vary=.5, deep=.3), **more})
-def glazed(wall, glass, sill=None, **more): return S(wall, glass, sill, **{**dict(bay=1.5, floor=3.9, x=(.04, .96), y=(.14, .98), shine=.4, gloss=1, vary=.25), **more})
+def glazed(wall, glass, sill=None, **more): return S(wall, glass, sill, **{**dict(bay=1.5, floor=3.9, x=(.04, .96), y=(.14, .98), shine=.4, gloss=1, vary=.25, skin=SKIN), **more})
 def solid(wall, **more): return S(wall, kind='solid', **more)
 
 
@@ -248,4 +254,10 @@ def biplane(b):
     slab(1.6, 2.3, -.9, -.7, 107.15, 108.2, steel); slab(1.6, 2.3, .7, .9, 107.15, 108.2, steel); return b
 
 
-def buildings(): return towers() + others()
+# how light the stone is today, by eye: 1 as drawn, less with a century of soot, more after a cleaning
+SOOT = {'30 Park Place': 1.1, 'Barclay Tower': 1, 'Equitable Building (120 Broadway)': .84, 'Verizon Building (Barclay-Vesey)': .92, '90 Church Street (Federal Office Building)': .86, '26 Broadway (Standard Oil Building)': .92, '14 Wall Street (Bankers Trust)': .88, '20 Pine Street': 1.05, '120 Wall Street': 1.08, '116 John Street': 1.05, '99 Wall Street': 1.08,
+        '99 Washington Street': 1.12, '88 Pine Street (Wall Street Plaza)': 1.12, '77 Greenwich Street': 1.08, '61 Broadway': .92, '11 Broadway (Bowling Green Offices)': .95, '25 Broadway (Cunard Building)': .88, '71 Broadway (Empire Building)': .9, '65 Broadway (American Express)': 1.04, '15 Broad Street and the House of Morgan': .92, '770 Broadway (Wanamaker Annex)': .84,
+        '111 Eighth Avenue': .92, 'Westbeth': .86, 'Bellevue Hospital': .84, 'Civil Courthouse': .86, 'Health Building': .92, '346 Broadway (New York Life)': 1, '200 Park Avenue South (Everett Building)': .95}
+
+
+def buildings(): return finished(towers() + others(), SOOT, ['One Manhattan Square'])
