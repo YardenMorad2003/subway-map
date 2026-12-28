@@ -11,8 +11,6 @@ ROWS = [
     ('1211 Avenue of the Americas (Celanese Building)', 1022678, 'ada79b', '272a2e', '625e57', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
     ('1271 Avenue of the Americas (Time & Life Building)', 1022709, 'aba69e', '44545d', '767f82', dict(bay=1.5, floor=3.8, x=(.08, .92), y=(.2, .98), every=6, thick=.34, gloss=.9)),
     ('1290 Avenue of the Americas (Sperry Rand Building)', 1034510, 'aba69c', '2d3237', None, dict(bay=1.6, floor=3.8, x=(.3, .8), y=(.25, .95), **STONE)),
-    ('1301 Avenue of the Americas', 1023161, '505456', '31393f', '43474a', dict(bay=1.5, floor=3.8, x=(.06, .94), y=(.3, .96), **DARK)),
-    ('1345 Avenue of the Americas', 1083719, '312d2a', '252a2e', '282522', dict(bay=1.5, floor=3.8, x=(.14, .92), y=(.3, .98), **DARK)),
     ('One New York Plaza', 1000005, '8c8881', '252a2e', None, dict(bay=1.75, floor=3.9, x=(.24, .76), y=(.3, .82), gloss=.6, vary=.3, deep=.9)),
     ('55 Water Street', 1083346, 'a39d91', '32383d', None, dict(bay=1.6, floor=3.9, x=(.24, .8), y=(.3, .86), **STONE)),
     ('140 Broadway', 1001027, '1e1d1c', '262a2d', '1b1918', dict(bay=1.5, floor=3.9, x=(.05, .95), y=(.36, .97), gloss=.9, vary=.35)),
@@ -40,7 +38,6 @@ ROWS = [
     ('388 Greenwich Street', 1082816, '938576', '394248', None, dict(bay=1.6, floor=3.9, x=(.2, .8), y=(.24, .84), **STONE)),
     ('Four Seasons Hotel', 1077862, 'b7ad9a', '464c4f', None, dict(bay=2.5, floor=3.6, x=(.28, .72), y=(.2, .82), **STONE)),
     ('712 Fifth Avenue', 1077363, 'afaba2', '33393d', None, dict(bay=2.3, floor=3.8, x=(.26, .74), y=(.24, .78), **STONE)),
-    ('Nelson Tower', 1014408, 'a4967e', '2e3235', None, dict(bay=2.3, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
     ('Jacob K. Javits Federal Building', 1001674, '828582', '373f44', None, dict(bay=1.6, floor=3.9, x=(.16, .84), y=(.18, .84), gloss=.7, vary=.9)),
     ('10 East 40th Street', 1017601, '988269', '2e3133', None, dict(bay=2.2, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
 ]

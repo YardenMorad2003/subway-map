@@ -3,12 +3,17 @@
 Shapes: the city's 3-D model of 2014 (modelled), or for newer or finer ones the parts volunteers drew for OpenStreetMap (parted, in parts-midtown_west.json).
 Walls are by hand, from landmark reports, architects' and owners' pages and memory. What is only a guess says so.
 """
+import sys
+from pathlib import Path
+
 import numpy as np
 import shapely
 
+sys.path.insert(1, str(Path(__file__).parent.parent / 'walls'))
 from kit import NAMES, STYLES, Building, Model, circle, dressed, modelled, plain, rect, sliced
 from kit import style as strong
 from parts import parted
+from true import true
 
 GRID, AREA = -29.24, 'midtown_west'
 STONE, GLASS = dict(gloss=.6, vary=.5, deep=.35), dict(gloss=.95, vary=.35)
@@ -29,11 +34,15 @@ def pane(c): return shone(c, lambda m: min(m, .026 + .17 * m))   # glass seen fr
 def post(c): return shone(c, lambda m: m * .5 if m < .4 else .2 + (m - .4) * 1.1)   # metal between the panes; white frames stay white
 
 
+def real(c, kind=1): return ''.join(f'{round(v):02x}' for v in true([[int(c[i:i + 2], 16) for i in (0, 2, 4)]], [kind])[0])   # what a colour named as it looks in full sun really gives back; famous-kit.js does the same with its colours
+
+
 def style(name, wall, glass='20262c', sill=None, twin=False, **k):
     """Adds a wall, in the light and dark it has on a real street. twin: it also stands in detail in site/js/famous-*.js and keeps the colour it has there."""
+    if twin: return strong(name, real(wall), real(glass, 3), sill and real(sill), **k)
     if k.get('kind') == 'solid': return strong(name, wall, glass, sill, **k)
     if k.get('gloss', .7) >= .95: return strong(name, post(wall), pane(glass), sill and post(sill), **k)
-    f = calm if twin else lambda c: soot(calm(c)); return strong(name, f(wall), glass if twin else pane(glass), sill and f(sill), **k)
+    f = lambda c: soot(calm(c)); return strong(name, f(wall), pane(glass), sill and f(sill), **k)
 
 
 def look(name, *a, **k): return name if name in NAMES else style(name, *a, **k)   # walls that several buildings share
@@ -207,8 +216,8 @@ def langham():
 
 
 def hsbc():
-    """452 Fifth Avenue: a tower of dark green-blue glass by Attia & Perkins, 1985, bent around the Knox Hat Building of 1902 (drawn below)."""
-    glass = style('hsbc', '4f6468', '2f4348', '3b5054', bay=1.5, floor=3.85, x=(.04, .96), y=(.24, .97), shine=.45, gloss=1, vary=.3); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
+    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below)."""
+    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
 
 
 def hutton():
@@ -426,13 +435,13 @@ ROWS = [   # title, building number, wall, and for some: up to which height the 
     ('Sheraton New York (Americana)', 1023159, lambda: look('americana', 'd9d1bd', '3f484d', kind='bands', bay=2, floor=2.75, x=(.05, .95), y=(.42, .92), gloss=.75, vary=.8)),
     # dark towers
     ('Paramount Plaza (1633 Broadway)', 1024812, lambda: look('b1633', '2f3133', '2b3137', '26282a', bay=1.55, floor=3.85, x=(.2, .94), y=(.28, .97), shine=.2, gloss=.9, vary=.35)), ('1155 Avenue of the Americas', 1022631, lambda: look('six1155', '252729', '38444c', bay=1.6, floor=3.85, x=(.18, .82), y=(.26, .84), shine=.4, gloss=1, vary=.35)),
-    ('1166 Avenue of the Americas', 1071414, lambda: look('six1166', '45484a', '323c43', '393d40', bay=1.52, floor=3.9, x=(.06, .94), y=(.34, .97), shine=.3, gloss=1, vary=.3)), ('888 Seventh Avenue', 1024895, lambda: look('b888', '4d555b', '2c343a', '3f474c', bay=1.55, floor=3.8, x=(.22, .94), y=(.3, .96), shine=.15, gloss=.9, vary=.35)),
+    ('1166 Avenue of the Americas', 1071414, lambda: look('six1166', '45484a', '323c43', '393d40', bay=1.52, floor=3.9, x=(.06, .94), y=(.34, .97), shine=.3, gloss=1, vary=.3)), ('888 Seventh Avenue', 1024895, lambda: strong('b888', '1d2227', '2c4145', '1a1e23', bay=1.55, floor=3.8, kind='bands', x=(.04, .96), y=(.5, .92), shine=.05, gloss=.45, vary=1.)),
     ('Millennium Broadway (Hotel Macklowe)', 1085016, lambda: look('macklowe', '26282b', '2f373d', '2a2d30', bay=1.6, floor=3.1, x=(.06, .94), y=(.22, .95), shine=.5, gloss=1, vary=.25)),
     # glass towers
     ('1095 Avenue of the Americas (Salesforce Tower)', 1087119, lambda: glassy('six1095', '97b5a8', '638678', '82a294')), ('745 Seventh Avenue', 1084667, lambda: glassy('b745', 'b4bcbc', '5f7780', kind='bands', y=(.36, .97))), ('250 West 55th Street', 1089439, lambda: glassy('w250', 'b4bfc5', '6f8d9c', '93a6af', y=(.16, .98), shine=.55)),
     ('1717 Broadway', 1024849, lambda: glassy('b1717', '6f8394', '47627a', '5d7387', floor=3.05, vary=.5)), ('International Gem Tower', 1034346, lambda: glassy('gem', 'c3c8ca', '6e818b', 'a9b0b3', bay=3.05, floor=4.1, x=(.1, .9), y=(.12, .92), vary=1., shine=.6)),
     ('Orion', 1087264, lambda: glassy('orion', '9fb8b6', '64868c', '86a3a4', floor=3., vary=.5)), ('MiMA', 1088437, lambda: glassy('mima', '4f6b77', '35525f', '435d69', floor=3., vary=.5)), ('Central Park Place', 1076205, lambda: glassy('park place', 'afbbaa', '56685f', kind='bands', floor=3.1, y=(.34, .94), vary=.5)),
-    ('Museum Tower', 1034537, lambda: glassy('museum tower', '8d8f86', '3e4a50', '7c7f78', floor=3.15, y=(.3, .96), vary=.6, shine=.25)), ('New York Hilton Midtown', 1023163, lambda: look('hilton', 'c4c9ca', '3f6483', '8fa3b1', bay=2.75, floor=2.75, x=(.1, .9), y=(.16, .88), shine=.15, gloss=.95, vary=.5)), ('The Continental', 1088533, lambda: glassy('continental', '9db2bc', '5a7a8c', '7f98a5', floor=2.95, vary=.6)),
+    ('Museum Tower', 1034537, lambda: glassy('museum tower', '8d8f86', '3e4a50', '7c7f78', floor=3.15, y=(.3, .96), vary=.6, shine=.25)), ('The Continental', 1088533, lambda: glassy('continental', '9db2bc', '5a7a8c', '7f98a5', floor=2.95, vary=.6)),
     ('Eventi and Beatrice (835 Sixth Avenue)', 1015146, lambda: glassy('eventi', 'c9ccca', '5b727e', bay=2.9, floor=3.1, x=(.1, .9), y=(.2, .92), vary=.6)), ('Atelier', 1087539, lambda: glassy('atelier', '7f929d', '4a6373', '677d8a', floor=2.95, vary=.5)), ('The Link', 1087538, lambda: glassy('link', '8fa3ac', '536d7b', floor=3., vary=.5)),
     ('Cassa', 1034238, lambda: look('cassa', 'd9dbda', '46545d', bay=2.7, floor=3.15, x=(.14, .8), y=(.22, .8), shine=.15, gloss=.95, vary=1., deep=.2)), ('1675 Broadway', 1076199, lambda: look('b1675', '96907f', '39434a', bay=1.6, floor=3.9, x=(.2, .84), y=(.26, .86), deep=.2, gloss=.85)),
     ('785 Eighth Avenue', 1087980, lambda: glassy('b785', '819a9e', '4f6b72', floor=3., vary=.5)), ('The Helena', 1081009, lambda: glassy('helena', 'a9bcc2', '5b7985', kind='bands', floor=2.9, y=(.34, .94), vary=.6)),
@@ -498,7 +507,7 @@ def arch(b, x, y, half, low, spring, look):
 
 def public_library():
     """The New York Public Library, Carrere & Hastings, 1911: white marble; on Fifth Avenue a porch with three great arches between coupled Corinthian columns, five arched windows and columns on either side, and a small temple front at each end; toward Bryant Park tall narrow windows for the book stacks (landmark reports LP-0246 and LP-0880)."""
-    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, kind='solid', night=.15); dark = style('nypl arch', '4a4640', kind='solid', night=.35); roof = style('nypl roof', '8a8a84', kind='solid'); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
+    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '8a8a84', twin=True, kind='solid'); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
     b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); f = 43.4; m = -2.3; held = len(b.faces)
     b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, marble); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
     for k in (-1, 0, 1): arch(b, f + .1, m + 9.6 * k, 2.9, 3.7, 11.6, dark)
@@ -592,7 +601,7 @@ def block(title, key, wall, low=0, walls=None):
 
 
 BLOCKS = [   # title, key in parts-midtown_west.json, wall, height of the ground floors, other walls: too new for the city's model, or simpler this way. The plain slabs among them are an outline and a height only
-    ('555TEN', '555TEN', kept('atelier'), 10), ('Conrad New York Midtown (Rihga Royal)', 'Conrad Midtown', kept('columbus place')), ('Hotel Riu Plaza Manhattan Times Square', 'Riu Plaza', kept('gem')), ('3Eleven', '3Eleven', kept('eventi'), 10),
+    ('555TEN', '555TEN', kept('atelier'), 10), ('Conrad New York Midtown (Rihga Royal)', 'Conrad Midtown', lambda: look('rihga', 'b7806a', '2f3234', '9f6e5b', bay=3., floor=2.95, x=(.2, .8), y=(.26, .84), deep=.3, gloss=.6, vary=.9)), ('Hotel Riu Plaza Manhattan Times Square', 'Riu Plaza', kept('gem')), ('3Eleven', '3Eleven', kept('eventi'), 10),
     ('Hard Rock Hotel New York', 'Hard Rock Hotel', kept('w250')), ('140 West 28th Street', '140 West 28th', kept('eventi')), ('Hilton Garden Inn (150 West 48th Street)', '150 West 48th', kept('orion')), ('Hyatt Place Chelsea', 'Hyatt Place', kept('link')),
     ('Aliz Hotel Times Square', 'Aliz Hotel', kept('eventi')), ('Embassy Suites Midtown', 'Embassy Suites', kept('continental')), ('Margaritaville Resort Times Square', 'Margaritaville', kept('b1717')), ('The Capitol at Chelsea', 'The Capitol', kept('symphony'), 9), ('EOS', 'EOS', kept('six1325')),
     ('The Max', 'The Max', kept('b1717'), 0, {'#e9e8f2': kept('dark foot')}),
@@ -679,8 +688,26 @@ OWN_WALLS = {
     'powerhouse': lambda: strong('powerhouse', 'a68f73', '232629', '8a745c', bay=6.2, floor=24., x=(.27, .73), y=(.2, .74), deep=.8, gloss=.4, vary=.5),   # McKim, Mead & White, 1904: tall round-arched windows in buff brick and terracotta
     'john jay': lambda: strong('john jay', '806861', '2f3a42', '59646a', bay=1.5, floor=4.3, x=(.2, 1.), y=(.12, .97), shine=.2, gloss=.95, vary=.9),   # SOM, 2011: glass behind upright fins with dark red dots
     'stores': lambda: strong('stores', '7c5b4e', '1f2123', '664b41', bay=6.4, floor=4.2, x=(.42, .58), y=(.3, .7), deep=.5, gloss=.3, vary=.6),   # the Terminal Warehouse, 1891: thick brick walls with hardly a window (landmark report LP-2230: West Chelsea)
+    'fins': lambda: strong('six1350', 'c9cac6', '14171b', '1d2023', bay=3.05, floor=3.8, x=(.13, .87), y=(.1, 1), gloss=.6, vary=.7, deep=.4),   # Emery Roth & Sons, 1966: black glass between white upright ribs
     'springs': lambda: strong('springs', '6f8f86', '1f3a36', '35554f', bay=1.5, floor=3.7, x=(.05, .95), y=(.3, .97), shine=.3, gloss=1., vary=.8),   # Harrison & Abramovitz, 1963: green glass folded back above the third floor
 }
+
+
+AGAINST = {'Navarre Building': 'ws', 'Bricken Casino Building': 'e', '1400 Broadway': 'e', '1450 Broadway': 'e', '10 Times Square': 'n', 'Row NYC': 'e', 'Warwick Hotel': 'en', '530 Seventh Avenue': 'w', 'Lefcourt Manhattan Building': 'en', 'Park Central Hotel': 'w'}   # buildings of the first tables with a neighbour close by on these sides
+
+
+def party(b):
+    """Gives a building of the first tables common brick on the sides where it stands against a neighbour, as loft() does."""
+    sides = next((v for k, v in AGAINST.items() if b.name.startswith(k)), '')
+    if not sides: return b
+    k = SIDES[len(b.name) % 5]; name = f'side {k}'
+    if name not in NAMES: strong(name, k, '1f2326', bay=6.8, floor=3.7, x=(.40, .57), y=(.3, .72), deep=.2, gloss=.45, vary=1.)
+    every = np.concatenate([p[:, :2] @ b.R.T for _, p in b.faces]); lo, hi = every.min(0), every.max(0)
+    for i, (id_, p) in enumerate(b.faces):
+        if not id_: continue
+        q = p[:, :2] @ b.R.T; near = dict(w=q[:, 0].max() < lo[0] + 1.6, e=q[:, 0].min() > hi[0] - 1.6, s=q[:, 1].max() < lo[1] + 1.6, n=q[:, 1].min() > hi[1] - 1.6)
+        if any(near[w] for w in sides): b.faces[i] = (NAMES[name], p)
+    return b
 
 
 def cornice(b, level, sides):
@@ -755,7 +782,7 @@ LOFTS = [
     ('Gotham West', 1083785, 'white grid', 0, 'e'), ('3 Columbus Circle', 1024900, '=w250', 0), ('260 West 37th Street', 1083624, 'sand loft', 14, 'e'), ('330 West 34th Street', 1013553, 'lime store', 0, 'e'),
     ('InterContinental Times Square', 1088460, '=b785', 0, 'ew'), ('The Caroline', 1086050, 'sand house', 9, 'e'), ('522 Fifth Avenue', 1034212, 'lime punched', 14, 'ws'), ('200 Central Park South', 1024918, 'sand house', 0),
     ('530 Fifth Avenue', 1034227, 'grey ribbon', 0), ('515 West 52nd Street (Clinton Park)', 1087777, 'greybrown grid', 0, 'w'), ('500 Seventh Avenue', 1014459, 'brown loft', 14),
-    ('50 Rockefeller Plaza (Associated Press Building)', 1083859, '=rock', 0, 'w'), ('1350 Avenue of the Americas', 1034815, '=b888', 0), ('410 Tenth Avenue', 1012843, 'greybrown store', 0),
+    ('50 Rockefeller Plaza (Associated Press Building)', 1083859, '=rock', 0, 'w'), ('1350 Avenue of the Americas', 1034815, 'fins', 0), ('410 Tenth Avenue', 1012843, 'greybrown store', 0),
     ('444 West 56th Street', 1026841, 'grey works', 0), ('455 West 37th Street', 1088764, '=link', 0, 'e'), ('125 West 55th Street', 1076176, '=six1325', 0, 'w'),
     ('Hudson Hotel (353 West 57th Street)', 1026317, 'red flat', 14), ('5 Penn Plaza', 1013547, 'buff loft', 14, 'w'), ('736 Avenue of the Americas', 1085951, '=columbus place', 9, 'e'),
     ('275 Seventh Avenue', 1015000, 'buff pier', 14), ('Fashion Institute of Technology, west', 1014250, 'greybrown works', 0, 'e'), ('500 West 56th Street', 1087635, 'greybrown house', 0),
@@ -826,9 +853,61 @@ SPECIAL = (mcgraw_hill, bush_tower, westin, seven_fifty, new_yorker, essex_house
 LATER = (crowne_plaza, maybury, eleventh_450, lyra, ritz_nomad, one_high_line)
 
 
-ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower')   # tops drawn by hand, or a twin in site/js/famous-*.js
+# ---- Sixth Avenue's tops ----
+
+def moma_tower():
+    """53 West 53, Jean Nouvel, 2019: three shards of nearly black glass that lean together, held by a web of slanted beams one sees through the glass. Shape as before (Building of needles.py, from the published drawings); where each beam runs is made up, only that they cross irregularly is real."""
+    glass = strong('nouvel dark', '34393b', '14191c', '1d2224', bay=1.52, floor=4.1, kind='bands', x=(.05, .95), y=(.13, 1), shine=.04, gloss=.6, vary=.8); beam = strong('nouvel beam', '474b49', kind='solid'); b = Building('53 West 53', -2379, 3542.4, GRID)
+    def leaning(base, z0, top, hs):
+        p, q = np.asarray(base, float), np.asarray(top, float); mid = p.mean(0)
+        for i in range(4):
+            j = (i + 1) % 4; u = (p[j] - p[i]) / np.linalg.norm(p[j] - p[i]); n = np.array([u[1], -u[0]]); n = n if n @ (p[i] - mid) > 0 else -n
+            for t in ([(*p[i], z0), (*p[j], z0), (*q[j], hs[j])], [(*p[i], z0), (*q[j], hs[j]), (*q[i], hs[i])]):
+                b.face(t, glass); t = np.array(t); flat = np.c_[t[:, :2] @ u, t[:, 2]]; area = shapely.Polygon(flat); a = np.linalg.solve(np.c_[flat, np.ones(3)], t[:, :2] @ n) if area.area > 1 else None
+                if a is None: continue
+                for l in web(i % 2, flat[:, 0].min() - 8, flat[:, 0].max() + 8, z0, max(hs)):
+                    for r in shapely.get_parts(shapely.intersection(l, area)):
+                        if r.geom_type == 'Polygon' and r.area > 4: c = np.array(r.exterior.coords)[:-1]; b.face(np.c_[c[:, :1] * u + ((c @ a[:2] + a[2]) + .25)[:, None] * n, c[:, 1]], beam)
+        c = q.mean(0)
+        for i in range(4): j = (i + 1) % 4; b.face([(*q[i], hs[i]), (*q[j], hs[j]), (*c, np.mean(hs))], glass)
+    def web(side, u0, u1, z0, z1):
+        def node(i, k): return (13.2 * (i + .5 * (k % 2)) + 3.4 * np.sin(5.1 * i + 2.3 * k + side), 29. * k + 6.5 * np.sin(3.7 * i + 4.9 * k + 2 * side))
+        for k in range(int(z0 // 29) - 1, int(z1 // 29) + 2):
+            for i in range(int(u0 // 13.2) - 1, int(u1 // 13.2) + 2):
+                for to in ((i, k + 1), (i - 1 + 2 * (k % 2), k + 1)):
+                    e = shapely.LineString([node(i, k), node(*to)])
+                    if e.bounds[2] > u0 and e.bounds[0] < u1: yield shapely.buffer(e, .55, cap_style='flat')
+    low = [(-13.6, -39.4), (25.5, -39.4), (25.5, 21), (-13.6, 21)]; leaning(low, 0, low, [62] * 4)
+    leaning([(-13.6, -39.4), (6, -39.4), (6, 21), (-13.6, 21)], 62, [(-1.5, -17), (6, -17), (6, -5), (-1.5, -5)], [262, 320, 320, 262]); leaning([(6, -39.4), (25.5, -39.4), (25.5, 21), (6, 21)], 62, [(6, -21), (15.5, -21), (15.5, -9), (6, -9)], [300, 268, 268, 300]); leaning([(-13.6, -10), (25.5, -10), (25.5, 21), (-13.6, 21)], 62, [(0, -10), (12, -10), (12, 1), (0, 1)], [215, 215, 236, 236]); return b
+
+
+def six_1345():
+    """1345 Avenue of the Americas, Emery Roth & Sons, 1969: 50 floors of black glass and thin dark frames, with a grey box in the middle of a gravel roof."""
+    wall = strong('six1345', '3a3331', '15161a', '1a1819', bay=1.5, floor=3.8, kind='bands', x=(.06, .94), y=(.10, .82), gloss=.3, vary=.7); box = strong('six1345 box', '6f6a62', kind='solid')
+    return modelled('1345 Avenue of the Americas', 1083719, lambda z, n, c, lo, hi, a: None if up(n) else box if lo > 184 else wall)
+
+
+def six_1301():
+    """1301 Avenue of the Americas, Shreve, Lamb & Harmon, 1964: light grey metal piers, close together on the long sides, wide ones with three windows between them towards the avenue, and a tall open floor for the machines on top. Outline, wings and the pit in the roof are the city's; the walls are by eye."""
+    long_ = strong('six1301', '9a9d9f', '1c232c', '30363c', bay=1.75, floor=3.8, x=(.24, .9), y=(.16, 1), gloss=.6, vary=.8, deep=.3); short = strong('six1301 front', '9a9d9f', '1c232c', bay=1.75, floor=3.8, x=(.12, .9), y=(.34, .95), gloss=.6, vary=.8, deep=.3); crown = strong('six1301 crown', '9a9d9f', '3c4043', bay=5.2, floor=9.2, x=(.14, .86), y=(.1, .86), gloss=.05, vary=.1, deep=1.2, night=.05)
+    return modelled('1301 Avenue of the Americas', 1023161, lambda z, n, c, lo, hi, a: None if up(n) else crown if lo > 174 else long_ if abs(n[1]) > .7 else short, cuts=[174.8])
+
+
+def nelson():
+    """Nelson Tower, 450 Seventh Avenue, H. Craig Severance, 1931: brown-grey brick piers with the windows in dark upright stripes between them, and white terracotta at the top. Where the white begins is by eye."""
+    wall = strong('nelson', '7d6f5e', '1c1f22', '2c2825', bay=2.3, floor=3.5, x=(.30, .74), y=(.2, .84), deep=.4, gloss=.45, vary=.8); crown = strong('nelson crown', 'bfbab0', '24282b', '8f8b84', bay=2.3, floor=4.4, x=(.30, .72), y=(.16, .86), deep=.4, gloss=.4, vary=.6); foot = masonry('lime store')
+    return modelled('Nelson Tower', 1014408, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 13 else crown if lo > 149 else wall, cuts=[12.5, 149.5], least=2)
+
+
+def hilton():
+    """New York Hilton, William B. Tabler, 1963: a thin slab with small folded windows of blue-grey glass on the long sides, blank ends of pale stone, and one tall floor with dark openings under the roof; below it a low block. Walls by eye."""
+    side = strong('hilton', '5f6872', '202a38', '3a4450', bay=2.75, floor=2.75, x=(.08, .92), y=(.14, .84), gloss=.45, vary=.45, deep=.3); end = strong('hilton end', 'bdb7aa', kind='solid'); top = strong('hilton top', 'b4b2ab', '2b3638', bay=9.2, floor=8.8, x=(.05, .95), y=(.12, .84), gloss=.4, vary=.6, night=.2); foot = masonry('lime store')
+    return modelled('New York Hilton Midtown', 1023163, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 27 else end if abs(n[0]) > .7 else top if lo > 138 else side, cuts=[21, 140.6])
+
+
+ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower', '53 West 53', '1301 Avenue', 'New York Hilton', '1345 Avenue', 'Nelson Tower')   # tops drawn by hand, or a twin in site/js/famous-*.js
 
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [b if b.name.startswith(ASIS) else topped(b) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525()] + [loft(*r) for r in LOFTS]
+    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson()] + [loft(*r) for r in LOFTS]

@@ -57,12 +57,6 @@ def vanderbilt():
     frustum(b, rect(-1, -1.5, 27, 27), 296, rect(-1, -1.5, 16, 16), [384, 397, 397, 384], crown, crown); b.loft([(385, rect(0, -1, 4, 4)), (400, rect(0, -1, 2.4, 2.4)), (427, rect(0, -1, .5, .5))], spire, spire); return b
 
 
-def moma_tower():
-    b = Building('53 West 53', -2379, 3542.4, GRID); net = style('nouvel', '22262a', '252c30', '282e32', bay=13.5, floor=27, kind='net', every=4.1, thick=.085, x=(0, 1), y=(.12, 1), shine=.25, gloss=.9, vary=.4); rough = style('nouvel top', '282c2f', '2b3237', bay=1.5, floor=4, x=(.08, .92), y=(.08, .95), shine=.2, gloss=.9)
-    b.loft([(0, [(-13.6, -39.4), (25.5, -39.4), (25.5, 21), (-13.6, 21)]), (62, [(-13.6, -39.4), (25.5, -39.4), (25.5, 21), (-13.6, 21)])], net)
-    frustum(b, [(-13.6, -39.4), (6, -39.4), (6, 21), (-13.6, 21)], 62, [(-1.5, -17), (6, -17), (6, -5), (-1.5, -5)], [262, 320, 320, 262], net, rough); frustum(b, [(6, -39.4), (25.5, -39.4), (25.5, 21), (6, 21)], 62, [(6, -21), (15.5, -21), (15.5, -9), (6, -9)], [300, 268, 268, 300], net, rough); frustum(b, [(-13.6, -10), (25.5, -10), (25.5, 21), (-13.6, 21)], 62, [(0, -10), (12, -10), (12, 1), (0, 1)], [215, 215, 236, 236], net, rough); return b
-
-
 def hearst():
     stone = style('hearst base', 'a59c87', '2c3033', '918875', bay=3.4, floor=4.4, x=(.28, .72), y=(.2, .85), deep=.6); net = style('hearst', '666a6c', '38464e', '454f54', bay=12.55, floor=33., kind='net', every=4.05, thick=.075, x=(0, 1), y=(.16, 1), shine=.45, gloss=.95, vary=.4, start=23.1); roof = style('hearst roof', '8b9396', kind='solid', shine=.3)
     return modelled('Hearst Tower', 1025451, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .6 else stone if hi < 40 else net if hi > 100 else roof, cuts=[])
@@ -101,4 +95,4 @@ def united_nations():
     marble = style('un marble', 'c9c7c0', kind='solid'); glass = style('un glass', '6b7976', '30413f', '3a5753', bay=1.22, floor=3.66, x=(.08, .92), y=(.34, .98), shine=.2, gloss=.95, vary=.45); return modelled('United Nations Secretariat', 1083875, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .6 else glass if abs(n[0]) > .7 else marble, turn=-29.24)
 
 
-def buildings(): return [f() for f in (park432, one57, steinway, central_park_tower, cps220, vanderbilt, moma_tower, hearst, bank_of_america, new_york_times, chase, bloomberg, city_spire, carnegie, metropolitan, trump_world, columbus, united_nations)]
+def buildings(): return [f() for f in (park432, one57, steinway, central_park_tower, cps220, vanderbilt, hearst, bank_of_america, new_york_times, chase, bloomberg, city_spire, carnegie, metropolitan, trump_world, columbus, united_nations)]
