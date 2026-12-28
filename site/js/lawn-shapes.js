@@ -29,7 +29,7 @@ export function piers(b, banks, ground, rim) {
     const n = d.length / 2, c = new Float64Array(d.length); let x = 0, y = 0; for (let i = 0; i < n; i++) { x += d[i * 2]; y += d[i * 2 + 1]; c[i * 2] = x / 10; c[i * 2 + 1] = y / 10; }
     const soft = new Uint8Array(n), back = area(c) > 0 === k > 0;
     for (; left > 0 && from < at + n; from += many + (--left ? s.next() : 0), many = left ? s.next() : 0) {
-      const l = []; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1; for (let i = 0; i <= many; i++) { const j = (from - at + (area(c) > 0 === k > 0 ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
+      const l = []; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1; for (let i = 0; i <= many; i++) { const j = (from - at + (back ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
       (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([1, l]);
     }
     if (rim) { const l = new Float64Array(n * 2 + 2), t = new Uint8Array(n); for (let i = 0; i <= n; i++) { const j = (back ? n - i : i) % n; l[i * 2] = c[j * 2]; l[i * 2 + 1] = c[j * 2 + 1]; if (i < n) t[i] = soft[back ? n - 1 - i : i]; } outlines.push([l, t]); }

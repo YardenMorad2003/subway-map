@@ -4,7 +4,7 @@
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
 import { free, lean } from './bytes.js';
-import { bare as goes } from './cut.js';
+import { bare as goes } from './tiles.js';
 import { FAMOUS } from './famous-list.js';
 import { NAMES, RECT } from './famous-ornament.js';
 import { Helper } from './helper.js';
@@ -83,7 +83,7 @@ export class Famous {
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
-  /** What split() in cut.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
+  /** What split() in tiles.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
   take(m, i, j, make) {
     let runs = null;   // [from, to, x, y]: where in the list of triangles a building lies that stands at (x, y)
     for (const p of this.places) for (const [bx, by] of p.bins || []) if (Math.floor(bx / 2000) === i && Math.floor(by / 2000) === j) {
