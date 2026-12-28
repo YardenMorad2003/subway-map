@@ -67,7 +67,9 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .5, 89]) {
   free(ours); if (!over?.length) return im;
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   for (const { year, list, shapes } of over) {
-    const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) { w[k] = w[k] * a + b; w[k + 1] = w[k + 1] * c + d; w[k + 2] = w[k + 2] * e + f; }
+    const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
+      const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
+    }
     two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
   }
   return done;
