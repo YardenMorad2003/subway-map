@@ -3,6 +3,7 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 export const [STOOP, SIDE, STEP, HOOD, FENCE, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 19 }, (_, i) => i);
+export const SHOP = 17;   // numbers for each wall with shops, for shops.js: where its end is, x and y; the way along it, x and y; length; top of the shops; height; face and seed as in facade.js; kind; colour; metres to the curb; 1 under a sidewalk shed; which units have room for an awning, a bit each; 1 with tables outside
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
 const NET = 25, W = 14, { floor, max, min, hypot, fround: f32 } = Math, fract = v => v - floor(v);
 
@@ -55,13 +56,13 @@ export function wallOf(w, i) {
 
 /** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json. */
 export async function places(cell, make, ground, real) {
-  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), roads = ground ? curbs(ground) : new Net(), solid = new Net(), out = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
+  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), roads = ground ? curbs(ground) : new Net(), solid = new Net(), out = [], trade = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
   const pairs = (text, size) => { if (!text) return []; const v = Uint8Array.from(atob(text), c => c.charCodeAt(0)), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };
   const cafes = pairs(real?.cafes?.[cell], 3), tables = new Map(); for (const [x, y, many] of cafes) tables.set(key(x, y), [...tables.get(key(x, y)) || [], [x, y, many]]);
   for (let i = 0; i < w.length; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.long > 1.6 && v.high > 2.6 && v.kind < 8.5) front(v); }
-  return { list: new Float32Array(out) };
+  return { list: new Float32Array(out), shops: new Float32Array(trade) };
 
   function front(v) {
     const { long, k, n, cx, cy, foot, high, shops, face, own, own3, seed, turn } = v, add = (kind, along, off, up, turned, sx, sy, sz, seed, colour) => { const [x, y] = v.at(along); out.push(kind, x + v.nx * off, y + v.ny * off, up, turn + turned, sx, sy, sz, floor(seed * 255.99), typeof colour === 'number' ? colour : pack(colour)); };
@@ -102,11 +103,11 @@ export async function places(cell, make, ground, real) {
 
     if (shops) {
       const units = max(1, floor(long / 5.6 + .5)), unit = long / units, top = foot - 1.24;
+      let free = 0; for (let q = 0; q < min(units, 24); q++) if (!shed && clear(q * unit + .1, (q + 1) * unit - .1, 1.05)) free += 2 ** q;   // where an awning has room
+      trade.push(v.x, v.y, v.tx, v.ty, long, foot, high, face, seed, k, ...v.wall, C, shed ? 1 : 0, free, (tables.get(key(mx, my)) || []).length ? 1 : 0);
       for (let q = 0; q < units; q++) {
-        const from = q * unit, fold = hash(q, face, 17), a = hash(q, face, 11), roll = hash(q, face, 13), R = unit - .24, door = a < .4 ? .36 : a < .75 ? R - 1.17 : unit * .5 - .525; busy.push([from + door - .25, from + door + 1.3]);
+        const from = q * unit, fold = hash(q, face, 17), a = hash(q, face, 11), R = unit - .24, door = a < .4 ? .36 : a < .75 ? R - 1.17 : unit * .5 - .525; busy.push([from + door - .25, from + door + 1.3]);
         const covered = fold < .34 && top > 2.7; if (covered && !shed && unit > 1.5 && clear(from + .1, from + unit - .1, 1.05)) add(AWNING, from + unit / 2, 0, top + .06, 0, 1, 1, unit - .2, fract(fold * 97) < .4 ? .2 : .7, CLOTH[floor(fold * 23.5)]);
-        if (!covered && roll < .30 && unit > 1.2) add(HOUSING, from + unit / 2, 0, top, 0, 1, 1, unit - .4, roll, luck(q + 40) < .6 ? [.33, .34, .34] : [.10, .11, .12]);
-        if (!shed && high > 7.5 && luck(q + 50) < .27 && C > 2) add(BLADE, from + .45, 0, foot + .12, 0, 1, 1, 1, luck(q + 60), CLOTH[floor(luck(q + 70) * 8)].map(c => c * 1.2 + .01));
         if (C > 3.4 && C < 16 && luck(q + 80) < .3) add(HATCH, from + (door > unit / 2 ? 1.3 : unit - 1.3), .95, 0, 0, 1, 1, 1, luck(q + 81), [.24, .25, .25]);
       }
       if (units > 1 && !shed && C > 3.4 && luck(90) < .25) { const s = .5; if (!busy.some(([a, b]) => s > a - .4 && s < b + .4)) add(PLANT, s, .42, 0, luck(91) * 6, 1, 1.2, 1, luck(92), [.05, .05, .055]); }

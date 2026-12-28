@@ -1,34 +1,60 @@
 // Names on shops and towers, written on the walls themselves. Data: site/data/s/, made by tools/signs/pack.py, which describes it.
 //
-// The names are real, from public licence lists. How a sign looks is not: colours are made up, except those of some well-known chains.
+// The names are real, from public licence lists. How a sign looks is not: colours are made up, except those of some well-known chains, and so are lettering and kind of sign.
+// Near the camera shops.js puts the same names on the fronts it builds; the ones here fold up there (uNear).
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { readSigns, unzip } from './shapes.js';
-const CELL = 2000, PART = 500, EM = 48, PAD = 6, FONT = `700 ${EM}px "Helvetica Neue", Helvetica, Arial, sans-serif`;   // EM: pixels to a letter's full height
+const CELL = 2000, PART = 500, EM = 48, PAD = 6;   // EM: pixels to a letter's full height
+// Lettering: what every device has something like. [font, how wide to draw it, room between letters, all capitals, how tall]
+const [BOLD, NARROW, SERIF, SCRIPT, FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6], FACES = [
+  ['700 # "Helvetica Neue", Helvetica, Arial, sans-serif', 1, .0, 0, 1], ['700 # "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif', .80, .03, 1, 1], ['700 # Georgia, "Times New Roman", "Liberation Serif", serif', 1, .01, 0, 1.04],
+  ['italic 700 # "Snell Roundhand", "Segoe Script", "Brush Script MT", Georgia, "Liberation Serif", serif', 1, 0, 0, 1.12], ['500 # Futura, "Avenir Next", "Century Gothic", "Gill Sans", "Helvetica Neue", Arial, sans-serif', 1, .16, 1, .74], ['700 # Rockwell, "American Typewriter", "Roboto Slab", Georgia, serif', 1, .02, 0, .96], ['400 # "Avenir Next", Futura, "Helvetica Neue", Arial, sans-serif', 1, .05, 0, 1],
+];
+const chance = (t, k) => { let h = k * 7919 + 17; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
+/** Which trade the colours of a sign were chosen for (looks.json in tools/signs), by the board's colour and that of its letters. */
+const TRADES = { eat: '8c1c13fff3df 1c1c1cf4e3b5 12372af3ead2 f3ead25b1a12 27323fffffff b5541cfff6e8 4a1a2cf6e6d8 1f3b57fff6df f6f2ea1c1c1c 5a3b22f8ecd6', food: 'c4201afff34d f0c4199b1410 0f6b36ffffff 16437effffff ffffffb3150f 0f6b36fff34d', hair: 'f4dfe67a1f4b 5c2a5effffff ffffff222222 9b2f56ffffff', shop: '111111ffffff f5f3ee1c1c1c 1f2f4dffffff 7c1f1fffffff e9e2d23a2c1c 274a3cffffff 3b3b3bffffff', care: 'ffffff0f6b4a 0f6b4affffff ffffff16437e' };
+export const trade = pair => { const k = pair.join(''); for (const t in TRADES) if (TRADES[t].includes(k)) return t; return 'chain'; };
 
 /** Every letter in use, drawn once into one picture. */
 class Letters {
   constructor(side) {
-    this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = this.side = side; this.g = this.canvas.getContext('2d', { willReadFrequently: false }); this.g.font = FONT; this.g.textBaseline = 'alphabetic'; this.g.fillStyle = '#fff';
+    this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = this.side = side; this.g = this.canvas.getContext('2d', { willReadFrequently: false }); this.g.textBaseline = 'alphabetic'; this.g.fillStyle = '#fff';
     this.at = new Map(); this.x = PAD; this.y = 0; this.row = Math.ceil(EM * 1.34) + PAD; this.g.fillRect(0, 0, 4, 4); this.x = 12;   // a white corner, for the boards
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.generateMipmaps = true; this.texture.minFilter = THREE.LinearMipmapLinearFilter; this.texture.anisotropy = 8; this.texture.flipY = false;
   }
   /** Where a letter is in the picture, and how wide it is, 1 being its full height. */
-  get(c) {
-    let l = this.at.get(c); if (l) return l; const wide = this.g.measureText(c).width, w = Math.ceil(wide) + PAD * 2; if (this.x + w > this.side) { this.x = 0; this.y += this.row; }
-    if (this.y + this.row > this.side) return this.at.get('?') || { u: 0, v: 0, w: 0, h: 0, wide: .5, pad: 0 };
+  get(c, face = 0) {
+    const key = c + face; let l = this.at.get(key); if (l) return l; this.g.font = FACES[face][0].replace('#', EM + 'px'); const wide = this.g.measureText(c).width, w = Math.ceil(wide) + PAD * 2; if (this.x + w > this.side) { this.x = 0; this.y += this.row; }
+    if (this.y + this.row > this.side) return this.at.get('?0') || { u: 0, v: 0, w: 0, h: 0, wide: .5, pad: 0 };
     if (c.trim()) this.g.fillText(c, this.x + PAD, this.y + EM + PAD / 2); l = { u: this.x / this.side, v: this.y / this.side, w: w / this.side, h: this.row / this.side, wide: wide / EM, pad: PAD / EM, blank: !c.trim() };
-    this.at.set(c, l); this.x += w; this.texture.needsUpdate = true; return l;
+    this.at.set(key, l); this.x += w; this.texture.needsUpdate = true; return l;
   }
+}
+
+/** Corners of flat pieces, growing as needed. */
+export class Flat {
+  constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.G = []; this.S = []; this.I = []; }
+  /** Four corners against the clock, their place in the picture, the way they face, a colour, how much of it shines at night, and the place whose distance decides if it is drawn: [x, z, 1 to fold up near the camera, 0 never, -1 far away]. */
+  quad(p, [u, v, w, h], n, colour, shade, glow, spot) { const k = this.P.length / 3; for (const c of p) this.P.push(...c); this.U.push(u, v + h, u + w, v + h, u + w, v, u, v); for (let i = 0; i < 4; i++) { this.N.push(...n); this.C.push(colour.r * shade, colour.g * shade, colour.b * shade); this.G.push(glow); this.S.push(...spot); } this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  mesh(material) { const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3], ['glow', this.G, 1], ['spot', this.S, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.I); return new THREE.Mesh(g, material); }
 }
 
 export class Signs {
   constructor(base, small) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.letters = new Letters(small ? 1024 : 2048);
-    const make = more => { const m = new THREE.MeshBasicMaterial({ map: this.letters.texture, vertexColors: true, fog: true, ...more }); m.onBeforeCompile = s => { s.uniforms.uDay = shared.uDay; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(.62, .92, uDay);'); }; return m; };
-    this.board = make({}); this.ink = make({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.letters = new Letters(small ? 1024 : 2048); this.near = { value: 0 };
+    this.board = this.material({ side: THREE.DoubleSide }); this.ink = this.material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   }
-  async start() { const v = await fetch(this.base + 's/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.colours = v.colours.map(p => p.map(c => new THREE.Color('#' + c))); this.files = new Set(v.files); }
+  /** Boards and letters take the light of the street; at night some shine. */
+  material(more) {
+    const m = new THREE.MeshLambertMaterial({ map: this.letters.texture, vertexColors: true, ...more });
+    m.onBeforeCompile = s => {
+      s.uniforms.uDay = shared.uDay; s.uniforms.uNear = this.near; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; attribute vec3 spot; varying float vGlow, vShown; uniform float uNear;').replace('#include <project_vertex>', `#include <project_vertex>
+        vGlow = glow; float gap = distance(cameraPosition.xz, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); vShown = spot.z < -.5 ? 1. - smoothstep(uNear * .87, uNear, gap) : 1.; if (spot.z > .5 && gap < uNear * .87 || spot.z < -.5 && gap > uNear) gl_Position = vec4(2., 2., 2., 1.);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying float vGlow, vShown;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 lit = diffuseColor.rgb; diffuseColor.rgb *= mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a *= vShown;').replace('#include <opaque_fragment>', 'outgoingLight += lit * (mix(.10, 0., uDay) + vGlow * mix(1.05, .12, uDay));\n#include <opaque_fragment>');
+    }; return m;
+  }
+  async start() { const v = await fetch(this.base + 's/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.colours = v.colours.map(p => p.map(c => new THREE.Color('#' + c))); this.trades = v.colours.map(trade); this.files = new Set(v.files); }
 
   /** Show the signs around (x, y): boards from further off, words from nearby. */
   update(x, y, D, on) {
@@ -40,23 +66,41 @@ export class Signs {
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) if (p.board) p.board.visible = p.ink.visible = false; if (this.cells.size > (this.small ? 6 : 14)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) if (p.board) for (const m of [p.board, p.ink]) { this.object.remove(m); m.geometry.dispose(); } } }
   }
+  /** All names in a square, for shops.js: an empty list where there are none, nothing while they load. */
+  names(k) { const [i, j] = k.split('_').map(Number); if (!this.files) return null; if (!this.files.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) return []; return this.cells.get(k)?.all; }
   load(k, file) {
-    const c = { used: 0, parts: [] }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}s/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
+    const c = { used: 0, parts: [], all: null }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}s/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
     p.then(async all => {
-      if (!all[k]) return; const [i, j] = k.split('_').map(Number), parts = new Map(); for (const s of readSigns(await unzip(all[k]))) { const a = Math.floor(s.x / PART), b = Math.floor(s.y / PART), key = a * 9 + b; let q = parts.get(key); if (!q) parts.set(key, q = { x: i * CELL + a * PART, y: j * CELL + b * PART, list: [] }); s.x -= a * PART; s.y -= b * PART; q.list.push(s); }
+      if (!all[k]) { c.all = []; return; } const [i, j] = k.split('_').map(Number), parts = new Map(), list = readSigns(await unzip(all[k])); c.all = list.map(s => ({ ...s, x: s.x + i * CELL, y: s.y + j * CELL }));
+      for (const s of list) { const a = Math.floor(s.x / PART), b = Math.floor(s.y / PART), key = a * 9 + b; let q = parts.get(key); if (!q) parts.set(key, q = { x: i * CELL + a * PART, y: j * CELL + b * PART, list: [] }); s.x -= a * PART; s.y -= b * PART; q.list.push(s); }
       if (!c.dead) { c.parts = [...parts.values()]; this.changed = true; }
     }).catch(() => this.cells.delete(k));
     return c;
   }
+  /** How a sign is made: lettering, kind (0 a painted board, 1 a box with light in it, 2 letters without a board) and trade. The same name always gets the same. */
+  look(s) {
+    const t = this.trades[s.colour], a = chance(s.text, 1), b = chance(s.text, 2), pick = (...l) => { let v = a; for (const [p, f] of l) { if (v < p) return f; v -= p; } return BOLD; };
+    const face = t === 'eat' ? pick([.26, SERIF], [.17, SCRIPT], [.20, FINE], [.17, NARROW], [.08, SLAB]) : t === 'food' ? pick([.45, NARROW], [.08, SLAB]) : t === 'hair' ? pick([.34, SCRIPT], [.34, FINE], [.12, SERIF]) : t === 'shop' ? pick([.32, FINE], [.24, SERIF], [.16, NARROW], [.08, SCRIPT]) : t === 'care' ? pick([.4, NARROW]) : BOLD;
+    const made = t === 'eat' ? b < .52 ? 0 : b < .86 ? 2 : 1 : t === 'food' ? b < .7 ? 1 : 0 : t === 'hair' ? b < .5 ? 1 : b < .75 ? 2 : 0 : t === 'shop' ? b < .42 ? 0 : b < .8 ? 2 : 1 : b < .6 ? 1 : 2; return { face, made, trade: t };
+  }
+  /** Write `text`, its middle at (0, 0) of `at(u, y, out)`, no wider than `wide` and no taller than `tall` metres. `thick`: metres that solid letters stand out. Returns how wide it is. */
+  write(out, text, face, at, n, { wide, tall, colour, glow = 0, spot, thick = 0, off = 0, side = .45 }) {
+    const [, squeeze, gap, capitals, high] = FACES[face], letters = [...(capitals ? text.toUpperCase() : text)].map(c => this.letters.get(c, face)), long = letters.reduce((a, l) => a + l.wide * squeeze + gap, -gap), k = Math.min(tall * 1.36 * high, wide / long), low = -k * .355, S = this.letters.side;   // k: metres to a letter's full height
+    const layers = thick ? k > .2 ? 4 : 2 : 0;
+    for (let q = 0; q <= layers; q++) { let x = -long * k / 2; const o = off + (layers ? thick * q / layers : 0), shade = layers && q < layers ? side : 1;
+      for (const l of letters) { if (!l.blank && l.w) { const a = x - l.pad * k * squeeze, b = a + l.w * S / EM * k * squeeze, top = low + (EM + PAD / 2) / EM * k, foot = top - l.h * S / EM * k; out.quad([at(a, foot, o), at(b, foot, o), at(b, top, o), at(a, top, o)], [l.u, l.v, l.w, l.h], n, colour, shade, glow * shade, spot); } x += (l.wide * squeeze + gap) * k; } }
+    return long * k;
+  }
   build(p) {
-    const board = { P: [], U: [], C: [], I: [] }, ink = { P: [], U: [], C: [], I: [] }, quad = (m, a, b, c, d, u, v, w, h, colour, shade = 1) => { const n = m.P.length / 3; m.P.push(...a, ...b, ...c, ...d); m.U.push(u, v + h, u + w, v + h, u + w, v, u, v); for (let i = 0; i < 4; i++) m.C.push(colour.r * shade, colour.g * shade, colour.b * shade); m.I.push(n, n + 1, n + 2, n, n + 2, n + 3); }, dot = 1 / this.letters.side;
+    const board = new Flat(), ink = new Flat(), dot = 1 / this.letters.side, white = [dot, dot, dot, dot];
     for (const s of p.list) {
-      const nx = Math.cos(s.turn), ny = Math.sin(s.turn), [back, front] = this.colours[s.colour] || this.colours[0], tall = s.size > 2, bare = back.equals(front), out = tall ? .5 : bare ? .12 : .3, at = (along, up, off) => [s.x - ny * along + nx * off, s.z + up, -(s.y + nx * along + ny * off)], half = s.w / 2, h = s.size * .74;
-      if (!bare) { quad(board, at(-half, -h, out), at(half, -h, out), at(half, h, out), at(-half, h, out), dot, dot, dot, dot, back); quad(board, at(-half, h, out), at(half, h, out), at(half, h, 0), at(-half, h, 0), dot, dot, dot, dot, back, .8); }   // the board, and its upper edge
-      const letters = [...s.text].map(c => this.letters.get(c)), long = letters.reduce((a, l) => a + l.wide, 0), k = Math.min(s.size * 1.3, (s.w - (bare ? 0 : .3)) / long); let x = -long * k / 2; const low = -k * .36;   // k: metres to a letter's full height
-      for (const l of letters) { if (!l.blank && l.w) { const a = x - l.pad * k, b = a + l.w * this.letters.side / EM * k, top = low + (EM + PAD / 2) / EM * k, foot = top - l.h * this.letters.side / EM * k; quad(ink, at(a, foot, out + .06), at(b, foot, out + .06), at(b, top, out + .06), at(a, top, out + .06), l.u, l.v, l.w, l.h, front); } x += l.wide * k; }
+      const nx = Math.cos(s.turn), ny = Math.sin(s.turn), [back, front] = this.colours[s.colour] || this.colours[0], tall = s.size > 2, bare = back.equals(front), n = [nx, 0, -ny], spot = [s.x, -s.y, tall || bare || s.z > 5.5 ? 0 : 1], at = (along, up, off) => [s.x - ny * along + nx * off, s.z + up, -(s.y + nx * along + ny * off)];
+      if (tall || bare) { this.write(ink, s.text, BOLD, at, n, { wide: s.w, tall: s.size * .956, colour: front, glow: .75, spot, off: tall ? .56 : .18 }); continue; }
+      const L = this.look(s), half = s.w / 2, h = s.size * .5, o = L.made === 1 ? .24 : .12; if (L.made < 2) { board.quad([at(-half, -h, o), at(half, -h, o), at(half, h, o), at(-half, h, o)], white, n, back, 1, L.made ? .8 : .12, spot); board.quad([at(-half, h, o), at(half, h, o), at(half, h, 0), at(-half, h, 0)], white, [0, 1, 0], back, 1, 0, spot); }
+      else board.quad([at(-half, -h, .03), at(half, -h, .03), at(half, h, .03), at(-half, h, .03)], white, n, back, 1, .1, spot);
+      this.write(ink, s.text, L.face, at, n, { wide: s.w - .4, tall: s.size * .62, colour: front, glow: L.made ? .9 : .3, spot, off: L.made < 2 ? o + .03 : .12 });
     }
-    const mesh = (m, material, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(m.U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(m.C, 3)); g.setIndex(m.I); const v = new THREE.Mesh(g, material); v.position.set(p.x, 0, -p.y); v.renderOrder = order; this.object.add(v); return v; };
-    p.board = mesh(board, this.board, 0); p.ink = mesh(ink, this.ink, 2); p.list = null; this.changed = true;
+    const add = (m, material, order) => { const v = m.mesh(material); v.position.set(p.x, 0, -p.y); v.renderOrder = order; v.receiveShadow = !this.small; this.object.add(v); return v; };
+    p.board = add(board, this.board, 0); p.ink = add(ink, this.ink, 2); p.list = null; this.changed = true;
   }
 }

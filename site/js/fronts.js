@@ -4,7 +4,7 @@
 // As with the things in the street, each kind has a detailed shape for nearby and a cheap one further out, each drawn in one go from a list that is written anew when the camera has moved a few metres.
 import * as THREE from 'three';
 import { shared } from './railway.js';
-import { ESCAPE, ROW, SHED } from './front-places.js';
+import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
 import { KINDS, MADE, shape } from './front-shapes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, SHORT = 235;   // metres; kinds drawn no further than SHORT are kept apart, so that they cost nothing further out
@@ -57,9 +57,9 @@ function placed(m, uniforms) {
 }
 
 export class Fronts {
-  /** `ask` is City.ask. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
+  /** `ask` is City.ask. `shops` is how far shops.js draws shops, with awnings of their own. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
   constructor(base, small, ask) {
-    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 60000 : 170000; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.from = 0;
+    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 60000 : 170000; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.shops = { value: 0 }; this.from = 0;
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze }, make = side => placed(new THREE.MeshLambertMaterial({ side, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms);
     this.material = make(THREE.FrontSide); this.both = make(THREE.DoubleSide); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uniforms); this.dark();
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
@@ -92,7 +92,7 @@ export class Fronts {
   }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
-    this.ask('fronts', 'd/' + file, { cell: k, roads: roads.has(k) ? 'g/' + file : null, real: 'fronts.json' }).then(v => { if (!c.dead) this.fill(c, v.list); }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
+    this.ask('fronts', 'd/' + file, { cell: k, roads: roads.has(k) ? 'g/' + file : null, real: 'fronts.json' }).then(v => { if (!c.dead) { this.fill(c, v.list); this.onshops?.(k, v.shops); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
   }
   /** Sort a square's things by patch, in each those seen from far first. */
   fill(c, list) {
@@ -124,7 +124,7 @@ export class Fronts {
         const at = (a * SIDE + b) * 2, from = c.start[at]; if (from === c.start[at + 2]) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > most + 71 || !this.sees(planes, mx, 8, mz, 85 + gap * .04)) continue;
         const to = c.start[at + (Math.hypot(gap - 71, p.y) < SHORT * scale || gap < 71 && p.y < SHORT * scale ? 2 : 1)];
         for (let q = from; q < to; q++) {
-          const o = q * ROW, kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04)) continue;
+          const o = q * ROW, kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || kind === AWNING && d < this.shops.value * .93 || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04)) continue;
           const k = this.kinds[kind] || this.kind(kind); if (d < K.near * scale) { add(k.near, r, o, cx, cz, 255); if (kept < 6000) { late[kept++] = c; late[kept++] = o; } } else add(k.far, r, o, cx, cz, Math.round(255 * Math.min(1, (far - d) / (far * .14))));
           if (K.foot && d < 230 * scale && this.spots < 1500) { const s = this.spots++ * 4, [f0, f1, wide, strong] = K.foot, l = K.long ? r[o + 5] : 1; spot.array.set([X - ox, kind === SHED ? 1 : 0, Z - oz, r[o + 4]], s); half.array.set([(f1 - f0) * l / 2, wide, (f0 + f1) * l / 2, strong * Math.min(1, (230 * scale - d) / (60 * scale))], s); }
         }
