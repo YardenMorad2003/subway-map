@@ -5,15 +5,16 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
+import { Screens } from './screens.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
 const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15 };   // as in tools/places/kit.py
 
-const PLACE = `attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; uniform float uNow;
+const PLACE = `attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   /** Cloth in the wind: it hangs from its pole at x = 0. */
   vec3 waved(vec3 p) { float t = uNow * 3.1 + more.y * .7, a = min(p.x, 1.); p.z += a * (.17 * sin(p.x * 4.2 - t) + .07 * sin(p.x * 9.1 - t * 1.7 + p.y * 2.)); p.y -= p.x * p.x * .10 + a * .05 * sin(p.x * 3. - t * .8); return p; }`;
-const LOOK = `varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; uniform float uDay, uNow; uniform vec3 uHaze, uSkyTop;
+const LOOK = `varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uDay, uNow; uniform vec3 uHaze, uSkyTop;
   float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float cloud(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(dice(i), dice(i + vec3(1,0,0)), f.x), mix(dice(i + vec3(0,1,0)), dice(i + vec3(1,1,0)), f.x), f.y), mix(mix(dice(i + vec3(0,0,1)), dice(i + vec3(1,0,1)), f.x), mix(dice(i + vec3(0,1,1)), dice(i + 1.), f.x), f.y), f.z); }
   /** Noise with bumps \`size\` metres wide, which fades to its middle where a pixel is too large for it. */
@@ -29,9 +30,10 @@ function placed(m, uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', `vec3 way = normal; if (tint.a * 255. > ${MADE.FLAG - .5} && tint.a * 255. < ${MADE.FLAG + .5}) { float t = uNow * 3.1 + more.y * .7; way = normalize(vec3(-.6 * cos(position.x * 4.2 - t) * min(position.x * 2., 1.), 0., 1.)) * sign(normal.z); } vec3 objectNormal = turned(way);`)
-      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = more; vOwn = position * spot.w; vRaw = position; vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open;`);
+      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = more; vOwn = position * spot.w; vRaw = position; { vec3 e = cameraPosition - (modelMatrix * vec4(spot.x, more.x, spot.y, 1.)).xyz; float c = cos(spot.z), s = sin(spot.z); vEye = vec3(e.x * c - e.z * s, e.y, e.z * c + e.x * s); } vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open;`);
     if (own) { s.vertexShader = s.vertexShader.replace(/vec3 way = normal;[^\n]*/, ''); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <map_fragment>', `if (vTint.a > ${MADE.WATER - .5} && vTint.a < ${MADE.SPRAY + .5}) discard;`); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
+        if (vMore.w > 0. && vOwn.y < -.02) { vec3 hole = vEye + (vOwn - vEye) * (vEye.y / (vEye.y - vOwn.y)); if (abs(hole.x) > floor(vMore.w) * .05 || abs(hole.z) > fract(vMore.w) * 100.) discard; }   // what is sunk into the ground shows only through its own hole
         int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), P = vOwn + vMore.y * 3.7; float shine = 0., clear = 1., night = 1. - uDay, fine = length(fwidth(vOwn)) * .7, tilt = 0.;   // fine: metres to a pixel
         vec3 out_ = normalize((vec4(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), 0.) * viewMatrix).xyz); vec3 bumpy = vec3(0.);
         if (made == ${MADE.STONE} || made == ${MADE.BLOCKS} || made == ${MADE.ROCK}) {
@@ -49,8 +51,8 @@ function placed(m, uniforms) {
         else if (made == ${MADE.WATER}) {
           vec2 p = vOwn.xz; float t = uNow * 1.6, k = 1. - smoothstep(.04, .5, fine); bumpy = vec3(cloud(vec3(p * 3.1, t)) + .5 * cloud(vec3(p * 9., t * 1.7)) - .75, 0., cloud(vec3(p.yx * 3.1 + 9., t)) + .5 * cloud(vec3(p.yx * 9. + 4., t * 1.7)) - .75) * .26 * k; shine = 1.7; base *= .8 + .4 * cloud(vec3(p * 1.7, t * .3));
         } else if (made == ${MADE.SPRAY}) {   // water in the air: white, with holes that fall
-          float t = uNow * 5.5, a = cloud(vec3(vOwn.x * 9., vOwn.y * 3. + t, vOwn.z * 9.)), b = cloud(vec3(vOwn.x * 23., vOwn.y * 8. + t * 2.7, vOwn.z * 23.)); clear = smoothstep(.34, .70, a * .62 + b * .38 + .10) * vTint.r * .85; base = vec3(.80, .86, .90); glow = base * .10 * uDay;
-        } else if (made == ${MADE.REDGLASS}) { float run = grain(vec3(P.x * .8, P.y * 9., P.z * 3.), 1., fine); glow = base * mix(1.15, .20, uDay) * (.75 + .5 * run); shine = .6; }
+          float t = uNow * 5.5, a = cloud(vec3(vOwn.x * 9., vOwn.y * 3. + t, vOwn.z * 9.)), b = cloud(vec3(vOwn.x * 23., vOwn.y * 8. + t * 2.7, vOwn.z * 23.)); clear = mix(smoothstep(.34, .70, a * .62 + b * .38 + .10), .5, smoothstep(.03, .10, fine)) * vTint.r * .85; base = vec3(.80, .86, .90); glow = base * .10 * uDay;
+        } else if (made == ${MADE.REDGLASS}) { float run = grain(vec3(P.x * .8, P.y * 9., P.z * 3.), 1., fine); glow = base * mix(.55, .20, uDay) * (.75 + .5 * run); shine = .6; }
         else if (made == ${MADE.LAMP}) { glow = base * mix(1.9, .10, uDay); base = base * .4 + .3; }
         else if (made == ${MADE.NEON}) { float chase = .55 + .45 * sin(vOwn.x * 1.3 + vOwn.y * 1.7 + vOwn.z * 1.3 - uNow * 4. + vMore.y); glow = base * mix(1.6, .42, uDay) * chase; }
         else if (made == ${MADE.FLAG}) { base = stars(vRaw.xy, length(fwidth(vRaw.xy)) * .7) * (.9 + .2 * out_.y); glow = base * .22 * uDay; }
@@ -93,18 +95,18 @@ export class Places {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;
     this.parts = d.parts.map(([name, ...versions]) => ({ name, far: versions.at(-1)[3], list: [], versions: versions.map(v => { const from = at; at += v[1] * 8 + v[2] * 6; return { from, about: v, far: v[3], faces: v[2], n: 0 }; }) })); this.bytes = bytes; this.tones = tones;
     for (const [part, x, y, z, turn, scale, seed] of d.put) this.parts[part].list.push({ x, y, z, turn: turn * Math.PI / 180, scale, seed });
-    this.high = d.high || {};
+    if (d.screens?.length) { this.screens = new Screens(d.screens, this.small); this.object.add(this.screens.object); }
   }
   /** A version is unpacked when it is first needed. */
   mesh(p, v) {
-    if (v.mesh) return v.mesh; const [g] = shaped(this.bytes, v.from, v.about, this.tones); g.computeBoundingSphere(); p.size ??= g.boundingSphere.center.length() + g.boundingSphere.radius;
+    if (v.mesh) return v.mesh; const [g] = shaped(this.bytes, v.from, v.about, this.tones); g.computeBoundingSphere(); if (p.sunk === undefined) { const a = g.attributes.position.array; let x = 0, z = 0; for (let i = 0; i < a.length; i += 3) if (a[i + 1] < -.02) { x = Math.max(x, Math.abs(a[i])); z = Math.max(z, Math.abs(a[i + 2])); } p.sunk = Math.ceil(x * 20) + z / 100; } /* half the width and depth of its hole, in one number */ p.size ??= g.boundingSphere.center.length() + g.boundingSphere.radius;
     for (const name of ['spot', 'more']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, p.list.length) * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
     g.instanceCount = 0; const m = v.mesh = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = true; m.customDepthMaterial = this.cast; this.object.add(m); return m;
   }
   /** `on`: the realistic look; without it only the large ones show. D: metres from the camera to what it looks at. */
   update(camera, on, D, ms) {
     this.now.value = ms / 1000 % 3600; if (!this.asked && D < 60000) { this.asked = true; this.load().catch(() => setTimeout(() => this.asked = false, 8000)); } if (!this.parts.length) return;
-    this.object.visible = D < 60000; if (!this.object.visible) return; const p = camera.position, w = this.was, way = this.way; camera.getWorldDirection(way); if (w.on === on && w.fov === camera.projectionMatrix.elements[0] && w.most === this.most && Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 + p.y * .01 && way.dot(w.way) > .9995) return;
+    this.object.visible = D < 60000; if (!this.object.visible) return; this.screens?.update(camera, on, ms); const p = camera.position, w = this.was, way = this.way; camera.getWorldDirection(way); if (w.on === on && w.fov === camera.projectionMatrix.elements[0] && w.most === this.most && Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 + p.y * .01 && way.dot(w.way) > .9995) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: camera.projectionMatrix.elements[0], most: this.most, on }); w.way.copy(way); this.seen.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let i = 0; i < 4; i++) { this.faces = this.list(p, ox, oz, on); if (this.faces > this.budget && this.fit > .4) this.fit *= .85; else { if (this.faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05); break; } }
     for (const q of this.parts) for (const v of q.versions) if (v.mesh) { const m = v.mesh; m.visible = v.n > 0; if (!v.n) continue; m.position.set(ox, 0, oz); m.geometry.instanceCount = v.n; for (const k of ['spot', 'more']) { const a = m.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v.n * 4); a.needsUpdate = true; } }
@@ -116,7 +118,7 @@ export class Places {
       for (const s of q.list) {
         const X = s.x, Z = -s.y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (p.y - s.z) ** 2), k = (q.far < HERO ? reach : this.small ? .8 : 1) * s.scale, far = q.far * k; if (d > far) continue; if (q.size === undefined) this.mesh(q, q.versions[0]);
         const r = q.size * s.scale + 6 + d * .03; if (!this.sees(X, s.z, Z, r)) continue; let i = 0; while (i < q.versions.length - 1 && d > q.versions[i].far * (this.small ? .7 : 1) * this.fit * s.scale) i++; const v = q.versions[i], m = this.mesh(q, v), o = v.n++ * 4, a = m.geometry.attributes.spot.array, b = m.geometry.attributes.more.array;
-        a[o] = X - ox; a[o + 1] = Z - oz; a[o + 2] = s.turn; a[o + 3] = s.scale; b[o] = s.z; b[o + 1] = s.seed; b[o + 2] = Math.min(1, (far - d) / (far * .12)); b[o + 3] = 0; faces += v.faces;
+        a[o] = X - ox; a[o + 1] = Z - oz; a[o + 2] = s.turn; a[o + 3] = s.scale; b[o] = s.z; b[o + 1] = s.seed; b[o + 2] = Math.min(1, (far - d) / (far * .12)); b[o + 3] = q.sunk; faces += v.faces;
       }
     } return faces;
   }
