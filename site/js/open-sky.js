@@ -46,6 +46,7 @@ export class OpenSky {
           float y = uEye.y + slope * hit; vec2 w = uEye.xz + flat_ * hit; float house = rnd(floor(w / 14.)), stripe = rnd(vec2(floor(y / 3.4), floor(dot(w, vec2(.7, .72)) / 2.6))), lit = max(dot(-flat_, uSunWay.xz), 0.) * smoothstep(6., 26., y);
           vec3 wall = house < .45 ? vec3(.30, .19, .14) : house < .8 ? vec3(.48, .42, .33) : vec3(.34, .34, .34); float pane = step(.5, fract(y / 3.4)) * step(.5, fract(dot(w, vec2(.7, .72)) / 2.6)) * step(.6, y);
           c = wall * (uSkyTint * .42 + uSunTint * lit * 1.35) * (1. - .55 * pane) + (1. - uDay) * pane * step(.66, stripe) * vec3(.80, .56, .30); c = mix(c, uHaze, (1. - exp(-hit / 1500.)) * uDay);
+          c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * .42, max(uEye.w - 1., 0.) * uDay);   // from high up, glass shows the lower, shaded part of the streets, not the sunny walls at the height of the eye
         } else if (d.y < 0.) c = mix(ground, uHaze, smoothstep(-.05, 0., d.y) * (uEye.w > 0. ? .4 : .7)); else c = skyAt(d);
         gl_FragColor = vec4(sqrt(clamp(c * .5, 0., 1.)), 1.);
       }`);
@@ -69,7 +70,7 @@ export class OpenSky {
     }
     if (!this.todo.length) {   // look around
       const p = camera.position, low = D < 700 && strong > 0, seen = [low ? Math.round(p.x / 9) + '_' + Math.round(p.z / 9) + '_' + Math.round(p.y / 4) : 'high', Math.round(sky.uWind.value / 6), [...sky.uHaze.value.toArray(), ...sky.uSunTint.value.toArray(), ...light.uSunWay.value].map(v => Math.round(v * 40)).join('_'), this.key].join();
-      if (seen !== this.seen && (force || ms >= (this.dueRound || 0))) { this.seen = seen; this.dueRound = ms + 250; this.around ||= this.make(sky); const u = this.around.uniforms, b = this.box; if (b) { u.uBox.value.set(b[0], b[1]); u.uSize.value = b[3]; } u.uEye.value.set(p.x, Math.min(Math.max(p.y, 1.5), 60), p.z, low && b ? 1 : 0); this.todo = [() => { this.paint(this.around, this.round); this.paint(this.soften, this.done, 0, [0, n, n, side]); this.ready(); light.uAround.value[0] = 1; }]; }
+      if (seen !== this.seen && (force || ms >= (this.dueRound || 0))) { this.seen = seen; this.dueRound = ms + 250; this.around ||= this.make(sky); const u = this.around.uniforms, b = this.box; if (b) { u.uBox.value.set(b[0], b[1]); u.uSize.value = b[3]; } u.uEye.value.set(p.x, Math.min(Math.max(p.y, 1.5), 60), p.z, low && b ? 1 + smoothstep(p.y, 60, 160) : 0); this.todo = [() => { this.paint(this.around, this.round); this.paint(this.soften, this.done, 0, [0, n, n, side]); this.ready(); light.uAround.value[0] = 1; }]; }
     }
     do this.todo.shift()?.(); while (force && this.todo.length); if (force && this.box && !this.seen) this.update(city, x, z, D, strong, camera, sky, ms, true);
   }
