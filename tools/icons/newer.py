@@ -17,9 +17,9 @@ LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 shape = lambda rings: shapely.make_valid(shapely.Polygon(rings[0], rings[1:]))
 
 
-def raised(name, key, *blocks):
+def raised(name, key, *blocks, held=LIST):
     """blocks: (height, where, wall). where: 'lot', a rectangle (left, low, right, high), a list of corners, or numbers of OSM's parts in a set; wall: a style, or [(up to this height, style), ..., style for the rest]."""
-    x, y, turn, lot, parts = LIST[str(key)]; lot = shape(lot); b = Building(name, x, y, turn); out, walls = [], []
+    x, y, turn, lot, parts = held[str(key)]; lot = shape(lot); b = Building(name, x, y, turn); out, walls = [], []
     for high, where, wall in blocks:
         g = lot if isinstance(where, str) else shapely.union_all([shape(parts[i][1]) for i in where], grid_size=.05) if isinstance(where, set) else shapely.intersection(shapely.buffer(lot, .5, join_style='mitre'), shapely.box(*where) if isinstance(where, tuple) else shapely.Polygon(where))
         low = 0
