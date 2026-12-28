@@ -4,7 +4,7 @@
 // is one texture that wraps around: a piece of the city always lands in the same slot, so moving only replaces what has gone out of sight,
 // and memory never grows. A small table per level says which piece is in each slot, and how far it has faded in.
 import * as THREE from 'three';
-import { shared } from './railway.js';
+import { sky } from './sky.js';
 
 const PIECE = 512, WHOLE = { x: -125000, z: -162000, size: 320000 };
 const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 3600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
@@ -24,7 +24,7 @@ export const PHOTO = `
   }`;
 
 export class Earth {
-  constructor(base, small, renderer) {
+  constructor(base, small, renderer, wind) {
     this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0; this.live = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: new THREE.Vector4(1, 1, 1, 1) } };
     this.levels = LEVELS.map((l, i) => {
@@ -32,7 +32,7 @@ export class Earth {
       table.needsUpdate = true; this.uniforms.uSlots.value.setComponent(i, n); this.uniforms['uP' + i] = { value: v.texture }; this.uniforms['uS' + i] = { value: table }; return v;
     });
     this.whole = new THREE.ExternalTexture(); this.uniforms.uP4 = { value: this.whole };
-    this.object = new THREE.Group(); this.object.add(this.sky = sky());
+    this.object = new THREE.Group(); this.object.add(this.sky = sky(wind));
   }
   get waiting() { return this.jobs.size + this.done.length; }
 
@@ -100,18 +100,4 @@ export class Earth {
   }
   /** After the phone took the graphics memory back. */
   again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.terminate(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
-}
-
-/** A sky that is deeper blue overhead and hazy at the horizon, with a glow around the sun. */
-function sky() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...shared, uReal: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } },
-    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .999; }',
-    fragmentShader: `uniform vec3 uHaze, uSun; uniform float uDay, uReal; varying vec3 vDir;
-      void main() {
-        vec3 d = normalize(vDir); float h = max(d.y, 0.), s = max(dot(d, uSun), 0.);
-        vec3 top = mix(vec3(.004, .008, .022), vec3(.105, .27, .58), uDay), c = mix(uHaze, top, 1. - exp(-h * 3.4));
-        c += (vec3(1., .85, .6) * pow(s, 260.) * .7 + vec3(1., .8, .55) * pow(s, 12.) * .13) * uDay;
-        gl_FragColor = vec4(mix(uHaze, c, uReal), 1.);
-        #include <colorspace_fragment>
-      }` })); m.frustumCulled = false; m.renderOrder = -40; m.visible = false; return m;
 }

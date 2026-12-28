@@ -1,0 +1,112 @@
+// One light for everything: the colours of sun, shade and air at each hour, haze between the houses, and sharp shadows close by.
+//
+// The shader code goes into three.js's own building blocks, so every material that the sun lights, or that fades into the haze, takes it by itself.
+// Materials written from scratch use AIR and the values in `light`, which railway.js hands on in `shared`. In the plain look all of this is switched off.
+import * as THREE from 'three';
+
+const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
+/** Kept as it is when three.js copies a material's values: one texture for all. */
+export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
+/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
+
+/** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
+export const AIR = `uniform vec4 uAir, uAirSun; uniform vec3 uSunWay;
+  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - exp(-d * uAir.w)); }`;
+/** Shader code: openAt(place) is how much of the sky one sees from there, 1 in the open. */
+export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
+  float openAt(vec3 w) {
+    vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
+    vec2 t = textureLod(uOpen, vec2(q.x, 1. - q.y), 0.).rg; return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))), k); }`;
+
+{
+  const C = THREE.ShaderChunk, put = (name, from, to) => { if (!C[name].includes(from)) throw new Error(`three.js has changed: ${name}`); C[name] = C[name].replace(from, to); };
+  C.fog_pars_vertex += '\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n#endif'; C.fog_vertex += '\n#ifdef USE_FOG\n\tvAirAt = mvPosition.xyz;\n#endif';
+  C.fog_pars_fragment += `\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n${AIR}\n#endif`;
+  // Very bright places lose detail slowly instead of turning flat white; everything else keeps its colour.
+  C.opaque_fragment = `#if defined( LAMBERT ) && defined( USE_FOG )
+      { float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (most > .62) outgoingLight *= mix(1., (.62 + .38 * (1. - exp((.62 - most) / .38))) / most, uAirSun.w); }
+    #endif
+    #ifdef USE_FOG
+      outgoingLight = aired(outgoingLight, vAirAt * mat3(viewMatrix));
+    #endif\n` + C.opaque_fragment;
+  C.lights_lambert_pars_fragment += `\n${OPEN}`;
+  C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse )
+      if (uOpenBox.w > 0.) irradiance *= openAt(cameraPosition + (geometryNormal * 1.4 - vViewPosition) * mat3(viewMatrix));
+    #endif\n` + C.lights_fragment_end;
+  // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
+  put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
+  put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
+      vec3 sharp = shadowCoord.xyz * uClose[0].xyz + uClose[1].xyz; vec2 rim = abs(sharp.xy - .5); bool close = max(rim.x, rim.y) < .43 + .06 * interleavedGradientNoise(gl_FragCoord.xy);
+      shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
+  put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
+  put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uSunWay', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+}
+
+// How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
+const HOURS = [
+  [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
+  [-.07, '#59698c', '#1a2c58', '#93a8da', .50, '#9db0de', 1.30, '#77747c', '#4a2c22'],
+  [.00, '#c99f92', '#3a5288', '#ff9f60', 2.30, '#b9bedd', 1.62, '#9a8878', '#a04f22'],
+  [.10, '#dfc6ab', '#4a73ae', '#ffc182', 3.70, '#c6cfe8', 1.62, '#b39a7c', '#7a4a20'],
+  [.32, '#cfdce5', '#3d72b6', '#ffe6c0', 3.60, '#d2dffa', 1.62, '#b5a48a', '#54422a'],
+  [1.0, '#cddde8', '#3569b0', '#fff0d8', 3.20, '#d8e4fc', 1.62, '#b5a48a', '#2c2618'],
+].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
+/** The colours when the sun stands `up` high. */
+export function mood(up) {
+  let i = 0; while (i < HOURS.length - 2 && HOURS[i + 1][0] < up) i++; const a = HOURS[i], b = HOURS[i + 1], t = THREE.MathUtils.smoothstep(up, a[0], b[0]), v = a.map((c, k) => typeof c === 'number' ? c + (b[k] - c) * t : c.clone().lerp(b[k], t));
+  return { air: v[1], top: v[2], sun: v[3], strong: v[4], sky: v[5], soft: v[6], ground: v[7], glow: v[8] };
+}
+/** What reaches open, level ground: from the sun, and from the sky. */
+function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.sky.clone().multiplyScalar(m.soft)]; }
+
+/** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
+export function setLight(m, way, day, amount, D) {
+  const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.085, .105, .16];
+  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + (v - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
+  light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20)]); light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
+  return { sun, sky };
+}
+
+/** The shadow lying on the ground, which has its light painted in already: takes away the sun where something stands in its way, and part of the sky's light between houses. It is drawn straight after the streets, so that lines and layers above them keep their colours. */
+export function groundShade() {
+  const m = new THREE.ShadowMaterial({ opacity: .3, transparent: false, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), own = m.own = { uSunPart: vec(.5, .5, .5), uAmount: { value: 0 } };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
+      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(1. / 2.2)); real = mix(vec3(1.), real, opacity / .34 * exp(-length(ray) * uAir.w)); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power
+      gl_FragColor = vec4(k, 1.);\n`);
+  };
+  return m;
+}
+
+const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DEEP = 4990;
+/** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
+export class TwoShadows {
+  constructor(sun, side) {
+    const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
+    this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
+    this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => this.maps[this.due[i]].frustum; s.updateMatrices = () => this.settle();
+    s.normalBias = .3; s.radius = 1.4;
+  }
+  /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
+  aim(way, camera, target, D) {
+    this.way = way; this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
+  }
+  /** Draw one of them again with the next picture, or both. */
+  next(both) { this.due = both ? [0, 1] : [this.turn++ % 3 === 2 ? 0 : 1]; this.shadow.needsUpdate = true; }
+  settle() {
+    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const one = this.due.length === 1, s = this.shadow, side = this.side;
+    for (const k of this.due) {   // in steps of whole pixels, or edges would crawl as the view moves
+      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = Math.round(m.at.dot(ax) / step) * step, y = Math.round(m.at.dot(ay) / step) * step, z = m.at.dot(az) + 2200;
+      c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
+      s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
+    }
+    s.map.scissorTest = one; const b = this.maps[this.due[0]].box; if (one) s.map.scissor.set(b.x * side, 0, side, side);   // or drawing one would wipe the other
+    const [x, y, z, h] = this.wide.place, [u, v, w, n] = this.close.place, k = h / n; light.uClose.value.set([k, k, 1, 0, .5 - .5 * k + (x - u) / (2 * n), .5 - .5 * k + (y - v) / (2 * n), (w - z) / DEEP, -Math.max(.10, n / side * 6) / DEEP]); s.bias = -Math.max(.6, h / side * 7) / DEEP;
+  }
+}

@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
+import { AIR } from './light.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 
 const CELL = 2000, SIDE = 1024, LAYERS = 4, ORDER = [-13, -12, -11], [ASPHALT, WORN, CONCRETE] = [0, 1, 2];   // pixels and number of the pictures in data/ground.webp
 
 const COMMON = `
-  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uAmount; uniform vec3 uHaze, uSunAt; uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
+  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
   float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1., 0.)), f.x), mix(rand(i + vec2(0., 1.)), rand(i + 1.), f.x), f.y); }
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
@@ -20,7 +21,7 @@ const COMMON = `
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
-    return mix(c * mix(vec3(.085, .105, .16), vec3(1.), uDay), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
+    return mix(aired(c * uTone, vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec3 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about.xyz; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const groundFragment = `${PHOTO} ${COMMON} varying vec3 vAbout; uniform vec2 uCorner;
