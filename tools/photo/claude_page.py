@@ -25,7 +25,8 @@ photos=load(S+'p/index.json'); photos[0]=[]
 for i,q in ((1,50),(2,42)):
     os.makedirs(f'{D}p/{i}',exist_ok=True)
     for k in photos[i]: cv2.imwrite(f'{D}p/{i}/{k}.webp',cv2.imread(f'{S}p/{i}/{k}.webp'),[cv2.IMWRITE_WEBP_QUALITY,q])
-shutil.copyfile(S+'p/3.webp',D+'p/3.webp'); dump(D+'p/index.json',photos)
+for f in ('3','3s'): shutil.copyfile(S+f'p/{f}.webp',D+f'p/{f}.webp')
+dump(D+'p/index.json',photos)
 SHARE=float(os.environ.get('TREES','.4'))
 def thin(v):
     x,y,kind=tight.felled(v); keep=np.arange(len(x))*SHARE%1<SHARE; return tight.trees(x[keep],y[keep],kind[keep])   # an even sample, because neighbours in the list are neighbours on the ground

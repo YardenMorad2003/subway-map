@@ -198,7 +198,7 @@ test('every large building has a wall material, and the photo files are all ther
   const looks = json('looks.json'), photos = json('p/index.json'), bytes = k => Buffer.from(looks.by[k], 'base64'), here = f => fs.existsSync(new URL('../site/data/' + f, import.meta.url));
   for (const p of looks.palette) assert.ok(p.length === 4 && p.every(v => v >= 0 && v < 256) && p[3] <= 9);
   for (const f of ['tall', 'tall_nj', 'tall_metro', 'landmarks']) assert.equal(bytes(f).length, json(f + '.json').length, f);
-  assert.ok(here('p/3.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
+  assert.ok(here('p/3.webp') && here('p/3s.webp')); photos.slice(0, 3).forEach((list, i) => { assert.ok(list.length > 30); for (const k of list) assert.ok(here(`p/${i}/${k}.webp`)); }); for (const k of photos[3]) assert.ok(here(`t/${k}.json`));
 });
 
 test('every big employer says what its number counts, and only those without a main site have no pin', () => {
