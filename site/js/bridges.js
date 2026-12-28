@@ -1,6 +1,7 @@
 // Bridges and raised highways: loads site/data/bridges.json, has bridge-shapes.js build them in the worker, and draws them.
 //
 // The towers, cables, decks and trusses of the great bridges are always there, plain ones from far away and detailed ones close by; other raised decks come in squares of 1000 m around the camera.
+// Phones first get site/data/bridges-far.json, one light shape for each great bridge, and all of the rest only near the ground.
 // Thin bars never get thinner than about a pixel: they fade instead, so nothing flickers. Traffic on the decks is invented, and moves in the shader alone.
 import * as THREE from 'three';
 import { shared } from './railway.js';
@@ -86,40 +87,67 @@ const FINE = 420, GREAT = 700, SEEN = 7000;   // metres: how near raised roads a
 export class Bridges {
   /** @param ask has the worker build something; @param uReal how far the realistic look has faded in */
   constructor(small, ask, uReal) {
-    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.items = []; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.flow = new Flow(small, uReal); this.object.add(this.flow.object); this.waiting = 0;
+    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.items = []; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
   }
+  /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
   async start() {
-    const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }); this.signs.value = board(p.signs); this.great = p.great;
-    p.great.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 350 : GREAT, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); });
-    for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 200 : FINE, build: fine => ({ tile: key, fine }) }); }
+    if (!this.small) return this.wake(); const p = await this.ask('bridges', 'bridges-far.json', { what: { far: 1 } }); this.great = p.great;
+    this.afar = p.shapes.map((g, k) => { const m = this.solid(g); m.castShadow = m.receiveShadow = false; m.position.set(p.great[k].x, 0, -p.great[k].y); m.updateMatrixWorld(); this.object.add(m); return m; }); this.changed = true;
+  }
+  async wake() {
+    this.woken = true; const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
+    p.great.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); });
+    for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
     this.ready = true; this.was = null;
   }
   away(v, x, y, h) {
     let d; if (v.box) d = hypot(max(v.x - x, 0, x - v.x - TILE), max(v.y - y, 0, y - v.y - TILE)); else { const dx = x - v.x, dy = y - v.y, s = max(v.s0, min(v.s1, dx * v.u[0] + dy * v.u[1])); d = hypot(dx - v.u[0] * s, dy - v.u[1] * s); }
     return hypot(d, max(0, h - v.top));
   }
+  /** A mesh of something the worker built. A phone keeps no copy of it in the page once the graphics card has it. */
+  solid(g) {
+    const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingSphere();
+    if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) a.onUpload(function () { this.array = null; });
+    const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; return m;
+  }
   make(v, fine) {
     const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
     this.ask('bridges', 'bridges.json', { what: v.build(fine) }).then(g => {
-      this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, this.material), out = new THREE.Group(); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; out.add(m); out.position.set(v.x, 0, -v.y);
+      this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
+      const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
       if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }
       out.visible = false; if (g.traffic) v.traffic = g.traffic; v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
     }).catch(e => { this.waiting--; v[k] = null; console.warn('A bridge did not load', e); });
   }
   /** The plain shapes near enough to show in the water's mirror (water.js). */
-  mirrored() { return this.object.visible ? this.items.filter(v => v.plain?.mesh && v.d < (v.always ? 8000 : 1500)).map(v => v.plain.mesh) : []; }
+  mirrored() { return this.object.visible && !this.small ? this.items.filter(v => v.plain?.mesh && v.d < (v.always ? 8000 : 1500)).map(v => v.plain.mesh) : []; }
+  /** Where to stand on a great bridge near a place of the map, or null: { b, k, x, y, h, az }, on its k-th ledge. With `reach` also from that many metres beside the bridge, and where land lies below, as long as the place is on the deck. */
+  ledge(x, y, reach) {
+    let best = null, close = 1e9; for (const b of this.great || []) {
+      const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v, o = (y - b.y) * u - (x - b.x) * v; const off = Math.abs(o); if (off >= close || off > b.half + (reach ?? 4) || !(s > b.wet[0] && s < b.wet[1] || reach >= 0 && off < b.half && s > b.s[0] + 4 && s < b.s[1] - 4)) continue;
+      let k = 0, least = 1e9; b.paths.forEach(([a, c], i) => { const d = Math.abs(o - (a + c) / 2); if (d < least) { least = d; k = i; } }); best = { b, k, az: Math.atan2(-u, v) }; close = off; [best.x, best.y, best.h] = this.keep(best, x, y);
+    } return best;
+  }
+  /** The place on a ledge that is nearest to (x, y), and its height. */
+  keep({ b, k }, x, y) {
+    const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, [a, c, up] = b.paths[k], s = max(b.s[0] + 4, min(b.s[1] - 4, (x - b.x) * u + (y - b.y) * v)), o = max(a, min(c, (y - b.y) * u - (x - b.x) * v)), n = b.high.length - 1, t = max(0, min(n, (s - b.s[0]) / 20)), i = min(n - 1, floor(t));
+    return [b.x + u * s - v * o, b.y + v * s + u * o, b.high[i] + (b.high[i + 1] - b.high[i]) * (t - i) + up];
+  }
   drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
   /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
   update(camera, pixel, high, cars, time, D) {
-    this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6; if (!this.ready) return; const p = camera.position, moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.items, p, cars, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
-    let left = 14 - this.waiting; const todo = [];
+    this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6, p = camera.position;
+    if (this.small && this.low !== p.y < (this.low ? 1500 : 700)) { this.low = !this.low; this.was = null; if (this.low && !this.woken) this.wake().catch(e => console.warn('Bridges did not load', e)); }
+    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.items, p, cars && this.low, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); }
+    if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
+    let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
     for (const v of this.items) {
-      const d = v.d = this.away(v, p.x, -p.z, p.y), show = v.always ? d < 60000 : d < (this.small ? 3500 : SEEN), fine = show && d < v.near;
-      if (show && !v.plain) todo.push([d, v, false]); if (d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && d > v.near * 1.8) this.drop(v, 'fine'); if (!v.always && v.plain && d > SEEN * 1.4) { this.drop(v, 'plain'); v.traffic = null; }
+      const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]), fine = show && d < v.near;
+      if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; }
       const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
-    this.flow.update(this.items, p, cars, time);
+    this.flow.update(this.items, p, cars && this.low, time);
   }
 }

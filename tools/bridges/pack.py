@@ -307,4 +307,7 @@ for (i, j), (dk, wy, cl) in sorted(out.items()):
     w(len(cl))
     for q, a, h, half, good, water in cl: w((q[0] - ox) * 10, (q[1] - oy) * 10, a / 2 / np.pi * 256 % 256, h * 10, half * 10, int(water), len(good), *[g * 10 for g in good])
     tiles[f'{i}_{j}'] = base64.b64encode(zlib.compress(bytes(b), 9)[2:-4]).decode()
-json.dump({'about': 'Bridges and raised highways, see tools/bridges/pack.py', 'great': great, 'signs': signs, 'tiles': tiles}, open(f'{SITE}/bridges.json', 'w'), separators=(',', ':')); print(os.path.getsize(f'{SITE}/bridges.json') // 1000, 'KB', len(tiles), 'tiles', len(signs), 'signs')
+for b in great:   # between which metres of its length water lies below it: whoever comes down there stands on the deck
+    s = np.arange(b['s'][0], b['s'][1] + 1, 5.); u = np.array(b['way']) / np.hypot(*b['way']); w = s[~shapely.contains_xy(land, *(np.array(b['at'])[:, None] + u[:, None] * s))]; b['wet'] = [float(w.min()), float(w.max())]
+json.dump({'about': 'Bridges and raised highways, see tools/bridges/pack.py', 'great': great, 'signs': signs, 'tiles': tiles}, open(f'{SITE}/bridges.json', 'w'), separators=(',', ':')); json.dump({'great': great}, open(f'{SITE}/bridges-far.json', 'w'), separators=(',', ':'))   # all that a phone needs at the start
+print(os.path.getsize(f'{SITE}/bridges.json') // 1000, 'KB', len(tiles), 'tiles', len(signs), 'signs')

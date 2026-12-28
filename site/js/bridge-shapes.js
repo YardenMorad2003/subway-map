@@ -79,7 +79,7 @@ function cable(b, g) {
 
 /** A truss standing along the bridge at o, from s0 to s1, its lower and upper edge low(s) and top(s). In detail made of bars, else one sheet on which the shader draws them. */
 function truss(g, o, s0, s1, low, top, panel, fine, size = .5, how = 'warren', color = g.b.paint) {
-  const at = steps(s0, s1, panel); if (!fine) { g.color(color, TRUSS); for (let i = 1; i < at.length; i++) { const a = at[i - 1], b = at[i], n = g.O; for (const q of [1, -1]) g.face([g.spot(a, o + q * .01, low(a)), g.spot(b, o + q * .01, low(b)), g.spot(b, o + q * .01, top(b)), g.spot(a, o + q * .01, top(a))], n.map(v => v * q), [[i - 1, 0], [i, 0], [i, 1], [i - 1, 1]], size / ((top(a) + top(b) - low(a) - low(b)) / 2 || 1)); } return; }
+  const at = steps(s0, s1, fine ? panel : max(panel, g.coarse || 0)), many = steps(s0, s1, panel).length - 1; if (!fine) { const k = many / (at.length - 1); g.color(color, TRUSS); for (let i = 1; i < at.length; i++) { const a = at[i - 1], b = at[i], n = g.O; for (const q of [1, -1]) g.face([g.spot(a, o + q * .01, low(a)), g.spot(b, o + q * .01, low(b)), g.spot(b, o + q * .01, top(b)), g.spot(a, o + q * .01, top(a))], n.map(v => v * q), [[(i - 1) * k, 0], [i * k, 0], [i * k, 1], [(i - 1) * k, 1]], size / ((top(a) + top(b) - low(a) - low(b)) / 2 || 1)); } return; }
   g.color(color, STEEL); for (let i = 1; i < at.length; i++) {
     const a = at[i - 1], b = at[i], m = (a + b) / 2; g.beam([a, o, low(a)], [b, o, low(b)], size, size * 1.1, g.O); g.beam([a, o, top(a)], [b, o, top(b)], size, size * 1.1, g.O); const w = size * .62;
     g.beam([b, o, low(b)], [b, o, top(b)], w, w, g.O);
@@ -188,8 +188,8 @@ function frame(g, fine) {
   }
   if (b.kind === 'lever') for (const [s, H] of b.towers) {
     const w = b.panels[1], T = on(b.top, s), h = deck(s) - 2.2; if (h > 4) { if (b.plain) { g.color('#a39e94', CONCRETE); for (const q of [-1, 1]) g.block(s, q * w, -1, h, 6, 4.6, 4.4, 3.6); g.wall([[-w, h - 5], [w, h - 5], [w, h], [-w, h]], [], s, 3); } else { g.color('#aca38f', STONE); g.wall([[-15.5, -1], [15.5, -1], [14.4, h - 1.6], [-14.4, h - 1.6]], [g.arch(0, 5.4, .5, h * .5, h * .72)], s, 9.5); g.color('#bdb39d', STONE); g.block(s, 0, h - 1.6, h, 11, 31); } }
-    g.color(b.paint, STEEL); for (const q of b.panels) { for (const e of [-1, 1]) g.beam([s + e * 1.6, q, h], [s + e * .9, q, T], .9, 1.1, g.O); for (let y = h + 5; y < T - 3; y += 6) { g.beam([s - 1.4, q, y], [s + 1.4, q, y + 3], .3, .3, g.O); g.beam([s + 1.4, q, y], [s - 1.4, q, y + 3], .3, .3, g.O); } if (!b.plain) { g.block(s, q, T, T + 3, 2.6, 2.2, 1.6, 1.4); g.block(s, q, T + 3, H, .9, .9, .12, .12); } }
-    const clear = deck(s) + (b.plain ? 6.4 : 13); for (let k = 0, n = 3; k < n; k++) crossed(g, s, -w, w, clear + (T - clear) * k / n, clear + (T - clear) * (k + 1) / n, .55); g.color('#c0392b', BEACON); g.lights.push(...g.spot(s, b.panels[0], H + .6), 3, ...g.spot(s, w, H + .6), 3);
+    g.color(b.paint, STEEL); for (const q of b.panels) { for (const e of [-1, 1]) g.beam([s + e * 1.6, q, h], [s + e * .9, q, T], .9, 1.1, g.O); for (let y = h + 5; y < T - 3 && !g.coarse; y += 6) { g.beam([s - 1.4, q, y], [s + 1.4, q, y + 3], .3, .3, g.O); g.beam([s + 1.4, q, y], [s - 1.4, q, y + 3], .3, .3, g.O); } if (!b.plain) { g.block(s, q, T, T + 3, 2.6, 2.2, 1.6, 1.4); g.block(s, q, T + 3, H, .9, .9, .12, .12); } }
+    const clear = deck(s) + (b.plain ? 6.4 : 13); for (let k = 0, n = g.coarse ? 1 : 3; k < n; k++) crossed(g, s, -w, w, clear + (T - clear) * k / n, clear + (T - clear) * (k + 1) / n, .55); g.color('#c0392b', BEACON); g.lights.push(...g.spot(s, b.panels[0], H + .6), 3, ...g.spot(s, w, H + .6), 3);
   }
   if (b.tower === 'hell') for (const [s, q] of [[b.feet[0] - 14, -1], [b.feet[1] + 14, 1]]) {
     const h = deck(s); g.color('#a79f90', STONE); g.block(s, 0, -1, 9, 25, 47, 23, 45); g.block(s, 0, 9, h - 2, 19.5, 41, 18, 38, false); g.wall([[-18.6, h - 2], [18.6, h - 2], [18, 68], [-18, 68]], [g.arch(-7, 5.6, h - 1.2, h + 9, h + 14.5), g.arch(7, 5.6, h - 1.2, h + 9, h + 14.5)], s, 17); g.color('#b8b0a0', STONE); g.block(s, 0, 68, 69.4, 19.6, 38.6); g.color('#a79f90', STONE); g.block(s, 0, 69.4, 72, 16, 34); g.color('#b8b0a0', STONE); g.block(s, 0, 72, 73, 17.6, 36); for (const e of [-1, 1]) { g.color('#a79f90', STONE); g.block(s, e * 13.6, 73, 76.5, 12, 8, 11, 7); }
@@ -207,7 +207,7 @@ function frame(g, fine) {
   }
   if (b.kind === 'stone' || b.kind === 'under') {   // steel arches under the deck
     const feet = b.feet, ribs = b.ribs || [-2.6, 2.6]; for (let i = 1; i < feet.length; i++) {
-      const pad = b.pier ? 5.5 : 0, a = feet[i - 1] + pad, c = feet[i] - pad, m = (a + c) / 2, R = (c - a) / 2, y = s => b.low + (b.crown - b.low) * (1 - ((s - m) / R) ** 2), deep = b.deep || 2; const at = steps(a, c, fine ? 6 : 12), panel = b.step || 9;
+      const pad = b.pier ? 5.5 : 0, a = feet[i - 1] + pad, c = feet[i] - pad, m = (a + c) / 2, R = (c - a) / 2, y = s => b.low + (b.crown - b.low) * (1 - ((s - m) / R) ** 2), deep = b.deep || 2; const at = steps(a, c, fine ? 6 : 12), panel = g.coarse || b.step || 9;
       for (const o of ribs) { if (deep > 3 && b.pier === undefined || deep > 3.8) truss(g, o, a, c, y, s => y(s) + deep * (1 + .35 * abs((s - m) / R)), 6, fine, .55, 'cross'); else { g.color(b.paint, STEEL); for (let k = 1; k < at.length; k++) g.beam([at[k - 1], o, y(at[k - 1]) + deep / 2], [at[k], o, y(at[k]) + deep / 2], .8, deep, g.O, false); }
         g.color(b.paint, STEEL); for (const s of steps(a, c, panel)) { const top = deck(s) - 1.2 - (b.decks.length > 1 && b.decks[1][3] < 0 ? 7 : 0), foot = y(s) + deep; if (top > foot + .8) g.beam([s, o, foot], [s, o, top], .55, .55, g.O); } }
       if (fine) for (const s of steps(a, c, panel)) for (let k = 1; k < ribs.length; k++) { g.beam([s, ribs[k - 1], y(s) + deep * .5], [s, ribs[k], y(s) + deep * .5], .35, .35, g.S); const top = deck(s) - 2; if (top > y(s) + 9) crossed(g, s, ribs[k - 1], ribs[k], y(s) + deep, top, .22, false); }
@@ -218,7 +218,7 @@ function frame(g, fine) {
 
 /** The long parts of a great bridge between s0 and s1: decks and trusses. */
 function stretch(g, s0, s1, fine) {
-  const { b } = g, deck = s => g.high(s); lanes(g, s0, s1, fine);
+  const { b } = g, deck = s => g.high(s); if (!g.coarse) lanes(g, s0, s1, fine);
   if (s1 <= b.s[0] || s0 >= b.s[1]) {   // the made-up way down
     const w = max(...b.decks.map(d => d[1])) - 1, v = min(...b.decks.map(d => d[0])) + 1, m = (v + w) / 2; for (const s of steps(s0, s1, 37.5).slice(0, -1)) { const h = deck(s) - 1.6; if (h < 5) continue; g.color('#a19d94', CONCRETE); g.block(s, m, h - 1.7, h, 2, w - v); for (const o of w - v > 16 ? [v + 3, m, w - 3] : [v + 2.5, w - 2.5]) g.block(s, o, -.3, h - 1.7, 1.7, 1.9); }
     g.color('#a19c91', CONCRETE); for (let s = s0; s < s1; s += 10) { const h = min(deck(s), deck(s + 10)); if (h > .8 && h < 7) g.block(s + 5, m, -.3, h - .6, 10, w - v + 1.4); }
@@ -226,7 +226,7 @@ function stretch(g, s0, s1, fine) {
   }
   if (b.kind === 'hung') {
     const up = b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0, T = b.truss; if (T) for (const o of b.tower === 'lattice' ? [-9.2, 9.2] : b.tower === 'gwb' || b.tower === 'steel2' ? [b.cables[0] + .9, b.cables.at(-1) - .9] : b.cables) truss(g, o, s0, s1, s => deck(s) - T * (1 - up) - .2, s => deck(s) + T * up - .2, b.tower === 'stone' ? 2.3 * (fine ? 2 : 2) : b.tower === 'lattice' ? 6.1 : max(b.every, 7), fine, b.tower === 'stone' ? .28 : b.tower === 'lattice' ? .42 : .55, b.tower === 'stone' || b.tower === 'lattice' ? 'cross' : 'warren');
-    if (b.girder) { g.color(b.paint, STEEL); const at = steps(s0, s1, 20); for (const o of [-b.half + .6, b.half - .6]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - b.girder / 2 + .3], [at[i], o, deck(at[i]) - b.girder / 2 + .3], .5, b.girder, g.O, false); }
+    if (b.girder) { g.color(b.paint, STEEL); const at = steps(s0, s1, g.coarse || 20); for (const o of [-b.half + .6, b.half - .6]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - b.girder / 2 + .3], [at[i], o, deck(at[i]) - b.girder / 2 + .3], .5, b.girder, g.O, false); }
   }
   if (b.kind === 'lever') {
     const low = s => deck(s) - 1.6, top = s => on(b.top, s), at = steps(s0, s1, b.step); for (const o of b.panels) {
@@ -244,12 +244,39 @@ function stretch(g, s0, s1, fine) {
     }
     for (const q of [b.s[0], b.s[1]]) if (!b.tower && q >= s0 - 1 && q <= s1 + 1) { g.color('#a39e94', CONCRETE); for (const e of [-1, 1]) g.block(q > m ? b.feet[1] + 2 : b.feet[0] - 2, e * 12, -1, b.low + 3, 13, 9, 10, 7); g.block(q, -8, 0, deck(q) - 1.5, 4, 5, 3, 4); g.block(q, 8, 0, deck(q) - 1.5, 4, 5, 3, 4); }
   }
-  if (b.kind === 'stayed') { g.color(b.paint, STEEL, .9); const at = steps(s0, s1, 20); for (const o of [-b.half, b.half]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - 1.1], [at[i], o, deck(at[i]) - 1.1], .8, 2, g.O, false); }
+  if (b.kind === 'stayed') { g.color(b.paint, STEEL, .9); const at = steps(s0, s1, g.coarse || 20); for (const o of [-b.half, b.half]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - 1.1], [at[i], o, deck(at[i]) - 1.1], .8, 2, g.O, false); }
 }
 
+/** A whole great bridge in about a thousand triangles, for phones as long as the camera is high up: decks, legs, cables and trusses, no hangers and no lamps. */
+function afar(b) {
+  const g = new Bridge(b), deck = s => g.high(s); g.coarse = b.kind === 'hung' ? 60 : 30;
+  for (const dh of new Set(b.decks.map(d => d[3]))) {
+    const own = b.decks.filter(d => d[3] === dh), at = steps(...span(b, dh), 45), o0 = min(...own.map(d => d[0])), o1 = max(...own.map(d => d[1])), T = own[0][2] === 2 ? .4 : 2.2;
+    for (let i = 1; i < at.length; i++) {
+      const a = at[i - 1], c = at[i], h = deck(a) + dh, k = deck(c) + dh, sheet = (p, q, x, y, n) => g.face([g.spot(a, p, h + x), g.spot(c, p, k + x), g.spot(c, q, k + y), g.spot(a, q, h + y)], n, [[a, 0], [c, 0], [c, 1], [a, 1]]);
+      for (const [p, q, kind] of own) { g.color(['#4a4a4b', '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], [ROAD, TRACK, PATH][kind]); sheet(p, q, 0, 0, [0, 1, 0]); }
+      g.color(b.paint, STEEL); sheet(o0, o1, -T, -T, [0, -1, 0]); sheet(o0, o0, -T, .9, g.O.map(v => -v)); sheet(o1, o1, -T, .9, g.O);
+    }
+  }
+  if (b.kind !== 'hung') { frame(g, false); stretch(g, ...b.s, false); return g.geometry(); } stretch(g, ...b.s, false); const at = cable(b, g), [e0, e1] = b.ends, wide = max(...b.cables.map(abs));
+  for (const [s, H] of b.towers) {
+    const h = deck(s); if (b.tower === 'stone') { g.color('#b3a68f', STONE); g.block(s, 0, -1, h - .5, 18, 43); g.wall([[-20.3, h - .5], [20.3, h - .5], [20, H], [-20, H]], [-8.05, 8.05].map(o => g.arch(o, 5.15, h - .4, h + 19.5, h + 35.2, true, 6)), s, 14); continue; }
+    const w = { steel: 8.5, lattice: 4, gwb: 10, triborough: 4 }[b.tower] || 5, o = b.tower === 'gwb' ? 19 : b.tower === 'steel' ? 10.3 : wide, deep = b.tower === 'gwb' ? 15 : 7, t = H - 4; g.color('#a59f92', CONCRETE); g.block(s, 0, -1, 6, deep * 1.8, o * 2 + w * 1.6);
+    g.color(b.paint, STEEL); for (const q of [-1, 1]) g.block(s, q * o, 6, t, deep, w, deep * .75, w * .9); for (const [y, d] of [[t, 7], [(t + h) / 2 + 6, 4], [h - 4, 5], [h / 2, 3]]) g.block(s, 0, y - d, y, deep * .6, o * 2);
+  }
+  for (const o of b.cables) { g.color(b.tower === 'stone' ? '#8f8570' : b.paint, CABLE); for (const [a, c] of [[e0, b.towers[0][0]], [b.towers[0][0], b.towers[1][0]], [b.towers[1][0], e1]]) g.rope(steps(a, c, 45).map(s => g.spot(s, o, at(s))), b.thick / 2, 3); }
+  return g.geometry();
+}
+/** The great bridges for phones, from site/data/bridges-far.json: what plan() says, and the shape of each. */
+export function distant(file) { return { ...plan({ ...file, tiles: {}, signs: [] }), shapes: file.great.map(afar) }; }
+
+/** Where someone can stand on a great bridge, as [from, to, height above the deck] across it: its walkways, else the edges of its upper road. */
+function ledges(b) {
+  const own = b.decks.filter(d => d[2] === 2); if (own.length) return own.map(d => [d[0] + .5, d[1] - .5, d[3]]); const top = max(...b.decks.map(d => d[3])), up = b.decks.filter(d => d[3] === top); return [[min(...up.map(d => d[0])) + .6, min(...up.map(d => d[0])) + 1.3, top], [max(...up.map(d => d[1])) - 1.3, max(...up.map(d => d[1])) - .6, top]];
+}
 const PIECE = 150;
 /** Everything there is to build: of each great bridge its frame, and its stretches. */
-export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), signs: file.signs }; }
+export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, s: b.s, wet: b.wet, paths: ledges(b), long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), signs: file.signs }; }
 /** How far a deck goes. */
 const span = ({ s: [a, c], out }, dh) => out && dh >= 0 ? out[0] < 0 ? [a - out[1], c] : [a, c + out[1]] : [a, c];
 export function great(file, k, piece, fine) {
