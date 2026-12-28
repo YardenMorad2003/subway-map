@@ -31,7 +31,7 @@ def single(all_):
         less, more = sorted((i, j), key=lambda k: len(all_[k].faces)); gone.add(less); print('drawn twice:', all_[less].name, 'gives way to', all_[more].name)
     return [b for k, b in enumerate(all_) if k not in gone]
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'boroughs', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'boroughs', 'civic', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]

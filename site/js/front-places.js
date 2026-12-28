@@ -52,7 +52,7 @@ export function wallOf(w, i) {
   const [x0, y0, x1, y1, high, made, byte, flag, sx, sy, r, g, b, id] = w.subarray(i, i + W), kind = floor(made), long = hypot(x1 - x0, y1 - y0), tx = (x0 - x1) / long, ty = (y0 - y1) / long, seed = byte / 255, k = min(8, kind), s = styleOf(k, kind > 8 ? 0 : Math.round((made - kind) * 32), seed), house = f32((((sx * 37 + sy * 101) % 251 + 251) % 251) / 255), nx = -ty, ny = tx;
   // The way out of the building is to the right of the wall's direction, so (-ty, tx) of the direction back.
   const face = floor(f32(f32((x1 - sx) * nx + (y1 + sy) * ny) / 7) + .3) + house * 57 + .5, shops = flag > 200; let cx = s.bay, cy = s.floor;
-  const half = floor(high * 2 + .5) / 2, tall = half + .13, foot = shops ? max(2.6, min(4.6, high - .1)) : k === 1 && tall > 8 ? 2.2 : 0, bays = max(floor(long / cx + .5), long >= (k === 3 || k === 8 ? 0 : .42 * cx) ? 1 : 0), n = bays > 2.5 && s.rhythm === THREES ? max(1, floor(bays / 3 + .5)) * 3 : bays; cx = long / max(1, n); const line = k === 3 || k === 8 ? .4 : .9, room = high - foot - line; if (tall < 40 && room > cy * .6) cy = room / max(1, floor((half - foot - line) / cy + .5));
+  const half = floor(high * 2 + .5) / 2, tall = half + .13, foot = shops ? max(2.6, min(4.6, high - .1)) : k === 1 && tall > 8 && !s.low ? 2.2 : 0, bays = max(floor(long / cx + .5), long >= (k === 3 || k === 8 ? 0 : .42 * cx) ? 1 : 0), n = bays > 2.5 && s.rhythm === THREES ? max(1, floor(bays / 3 + .5)) * 3 : bays; cx = long / max(1, n); const line = k === 3 || k === 8 ? .4 : .9, room = high - foot - line; if (tall < 40 && room > cy * .6) cy = room / max(1, floor((half - foot - line) / cy + .5));
   const lin = [r, g, b].map(v => (v / 255) ** 2.2), grey = lin[0] * .3 + lin[1] * .59 + lin[2] * .11, wall = wallColour(k, seed, lin);
   return { x: x1, y: y1, tx, ty, nx, ny, turn: Math.atan2(ny, nx), long, high, k, kind, seed, face, shops, cx, cy, foot, n, tall, last: floor((tall < 40 ? room : half - foot - line) / cy + .02), wall, trim: trimOf(k, seed, lin, wall, s.trim), lin, style: s, sub: kind > 8 ? 0 : Math.round((made - kind) * 32), house, grey, own: fract(seed * 7.31), own3: fract(seed * 29.3), id, flag, at: s => [x1 + tx * s, y1 + ty * s] };
 }
@@ -94,7 +94,7 @@ export async function places(cell, make, ground, real) {
       if (deep > 1.5) for (let q = 0; q < bays; q++) { const s = (q + .5) * wide; if (curb(s) > deep + .2 && clear(s - wide * .45, s + wide * .45, deep)) add(SHED, s, .06, 0, 0, deep, 1, wide, (q % 2 ? .51 : .01) + (q ? 0 : .25) + (q === bays - 1 ? .125 : 0), tone); }
     }
 
-    if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, v.house, 7) < .10 });
+    if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, v.house, 7) < v.style.escape });
     if (v.paved) pave(add, v, k === 1 && !shops, luck);
     if (long < 1.6) return;
     if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
@@ -125,7 +125,7 @@ export async function places(cell, make, ground, real) {
     if (high > 17 && k !== 5 && luck(24) < .7) { const s = long > 6 ? min(long - .5, mid + 3.1) : .4; if (!busy.some(([a, b]) => s > a - .2 && s < b + .2)) add(PIPE, s, 0, 0, 0, 1, 1, 1, luck(25), luck(26) < .5 ? [.42, .02, .015] : [.50, .33, .10]); }
 
     // Fire escapes hang where facade.js draws them: over two bays of every five.
-    if ((k === 0 || k === 1) && v.tall > 12.5 && v.tall < 25 && hash(face, v.house, 7) < (k === 1 ? .10 : v.style.escape)) for (let g = 1; g < n - .6; g += 5) {
+    if ((k === 0 || k === 1) && v.tall > 12.5 && v.tall < 25 && hash(face, v.house, 7) < v.style.escape) for (let g = 1; g < n - .6; g += 5) {
       const wide = min(2, n - g) * cx, s = (g * cx) + wide / 2, tone = luck(27) < .7 ? [.018, .018, .02] : luck(27) < .85 ? [.05, .012, .01] : [.10, .10, .095]; if (wide < 2.4 || !clear(s - wide / 2, s + wide / 2, 1)) continue; let first = true;
       for (let y = 0; y < v.last; y++) { const up = foot + (y + .12) * cy; if (up < 4.6 || up + 1.1 > high - 1.2) continue; const top = up + cy + 1.1 > high - 1.2; add(ESCAPE, s, .04, up, 0, 1, cy, y % 2 ? -wide : wide, top ? .7 : .2, tone); if (first && !shops) { first = false; add(LADDER, s + (y % 2 ? 1 : -1) * (wide / 2 - .45), .04, up, 0, 1, 1, 1, .5, tone); } }
     }

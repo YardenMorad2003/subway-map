@@ -8,7 +8,7 @@ import shapely
 
 import kit
 from kit import Building, circle, modelled, rect
-from parts import parted
+from parts import parted, stacked
 
 SAME = {}
 LIKE = [.35, .3, 0, 0, *[.07] * 4, *[.05] * 3, .15, *[.06] * 3, .06, *[.05] * 3, .15, .5, .25, 0, .1]   # how far two styles may lie apart and still count as one, number by number (see kit.py)
@@ -21,7 +21,7 @@ def quiet(c, by=.4):
 
 
 def W(wall, glass='2b3238', sill=None, **k):
-    """A style without a name of its own; towers with the same walls share one, as the table has room for 512."""
+    """A style without a name of its own; towers with the same walls share one, which keeps the table short."""
     wall, sill = quiet(wall), quiet(sill); k = {**dict(gloss=.7, vary=.5), **k}; key = repr((wall, glass, sill, sorted(k.items())))
     if key in SAME: return SAME[key]
     n = kit.style('boroughs ' + str(len(SAME)), wall, glass, sill, **k); v = kit.STYLES[-1]
@@ -68,17 +68,17 @@ def block(g, low, high, tag=''): return (g, low, high, high, '', None, False, ta
 def largest(g): return max(shapely.get_parts(g), key=lambda q: q.area)
 
 
-def steps(*rows, which=0):
-    """change(): the tallest block (or the one at place `which` by height) becomes a stack; rows are (from this height, metres it stands back, all around)."""
-    def change(blocks):
-        l = sorted(blocks, key=lambda b: -b[3]); b = l.pop(which); at = [(b[1], 0.), *rows]; tops = [z for z, _ in rows] + [b[3]]; tops[-1] = max(tops[-1], b[3])
-        return l + [block(largest(shapely.buffer(b[0], -d, join_style='mitre')) if d else b[0], z, t) for (z, d), t in zip(at, tops)]
-    return change
-
-
 def half(g, direction, share):
     """The part of an outline that lies furthest in a direction (degrees, 0 east), `share` of its length."""
     a = np.radians(direction); d = np.array([np.cos(a), np.sin(a)]); s = shapely.get_coordinates(g) @ d; k = s.max() - share * (s.max() - s.min()); far = 999.; e = np.array([-d[1], d[0]]); return shapely.intersection(g, shapely.Polygon([d * k - e * far, d * k + e * far, d * (k + far) + e * far, d * (k + far) - e * far]))
+
+
+def straight(name, bin_, slack, *tiers):
+    """One of the city's shapes with a wavy outline of too many corners, built again from its roofs with a few less."""
+    look, _ = tiered(*tiers); b = city(name, bin_, *tiers); f = [(p[0, 2], shapely.make_valid(shapely.Polygon(p[:, :2]))) for _, p in b.faces if np.ptp(p[:, 2]) < .1]; new = Building(name, b.x, b.y, 0); l = []
+    for z in sorted({round(z) for z, _ in f}): g = shapely.union_all([shapely.buffer(q, .15, join_style='mitre') for h, q in f if round(h) == z]); l += [block(shapely.simplify(q, slack), 0, z) for q in shapely.get_parts(g) if q.area > 40]
+    for p, tag, _ in stacked(l): n = p.mean(0); new.face(p, None if tag is None else look(n[2], np.array([1., 0, 0]), n, p[:, 2].min(), p[:, 2].max(), 99., '', False))
+    return new
 
 
 def slide(direction, *rows, which=0):
@@ -230,7 +230,7 @@ def queens():
     coal, coal2 = W('3b3d40', '4b5a66', '34373a', bay=3.2, floor=3.25, x=(.14, .86), y=(.14, .9), gloss=.95, deep=.4, shine=.1), W('2b2d30', '39444c', bay=3.2, floor=6, x=(.2, .8), y=(.05, .9), gloss=.8); out.append(tower('The Orchard', (31, W('d0d1ce', '43505a', bay=4, floor=4.2, x=(.12, .88), y=(.16, .86), deep=.4)), (236, coal), coal2, change=made(lambda g: [block(g, 0, 31), block(back(g, 4.5), 31, 143), block(back(g, 6.), 143, 236), block(back(g, 9.), 236, 250)])))
     out.append(tower('Lumen', (214, W('9db3c6', '7f9fbd', '8ba7c0', bay=1.5, floor=3.1, x=(.03, .97), y=(.12, .97), gloss=1, shine=.5, vary=.3)), W('c0b5a2', '8b8579', bay=2.4, floor=5, x=(.3, .7), y=(.1, .9)), side=lambda d, z, c: W('555d64', '6d8294', bay=3.4, floor=3.1, x=(.3, .7), y=(.15, .9), shine=.2) if z < 214 and min(abs(d - 58), abs(d - 238)) < 25 else None, change=made(lambda g: [block(g, 0, 214), block(back(half(g, 238, .8), 4), 214, 225)])))
     out.append(tower('Sven', (7.2, panes('8d979a', '57676f', floor=5)), (218, W('98b3ba', '5d8797', '7b9da8', bay=1.5, floor=3.15, x=(.04, .96), y=(.18, .97), gloss=1, shine=.4, vary=.4)), W('b9c8cb', '8aa0a6', bay=1.5, floor=12, x=(.25, .75), y=(0, 1), shine=.3)))
-    out.append(tower('Eagle Lofts', W('d3d3ce', '7090a4', '9aabb3', bay=1.5, floor=3.1, x=(.18, .98), y=(.2, .96), gloss=1, shine=.2), side=lambda d, z, c: W('d6d5cf', '9aa2a4', bay=1.2, floor=30, x=(.4, .6), y=(0, 1), gloss=.2) if min(abs(d - 65), abs(d - 245)) < 20 and False else None))
+    out.append(tower('Eagle Lofts', W('d3d3ce', '7090a4', '9aabb3', bay=1.5, floor=3.1, x=(.18, .98), y=(.2, .96), gloss=1, shine=.2)))
     pale = W('d4dcde', '6286a3', '9db2c0', bay=2.9, floor=3.1, x=(.1, .92), y=(.22, .95), gloss=1, shine=.25); out.append(tower('Tower 28', (183, pale), W('4a5157', '3b4852', bay=2.9, floor=6, x=(.1, .9), y=(.1, .9), shine=.2), change=made(lambda g: [block(g, 0, 131), block(half(g, -34, .6), 131, 183), block(back(half(g, -34, .6), 1.5), 183, 197)])))
     water = W('b9c5cb', '6a8598', '93a6b2', bay=2.9, floor=3.1, x=(.14, .92), y=(.2, .94), gloss=1, shine=.25); crown = W('4b555c', '566a78', bay=2.9, floor=5, x=(.1, .9), y=(.05, .9), shine=.2)
     out.append(tower('52-03 Center Boulevard', (171, water), crown, change=made(lambda g: [block(g, 0, 44), block(half(half(g, -14, .87), 166, .87), 44, 104), block(half(half(g, -14, .74), 166, .7), 104, 171), block(back(half(half(g, -14, .74), 166, .7), 2), 171, 178.9)]))); out.append(tower('52-41 Center Boulevard', (136, water), crown))
@@ -250,7 +250,7 @@ def queens():
     night = W('3d454c', '41505d', '363d44', bay=1.5, floor=3.05, x=(.05, .95), y=(.2, .96), gloss=1, shine=.2); out.append(tower("Hunter's Point South Crossing", night, change=made(lambda g: [block(g, 0, 98), block(back(half(g, 76, .5), 2), 98, 104)])))
     # towers of 1997 to 2013 between the park and the old piers of Queens West, in the city's own shape
     red = W('a4614c', '3b444a', 'b39a86', bay=3.4, floor=3., x=(.2, .8), y=(.34, .82), gloss=.7); c = city('Citylights', 4000019, (17, brick('9d6552')), red); drum(c, 7.5, 9, bare('c8603f')); out.append(c)
-    wave = bands('eceeed', '5f7f94', floor=3.05, bay=1.5, y=(.3, .95)); out.append(city('4545 Center Boulevard', 4541713, (22.5, panes('8c9aa1', '587183', floor=3.6)), wave)); cool = bands('d9dfe0', '5d7f8f', floor=3.05, bay=1.5, y=(.28, .96), shine=.2)
+    wave = bands('eceeed', '5f7f94', floor=3.05, bay=1.5, y=(.3, .95)); out.append(straight('4545 Center Boulevard', 4541713, .45, (21.5, panes('8c9aa1', '587183', floor=3.6)), wave)); cool = bands('d9dfe0', '5d7f8f', floor=3.05, bay=1.5, y=(.28, .96), shine=.2)
     out.append(city('4540 Center Boulevard', 4541712, cool)); out.append(city('4610 Center Boulevard', 4541714, cool)); out.append(city('4720 Center Boulevard', 4538318, W('a9b8b5', '5d7d80', '8ba09f', bay=1.6, floor=3.05, x=(.06, .94), y=(.24, .95), gloss=1, shine=.2)))
     gold, green = W('c8a878', '43575a', bay=2.8, floor=3., x=(.32, .72), y=(.2, .9), gloss=.8), W('5f7a77', '43626a', '577271', bay=1.5, floor=3., x=(.05, .95), y=(.2, .96), gloss=1, shine=.25); out.append(city('Avalon Riverview North', 4439033, (26, brick('c4a67c')), (112, gold), green)); out.append(city('Avalon Riverview', 4533416, brick('b98a6a', '43525a', bay=2.9, floor=3., x=(.24, .78), y=(.24, .86))))
     out.append(city('Two Court Square', 4539429, W('9dbab6', '5f9396', '7fa9a7', bay=1.6, floor=4.1, x=(.04, .96), y=(.3, .97), gloss=1, shine=.3))); return out
@@ -272,7 +272,7 @@ def exchange_place():
     def change(l):
         g = max(l, key=lambda b: b[3])[0]; e = half(g, -9, .2); m = np.array(e.centroid.coords[0]); drum = shapely.Polygon(circle(m[0] + 1, m[1] + 1.5, 14.5, 20)); w = half(g, 171, .86)
         return [block(g, 0, 14, 'x'), block(w, 14, 101), block(half(w, -9, .84), 101, 110), block(half(w, -9, .68), 110, 119), block(half(w, -9, .5), 119, 128), block(half(w, -9, .32), 128, 134), block(shapely.intersection(shapely.union(e, drum), shapely.buffer(g, .5)), 14, 96), block(drum, 96, 139)]
-    b = tower('Exchange Place Center', (14, foot), dark, change=change, side=lambda d, z, c: white if z > 14 and c[0] > 27 else None); p = np.array([(33, -4.5), (33, 7), (35.5, 1.2)]); b.loft([(139, np.array([(27, -5), (37, -5), (37, 7), (27, 7)])), (157, np.array([(35.6, .2), (36.2, .2), (36.2, 1.8), (35.6, 1.8)]))], bare('dfe3e4', .3)); return b
+    b = tower('Exchange Place Center', (14, foot), dark, change=change, side=lambda d, z, c: white if z > 14 and c[0] > 27 else None); b.loft([(139, np.array([(27, -5), (37, -5), (37, 7), (27, 7)])), (157, np.array([(35.6, .2), (36.2, .2), (36.2, 1.8), (35.6, 1.8)]))], bare('dfe3e4', .3)); return b
 
 
 def urby():
@@ -295,7 +295,7 @@ def hudson():
     walls = [p for _, p in t.faces if len(p) == 4 and np.ptp(p[:, 2]) > 80 and np.hypot(*(p[1] - p[0])[:2]) > 60]   # a white line runs down each long side aslant
     for p in walls: q = lambda s, z: (*(p[0, :2] + (p[1, :2] - p[0, :2]) * s), z); t_ = np.cross(p[1] - p[0], p[2] - p[1]); t_ = t_ / np.linalg.norm(t_) * .3; t.beam(np.array(q(.62, 18)) + t_, np.array(q(.47, 104.6)) + t_, (2., .5), bare('e8ebec', .2), up=t_)
     wall = W('d9dbd9', '56697a', bay=3.3, floor=3.3, x=(.17, .83), y=(.17, .83), gloss=.95, deep=.5, shine=.1)
-    for n, low in (('1', None), ('2', 64), ('3', None)): out.append(tower(f'Journal Squared {n}', wall, change=made(lambda g, low=low: [block(g, 0, low or 9e9)] if False else [block(shapely.buffer(g, 5, join_style='mitre'), 0, 38), block(shapely.intersection(shapely.buffer(g, 5, join_style='mitre'), half(shapely.buffer(g, 5, join_style='mitre'), 171, .86)), 38, 66), block(g, 0, 230)] if low else [block(g, 0, dict([('1', 175), ('3', 195)])[n])])))
+    for n, low in (('1', None), ('2', 64), ('3', None)): out.append(tower(f'Journal Squared {n}', wall, change=made(lambda g, low=low: [block(shapely.buffer(g, 5, join_style='mitre'), 0, 38), block(shapely.intersection(shapely.buffer(g, 5, join_style='mitre'), half(shapely.buffer(g, 5, join_style='mitre'), 171, .86)), 38, 66), block(g, 0, 230)] if low else [block(g, 0, dict([('1', 175), ('3', 195)])[n])])))
     out.append(tower('Ellipse', bands('dfe5e6', '4f7ca0', floor=3.1, bay=1.5, y=(.13, .97), shine=.45, gloss=1))); out.append(tower('W Hoboken', (10.8, panes('b5b0a6', '55636c', floor=4)), bands('dddcd6', '586a76', floor=3.2, bay=1.6, y=(.34, .96)))); out.append(tower('Harborside Plaza 10', W('8fa7b8', '4d7596', '6d8fa8', bay=1.5, floor=4.1, x=(.04, .96), y=(.22, .97), gloss=1, shine=.4), side=lambda d, z, c: W('c3ad8e', '4a5862', bay=3, floor=4.1, x=(.2, .8), y=(.3, .8)) if 130 < d < 220 else None))
     monaco = W('cdc2aa', '4b5a66', 'b9ae98', bay=2.8, floor=3.05, x=(.2, .86), y=(.22, .86), gloss=.85); up = lambda h, d: made(lambda g: [block(g, 0, h - 9), block(back(g, d), h - 9, h)])
     out.append(tower('Monaco North Tower', monaco, change=up(170, 4), key='Monaco North')); out.append(tower('Monaco South Tower', monaco, change=up(170, 4), key='Monaco South')); out.append(tower('235 Grand Street', W('cbbb9d', '50636f', bay=3, floor=3.05, x=(.22, .8), y=(.2, .84), gloss=.85), change=up(165, 3)))
