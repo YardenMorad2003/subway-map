@@ -163,7 +163,14 @@ def arches_135():
     return b
 
 
-NEW = {'MSK David H. Koch Center for Cancer Care, 530 E 74th': msk_koch, 'NewYork-Presbyterian David H. Koch Center, 1283 York Ave': nyp_koch, 'The Treadwell, 249 East 62nd Street': treadwell, 'Riverwalk Heights, 430 Main Street, Roosevelt Island': riverwalk,
+def radio():
+    """Coloured boxes of glazed brick round a court that opens to the west."""
+    b = begin('Radio Hotel and Tower (2420 Amsterdam Avenue)'); f = lambda n, c, bay, x, g='3f4a52': look('radio ' + n, wall=c, glass=g, bay=bay, floor=3.3, x=x, y=(.2, .8), gloss=.7); yellow = f('yellow', 'd0b066', 4.2, (.12, .88), '5a6f7c'); green = f('green', '5fa03f', 5, (.42, .58), '39424a')
+    b.prism(b.lot, 0, 12, f('plum', '7d4a55', 4, (.2, .8))); b.prism(box(-22.4, 9.5, 19.7, 30.2), 12, 30, f('red', '9a4640', 3, (.3, .7))); b.prism(box(-22.3, -30.2, 22.3, -17.7), 12, 30, f('orange', 'b5603f', 4, (.15, .85))); b.prism(box(5.6, -17.7, 22.3, 9.5), 12, 30, f('sea', '5f8a80', 3, (.25, .75)))
+    b.prism(box(5.6, -26, 21.5, 8), 30, 36, f('violet', '6b6f86', 3, (.2, .8))); b.prism(box(4.6, -25, 21.8, -4.5), 36, 71, yellow); b.prism(box(8, -24, 23, -9), 71, 79.6, green); b.prism(box(-20, 13, -8, 26), 30, 34, solid('c9c7c1')); return b
+
+
+NEW = {'Radio Hotel and Tower (2420 Amsterdam Avenue)': radio, 'MSK David H. Koch Center for Cancer Care, 530 E 74th': msk_koch, 'NewYork-Presbyterian David H. Koch Center, 1283 York Ave': nyp_koch, 'The Treadwell, 249 East 62nd Street': treadwell, 'Riverwalk Heights, 430 Main Street, Roosevelt Island': riverwalk,
        'Columbia Business School (Kravis Hall and Geffen Hall)': columbia_business, 'Fordham Law School and McKeon Hall (150 West 62nd Street)': fordham_law, 'Forty-Six Fifty (4650 Broadway, Inwood)': broadway_4650, 'Victoria Tower (233 West 125th Street)': victoria,
        'Anagram Columbus Circle (1 West 60th Street)': anagram, 'The Kent, 200 East 95th Street': kent, 'Sunrose Tower (620 West 153rd Street)': sunrose, '425 Grand Concourse': concourse_425, 'The Delecor, 250 East 83rd Street': delecor, '1164 River Avenue': river_1164,
        'The Remi, 1026 Third Avenue': remi, 'The Arabella (4720 Third Avenue)': arabella, 'Citizen360, 360 East 89th Street': citizen360, 'North Cove (375 West 207th Street)': north_cove, 'Lincoln at Bankside (101 Lincoln Avenue)': bankside, 'Bronx Point (575 Exterior Street)': bronx_point,
@@ -173,6 +180,62 @@ NEW = {'MSK David H. Koch Center for Cancer Care, 530 E 74th': msk_koch, 'NewYor
 def obelisk():
     """The terrace of the Obelisk (Cleopatra's Needle) behind the Metropolitan Museum. The city's outline makes a house of 17 m of it, which this replaces; the needle itself is a monument of tools/places/monuments.py, at this very place."""
     b = Building('The Obelisk, Central Park', -1301.1, 5514.4, GRID); grey = solid('a9a59b'); b.prism(circle(0, 0, 12.6, 8, 22.5), 0, .45, solid('8d7468')); b.prism(box(-3.8, -3.8, 3.8, 3.8), .45, 1.1, grey, grey); b.prism(box(-2.8, -2.8, 2.8, 2.8), 1.1, 1.8, grey, grey); b.tops = True; return b
+
+
+# ---- newer ones that are plain steps: each step an outline ('lot', the lot drawn in by so many metres, or a rectangle), from, to, and what it is made of if not the wall of its row ----
+
+STEPPED = {
+    '288 East 88th Street': [('lot', 0, 72), (1.6, 72, 84), (3.4, 84, 89), ((-5, -4, 4, 4), 89, 92.7, 's')],
+    'Maison 78 (1487 First Avenue)': [('lot', 0, 20), ((-12.5, -13, 13, 13), 20, 116), ((-11.5, -12, 12, 12), 116, 123.1, 's')],
+    'The Duchess, 300 East 83rd Street': [('lot', 0, 60), ((-9.5, -10, 9.5, 10), 60, 68), ((-6, -5, 5, 5), 68, 71.6, 's')],
+    'Arloparc, 126 East 86th Street': [('lot', 0, 62), ((-6, -11.5, 7, 10), 62, 66.5), ((-4, -3, 5, 8), 66.5, 70.1, 's')],
+    'The Harper, 310 East 86th Street': [('lot', 0, 40), ((-10, -15.5, 14.5, 15.5), 40, 47), ((-5.5, -15, 14, 15), 47, 54), ((-1, -13.5, 12, 13.5), 54, 60.5), ((1, -6, 9, 6), 60.5, 64, 's')],
+    '501 East 74th Street': [('lot', 0, 24), ((-14.9, -9.7, 8, 9.8), 24, 58), ((-12.5, -7.6, 5.5, 7.6), 58, 64, 'glass')],
+    'Riverwalk Point, 480 Main Street': [('lot', 0, 58), ((7, 5, 16, 14), 58, 64.9, 'grey')],
+    '460 Main Street, Roosevelt Island': [('lot', 0, 55.6), (2, 55.6, 59.4, 'glass')],
+    '150 East 78th Street': [('lot', 0, 46), (1.6, 46, 52), (3.2, 52, 58), ((-4, -6, 4, 5), 58, 63.7, 's')],
+    'Brearley School, 590 East 83rd Street': [('lot', 0, 50), ((-12, -8.5, 9, 10.5), 50, 60.7, 'grey')],
+    'The Hayworth, 1289 Lexington Avenue': [('lot', 0, 46), (2.4, 46, 55), ((-14, -9, 6, 9), 55, 60), ((-8, 2, 2, 9), 60, 64, 's')],
+    '200 East 75th Street': [('lot', 0, 44), (2, 44, 53), (4, 53, 60), ((-7, 0, 2, 7), 60, 65.5, 's')],
+    'Inspir Carnegie Hill, 1802 Second Avenue': [('lot', 0, 55), (2, 55, 60.5, 'glass'), ((-14.2, -17, 6.6, 17.4), 60.5, 86), ((-13.4, -16, 5.8, 16.6), 86, 89.6, 's')],
+    '949 Park Avenue': [('lot', 0, 48), ((-9, -2.4, 5.6, 2.4), 48, 55.5, 'glass')],
+    'Vitre, 302 East 96th Street': [('lot', 0, 46), ((-7.4, -12.5, 7.4, 13), 46, 61), ((-3.5, -5, 3.5, 4), 61, 64, 's')],
+    '511 East 86th Street': [('lot', 0, 14), ((0.5, -15, 22.7, 8.2), 14, 62), ((3, -12.5, 20, 6), 62, 68), ((6, -8, 15, 2), 68, 71, 'grey')],
+    'The Bellemont, 1165 Madison Avenue': [('lot', 0, 44), (1.6, 44, 52), (3.2, 52, 58.5), ((-4, -6, 4, 5), 58.5, 64, 's')],
+    'Trevor Day School, 312 East 95th Street': [('lot', 0, 24), ((-14.2, -11.5, 14.2, 13), 24, 64), ((-12, -9, 12, 9), 64, 71.4, 'frame')],
+    '96+Broadway (250 West 96th Street)': [('lot', 0, 42), (3, 42, 56), (5.5, 56, 65.6), ((-9, -6, 9, 6), 65.6, 71.6, 'grey')],
+    '222 West 80th Street (2230 Broadway)': [('lot', 0, 45), (3, 45, 59.5), ((-6, -6, 5, 5), 59.5, 62.8, 's')],
+    'Linden78, west part (236 West 78th Street)': [('lot', 0, 17, 'house'), ((-0.2, -13, 3.8, 13), 19, 67.4)],
+    '250 West 81st Street': [('lot', 0, 52), (2, 52, 60), (4, 60, 67), ((-4, -4, 4, 4), 67, 73.2, 's')],
+    '266 West 96th Street': [('lot', 0, 70), (2, 70, 79), ((-6, 2, 6, 9), 79, 82, 'grey')],
+    'Glenn Gardens (175 West 87th Street)': [('lot', 0, 12), ((-39, -45, -10, -19), 0, 79.5), ((-39.2, -45.2, -9.8, -18.8), 79.5, 81.6, 'band'), ((-30, -38, -19, -27), 81.6, 87, 's')],
+    'Parker West (214 West 72nd Street)': [('lot', 0, 52), ((-4, -9, 4, 10), 52, 57.5), ((-4, -6.5, 4, 9), 57.5, 63), ((-3, -2, 3, 6), 63, 66.8, 'grey')],
+    'Maven Mott Haven (2413 Third Avenue)': [('lot', 0, 20), ((-18.4, -20, 8, -4.5), 20, 79), ((-17.6, -4.5, -6, 12), 20, 66), ((8, -20, 27, -13), 20, 52), ((-9, -19, 3, -11), 79, 87.5, 'dark')],
+    'Ray Harlem (National Black Theatre, 2033 Fifth Avenue)': [('lot', 0, 18), ((-11, -20, 12, 26), 18, 72.6), ((-9.4, -17, 10.6, 23.4), 72.6, 75.6), ((-6, 7, 11, 21.5), 75.6, 78.9, 's')],
+    '1399 Park Avenue (North Park Tower)': [('lot', 0, 40), ((-13.2, -9, 6, 19), 40, 43, 'dark'), ((-14, -9.6, 6.8, 20), 43, 57), ((-11.8, -7.6, 5, 18), 57, 60, 'dark'), ((-12.6, -8.4, 5.8, 18.8), 60, 72), ((-12.6, -8.4, 5.8, 18.8), 72, 77.1, 'frame')],
+    'The Eliza (4790 Broadway, Inwood Library)': [('lot', 0, 40), ((-20, -21, 20, 3), 40, 48.5), ((-14, -16, -4, -6), 48.5, 52, 'grey')],
+    'One East Harlem (201 East 125th Street)': [('lot', 0, 14), ((-26, 12.5, 26, 26.2), 14, 60), ((-26, -26.2, 26, -11), 14, 40), ((-12.6, -11, 1.6, 12.5), 14, 22), ((-12, 11.6, -1, 23), 60, 64, 's')],
+    '1440 Amsterdam Avenue': [('lot', 0, 14), ((-11, -29, 13, -6), 14, 81), ((-13, 4, 11, 27), 14, 72), ((-8, -6, 8, 4), 14, 69, 'dark'), ((-6, -24, 6, -14), 81, 87.8, 'grey')],
+    '1159-1169 River Avenue': [('lot', 0, 17), ((-19.6, -27, 3, 27), 17, 55.6), ((-12, -24, -4, -14), 55.6, 59.4, 's')],
+    'Bedford Green House II (2880 Jerome Avenue)': [('lot', 0, 46), ((-9.5, 3, 9, 16), 46, 57.9, 'pale'), ((-8.6, -17, 7, -3), 46, 53.5, 'pale')],
+    'Sixty 125 (56-62 West 125th Street)': [('lot', 0, 33), ((-19, -11, 19, 15.2), 33, 52), ((-6, -2, 8, 8), 52, 55.2, 'grey')],
+    '322 Grand Concourse (Pointe310)': [('lot', 0, 35), (2, 35, 44.5, 'dark'), ((-14, -12, -6, -4), 44.5, 48, 's')],
+    '310 Grand Concourse (Pointe310)': [('lot', 0, 35), (2, 35, 44.5, 'dark'), ((-16, -6, -8, 2), 44.5, 48, 's')],
+}
+
+
+def stepped(name):
+    b = begin(name); tiers = walls(name)[0]; row = ROWS[name]; c = dull(row['wall']) if row['shine'] < .15 else row['wall']
+    made = dict(s=lambda: solid(c, row['shine']), grey=lambda: solid('a3a6a6', .1), dark=lambda: solid('45474a', .1), pale=lambda: solid('d2d2cd'), band=lambda: solid('cfc5b0'), house=lambda: look('old house', wall='8a5a48', glass='30363a', bay=2.6, floor=3.6, x=(.3, .7), y=(.25, .8)),
+                glass=lambda: look('top glass', wall='9aa3a6', glass='51636d', kind='bands', bay=1.6, floor=3.3, x=(.03, .97), y=(.08, .96), shine=.3, gloss=.95))
+    for p, low, high, *of in STEPPED[name]:
+        p = b.lot if p == 'lot' else inset(b.lot, p) if not isinstance(p, tuple) else box(*p)
+        if of == ['frame']: x0, y0, x1, y1 = *np.min(p, 0), *np.max(p, 0); s = solid('cfd2d0', .1); crown(b, x0, y0, x1, y1, low, high, .5, s, 3.4, .5); b.prism(p, high - .6, high, s, False); continue
+        if of: b.prism(p, low, high, made[of[0]]()); continue
+        for top, s in tiers:
+            if low < top: b.prism(p, low, min(high, top), s, None if high <= top else False); low = min(high, top)
+            if low >= high: break
+    return b
 
 
 # ---- crowns that belong to a tower of uptown-walls.json: its roof, piece by piece ----
@@ -207,8 +270,8 @@ def delmonico(b):
 
 CROWNS = {'The Empire, 188 East 78th Street': empire, '30 East 85th Street': e85_30, 'The Siena, 188 East 76th Street': siena, 'Trump Park Avenue (former Hotel Delmonico), 502 Park Avenue': delmonico}
 
-YOUNG = {*NEW, '50 West 66th Street', '200 Amsterdam Avenue', '520 Park Avenue', 'One Waterline Square', 'Two Waterline Square', 'Three Waterline Square', '200 East 59th Street', '255 East 77th Street', 'The 74', '180 East 88th Street', 'Beckford Tower', '1520 First Avenue', 'The Leyton (1059 Third Avenue)',
-         '15 West 96th Street', 'One West End', 'The Park Loggia', 'Third at Bankside, 2401 Third Avenue', '600 West 125th Street (3191 Broadway), Columbia'} - {'Fordham Law School and McKeon Hall (150 West 62nd Street)'}
+YOUNG = {*NEW, *STEPPED, '50 West 66th Street', '200 Amsterdam Avenue', '520 Park Avenue', 'One Waterline Square', 'Two Waterline Square', 'Three Waterline Square', '200 East 59th Street', '255 East 77th Street', 'The 74', '180 East 88th Street', 'Beckford Tower', '1520 First Avenue', 'The Leyton (1059 Third Avenue)',
+         '15 West 96th Street', 'One West End', 'The Park Loggia', 'Third at Bankside, 2401 Third Avenue', '600 West 125th Street (3191 Broadway), Columbia'} - {'Fordham Law School and McKeon Hall (150 West 62nd Street)', '949 Park Avenue', 'Trevor Day School, 312 East 95th Street', 'Glenn Gardens (175 West 87th Street)'}
 
 
 def fresh(b):

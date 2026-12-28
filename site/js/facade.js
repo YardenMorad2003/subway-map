@@ -306,6 +306,7 @@ export const FACADE = `
       if (streetish && run.y > 5. && own2 < sD.z && tall > 6. && at.y > foot) mid = mix(mid, trim, .8 * (1. - smoothstep(.5 - wide.x * .5, .5 + wide.x * .5, min(run.x, run.y - run.x))) * min(1., .52 / wide.x));
       float soot = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)) * (vFront < .9 ? .9 : .7); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * max(1. - below * .1, 0.) * step(0., -soot));   // rain and soot run down in streaks, more so where nobody cleans
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .15 + .9 * fract(who * 7.3)) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
+      veil = pane * (k == 3 ? .85 * aloft() : bare ? .2 : .65) * uReal;   // the sun lights paint, but goes through a pane; on towers of glass only from the air, from the street they would look too dark
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them
         float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each) * (sC.x > 6.5 ? inside(.5, n - .5, g.x, .01) : 1.); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
       }
@@ -322,11 +323,11 @@ export const FACADE = `
     }
     #ifdef CLOSE
     if (close > 0.) {
-      float shine0 = shine, lamp0 = lamp; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, start, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil *= close; bend *= close;
+      float shine0 = shine, lamp0 = lamp, veil0 = veil; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, start, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil = mix(veil0, veil, close); bend *= close;
       c = mix(c, d, close);
     }
     #endif
-    c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; if (k == 3) veil = max(veil, shine * min(above() * 2., 1.)); return c * dim;   // the sun lights paint, but goes through a pane; seen from the street that would look too dark
+    c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; return c * dim;
   }
   /** Lit windows after dark. Where facade() drew them one by one it has already said which are lit. */
   void lights(vec2 at, vec2 wide, float face) {
