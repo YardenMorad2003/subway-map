@@ -151,9 +151,10 @@ fingers = []
 for g in infra:
     if g.geom_type == 'LineString' and marinas.intersects(g): fingers += [(np.array(a), np.array(b), 1.2) for a, b in zip(g.coords, g.coords[1:])]
 for g in piers + [g for g in infra if g.geom_type == 'Polygon']:
-    if not marinas.intersects(g) or g.area > 5000: continue
+    comb = len(shapely.get_coordinates(g)) > 15 and 2 * g.area / g.length < 4.5   # floating docks with fingers are a marina, even if nobody mapped it as one
+    if not (marinas.intersects(g) or comb) or g.area > 5000: continue
     c = np.array(shapely.get_coordinates(g.exterior if g.geom_type == 'Polygon' else g))
-    fingers += [(a, b, -1) for a, b in zip(c, c[1:])]   # an edge: boats lie on its outer side
+    fingers += [(a, b, -1) for a, b in zip(c, c[1:]) if not comb or marinas.intersects(g) or np.hypot(*(b - a)) < 26]   # an edge: boats lie on its outer side
 moored = []; taken = []; floor = shapely.STRtree(np.array([g for g in polys + piers + [g for g in infra if g.geom_type != 'LineString']], object)); wires = shapely.STRtree(np.array([g for g in infra if g.geom_type == 'LineString'], object)); cells = collections.defaultdict(list)
 for a, b, wide in fingers:
     l = np.hypot(*(b - a)); t = (b - a) / max(l, .01); m = np.array([-t[1], t[0]])
