@@ -2,6 +2,7 @@
 // Metres. x points ahead, y up, z to the right. A person stands 1.75 m tall with the arms down, and the shader in life.js bends the limbs, each corner by the part of the body it belongs to.
 import * as THREE from 'three';
 import { Kit } from './thing-shapes.js';
+import { bike } from './bike-shapes.js';
 
 const { sin, cos, PI, max, min, hypot } = Math;
 /** What a corner of a body follows. On a bike the legs are drawn from the hip to the pedal, so their corners say how far along the bone they are instead of a height. */
@@ -78,16 +79,8 @@ export function cyclist(fine) {
     const side = (s + 1) / 2, elbow = [sh[0] + .20, sh[1] - .20, s * .27], hand = [.40, 1.045, s * .25]; pipe([[sh[0], sh[1], s * .17], [(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225]], [.056, .048], TOP); pipe([[(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225], elbow, hand], [.048, .042, .030], SLEEVE); if (fine) pipe([[.36, 1.05, s * .25], [.43, 1.04, s * .25]], .034, SKIN);
     // Bones: x is ahead of the bone, y runs from 0 at its top to 1 at its foot, z across.
     const n = fine ? 8 : 4, z = s * .095; b.tube([[0, 0, z, .088, .076], [.5, 0, z, .074, .066], [1, 0, z, .058, .054]], n, THIGH, LOW, { side, lids: 'ab' }); b.tube([[0, 0, z, .058, .054], [.35, -.006, z, .058, .050], [1, 0, z, .040, .036]], n, SHIN, CALF, { side, lids: 'ab' });
-    b.hard(FOOT, SHOE, k => k.loft([[[-.09, -.03, z + .032], [.15, -.03, z + .034], [.15, -.03, z - .034], [-.09, -.03, z - .032]], [[-.09, 0, z + .032], [.15, -.008, z + .030], [.15, -.008, z - .030], [-.09, 0, z - .032]], [[-.08, .045, z + .028], [.02, .035, z + .028], [.02, .035, z - .028], [-.08, .045, z - .028]]], '#fff', 0, 'ab'), { side }); pipe([[0, 0, s * .055], [0, -1, s * .055]], .014, DARK, CRANK, 3, { side });
+    b.hard(FOOT, SHOE, k => k.loft([[[-.09, -.03, z + .032], [.15, -.03, z + .034], [.15, -.03, z - .034], [-.09, -.03, z - .032]], [[-.09, 0, z + .032], [.15, -.008, z + .030], [.15, -.008, z - .030], [-.09, 0, z - .032]], [[-.08, .045, z + .028], [.02, .035, z + .028], [.02, .035, z - .028], [-.08, .045, z - .028]]], '#fff', 0, 'ab'), { side });
   }
-  const N = fine ? 20 : 8, tyre = fine ? .018 : .022; for (const [x, y] of [back, front]) {
-    b.hard(WHEEL, DARK, k => { const ring = (r, z) => Array.from({ length: N }, (_, i) => [x + r * cos(i / N * 2 * PI), y + r * sin(i / N * 2 * PI), z]), rs = [ring(RIDE.r, 0), ring(RIDE.r - tyre, tyre), ring(RIDE.r - tyre * 2.4, 0), ring(RIDE.r - tyre, -tyre)]; for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { const a = rs[j], c = rs[(j + 1) % 4], q = (i + 1) % N; k.face([a[i], a[q], c[q], c[i]], '#fff', 0); } }, { side: x > 0 ? 1 : 0 });
-    if (fine) b.hard(WHEEL, LIGHT, k => { for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI, u = cos(a), v = sin(a), w = .0022, z = i % 2 ? .02 : -.02; k.sheet([[x + v * w, y - u * w, z], [x + u * .30 + v * w, y + v * .30 - u * w, 0], [x + u * .30 - v * w, y + v * .30 + u * w, 0], [x - v * w, y + u * w, z]], '#fff', 0); } }, { side: x > 0 ? 1 : 0 });
-  }
-  const seat = [-.24, .90, 0], head = [.36, .88, 0], low = [.40, .74, 0], c = [...crank, 0]; pipe([seat, c], .016, BAG); pipe([[-.215, .80, 0], head], .016, BAG); pipe([low, c], .019, BAG); pipe([[...back, .03], c], .011, BAG); pipe([[...back, .03], [-.215, .80, 0]], .010, BAG); if (fine) { pipe([[...back, -.03], c], .011, BAG); pipe([[...back, -.03], [-.215, .80, 0]], .010, BAG); }
-  pipe([head, low, [front[0] - .07, .52, .0], [...front, .045]], .015, BAG); if (fine) pipe([low, [front[0] - .07, .52, 0], [...front, -.045]], .013, BAG); pipe([[.35, 1.0, 0], head], .014, DARK); pipe([[.36, 1.04, -.30], [.39, 1.02, -.10], [.39, 1.02, .10], [.36, 1.04, .30]], .013, DARK);
-  b.hard(TRUNK, DARK, k => k.loft([[[-.38, .915, .075], [-.38, .915, -.075], [-.10, .915, -.02], [-.10, .915, .02]], [[-.38, .95, .075], [-.38, .95, -.075], [-.10, .935, -.02], [-.10, .935, .02]]].map(r => r.reverse()), '#fff', 0, 'ab')); if (fine) { b.hard(TRUNK, LIGHT, k => k.box(.40, .44, .93, .97, -.02, .02, '#fff', 0)); b.hard(TRUNK, TAIL, k => k.box(-.30, -.27, .80, .84, -.02, .02, '#fff', 0)); }
-  // Those who deliver food carry a box over the back wheel.
-  b.hard(TRUNK, DARK, k => k.box(-.86, -.42, .86, 1.24, -.21, .21, '#fff', 0), { has: only(HAS.PACK) }); if (fine) b.hard(TRUNK, LIGHT, k => { k.box(-.862, -.418, 1.16, 1.175, -.212, .212, '#fff', 0, 'yY'); }, { has: only(HAS.PACK) });
+  bike(b, fine, RIDE, PART, CLOTH, only(HAS.PACK));
   return b.done();
 }

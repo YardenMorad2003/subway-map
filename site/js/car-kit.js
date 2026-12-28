@@ -113,7 +113,7 @@ export class Body {
     } return best;
   }
   /** A thin line laid on the skin through points of a view, such as the gap round a door. */
-  thread(where, view, points, wide, of, c, { lift = .0015, step = .10, shade = 1 } = {}) {
+  thread(where, view, points, wide, of, c, { lift = .0035, step = .08, shade = 1 } = {}) {
     const run = []; for (let i = 1; i < points.length; i++) { const [a, b] = [points[i - 1], points[i]], n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = i > 1 ? 1 : 0; k <= n; k++) run.push(this.on(where, view, blend(a, b, k / n))); }
     let last = null; run.forEach((v, i) => { if (!v) { last = null; return; } const a = run[i - 1] || v, b = run[i + 1] || v, t = unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = unit(v[NX], v[NY], v[NZ]), s = unit(t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]), at = d => { const w = [...v]; for (let k = 0; k < 3; k++) w[k] += n[k] * lift + s[k] * d * wide / 2; w[SHADE] = shade; return w; }, now = [at(-1), at(1)]; if (last) this.face([last[0], last[1], now[1], now[0]], of, c, 'line'); last = now; });
   }

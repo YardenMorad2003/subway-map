@@ -72,7 +72,7 @@ const LOOK = `${HEAD} uniform sampler2D uArt;
     if (i.x < 0. || i.x > 10. || i.y < 0. || i.y > 4.) return vec3(.0); float at = floor(i.x / 4.); int x = int(i.x - at * 4.), y = int(i.y); if (x > 2) return vec3(0.); float n = mod(route, 128.); int d = at < .5 ? route > 127.5 ? 10 : 11 : at < 1.5 ? int(floor(n / 10.)) % 10 : int(mod(n, 10.));
     int glyph = d == 0 ? 31599 : d == 1 ? 11415 : d == 2 ? 29671 : d == 3 ? 29647 : d == 4 ? 23497 : d == 5 ? 31183 : d == 6 ? 31215 : d == 7 ? 29257 : d == 8 ? 31727 : d == 9 ? 31695 : d == 10 ? 24429 : 27566;
     float on = float(glyph >> (y * 3 + 2 - x) & 1); vec2 f = fract(g) - .5; return vec3(1., .52, .06) * on * mix(1. - smoothstep(.30, .48, length(f)), .62, clamp(fine / cell * 1.4, 0., 1.)); }
-  vec3 reflected(vec3 r, float rough); uniform vec3 uSunWay;
+  vec3 reflected(vec3 r, float rough);
   /** From the car's own axes to those of the map, and back. */
   vec3 outward(vec3 v) { return vec3(v.x * vHead.x + v.z * vHead.y, v.y, v.z * vHead.x - v.x * vHead.y); }
   vec3 inward(vec3 v) { return vec3(v.x * vHead.x - v.z * vHead.y, v.y, v.z * vHead.x + v.x * vHead.y); }
