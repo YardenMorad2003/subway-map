@@ -220,8 +220,18 @@ def ends_here(a, b, o):
         if abs(t @ o) > .55: return True
     return False
 exitpoints = [p for a, e in boxes for p, _ in e]
+# The scan is ragged along the edges of a deck, and the lanes would float over it or sink into it: a corner takes the height of the lanes beside it.
+lane = []
+for line, h, *_ in ways:
+    line = np.asarray(line); l = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]; at_ = np.linspace(0, l[-1], int(l[-1] / 3) + 2); lane.append(np.c_[np.interp(at_, l, line[:, 0]), np.interp(at_, l, line[:, 1]), np.interp(at_, l, h)])
+lane = np.concatenate(lane); lanes = cKDTree(lane[:, :2])
+def edge(high):
+    def f(p):
+        z = high(p); d, k = lanes.query(p, k=12); off = lane[k, 2] - z[:, None]; good = abs(off) < 2.2; w = good * np.exp(-(d - d.min(1, keepdims=True)) / 1.5) + 1e-9
+        return np.maximum(0, z + (w * np.where(good, off, 0)).sum(1) / w.sum(1) * np.clip((18 - np.where(good, d, 99).min(1)) / 6, 0, 1))
+    return f
 for d in decks:
-    put(d.shape, d.high, d.kind, lambda a, b, m, o, h: not (box.distance(shapely.Point(m)) < .3) and not beside(m, o, h) and not (d.kind == 0 and ends_here(a, b, o)))
+    put(d.shape, edge(d.high) if d.kind == 0 else d.high, d.kind, lambda a, b, m, o, h: not (box.distance(shapely.Point(m)) < .3) and not beside(m, o, h) and not (d.kind == 0 and ends_here(a, b, o)))
 for k, (s, line, z) in enumerate(slabs):
     if z.max() > .4 and s.is_valid: t0, t1 = unit(line[1] - line[0]), unit(line[-1] - line[-2]); put(s, ramp_high(line, z), 0, lambda a, b, m, o, h: h > .1 and not (min(np.hypot(*(m - line[0])), np.hypot(*(m - line[-1]))) < 14 and max(abs(o @ t0) if np.hypot(*(m - line[0])) < 14 else 0, abs(o @ t1) if np.hypot(*(m - line[-1])) < 14 else 0) > .8) and not beside(m, o, h, k))
 

@@ -58,9 +58,9 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small) {
       else if (made == ${LACE}) { vec2 p = vec2(fract(q.x / 1.6), fract(q.y / 1.6)); float d = min(abs(p.x - p.y), abs(1. - p.x - p.y)), e = min(p.x, 1. - p.x), f = max(fw.x, fw.y) / 1.6; float lace = max(1. - smoothstep(.09, .09 + f, d), 1. - smoothstep(.13, .13 + f, e)); solid = mix(max(lace, .0), .72, smoothstep(.2, .7, f)); base *= .9 + .2 * cloud(vPlace.xy * .3); }
       else if (made == ${LAMP}) glow = mix(vec3(.45), vec3(2.2, 1.75, 1.15), night);
       else if (made == ${BEACON}) glow = vec3(1.6, .10, .06) * mix(.4, 1.2, night);
-      else if (made == ${UNDER}) { base *= .62 + .24 * cloud(vPlace.xz * .25); if (vAt.z > 0.) { base *= 1. - .45 * bars(q.y, 2.9, 1.6, fw.y); base *= 1. - .3 * bars(q.x, 6., .5, fw.x); } glow = base * lampLight * night * .10; }
+      else if (made == ${UNDER}) { base *= 1.25 + .5 * cloud(vPlace.xz * .25); if (vAt.z > 0.) { base *= 1. - .45 * bars(q.y, 2.9, 1.6, fw.y); base *= 1. - .3 * bars(q.x, 6., .5, fw.x); } glow = base * lampLight * night * .10; }
       else if (made == ${SIGN}) { float k = floor(vAt.z + .5), c = mod(k, 8.), r = floor(k / 8.); vec3 t = texture2D(uSigns, (vec2(c, r) + vec2(clamp(q.x, .01, .99), clamp(1. - q.y, .01, .99))) * vec2(.125, 1. / 16.)).rgb; base = t * .85; glow = t * night * .55; }
-      if (up.y < -.5 && made != ${UNDER}) base *= 1.9;   // light from the ground, so that the girders show against the deck above them
+      if (up.y < -.5 && made != ${UNDER}) base *= 2.6;   // light from the ground, so that the girders show against the deck above them
       if (solid < .03) discard; vec3 plain = vec3(.40, .385, .355); if (made == ${ROAD}) plain = vec3(.33, .32, .30); if (made == ${LAMP} || made == ${BEACON}) glow *= uReal * .6 + .4; base = mix(plain, base, uReal);
       base *= mix(vec3(.17, .20, .28), vec3(1.), uDay); glow *= uReal; diffuseColor.rgb = base; diffuseColor.a = solid;`)
       .replace('#include <opaque_fragment>', `outgoingLight += glow;\n#include <opaque_fragment>`);

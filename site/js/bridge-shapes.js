@@ -257,13 +257,24 @@ export function great(file, k, piece, fine) {
   const traffic = g.b.decks.filter(d => d[2] === 0).map(([o0, o1, , dh, lanes, way]) => ({ lanes, wide: o1 - o0, way, path: steps(...span(g.b, dh), 20).flatMap(s => { const [x, h, z] = g.spot(s, (o0 + o1) / 2, g.high(s) + dh); return [x, -z, h]; }) })); return Object.assign(g.geometry(), { traffic });
 }
 
+/** Swaps the shared side of two triangles of `tri` (corners in `flat`) wherever that makes them less thin. Earcut's long splinters join corners far apart, so a deck that climbs would sag between them, below its own lanes. */
+function plump(flat, tri) {
+  const N = flat.length / 2, X = i => flat[i * 2], Y = i => flat[i * 2 + 1], turn = (a, b, c) => (X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a)), sides = new Map(), set = t => { for (let k = 0; k < 3; k++) sides.set(tri[t + k] * N + tri[t + (k + 1) % 3], t + k); };
+  for (let t = 0; t < tri.length; t += 3) set(t);
+  const bend = (a, b, c) => { const x = X(a) - X(c), y = Y(a) - Y(c), u = X(b) - X(c), v = Y(b) - Y(c); return Math.atan2(abs(x * v - y * u), x * u + y * v); };   // the corner at c between a and b
+  for (let round_ = 0, busy = true; busy && round_ < 12; round_++) { busy = false;
+    for (let e = 0; e < tri.length; e++) { const t = e - e % 3, a = tri[e], b = tri[t + (e + 1) % 3], c = tri[t + (e + 2) % 3], f = sides.get(b * N + a); if (f === undefined) continue; const u = f - f % 3, d = tri[u + (f + 2) % 3];
+      if (u === t || bend(a, b, c) + bend(a, b, d) < PI + 1e-3 || turn(c, a, d) * turn(c, d, b) <= 0 || turn(c, a, d) * turn(a, b, c) <= 0 || sides.has(c * N + d) || sides.has(d * N + c)) continue;
+      sides.delete(a * N + b); sides.delete(b * N + a); tri[t] = c; tri[t + 1] = a; tri[t + 2] = d; tri[u] = c; tri[u + 1] = d; tri[u + 2] = b; set(t); set(u); busy = true; } }
+  return tri;
+}
 /** A square of raised decks. */
 export function raised(b, fine, key) {
   const g = new Bag(), [ti, tj] = key.split('_').map(Number); let at = 0; const u = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, n = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
   const line = (m, flags) => { const out = []; let x = 0, y = 0, h = 0; for (let i = 0; i < m; i++) { x += n(); y += n(); h += n(); out.push([x / 10, y / 10, h / 10, flags ? n() : 0]); } return out; };
   const X = ti * TILE, Y = tj * TILE, steel = X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = steel ? '#7f8a80' : '#8c9290', under = steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
   for (let d = n(); d > 0; d--) {
-    const kind = n(), rings = [], flat = [], holes = []; for (let r = n(); r > 0; r--) rings.push(line(n(), true)); rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = rings.flat(), tri = earcut(flat, holes), up = [0, 1, 0];
+    const kind = n(), rings = [], flat = [], holes = []; for (let r = n(); r > 0; r--) rings.push(line(n(), true)); rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = rings.flat(), tri = plump(flat, earcut(flat, holes)), up = [0, 1, 0];
     g.color(kind ? '#7f7a6c' : '#4c4c4d', kind ? GREEN : ROAD); let k = all.map(p => g.corner(P(p[0], p[1], p[2]), up, [p[0] + X, p[1] + Y, 0])); for (let i = 0; i < tri.length; i += 3) g.i.push(k[tri[i]], k[tri[i + 1]], k[tri[i + 2]]);
     if (all.some(p => p[2] > 3)) { g.color(steel ? '#6d7570' : '#8b877e', UNDER, .8); k = all.map(p => g.corner(P(p[0], p[1], max(-.3, p[2] - (kind ? .9 : .5))), [0, -1, 0], [p[0], p[1], 0])); for (let i = 0; i < tri.length; i += 3) if (all[tri[i]][2] + all[tri[i + 1]][2] + all[tri[i + 2]][2] > 7) g.i.push(k[tri[i]], k[tri[i + 2]], k[tri[i + 1]]); }
     for (const r of rings) {
