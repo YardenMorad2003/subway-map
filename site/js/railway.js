@@ -158,7 +158,7 @@ export class Tracks {
   /** Where streets are drawn, tracks at or under the ground lie below them, and only their colours show on top, as thin lines. `thin`: 0 to 1, D: how far away the camera is. */
   sink(real, streets, D) {   // `real`: how far the realistic look is switched on
     const thin = real * (1 - THREE.MathUtils.smoothstep(D, 1500, 2600));
-    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1500, 2600);
+    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1300, 1700);
     this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
   }
   sides(walls) {
