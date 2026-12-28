@@ -137,6 +137,12 @@ export class Bridges {
     const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, [a, c, up] = b.paths[k], s = max(b.s[0] + 4, min(b.s[1] - 4, (x - b.x) * u + (y - b.y) * v)), o = max(a, min(c, (y - b.y) * u - (x - b.x) * v)), n = b.high.length - 1, t = max(0, min(n, (s - b.s[0]) / 20)), i = min(n - 1, floor(t));
     return [b.x + u * s - v * o, b.y + v * s + u * o, b.high[i] + (b.high[i + 1] - b.high[i]) * (t - i) + up];
   }
+  /** A road as the map from high up draws it, flat on the ground, without the part that would lie on the water below a great bridge: a list of what is left. */
+  ashore(pts) {
+    const list = (this.great || []).filter(b => pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
+    const wet = (x, y) => list.some(b => { const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v; return Math.abs((y - b.y) * u - (x - b.x) * v) < b.half + 10 && s > b.wet[0] && s < b.wet[1]; }), out = [[]];
+    const add = p => { if (wet(p[0], p[1])) out.at(-1).length && out.push([]); else out.at(-1).push(p); }; pts.forEach((p, i) => { add(p); const q = pts[i + 1], n = q ? floor(hypot(q[0] - p[0], q[1] - p[1]) / 15) : 0; let was = wet(p[0], p[1]); for (let k = 1; k < n; k++) { const at = [0, 1, 2].map(c => p[c] + (q[c] - p[c]) * k / n), now = wet(at[0], at[1]); if (now !== was) add(at); was = now; } }); return out.filter(l => l.length > 1);
+  }
   drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
   /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
   update(camera, pixel, high, cars, time, D) {
