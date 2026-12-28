@@ -115,7 +115,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
-    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small ? 4 : 0, ...extra };
@@ -304,7 +304,7 @@ export class City {
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
   async warm(renderer, camera, scene, sun) {
-    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.things.cars.fleet, CARS], [this.life.cars, CARS], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
+    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.things.cars.fleet, CARS], [this.life.cars, CARS], [this.fronts, [...FRONTS.keys()]], ...this.lawns.small ? [] : [[this.lawns, [...Array(LAWNS).keys()]]]];
     for (const [part, kinds] of parts) for (const q of kinds) { await rest(); await part.kind(q); }
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
   }

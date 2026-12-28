@@ -2,10 +2,10 @@
 // The data, site/data/l/, comes from tools/lawns/pack.py, which describes it. Drawn by lawns.js.
 import earcut from '../vendor/earcut.js';
 
-export const [GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRACK, COURT, RUBBER, ROCK, POOL, PAVED, LOT] = Array.from({ length: 18 }, (_, i) => i);   // kinds of ground, in the order they are drawn, but for LOT, a paved yard, which comes after ROUGH
+export const [GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRACK, COURT, RUBBER, ROCK, POOL, PAVED, LOT, PARKLAND] = Array.from({ length: 19 }, (_, i) => i);   // kinds of ground, in the order they are drawn, but for LOT, a paved yard, which comes after ROUGH, and for PARKLAND, the rest of a park, where the photo tells grass from paving, which comes first
 export const [FULL, HALF, TENNIS, HANDBALL, VOLLEY, SOCCER, FOOTBALL, DIAMOND] = Array.from({ length: 8 }, (_, i) => i);   // painted lines
 export const [BENCH, LAMP, CLIMBER, SWINGS, SPRING, SEESAW, HOOP, TENNIS_NET, VOLLEY_NET, WALL, GOAL, BACKSTOP, TABLE] = Array.from({ length: 13 }, (_, i) => i);   // things
-export const [MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD] = Array.from({ length: 8 }, (_, i) => 13 + i), [BUSH, FLOWERS, REEDS, FERN, BOULDER] = [21, 22, 23, 24, 25], KINDS = 26;   // pieces of fence, and what grows; these follow the things
+export const [MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD] = Array.from({ length: 8 }, (_, i) => 13 + i), [BUSH, FLOWERS, REEDS, FERN, BOULDER] = [21, 22, 23, 24, 25], [BASKET, FOUNTAIN] = [26, 27], KINDS = 28;   // pieces of fence, and what grows; these follow the things; the last two stand beside some of the benches
 const CELL = 2000, UNIT = 4, BAY = [3, 2.6, 2.4, 2, 2.4, 3, 1.6, 2.4], ROOM = 26000;   // metres; steps to a metre; the length of a piece of each fence; how many plants and stones a square may have
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s / 2; };
@@ -52,7 +52,7 @@ export function lawns(b) {
   const r = reader(b), P = [], A = [], parts = [], T = [], M = [], shore = []; let room = ROOM;
   const corner = (x, y, kind, way, edge, seed) => { P.push(x, 0, -y); A.push(kind, way, edge, seed); return P.length / 3 - 1; }, piece = kind => parts[kind] ||= [];
   for (let n = r.next(); n > 0; n--) {
-    const kind = r.next(), rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next(), kind < 3)); const flat = [], holes = [], q = P.length / 3, first = rings[0]; if (!first || first.length < 6) continue; let best = 0, way = 0;
+    const kind = r.next(), rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next(), kind < 3 || kind === PARKLAND)); const flat = [], holes = [], q = P.length / 3, first = rings[0]; if (!first || first.length < 6) continue; let best = 0, way = 0;
     for (let i = 0; i < first.length; i += 2) { const x = first[(i + 2) % first.length] - first[i], y = first[(i + 3) % first.length] - first[i + 1], l = x * x + y * y; if (l > best) { best = l; way = Math.atan2(y, x); } }
     const turn = Math.round(way / Math.PI * 256 + 512) % 256, seed = Math.floor(chance(first[0], first[1]) * 255); rings.forEach((g, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < g.length; i += 2) { flat.push(g[i], g[i + 1]); corner(g[i], g[i + 1], kind, turn, 0, seed); } });
     const list = piece(kind); for (const i of earcut(flat, holes)) list.push(q + i); room -= plant(kind, rings, way, T, room);
@@ -61,13 +61,23 @@ export function lawns(b) {
     const kind = r.next(), wide = r.next() / 10, l = r.line(r.next(), kind === 11); if (kind < 10) fence(kind, l, T); else if (kind < 20) shore.push([kind - 10, l]); else path(kind - 20, wide / 2, l, corner, piece(kind - 20));
   }
   const n = r.next(), column = () => { let v = 0; return Array.from({ length: n }, () => v += r.next()); }, kinds = column(), more = column(), turns = column(); for (let i = 0; i < n; i++) { const [x, y] = r.line(1); T.push(kinds[i], x, y, turns[i] / 64 * Math.PI, more[i]); }
+  beside(T);
   for (let m = r.next(); m > 0; m--) { const kind = r.next(), [x, y] = r.line(1); M.push(kind, x, y, r.next() / 2048 * Math.PI, r.next() / 10, r.next() / 10); }
   for (let i = 0; i < M.length; i += 6) if (M[i] === FULL || M[i] > HALF && M[i] < SOCCER) {   // the court under the lines
     const [k, x, y, a, l, w] = M.slice(i, i + 6), c = Math.cos(a), s = Math.sin(a), room = k === TENNIS ? 2.4 : k === FULL ? .6 : 0, q = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = u * (l / 2 + room), Y = v * (w / 2 + room * .6); corner(x + X * c - Y * s, y + X * s + Y * c, COURT, Math.round(a / Math.PI * 256 + 512) % 256, 0, 0); } piece(COURT).push(q, q + 1, q + 2, q, q + 2, q + 3);
   }
   const marks = M.length / 6, place = new Float32Array(marks * 4), sort = new Float32Array(marks * 3); for (let i = 0; i < marks; i++) { const [k, x, y, a, l, w] = M.slice(i * 6, i * 6 + 6), big = k === DIAMOND ? l * 1.7 : 0; place.set([x, y, a, big || l + .3], i * 4); sort.set([k, big || w + .3, l], i * 3); }
-  const I = []; for (const k of [0, 1, 2, LOT, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) if (parts[k]) for (const i of parts[k]) I.push(i); const edge = walls(shore);
+  const I = []; for (const k of [PARKLAND, 0, 1, 2, LOT, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) if (parts[k]) for (const i of parts[k]) I.push(i); const edge = walls(shore);
   return { position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), edgePosition: edge.position, edgeAbout: edge.about, edgeIndex: edge.index, place, sort, things: new Float32Array(T) };
+}
+
+/** Litter baskets and drinking fountains at the end of some benches, made up. */
+function beside(T) {
+  const seats = []; for (let i = 0; i < T.length; i += 5) if (T[i] === BENCH) seats.push(T.slice(i, i + 5)); const near = new Map(), key = (x, y) => Math.floor(x / 4) + ',' + Math.floor(y / 4); for (const s of seats) { const k = key(s[1], s[2]); if (!near.has(k)) near.set(k, []); near.get(k).push(s); }
+  for (const [, x, y, turn] of seats) {
+    const c = chance(x * .71, y * .43), what = c < .15 ? BASKET : c < .175 ? FOUNTAIN : 0; if (!what) continue; const X = x + Math.sin(turn) * 1.75, Y = y - Math.cos(turn) * 1.75; let free = true;
+    for (const dx of [-4, 0, 4]) for (const dy of [-4, 0, 4]) for (const s of near.get(key(X + dx, Y + dy)) || []) if (Math.hypot(s[1] - X, s[2] - Y) < 1.6) free = false; if (free) T.push(what, X, Y, turn, Math.floor(c * 1700) % 256);
+  }
 }
 
 /** A strip `half` metres to each side of a line. `edge` tells the shader how near the side is, so that a trail can fray. */

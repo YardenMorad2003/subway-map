@@ -9,4 +9,4 @@ over theme=base/type=infrastructure/ id,geometry,bbox,class,subtype,source_tags 
 over theme=base/type=land_use/ id,geometry,bbox,class,subtype,source_tags,surface "$W/use.pkl"     # lawns, gardens, pitches, cemeteries
 over theme=base/type=land/ id,geometry,bbox,class,subtype,source_tags,surface "$W/land.pkl"        # woods, beaches, rocks
 over theme=transportation/type=segment/ geometry,bbox,class,subclass,road_surface "$W/seg.pkl"     # paths
-python3 "$HERE/gather.py" "$W" "$SITE"; python3 "$HERE/pack.py" "$W" "$SITE"                       # after tools/streets/ and tools/things/, whose streets and benches gather.py reads
+python3 "$HERE/gather.py" "$W" "$SITE"; python3 "$HERE/pack.py" "$W" "$SITE"; python3 "$HERE/highline.py" "$W" "$SITE"                       # after tools/streets/ and tools/things/, whose streets and benches gather.py reads
