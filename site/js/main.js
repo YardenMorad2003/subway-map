@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from '../vendor/MapControls.js';
-import { Network, toXY, bullet, serves } from './network.js';
+import { Network, toXY, bullet, serves, tunnels } from './network.js';
 import { Timetable, newYork } from './timetable.js';
 import { join, isRail } from './rail.js';
 import { Live } from './live.js';
@@ -281,7 +281,7 @@ function frame(ms, force) {
   move(now, dt);
   S.walker?.step(calm ? 0 : dt);
   const t = S.selected, lead = t || S.plane || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
-  trains.real = city.earth.on && city.earth.amount > .5 && !city.earth.quiet && !city.earth.hush; trains.update(S.list, camera, S.only, D, city.cover);
+  trains.real = city.earth.on && city.earth.amount > .5 && !city.earth.quiet && !city.earth.hush; trains.update(S.list, camera, S.only, D, city.cover, S.selected);
   if (planes?.object.visible) { planes.update(S.hour * 3600, camera, D, S.night, S.plane, city.cover); if (S.plane && !S.plane.pos.on) { const a = S.plane.about; act.clear(); toast(a.arriving ? `The plane from ${a.city} is done for now.` : `The plane to ${a.city} has left the map.`); } }
   if (keys.held.size) S.fly = null;
   if (S.fly) stepFly(dt);
@@ -333,7 +333,7 @@ function frame(ms, force) {
   if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
   const low = street.on, by = (x, y) => Math.hypot(x - controls.target.x, y + controls.target.z) < 350;   // down in the street, only what is near
-  labels.draw({ camera, dist: D, trains: low ? S.list.filter(v => v === t || v.pos.y > 2 && by(v.pos.x, -v.pos.z)) : S.list, groups: low ? net.groups.filter(g => g === S.group || by(g.x, g.y)) : net.groups, streets, landmarks: low ? [] : city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
+  labels.draw({ camera, dist: D, trains: low ? S.list.filter(v => v === t || !v.pos.deep && by(v.pos.x, -v.pos.z)) : S.list, groups: low ? net.groups.filter(g => g === S.group || by(g.x, g.y)) : net.groups, streets, landmarks: low ? [] : city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
     blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, exams: painted() === 'schools' && D < 90000 && !S.selected ? S.exams : [], employers: employers?.on && !S.selected && !S.only ? employers.pins : [], employer: S.employer, squash: city.squash, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
@@ -551,7 +551,7 @@ function input() {
 async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
-  net = new Network(a); timetable = new Timetable(b, net); live = new Live(net, timetable);
+  net = new Network(a); get('data/under.json').then(v => tunnels(net, v)).catch(e => console.warn('Tunnels did not load', e)); timetable = new Timetable(b, net); live = new Live(net, timetable);
   tracks = new Tracks(net, small); trains = new Trains(net, small); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.object);
   week = new Week($('week'), timetable, clockNow(), on => {
