@@ -1,0 +1,55 @@
+// Trees outside the five boroughs, where nobody has listed them: they are planted where the photo from above shows crowns. Runs in city-worker.js; trees.js draws them like any other tree.
+//
+// Real: that there are trees at a place, as far as a pixel of 4 m can tell. Made up: each single tree, its kind and its size. How crowns differ from lawns, roofs and water in the photo was learnt from the city's own
+// list of trees: of the pixels taken for crowns there, two in three are, and three in four of all crowns are found.
+const SIDE = 2000, EDGE = 5, PX = SIDE / 512, N = 512 + EDGE * 2, GAP = 7.6, LEAST = -.1, { floor, max, min } = Math;   // metres to a square and to a pixel, pixels around the square, metres from tree to tree in a wood
+const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile', ZOOM = 15, luck = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - floor(v); };
+let paper = null;
+
+/** The photo of a square with a rim of EDGE pixels. `from`: one of our sheets of 4 x 4 squares, for where other sites are out of reach, or null for the federal photo itself, which is sharper. */
+async function picture(from, i, j) {
+  paper ||= new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); paper.clearRect(0, 0, N, N);
+  if (from) {
+    const image = await createImageBitmap(await fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }), { premultiplyAlpha: 'none' }), k = image.width / 2048, x = (i - floor(i / 4) * 4) * 512, y = (floor(j / 4) * 4 + 3 - j) * 512;
+    paper.drawImage(image, (x - EDGE) * k, (y - EDGE) * k, N * k, N * k, 0, 0, N, N); image.close(); return paper.getImageData(0, 0, N, N).data;
+  }
+  const west = i * SIDE - EDGE * PX, north = (j + 1) * SIDE + EDGE * PX, wide = N * PX, col = x => (x / 84478 - 73.95 + 180) / 360 * 2 ** ZOOM, row = y => (1 - Math.asinh(Math.tan((y / 111049 + 40.73) * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM, a = col(west), b = col(west + wide), c = row(north), d = row(north - wide), kx = N / (b - a), ky = N / (d - c), jobs = [];
+  for (let p = floor(a); p < b; p++) for (let q = floor(c); q < d; q++) jobs.push(fetch(`${TILES}/${ZOOM}/${q}/${p}`, { referrerPolicy: 'no-referrer' }).then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return [await createImageBitmap(await r.blob()), (p - a) * kx, (q - c) * ky, kx + .6, ky + .6]; }));
+  for (const [t, ...at] of await Promise.all(jobs)) { paper.drawImage(t, ...at); t.close(); }
+  const v = paper.getImageData(0, 0, N, N).data; for (let k = 0; k < v.length; k += 4) { const R = 255 * (v[k] / 255) ** .92, G = 255 * (v[k + 1] / 255) ** .92, B = 255 * (v[k + 2] / 255) ** .92, L = .3 * R + .59 * G + .11 * B; v[k] = (L + (R - L) * 1.22) * 1.02; v[k + 1] = (L + (G - L) * 1.22); v[k + 2] = (L + (B - L) * 1.22) * .95; }   // as outside() in earth-worker.js
+  return v;
+}
+
+/** How much each pixel looks like a crown: above 0 rather yes than no. The weights are those of a logistic regression; lawns and marsh, which it takes for crowns, are ruled out by being bright or even. */
+function crowns(v) {
+  const n = N * N, sum = () => new Float64Array((N + 1) * (N + 1)), L = new Float32Array(n), G = new Float32Array(n), a = sum(), b = sum(), c = sum(), W = N + 1, out = new Float32Array(n);
+  for (let y = 0, k = 0; y < N; y++) { let p = 0, q = 0, r = 0; for (let x = 0; x < N; x++, k++) { const R = v[k * 4], g = v[k * 4 + 1], B = v[k * 4 + 2], l = L[k] = .3 * R + .59 * g + .11 * B, e = G[k] = g - (R + B) / 2, o = (y + 1) * W + x + 1; p += l; q += l * l; r += e; a[o] = a[o - W] + p; b[o] = b[o - W] + q; c[o] = c[o - W] + r; } }
+  const mean = (s, x, y, h) => { const x0 = max(0, x - h), y0 = max(0, y - h), x1 = min(N, x + h + 1), y1 = min(N, y + h + 1); return (s[y1 * W + x1] - s[y0 * W + x1] - s[y1 * W + x0] + s[y0 * W + x0]) / ((x1 - x0) * (y1 - y0)); };
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const l = L[k], m = mean(a, x, y, 1), even = l > 82 && mean(b, x, y, 2) - mean(a, x, y, 2) ** 2 < 30; out[k] = even ? -9 : -.0338 * l + .0281 * G[k] - .0717 * m + .0734 * mean(c, x, y, 1) + .1023 * Math.sqrt(max(0, mean(b, x, y, 1) - m * m)) + .0647 * mean(a, x, y, 4) + 9.363 * G[k] / max(l, 10) - 1.115 - .15 * max(0, l - 92); }
+  return out;
+}
+
+const FINE = 2, M = SIDE / FINE;   // the map of houses: metres to a step, steps to a side
+/** Where houses stand. `rings`: their outlines in metres. */
+function built(rings) {
+  const map = new Uint8Array(M * M); for (const r of rings) {
+    const n = r.length; let y0 = Infinity, y1 = -Infinity; for (let q = 1; q < n; q += 2) { y0 = min(y0, r[q]); y1 = max(y1, r[q]); }
+    for (let row = max(0, floor(y0 / FINE)); row < M && row * FINE <= y1; row++) { const y = min(max((row + .5) * FINE, y0 + .01), y1 - .01), cuts = []; for (let q = 0; q < n; q += 2) { const e = (q + 2) % n; if (r[q + 1] > y !== r[e + 1] > y) cuts.push(r[q] + (r[e] - r[q]) * (y - r[q + 1]) / (r[e + 1] - r[q + 1])); } cuts.sort((a, b) => a - b); for (let q = 0; q + 1 < cuts.length; q += 2) for (let x = max(0, floor(cuts[q] / FINE)); x < M && x * FINE <= cuts[q + 1]; x++) map[row * M + x] = 1; }
+  } return (x, y) => { for (const [a, b] of [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]) { const p = floor((x + a) / FINE), q = floor((y + b) / FINE); if (p >= 0 && q >= 0 && p < M && q < M && map[q * M + p]) return true; } return false; };
+}
+
+const SORTS = [0, 0, 1, 1, 2, 2, 2, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 7];   // kinds of trees, about as often as they grow in the city
+/** The trees of a square, as felled() in shapes.js gives them. `free(x, y)`: is this place outside the five boroughs? */
+export async function planted({ from, i, j, rings, free }) {
+  const score = crowns(await picture(from, i, j)), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
+  const at = (x, y) => score[min(N - 1, floor((SIDE - y) / PX) + EDGE) * N + min(N - 1, floor(x / PX) + EDGE)];
+  for (let b = 0; b < many; b++) for (let a = 0; a < many; a++) {
+    const own = luck(a + i * many, b + j * many); let best = LEAST, x = 0, y = 0;   // of four places in each step of the grid the greenest
+    for (let q = 0; q < 4; q++) { const u = (a + (q % 2 + luck(a * 4 + q, b + own)) / 2) * GAP, w = (b + ((q >> 1) + luck(b * 4 + q, a + own)) / 2) * GAP, s = u < SIDE && w < SIDE ? at(u, w) : -9; if (s > best) { best = s; x = u; y = w; } }
+    if (best <= LEAST || house(x, y) || free && !free(x, y)) continue;
+    let near = 0; for (const [u, w] of [[-8, 0], [8, 0], [0, -8], [0, 8], [-6, -6], [6, 6], [-6, 6], [6, -6]]) near += at(max(0, min(SIDE - 1, x + u)), max(0, min(SIDE - 1, y + w))) > LEAST;
+    if (near < 2 && own < .5) continue;   // one green pixel alone is often a hedge or a shadow
+    X[n] = x / SIDE * 4096; Y[n] = y / SIDE * 4096; K[n++] = min(12, floor(4.6 + near * .5 + own * 3)) | SORTS[floor(luck(y, x) * SORTS.length)] << 4;
+  }
+  return { n, x: X.slice(0, n), y: Y.slice(0, n), kind: K.slice(0, n) };
+}

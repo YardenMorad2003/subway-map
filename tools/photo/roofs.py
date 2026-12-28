@@ -121,7 +121,7 @@ def palette(v, n=32):
     """n colours that stand for all of them (k-means)."""
     rng = np.random.default_rng(1); v = v[rng.choice(len(v), min(len(v), 60000), False)]; order = v[np.argsort(v @ [.3, .59, .11])]; c = order[np.linspace(0, len(v) - 1, n * 2 + 1).astype(int)[1::2]] + rng.normal(0, 4, (n, 3))
     for _ in range(40): near = ((v[:, None] - c[None]) ** 2).sum(2).argmin(1); c = np.array([v[near == k].mean(0) if (near == k).any() else v[rng.integers(len(v))] for k in range(n)])
-    grey = (c @ [.3, .59, .11])[:, None]; c = np.where(grey < 72, 40 + grey * .45 + (c - grey) * .3, c); return c[np.argsort(c @ [.3, .59, .11])]   # nearly black is the shade of a tree, not a roof
+    grey = (c @ [.3, .59, .11])[:, None]; c = np.where(grey < 72, 40 + grey * .45 + (c - grey) * .3, c); c = np.where(grey > 190, 190 + (grey - 190) * .45 + (c - grey) * .5, c); return c[np.argsort(c @ [.3, .59, .11])]   # nearly black is the shade of a tree, not a roof, and the photos burn out on white ones
 
 
 def pack(work, site):

@@ -49,7 +49,7 @@ export class Trees {
     const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3));   // from there on the photo's own green stands in for them
     if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
-      const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file)) continue;
+      const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file) && !this.plant) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, file)); c.used = now;
       for (const p of c.parts) {   // distant ones are thinned out further, and what is left grows a little, not so much that it hides the houses
         const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max((this.small ? FULL / 2 : FULL) / Math.max(off, 1), .3)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 110 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 110 ? 12 : 6;
@@ -61,10 +61,11 @@ export class Trees {
   drop(k, c) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { const g = p.mesh.geometry; this.object.remove(p.mesh); g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); g.dispose(); } this.near.stale = true; }
   /** Let go of everything, on a phone that is far above the ground again. */
   release() { this.low = false; this.grown = this.loaded = 0; for (const [k, c] of this.cells) this.drop(k, c); this.packs.clear(); this.near.release(); this.litter.release(); }
+  /** `plant(k, i, j)`, if there is one, gives the trees of a square that has no list, see suburb-trees.js. */
   load(k, i, j, file) {
-    const c = { used: 0, parts: [], k, i, j }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
-    this.waiting++; p.then(all => Promise.all([all[k] && unzip(all[k]), this.raised?.cell === k && this.raised.ground()])).then(([b, high]) => {
-      if (c.dead || !b) return; const { n, x, y, kind } = felled(b), i0 = i * CELL, j0 = -j * CELL, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
+    const c = { used: 0, parts: [], k, i, j }; let p = this.files.has(file) ? this.packs.get(file) : Promise.resolve({}); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
+    this.waiting++; p.then(all => Promise.all([all[k] ? unzip(all[k]).then(felled) : this.plant?.(k, i, j), this.raised?.cell === k && this.raised.ground()])).then(([b, high]) => {
+      if (c.dead || !b?.n) return; const { n, x, y, kind } = b, i0 = i * CELL, j0 = -j * CELL, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
       const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, t: new Float32Array(n * 4) });
