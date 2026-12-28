@@ -295,7 +295,7 @@ def urby():
 
 
 def hudson():
-    ice = W('b8c6cf', '7893a7', '9fb2bf', bay=1.5, floor=4.2, x=(.05, .95), y=(.24, .97), gloss=1, shine=.45, vary=.35); out = [tower('Goldman Sachs Tower (30 Hudson Street)', (15, panes('c5cccf', '6a7e8b', floor=5, bay=3)), (211, ice), W('5a6b78', '465c6c', bay=1.5, floor=9, x=(.2, .8), y=(.02, .98), gloss=.9, shine=.35), change=lambda l: [(shapely.simplify(b[0], .35), *b[1:]) for b in l], key='Goldman Sachs Tower')]
+    ice = W('b8c6cf', '7893a7', '9fb2bf', bay=1.5, floor=4.2, x=(.05, .95), y=(.24, .97), gloss=1, shine=.45, vary=.35); out = [tower('Goldman Sachs Tower (30 Hudson Street)', (15, panes('c5cccf', '6a7e8b', floor=5, bay=3)), (211, ice), W('5a6b78', '465c6c', bay=1.5, floor=9, x=(.2, .8), y=(.02, .98), gloss=.9, shine=.35), change=lambda l: [(shapely.simplify(b[0], .35), b[1], min(b[2], 222), min(b[3], 222), *b[4:]) for b in l], key='Goldman Sachs Tower')]; vault(out[0], 222, 238, 14, W('4f5f6b', '3d5261', bay=1.5, floor=16, x=(.16, .84), y=(.0, 1.), gloss=.95, shine=.4))
     lime, blue = 'ddd8cc', W('ddd8cc', '58789a', '8fa0ac', bay=2.6, floor=3.3, x=(.16, .84), y=(.1, .97), gloss=1, vary=.4, shine=.1); t = tower('99 Hudson Street', (27, W('d9d2c2', '4a555d', bay=4.4, floor=5, x=(.2, .8), y=(.14, .86), deep=.4)), blue, change=made(lambda g: [block(g, 0, 244), block(back(g, 1.6), 244, 262), block(back(g, 3.4), 262, 270)])); out.append(ribs(t, bare(lime), 5.2, .8, .9, low=27, top=3.))
     sand, crown = W('cfc4ad', '4a5a5e', 'bdb39f', bay=2.9, floor=4., x=(.2, .8), y=(.26, .84), gloss=.8, deep=.3), bare('d9cfba'); t = tower('101 Hudson Street', sand, change=made(lambda g: [block(g, 0, 146), block(back(g, 2.6), 146, 153), block(back(g, 5.2), 153, 161), block(back(g, 9), 161, 169.5)])); out.append(ribs(t, crown, 6.4, .7, 1.1, low=138, top=2.6))
     teal = W('8db0bd', '4d8299', '6f9cad', bay=1.5, floor=3.05, x=(.04, .96), y=(.2, .97), gloss=1, shine=.4, vary=.6); out.append(tower('77 Hudson', teal, key='77 Hudson Street')); out.append(tower('70 Greene', teal, key='70 Greene Street')); out += [urby(), exchange_place()]
@@ -328,6 +328,13 @@ def hudson():
 
 
 # ---------------------------------------------------------------- lots that stood as high as their towers
+
+def vault(b, low, high, r, look):
+    """The top of a tower bends inward like a quarter of a circle, all round."""
+    g = largest(shapely.union_all([shapely.Polygon(p[:, :2]).buffer(.05) for _, p in b.faces if np.ptp(p[:, 2]) < .1 and abs(p[0, 2] - low) < .2])); g = shapely.simplify(g, .5); c = np.array(g.centroid.coords[0]); p = np.array(shapely.geometry.polygon.orient(g).exterior.coords)[:-1]; half_ = np.array(g.bounds).reshape(2, 2); half_ = (half_[1] - half_[0]) / 2; rings = []
+    for k in range(5): t = np.radians(k * 16); rings.append((low + (high - low) * np.sin(t) / np.sin(np.radians(64)), c + (p - c) * (1 - r * (1 - np.cos(t)) / half_)))
+    b.loft(rings, look, None)
+
 
 def lots():
     """New buildings the city has only an outline of the whole lot for: they stood there as one huge block. Volunteers drew the towers of most; those marked `by eye` were placed on the lot from the aerial photo of 2024, news and pictures."""
