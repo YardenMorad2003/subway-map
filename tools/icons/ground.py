@@ -51,10 +51,13 @@ def looks(s, high, luck):
 
 def floors(all_):
     """Cuts the ground floors off. Returns `base` for icons.json."""
-    skip = famous(); first = len(STYLES); known, base, count, long_ = {}, [], 0, 0.
+    skip = famous(); first = len(STYLES); known, alike, base, count, long_ = {}, {}, [], 0, 0.
     def style(row, what):
         k = (*row, what)
-        if k not in known: known[k] = len(STYLES); STYLES.append(row); base.append(what)
+        if k not in known:   # a stone that can't be told from one there is already takes its place: the table of styles is short
+            same = [j for j in alike.get((*row[:8], what), ()) if max(abs(a - c) for a, c in zip(row[8:11], STYLES[j][8:11])) < max(.021, .06 * row[9])]
+            if same: known[k] = min(same, key=lambda j: sum(abs(a - c) for a, c in zip(row[8:11], STYLES[j][8:11])))
+            else: known[k] = len(STYLES); alike.setdefault((*row[:8], what), []).append(len(STYLES)); STYLES.append(row); base.append(what)
         return known[k]
     for b in all_:
         top = max(p[:, 2].max() for _, p in b.faces)
