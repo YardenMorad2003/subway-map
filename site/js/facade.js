@@ -2,6 +2,7 @@
 //
 // Nothing here is a photo of the real wall. In the city its colour was read from slanted aerial photos where they show it (tools/walls), and shops are only drawn on buildings that have some; windows, doors, ornament and what is in the shop windows are drawn to fit the kind.
 //
+// The graphics card carries the whole program for each pixel, used or not, so city.js makes three of it: CLOSE has everything, without it closeUp() is left out, for houses further away than it reaches, and OWN draws only the famous buildings of icons.js. On a laptop that halves the time for a view from above.
 // Three ways to draw a wall, by how much of it a pixel covers: over about a metre an even colour; from there on, windows as simple panes; under about 15 cm closeUp(), with materials, sashes, rooms, doors, shops and shadows.
 import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
@@ -138,9 +139,9 @@ export const FACADE = `
 
   /** Balconies: slabs that stick out, with bars, panels or glass around them. Returns their colour, and how much of the pixel they cover. "last" is the number of floors. */
   vec4 porches(vec2 at, vec2 run, vec2 g, vec2 cell, float n, float foot, float last, vec2 slip, vec2 ray, vec2 w, vec3 wall, inout float shadow, out vec2 turn) {
-    float FAR = 1.4, s = fract(vSeed * 71.3); vec2 b = g - slip * FAR / cell, spot, t2; turn = vec2(0.); float x = floor(b.x), y = floor(b.y + .08); if (!balcony(x, n) || x < 0. || x > n - .5) x = floor(g.x); if (slip.y > 0. && b.y - y > .42) y += 1.; bool here = balcony(x, n) && x > -.5 && x < n - .5 && y > .5 && y < last - .5; vec4 c = vec4(0.); if (!here) return c;
-    vec2 q = vec2(g.x * cell.x, at.y); float l = (x + .06) * cell.x, r = (x + .94) * cell.x, up = foot + y * cell.y; vec3 slab = mix(vec3(dot(wall, vec3(.33))), vec3(.50, .49, .46), .7), rail = s < .45 ? vec3(.035) : s < .72 ? mix(wall, vec3(.45), .35) : vec3(.20, .25, .27);
-    float a = jut(q, slip, vec2(l, up - .16), vec2(r, up + .04), FAR, w, turn, spot), fence = jut(q, slip, vec2(l, up + .04), vec2(r, up + 1.08), FAR, w, t2, spot), bars = s < .45 ? mix(.34, max(line(fract((abs(t2.x) > 1. ? slip.x * 0. + spot.y * 0. + q.x : spot.x) / .12) - .5, .10, w.x / .12), step(up + 1.02, spot.y)), 1. - smoothstep(.02, .05, w.x)) : s < .72 ? 1. : .62;
+    float FAR = 1.4, s = fract(vSeed * 71.3); vec2 b = g - slip * FAR / cell, spot, t2; turn = vec2(0.); float two = cell.x < 2.2 ? 2. : 1., x = floor(b.x / two), y = floor(b.y + .08); n = floor(n / two); if (!balcony(x, n) || x < 0. || x > n - .5) x = floor(g.x / two); if (slip.y > 0. && b.y - y > .42) y += 1.; bool here = balcony(x, n) && x > -.5 && x < n - .5 && y > .5 && y < last - .5; vec4 c = vec4(0.); if (!here) return c;
+    vec2 q = vec2(g.x * cell.x, at.y); float l = (x * two + .06) * cell.x, r = (x * two + two - .06) * cell.x, up = foot + y * cell.y; vec3 slab = mix(vec3(dot(wall, vec3(.33))), vec3(.50, .49, .46), .7), rail = s < .45 ? vec3(.035) : s < .72 ? mix(wall, vec3(.45), .35) : vec3(.22, .30, .32);
+    float a = jut(q, slip, vec2(l, up - .16), vec2(r, up + .04), FAR, w, turn, spot), fence = jut(q, slip, vec2(l, up + .04), vec2(r, up + 1.08), FAR, w, t2, spot), bars = s < .45 ? mix(.34, max(line(fract((abs(t2.x) > 1. ? slip.x * 0. + spot.y * 0. + q.x : spot.x) / .12) - .5, .10, w.x / .12), step(up + 1.02, spot.y)), 1. - smoothstep(.02, .05, w.x)) : s < .72 ? 1. : .45;
     shadow = max(shadow, max(shade(q, ray, vec2(l, up - .16), vec2(r, up + .04), FAR, w), .6 * shade(q, ray, vec2(l, up), vec2(r, up + 1.), FAR, w)));
     c = vec4(rail * (t2.y < 0. ? .5 : 1.), fence * bars); c.rgb = mix(c.rgb, slab * (turn.y < 0. ? .45 : 1.), a); c.a = max(c.a, a); turn = a > .5 ? turn : t2; return c;
   }
@@ -167,7 +168,7 @@ export const FACADE = `
 
     vec2 id = floor(g), q = (g - id) * cell, lo = p.xz * cell, hi = p.yw * cell; float D = sA.z, arch = 0.; bool ribbon = p.y - p.x > .985; if (ribbon) { lo.x = -9.; hi.x = cell.x + 9.; } int what = holes && at.y > foot && id.y < last ? 1 : 0;   // 0 nothing 1 a window 2 a house door 3 a lobby 4 a low window with bars 5 a gate
     float topY = foot + hi.y + id.y * cell.y; if (what == 1 && (topY < 1.4 || foot + lo.y + id.y * cell.y < .3)) what = 0;
-    if (k == 5 && hash(vec3(id, face)) < .25) what = 0;
+    if (k == 5 && hash(vec3(id, face)) < (street ? .06 : .32)) what = 0;
     float doorBay = vFront > 2.2 && vFront < 3.5 ? -9. : own2 < .5 ? 0. : n - 1.;
     if (what == 1) {
       if (k == 1 && foot > 0. && id.y < .5) lo.y = .10 * cell.y;                                             // tall parlour windows
@@ -205,7 +206,7 @@ export const FACADE = `
       c = mix(pan, in_ * tint * .30, hall ? .7 : .30 + .3 * blind); c = mix(c, vPaint * .50 * sE.y * (1. + dirt * .2), slab); if (has(sD.w, 8.) && !hall) c = mix(c, vec3(.55, .55, .53), line(q.y - step(.5, g.y - id.y) * cell.y, .13, w.y)); c = mix(c, sE.z > .1 ? framePaint() : vPaint * .55 + .03, max(rail, post)); tilt = mix(vec2(0.), turn, post); shine = mix(.85, .45, slab) * (1. - .8 * max(rail, post)); lamp *= 1. - max(rail, post); warp = (vec3(who, area, fract(who * 13.)) - .5) * .03; if (sF.z > 1.5 && vFront > .4 && n > .5) { vec2 t2; vec4 b = porches(at, run, g, cell, n, foot, last, slip, ray, w, vPaint, veil, t2); c = mix(c, b.rgb, b.a); shine *= 1. - b.a; lamp *= 1. - b.a; } bend = vec3(t.x * tilt.x, tilt.y, t.y * tilt.x); return c;
     }
 
-    if (sE.y != 1. && holes && at.y > foot && id.y < last && k != 3) {   // panels between a window and the one above it
+    if (sE.y != 1. && holes && at.y > foot + max(storeys.x * cell.y, lo.y) && id.y < last && k != 3) {   // panels between a window and the one above it
       float x = inside(lo.x - .01, hi.x + .01, q.x, w.x) * (1. - inside(lo.y - .02, hi.y + .02, q.y, w.y)); c = mix(c, plain * sE.y, x); float d = q.y < lo.y ? lo.y - q.y : q.y - hi.y, e = min(d - .10, min(q.x - lo.x, hi.x - q.x) - .10); c *= 1. - .25 * x * line(e, .012, w.y) * min(1., .02 / w.y); c *= 1. - .3 * x * exp(-max(min(q.x - lo.x, hi.x - q.x), 0.) / .08) * step(.05, sE.z);
     }
     if (what > 0) {
@@ -248,13 +249,12 @@ export const FACADE = `
       }
     }
     if (sE.z > 0. && n > .5 && (over || k == 6) && k != 3 && at.y > foot + storeys.x * cell.y && !ribbon) {   // piers run up between the windows, or between groups of three, and the panels under these lie back a little
-      float each = threes() ? 3. : 1.; vec2 lane = vec2((fract(g.x / each + .5) - .5) * each * cell.x, at.y); float wide_ = (sB.x + (each > 2. ? sC.y : 0.)) * cell.x - .03, far = sE.z, b = jut(lane, slip, vec2(-wide_, -9.), vec2(wide_, 1e4), far, w, turn, spot), s = shade(lane, ray, vec2(-wide_, -9.), vec2(wide_, 1e4), far, w) * (1. - b);
+      float each = threes() ? 3. : 1., nth = floor(g.x / each + .5); vec2 lane = vec2((g.x / each - nth) * each * cell.x, at.y); if (sC.x > 6.5 && (nth < .5 || nth > n - .5)) lane.x = 99.; float wide_ = (sB.x + (each > 2. ? sC.y : 0.)) * cell.x - .03, far = sE.z, b = jut(lane, slip, vec2(-wide_, -9.), vec2(wide_, 1e4), far, w, turn, spot), s = shade(lane, ray, vec2(-wide_, -9.), vec2(wide_, 1e4), far, w) * (1. - b);
       c *= 1. - .35 * (1. - b) * exp(-max(abs(lane.x) - wide_, 0.) / .10); c = mix(c, plain * (1. - .22 * (1. - smoothstep(.0, .05, wide_ - abs(spot.x)))), b); tilt = mix(tilt, turn, b); shine *= 1. - b; lamp *= 1. - b; veil = max(veil * (1. - b), s);
     }
     if (sF.z > .5 && sF.z < 1.5 && over && what == 1 && (id.y == max(storeys.x, 1.) || last > 6. && id.y == last - 2.) && mod(id.x + floor(own3 * 3.), n > 4. ? 2. : 1.) < .5) {   // an iron railing before the best windows
       vec2 a = vec2(lo.x - .12, lo.y - .10), b = vec2(hi.x + .12, lo.y + .86); float s = jut(q, slip, a, vec2(b.x, lo.y - .02), .34, w, turn, spot); c = mix(c, trim * .95, s); shine *= 1. - s; float e = jut(q, slip, a, b, .32, w, turn, spot) * max(line(fract(spot.x / .11) - .5, .10, w.x / .11) * min(1., .05 / w.x), line(b.y - spot.y - .03, .025, w.y)); c = mix(c, vec3(.02), e); shine *= 1. - e; lamp *= 1. - e; veil = max(veil, .4 * shade(q, ray, a, b, .32, w) * (1. - s));
     }
-    if (sF.z > 1.5 && vFront > .4 && n > .5) { vec2 t2; vec4 b = porches(at, run, g, cell, n, foot, last, slip, ray, w, wall, veil, t2); c = mix(c, b.rgb * (1. + dirt * .3), b.a); tilt = mix(tilt, t2, b.a); shine *= 1. - b.a; lamp *= 1. - b.a; veil *= 1. - b.a; }
     if (k == 1 && street && !shops && foot > 0. && n > .5 && at.y < foot) {   // the stoop, seen from the front: steps between two low walls
       float x = run.x - (doorBay + .5) * cell.x, step_ = foot / 11., y = fract(at.y / step_), b = line(x, .95, w.x), wing = b - line(x, .72, w.x); vec3 stone = wall * (m == 0 ? vec3(.8) : vec3(1.)) * (.85 + .3 * surface(at, 2).r); stone = mix(stone, vec3(dot(stone, vec3(.33))), m == 0 ? .7 : 0.);
       c = mix(c, mix(stone * (1. - .45 * (1. - smoothstep(.0, .35, y))) * (1. + .35 * smoothstep(.8, .95, y)), stone * .92, wing), b); tilt = mix(tilt, vec2(0., (1. - wing) * .5 * smoothstep(.75, .95, y)), b); shine *= 1. - b; lamp *= 1. - b; veil = mix(veil, 0., b); c *= 1. - .35 * inside(.95, 1.2, abs(x), .06) * step(sun, 10.);
@@ -264,6 +264,8 @@ export const FACADE = `
       if (hash(vec3(face, 3., 77.)) < .5) { vec2 a = vec2(-1.25, 2.72), b = vec2(1.25, 3.05); float s = jut(vec2(x, at.y), slip, a, b, 2.4, w, turn, spot); vec3 cloth = CLOTH[int(fract(face * .173) * 6.)]; c = mix(c, cloth, s); tilt = mix(tilt, turn, s); shine *= 1. - s; lamp *= 1. - s; veil = max(veil * (1. - s), shade(vec2(x, at.y), ray, a, b, 2.4, w) * (1. - s)); }
     }
     if (shops && at.y < foot + .3) { float X = (run.y > 0. ? run.x : at.x) / unit, nr = floor(X); c = shopFront(c, board, vec2((X - nr) * unit, at.y), unit, nr, w, slip, ray, foot - 1.24, face); }
+
+    if (sF.z > 1.5 && vFront > .4 && n > .5) { vec2 t2; vec4 b = porches(at, run, g, cell, n, foot, last, slip, ray, w, wall, veil, t2); c = mix(c, b.rgb * (1. + dirt * .3), b.a); tilt = mix(tilt, t2, b.a); shine *= 1. - b.a; lamp *= 1. - b.a; veil *= 1. - b.a; }
 
     // The top: a cornice on brackets, or a plain coping.
     if (k != 8 && k != 5 && tall > 5. && below < 3.) {
@@ -287,8 +289,8 @@ export const FACADE = `
   vec3 facade(vec2 at, vec2 wide, float face, vec3 fn, vec2 run) {
     if (vKind > 8.5) return vPaint * (vPaint.r > vPaint.b * 1.2 ? 1. : .86 + .14 * smoothstep(.1, .3, fract(at.x / .9)) * (1. - smoothstep(.2, .6, wide.x)));   // machine rooms and tanks; ribs on the metal ones
     int k = int(clamp(vKind, 0., 8.)); style(k); vec2 cell = sA.xy * vec2(.92 + .16 * fract(vSeed * 3.7), .95 + .10 * vSeed); vec4 p = sB;
-    float high = vWall.y / max(vTop, .02), below = high - vWall.y, half_ = floor(high * 2. + .5) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel
-    tall = half_ + .13; float shop = step(3.5, vFront), roofline = k == 3 || k == 8 ? .4 : .9, foot = shop > 0. ? max(2.6, min(4.6, high - .1)) : k == 1 && vFront > 1.5 && tall > 8. ? 2.2 : 0., n = 0.;   // height of the building; metres down from its top; where its floors start
+    float high = vWall.y / max(vTop, .002), below = high - vWall.y, half_ = floor(high * 2. + .5) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel
+    tall = half_ + .13; float shop = step(3.5, vFront), roofline = k == 3 || k == 8 ? .4 : .9, foot = shop > 0. ? max(2.6, min(4.6, high - .1)) : k == 1 && vFront > 1.5 && tall > 8. && sG.w < .5 ? 2.2 : 0., n = 0.;   // height of the building; metres down from its top; where its floors start
     // Whole bays fill the wall and whole floors its height, if both are known.
     if (run.y > 0.) { n = max(floor(run.y / cell.x + .5), step(k == 3 || k == 8 ? 0. : .42 * cell.x, run.y)); if (n > 2.5 && threes()) n = max(1., floor(n / 3. + .5)) * 3.; cell.x = run.y / max(n, 1.); } float room_ = high - foot - roofline; if (tall < 40. && room_ > cell.y * .6) cell.y = room_ / max(1., floor((half_ - foot - roofline) / cell.y + .5)); bool holes = run.y <= 0. || n > .5;
     vec2 g = vec2((run.y > 0. ? run.x : at.x) / cell.x, (at.y - foot) / cell.y), f = fract(g), aa = wide / cell; float fine = max(aa.x, aa.y), last = floor((tall < 40. ? room_ : half_ - foot - roofline) / cell.y + .02), start = run.y > 0. ? floor((at.x - run.x) / cell.x + .37) : 0.; vec2 key = floor(g) + vec2(start, 0.);   // key tells windows apart on neighbouring walls too
@@ -305,12 +307,12 @@ export const FACADE = `
     bool bare = (k == 0 || k == 1 || k == 7) && vFront > .4 && vFront < .6 && tall < 32. && hash(vec3(floor(g.x), face, vHouse)) > .16; if (bare) holes = false;   // most side walls between neighbours have few windows
     float unit = 5.2, nr = 0.; vec3 tone = vec3(0.); if (base > 0.) { if (run.y > 0.) unit = run.y / max(1., floor(run.y / 5.6 + .5)); float X = (run.y > 0. ? run.x : at.x) / unit; nr = floor(X); tone = mix(wall * .6, (vec3(hash(vec3(nr, face, 1.)), hash(vec3(nr, face, 2.)), hash(vec3(nr, face, 3.))) * .6 + .25) * vec3(.42, .30, .26), .5); }
     float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.075, .12, px), iron = 0., ironShade = 0., dim = mix(.86, 1., smoothstep(0., min(14., high * .6 + 1.), vWall.y)); vec3 c;   // less sky reaches the foot of a wall
-    if (sharp > 0. && !bare && (k == 0 || k == 1) && tall > 12.5 && tall < 25. && vFront > 1.5 && hash(vec3(face, vHouse, 7.)) < (k == 1 ? .10 : sF.w) && vWall.y > 4.6 && below > 1.4) { vec3 v = normalize(vWall - cameraPosition); vec2 slip = vec2(dot(v.xz, vec2(-fn.z, fn.x)), v.y) / max(abs(dot(v, fn)), .22); iron = escape(g - slip * .9 / cell, cell, aa) * smoothstep(uIron * .93, uIron + .01, distance(vWall, cameraPosition)); ironShade = escape(g - vec2(.45, -.6) / cell, cell, aa * 2.); }
+    if (sharp > 0. && !bare && (k == 0 || k == 1) && tall > 12.5 && tall < 25. && vFront > 1.5 && hash(vec3(face, vHouse, 7.)) < sF.w && vWall.y > 4.6 && below > 1.4) { vec3 v = normalize(vWall - cameraPosition); vec2 slip = vec2(dot(v.xz, vec2(-fn.z, fn.x)), v.y) / max(abs(dot(v, fn)), .22); iron = escape(g - slip * .9 / cell, cell, aa) * smoothstep(uIron * .93, uIron + .01, distance(vWall, cameraPosition)); ironShade = escape(g - vec2(.45, -.6) / cell, cell, aa * 2.); }
     if (close < 1.) {
       // How much of the pixel is glass, frame, panel, pier or stone, worked out exactly rather than sampled: so the rhythm of a front holds as far away as there are pixels for it, and beyond that its tone.
       float w = clamp(fine * .6, .012, .25), far_ = smoothstep(.5, 1.1, aa.x), arch = arched(k, floor(g.y), last, foot, (p.y - p.x) * cell.x); vec2 e = aa * 1.15 + .004; p = mix(p, vec4(sB.xy, p.zw), far_); if (arch > 0.) p.w -= bow((f.x - (p.x + p.y) * .5) / (p.y - p.x) * 2., arch) / cell.y * (1. - .4 * far_);
       float X = share(g.x, p.x, p.y, e.x), Y = share(g.y, p.z, p.w, e.y), floors = step(0., g.y) * step(floor(g.y) + .5, last) * step(below, high * .999), pane = X * Y * body, soft = max(w, .02);
-      if (k == 5 && hash(vec3(floor(g), face)) < .25 || bare) { pane = 0.; X = 0.; }                       // not every bay of a house has a window
+      if (k == 5 && hash(vec3(floor(g), face)) < (vFront > 1.5 ? .06 : .32) || bare) { pane = 0.; X = 0.; }                       // not every bay of a house has a window
       float up = sD.x < .5 ? 0. : sD.x < 1.5 ? .20 : sD.x < 2.5 ? .28 : sD.x < 4.5 ? .24 : sD.x < 6.5 ? .10 : sD.x < 7.5 ? .38 : sD.x < 8.5 ? .18 : .42, round_ = sD.x > 4.5 && sD.x < 6.5 || sD.x > 7.5 && sD.x < 8.5 ? up : 0.;
       float wider = share(g.x, p.x - (round_ + .06) / cell.x, p.y + (round_ + .06) / cell.x, e.x), frame = wider * (share(g.y, p.w, min(p.w + up / cell.y, 1.4), e.y) + share(g.y, p.z - (round_ + .12) / cell.y, p.z, e.y) * step(.01, sD.y)) + round_ / max(up, .01) * (wider - X) * Y; frame = clamp(frame, 0., 1.) * body * step(.001, X + far_);
       if (k == 5) wall *= 1. - .10 * step(.8, fract(vWall.y / .28)) * (1. - smoothstep(.05, .2, wide.y));     // siding
@@ -337,7 +339,7 @@ export const FACADE = `
       if (streetish && run.y > 5. && own2 < sD.z && tall > 6. && at.y > foot) mid = mix(mid, trim, .8 * (1. - smoothstep(.5 - wide.x * .5, .5 + wide.x * .5, min(run.x, run.y - run.x))) * min(1., .52 / wide.x));
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .5) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them
-        float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
+        float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each) * (sC.x > 6.5 ? inside(.5, n - .5, g.x, .01) : 1.); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
       }
       if (sF.z > 1.5 && vFront > .4 && n > .5) {   // balconies
         vec3 v = normalize(vWall - cameraPosition); vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6), slip = vec2(dot(v.xz, t), v.y) / max(abs(dot(v, fn)), .22), t2; float dark = 0., sun = dot(uSunAt, fn), l = 1. - smoothstep(.5, 1.2, aa.y), few = fract(vSeed * 83.1) < .4 ? .33 : .45; vec4 b = vec4(0.); if (l > 0.) b = porches(at, run, g, cell, n, foot, last, slip, clamp(vec2(dot(uSunAt.xz, t), uSunAt.y) / max(sun, .1), -4., 4.), wide * .6, wall, dark, t2);
@@ -350,10 +352,12 @@ export const FACADE = `
         c = mix(c, paint, .85 * clamp((deep - below) / max(wide.y, .02) + .5, 0., 1.) * min(1., .3 + deep / max(wide.y, .02))); c *= 1. - .42 * out_ * inside(deep, deep + .55, below, .05 + wide.y * .5);
       }
     }
+    #ifdef CLOSE
     if (close > 0.) {
       float shine0 = shine, lamp0 = lamp; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, start, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil *= close; bend *= close;
       c = mix(c, d, close);
     }
+    #endif
     c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; return c * dim;
   }
   /** Lit windows after dark. Where facade() drew them one by one it has already said which are lit. */

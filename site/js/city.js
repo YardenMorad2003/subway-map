@@ -79,7 +79,8 @@ export class City {
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
     this.roofs = new Roofs(small, this, near); this.famous = new Famous(this.base, small, near, this.glass);
-    this.wallMat.onBeforeCompile = s => {
+    this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallFar.color = this.wallOwn.color = this.wallMat.color;   // see facade.js
+    this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b;
@@ -96,8 +97,12 @@ export class City {
           vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vHouse * 57. + .5;
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
+            #ifdef OWN
             if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
-            else if (upright) real = wallAbove(facade(at, wide, face, fn, run), vHouse, vKind == 3.);
+            else if (upright) real = wallAbove(vPaint, vHouse, false);
+            #else
+            if (upright) real = wallAbove(facade(at, wide, face, fn, run), vHouse, vKind == 3.);
+            #endif
             else if (vWall.y < 1.) real = photo(vWall.xz, ddx.xz, ddy.xz) * .8; else real = roofAbove(roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.), vHouse);
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
@@ -112,7 +117,7 @@ export class City {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal; reflectedLight.indirectDiffuse *= shadeAbove();')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
-          outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
+          outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + lampTone * glow * .9;\n#include <opaque_fragment>`);
     };
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
@@ -141,7 +146,7 @@ export class City {
   async start() {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
-    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
+    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
@@ -167,10 +172,10 @@ export class City {
     ]);
     this.changed = true;
   }
-  solid({ position, wall, look, spot, index }) {
+  solid({ position, wall, look, spot, index }, material = this.wallFar) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true);
     g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
-    const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
+    const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
   /** Once the graphics card has a part of a square, forget its numbers here: 140 of 170 MB. lend() can still ask for its shape. */
@@ -196,12 +201,12 @@ export class City {
     m.userData.box = boxOf(m.geometry.attributes.position.array, m.geometry.index.array, m.position); m.userData.on = true; m.frustumCulled = false; return m;
   }
   /** A mesh of only the triangles `list` of another one. */
-  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = this.wallMat; part.userData = {}; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
+  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = m.material === this.wallOwn ? this.wallOwn : this.wallFar; part.userData = {}; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
   /** A part of a square, in 3 x 3 tiles. The shape from afar comes first in its list of triangles, tall buildings before low ones, then the full shape of each tile (see Pile.done() in shapes.js). Which of them to draw is written into its groups anew for each picture, and for each shadow map. */
   levels(m, { tiles, tall, big, far }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }
     const g = m.geometry, own = m.userData = { tiles, tall, big, far, box, on: true, whole: [{ start: 0, count: far, materialIndex: 0 }], lists: [0, 1].map(() => ({ all: Array.from({ length: 36 }, () => ({ start: 0, count: 0, materialIndex: 0 })), used: [] })) };
-    m.material = [this.wallMat]; g.groups = own.whole; m.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((box[0] + box[2]) / 2 - x, box[4] / 2, -(box[1] + box[3]) / 2 - z), Math.hypot(box[2] - box[0], box[3] - box[1], box[4]) / 2);
+    m.material = [this.wallMat, this.wallFar]; g.groups = own.whole; m.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((box[0] + box[2]) / 2 - x, box[4] / 2, -(box[1] + box[3]) / 2 - z), Math.hypot(box[2] - box[0], box[3] - box[1], box[4]) / 2);
   }
   /** Before each picture: draw only the houses in sight, those close by in their full shape. (x, y) is the place looked at from D metres away. */
   cull(camera, x, y, D) {
@@ -210,11 +215,18 @@ export class City {
     this.eye = { x: e.x, y: -e.z }; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
     const flat = [0, 0, 0, 0, 22], squat = low && ((b, at) => { for (let k = 0; k < 4; k++) flat[k] = b[at + k]; return cover.box(flat[0], flat[1], flat[2], flat[3], 22); });   // low houses are at most that high
+    // Further away than this a pixel covers more than 12 cm of a wall, wherever in the picture it is, and closeUp() in facade.js has nothing to say.
+    const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => { if (Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach) return true; if (!this.learnt) this.learn(camera); return this.learnt !== 2; };
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
-      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat);   // small houses cover less than two pixels there
+      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
     }
-    for (const m of this.icons.children) m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); for (const t of this.flats) t.pick(sees);
+    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible && m.material !== this.wallOwn) m.material = plain(m.userData.box) ? this.wallFar : this.wallMat; } for (const t of this.flats) t.pick(sees);
+  }
+  /** Has the graphics card translate the program for walls from close by, which takes seconds on Windows, while the map goes on with the plainer one. */
+  learn(camera) {
+    this.learnt = 1; const m = this.solid({ position: new Float32Array(9), wall: new Uint8Array(12), look: new Uint8Array(12), spot: new Int16Array(6), index: new Uint32Array(3) }, this.wallMat), done = () => { this.learnt = 2; this.jobs.delete('walls'); this.changed = true; m.geometry.dispose(); };
+    this.jobs.set('walls', {}); const { sun } = this, was = sun?.castShadow; if (sun) sun.castShadow = true; const ready = this.earth.renderer.compileAsync(m, camera, this.object.parent); if (sun) sun.castShadow = was; ready.then(done, done);
   }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
@@ -223,12 +235,12 @@ export class City {
     for (const m of this.icons.children) m.visible = sees(m.userData.box);
   }
   /** Write the triangles to draw of one part into `list`: tiles nearer than `full` to the place looked at in their full shape, the others as `rest` says: 'far', 'big' without small houses, or 'tall' ones only. */
-  pick(u, list, D, fine, sees, full, rest, squat) {
-    const { tiles } = u, { x, y } = this.look, put = (start, count) => { if (!count) return; const last = list.used[list.used.length - 1]; if (last && last.start + last.count === start) { last.count += count; return; } const g = list.all[list.used.length]; g.start = start; g.count = count; list.used.push(g); };
-    if (D >= 2000) full = -1; if (!fine) return put(0, u[rest]); const some = this.some ||= new Uint8Array(9);
-    for (let k = 0, t = 0; k < 9; k++, t += T) { some[k] = 0; if (tiles[t] > tiles[t + 2] || !sees(tiles, t)) continue; some[k] = tiles[t + 12] && Math.hypot(Math.max(tiles[t] - x, 0, x - tiles[t + 2]), Math.max(tiles[t + 1] - y, 0, y - tiles[t + 3])) < full ? 2 : squat && squat(tiles, t) ? 3 : 1; }
-    for (let q = 5; q <= (rest === 'tall' ? 5 : rest === 'big' ? 7 : 9); q += 2) for (let k = 0, t = q; k < 9; k++, t += T) if (some[k] === 1 || some[k] === 3 && q < 6) put(tiles[t], tiles[t + 1]);
-    for (let k = 0, t = 11; k < 9; k++, t += T) if (some[k] === 2) put(tiles[t], tiles[t + 1]);
+  pick(u, list, D, fine, sees, full, rest, squat, plain = () => false) {
+    const { tiles } = u, { x, y } = this.look, put = (start, count, by) => { if (!count) return; const last = list.used[list.used.length - 1]; if (last && last.start + last.count === start && last.materialIndex === by) { last.count += count; return; } const g = list.all[list.used.length]; g.start = start; g.count = count; g.materialIndex = by; list.used.push(g); };
+    if (D >= 2000) full = -1; if (!fine) return put(0, u[rest], +plain(u.box)); const some = this.chosen ||= new Uint8Array(9), by = this.drawnBy ||= new Uint8Array(9);
+    for (let k = 0, t = 0; k < 9; k++, t += T) { some[k] = 0; if (tiles[t] > tiles[t + 2] || !sees(tiles, t)) continue; by[k] = +plain(tiles, t); some[k] = tiles[t + 12] && Math.hypot(Math.max(tiles[t] - x, 0, x - tiles[t + 2]), Math.max(tiles[t + 1] - y, 0, y - tiles[t + 3])) < full ? 2 : squat && squat(tiles, t) ? 3 : 1; }
+    for (let q = 5; q <= (rest === 'tall' ? 5 : rest === 'big' ? 7 : 9); q += 2) for (let k = 0, t = q; k < 9; k++, t += T) if (some[k] === 1 || some[k] === 3 && q < 6) put(tiles[t], tiles[t + 1], by[k]);
+    for (let k = 0, t = 11; k < 9; k++, t += T) if (some[k] === 2) put(tiles[t], tiles[t + 1], by[k]);
   }
   /** Everything there is, as from afar, whether in sight or not: for open-sky.js, which looks at it from above. */
   /** What the mirror of the water shows: other houses than the camera sees. Before cull(), which chooses anew. */
@@ -328,7 +340,7 @@ export class City {
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
   see(solid, reach, hole = 0) {
-    this.wallMat.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
+    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
   set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }
