@@ -103,4 +103,58 @@ def queens():
     return out
 
 
-def buildings(): return brooklyn() + queens()
+def middle():
+    """Newer houses of ten to twenty floors."""
+    shed = bare('8d9092'); g = lambda wall, glass='46525a', **k: grid(wall, glass, floor=3.1, bay=3, x=(.16, .84), y=(.16, .88), deep=.35, **k); tan, red, grey, coal, white, dun = g('b39a76'), g('8c5746'), g('8f8f8c'), g('4f5356', '414e56'), g('d2d1cb', '4c5a63'), g('a08a72')
+    base = grid('a9a59c', '46525a', floor=4.4, bay=4.4, x=(.12, .88), y=(.12, .84), deep=.4); glass = panes('b4c0c5', '587283', floor=3.4, bay=1.8, y=(.12, .97)); night = panes('5d6b75', '3f5361', floor=3.4, bay=1.8, y=(.1, .97))
+    kent = W('a5614a', '4a5f6e', bay=6, floor=4.2, x=(.14, .92), y=(.1, .9), deep=.7); out = [raised('25 Kent Avenue', 3425961, (8.4, 'lot', kent), (16.8, (-40, 8, 57, 31), kent), (16.8, (-57, -31, 40, -5), kent), (29.4, (-36, 8, 52, 31), kent), (29.4, (-52, -31, 36, -5), kent), (42, (-31, 8, 47, 31), kent), (47, (-47, -31, 31, -5), kent), (44, (-32, -5, 36, 8), night))]
+    out.append(raised('365 Bond Street', 3425036, *((h, {i}, red if h < 26 else shed if h > 45 else white) for i, (h, _) in reversed(list(enumerate(LIST['3425036'][4]))))))
+    out.append(raised('363 Bond Street', 3421398, *((h, {i}, dun if h < 25 else coal) for i, (h, _) in reversed(list(enumerate(LIST['3421398'][4]))))))
+    ship = W('6d625a', '4a575f', bay=3.4, floor=3.4, x=(.1, .9), y=(.12, .9), deep=.4); out.append(raised('The Huron', 3428521, (13.6, 'lot', ship), (46, (-74, -10, -29, 7), ship), (46, (4, -10, 48, 7), ship), (51, (-60, -5, -44, 4), shed), (51, (18, -5, 34, 4), shed)))
+    out.append(raised('60 Water Street', 3398406, (10, 'lot', white), (28, (-36, 14, 17, 32), glass), (52, (16.8, -40, 40, 40), glass)))
+    out.append(raised('1901 Surf Avenue', 3426189, (28, 'lot', tan), (53, (-58, 3, -4, 27), tan), (45, (-6, -41, 36, -20), tan)))
+    out.append(raised('Academic Complex, City Tech', 3414138, (20, 'lot', white), (45.6, (-60, -5.5, 39, 40), bands('c9cccc', '5d7480', floor=4.6, bay=1.8, y=(.34, .94)))))
+    out.append(raised('1045 Atlantic Avenue', 3430033, (5, 'lot', base), (53, (-57, -18, 57, 5), [(42, red), coal])))
+    out.append(raised('Building 303, Brooklyn Navy Yard', 3425612, (18, {2, 3}, white), (39.2, {1}, bands('d0cec7', '4a5a64', floor=4.8, bay=2.4, y=(.36, .86), deep=.4)), (44.2, {0}, coal)))
+    park = piers('a8957c', '3f4a51', '6b6258', floor=3.1, bay=3, x=(.24, .84), y=(.1, .92), deep=.45); out.append(raised('One Park Circle (11 Ocean Parkway)', 3429422, (5, 'lot', base), (48.6, [(-34, 8), (-34, 31), (10, 31), (43, 5), (34, -28), (-34, -28), (-34, -8), (20, -8), (20, 8)], park), (55, (-28, -20, 29, -9), park)))
+    out.append(raised('Hotel Indigo (500 Metropolitan Avenue)', 3413996, (6, 'lot', base), (45.6, [(-32, 20), (-25, 25), (0, 2), (35, 0), (78, 10), (52, -8), (28, -7), (-8, -3)], W('4d5a66', '3a4c5b', bay=1.7, floor=3.2, x=(.08, .92), y=(.1, .95), gloss=1))))
+    out.append(raised('475 Clermont Avenue', 3426518, (8, 'lot', base), (43, [(-26, 4), (-10, 34), (0, 34), (0, 16), (-14, -8)], dun), (49, (8, 14, 40, 36), dun), (49, (-10, -25, 40, -6), dun)))
+    out.append(raised('1911 Atlantic Avenue', 3042334, (5, 'lot', base), (30, (-30, -6, -10, 30), tan), (30, (9, -6, 30, 30), tan), (44, (-30, -30, 30, -5), tan)))   # GUESS from here down to 'end of the guesses': plan from the photo, wall unknown
+    out.append(raised('The Margo (180 Myrtle Avenue)', 3398227, (8, 'lot', base), (49, (-26, -24, -8, 23), dun), (44, (-8.5, 5, 22, 23), dun), (30, (12, -25, 23, -14), dun)))
+    out.append(raised('166 Myrtle Avenue', 3420464, (8, 'lot', base), (48, (-22, -19, -4, 22), red), (44, (-4.5, 3, 27, 22), red), (24, (16, -20, 28, -10), red)))
+    out.append(raised('The Williams', 3335970, (4, 'lot', base), (45, (-4, -13.5, 20, 11.5), coal)))
+    out.append(raised('Chestnut Commons', 3426244, (31.8, {4}, tan), (44, {3}, tan), (47, {1, 2}, shed)))
+    out.append(raised('67 Duffield Street', 3426082, (5, 'lot', base), (41, (-27, -21, -18, 31), coal), (41, (-27, -21, 40, 0), coal)))
+    out.append(raised('35 Fourth Avenue', 3429236, (6, 'lot', base), (59, (-28, -16, -5, 16), grey), (45, (-5.5, -12, 30, 6), grey)))
+    out.append(raised('3111 Ocean Parkway', 3254894, (5, 'lot', base), (48.2, (-23, 5, 23, 22), red)))
+    out.append(raised('2119 Caton Avenue', 3397264, (44, 'lot', [(5, base), dun])))   # end of the guesses
+    out.append(raised('Brooklyn Health Center (620 Fulton Street)', 3424471, (18, 'lot', glass), (49, [(-21, -10.5), (20, -10.5), (20, 21), (1, 20), (-7, 14)], glass), (54, [(-11, -8), (18, -8), (18, 18), (2, 18), (-6, 9), (-13, -2)], bare('7f878a'))))
+    out.append(raised('One Nine Rockwell', 3430082, (12, 'lot', coal), (78, (-15, -13.5, 14, 11), g('a5a9ab', '55656f')), (85, (-13, -12, 12, 9), glass)))
+    out.append(raised('The Guild', 3429273, (12, 'lot', coal), (62, (-22, -9.6, 22, 9), coal), (81, (-22, -3, 22, 9), coal)))
+    out.append(raised('Ace Hotel Brooklyn', 3426306, (43, 'lot', W('8b8a86', '3b4449', bay=3.4, floor=3.3, x=(.16, .84), y=(.18, .84), deep=.4))))
+    out.append(raised('249 Willoughby Avenue', 3424857, (12, 'lot', base), (30, (-28, -13, 24, -1), white), (54, (-17, -1.5, 25, 14), white)))   # GUESS
+    out.append(raised('544 Carroll Street', 3429409, (6, 'lot', tan), (30, (-24, 0, 20, 18), tan), (30, (-2, -20, 20, 2), tan), (50, (-10, -2, 17, 14), tan)))
+    axel = W('c9c5bc', '586872', bay=2.4, floor=3.2, x=(.18, .84), y=(.14, .88), deep=.4); out.append(raised('The Axel (545 Vanderbilt Avenue)', 3057522, (18, 'lot', piers('bfae97', '4a565d', 'a99a85', floor=4.2, bay=2.4, x=(.24, .8), y=(.12, .86), deep=.5)), (95.1, {0}, axel), (104.2, (-27, -1, -12, 20), shed)))
+    out.append(raised('1 Hotel Brooklyn Bridge', 3401675, (20, 'lot', night), (39, [(-1, -16), (24, -17), (16, 18), (3, 18), (-4, -2)], night)))
+
+    # Queens
+    film = W('45494d', '525c62', bay=3.2, floor=9, x=(.3, .62), y=(.55, .8), deep=.2); pearl = W('d5d9da', '5a7a8e', bay=3.6, floor=3.3, x=(.2, .92), y=(.12, .92), gloss=.95); out.append(raised('Wildflower Studios', 4623202, (45.7, 'lot', film)))
+    out.append(raised('Tangram House West', 4597144, (10, 'lot', white), (24, (-22, -2, 40, 42), bare('c9cccc')), (53, (-64, -36, -42, 39), pearl))); out.append(raised('Tangram House South', 4618349, (12, 'lot', white), (51, (-38, -20, 37, 2), pearl), (56, (-33, -14, 32, -2), pearl)))
+    slate = g('5a5e62', '46545d'); out.append(raised('Woodside Central, west house', 4623448, (8, [(-76, 6), (-10, 38), (30, 10), (52, 36), (80, 10), (20, -36), (6, -26), (-54, -30)], base), (58, [(-76, 6), (-18, 32), (-8, 14), (-36, 2), (-52, -5), (-38, -26), (-54, -30)], [(48, slate), white]))); out.append(raised('Woodside Central, east house', 4623447, (51, [(50, 36), (80, 10), (20, -36), (6, -22), (47, 14), (38, 24)], [(41, slate), white])))
+    brass = g('b5885f', '4f5f69'); out.append(raised('Flushing Commons', 4607310, (9, 'lot', base), (40, (-48, -20, 43, -13), brass), (52, (-48, -13.5, 43, 4), brass), (59, (14, -10, 43, 23), brass)))
+    out.append(raised('Hearthstone', 4620991, (6, 'lot', white), (34, (-40, 10, 40, 30), white), (34, (-40, -30, 40, -11), white), (34, (35, -30, 44, 30), white), (43, [(-44, 22), (-22, 26), (-6, 8), (-20, -14)], glass)))
+    out.append(raised('Roosevelt Parc', 4618758, (6, 'lot', base), (49, (-31, -9, 10, 13), tan), (30, (-56, -13, -30, 6), tan), (20, (10, -13, 62, 12), white)))
+    out.append(raised('The Westin Flushing', 4618910, (8, 'lot', glass), (40, (-35, -8, 21, 10), red), (47, (-30, -8, 13, 8), glass)))
+    wave = W('eceeed', '5f7888', bay=1.6, floor=3.3, x=(.04, .96), y=(.36, .96), kind='bands', deep=.6, gloss=.9); out.append(raised('HERO (24-16 Queens Plaza South)', 4005063, (20, 'lot', [(5, base), wave]), (88, [(-10.5, -10.6), (14.6, -10.6), (14.6, 9), (12.5, 11.4), (9, 12), (4, 10.5), (-3, 7.6), (-10, 8), (-12.6, 6.4), (-11.6, 2), (-10.3, -3)], wave)))
+    out.append(raised('2222 Jackson Avenue', 4596261, (24, 'lot', g('b9babb', '4b5860')), (38, (-39, -2, 37, 15), g('b9babb', '4b5860'))))
+    out.append(raised('Sola Woodside', 4620900, (12, 'lot', white), (37.5, [(-37, -18), (46, -18), (40, -4), (22, -3), (22, 18), (7, 23), (7, -3), (-6, -3), (-6, 42), (-24, 42), (-24, -8), (-40, -8)], white)))
+    # GUESS from here on: plan from the photo or OSM, wall unknown
+    out.append(raised('Hotel Indigo Flushing', 4541700, (12, 'lot', base), (57.6, (-18, -24, -1, 21), grey))); out.append(raised('42-20 27th Street', 4617821, (6, 'lot', base), (57.8, (-23, -24, -6, 36), grey), (44, (-6.5, -24, 35, -5), grey)))
+    out.append(raised('New York Marriott JFK', 4607474, (5, 'lot', base), (41.6, (-25, -26, -4, 21), white), (41.6, (-4.5, 6, 26, 21), white))); out.append(raised('108-11 Queens Boulevard', 4594908, (12, 'lot', base), (58, [(-9, 5), (-1, 12), (23, 11), (26, -1), (5, -13), (-3, -11)], glass)))
+    out.append(raised('148-18 Archer Avenue', 4619928, (51.8, 'lot', [(6, base), dun]))); out.append(raised('Beach 32nd Street house, Arverne', 4623356, (12, 'lot', base), (33, {5}, white), (42.6, {4}, white), (54.8, {2}, white)))
+    out.append(raised('1701 Village Lane', 4620781, (44, (-32, -30, -9, 17), grey), (24, 'lot', grey))); out.append(raised('Hunters Landing', 4607276, (8, 'lot', base), (38, (-39, -8, 46, 8), coal))); out.append(raised('97-29 64th Road', 4622920, (8, 'lot', base), (53, (-17, -8, 14, 7), dun)))
+    out.append(raised('Epic Tower', 4618566, (12, 'lot', base), (30, (-14, -16, -4, 16), glass), (44, (-4.5, -16, 13, 16), glass))); out.append(raised('Garden City (70-26 Queens Boulevard)', 4541428, (44, 'lot', [(6, base), dun]))); out.append(raised('Prince Plaza', 4618203, (12, 'lot', base), (58, (-15, -10, 14, 11), glass)))
+    out.append(raised('141-26 Northern Boulevard', 4113393, (6, 'lot', base), (49, (-9.5, -15, 6.5, 16), dun))); out.append(raised('Macedonia Plaza', 4595429, (5, 'lot', base), (46, (-24, -10, 17, 10), tan), (40, (1, -23, 18, -9.5), tan))); return out
+
+
+def buildings(): return brooklyn() + queens() + middle()
