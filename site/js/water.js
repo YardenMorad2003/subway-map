@@ -98,7 +98,7 @@ export class Water extends THREE.Mesh {
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < N; k++) { const a = i * N + k, b = i * N + (k + 1) % N; I.push(a, b, a + N, b, b + N, a + N); }   // small triangles near the eye, or places on the water would be a little off and ripples would tremble
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
-    this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.wetness = null; this.beat = 0; this.shoreKey = '';
+    this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.sight = new THREE.Frustum(); this.wetness = null; this.beat = 0; this.shoreKey = '';
     const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal };
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     m.onBeforeCompile = s => {
@@ -125,7 +125,8 @@ export class Water extends THREE.Mesh {
     const grid = size / 8, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, key = [cx, cz, size, this.lands.length].join(); if (key === this.shoreKey) return; this.shoreKey = key;
     const a = this.above, h = size / 2, s = this.stage, b = this.blur.material.uniforms; a.left = a.bottom = -h; a.right = a.top = h; a.position.set(cx, 500, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld();
     this.apart(r => {
-      s.children = this.lands; s.overrideMaterial = this.white; r.setRenderTarget(this.plan); r.clear(); r.render(s, a); s.children = []; s.overrideMaterial = null;
+      s.children = this.lands; s.overrideMaterial = this.white; r.setRenderTarget(this.plan); r.clear(); const kept = this.lands.map(m => m.geometry.groups); for (const { geometry: g } of this.lands) g.groups = [{ start: 0, count: g.index.count, materialIndex: 0 }]; r.render(s, a); this.lands.forEach((m, i) => m.geometry.groups = kept[i]);   // all of it, also what is not in sight
+      s.children = []; s.overrideMaterial = null;
       const near = Math.max(30, size / this.n * 2.5) / size, wide = Math.max(260, size / this.n * 6) / size, lod = v => Math.max(0, Math.log2(v * this.n / 2.4)); b.uWide.value.set(near, wide, lod(near), lod(wide));
       for (const [from, to, dx, dz] of [[this.plan, this.half, 1, 0], [this.half, this.shore, 0, 1]]) { b.uFrom.value = from.texture; b.uWay.value.set(dx, dz); r.setRenderTarget(to); r.render(this.blur, this.none); }
     }); box.set(cx - h, cz - h, 1 / size, 1);
@@ -160,12 +161,11 @@ export class Water extends THREE.Mesh {
     // Turned left to right as well, so that the front sides of things stay in front.
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
     for (const m of [this.walls, this.hulls]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
-    const low = c.near.children.filter(m => m.userData.show); for (const m of low) { const { center, radius } = m.geometry.boundingSphere; m.userData.shade = D < 700 && Math.hypot(center.x + m.position.x - camera.position.x, center.z + m.position.z - camera.position.z) - radius < 500 ? 'far' : 'tall'; m.onBeforeShadow(); }
+    c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D);
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
-      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons, ...(c.bridges ? [c.bridges] : [])].filter(o => o.visible); r.render(s, e);
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons, c.spans].filter(o => o.visible); r.render(s, e);
       if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
-    for (const m of low) m.onAfterShadow();
   }
 }
