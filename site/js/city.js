@@ -27,6 +27,7 @@ import { Places } from './places.js';
 import { Hidden } from './hidden.js';
 import { Tiled, boxOf, gap, within } from './cull.js';
 import { Lawns, NEAR, TELL } from './lawns.js';
+import { Famous } from './famous.js';
 import { KINDS as THINGS } from './thing-shapes.js';
 import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
@@ -76,27 +77,28 @@ export class City {
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    this.glass = this.signs.glass; this.styles = { uStyle: { value: null } };
-    this.roofs = new Roofs(small, this, near);
+    this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
+    this.roofs = new Roofs(small, this, near); this.famous = new Famous(this.base, small, near, this.glass);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b;
+        float place = floor(look.a * 255. + .5), kindOfHouse = floor(place / 6. + .01), house = dot(spot, vec2(37., 101.)); place -= kindOfHouse * 6.; vFrontAt = vKindAt == ${OWN}. ? look.a : place > 4.5 ? 1. : (place + step(2.5, place)) * 32. / 255.; vOwnAt = vKindAt == ${OWN}. ? vec2(0., look.b) : vec2(kindOfHouse, (house - 251. * floor((house + .5) / 251.)) / 255.);`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; float vKind, vSeed, vFront, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; float vKind, vSeed, vFront, vStyle, vHouse, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${WALLS_ABOVE} ${FACADE} ${STYLED} ${ROOF}`)
         .replace('#include <color_fragment>', `
-          vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.;
+          vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.; vStyle = floor(vOwnAt.x + .5); vHouse = floor(vOwnAt.y * 255. + .5) / 255.;
           diffuseColor.rgb *= pow(vTone, 1.);
           glow = 0.; shine = 0.; vec3 ddx = dFdx(vBy), ddy = dFdy(vBy),   // measured from the building itself: far from the map's middle there are too few digits left
             fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5; vec2 run = measure(fn, ddx, ddy);
-          vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vSeed * 57. + .5;
+          vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6); vec2 at = vec2(dot(vBy.xz, t) + 500., vWall.y), wide = fwidth(at); float face = floor(dot(vBy.xz, fn.xz) / 7. + .3) + vHouse * 57. + .5;
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
             if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
-            else if (upright) real = wallAbove(facade(at, wide, face, fn, run), vSeed, vKind == 3.);
-            else if (vWall.y < 1.) real = photo(vWall.xz, ddx.xz, ddy.xz) * .8; else real = roofAbove(roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.), vSeed);
+            else if (upright) real = wallAbove(facade(at, wide, face, fn, run), vHouse, vKind == 3.);
+            else if (vWall.y < 1.) real = photo(vWall.xz, ddx.xz, ddy.xz) * .8; else real = roofAbove(roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.), vHouse);
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
           if (upright && uReal < 1. && (vKind < 8.5 || vKind == ${OWN}. && texelFetch(uStyle, ivec2(0, int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5)), 0).z < 2.5)) {
@@ -115,7 +117,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
-    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
@@ -139,14 +141,14 @@ export class City {
   async start() {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
-    }, stand = (g, size = 700) => { const m = this.solid(g); for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
+    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
-    for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
+    for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
     this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e)); this.around(mesh, stand);
@@ -193,6 +195,8 @@ export class City {
   boxed(m) {
     m.userData.box = boxOf(m.geometry.attributes.position.array, m.geometry.index.array, m.position); m.userData.on = true; m.frustumCulled = false; return m;
   }
+  /** A mesh of only the triangles `list` of another one. */
+  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = this.wallMat; part.userData = {}; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
   /** A part of a square, in 3 x 3 tiles. The shape from afar comes first in its list of triangles, tall buildings before low ones, then the full shape of each tile (see Pile.done() in shapes.js). Which of them to draw is written into its groups anew for each picture, and for each shadow map. */
   levels(m, { tiles, tall, big, far }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }
@@ -210,7 +214,7 @@ export class City {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat);   // small houses cover less than two pixels there
     }
-    for (const m of this.icons.children) m.visible = m.userData.on && sees(m.userData.box); for (const t of this.flats) t.pick(sees);
+    for (const m of this.icons.children) m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); for (const t of this.flats) t.pick(sees);
   }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
@@ -283,7 +287,7 @@ export class City {
     const c = { used: 0, parts: [], names: [], wait: 0, i, j };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); m.userData.on = c.on !== false; this.changed = true; } };
     const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
-      c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); this.levels(m, part); keep(this.near, m); }
+      c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
     if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
@@ -324,7 +328,7 @@ export class City {
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
   see(solid, reach, hole = 0) {
-    this.wallMat.alphaToCoverage = solid < 1; this.roofs.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
+    this.wallMat.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
   set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }

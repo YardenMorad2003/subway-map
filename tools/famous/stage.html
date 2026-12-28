@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#888}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../../site/vendor/three.module.js"}}</script>
+<script type="module">
+// One famous building alone on a grey square, in the light of the map: a quick way to look at it while drawing it. stage.mjs drives it.
+import * as THREE from 'three';
+import { light, mood, setLight, TwoShadows } from '../../site/js/light.js';
+import { camera as lens, develop } from '../../site/js/picture.js';
+import { shared } from '../../site/js/railway.js';
+import { surfaces } from '../../site/js/facade.js';
+import { Famous } from '../../site/js/famous.js';
+import { FAMOUS } from '../../site/js/famous-list.js';
+const canvas = document.getElementById('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1.5, .3, 5000); scene.fog = new THREE.Fog('#cbdae6', 2500, 13000); scene.background = new THREE.Color('#9fc0e0');
+const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); sun.castShadow = true; scene.add(hemi, sun, sun.target); const shadows = new TwoShadows(sun, 2048);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#8d8b88' })); ground.receiveShadow = true; scene.add(ground);
+const wind = { sun: new THREE.Vector3(0, 1, 0) }, base = new URL('../../site/data/', location.href).href, famous = new Famous(base, false, surfaces(base, wind), { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } }); scene.add(famous.object);
+// What stays of the simple building beside the detail: roofs, and all above `cut`. Plain here.
+const worker = new Worker(new URL('../../site/js/city-worker.js', import.meta.url), { type: 'module' }), ask = (kind, file, cell) => new Promise(ok => { worker.onmessage = ({ data }) => ok(data.out); worker.postMessage({ id: 0, kind, url: base + file, looks: base + 'looks.json', by: cell || 'icons', cell }); }), rest = new THREE.Group(), dull = new THREE.MeshLambertMaterial({ color: '#b9b2a6', side: THREE.DoubleSide, flatShading: true }); scene.add(rest);
+const put = (g, x, z) => { const b = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['spot', 2]]) b.setAttribute(k, new THREE.BufferAttribute(g[k], n)); b.setIndex(new THREE.BufferAttribute(g.index, 1)); const m = new THREE.Mesh(b, dull); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; rest.add(m); return m; };
+async function around(p) {
+  rest.clear(); const g = await ask('icons', 'icons.json'); famous.split(g); const at = g.names.indexOf(p.name), near = []; for (let i = 0; i < g.index.length; i += 3) { const k = g.index[i] * 3; if (Math.hypot(g.position[k] - p.x, g.position[k + 2] + p.y) < p.r + 30) near.push(g.index[i], g.index[i + 1], g.index[i + 2]); } g.index = new Uint32Array(near); if (near.length) put(g, 0, 0);
+  const cells = new Set([[-90, -90], [-90, 90], [90, -90], [90, 90]].map(([a, b]) => Math.floor((p.x + a) / 2000) + '_' + Math.floor((p.y + b) / 2000))); for (const c of cells) { const [i, j] = c.split('_').map(Number), parts = await ask('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, c); for (const q of parts || []) if (q.index.length) famous.take(put(q, i * 2000, -j * 2000), i, j, () => new THREE.Mesh()); }
+}
+/** job: { name (part of the building's name), place (an entry of famous-list.js that is not in it yet), fine, w, h, day, rest (true: also show the neighbours, and what of the simple building stays), sun: [way in degrees from north clockwise, height in degrees], views: [[eye x, y, z, target x, y, z, lens], ...] } in the building's own axes. */
+window.shoot = async job => {
+  if (job.place) famous.places.unshift({ simple: [], models: {}, turn: -29.24, r: 40, ...job.place }); const p = job.place ? famous.places[0] : famous.places.find(q => q.name.toLowerCase().includes(job.name.toLowerCase())), fine = job.fine ?? 2; if (!p) throw new Error('no such building'); await famous.load(p, fine); const got = p.models[fine]; if (!got.mesh) throw new Error('failed to build'); for (const q of famous.object.children) q.visible = q === got.mesh; rest.clear(); if (job.rest) await around(p);
+  for (let i = 0; i < 100 && famous.jobs.size; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 400));
+  const w = job.w || 1200, h = job.h || 800; renderer.setSize(w, h); const day = job.day ?? 1, [az, up] = job.sun || [205, 32], a = az * Math.PI / 180, e = up * Math.PI / 180, way = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)), m = mood(day ? Math.sin(e) : -.2); wind.sun = way; shared.uDay.value = day; hemi.color.copy(m.sky); hemi.groundColor.copy(m.ground); hemi.intensity = m.soft * 1.15; sun.color.copy(m.sun); sun.intensity = m.strong; setLight(m, way, day, 1, 60); develop(1, 40, day, day ? Math.sin(e) : -.2, false, 0, 9, canvas); scene.background.copy(day ? m.air : new THREE.Color('#0c1220')); scene.fog.color.copy(scene.background); sun.position.copy(way).multiplyScalar(2200);
+  const t = p.turn * Math.PI / 180, place = (x, y, z) => new THREE.Vector3(p.x + x * Math.cos(t) - y * Math.sin(t), z, -(p.y + x * Math.sin(t) + y * Math.cos(t))); ground.position.set(p.x, 0, -p.y); const out = [];
+  for (const v of job.views) { camera.position.copy(place(v[0], v[1], v[2])); camera.fov = v[6] || 50; camera.aspect = w / h; camera.updateProjectionMatrix(); const target = place(v[3], v[4], v[5]); camera.lookAt(target); camera.updateMatrixWorld(); shadows.aim(way, camera, target, 60); shadows.next(true); renderer.render(scene, camera); out.push(canvas.toDataURL('image/jpeg', .92).split(',')[1]); }
+  const tri = got.mesh.userData.triangles, cast = got.mesh.geometry.index.count; famous.drop(p, fine); return { pictures: out, triangles: tri, corners: got.mesh.geometry.attributes.position?.count };
+};
+window.ready = true;
+</script>
