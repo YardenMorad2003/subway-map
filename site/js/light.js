@@ -117,7 +117,7 @@ export class TwoShadows {
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
-    this.way = way; this.shadow.radius = 1.4 + 1.8 * THREE.MathUtils.smoothstep(D, 60, 320); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    this.way = way; this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
   /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
