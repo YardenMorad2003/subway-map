@@ -1,5 +1,6 @@
 // Stone, brick and plaster from close by, and what each building chose of them: its trim, the shade of its brick, where its windows lie. Shader code for facade.js; walls-same.js has the same sums for shapes that sit on the walls.
 export const MASONRY = `
+  float tall = 0.; float faced = 0.; vec2 storeys = vec2(0.);   // tall: the building's height, rounded; faced: the stone in front of this spot: 1 the building's trim, 2 brownstone; and foundation() for the whole building
   bool brownstone(int k) { return k == 1 && vPaint.g / max(vPaint.r, .001) > .33 && dot(vPaint, vec3(.3, .59, .11)) < .2; }
   /** Neighbours were built of different brick. This only shifts the colour a building already has (it was read from photos): redder, browner, darker, never from dark to light. */
   vec3 ownShade(vec3 wall, int k) {
@@ -34,7 +35,6 @@ export const MASONRY = `
   vec3 trimmed(vec3 wall, vec3 trim) { return dot(trim, vec3(.33)) > dot(wall, vec3(.33)) * 1.15 ? mix(trim, wall, .15) : mix(wall, vec3(.47, .43, .36), dot(wall, vec3(.33)) < .3 ? .75 : .15); }
   /** Less light under a ledge: d metres below it, one that sticks out by "far". */
   float under(float d, float far) { return step(0., d) * exp(-max(d, 0.) / far); }
-  float faced = 0.; vec2 storeys = vec2(0.);   // the stone in front of this spot: 1 the building's trim, 2 brownstone; and foundation() for the whole building
   /** Windows in threes between wide piers: these buildings need a number of bays that three goes into. */
   bool threes(int k) { float s = fract(vSeed * 19.1); return k == 2 && s >= .34 && s < .72; }
 
