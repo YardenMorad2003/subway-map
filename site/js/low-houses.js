@@ -70,7 +70,12 @@ function block(x, y, low, high, l, d, c, s, rgb) {
 }
 /** Machines for air on a large flat roof, more on a larger one. Made up: the photos show that shops and schools have them, not where. */
 export function machines(r, h, seed, size) {
-  const n = size < 320 ? 0 : Math.min(7, 1 + Math.floor(size / 520)), out = []; if (!n) return out; const { c, s, U, V } = turned(r), a = Math.min(...U), b = Math.max(...U), d = Math.min(...V), e = Math.max(...V), fits = (u, v) => [[-4, -4], [4, -4], [4, 4], [-4, 4]].every(([p, q]) => inside(r, (u + p) * c - (v + q) * s, (u + p) * s + (v + q) * c)), row = d + (e - d) * (.3 + .4 * lot(seed * 17.9));
+  const n = size < 320 ? h > 6.5 && size > 45 && lot(seed * 31.3) < .4 ? 1 : 0 : Math.min(7, 1 + Math.floor(size / 520)), out = []; if (!n) return out; const { c, s, U, V } = turned(r), a = Math.min(...U), b = Math.max(...U), d = Math.min(...V), e = Math.max(...V), fits = (u, v) => [[-4, -4], [4, -4], [4, 4], [-4, 4]].every(([p, q]) => inside(r, (u + p) * c - (v + q) * s, (u + p) * s + (v + q) * c)), row = d + (e - d) * (.3 + .4 * lot(seed * 17.9));
+  if (size < 320) {   // one thing on a small flat roof: the head of the stairs, a hatch or an air machine
+    const which = lot(seed * 73.1), u = a + (b - a) * (.24 + .52 * lot(seed * 19.3)), v = d + (e - d) * (.24 + .52 * lot(seed * 57.7)), long = b - a > e - d, box = (l, w, tall, rgb) => { if ([[-l, -w], [l, -w], [l, w], [-l, w]].every(([p, q]) => inside(r, (u + p * 1.4) * c - (v + q * 1.4) * s, (u + p * 1.4) * s + (v + q * 1.4) * c))) out.push(block(u * c - v * s, u * s + v * c, h, h + tall, l, w, c, s, rgb)); };
+    if (which < .27) box(long ? 1.6 : .95, long ? .95 : 1.6, 2.3, which < .13 ? [126, 99, 86] : [172, 166, 156]); else if (which < .65) box(.6, .5, .5, [118, 120, 122]); else box(.55, .55, .95, [186, 187, 184]);
+    return out;
+  }
   for (let k = 0; k < n; k++) { const x = lot(seed * 91.7 + k * .618), u = a + (b - a) * (.08 + .84 * x), v = lot(seed * 7.7 + k * .377) < .6 ? row : d + (e - d) * lot(seed * 47.1 + k * .713); if (!fits(u, v)) continue; const big = .8 + .6 * lot(x * 13.7), grey = 150 + 60 * lot(x * 37.3); out.push(block(u * c - v * s, u * s + v * c, h, h + 1.1 + .7 * lot(x * 5.3), 1.5 * big, 1. * big, c, s, [grey, grey, grey * .98])); }
   return out;
 }
