@@ -7,6 +7,7 @@ import os
 
 import numpy as np
 import shapely
+import shapely.affinity
 from shapely.ops import nearest_points
 
 from boroughs import W, bands, bare
@@ -20,9 +21,10 @@ def parts(g, least=12): return [shapely.simplify(q, .7) for q in shapely.get_par
 
 
 class Port:
-    """One building of an airport, in the map's directions around the middle of its outline."""
-    def __init__(self, name):
-        self.high, x, y, ring = LIST[name]; self.g = shapely.make_valid(shapely.Polygon(ring)); self.x, self.y = x, y; self.b = Building(name, x, y, 0)
+    """One building of an airport, or a piece of it, in the map's directions around the middle of its outline."""
+    def __init__(self, name, piece='', within=None):
+        self.high, x, y, ring = LIST[name]; g = shapely.make_valid(shapely.Polygon(ring)); g = shapely.affinity.translate(g, x, y); g = g & within if within is not None else g; a, b, c, d = g.bounds; self.x, self.y = round((a + c) / 2, 1), round((b + d) / 2, 1)
+        self.g = shapely.affinity.translate(g, -self.x, -self.y); self.b = Building(name + piece, self.x, self.y, 0)
         self.glass, self.white, self.dark = W('d9dedf', '4d6470', 'c3cbcd', bay=3.6, floor=5.6, x=(.05, .95), y=(.12, .9), gloss=1, shine=.35), bare('efece2', .15, .6), bare('5b6063')
 
     def put(self, g, low, high, wall, roof=None):
@@ -41,6 +43,15 @@ class Port:
     def at(self, *points): return shapely.Polygon([(a - self.x, b - self.y) for a, b in points])   # a cut, given in metres on the map
 
 
+def pieces(name, high, roof=None, long=420, within=None):
+    """A concourse, cut across into pieces: nothing in icons.json may reach further than 300 m from its middle."""
+    whole = Port(name, '', within); a, b, c, d = whole.g.bounds; n = int(np.ceil(max(c - a, d - b) / long)); out = []
+    for k in range(n):
+        e = (c - a) / n if c - a > d - b else (d - b) / n; strip = shapely.box(a + k * e, b - 9, a + k * e + e, d + 9) if c - a > d - b else shapely.box(a - 9, b + k * e, c + 9, b + k * e + e); strip = shapely.affinity.translate(strip, whole.x, whole.y)
+        p = Port(name, f', gates {k + 1}', strip if within is None else strip & within); p.gates(p.g, high, 3.4, p.white if roof else None); out.append(p.b)
+    return out
+
+
 def garage(name):
     p = Port(name); decks = bands('cdc8bd', '2b2d2e', floor=3.3, bay=8, y=(.36, .9), gloss=.1); p.put(p.g, 0, p.high, decks); return p.b
 
@@ -57,12 +68,13 @@ def laguardia():
     p = Port('LaGuardia Terminal B'); p.hall(p.g, 27, 2.6, 1.6, p.white); out = [p.b]
     for name, neck, end in (('east', [(6762, 4855), (6680, 4789), (6707, 4765), (6733, 4812), (6790, 4861)], (6790, 4872)), ('west', [(6563, 5018), (6545, 4927), (6535, 4915), (6516, 4880), (6552, 4878), (6570, 4982), (6581, 5001)], (6572, 5028))):
         q = Port(f'LaGuardia Terminal B, {name} gates'); n = q.at(*neck); rest = q.g.difference(shapely.buffer(n, .1)); q.gates(rest, 17.5, 3.4, q.white); bridge(q, q.g & n, 15.6, 23); m = shapely.Point(end[0] - q.x, end[1] - q.y); q.hall(shapely.buffer(rest, -1.5) & shapely.buffer(m, 21, quad_segs=3), 24.5, 1.6, .4, q.white); out.append(q.b)
-    p = Port('LaGuardia Terminal C'); main = p.at((7150, 4372), (7205, 4412), (7252, 4352), (7284, 4378), (7312, 4356), (7388, 4283), (7420, 4296), (7450, 4236), (7424, 4190), (7352, 4186), (7302, 4236), (7262, 4262)); p.hall(p.g & main, 27, 2.4, 1.4, p.white); p.gates(p.g.difference(shapely.buffer(main, .1)), 14.5, 3.4, p.white); return [*out, p.b]
+    main = shapely.Polygon([(7150, 4372), (7205, 4412), (7252, 4352), (7284, 4378), (7312, 4356), (7388, 4283), (7420, 4296), (7450, 4236), (7424, 4190), (7352, 4186), (7302, 4236), (7262, 4262)]); p = Port('LaGuardia Terminal C', '', main); p.hall(p.g, 27, 2.4, 1.4, p.white); return [*out, p.b, *pieces('LaGuardia Terminal C', 14.5, True, 420, shapely.box(5000, 3000, 9000, 6000).difference(shapely.buffer(main, .1)))]
 
 
 def kennedy():
-    p5 = Port('JFK Terminal 5'); p5.gates(p5.g, 13.6); p4 = Port('JFK Terminal 4'); p4.hall(p4.g, 28, 2.6, 1.5); p8 = Port('JFK Terminal 8'); p8.hall(p8.g, 27.5, 2.4, 1.2); p1 = Port('JFK Terminal 1'); p1.hall(p1.g, 22.5, 2.2, 1.2); p6 = Port('JFK Terminal 6'); p6.gates(p6.g, 15, 3.4, p6.white)   # Terminal 6 opened in 2026, after the last photo: its height is a guess
-    new = Port('JFK New Terminal One'); pier = new.at((13700, -9900), (13838, -9906), (14000, -9906), (14000, -10300), (13700, -10300)); new.hall(new.g.difference(pier), 23, 2.6, 1.6, new.white); new.gates(new.g & pier, 15, 3.4, new.white); arms = [Port(f'JFK Terminal 4, concourse {k}') for k in 'AB']; [a.gates(a.g, 14) for a in arms]; return [p5.b, p4.b, *(a.b for a in arms), p8.b, p1.b, p6.b, new.b]   # opened in 2026; the city has only the height of the building site, so both heights are guesses
+    p4 = Port('JFK Terminal 4'); p4.hall(p4.g, 28, 2.6, 1.5); p8 = Port('JFK Terminal 8'); p8.hall(p8.g, 27.5, 2.4, 1.2); p1 = Port('JFK Terminal 1'); p1.hall(p1.g, 22.5, 2.2, 1.2)
+    pier = shapely.Polygon([(13700, -9900), (13838, -9906), (14000, -9906), (14000, -10300), (13700, -10300)]); new = Port('JFK New Terminal One', '', shapely.box(12000, -11000, 16000, -8000).difference(pier)); new.hall(new.g, 23, 2.6, 1.6, new.white)   # opened in 2026; the city has only the height of the building site, so both heights are guesses, like that of Terminal 6
+    return [p4.b, p8.b, p1.b, new.b, *pieces('JFK New Terminal One', 15, True, 420, pier), *pieces('JFK Terminal 5', 13.6), *pieces('JFK Terminal 6', 15, True), *pieces('JFK Terminal 4, concourse A', 14), *pieces('JFK Terminal 4, concourse B', 14)]
 
 
 def buildings(): return laguardia() + kennedy() + [garage(n) for n in LIST if 'garage' in n]
