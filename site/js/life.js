@@ -132,7 +132,7 @@ export class Life {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.uniforms,
       vertexShader: `attribute vec4 a0, a1, a2, a3, kin; ${SPLINE} varying vec2 vAt, vHalf; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vFade = kin.w; vAt = position.xz * (vHalf + .45); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
-      fragmentShader: 'varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }' }), 1000, [['kin', false]]); this.under.receiveShadow = false; this.under.renderOrder = 1;
+      fragmentShader: 'varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }' }), 1000, [['kin', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
   /** At night: light on the road ahead, and a glow round the lamps. */
   shine() {

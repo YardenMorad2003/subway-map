@@ -113,7 +113,7 @@ export class City {
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
           outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
     };
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
+    { const g = new THREE.RingGeometry(0, 1, 32, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 4500 * Math.hypot(p.getX(i), p.getY(i)) ** 2; p.setXY(i, p.getX(i) * k, p.getY(i) * k); } this.shadow = new THREE.Mesh(g.rotateX(-Math.PI / 2), floored(groundShade())); g.computeBoundingSphere(); }   // small pieces in the middle: of two huge triangles, the part right in front of the camera went missing in low views
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });

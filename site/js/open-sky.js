@@ -32,7 +32,7 @@ export class OpenSky {
       }`);
     this.blur = pass(from(this.rough), `void main() {   // places inside houses count for nothing, so that walls find the light of the street in front of them
         vec4 sum = vec4(0.); float all = 0., tall = 0.; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec4 t = texture2D(uFrom, vUv + vec2(i, j) / ${n}.); float w = (step(.01, t.r) + .002) * (i * i + j * j > 7 ? .4 : 1.); sum += vec4(t.rgb, t.a * t.b) * w; tall += t.b * w; all += w; }
-        float o = sum.r / all; gl_FragColor = vec4(mix(.50, 1., pow(o, .85)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
+        float o = sum.r / all; gl_FragColor = vec4(mix(.56, 1., pow(o, .85)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
       }`);
     // Everything around the camera. Which house stands where is right, its colour and windows are not known here.
     this.around = null; this.make = sky => pass({ ...from(this.high), ...sky, uEye: { value: new THREE.Vector4() }, uBox: { value: new THREE.Vector2() } }, `${SKY} ${AROUND} uniform vec4 uEye; uniform vec2 uBox;
