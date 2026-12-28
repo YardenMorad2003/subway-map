@@ -7,7 +7,7 @@ export const SQUARE = floor(CELL / 3), [CAR, COACH, CYCLE] = [0, 1, 2];   // who
 const turnBy = (a, b) => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
 
 /** Which square metres are sidewalk (1), square (2) or road (4), by bits. */
-function paved({ position: P, about: A, index: I }) {
+export function paved({ position: P, about: A, index: I }) {
   const on = new Uint8Array(CELL * CELL);
   for (let t = 0; t < I.length; t += 3) {
     const kind = A[I[t] * 4]; if (kind !== WALK && kind !== PLAZA && kind !== ROAD) continue; const bit = kind === ROAD ? 4 : kind === PLAZA ? 2 : 1; const [ax, ay, bx, by, cx, cy] = [0, 1, 2].flatMap(k => [P[I[t + k] * 3] - .5, -P[I[t + k] * 3 + 2] - .5]), size = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (abs(size) < 1e-6) continue;

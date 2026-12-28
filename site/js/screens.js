@@ -1,5 +1,5 @@
-// The lit screens of Times Square: moving adverts for things that do not exist, on the real walls. All brands, shows and pictures are invented and drawn here in code.
-// Where the screens hang and how large they are comes from tools/places/times.py (squares.json, `screens`).
+// The lit screens of Times Square, and large advertising signs all over the city: adverts for things that do not exist, on the real walls. All brands, shows and pictures are invented and drawn here in code.
+// Where the screens hang and how large they are comes from tools/places/times.py (squares.json, `screens`), for the rest of the city from boards.mjs (`boards`).
 //
 // A screen shows three adverts in turn. Each is put together in the shader from a moving background, a picture and a name out of one sheet that is drawn when the first screen comes near,
 // so that an advert fits a tower as well as a ribbon, and nothing has to be downloaded or written anew while it runs.
@@ -74,23 +74,36 @@ const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7.,
     float in_ = smoothstep(.2, 1.1, fract(t / 7.) * 7.); vec2 z = (p - text - vec2((1. - in_) * room * .2, 0.)) / vec2(room, room * .25) + .5; b = cell(vec2(mod(name, 4.) * .25, .75 + floor(name / 4.) * .0625), vec2(.25, .0625), z, vec2(w / room, w / room * 4.)); vec4 bs = cell(vec2(mod(name, 4.) * .25, .75 + floor(name / 4.) * .0625), vec2(.25, .0625), z + vec2(-.004, .02), vec2(w / room + .006)); c *= 1. - .45 * bs.a * in_ * (1. - dark); return mix(c, ink, b.a * in_);
   }`;
 
+/** The shape of a list of screens, around the middle of them all: [x, y, x, y, foot, top, kind, seed] on the map, the first end on the left of someone looking at the screen. Kind 0 has a frame, 1 has none, 2 is printed and hangs still.
+ *  For one picture that runs round a corner follow where on it this piece begins, and its whole length. Boards on a roof have the height of that roof as an eleventh number and stand on legs. */
+function hung(rows, thick) {
+  const P = [], A = [], S = [], B = [], I = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b, c, d] of rows) { x0 = Math.min(x0, a, c); x1 = Math.max(x1, a, c); y0 = Math.min(y0, b, d); y1 = Math.max(y1, b, d); } const mx = Math.round((x0 + x1) / 2), my = Math.round((y0 + y1) / 2);
+  const quad = (p, at, size, about) => { const n = P.length / 3; for (const [x, y, z] of p) P.push(x - mx, z, -(y - my)); for (const v of at) A.push(...v); for (let i = 0; i < 4; i++) { S.push(...size); B.push(...about); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); }, none = [[0, 0], [0, 0], [0, 0], [0, 0]];
+  for (const [ax, ay, bx, by, low, high, kind, seed, from = 0, whole, roof] of rows) {
+    const w = Math.hypot(bx - ax, by - ay), h = high - low, ux = (bx - ax) / w, uy = (by - ay) / w, nx = uy, ny = -ux, deep = kind === 2 ? .3 : thick, rim = kind === 1 ? 0 : .22, W = whole || w, f = [seed, kind, 1]; const at = (u, v, o) => [ax + ux * u + nx * o, ay + uy * u + ny * o, low + v];
+    quad([at(0, 0, 0), at(w, 0, 0), at(w, h, 0), at(0, h, 0)], [[from, 0], [from + w, 0], [from + w, h], [from, h]], [W, h], [seed, kind, 0]);
+    for (const [u, U, v, V] of rim ? [[-rim, w + rim, h, h + rim], [-rim, w + rim, -rim, 0], [-rim, 0, 0, h], [w, w + rim, 0, h]] : []) quad([at(u, v, .06), at(U, v, .06), at(U, V, .06), at(u, V, .06)], none, [1, 1], f);
+    /** Four sides of a box from u to U along the board, v to V up and o to O outwards; a board has a lid, a floor and a back too. */
+    const box = (u, U, v, V, o, O, all) => { quad([at(u, v, o), at(u, v, O), at(u, V, O), at(u, V, o)], none, [1, 1], f); quad([at(U, v, O), at(U, v, o), at(U, V, o), at(U, V, O)], none, [1, 1], f); quad([at(U, v, o), at(u, v, o), at(u, V, o), at(U, V, o)], none, [1, 1], f); if (all) { quad([at(u, V, O), at(U, V, O), at(U, V, o), at(u, V, o)], none, [1, 1], f); quad([at(u, v, o), at(U, v, o), at(U, v, O), at(u, v, O)], none, [1, 1], f); } else quad([at(u, v, O), at(U, v, O), at(U, V, O), at(u, V, O)], none, [1, 1], f); };
+    box(-rim, w + rim, -rim, h + rim, -deep, .06, true);
+    if (roof) for (let n = Math.max(2, Math.round(w / 3.5)), i = 0; i < n; i++) { const u = w * (i + .5) / n; box(u - .09, u + .09, roof - low - .3, h * .8, -.55, -.35); box(u - .07, u + .07, roof - low - .3, .3, -2.3, -2.15); }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['at', A, 2], ['size', S, 2], ['about', B, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(I); g.computeBoundingSphere(); return { g, x: mx, y: my, box: [x0, y0, x1, y1] };
+}
+
 export class Screens {
-  /** rows: [x, y, x, y, foot, top, kind, seed] on the map, the first end on the left of someone looking at the screen; kind 1 has no frame. */
-  constructor(rows, small) {
-    this.object = new THREE.Group(); this.small = small; const P = [], A = [], S = [], B = [], I = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b, c, d] of rows) { x0 = Math.min(x0, a, c); x1 = Math.max(x1, a, c); y0 = Math.min(y0, b, d); y1 = Math.max(y1, b, d); } const mx = this.x = Math.round((x0 + x1) / 2), my = this.y = Math.round((y0 + y1) / 2);
-    const quad = (p, at, size, about) => { const n = P.length / 3; for (const [x, y, z] of p) P.push(x - mx, z, -(y - my)); for (const v of at) A.push(...v); for (let i = 0; i < 4; i++) { S.push(...size); B.push(...about); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-    for (const [ax, ay, bx, by, low, high, kind, seed, from = 0, whole] of rows) {
-      const w = Math.hypot(bx - ax, by - ay), h = high - low, ux = (bx - ax) / w, uy = (by - ay) / w, nx = uy, ny = -ux, deep = 1.35, rim = kind === 1 ? 0 : .22, W = whole || w; const at = (u, v, o) => [ax + ux * u + nx * o, ay + uy * u + ny * o, low + v];
-      quad([at(0, 0, 0), at(w, 0, 0), at(w, h, 0), at(0, h, 0)], [[from, 0], [from + w, 0], [from + w, h], [from, h]], [W, h], [seed, kind, 0]); const f = [seed, kind, 1], z = [[0, 0], [0, 0], [0, 0], [0, 0]];
-      for (const [u, U, v, V] of rim ? [[-rim, w + rim, h, h + rim], [-rim, w + rim, -rim, 0], [-rim, 0, 0, h], [w, w + rim, 0, h]] : []) quad([at(u, v, .06), at(U, v, .06), at(U, V, .06), at(u, V, .06)], z, [1, 1], f);
-      quad([at(-rim, -rim, -deep), at(-rim, -rim, .06), at(-rim, h + rim, .06), at(-rim, h + rim, -deep)], z, [1, 1], f); quad([at(w + rim, -rim, .06), at(w + rim, -rim, -deep), at(w + rim, h + rim, -deep), at(w + rim, h + rim, .06)], z, [1, 1], f); quad([at(-rim, h + rim, .06), at(w + rim, h + rim, .06), at(w + rim, h + rim, -deep), at(-rim, h + rim, -deep)], z, [1, 1], f); quad([at(-rim, -rim, -deep), at(w + rim, -rim, -deep), at(w + rim, -rim, .06), at(-rim, -rim, .06)], z, [1, 1], f); quad([at(w + rim, -rim, -deep), at(-rim, -rim, -deep), at(-rim, h + rim, -deep), at(w + rim, h + rim, -deep)], z, [1, 1], f);
-    }
-    const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['at', A, 2], ['size', S, 2], ['about', B, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(I);
+  /** rows: the screens of Times Square; boards: signs all over the city, both as in hung(). */
+  constructor(rows, boards, small) {
+    this.object = new THREE.Group(); this.small = small; const { g, x, y, box } = hung(rows, 1.35); this.x = x; this.y = y;
     this.now = { value: 0 }; this.map = { value: null }; const uniforms = this.uniforms = { uNow: this.now, uSheet: this.map, uDay: shared.uDay, uAir: shared.uAir, uAirSun: shared.uAirSun, uSunWay: shared.uSunWay, uAirFrom: shared.uAirFrom, uFilm: light.uFilm, uFrame: light.uFrame };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: `attribute vec2 at, size; attribute vec3 about; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; void main() { vAt = at; vSize = size; vAbout = about; vec4 p = modelMatrix * vec4(position, 1.); vRay = p.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * p; }`,
       fragmentShader: `${SHOW} void main() {
-        vec3 c; float id = floor(vAbout.x + .5), w = max(length(dFdx(vAt)), length(dFdy(vAt))) * .8;   // rounded: a varying is never quite whole, and the dice below would fall differently in every pixel
+        vec3 c; bool print = vAbout.y > 1.5; float id = floor(vAbout.x + .5), w = max(length(dFdx(vAt)), length(dFdy(vAt))) * .8;   // rounded: a varying is never quite whole, and the dice below would fall differently in every pixel
         if (vAbout.z > .5) c = vec3(.012, .013, .015) * (1. + 4. * uDay);
+        else if (print) {   // paper or cloth: the sun lights it by day, a row of lamps along its foot at night
+          vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); vec2 e = min(vAt, vSize - vAt); c = advert(id * 3., vAt, vSize, 3. + id * 7., w); c = mix(vec3(.80, .79, .76), c, smoothstep(.10, .10 + max(w, .01), min(e.x, e.y))) * .82;
+          c *= mix((.20 + .42 * exp(-vAt.y * .22)) * vec3(1., .93, .80), vec3(.40 + .62 * max(dot(n, uSunWay), 0.)), uDay); c = film(c);
+        }
         else {
           float t = uNow + id * 1.37, turn = floor(t / 7.), part = fract(t / 7.) * 7., k = smoothstep(0., .55, part); vec2 p = vAt; float now = mod(turn, 3.) + id * 3., was = mod(turn - 1., 3.) + id * 3.; bool ribbon = vSize.x > vSize.y * 6.;
           if (ribbon) c = advert(id * 3., p, vSize, t, w); else { bool slide = mod(id, 2.) < 1.; float edge = slide ? p.x / vSize.x : 1. - p.y / vSize.y; c = advert(edge < k ? now : was, p, vSize, edge < k ? t : t, w); }
@@ -100,7 +113,8 @@ export class Screens {
         }
         gl_FragColor = vec4(aired(c, vRay), 1.);
         #include <colorspace_fragment>
-      }` })); m.position.set(mx, 0, -my); g.computeBoundingSphere(); this.object.add(m); this.mesh = m; this.glow(rows, x0, y0, x1, y1);
+      }` })); m.position.set(x, 0, -y); this.object.add(m); this.mesh = m; this.glow(rows, ...box);
+    if (boards?.length) { const b = hung(boards, .4), all = this.boards = new THREE.Mesh(b.g, m.material); all.position.set(b.x, 0, -b.y); this.object.add(all); }
   }
   /** The light the screens throw on the ground, added up once for a coarse grid; it brightens what is there. */
   glow(rows, x0, y0, x1, y1) {
@@ -113,6 +127,7 @@ export class Screens {
     const mesh = this.pool = new THREE.Mesh(g, floored(new THREE.ShaderMaterial({ transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uMap: { value: t }, uDay: shared.uDay, uNow: this.now }, vertexShader: `varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `uniform sampler2D uMap; uniform float uDay, uNow; varying vec2 vAt; void main() { vec3 c = texture2D(uMap, vec2(vAt.x, vAt.y)).rgb; gl_FragColor = vec4(c * mix(1.9, .05, uDay) * (.93 + .07 * sin(uNow * 1.3 + vAt.y * 9.)), 1.); }` }))); mesh.position.set((x0 + x1) / 2, 0, -(y0 + y1) / 2); mesh.renderOrder = -9; this.object.add(mesh);
   }
   update(camera, on, ms) {
-    const d = Math.hypot(camera.position.x - this.x, camera.position.z + this.y), show = on && d < 9000; this.object.visible = show; if (!show) return; this.now.value = ms / 1000 % 4200; if (!this.map.value && d < 7000) this.map.value = sheet(this.small ? 1024 : 2048); this.pool.visible = d < 2500 && camera.position.y < 1500;
+    const h = camera.position.y, d = Math.hypot(camera.position.x - this.x, camera.position.z + this.y), here = d < 9000, all = !!this.boards && h < (this.small ? 700 : 2600); this.object.visible = on && (here || all); if (!this.object.visible) return;
+    this.now.value = ms / 1000 % 4200; if (!this.map.value && (d < 7000 || all)) this.map.value = sheet(this.small ? 1024 : 2048); this.mesh.visible = here; this.pool.visible = d < 2500 && h < 1500; if (this.boards) this.boards.visible = all;
   }
 }

@@ -4,7 +4,7 @@ usage: python3 tools/shapes/gather.py OLD <data/metro>/tracks.json      after mo
 OLD is a copy of site/data from before pack.py first ran (see there); its b/ and m/ hold the towers that are newer than the city's own files.
 
 A building comes from the 2014 model where that still fits today's footprint and height. Otherwise it is the footprint at its recorded height, or, for newer
-towers, the blocks volunteers drew. Buildings on railroad tracks are left out, and so are those that landmarks.json draws.
+towers, the blocks volunteers drew. Buildings in the way of trains are left out (not those above a tunnel, see missing.py), and so are those that landmarks.json draws.
   city.npz: per building foot (row in foot.pkl or below 0), src (0 model, 1 footprint, 2 volunteers only, 3 the same but on top of another), base, year, garage, np (number of pieces);
             per piece top, n (corners; negative: clockwise); per corner xy, low (foot of the wall under the edge that starts here; nan: no wall)
 """
@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
+from missing import in_the_way
 from model import AREAS, RAW, W, load, newell
 
 WRONG = [(40.7549, -73.97303)]   # Lexington Hotel: 107 m in the model and 99 m in the scan, but 160 m on OpenStreetMap
@@ -41,17 +42,6 @@ def pieces(area):
     top = wall[f] & (abs(X[s, 2] - X[s + 1, 2]) < .03) & (X[s, 2] > hi[f] - .03) & (hi[f] - lo[f] > .05); k, foot = edge[top], lo[f[top]]; o = np.lexsort((foot, k)); k, foot = k[o], foot[o]
     e = roof[f]; at = np.minimum(np.searchsorted(k, edge[e]), len(k) - 1); low = np.where(k[at] == edge[e], foot[at], np.nan); start, f = s[e], f[e]; n = np.bincount(f, minlength=F); R = np.flatnonzero(n); o = np.argsort(f, kind='stable')
     return dict(b=b[R], top=(lo[R] + hi[R]) / 2, n=n[R], xy=X[start[o], :2], low=low[o], base=base, ccw=N[R, 2] > 0)
-
-
-def tracks(old, rails):
-    """Strips that buildings must stay off, and the height of the rails there."""
-    net = json.load(open(f'{old}/network.json')); N = net['nodes']; strip, high = [], []
-    for lanes, _, ids in net['tracks']:
-        half = 8.6 if lanes == 4 else 4.4
-        for a, b in zip(ids, ids[1:]): h = min(N[a * 3 + 2], N[b * 3 + 2]) / 10; strip.append(shapely.LineString([(N[a * 3] / 10, N[a * 3 + 1] / 10), (N[b * 3] / 10, N[b * 3 + 1] / 10)]).buffer(half + (1 if h > .4 else .3), cap_style='flat')); high.append(h)
-    for t in json.load(open(rails))['tracks']:
-        if t.get('tunnel') in (None, 'no') and len(t['line']) > 1: strip.append(shapely.LineString([((x + 73.95) * 84478, (y - 40.73) * 111049) for x, y in t['line']]).buffer(3.5, cap_style='flat')); high.append(-1e3)
-    return np.array(strip), np.array(high)
 
 
 def drawn(old):
@@ -91,7 +81,7 @@ if __name__ == '__main__':
     old, rails = sys.argv[1:3]; t = time.time(); say = lambda *a: print(round(time.time() - t), 's', *a, flush=True); m = np.load(f'{W}/match.npz'); f = pd.read_pickle(f'{RAW}/foot.pkl'); G = shapely.make_valid(shapely.from_wkb(f.g.values)); area = m['area']
     h = pd.to_numeric(f.height_roof, errors='coerce').values * .3048; year = pd.to_numeric(f.construction_year, errors='coerce').fillna(0).to_numpy(int, copy=True); code = f.feature_code.astype(str).values
     keep = np.isin(code, ['2100', '5110', '1004']) & (area >= 18) & (h >= 1.5)   # buildings, garages, and tanks
-    strip, high = tracks(old, rails); i, j = shapely.STRtree(strip).query(G, predicate='intersects'); on = np.zeros(len(G), bool); on[i[h[i] > high[j] - 3]] = True; keep &= ~on
+    _, on = in_the_way(G, area, h, old, rails); keep &= ~on
     marks = shapely.STRtree(shapely.convex_hull(np.array([shapely.MultiPoint(np.reshape(k['v'], (-1, 3))[:, :2] / 10 + (k['x'] / 10, k['y'] / 10)) for k in json.load(open(f'{old}/landmarks.json'))])))
     i, j = marks.query(G, predicate='intersects'); inside = shapely.area(shapely.intersection(G[i], marks.geometries[j])) > .6 * np.maximum(area[i], 1); gone = np.zeros(len(G), bool); gone[i[inside]] = True; keep &= ~gone; say(keep.sum(), 'buildings;', on.sum(), 'on tracks and', gone.sum(), 'under landmarks left out')
 
