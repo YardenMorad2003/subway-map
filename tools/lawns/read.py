@@ -67,6 +67,7 @@ def benches(site):
     out = []
     for f in glob.glob(site + '/o/*.json'):
         for k, v in json.load(open(f)).items():
+            if k[-1] in 'nz': continue   # names and zones, see things.js
             i, j = map(int, k.split('_')); b = np.frombuffer(zlib.decompress(base64.b64decode(v), -15), np.uint8).reshape(8, -1).astype(int); q = b[0] == 7
             out.append(np.c_[i * 2000 + (b[2] | b[3] << 8)[q] / 65536 * 2000, j * 2000 + (b[4] | b[5] << 8)[q] / 65536 * 2000])
     p = shapely.points(np.concatenate(out)); return Layer(p, [None] * len(p))

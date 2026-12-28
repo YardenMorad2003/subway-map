@@ -3,8 +3,8 @@
 usage: python3 tools/lawns/pack.py WORK site/data      (needs numpy and shapely; run gather.py first, whose header says what is measured and what is made up)
 
 site/data/l/{i // 3}_{j // 3}.json = {"i_j": the base64 of deflated bytes} for squares of 2000 m, listed under `l` in site/data/index.json. The bytes are whole numbers, one byte for every 7 bits,
-the sign last, places in steps of 25 cm from the square's corner, each as steps from the one before (the count runs on from shape to shape). Graves, woods and rough ground
-need no sharp edge and go in steps of 2 m, after the last place has been rounded to one:
+the sign last, places in steps of 25 cm from the square's corner, each as steps from the one before (the count runs on from shape to shape). Graves, woods, rough ground and
+parkland need no sharp edge and go in steps of 2 m, after the last place has been rounded to one:
 1. how many surfaces; for each its kind, its number of rings, and for each ring its number of corners and the corners;
 2. how many lines; for each what it is (0 to 9 a fence, 10 to 19 a sea wall, from 20 a path: 20 + kind of ground), its width in 10 cm, its number of corners and the corners;
 3. how many things, then the kind of each as a step from the last one, a number of its own and its angle (128 = a full turn) likewise, and then the places;
@@ -54,7 +54,7 @@ def cell(job):
     shapes.sort(key=lambda s: (s[0], int(s[1].centroid.x // 250), s[1].centroid.y)); number(out, len(shapes))
     for k, q in shapes:
         rings = [shapely.get_coordinates(r)[:-1] for r in shapely.get_rings(q)]; rings = [r for n, r in enumerate(rings) if not n or shapely.Polygon(r).area > 6]; number(out, k); number(out, len(rings))
-        for r in rings: number(out, len(r)); k < 3 and t.rough(); t.go(r, 8 if k < 3 else 1)
+        for r in rings: number(out, len(r)); (k < 3 or k == 18) and t.rough(); t.go(r, 8 if k < 3 or k == 18 else 1)
     for k, w, g in rows: l += [(k, w, q) for q in shapely.get_parts(shapely.line_merge(shapely.intersection(shapely.from_wkb(g), square))) if q.geom_type == 'LineString' and q.length > .4]
     l.sort(key=lambda s: (s[0], int(s[2].centroid.x // 250), s[2].centroid.y)); number(out, len(l))
     for k, w, g in l: c = shapely.get_coordinates(g); number(out, k); number(out, round(w * 10)); number(out, len(c)); t.go(c)
