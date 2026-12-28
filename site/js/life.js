@@ -17,15 +17,15 @@ const SPLINE = `uniform float uPart;
   vec4 along(vec4 a, vec4 b, vec4 c, vec4 d) { float u = uPart, s = 1. - u; return (a * s * s * s + b * (3. * u * u * u - 6. * u * u + 4.) + c * (-3. * u * u * u + 3. * u * u + 3. * u + 1.) + d * u * u * u) / 6.; }
   vec4 pace(vec4 a, vec4 b, vec4 c, vec4 d) { float u = uPart, s = 1. - u; return (-a * s * s + b * (3. * u * u - 4. * u) + c * (-3. * u * u + 2. * u + 1.) + d * u * u) / ${(2 * STEP).toFixed(2)}; }`;
 const mixing = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // as in things.js: covering only some of a pixel's samples needs no sorting
-/** The places of cars on the move, for carMaterial(): each runs along its last four places and turns its wheels by the metres gone. kin: whether it braked before and brakes now, its number * 256 + its bus route, half its length. */
+/** The places of cars on the move, for carMaterial(): each runs along its last four places and turns its wheels by the metres gone. kin: whether it braked before (and 2 for a left blinker, 4 for a right one, 6 for both) and brakes now, its number * 256 + its bus route, half its length. */
 const DRIVEN = {
-  own: `attribute vec4 a0, a1, a2, a3, kin; attribute vec2 spin; vec4 spot; float gone; ${SPLINE}
-    void go() { vec4 p = along(a0, a1, a2, a3); spot = vec4(p.xyz, 0.); gone = p.w; }
-    vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin; p.xy = spin + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
+  own: `uniform float uNow; attribute vec4 a0, a1, a2, a3, kin; attribute vec3 spin; vec4 spot; float gone, steer; ${SPLINE}
+    void go() { vec4 p = along(a0, a1, a2, a3), v = pace(a0, a1, a2, a3); spot = vec4(p.xyz, 0.); gone = p.w; steer = clamp(atan(2. * spin.x * v.z / max(v.w, .8)), -.55, .55); }
+    vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin.xy; p.xy = spin.xy + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
     vec3 spun(vec3 v) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); v.xy = vec2(v.x * c - v.y * n, v.x * n + v.y * c); } return v; }`,
   go: 'go();',
   // Nobody wants to look at a car from within: it fades when the camera gets inside.
-  more: 'vMore = vec4(floor(kin.z / 256.), 0., 1., mod(kin.z, 256.)); vBrake = vec2(mix(kin.x, kin.y, uPart), 1.); { vec3 at = back(eye), by = vec3(abs(at.x) - kin.w, at.y - (kin.w > 3.2 ? 3.3 : 1.7), abs(at.z) - 1.); vTone.a *= smoothstep(.1, 1.4, length(max(by, 0.))); }',
+  more: '{ float seed = floor(kin.z / 256.), flash = floor(kin.x * .5) * step(.5, fract(uNow * 1.4 + seed * .37)); vMore = vec4(seed, 0., 1. + flash, mod(kin.z, 256.)); vBrake = vec2(mix(mod(kin.x, 2.), kin.y, uPart), 1.); } { vec3 at = back(eye), by = vec3(abs(at.x) - kin.w, at.y - (kin.w > 3.2 ? 3.3 : 1.7), abs(at.z) - 1.); vTone.a *= smoothstep(.1, 1.4, length(max(by, 0.))); }',
 };
 
 const PERSON = `attribute vec4 limb, a0, a1, a2, a3, high, look0, look1, look2, look3; uniform float uNow; ${SPLINE} varying vec4 vRest, vWho; varying vec3 vCloth;
@@ -111,19 +111,23 @@ export class Life {
   dark() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.uniforms,
-      vertexShader: `attribute vec4 a0, a1, a2, a3, kin; ${SPLINE} varying vec2 vAt, vHalf; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
-      fragmentShader: UNDER }), 1000, [['kin', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
+      vertexShader: `attribute vec4 a0, a1, a2, a3, kin, axle; ${SPLINE} varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vAxle = axle.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
+      fragmentShader: UNDER }), 1000, [['kin', false], ['axle', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
   /** At night: light on the road ahead, and a glow round the lamps. */
   shine() {
-    const g = new THREE.InstancedBufferGeometry(), parts = [0, 1, 2, 3, 4]; g.setAttribute('position', new THREE.Float32BufferAttribute(parts.flatMap(k => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]), 3)); g.setIndex(parts.flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
+    const g = new THREE.InstancedBufferGeometry(), parts = [0, 1, 2, 3, 4, 5]; g.setAttribute('position', new THREE.Float32BufferAttribute(parts.flatMap(k => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]), 3)); g.setIndex(parts.flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
     this.beams = this.mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: this.uniforms,
-      vertexShader: `attribute vec4 a0, a1, a2, a3, front, back; ${SPLINE} uniform float uDay; varying vec2 vAt; varying vec4 vLight; void main() {
-        vec4 p = along(a0, a1, a2, a3); float c = cos(p.z), s = sin(p.z), part = position.z, side = mod(part, 2.) < .5 ? 1. : -1.; bool pool = part < .5, tail = part > 2.5; vAt = position.xy; if (part > .5 && front.z == 0. && side > 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
-        vec3 at = pool ? vec3(front.x + 6.6 + position.x * 6.4, .04, position.y * (2.6 + position.x * 1.3)) : tail ? vec3(-back.x, back.y, back.z * side) : vec3(front.x, front.y, front.z * side), w = (modelMatrix * vec4(at.x * c + at.z * s + p.x, at.y - ${SUNK}, at.z * c - at.x * s + p.y, 1.)).xyz; vec3 to = normalize(cameraPosition - w), ahead = vec3(c, 0., -s); float far = distance(cameraPosition, w), big = 0.;
-        if (pool) vLight = vec4(vec3(1., .90, .70), .34); else { float see = dot(to, tail ? -ahead : ahead); big = max(tail ? .34 : .62, far * (tail ? .0035 : .0055)); vLight = tail ? vec4(1., .05, .03, .30 + .4 * mix(back.w, front.w, uPart)) : vec4(1., .92, .76, .62); vLight.a *= smoothstep(.0, .5, see); vec3 q = normalize(cross(vec3(0., 1., 0.), to)); w += to * .25 + (q * position.x + cross(to, q) * position.y) * big; }
-        vLight.a *= (1. - uDay) * (1. - smoothstep(330., 430., far)); gl_Position = vLight.a > .002 ? projectionMatrix * viewMatrix * vec4(w, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; vLight.a *= pool ? 1. : -1.; }`,
-      fragmentShader: 'varying vec2 vAt; varying vec4 vLight; void main() { float d = length(vAt); if (d > 1.) discard; float a = vLight.a > 0. ? (1. - smoothstep(.1, 1., d)) * (.45 + .55 * smoothstep(.9, -.7, vAt.x)) : (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); gl_FragColor = vec4(vLight.rgb * abs(vLight.a) * a, 1.); }' }), 300, [['front', false], ['back', false]]); this.beams.receiveShadow = false; this.beams.renderOrder = 3;
+      vertexShader: `attribute vec4 a0, a1, a2, a3, front, back; ${SPLINE} uniform float uDay; varying vec2 vAt; varying vec3 vRoad; varying vec4 vLight; void main() {
+        vec4 p = along(a0, a1, a2, a3); float c = cos(p.z), s = sin(p.z), part = position.z, side = mod(part, 2.) < .5 ? 1. : -1.; bool pool = part < .5 || part > 4.5, tail = part > 2.5; vAt = position.xy; if (!pool && front.z == 0. && side > 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+        float road = position.x * .5 + .5; vec3 at = pool ? tail ? vec3(-back.x - .1 - road * 4.2, .04, position.y * 2.2) : vec3(front.x + .3 + road * 17., .04, position.y * (2.2 + road * 3.6)) : tail ? vec3(-back.x, back.y, back.z * side) : vec3(front.x, front.y, front.z * side), w = (modelMatrix * vec4(at.x * c + at.z * s + p.x, at.y - ${SUNK}, at.z * c - at.x * s + p.y, 1.)).xyz; vec3 to = normalize(cameraPosition - w), ahead = vec3(c, 0., -s); float far = distance(cameraPosition, w), big = 0.;
+        vRoad = vec3(pool ? tail ? 2. : 1. : 0., road, tail ? at.z : front.z); if (pool) vLight = tail ? vec4(1., .06, .03, .07 + .22 * mix(back.w, front.w, uPart)) : vec4(1., .91, .74, .52); else { float see = dot(to, tail ? -ahead : ahead); big = max(tail ? .34 : .62, far * (tail ? .0035 : .0055)); vLight = tail ? vec4(1., .05, .03, .30 + .4 * mix(back.w, front.w, uPart)) : vec4(1., .92, .76, .62); vLight.a *= smoothstep(.0, .5, see); vec3 q = normalize(cross(vec3(0., 1., 0.), to)); w += to * .25 + (q * position.x + cross(to, q) * position.y) * big; }
+        vLight.a *= (1. - uDay) * (1. - smoothstep(330., 430., far)); gl_Position = vLight.a > .002 ? projectionMatrix * viewMatrix * vec4(w, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; }`,
+      fragmentShader: `varying vec2 vAt; varying vec3 vRoad; varying vec4 vLight; void main() { float a, u = vRoad.y;
+        if (vRoad.x < .5) { float d = length(vAt); if (d > 1.) discard; a = (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); }
+        else if (vRoad.x > 1.5) a = (1. - u) * (1. - u) * exp(-vRoad.z * vRoad.z * .8);
+        else { float y = vAt.y * (2.2 + u * 3.6), w = .42 + u * 1.7, l = (y - vRoad.z) / w, r = (y + vRoad.z) / w; a = (exp(-l * l) + exp(-r * r)) * (vRoad.z > 0. ? .62 : .5) * smoothstep(0., .10, u) * pow(1. - u, 1.5) * (1. - vAt.y * vAt.y); }   // a cone from each lamp, which join further on
+        gl_FragColor = vec4(vLight.rgb * vLight.a * a, 1.); }` }), 300, [['front', false], ['back', false]]); this.beams.receiveShadow = false; this.beams.renderOrder = 3;
   }
 
   /** Before each frame: move the clock, and now and then the model. `on` while the realistic look shows and no layer colours the streets; `hour` is the hour of the day shown. */
@@ -143,9 +147,9 @@ export class Life {
     const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups || SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
     const show = (q, v, reach, close, foot, low) => {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04)) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kind(q);
-      if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 5 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
+      if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 5 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
-      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); }
+      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } }
       if (dark && !(v.look && q === 0)) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
     for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 14 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); for (const v of this.moves.folk) show(0, v, near, 26 * this.fit * (this.small ? .6 : 1), FOOT, v.up);
@@ -154,6 +158,6 @@ export class Life {
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far])]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
   }
 }
-const SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.17, .22];
+const NONE = [0, 0], SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.17, .22];
 /** Someone's colours as bytes: top and what they have, legs and height, skin and a number of their own, hair and how solid they are. */
 function paints(l) { const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return new Uint8Array([...rgb(l.top), l.has, ...rgb(l.low), Math.round((l.tall - .82) / .30 * 255), ...rgb(l.skin), l.seed, ...rgb(l.hair), 255]); }
