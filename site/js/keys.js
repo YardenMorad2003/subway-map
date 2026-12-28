@@ -1,4 +1,4 @@
-// The keyboard on a computer: W A S D or the arrows move the map, Shift with the arrows turns and tilts it, + and - zoom.
+// The keyboard on a computer: W A S D or the arrows move the map, Shift with the arrows turns and tilts it, + and - zoom. Down in a street (`low`), the left and right arrows turn.
 import * as THREE from 'three';
 // Keys go by their place on the keyboard, so they also work when it is set to Hebrew or another alphabet.
 const MOVE = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -26,7 +26,7 @@ export class Keys {
     const w = { x: 0, y: 0, turn: 0, tilt: 0, zoom: 0 };
     for (const code of this.held) {
       if (code in ZOOM) { w.zoom += ZOOM[code]; continue; }
-      const [x, y] = MOVE[code]; if (this.shift && code.startsWith('Arrow')) { w.turn += x; w.tilt += y; } else { w.x += x; w.y += y; }
+      const [x, y] = MOVE[code]; if (this.shift && code.startsWith('Arrow') || this.low && x && code.startsWith('Arrow')) { w.turn += x; w.tilt += y; } else { w.x += x; w.y += y; }
     }
     const far = Math.hypot(w.x, w.y); if (far > 1) { w.x /= far; w.y /= far; } for (const k of ['turn', 'tilt', 'zoom']) w[k] = Math.sign(w[k]); return w;
   }

@@ -20,6 +20,7 @@ import { Firms, SIZES } from './firms.js';
 import { Employers, OWNERS } from './employers.js';
 import { TwoFingers } from './fingers.js';
 import { Keys } from './keys.js';
+import { LOW, StreetLevel } from './street-level.js';
 import { Tourists } from './tourists.js';
 import { Persons } from './persons.js';
 import { Planes } from './planes.js';
@@ -32,7 +33,7 @@ const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || saved('look') || 'real', solid: 1, dark: .3, squash: 1 };
-let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers;
+let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
 // --- scene ---------------------------------------------------------------------
@@ -222,6 +223,12 @@ const tag = t => {
   const n = net.stations[t.run.pattern.stops[t.info.next]].name; if (n === '~edge') return ['To ' + t.run.head];
   return t.info.state === 'station' ? ['At ' + n] : [n, '· ' + distance(t.info.left)];
 };
+/** The button that takes you down to the street and up again, just above the layer buttons on phones. */
+function way() {
+  const b = $('down'), hide = !street.roads || !street.on && (dist() > 5000 || !$('sheet').hidden && !SIDE.matches) || week.on; if (b.hidden !== hide) b.hidden = hide; if (hide) return;
+  if (b.classList.contains('up') !== street.on) { b.classList.toggle('up', street.on); b.lastElementChild.textContent = street.on ? 'Back up' : 'Street level'; }
+  const l = $('layers').getBoundingClientRect(); b.style.bottom = l.top > innerHeight / 2 ? innerHeight - l.top + 10 + 'px' : '';
+}
 function panel(now) {
   if (S.plane) sheet.plane(S.plane, S);
   else if (S.airport) sheet.airport(S.airport, planes, S.hour * 3600);
@@ -238,6 +245,7 @@ function panel(now) {
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
   else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
   else if (S.only) sheet.line(S.only, S.list, now);
+  way();
   if (week.on) {
     const about = n => (n >= 10000 ? Math.round(n / 1000) * 1000 : Math.round(n / 100) * 100).toLocaleString('en-US'), aboard = sheet.total(S.list, now), entering = sheet.riders?.week[Math.floor(hourOfWeek(now)) % 168];
     week.note.textContent = `${S.list.length} trains running` + (aboard ? `, about ${about(aboard)} riders aboard (estimate)` : '') + '.' + (entering ? ` ${about(entering)} people enter stations this hour.` : '') + showing().map(f => ` About ${about(f.everyone(S.hour))} ${f === flows.cars ? 'vehicles are on the move' : f === flows.feet ? 'people are out walking' : 'people are riding bikes'} (estimate).`).join('');
@@ -280,12 +288,13 @@ function frame(ms, force) {
         s.theta += turn * Math.min(1, dt * 1.6); camera.position.setFromSpherical(s).add(controls.target);
       }
     } else if (!S.follow) { const d = (2.1 * (1 - THREE.MathUtils.smoothstep(D, 25, 140)) - controls.target.y) * (force ? 1 : .1); if (Math.abs(d) > .001) { controls.target.y += d; camera.position.y += d; } }   // down in the street, look at what is at eye level
-    controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260);   // close to the ground the view may be level
+    controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260) + .8 * (1 - THREE.MathUtils.smoothstep(D, 22, LOW));   // close to the ground the view may be level, and in the street it may go up the walls
     if (fingers.active) { if (fingers.step(S.follow) && S.ride) { S.ride = false; S.panel = 0; } } else controls.update();
-    const by = keys.step(dt);
+    const low = keys.low = street.on, by = keys.step(dt); if (street.step(dt, !S.follow)) S.still = ms; if (low !== street.on) S.panel = 0;
     if (by) { S.still = ms; if (by.moved && S.follow) { S.follow = S.ride = false; S.panel = 0; } else if (by.turned && S.ride) { S.ride = false; S.panel = 0; } }
   }
   if (camera.position.y < 1.7) camera.position.y = 1.7;
+  street.come(force ? 9 : dt, !S.follow); camera.updateMatrixWorld();
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   shine(D); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
@@ -315,10 +324,12 @@ function frame(ms, force) {
   const s = $('sheet'), streets = [], behind = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
-  labels.draw({ camera, dist: D, trains: S.list, groups: net.groups, streets, landmarks: city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
+  const low = street.on, by = (x, y) => Math.hypot(x - controls.target.x, y + controls.target.z) < 350;   // down in the street, only what is near
+  labels.draw({ camera, dist: D, trains: low ? S.list.filter(v => v === t || v.pos.y > 2 && by(v.pos.x, -v.pos.z)) : S.list, groups: low ? net.groups.filter(g => g === S.group || by(g.x, g.y)) : net.groups, streets, landmarks: low ? [] : city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
     blocks: S.blocks, places: painted() && (D > 2200 || painter().measure.spot) && D < 150000 && !S.selected ? S.places : [], homes: people?.on && people.homes && D < 1700 && !S.selected ? homes.tags(controls.target.x, -controls.target.z, D) : [], home: S.home, exams: painted() === 'schools' && D < 90000 && !S.selected ? S.exams : [], employers: employers?.on && !S.selected && !S.only ? employers.pins : [], employer: S.employer, squash: city.squash, top: SIDE.matches ? 0 : $('bar').offsetHeight + (week.on ? $('week').offsetHeight : 0), bottom: s.hidden || SIDE.matches ? 0 : s.offsetHeight });
   if (ms - (S.panel || 0) > (week.on ? 250 : 1000) || !S.panel) { S.panel = ms; panel(now); }
   if (week.on) week.draw();
+  street.back();
 }
 /** The realistic look gives way to layers that colour the ground, and stays in the background behind street colours. */
 function realism(ms, dt, D, force) {
@@ -477,6 +488,12 @@ function input() {
   c.addEventListener('webglcontextlost', () => toast('Your phone paused the map to save memory. If it stays blank, reopen the page.')); c.addEventListener('webglcontextrestored', () => { for (const p of [people, schools]) if (p) p.key = ''; city.earth.again(); S.still = performance.now(); });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
+  $('down').onclick = () => {
+    const p = controls.target, az = controls.getAzimuthalAngle(); if (S.follow) { S.follow = S.ride = false; }
+    if (street.on) return fly(() => ({ x: p.x, y: -p.z, D: 700, polar: .95 }), 1500);
+    const g = street.goal(p.x, -p.z, az); if (!g) return toast('There is no street near here. Move the map over some streets first.');
+    act.clear(); fly(() => g, 2600); if (!S.walked) { S.walked = true; toast(touch ? 'Drag up or down to walk, left or right to look around.' : 'Drag up or down to walk, left or right to look around, or use the arrow keys.'); }
+  };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
   for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => !!m.whole === p.homes); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
@@ -524,7 +541,7 @@ async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   net = new Network(a); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  tracks = new Tracks(net); trains = new Trains(net); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act);
+  tracks = new Tracks(net); trains = new Trains(net); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.mesh); 
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;
@@ -533,10 +550,10 @@ async function start() {
   $('clock').onclick = () => week.on ? week.close() : week.open(clockNow()); SIDE.addEventListener('change', resize); step(.8);
   get('data/stations.json').then(v => { sheet.riders = new Riders(v, net); S.panel = 0; return get('data/loads.json'); }).then(v => { sheet.riders.loads(v); S.panel = 0; return c && get('data/rail_riders.json'); }).then(v => { if (v) sheet.riders.rail(v); S.panel = 0; }).catch(e => console.warn('Rider figures did not load', e));
   input(); resize(); flights();
-  await Promise.all([city.start().catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1);
+  await Promise.all([city.start().catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(frame); else frame(performance.now(), true);
   if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);

@@ -124,6 +124,8 @@ summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border
 
 @media (max-width: 480px) { fieldset { gap: 4px 6px; justify-content: space-between; } fieldset label { gap: 4px; font-size: 15px; } }
 
+#down { position: fixed; z-index: 1; right: 14px; bottom: calc(14px + var(--bottom)); background: color-mix(in srgb, var(--paper) 96%, transparent); } #down svg { width: 19px; height: 19px; } #down[hidden] { display: none; }
+
 /* Phones, either way up: the switches become a tray with the name under each badge, one colour key at a time above it, and only badges while a panel is open. */
 @media not all and (min-width: 800px), (max-height: 500px) and (orientation: landscape) {
   #layers { top: auto; width: auto; max-height: none; overflow: visible; padding: 4px; }

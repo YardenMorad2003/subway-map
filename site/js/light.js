@@ -98,7 +98,7 @@ export class TwoShadows {
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
   /** Draw one of them again with the next picture, or both. */
-  next(both) { this.due = both ? [0, 1] : [this.turn++ % 3 === 2 ? 0 : 1]; this.shadow.needsUpdate = true; }
+  next(both) { this.due = both || !this.maps.every(m => m.place) ? [0, 1] : [this.turn++ % 3 === 2 ? 0 : 1]; this.shadow.needsUpdate = true; }
   settle() {
     az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const one = this.due.length === 1, s = this.shadow, side = this.side;
     for (const k of this.due) {   // in steps of whole pixels, or edges would crawl as the view moves

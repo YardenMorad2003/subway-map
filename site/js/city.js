@@ -215,12 +215,16 @@ export class City {
     }).catch(() => {});
     return c;
   }
+  /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
+  over(x, y) {
+    const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
+    const { high } = this.at; return Math.max(high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0, this.towers.get(Math.floor(x / STEP) * 1e5 + Math.floor(y / STEP)) || 0);
+  }
   /** Does a city building or landmark tower stand between the camera and a place on the ground? */
   hidden(from, x, y) {
     let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
     for (let d = STEP * 2; d < far; d += STEP) {
-      const h = d * rise; if (h > 420) return false; const u = x + dx * d, v = y + dy * d, i = Math.floor(u / CELL), j = Math.floor(v / CELL); if (!this.at || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
-      const { high } = this.at; if (high && high[Math.floor((v - j * CELL) / STEP) * WIDE + Math.floor((u - i * CELL) / STEP)] * 2 > h + 3 || this.towers.get(Math.floor(u / STEP) * 1e5 + Math.floor(v / STEP)) > h + 3) return true;
+      const h = d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
     }
     return false;
   }
