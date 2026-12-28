@@ -55,7 +55,7 @@ export const wearFragment = (common, CRACKS) => `${common} varying vec2 vOn, vHa
   float smoothed(float d, float w) { return clamp(d / w + .5, 0., 1.); }   // 1 where d is above 0
   float bars(float x, float every, float share, float w) { float f = abs(fract(x / every) - .5) * every, b = mix(smoothed(share * every * .5 - f, w), share, clamp(w / every * 1.6 - .3, 0., 1.)); return b; }
   void main() {
-    float a = left(); if (a <= .003 || vHid > 0.) discard; int kind = int(vSort.x + .5); float seed = vSort.z, more = vSort.w, one = fract(more); vec2 on = vOn, fw = vec2(length(vec2(dFdx(on.x), dFdy(on.x))), length(vec2(dFdx(on.y), dFdy(on.y)))) + .0008; float w = max(fw.x, fw.y), close = clamp(.05 / w, 0., 1.), far = distance(vWorld, cameraPosition); vec3 c = vec3(.03); float shine = .16, k = 1.;
+    float a = left() * nearby(); if (a <= .003 || vHid > 0.) discard; int kind = int(vSort.x + .5); float seed = vSort.z, more = vSort.w, one = fract(more); vec2 on = vOn, fw = vec2(length(vec2(dFdx(on.x), dFdy(on.x))), length(vec2(dFdx(on.y), dFdy(on.y)))) + .0008; float w = max(fw.x, fw.y), close = clamp(.05 / w, 0., 1.), far = distance(vWorld, cameraPosition); vec3 c = vec3(.03); float shine = .16, k = 1.;
     a *= 1. - smoothstep(kind < 2 ? 420. : 200., kind < 2 ? 520. : 260., far);
     if (kind == ${BED}) {
       float fine = grain(0, vAt / 2.3), torn = (cloud(vAt / 1.7) - .5) * .10; k = smoothed(vHalf.x - abs(on.x) + torn - .06, w) * smoothed(vHalf.y - abs(on.y), w); bool dark = more < 1.; c = (dark ? vec3(.058, .059, .062) : vec3(.160, .159, .156)) * mix(1., fine, dark ? .55 : .9) * (.9 + .2 * cloud(vAt / 9.)); k *= dark ? .66 : .42;

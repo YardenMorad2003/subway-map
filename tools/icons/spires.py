@@ -5,12 +5,12 @@ from kit import modelled, plain, style
 
 
 def empire_state():
-    c = 'cfc5b1'; wall = style('empire', c, '2b2f33', '8f9190', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, vary=.6, deep=.3); steel = style('empire mast', 'b9bdbd', '39444c', 'a9adad', bay=2.2, floor=6, x=(.28, .72), y=(0, 1), shine=.3, gloss=.7, night=.8); spire = style('empire spire', '9aa0a3', kind='solid', shine=.3, night=.3); top = style('empire top', c, '2b2f33', '8f9190', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, deep=.3, night=.55)
+    c = 'a9a294'; wall = style('empire', c, '26292c', '787a79', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, vary=.6, deep=.3); steel = style('empire mast', '979a9a', '31393f', '8b8e8e', bay=2.2, floor=6, x=(.28, .72), y=(0, 1), shine=.3, gloss=.7, night=.8); spire = style('empire spire', '808587', kind='solid', shine=.3, night=.3); top = style('empire top', c, '26292c', '787a79', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, deep=.3, night=.55)
     return modelled('Empire State Building', 1015862, plain((262, wall), (322, top), (374, steel), (999, spire), steep=.75), cuts=[262, 322, 374])
 
 
 def chrysler():
-    c = 'd2cec4'; wall = style('chrysler', c, '2a2e32', '8b8c8a', bay=2.55, floor=3.6, x=(.26, .74), y=(.27, .86), gloss=.6, vary=.6, deep=.25); steel = style('chrysler steel', 'c3c9cd', 'aab1b6', 'aab1b6', bay=.9, floor=50, x=(.4, .6), y=(0, 1), shine=.6, gloss=.5, vary=.1, night=.12); spire = style('chrysler spire', 'c9ced1', kind='solid', shine=.6, night=.3); lit = style('chrysler lights', '39444d', kind='solid', shine=.5, night=1.2)
+    c = 'afaca5'; wall = style('chrysler', c, '25282b', '767675', bay=2.55, floor=3.6, x=(.26, .74), y=(.27, .86), gloss=.6, vary=.6, deep=.25); steel = style('chrysler steel', 'a1a5a8', '767a7d', '8c9195', bay=.9, floor=50, x=(.4, .6), y=(0, 1), shine=.6, gloss=.5, vary=.1, night=.12); spire = style('chrysler spire', 'a8abad', kind='solid', shine=.6, night=.3); lit = style('chrysler lights', '313940', kind='solid', shine=.5, night=1.2)
     b = modelled('Chrysler Building', 1036156, lambda z, n, c, lo, hi, a: (None if z < 214 else spire) if abs(n[2]) > .8 else wall if z < 213 else steel if z < 283 else spire, cuts=[213, 283]); tiers = {}
     for k, p in b.faces:   # the arches of the crown stand one behind the other on each side; each gets its fan of triangular windows
         p = np.c_[p[:, :2] @ b.R.T, p[:, 2]]; n = np.cross(p[1] - p[0], p[2] - p[0]); n = n / max(np.linalg.norm(n), 1e-9); side = int(np.argmax(np.abs(n[:2])))
@@ -30,29 +30,29 @@ def chrysler():
 
 
 def woolworth():
-    c = 'ddd3bd'; wall = style('woolworth', c, '2c3033', 'a69b86', bay=2.35, floor=3.75, x=(.3, .7), y=(.25, .85), deep=.45); green = style('woolworth roof', '6f9a86', 'c7b06a', '6f9a86', bay=2.6, floor=7, x=(.38, .62), y=(.2, .6), gloss=.2, night=.4); top = style('woolworth top', c, '2c3033', 'a69b86', bay=2.35, floor=5, x=(.32, .68), y=(.1, .85), deep=.6, night=.45)
+    c = 'b9b2a2'; wall = style('woolworth', c, '272a2c', '8a8171', bay=2.35, floor=3.75, x=(.3, .7), y=(.25, .85), deep=.45); green = style('woolworth roof', '5f8271', '887a50', '5f8271', bay=2.6, floor=7, x=(.38, .62), y=(.2, .6), gloss=.2, night=.4); top = style('woolworth top', c, '272a2c', '8a8171', bay=2.35, floor=5, x=(.32, .68), y=(.1, .85), deep=.6, night=.45)
     return modelled('Woolworth Building', 1087167, plain((175, wall), (205, top), (999, green), slope=green), cuts=[175, 205])
 
 
 def wall40():
-    wall = style('wall40', 'c4b699', '2b2e30', bay=2.4, floor=3.6, x=(.28, .72), y=(.25, .8), deep=.35); copper = style('wall40 roof', '7fa594', '3b4a44', bay=3, floor=9, x=(.4, .6), y=(.2, .4), night=.15); return modelled('40 Wall Street', 1001018, plain((222, wall), (999, copper), slope=copper))
+    wall = style('wall40', '9f9581', '262829', bay=2.4, floor=3.6, x=(.28, .72), y=(.25, .8), deep=.35); copper = style('wall40 roof', '6b897c', '323d38', bay=3, floor=9, x=(.4, .6), y=(.2, .4), night=.15); return modelled('40 Wall Street', 1001018, plain((222, wall), (999, copper), slope=copper))
 
 
 def pine70():
-    c = 'b59c7e'; wall = style('pine', c, '2b2e30', '9c866b', bay=2.3, floor=3.6, x=(.3, .7), y=(.25, .85), deep=.35); top = style('pine top', 'dccfb6', '2b2e30', 'b9ab90', bay=2.3, floor=3.8, x=(.3, .7), y=(.2, .85), deep=.35, night=.35); lamp = style('pine lamp', 'd9dcd8', '7f9296', bay=1.6, floor=4, x=(.12, .88), y=(.08, .92), shine=.3, night=.9)
+    c = '95826b'; wall = style('pine', c, '262829', '84725b', bay=2.3, floor=3.6, x=(.3, .7), y=(.25, .85), deep=.35); top = style('pine top', 'b7ad9c', '262829', '978d79', bay=2.3, floor=3.8, x=(.3, .7), y=(.2, .85), deep=.35, night=.35); lamp = style('pine lamp', 'b9bcb9', '5b6769', bay=1.6, floor=4, x=(.12, .88), y=(.08, .92), shine=.3, night=.9)
     return modelled('70 Pine Street', 1001007, plain((205, wall), (238, top), (999, lamp), slope=lamp), cuts=[205, 238])
 
 
-def exchange20(): return modelled('20 Exchange Place', 1000830, plain(style('exchange', 'c9bea8', '2b2e30', 'a99f8a', bay=2.5, floor=3.7, x=(.3, .7), y=(.25, .85), deep=.35)))
+def exchange20(): return modelled('20 Exchange Place', 1000830, plain(style('exchange', 'a39b8c', '262829', '8c8474', bay=2.5, floor=3.7, x=(.3, .7), y=(.25, .85), deep=.35)))
 
 
 def municipal():
-    wall = style('municipal', 'd8cfbc', '2b2e30', 'b9b09c', bay=2.7, floor=3.9, x=(.28, .72), y=(.22, .84), deep=.45); top = style('municipal top', 'd8cfbc', '2b2e30', bay=2.6, floor=9, x=(.25, .75), y=(.08, .85), deep=.9, night=.4); gold = style('municipal gold', 'd2ab4a', kind='solid', shine=.3, night=.6)
+    wall = style('municipal', 'b4ada0', '262829', '979182', bay=2.7, floor=3.9, x=(.28, .72), y=(.22, .84), deep=.45); top = style('municipal top', 'b4ada0', '262829', bay=2.6, floor=9, x=(.25, .75), y=(.08, .85), deep=.9, night=.4); gold = style('municipal gold', 'c39f45', kind='solid', shine=.3, night=.6)
     return modelled('Manhattan Municipal Building', 1001394, plain((112, wall), (166, top), (999, gold)), cuts=[112, 166])
 
 
 def williamsburgh():
-    c = 'c2a884'; wall = style('williamsburgh', c, '2b2e30', 'a38c6c', bay=2.5, floor=3.7, x=(.3, .7), y=(.25, .82), deep=.35); dome = style('williamsburgh dome', '6f9a86', kind='solid', night=.4); return modelled('Williamsburgh Savings Bank Tower', 3059183, plain((138, wall), (999, dome), slope=dome))
+    c = '9e8b70'; wall = style('williamsburgh', c, '262829', '89765c', bay=2.5, floor=3.7, x=(.3, .7), y=(.25, .82), deep=.35); dome = style('williamsburgh dome', '5f8271', kind='solid', night=.4); return modelled('Williamsburgh Savings Bank Tower', 3059183, plain((138, wall), (999, dome), slope=dome))
 
 
 def buildings(): return [empire_state(), chrysler(), woolworth(), wall40(), pine70(), exchange20(), municipal(), williamsburgh()]

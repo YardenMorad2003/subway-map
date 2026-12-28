@@ -8,7 +8,9 @@ import { figure } from './famous-figures.js';
 
 export { NAMES };
 const FREE = 99, TURN = Math.PI / 180, KINDS = { stone: 0, window: 1, shop: 2, cutout: 3, flag: 4, screen: 5, flutes: 6 };
-const rgb = v => [1, 3, 5].map(i => (parseInt(v.slice(i, i + 2), 16) / 255) ** 2.2);
+const rgb = v => [1, 3, 5].map(i => (parseInt(v.slice(i, i + 2), 16) / 255) ** 2.2), CURVE = [[0, 0], [.05, .042], [.10, .078], [.165, .125], [.25, .175], [.38, .25], [.55, .35], [.67, .46], [.80, .59], [1, .76]];
+/** Surfaces are named as they look in full sun. This is what they really send back of the light, by the curve of tools/walls/true.py, so that a building keeps its colour when its detail takes over from the plain walls. */
+const real = v => { const c = rgb(v), l = Math.max(c[0] * .3 + c[1] * .59 + c[2] * .11, 1e-4), i = Math.max(1, CURVE.findIndex(p => p[0] >= l)), [a, b] = CURVE[i - 1], [d, e] = CURVE[i], to = b + (e - b) * (l - a) / (d - a), calm = 1 - .14 * Math.min(1, Math.max(0, (l - .22) / .3)); return c.map(q => Math.max(.004, to + (q * to / l - to) * calm)); };
 
 export class Model {
   /** `fine`: 2 from close by, 1 further off, 0 for phones and the far end. */
@@ -21,7 +23,7 @@ export class Model {
    *  window: colour of the frame, panes [across, up] of one sash window, bar and frame width in m, blinds 0..1, glass (tint of the pane), lit (share of lit windows at night), shine. */
   look(name, o = {}) {
     if (this.names.has(name)) return this.names.get(name); const k = KINDS[o.kind || 'stone'], glass = k === 1 || k === 2, [bl, bh, bj, bd] = o.blocks || [0, 1, 0, 0], g = rgb(o.glass || '#20282c');
-    this.looks.push([...rgb(o.colour || '#c9bfa9'), k, o.skin ?? 1, o.grain ?? 1, o.relief ?? 1, o.shine ?? (glass ? .9 : 0), ...(glass ? [o.panes?.[0] ?? 1, o.panes?.[1] ?? 2, o.bar ?? .05, o.frame ?? .07] : [bl, bh, bj, bd]), ...(glass ? [...g, o.blinds ?? .6] : [o.bond ?? .5, o.vary ?? 1, o.dirt ?? 1, o.gold ?? 0]), o.lit ?? .4, o.night ?? 0, o.rough ?? .0, o.carve ?? 1, o.deep ?? 4, 0, 0, 0]);
+    this.looks.push([...(o.gold > .45 ? rgb : real)(o.colour || '#c9bfa9'), k, o.skin ?? 1, o.grain ?? 1, o.relief ?? 1, o.shine ?? (glass ? .9 : 0), ...(glass ? [o.panes?.[0] ?? 1, o.panes?.[1] ?? 2, o.bar ?? .05, o.frame ?? .07] : [bl, bh, bj, bd]), ...(glass ? [...g, o.blinds ?? .6] : [o.bond ?? .5, o.vary ?? 1, o.dirt ?? 1, o.gold ?? 0]), o.lit ?? .4, o.night ?? 0, o.rough ?? .0, o.carve ?? 1, o.deep ?? 4, 0, 0, 0]);
     const id = this.looks.length - 1; this.names.set(name, id); return id;
   }
   id(look) { if (typeof look === 'number') return look; const v = this.names.get(look); if (v === undefined) throw new Error('no such surface: ' + look); return v; }
