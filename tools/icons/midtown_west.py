@@ -1016,9 +1016,22 @@ def fifteen_penn():
     return b
 
 
+def astor_plaza():
+    """One Astor Plaza, 1515 Broadway, Der Scutt for Kahn & Jacobs, 1972: dark glass between thin upright lines of bare aluminium, and on each front one three-cornered shaft clad in pale stone (buildingsdb.com), which stands out of the wall and ends in a point high above the roof. Where each shaft stands is from the city's model; the shape of the points is a guess, their height (227 m) is known."""
+    dark = strong('astor', '868b8d', '14181c', '1a1d20', bay=1.5, floor=3.7, x=(.08, .92), y=(.12, .97), gloss=.9, vary=.3); stone = strong('astor stone', 'b9b3a6', kind='solid'); foot = strong('astor foot', '8c8f8e', '1c2125', '55595a', bay=6, floor=8.5, x=(.06, .94), y=(.12, .9), gloss=.7, vary=.6, night=.4)
+    b = modelled('One Astor Plaza', 1024714, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 40.2 else dark, cuts=[30.4], least=1); shift = np.array([-19.0, 0.3])
+    for inner, tip, back in (((-11.6, -24.5), (-14.4, -29.2), (-14.6, -23)), ((-22.1, 11.5), (-28.4, 15), (-21, 15)), ((12.4, 22.7), (15.8, 28.6), (16.1, 21)), ((23.5, -10.8), (29.7, -15.3), (22, -15.3))):   # counted around the tower, one on each front
+        p = [np.array(q) + shift for q in (inner, tip, back)]; high = (211, 227, 217)
+        (e, f), (g, h) = p[1] - p[0], p[2] - p[0]
+        if e * h < f * g: p, high = p[::-1], high[::-1]
+        for i in range(3): j = (i + 1) % 3; b.face([(*p[i], 27), (*p[j], 27), (*p[j], high[j]), (*p[i], high[i])], stone)
+        b.face([(*q, z) for q, z in zip(p, high)], stone)
+    return b
+
+
 ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower', '53 West 53', '1301 Avenue', 'New York Hilton', '1345 Avenue', 'Nelson Tower')   # tops drawn by hand, or a twin in site/js/famous-*.js
 
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn()] + [loft(*r) for r in LOFTS]
+    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]
