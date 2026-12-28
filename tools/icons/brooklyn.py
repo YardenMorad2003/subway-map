@@ -8,6 +8,7 @@ import json
 import os
 
 import numpy as np
+import shapely
 
 import kit
 from boroughs import true
@@ -50,7 +51,7 @@ KINDS = {
 }
 BACKS = ('a08c72', '94705c', 'ab9a84')   # common brick towards yards and neighbours
 PLAIN = ('a08c72', '94705c', 'c4b9a4', '7c5545', '8f8d88')   # lot lines, with few windows: only these, to save rows
-FIXED = {'church', 'shed', 'power'}
+FIXED = {'church', 'shed', 'power', 'lab'}
 
 TABLE = {
     # Brooklyn Heights
@@ -110,15 +111,63 @@ TABLE = {
     3321766: 'slab b38c70 2945 West 33rd Street (1)', 3321768: 'slab b38c70 2945 West 33rd Street (2)', 3321767: 'slab b38c70 2945 West 33rd Street (3)', 3321765: 'slab b38c70 2950 West 33rd Street (1)', 3321763: 'slab b38c70 2950 West 33rd Street (2)', 3321764: 'slab b38c70 2950 West 33rd Street (3)',
     3326901: 'wide a8755c 34 West End Avenue', 3322050: 'nycha a06a52 3021 West 25th Street', 3322042: 'nycha a87157 Coney Island Houses (1)', 3322043: 'nycha a87157 Coney Island Houses (2)', 3322044: 'nycha a87157 Coney Island Houses (3)', 3322045: 'nycha a87157 Coney Island Houses (4)', 3322046: 'nycha a87157 Coney Island Houses (5)',
     3321616: 'slab 9e7259 3202 Neptune Avenue', 3340264: 'wide 9f6a50 2659 West 36th Street', 3187407: 'school a0705a 87 Bay 49th Street', 3196293: 'school c9c0aa Abraham Lincoln High School (2800 Ocean Parkway)', 3245498: 'school b9b2a4 1075 Ocean View Avenue', 3196595: 'school d2bfa5 2929 West 2nd Street',
+    # newer than the model, or with another outline there: today's outline drawn up
+    3335094: 'loft c8c2b4 470 Vanderbilt Avenue', 3421807: 'bands b9bcbb 399 Sands Street (Brooklyn Navy Yard)', 3430552: 'frame b7ab9a Tower on Tillary Street', 3330787: 'frame c2b096 54 Crown Street',
+    3385303: 'slab b38c70 2949 West 28th Street', 3429924: 'frame a58d78 Williamsburg Wharf (1)', 3429921: 'frame a58d78 Williamsburg Wharf (2)', 3429922: 'frame a58d78 Williamsburg Wharf (3)',
+    3429925: 'frame a58d78 Williamsburg Wharf (4)', 3430297: 'frame 8f6a55 251 Douglass Street', 3429813: 'frame b9b0a2 870 Atlantic Avenue', 3335934: 'office cdc6b6 172 Remsen Street (Brooklyn Union Gas Company)',
+    3429307: 'frame a48a74 101 Fleet Place', 3398092: 'wide c2b39a 2954 West 29th Street', 3426616: 'frame d2c8b6 5 River Park', 3429971: 'frame 9a9b98 125 Third Street', 3430308: 'glass a9b2b6 47 Willoughby Street',
+    3427523: 'glass a9b2b6 Tower on Bridge Street', 3029709: 'frame b59f86 931 Carroll Street', 3430040: 'frame 8a6656 35 Jay Street', 3245026: 'wide c0ab8c Brighton Towers',
+    3396771: 'frame b28a6c 467 Keap Street', 3398246: 'balc cfc4ae 2968 Brighton 6th Street', 3341975: 'nycha a8886a Jonathan Williams Plaza (5)', 3426146: 'balc c9c6bc Sea Rise (4)', 3420391: 'bands b7b2a8 300 Schermerhorn Street',
+    3429095: 'frame 66635f Moxy Williamsburg (353 Bedford Avenue)', 3424494: 'frame a98a6a Stonewall House (112 St Edwards Street)', 3001482: 'wide a2674e 124 Columbia Heights', 3425870: 'frame b9b2a6 Tower on Union Avenue',
+    3413894: 'frame 8b5e4b 177 Front Street', 3397135: 'frame 6a6a69 Caesura (280 Ashland Place)', 3058411: 'wide a3735c 240 Willoughby Street', 3413929: 'frame 85837d One John Street', 3425984: 'frame b3aca0 157 Remsen Street',
+    3424473: 'bands 8d9092 46 Nevins Street', 3002104: 'glass c5cbca 172 Montague Street', 3430061: 'frame b0a493 104 Fleet Place', 3429997: 'frame b0a493 165 Willoughby Street', 3429999: 'frame b0a493 106 Fleet Place',
+    3430016: 'frame b0a493 277 Flatbush Avenue Extension', 3429996: 'frame b0a493 163 Willoughby Street',
+    # more houses
+    3059236: 'office a9785c 55 Hanson Place', 3396901: 'frame b5977a 257 Gold Street', 3424124: 'frame b5977a 257 Gold Street, west wing', 3403907: 'frame b5977a 277 Gold Street',
+    3389367: 'frame c4b08e Bridgeview Tower (189 Bridge Street)', 3395077: 'flat b58a66 545 Prospect Place', 3388320: 'flat b58a66 565 Prospect Place', 3396392: 'frame 94705c Navy Green (45 Clermont Avenue)',
+    3387624: 'frame dcc7a4 Oceana (1)', 3392377: 'frame dcc7a4 Oceana (2)', 3389349: 'frame dcc7a4 Oceana (3)', 3350130: 'frame dcc7a4 Oceana (4)', 3350131: 'frame dcc7a4 Oceana (5)', 3348644: 'frame dcc7a4 Oceana (6)',
+    3350132: 'frame dcc7a4 Oceana (7)', 3426047: 'frame b59a7c 1133 Banner Avenue', 3423923: 'frame b59a7c 1115 Banner Avenue', 3000244: 'wide b89c80 101 Tech Place', 3336073: 'nycha 9c5d49 229 Hoyt Street (2)',
+    3259642: 'slab 9a6b55 2830 West 28th Street', 3059262: 'grand a97a5c 67 Hanson Place', 3058921: 'grand b08562 The Griffin (101 Lafayette Avenue)', 3321974: 'slab b27f60 173 South Elliott Place',
+    3321979: 'wide 7d4a3b 475 Carlton Avenue (2)', 3392416: 'frame a2654f The Novo (343 Fourth Avenue)', 3397513: 'frame b9a78e The Crest (302 2nd Street)', 3001734: 'grand b39070 1 Pierrepont Street',
+    3024765: 'flat c7ab88 118 Eighth Avenue', 3001927: 'flat a9775a 22 Monroe Place', 3002093: 'office 8e5b47 Franklin Trust Company Building (166 Montague Street)', 3002538: 'office d0c5ae 142 Joralemon Street',
+    3001779: 'flat c6b091 35 Pierrepont Street', 3322034: 'wide b5896c 130 St Edwards Street (2)', 3322035: 'wide b5896c 130 St Edwards Street (3)', 3322036: 'wide b5896c 130 St Edwards Street (4)',
+    3322038: 'wide b5896c 130 St Edwards Street (5)', 3000324: 'office 8a4a38 Brooklyn Fire Headquarters (365 Jay Street)', 3001945: 'wide b98a6a 2 Pierrepont Street', 3393140: 'frame 9b9a97 100 Luquer Street',
+    3002547: 'office c8b795 184 Joralemon Street', 3002644: 'frame c7b79d 61 Schermerhorn Street', 3000090: 'mill 9b5a47 68 Jay Street (Grand Union Tea Company)', 3337105: 'loft c9bda3 Industry City, Building 19',
+    3337106: 'loft c9bda3 Industry City, Building 20',
+    # churches, courts, halls
+    3006938: 'church 8d887e St. Agnes Church (433 Sackett Street)', 3027661: 'church cfc3ab Co-Cathedral of St. Joseph (856 Pacific Street)', 3019017: 'church 93705a St. Augustine Church (116 Sixth Avenue)',
+    3001867: 'church 7a5c49 First Presbyterian Church (124 Henry Street)', 3071205: 'church a59c8c Most Holy Trinity Church (138 Montrose Avenue)', 3002076: 'church 7d7468 Our Lady of Lebanon Cathedral (113 Remsen Street)',
+    3057525: 'church 9a9185 Church of St. Luke and St. Matthew (520 Clinton Avenue)', 3329460: 'church 7a5c49 Grace Church (254 Hicks Street)', 3001642: 'church 93523f Plymouth Church (57 Orange Street)',
+    3065138: 'church 9c4f3b St. Anthony of Padua Church (862 Manhattan Avenue)', 3056640: 'church 8a5a49 Brown Memorial Baptist Church (484 Washington Avenue)', 3022079: 'church 96604b St. Thomas Aquinas Church (249 9th Street)',
+    3029253: 'church a99078 St. Teresa of Avila Church (563 Sterling Place)', 3250645: 'church 8e897f Visitation Church (98 Richards Street)', 3337809: 'church a49d90 St. Saviour Church (611 Eighth Avenue)',
+    3003275: "church 8b6049 St. Paul's Church (190 Court Street)", 3337818: 'church c8beac Holy Name Church (245 Prospect Park West)', 3135425: 'church b89d7c St. Catherine of Alexandria Church (4001 Fort Hamilton Parkway)',
+    3000575: 'church a4583f Baptist Temple (360 Schermerhorn Street)', 3001596: 'church b39a7a Assumption Church (55 Cranberry Street)', 3025309: 'church 9a9185 Park Slope Church (218 Eighth Avenue)',
+    3025118: 'office cfc4ae Beth Elohim, school house', 3024990: 'church d2c8b2 Congregation Beth Elohim (274 Garfield Place)', 3067574: 'church bba586 St. Stanislaus Kostka Church (607 Humboldt Street)',
+    3001917: 'church 84685a First Unitarian Church (116 Pierrepont Street)', 3335929: 'church 7a5c4a St. Ann and the Holy Trinity Church (157 Montague Street)',
+    3002006: 'court 9a5540 Center for Brooklyn History (128 Pierrepont Street)', 3061568: 'church c9b183 Russian Orthodox Cathedral of the Transfiguration', 3255641: 'church 7d6250 Christ Church (326 Clinton Street)',
+    3001941: 'mill 8f5542 Heights Casino (75 Montague Street)', 3059187: 'church 96513f Hanson Place Central United Methodist Church', 3059635: 'church 806152 New England Congregational Church (179 South 9th Street)',
+    3057491: 'church 9a6a58 Hanson Place Seventh-day Adventist Church', 3019490: 'church 7e5f4c Memorial Presbyterian Church (48 Seventh Avenue)', 3064583: 'church 9a5a46 Church of St. Elias (149 Kent Street)',
+    3339260: 'court c2a684 Litchfield Villa', 3026610: 'few d5c8ae Pavilion Theater (188 Prospect Park West)', 3001881: 'court d6cfbd Appellate Division Courthouse (45 Monroe Place)',
+    3010833: 'court cfc6b0 Sunset Park Court House (4201 Fourth Avenue)', 3027810: 'court d0c5ae 78th Precinct (65 Sixth Avenue)', 3059185: 'court d2bf9b Brooklyn Academy of Music (30 Lafayette Avenue)',
+    3058612: 'court d4cabb Harvey Theater (651 Fulton Street)',
+    # sheds
+    3335134: 'shed b7b2a5 Brooklyn Navy Yard, Building 293', 3424313: 'lab a8765c New Lab (Brooklyn Navy Yard, Building 128)', 3335126: 'mill a77a62 Brooklyn Navy Yard, Building 268',
+    3335178: 'mill a77a62 Brooklyn Navy Yard, Building 131', 3057470: 'few bd9d7c Atlantic Center (625 Atlantic Avenue)', 3394734: 'shed c9ccca Warehouse, 640 Columbia Street', 3421829: 'shed c9ccca Warehouse, 280 Richards Street',
+    3430137: 'shed b9bdbd Warehouse, 730 Court Street', 3189656: 'shed c7c4ba Abe Stark Skating Rink',
 }
 KINDS |= {
     'stores': dict(look=dict(bay=4.6, x=(.3, .7), y=(.3, .74), glass='34393b', deep=.4), floor=4.4),   # warehouses by the water, small openings in thick walls
     'slots': dict(look=dict(bay=1.7, x=(.3, .72), y=(.16, .82), every=3, thick=.34, deep=.5), floor=4.3),   # Cass Gilbert's white warehouse: narrow windows in threes
     'shed': dict(look=dict(bay=7., x=(.08, .92), y=(.72, .9), glass='5a666b', deep=.1), floor=11.),
     'power': dict(look=dict(bay=7., x=(.24, .76), y=(.12, .8), glass='3a4145', deep=.6), floor=16.),
-    'silo': dict(look=dict(kind='solid'), floor=9.), 'blue': dict(look=dict(kind='solid'), floor=9.),
+    'lab': dict(look=dict(bay=5., x=(.14, .86), y=(.14, .86), glass='46545a', deep=.35), floor=7.), 'silo': dict(look=dict(kind='solid'), floor=9.), 'blue': dict(look=dict(kind='solid'), floor=9.),
 }
 SETBACK = {3002008: '33465a', 3392981: '5d7485', 3002557: '3f5258', 3002095: '2f3b44', 3058594: '26303a', 3394335: '9fb2b0', 3397391: '5f7d92', 3391875: '44586a', 3391337: '3f5262'}   # glass of a colour of its own
+
+SPIRE = {3003275: '7fa08c', 3067574: '7d9d8b', 3061568: '6f9a86', 3020373: 'c2b9a6', 3019017: '93705a', 3335929: '7a5c4a', 3002006: '8a5a48', 3002242: '7fa891', 3024990: 'c9bfa9'}   # steep slopes: copper gone green, stone; slate if it is not here
+
+STEEPLES = {3065138: .3, 3071205: .35, 3006938: .4, 3067574: .4, 3003275: .35, 3020373: .3, 3020355: .5, 3019490: .3, 3004886: .4, 3002531: .3, 3330121: .85, 3057525: .75, 3027661: .7, 3029253: .7, 3019017: .85, 3336751: .8}   # where the spire starts, from the roof (0) to its tip (1), by eye
+LEVEL = {3024990, 3059187, 3002546, 3061568}   # halls without a pitched roof
 
 
 def held():
@@ -135,6 +184,9 @@ def raised(z0, z1, cuts):
     zs = [z0, *(c for c in cuts if z0 + .5 < c < z1 - .5), z1]; return list(zip(zs, zs[1:]))
 
 
+def river(p, turn, low, high): i = np.lexsort((p[:, 1], p[:, 0])); d = p[i[-1], :2] - p[i[0], :2]; n = np.array([d[1], -d[0]]); n = n if n @ p[:, :2].mean(0) > 0 else -n; return low < (np.degrees(np.arctan2(n[1], n[0])) + turn) % 360 < high
+
+
 def cornice(b, faces, z, out, high, look):
     """A ledge along the street fronts that end at the main roof."""
     for k, p in faces:
@@ -145,25 +197,106 @@ def cornice(b, faces, z, out, high, look):
         b.face([(*(a + o), top - high), (*(c + o), top - high), (*(c + o), top + .1), (*(a + o), top + .1)], look); b.face([(*a, top + .1), (*(a + o), top + .1), (*(c + o), top + .1), (*c, top + .1)], look); b.face([(*a, top - high), (*(a + o), top - high), (*(c + o), top - high), (*c, top - high)], look)
 
 
+def under(p, n, c):
+    """The part of a face where n . x is at most c, or None."""
+    d = p @ n - c; out = []
+    for a, b, da, db in zip(p, np.roll(p, -1, 0), d, np.roll(d, -1)):
+        if da <= 0: out.append(a)
+        if da * db < 0: out.append(a + (b - a) * da / (da - db))
+    return np.array(out) if len(out) > 2 else None
+
+
+def flat_parts(faces, low, high):
+    """The level roofs between two heights, joined where they touch: [(height, outline)]."""
+    l = [p for k, p in faces if k == 0 and low < p[:, 2].mean() < high and np.ptp(p[:, 2]) < .3]
+    return [(max(p[:, 2].max() for p in l if shapely.Polygon(p[:, :2]).buffer(0).distance(q) < .1), q) for q in shapely.get_parts(shapely.union_all([shapely.buffer(shapely.make_valid(shapely.Polygon(p[:, :2])), .05, join_style='mitre') for p in l])) if q.geom_type == 'Polygon'] if l else []
+
+
+def beside(p, q, reach=.6): return q.distance(shapely.Point(*p[:, :2].mean(0))) < reach and q.exterior.distance(shapely.Point(*p[:, :2].mean(0))) < reach
+
+
+def pointed(faces, main, start):
+    """Steeples: the city's model draws a tower up to the tip of its spire. From `start` on, a share of the way from the roof to the tip, a spire stands there instead."""
+    for top, q in flat_parts(faces, main + 5, 99):
+        if q.area > 160: continue
+        z = main + (top - main) * start; out = []
+        for k, p in faces:
+            if k == 0 and abs(p[:, 2].mean() - top) < .6 and q.distance(shapely.Point(*p[:, :2].mean(0))) < .3: continue
+            if k != 0 and abs(p[:, 2].max() - top) < .6 and beside(p, q): p = under(p, np.array([0, 0, 1.]), z)
+            if p is not None: out.append((k, p))
+        ring = np.array(shapely.simplify(q, .6).exterior.coords)[:-1]; m = np.array(q.centroid.coords[0]); faces = out + [(6, np.array([(*a, z), (*b, z), (*m, top)])) for a, b in zip(ring, np.roll(ring, -1, 0))]
+    return faces
+
+
+def gabled(faces, main, steep=.95):
+    """A pitched roof in the place of the level one that the city's model gives a nave: its ridge is at the measured height, how steep it is a guess."""
+    parts = [q for _, q in flat_parts(faces, main - 1.5, main + 1.5)]
+    if not parts: return faces
+    q = max(parts, key=shapely.area); r = np.array(shapely.minimum_rotated_rectangle(q).exterior.coords)[:4]; a, b = r[1] - r[0], r[2] - r[1]; v = min(a, b, key=lambda w: np.hypot(*w)); H = np.hypot(*v) / 2; v = v / (2 * H); m = r.mean(0); steep = min(steep, .5 * main / H); out = []
+    planes = [(np.array([*(v * w * steep), 1.]), main + steep * w * float(v @ m)) for w in (1, -1)]
+    for k, p in faces:
+        z = p[:, 2]; near = q.distance(shapely.Point(*p[:, :2].mean(0))) < .8
+        if near and k == 0 and abs(z.mean() - main) < 1.5: continue
+        if near and k and abs(z.max() - main) < 1.6:
+            for n, c in planes: p = p if p is None else under(p, n, c)
+        elif near and k in (1, 2, 3, 5) and z.max() > main + 1.6 and abs(z.min() - main) < 1.6: p = np.c_[p[:, :2], np.where(z < z.min() + .5, .45 * main, z)]   # a tower's wall behind the roof goes further down now
+        if p is not None: out.append((k, p))
+    u = np.array([-v[1], v[0]]) * 200
+    for w in (1, -1):
+        half = shapely.Polygon([m - u, m + u, m + u + v * w * 200, m - u + v * w * 200])
+        for t in shapely.get_parts(shapely.constrained_delaunay_triangles(shapely.make_valid(shapely.intersection(q, half)))): c = np.array(t.exterior.coords)[:3]; out.append((4, np.c_[c, main - steep * np.abs((c - m) @ v)]))
+    return out
+
+
 def built(bin_, x, y, turn, main, storeys, faces):
     kind, colour, name = TABLE[bin_].split(' ', 2); K = KINDS[kind]; f = main / storeys if storeys else 0; f = f if .72 * K['floor'] < f < 1.45 * K['floor'] else main / max(1, round(main / K['floor'])); f = K['floor'] if kind in FIXED else round(f / .3) * .3
     look = dict(K['look']); glass = SETBACK.get(bin_, look.pop('glass', '343b40')); look.pop('glass', None); front = wall(colour, glass, floor=f, **look) if look.get('kind') != 'solid' else wall(colour, kind='solid'); solid = wall(colour, kind='solid'); b = Building(name, x, y, turn); b.thrifty = True; own = BACKS[bin_ % 3]
     back = wall(own, glass, floor=f, **look) if K.get('back') else front; lot = wall(own if K.get('back') else min(PLAIN, key=lambda c: np.abs(np.subtract(kit.rgb(true(c)), kit.rgb(true(colour)))).sum()), bay=6., floor=3. if f < 3.6 else 4.2, x=(.42, .58), y=(.32, .72), deep=.2) if kind not in ('silo', 'blue', 'shed', 'glass') else front; tiers, cuts = {}, []
     if 'base' in K and main > 7 * f: n, c, w = K['base']; cuts.append(n * f); tiers['base'] = n * f, wall(c or colour, floor=3.2 if f < 3.6 else 4.2, **w)
     if 'top' in K and main > 9 * f: n, c, w = K['top']; cuts.append(main - n * f); tiers['top'] = main - n * f, wall(c or colour, floor=f, **w)
+    if kind == 'church' and bin_ not in LEVEL: faces = gabled(faces, main)
+    if bin_ in STEEPLES: faces = pointed(faces, main, STEEPLES[bin_])
+    whole = faces
+    if bin_ == 3061568: faces = [(k, p) for k, p in faces if p[:, 2].max() < main + 1.5]
     for k, p in faces:
         if k in (0, 4): b.face(p, None); continue
         if k == 5: b.face(p, solid); continue
-        s = {1: front, 2: back, 3: lot}[k]; z0, z1 = p[:, 2].min(), p[:, 2].max(); parts = [p]
+        if k == 6: b.face(p, wall(SPIRE.get(bin_, '5f6266'), kind='solid') if bin_ in SPIRE or kind == 'church' else None); continue
+        s = {1: front, 2: back, 3: lot}[k]; s = s if bin_ not in RIVER or not river(p, turn, *RIVER[bin_]) else wall('a9bcc4', '7f99a6', bay=1.8, floor=f, x=(.05, .95), y=(.08, .96), gloss=.95, shine=.4); z0, z1 = p[:, 2].min(), p[:, 2].max(); parts = [p]
         if k == 1:
             for z in cuts: parts = [q for r in parts for q in (kit.sliced(r, z) if r[:, 2].min() < z - .3 and r[:, 2].max() > z + .3 else [r])]
         for q in parts: z = q[:, 2].mean(); b.face(q, tiers['base'][1] if k == 1 and 'base' in tiers and z < tiers['base'][0] else tiers['top'][1] if k == 1 and 'top' in tiers and tiers['top'][0] < z <= main + 1 else s)
     if 'cap' in K: cornice(b, faces, main, *K['cap'], wall(K['base'][1] if 'base' in K else colour, kind='solid'))
-    if bin_ in MORE: MORE[bin_](b, faces, main)
+    if bin_ in MORE: MORE[bin_](b, whole, main)
     return b
 
 
-MORE = {}
+def onion(b, x, y, z, r, high, look, sides=10):
+    b.loft([(z + high * t, circle(x, y, max(r * w, .05), sides)) for t, w in ((0, .72), (.14, .98), (.32, 1.05), (.5, .84), (.66, .46), (.8, .18), (1, .02))], look)
+
+
+def russian(b, faces, main):
+    """Five onion domes: the drum and its height are the city's, the small towers at the corners and how the domes swell are by eye."""
+    top, drum = max(flat_parts(faces, main + 5, 99), key=lambda q: q[1].area); x, y = drum.centroid.coords[0]; body, copper = wall('c9b183', bay=2.4, floor=8., x=(.3, .7), y=(.15, .85), deep=.4), wall('6f9a86', kind='solid'); r = np.sqrt(drum.area / np.pi)
+    b.prism(circle(x, y, r, 8, 22.5), main - .5, main + 6, body, False); onion(b, x, y, main + 6, r, top - main - 6, copper, 12); q = max(flat_parts(faces, main - 1.5, main + 1.5), key=lambda v: v[1].area)[1]; x0, y0, x1, y1 = q.bounds
+    for u in (x0 + 2.4, x1 - 2.4):
+        for v in (y0 + 2.4, y1 - 2.4): b.prism(circle(u, v, 2.1, 8, 22.5), main - 2, main + 3.4, body, False); onion(b, u, v, main + 3.4, 2.1, 5.4, copper, 8)
+
+
+def cupolas(b, faces, main):
+    """Temple Bar's three copper cupolas, on the tower houses that the city's model has."""
+    for z, q in sorted(flat_parts(faces, main + 4, 99), key=lambda v: -v[1].area)[:3]: x, y = q.centroid.coords[0]; r = min(np.sqrt(q.area) * .4, 5.); copper = wall('7fa891', kind='solid'); b.loft([(z + r * h, circle(x, y, max(r * w, .1), 8, 22.5)) for h, w in ((0, 1), (.45, .93), (.8, .7), (1., .4), (1.05, .28), (1.5, .26), (1.75, .02))], copper)
+
+
+def sign(b, faces, main):
+    """The yellow fields that carry the name, one on each of the two longest street fronts."""
+    yellow = wall('f2c81e', kind='solid')
+    for p in sorted((p for k, p in faces if k == 1 and np.ptp(p[:, 2]) > 8), key=lambda p: -np.hypot(*np.ptp(p[:, :2], 0)))[:2]:
+        i = np.lexsort((p[:, 1], p[:, 0])); a, c = p[i[0], :2], p[i[-1], :2]; d = (c - a) / np.hypot(*(c - a)); n = np.array([d[1], -d[0]]); m = (a + c) / 2; n = n if n @ m > 0 else -n; m = m + n * .4; b.wall(m - d * 11, m + d * 11, p[:, 2].max() - 7.5, p[:, 2].max() - 1.5, yellow)
+
+
+MORE = {3061568: russian, 3002242: cupolas, 3336703: sign}
+RIVER = {3000002: (60, 120)}   # 10 Jay Street: its side towards the river, cut open for the sugar works next to it, was closed with folded glass in 2019; which way it looks, in degrees from east
 
 
 def buildings():

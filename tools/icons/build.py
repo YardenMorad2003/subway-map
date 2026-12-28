@@ -72,7 +72,7 @@ def thrifty(all_, base, most=150):
             elif s: area[int(s)] = area.get(int(s), 0) + np.linalg.norm(np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0))
     rows = np.array(STYLES, float); own = sorted(area.keys() - there, key=lambda s: -area[s]); groups = {}
     for s in sorted(there - {0}): groups.setdefault((*part(s), rows[s][2]), []).append(s)
-    for wide in np.arange(1, 4, .1):
+    for wide in np.arange(1, 4, .05):
         to, held = {}, {k: list(v) for k, v in groups.items()}
         for s in own:
             g = held.setdefault((*part(s), rows[s][2]), []); off = np.abs(rows[g] - rows[s]) / ALIKE if g else np.ones((0, 24)); off = off[:, 8:12] if rows[s][2] == 3 else off
@@ -81,7 +81,7 @@ def thrifty(all_, base, most=150):
         if len(own) - len(to) <= most: break
     for b in all_:
         if getattr(b, 'thrifty', False): b.faces = [(to.get(int(s), s), p) for s, p in b.faces]
-    print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.1f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
+    print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.2f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
 
 
 PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'uptown']
