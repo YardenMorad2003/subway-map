@@ -71,8 +71,8 @@ def rose_center():
     """A white ball in a cube of glass, and the great arch of the Roosevelt Memorial on Central Park West."""
     c = 'c4b2a0'; w = look('amnh park', wall=c, glass='3a4044', sill='ab9a89', bay=5.2, floor=7.6, x=(.3, .7), y=(.18, .8), gloss=.5, deep=.6); stone = solid('d2c4b2', 0, .3); roof = solid('6d716f'); steel = solid('aeb6bb', .3, .25); granite = solid('6f6c69'); dark = solid('2f3539', .4, .45)
     b = city('Rose Center', plain(w, slope=roof), title='American Museum of Natural History, Rose Center', least=.8); x0, y0, x1, y1 = -30.2, 8., 6.9, 45.1; drop(b, lambda p: p[:, 0].min() > x0 - 1 and p[:, 0].max() < x1 + 1 and p[:, 1].min() > y0 - 1 and p[:, 1].max() < y1 + 1)
-    b.prism(box(x0, y0, x1, y1), 0, 9, granite, granite); b.wall((x1, y0), (x0, y0), 9, 41, solid('9aa3a8', 0, .5)); b.prism(box(x0, y0, x1, y1), 40.2, 41, steel, solid('8d979c'), floor=solid('b9c0c4', 0, .4)); ball(b, -11.6, 26.6, 24.6, 13.2, solid('eef0f1', .05, .75), 20, 12)
-    for k in np.linspace(0, 1, 8):
+    b.prism(box(x0, y0, x1, y1), 0, 9, granite, granite); b.wall((x1, y0), (x0, y0), 9, 41, solid('9aa3a8', 0, .5)); b.prism(box(x0, y0, x1, y1), 40.2, 41, steel, solid('8d979c'), floor=solid('b9c0c4', 0, .4)); ball(b, -11.6, 26.6, 24.6, 13.2, solid('eef0f1', .05, .75), 18, 10)
+    for k in np.linspace(0, 1, 7):
         for (ax, ay), (bx, by) in (((x0, y1), (x1, y1)), ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))):
             mx, my = ax + (bx - ax) * k, ay + (by - ay) * k; dx, dy = np.sign(bx - ax) * .13, np.sign(by - ay) * .13; b.face([(mx - dx, my - dy, 9), (mx + dx, my + dy, 9), (mx + dx, my + dy, 40.2), (mx - dx, my - dy, 40.2)], steel); z = 9 + 31.2 * k; b.face([(ax, ay, z - .11), (bx, by, z - .11), (bx, by, z + .11), (ax, ay, z + .11)], steel) if 0 < k < 1 else None
     x, m = 46.4, -24.6; b.prism(box(x - .5, m - 16.5, x + 1.2, m + 16.5), 0, 36, stone, stone); arched(b, x + 1.3, m, 4, 13, 24, dark, (0, 1)); b.box(x + 2.5, m, 5, 34, 33, 36.5, stone, stone); steps(b, x, m - 16, x + 4, m + 16, 6, (1, 0), stone, .6)
@@ -83,7 +83,7 @@ def rose_center():
 def met_museum():
     """Fifth Avenue: three arches between four pairs of columns, with the blocks on top that were never carved."""
     c = 'cbc1ae'; w = look('met museum', wall=c, glass='4b5154', bay=6.2, floor=13, x=(.36, .64), y=(.3, .74), gloss=.4, deep=.6); glass = look('met museum glass', wall='99a3a4', glass='74868a', bay=2.4, floor=2.4, x=(.05, .95), y=(.05, .95), shine=.2, gloss=.9, night=.5); s = solid('d3c9b6', 0, .3); dark = solid('30363a', .4, .5); lead = solid('8c9796', .15)
-    b = city('Met Museum', lambda z, n, c, lo, hi, a: (glass if c[0] < 40 and abs(n[2]) < .93 else None) if n[2] > .12 else glass if c[0] < -40 else w, title='Metropolitan Museum of Art', simple=dict(tol=1.6, small=60, gap=2.5)); m = 0.; x = max(p[:, 0].max() for p in own(b) if p[:, 1].min() < 8 and p[:, 1].max() > -8)
+    b = city('Met Museum', lambda z, n, c, lo, hi, a: (glass if c[0] < 40 and abs(n[2]) < .93 else None) if n[2] > .12 else glass if c[0] < -40 else w, title='Metropolitan Museum of Art', simple=dict(tol=1.6, small=40, gap=5)); m = 0.; x = max(p[:, 0].max() for p in own(b) if p[:, 1].min() < 8 and p[:, 1].max() > -8)
     b.prism(box(x, -31, x + 1.4, 31), 0, 24.5, s, s); b.prism(box(x, -32, x + 5, 32), 21.6, 24.5, s, s, floor=s)
     for k in (-14.8, 0, 14.8): arched(b, x + 1.5, m + k, 4.6, 8.4, 14.6, dark, (0, 1))
     for k in (-24.4, -7.4, 7.4, 24.4):
@@ -213,7 +213,7 @@ OLD = [   # name, model, brick or stone, trim below, trim's height, roof, crown 
 
 
 def old(name, key, wall, trim, to, roof, up, q):
-    base = windows(name + ' base', trim, bay=q['bay'] * 1.1, floor=4.6, x=(.32, .68), y=(.15, .78)); w = windows(name, dull(wall), **q); cr = windows(name + ' crown', roof, bay=q['bay'], floor=q['floor'], x=q['x'], y=q['y']); return city(key, plain((to, base), *([(up, w), (999, cr)] if up else [(999, w)]), slope=solid(roof, 0, .06)), cuts=[to] + ([up] if up else []), title=name, least=.8)
+    base = windows(name + ' base', trim, bay=q['bay'] * 1.1, floor=4.6, x=(.32, .68), y=(.15, .78)); w = windows(name, dull(wall), **q); cr = windows(name + ' crown', roof, bay=q['bay'], floor=q['floor'], x=q['x'], y=q['y']); return city(key, plain((to, base), *([(up, w), (999, cr)] if up else [(999, w)]), slope=solid(roof, 0, .06)), cuts=[to] + ([up] if up else []), title=name, least=6)
 
 
 def apthorp():

@@ -7,8 +7,9 @@ import numpy as np
 
 import uptown_bronx
 import uptown_halls
+import uptown_old
 from kit import NAMES, Building, circle, rect, sliced
-from uptown_kit import GRID, ROWS, arches, balconies, bay, box, crown, dull, look, lot, solid, start, tower, walls
+from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, dull, look, lot, solid, start, tower, walls
 
 # ---- towers newer than the city's model, or not the way it shows them ----
 
@@ -185,10 +186,62 @@ SPECIAL = {'200 East 59th Street': e59_200, '255 East 77th Street': e77_255, 'Th
 MORE = [west_66, amsterdam_200, park_520, waterline_1, waterline_2]
 
 
+# ---- what else makes a tower recognizable; which side the balconies are on is partly a guess ----
+
+def zuckerman(b): c = solid('b9663f', 0, .3); b.prism(box(-21.3, -27, -19.2, 28.8), 0, 113.8, c, c)
+
+
+def chatham(b):
+    """A brick drum between stone corners with a curved gable on every side."""
+    brick, stone, dark = solid(dull('995b46')), solid('cbbfa9', 0, .3), solid('3f474c', .3, .5); x0, y0, x1, y1 = -6.6, -4.4, 6.6, 9.4; mx, my = 0, 2.5; b.prism(box(x0, y0, x1, y1), 108, 120, brick, stone)
+    for x in (x0, x1):
+        for y in (y0, y1): b.box(x, y, 2.6, 2.6, 108, 123, stone, stone)
+    t = np.linspace(0, np.pi, 9)
+    for x, y, a, o, w in ((mx, y0, (1, 0), (0, -1), 5.4), (mx, y1, (1, 0), (0, 1), 5.4), (x0, my, (0, 1), (-1, 0), 5.6), (x1, my, (0, 1), (1, 0), 5.6)):
+        P = [(x + a[0] * w * np.cos(q) + o[0] * .1, y + a[1] * w * np.cos(q) + o[1] * .1, 119.6 + 4.4 * np.sin(q)) for q in t]; b.face(P, stone); arched(b, x + o[0] * .15, y + o[1] * .15, 110, 4, 8.5, dark, a)
+
+
+def grand_sutton(b):
+    roof = solid('8a6455', .1, .15); b.prism(box(-12, -5, 12, 5), 108, 111, roof, None); b.loft([(111, box(-12.6, -5.6, 12.6, 5.6)), (121.5, box(-8, -1.6, 8, 1.6))], roof, roof); [b.box(x, y, 2, 2, 108, 119, roof, roof) for x in (-10.8, 10.8) for y in (-4, 4)]; bay(b, 'w', .5, 6, 1.4, 14, 104, balconies('4e484b', '272a2d', 3., .3), z=60)
+
+
+def element(b):
+    w = balconies('c5cdd1', '46565f', 3.05, .34); [b.prism(circle(x, y, 3.4, 12), 81, 108, w, None) for x, y in ((-18.6, -13), (8, -13))]; bay(b, 's', .45, 4, 1.5, 24, 78, w, z=60)
+
+
+def stacks(edge, floor, low, high, where, wide=4., deep=1.4, dark='33383a'):
+    """Stacks of balconies: where holds (side, share of its length)."""
+    def extra(b): w = balconies(dull(edge), dark, floor, .36); [bay(b, way, at, wide, deep, low, high, w, solid(dull(edge)), z=(low + high) / 2) for way, at in where]
+    return extra
+
+
+def rio(b):
+    glass = look('rio corner', wall='6b5a50', glass='3c4a54', bay=1.8, floor=2.95, x=(.05, .95), y=(.16, .94), gloss=.9, shine=.1); white = solid('d5d3cc', 0, .4)
+    for x in (-10, 12):
+        for y in (-11, 12): b.prism(circle(x * .93, y * .93, 3.3, 8, 22.5), 45, 112, glass, None, floor=white)
+    b.prism(circle(1, .5, 8.5, 20), 114.5, 116.5, white, white, floor=white); stacks('c0ae95', 2.95, 14, 108, [(w, a) for w in 'nsew' for a in (.36, .64)], 3.2, 1.3)(b)
+
+
+def royale(b): cap = solid('d6d5cf', 0, .3); b.prism(circle(-.5, -10, 7.4, 8, 22.5), 124, 134, cap, cap); stacks('b9b2a6', 3., 12, 118, [('e', .3)], 5, 1.5)(b)
+
+
+def america(b): b.prism(circle(9.2, -7.4, 5.4, 14), 10, 100, balconies('77655c', '2f3437', 2.95, .34), None)
+
+
+def accordion(b):
+    """30 Lincoln Plaza: rounded folds along the front towards Lincoln Center, from the 11th floor up."""
+    w = walls('30 Lincoln Plaza')[0][-1][1]
+    for i, h in enumerate((93, 99, 105, 105, 99, 93)): bay(b, 'w', .12 + i * .152, 7.4, 2.6, 33, h - 6, w, None, cut=2.4, z=60)
+
+
+EXTRA = {'Zuckerman Research Center': zuckerman, 'The Chatham': chatham, 'The Grand Sutton': grand_sutton, 'The Element': element, 'The Rio': rio, 'The Royale': royale, 'The America': america, '30 Lincoln Plaza': accordion,
+         'One Sherman Square': stacks('c2bba9', 2.9, 6, 108, [(w, a) for w in 'ew' for a in (.14, .38, .62, .86)]), 'The Kingsley': stacks('9a7a68', 2.95, 14, 100, [(w, a) for w in 'nsew' for a in (.25, .75)]), '45 East 89th Street': stacks('7b5148', 2.95, 14, 112, [(w, a) for w in 'ew' for a in (.12, .4, .6, .88)]),
+         'The Promenade': stacks('b3a48c', 2.95, 20, 100, [(w, a) for w in 'ns' for a in (.3, .7)])}
 HEAVY = {'220 Riverside Boulevard', '180 Riverside Boulevard', '77 West 66th Street (ABC)', 'The Element', 'The Heritage at Trump Place'}   # their models have hundreds of ledges
+HUGE = {'Milstein Hospital Building': dict(tol=1.6, small=40, gap=5), '3333 Broadway (Riverside Park Community), main tower': dict(tol=1.2, small=30, gap=4)}
 
 
 def buildings():
-    out = [f() for f in MORE] + uptown_halls.buildings() + uptown_bronx.buildings()
-    for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, simple=dict(tol=.6, small=12, gap=2) if name in HEAVY else None))
-    return out
+    out = [f() for f in MORE] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
+    for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
+    return [b for b in out if b.faces]
