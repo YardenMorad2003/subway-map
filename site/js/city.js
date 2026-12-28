@@ -187,7 +187,7 @@ ${ROOF}
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     first?.();   // the squares around the first view, before anything else is ready
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.ground) this.shops.ground(g.ground, g.lobby, g.names); if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) this.towers.push(g.high); }).catch(() => {}).then(() => { if (kind !== 'icons') return; this.drawn = true; this.ask('solids', file).then(({ solid }) => { for (const q of solid) { const k = q.i + '_' + q.j; this.stands.set(k, q); raise(this.cells.get(k)?.low, q); } this.version++; }).catch(() => {}); });
-    this.bridges.start().catch(e => console.warn('Bridges did not load', e));
+    this.spans = this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e));
     this.ask('buildings', 'tall.json').then(g => { const m = this.solid(g); lean(m.geometry); this.tall.add(m); }).catch(() => {});
@@ -202,7 +202,7 @@ ${ROOF}
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
       this.ask('base', 'wide.json').then(b => { const land = mesh(b.land, this.landMat, -20.2, 10000); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19.2, 10000)); }),
-      json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
+      json('roads.json').then(async v => { await this.spans; flat(v.flatMap(([kind, , ...line]) => this.bridges.ashore(unpack(line)).map(pts => ({ pts, half: kind ? 7 : 11 }))), this.roadMat, -15.5); }),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
       json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),
       this.ask('buildings', 'tall_metro.json').then(g => stand(g, 20000)),
@@ -353,7 +353,7 @@ ${ROOF}
         if (name && pts.length > 1) { const m = pts.length >> 1, a = pts[m - 1], b = pts[m]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 45) c.names.push({ name, major: kind < 2, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, tx: b[0] - a[0], ty: b[1] - a[1] }); }
         return { pts, half: [9, 7, 4.5][kind] ?? 4.5 };
       });
-      const m = ribbon(lines, this.streetMat); m.renderOrder = -15; keep(this.streets, m);
+      return this.spans.then(() => { const m = ribbon(lines.flatMap(l => this.bridges.ashore(l.pts).map(pts => ({ ...l, pts }))), this.streetMat); m.renderOrder = -15; keep(this.streets, m); });
     }).catch(() => {});
     return c;
   }
