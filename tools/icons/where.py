@@ -45,11 +45,11 @@ def under(shapes, marks, share=.6):
 
 
 def clear(site):
-    """Takes what icons.json draws now out of landmarks.json and tall.json, and their colours out of looks.json."""
+    """Takes what icons.json draws now out of landmarks.json, tall.json, tall_nj.json and tall_metro.json, and their colours out of looks.json."""
     marks, looks = outlines(site), json.load(open(f'{site}/looks.json')); hull = lambda m: shapely.convex_hull(shapely.MultiPoint(np.reshape(m['v'], (-1, 3))[:, :2] / 10 + (m['x'] / 10, m['y'] / 10)))
 
     def ring(q): p = np.reshape(q[2:], (-1, 2)).astype(float) / 10; p = np.cumsum(p, 0) if len(p) > 1 else p; return shapely.Polygon(p) if len(p) > 2 else shapely.Point(p[0]).buffer(1)
-    for name, shape, share in (('landmarks', hull, .4), ('tall', ring, .6)):
+    for name, shape, share in (('landmarks', hull, .4), ('tall', ring, .6), ('tall_nj', ring, .6), ('tall_metro', ring, .6)):
         l = json.load(open(f'{site}/{name}.json')); colours = base64.b64decode(looks['by'][name]); assert len(colours) == len(l); gone = under([shapely.make_valid(shape(m)) for m in l], marks, share); print(name, 'less', gone.sum(), 'of', len(l), [m['name'] or [m['x'] / 10, m['y'] / 10] for m, g in zip(l, gone) if g] if name == 'landmarks' else '')
         json.dump([m for m, g in zip(l, gone) if not g], open(f'{site}/{name}.json', 'w'), separators=(',', ':')); looks['by'][name] = base64.b64encode(bytes(c for c, g in zip(colours, gone) if not g)).decode()
     json.dump(looks, open(f'{site}/looks.json', 'w'), separators=(',', ':'))
