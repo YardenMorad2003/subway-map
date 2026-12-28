@@ -338,6 +338,7 @@ function realism(ms, dt, D, force) {
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted()); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height);
+  city.life.update(camera, real && !e.quiet && !painted(), S.hour);
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;

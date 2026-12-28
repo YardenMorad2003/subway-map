@@ -13,7 +13,7 @@ const on = (line, x) => { if (x <= line[0][0]) return line[0][1]; for (let i = 1
 const step = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Collects faces, then turns them into one geometry with soft edges where faces meet at a small angle. */
-class Kit {
+export class Kit {
   constructor() { this.list = []; this.move = null; }
   /** A flat face, its corners against the clock seen from outside. With `core`, a point inside the thing, the order does not matter. */
   face(points, colour, made = MATT, core) {
@@ -70,7 +70,7 @@ const VAN = {
   r: .35, arch: .405, axles: [-1.62, 1.95], rows: [.42, .60, .80, .95, 1.10], plan: [[-2.86, .95], [-2.80, .98], [-2.4, .99], [0, .99], [1.9, .97], [2.4, .92], [2.68, .84], [2.80, .72]], top: [[-2.86, 1.25], [0, 1.25], [1.5, 1.20], [2.1, 1.12], [2.5, 1.06], [2.80, .97]], low: [[-2.86, .42], [-2.4, .30], [2.5, .26], [2.80, .30]],
   rise: [[-2.86, 0], [1.4, .02], [2.1, .07], [2.6, .05], [2.80, .01]], rail: [[-2.83, 2.38, .85], [-2.4, 2.41, .86], [.6, 2.39, .85], [1.16, 2.30, .81]], crown: .08, side: [[2.12, 1.16, 'A'], [1.90, 1.0, 'g'], [.88, .86, 'P'], [-2.82, -2.82, '']], front: .10, back: .02, screen: .20, rear: .02, doors: [1.60, .80, -.45], lights: [2.52, .50], tails: [-2.74, .74], brow: [.80, .70], clad: true, cargo: true,
 };
-const wheel = (k, x, z, r, wide, fine, rim = .70) => {   // seen from its outer side only
+export const wheel = (k, x, z, r, wide, fine, rim = .70) => {   // seen from its outer side only
   const n = fine ? 14 : 8, ring = (q, d) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI; return [x + q * cos(a), r + q * sin(a), d]; });
   if (!fine) { k.face(ring(r, z), RUBBER, MATT); k.face(ring(r * rim, z + .008), '#85898c', METAL); return; }
   k.loft([ring(r, z - wide), ring(r, z - .03), ring(r * .95, z), ring(r * rim, z - .006)], RUBBER, MATT); const lip = ring(r * rim, z - .006), hub = [x, r, z - .045]; for (let i = 0; i < n; i++) k.face([lip[i], lip[(i + 1) % n], hub], i % 2 ? '#b4b8bb' : '#1f2021', i % 2 ? METAL : MATT); k.face(ring(r * .16, z - .030).filter((_, i) => i % 2), '#8c9094', METAL);

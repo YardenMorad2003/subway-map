@@ -1,6 +1,7 @@
 // Builds the shapes of one square's streets: roads a little lower than the sidewalks, curbs, painted lines, ramps and parked cars. Runs in city-worker.js.
 // The data, site/data/g/, comes from tools/streets/pack.py, which describes it. Drawn by streets.js.
 import earcut from '../vendor/earcut.js';
+import { ways } from './life-ways.js';
 
 export const SUNK = .15, CURB = .16;   // metres: how far the road lies below the sidewalk, how wide the curb stone is
 export const [ROAD, WALK, PLAZA, FACE, STONE, GUTTER] = [0, 1, 2, 3, 4, 5];   // kinds of surface
@@ -12,7 +13,7 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 /** @param b the unpacked bytes of a square */
 export function streets(b) {
   const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges), { marks, curbs } = lines(b.slice(8 + ground));
-  return Object.assign(out, paint(marks, edges), { along: new Float32Array(kerbs(curbs, edges)) });
+  return Object.assign(out, paint(marks, edges), { along: new Float32Array(kerbs(curbs, edges)), ways: ways(marks, curbs, out) });
 }
 
 function surfaces(b, edges) {

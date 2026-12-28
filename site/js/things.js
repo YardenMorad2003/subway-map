@@ -18,9 +18,9 @@ const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f',
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const CARS = [[.25, '#e6e8e8', '#dfe0dd', '#f0f0ee'], [.23, '#141517', '#1b1c1f', '#101214'], [.17, '#5b6065', '#474b50', '#6d7277'], [.12, '#a9adb0', '#b9bcbe', '#989da1'], [.09, '#1f3a63', '#2c5282', '#5b7ea3'], [.07, '#7d1a1c', '#9c2522', '#5a1518'], [.03, '#3c4a40', '#26352f'], [.04, '#8d8373', '#b8ad98', '#4a3a30']];
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 9: s => pick(CARS, s), 10: s => pick(CARS, s), 11: s => pick([[.62, '#e9eaea', '#dcdddb'], [.12, '#1a1b1e'], [.12, '#a7abae', '#62676b'], [.08, '#23426d'], [.06, '#8b2320']], s), 12: s => pick([[.70, '#e8e9e8', '#dddedb'], [.10, '#24487a'], [.08, '#9b2a24'], [.07, '#d2a520'], [.05, '#25603f']], s), 13: () => '#eeb111', 14: s => LINES[s % LINES.length] };
-const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
+export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
 
-const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uNow;
+export const PLACE = `attribute vec4 tint, spot, tone; varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   /** Is this light on? The first bit of a crossing's number says which of its two streets the signal is for, the others when its turn begins. */
   float lit(float made, float seed) {
@@ -41,7 +41,7 @@ const LIGHT = `varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float
     return c * (mix(.10, dim, uDay) + (1. - uDay) * smoothstep(.2, 2.4, deep) * vec3(.62, .56, .42)); }`;
 
 /** Marks out a material that draws a kind of thing wherever the list says. */
-function placed(m, uniforms) {
+export function placed(m, uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned(normal);')
