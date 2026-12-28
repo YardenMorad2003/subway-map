@@ -156,14 +156,15 @@ export class Moves {
   /** Go round whoever has stopped ahead, if there is room in the next lane. */
   pass(v) {
     const l = v.l; for (const [k, m] of this.beside(l).entries()) {
-      if (!m || m.b !== l.b) continue; l.at(v.s, A); const [s, off] = m.find(A.x, A.y); if (s < v.long + 7 || m.len - s < 14 || m.list.some(o => o.halt && o.s > s - 5 && o.s < s + 45 || o.s - o.long < s + 3 + v.v * .8 && o.s > s - v.long - 3 - max(0, o.v - v.v * .6) * 2.2)) continue;
-      l.list.splice(l.list.indexOf(v), 1); v.l = m; v.s = s; v.slip = v.tail = off; m.list.push(v); m.list.sort((a, c) => c.s - a.s); v.sway = k ? 2 : 1; v.swing = this.clock + 3; this.choose(v); return true;
+      if (!m || m.b !== l.b) continue; l.at(v.s, A); const [s, off] = m.find(A.x, A.y); if (s < v.long + 7 || m.len - s < 14 || m.list.some(o => o.halt && o.s > s - 5 && o.s < s + 45 || o.s - o.long < s + 8 + v.v * .8 && o.s > s - v.long - 3 - max(0, o.v - v.v * .6) * 2.2)) continue;
+      l.list.splice(l.list.indexOf(v), 1); v.l = m; v.left = l; v.shift = v.s - s; l.leaver = v; v.s = s; v.slip = v.tail = off; m.list.push(v); m.list.sort((a, c) => c.s - a.s); v.sway = k ? 2 : 1; v.swing = this.clock + 3; this.choose(v); return true;
     } return false;
   }
   go(v, dt) {
     const l = v.l, i = l.list.indexOf(v), left = l.len - v.s; let gap = 1e3, speed = 0, stop = 1e3;   // `gap` to the one in front, who goes at `speed`; `stop`: metres to where it must halt
     let least = v.kind === BIKE ? .8 : v.room; if (i > 0) { const o = l.list[i - 1]; gap = o.s - o.long - v.s; speed = o.v; if (o.halt && o.v < 4 && v.kind !== BIKE) { if (gap < 34 && gap > 6 && v.s > v.long + 7 && !v.halt && this.pass(v)) return this.go(v, dt); least = 9; } }
     else { const o = l.last; if (o && o !== v && o.trail.includes(l)) { const over = o.trail[0] === l ? o.s : o.s + o.trail[0].len; if (over < o.long) { gap = left + over - o.long; speed = o.v; } } let n = v.next, more = left; for (let k = 0; n && k < 2 && more < 45; k++) { const o = n.list.at(-1); if (o) { const g = more + o.s - o.long; if (g < gap) { gap = g; speed = o.v; } break; } more += n.len; n = n.into; } }
+    const g = l.leaver; if (g) { if (g.left !== l || abs(g.tail) < .9 || !g.l.list.includes(g)) l.leaver = null; else if (g !== v && g.s + g.shift > v.s) { const to = max(.3, g.s + g.shift - g.long - v.s); if (to < gap) { gap = to; speed = g.v; } } }   // who is changing lanes is still in the way here
     let top = l.fast * v.bold; if (v.next && v.next.fast < top) top = min(top, sqrt(v.next.fast ** 2 + 3.2 * max(0, left))); if (!v.next) stop = left; if (v.halt) { stop = v.halt.at - v.s; if (v.v < .1 && stop < 1) { v.halt.for -= dt; if (v.halt.for < 0) v.halt = null; } }
     if (!l.curve && v.next && left < max(14, v.v * v.v / 3 + 6)) { if (!this.clear(v, left, dt)) stop = left - .2; }
     else if (l.curve && l.way) { const o = l.into, e = o.dir > 0 ? 0 : 1, at = l.len - 6.4 - v.s; if (at > 0 && o.b.walkers[e]) stop = at; }   // people on the crosswalk it turns into
@@ -173,7 +174,7 @@ export class Moves {
     }
     const want = (g, to, least) => { const s = least + max(0, v.v * 1.05 + v.v * (v.v - to) / (2 * sqrt(v.pull * 2.4))); return (s / max(g, .15)) ** 2; }; let a = v.pull * (1 - (v.v / top) ** 4 - max(gap < 900 ? want(gap, speed, least) : 0, stop < 900 ? want(stop + .6, 0, .6) : 0)); a = max(-6.5, min(v.pull, a)); v.pushed = v.pushed === undefined ? a : v.pushed * .4 + a * .6;
     let go = max(0, min(v.v + a * dt, 16)); const step = max(0, min((v.v + go) / 2 * dt, min(gap - .35, stop + .3))); if (step < (v.v + go) / 2 * dt - .02) go = min(go, step / dt); v.v = go; v.s += step; v.d += step; const aside = v.halt ? v.halt.side : 0; if (v.slip !== aside || v.tail !== v.slip) { const d = aside - v.slip; v.slip += Math.sign(d) * min(abs(d), step * min(.40, .06 + abs(d) * .4)); v.tail += (v.slip - v.tail) * min(1, step / v.base); if (abs(v.tail - v.slip) < .004) v.tail = v.slip; }
-    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; v.halt = null; this.choose(v); if (v.car && !v.l.curve) this.pause(v); }
+    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; v.halt = v.left = null; this.choose(v); if (v.car && !v.l.curve) this.pause(v); }
   }
   /** May it cross the stop line, `left` metres ahead? */
   clear(v, left, dt) {
