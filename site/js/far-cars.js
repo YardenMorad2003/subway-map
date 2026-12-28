@@ -9,7 +9,7 @@ import { drive } from './life-moves.js';
 import { BOX, BUS, CAR, CELL, COACH, FIRST, LAST, MANY, PACE, PATCH, SIDE, SLOT, SUV, TINTS, TOWN, VAN } from './far-cars-data.js';
 
 const TOP = 1900, NEAR = 560, MIDDLE = 1250, FAR = 2700, FILES = 6, { min, max, floor, hypot } = Math;   // metres: how high the camera may be; how far each form reaches
-const ROOM = [[2600, 1100], [9000, 5200], [16000, 9000]];   // how many parked cars, and places in the traffic, fit in the list of each form
+const ROOM = [[2600, 1100], [9000, 5200], [22000, 18000]];   // how many parked cars, and places in the traffic, fit in the list of each form
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
 const SHAPES = { [CAR]: [4.75, 1.84, .98, 1.46, -.41, .21, -.26, .05], [SUV]: [4.75, 1.96, 1.10, 1.74, -.485, .23, -.42, .06], [VAN]: [5.8, 2.06, 1.30, 2.45, -.5, .33, -.495, .21], [BOX]: [7.5, 2.5, 1.95, 3.35, -.5, .20, -.5, .20], [BUS]: [12.1, 2.6, 1.25, 3.1, -.5, .5, -.495, .492] };
 /** What drives by: shares in Manhattan and elsewhere, as [share, look]. */
@@ -70,7 +70,7 @@ export class FarCars {
   /** Before each frame. `parked` and `driven`: how far from the camera the real shapes of cars.js reach, for standing and for moving cars; `pixel`: how much of the view a pixel takes; `most`: how much to draw on slow devices, 1 to 0; `cover`: what houses hide (hidden.js). Down in the street only the next kilometre counts. */
   update(camera, on, hour, parked, driven, pixel, most = 1, cover = null) {
     const p = camera.position; if (this.small || !this.have) return; this.object.visible = on && p.y < TOP; if (!this.object.visible) { this.at = null; return; }
-    const u = this.uniforms, up = min(1, max(0, (p.y - 20) / 130)), far = u.uFar.value = min(FAR, 2.8 / pixel) * (.5 + .5 * most) * (.42 + .58 * up), ms = performance.now(); u.uNow.value = this.still ? 0 : Date.now() / 1000 % 3600; u.uBusy.value = drive(hour % 24); u.uNear.value.set(parked, driven);
+    const u = this.uniforms, up = min(1, max(0, (p.y - 20) / 130)), far = u.uFar.value = min(FAR - max(0, p.y - TOP + 400) * (FAR - TOP) / 400, 2.8 / pixel) * (.5 + .5 * most) * (.42 + .58 * up), ms = performance.now(); u.uNow.value = this.still ? 0 : Date.now() / 1000 % 3600; u.uBusy.value = drive(hour % 24); u.uNear.value.set(parked, driven);
     camera.getWorldDirection(this.was); if (this.at && !this.fresh && p.distanceTo(this.at) < 10 + 35 * up && this.was.dot(this.way) > .998 && this.fov === camera.projectionMatrix.elements[0] && Math.abs(this.reach - far) < 40) return;
     this.fresh = false; this.way.copy(this.was); (this.at ||= new THREE.Vector3()).copy(p); this.fov = camera.projectionMatrix.elements[0]; this.reach = far; const { planes } = this.seen.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.z * z + constant < -r) return false; } return true; }, x = p.x, y = -p.z, side = v => floor(v / CELL); for (const l of this.lists.flat()) l.n = 0;
