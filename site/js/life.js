@@ -28,7 +28,7 @@ function moving(m, uniforms) {
       vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin; p.xy = spin + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }`);
     v = own ? swap(v, 'float made = floor(', 'go(); float made = floor(') : swap(v, 'vec3 objectNormal = turned(normal);', 'go(); vec3 objectNormal = turned(normal);'); v = swap(v, 'turned(position)', 'turned(rolled(position))');
     // Nobody wants to look at a car from within: it fades when the camera gets inside.
-    if (!own) v = swap(v, 'vRay = position', 'vOwn.w = made > 17.5 ? kin.z : mix(kin.x, kin.y, uPart); vec3 by = abs(vec3(eye.x * c - eye.z * n, 0., eye.z * c + eye.x * n)) - vec3(kin.w, 0., 1.); vTone.a *= eye.y > 3.5 ? 1. : smoothstep(.1, 1.4, length(max(by, 0.))); vRay = position'); s.vertexShader = v; if (own) return;
+    if (!own) v = swap(v, 'vRay = position', 'vOwn.w = made > 17.5 ? kin.z : mix(kin.x, kin.y, uPart); vec3 by = vec3(abs(eye.x * c - eye.z * n) - kin.w, eye.y - (kin.w > 3.2 ? 3.3 : 1.6), abs(eye.z * c + eye.x * n) - 1.); vTone.a *= smoothstep(.1, 1.4, length(max(by, 0.))); vRay = position'); s.vertexShader = v; if (own) return;
     s.fragmentShader = swap(swap(s.fragmentShader, 'vec3 sky(vec3 r)', `
       /** The amber sign of a bus: a letter for the borough and two digits, in dots. Routes are made up. */
       vec3 dots(vec3 p, vec3 way, float route, float fine) {
@@ -56,7 +56,7 @@ const PERSON = `attribute vec4 limb, a0, a1, a2, a3, high, look0, look1, look2, 
       else if (part == ${PART.FOOT}) P.xy = pedal + position.xy + vec2(0., .05); else if (part == ${PART.CRANK}) { P.xy = hub + position.xy * vec2(1., 0.) - position.y * ${RIDE.arm} * vec2(cos(turn), sin(turn)); }
       else if (part == ${PART.WHEEL}) { vec2 at = limb.w > 127. ? vec2(${RIDE.front}) : vec2(${RIDE.back}); float r = -mod(stand.w, ${(2 * Math.PI * RIDE.r).toFixed(4)}) / ${RIDE.r}; P.xy = bend(position.xy, at, r); M.xy = spun(normal.xy, r); }
     #else
-      float right = way, thR = amp * (.41 * sin(right) + .05), thL = amp * (.05 - .41 * sin(right)), knR = amp * (.10 + .98 * pow(max(cos(right + .35), 0.), 1.4)) + .03, knL = amp * (.10 + .98 * pow(max(-cos(right + .35), 0.), 1.4)) + .03, th = side > 0. ? thR : thL, kn = side > 0. ? knR : knL;
+      float right = way, thR = amp * (.38 * sin(right) + .05), thL = amp * (.05 - .38 * sin(right)), knR = amp * (.10 + .84 * pow(max(cos(right + .35), 0.), 1.4)) + .03, knL = amp * (.10 + .84 * pow(max(-cos(right + .35), 0.), 1.4)) + .03, th = side > 0. ? thR : thL, kn = side > 0. ? knR : knL;
       float low = max(.40 * cos(thR) + .50 * cos(thR - knR), .40 * cos(thL) + .50 * cos(thL - knL)) - .90; vec2 hip = vec2(0., .90);   // the leg that stands carries the body, which dips when the legs are spread
       if (part == ${PART.LEG}) {
         float flat_ = (kn - th) * .8, w = 1. - smoothstep(.05, .14, P.y); P.xy = bend(P.xy, vec2(-.01, .09), flat_ * w); M.xy = spun(M.xy, flat_ * w); w = 1. - smoothstep(.42, .56, position.y); P.xy = bend(P.xy, vec2(.005, .50), -kn * w); M.xy = spun(M.xy, -kn * w); w = 1. - smoothstep(.80, .97, position.y); P.xy = bend(P.xy, hip, th * w); M.xy = spun(M.xy, th * w); if (!skirt && !bare) { P.xz += normal.xz * .006; }
