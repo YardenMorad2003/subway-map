@@ -10,9 +10,9 @@ import { MODELS } from './car-shapes.js';
 
 const { abs, cos, sin, min, max, hypot, floor, atan2, PI, sqrt, random } = Math, CELL = 2000, GRID = 60;
 export const STEP = .5, TURN = 66, AHEAD = 1;   // seconds: from one step to the next; from green to green, as in things.js; how far the model runs before the picture
-export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE] = [9, 10, 11, 12, 13, 20, 21];
+export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE, MOPED] = [9, 10, 11, 12, 13, 20, 21, 22];
 //                    length  wheel base  back axle to middle  front axle to bumper   pull (m/s2); for all but bikes only the last counts, the others are those of the model (car-shapes.js)
-const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36, .97, 1.8], [VAN]: [5.72, 3.57, 1.62, .91, 1.5], [TRUCK]: [7.24, 4.67, 2.05, .95, 1.1], [TAXI]: [4.76, 2.82, 1.40, .96, 2.1], [BUS]: [12.2, 6.30, 2.75, 2.57, 1.0], [BIKE]: [1.75, 1.04, .50, .33, 1.0] };
+const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36, .97, 1.8], [VAN]: [5.72, 3.57, 1.62, .91, 1.5], [TRUCK]: [7.24, 4.67, 2.05, .95, 1.1], [TAXI]: [4.76, 2.82, 1.40, .96, 2.1], [BUS]: [12.2, 6.30, 2.75, 2.57, 1.0], [BIKE]: [1.75, 1.04, .50, .33, 1.0], [MOPED]: [1.88, 1.28, .62, .28, 2.0] };
 const near2 = (a, b) => { let d = (a - b) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }, line = (at, h) => { for (let i = 1; i < at.length; i++) if (h <= at[i][0]) { const [a, u] = at[i - 1], [b, v] = at[i]; return u + (v - u) * (h - a) / (b - a); } return at.at(-1)[1]; };
 // How busy it is: by the hour, and by place, from 0 to 1. Rough guesses, nothing more.
 const DRIVE = [[0, .42], [2, .24], [4, .2], [6, .55], [8, 1], [18, 1], [20, .8], [22, .62], [24, .42]], STROLL = [[0, .20], [2, .07], [5, .05], [7, .45], [8.5, .95], [12, 1], [14, .95], [17.5, 1.1], [20, .75], [22, .42], [24, .20]];
@@ -120,12 +120,12 @@ export class Moves {
       let n = floor(want + random()) - have; if (!all) n = min(n, 3); for (; n > 0 && this.folk.length < this.most[1]; n--) { const s = random() * b.path.len; this.curb(b, side).at(s, A); const d = hypot(A.x - x, A.y - y); if (d < this.walk && (all || d > this.walk - 28)) this.enter(b, side, s); }
     }
   }
-  pick(b) { const r = random(); if (b.main && r < (b.town ? .045 : .03)) return BUS; const q = random(); return b.town ? q < .30 ? TAXI : q < .50 ? SEDAN : q < .83 ? SUV : q < .93 ? VAN : TRUCK : q < .015 ? TAXI : q < .42 ? SEDAN : q < .86 ? SUV : q < .95 ? VAN : TRUCK; }
+  pick(b) { const r = random(); if (b.main && r < (b.town ? .045 : .03)) return BUS; if (r > (b.town ? .955 : .975)) return MOPED; const q = random(); return b.town ? q < .30 ? TAXI : q < .50 ? SEDAN : q < .83 ? SUV : q < .93 ? VAN : TRUCK : q < .015 ? TAXI : q < .42 ? SEDAN : q < .86 ? SUV : q < .95 ? VAN : TRUCK; }
 
   // --- cars, buses and bikes ---
   start(kind, l, s, b) {
-    let [long, base, back, front, pull] = BUILD[kind]; const seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
-    const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = this.dress(true); }
+    let [long, base, back, front, pull] = BUILD[kind]; let seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed, false, this.small); const h = this.hour; while (car?.name === 'school' && !(h > 6.5 && h < 9 || h > 13.5 && h < 16.5)) car = make(kind, seed = floor(random() * 256), false, this.small); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
+    const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null, sign: 0, slip: 0, tail: 0, room: 1.5 + random() * 1.3 }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = this.dress(true); }
     v.route = 1 + floor(random() * 126); v.town = b.town; l.list.push(v); l.list.sort((a, c) => c.s - a.s); this.cars.push(v); this.choose(v); this.place(v); v.h = [v.now, v.now, v.now, v.now].map(q => [...q]);
   }
   leave(v) { const i = v.l.list.indexOf(v); if (i >= 0) v.l.list.splice(i, 1); this.crossing.delete(v); for (const l of [v.l, ...v.trail]) if (l.last === v) l.last = null; }
@@ -138,27 +138,43 @@ export class Moves {
   }
   /** Where it is now: the back axle follows the front one along the way it came. */
   place(v) {
-    const on = (s, to) => { let l = v.l, k = 0; while (s < 0 && v.trail[k]) { l = v.trail[k++]; s += l.len; } return l.at(s, to); }; on(v.s - v.front, A); on(v.s - v.front - v.base, B); const dx = A.x - B.x, dy = A.y - B.y, d = hypot(dx, dy) || 1, turn = atan2(dy, dx); v.x = B.x + dx / d * v.back; v.y = B.y + dy / d * v.back;
+    const on = (s, to) => { let l = v.l, k = 0; while (s < 0 && v.trail[k]) { l = v.trail[k++]; s += l.len; } return l.at(s, to); }; on(v.s - v.front, A); on(v.s - v.front - v.base, B); if (v.slip || v.tail) { A.x -= A.uy * v.slip; A.y += A.ux * v.slip; B.x -= B.uy * v.tail; B.y += B.ux * v.tail; } const dx = A.x - B.x, dy = A.y - B.y, d = hypot(dx, dy) || 1, turn = atan2(dy, dx); v.x = B.x + dx / d * v.back; v.y = B.y + dy / d * v.back;
     v.turn = v.turn === undefined ? turn : v.turn + near2(turn, v.turn); v.now = [v.x, v.y, v.turn, v.d];
   }
   drive() {
     for (let half = 0; half < 2; half++) for (const v of this.cars) this.go(v, STEP / 2);
+    for (const v of this.cars) if (v.car) { const l = v.l, way = l.curve ? l.way : v.next && l.len - v.s < 34 ? v.next.way : 0; v.sign = v.halt && v.halt.at - v.s < 25 ? 3 : v.swing > this.clock ? v.sway : way; if (v.swing && v.swing < this.clock) v.swing = 0; }
     for (const v of this.cars) { v.was = v.brake; v.brake = v.pushed < -.9 || v.v < .15 && v.kind !== BIKE ? 1 : 0; this.place(v); v.h.shift(); v.h.push(v.now); if (!v.next && v.l.len - v.s < 6) v.lost += STEP; else if (v.v > .3) v.idle = 0; else { v.idle = (v.idle || 0) + STEP; if (v.idle > 75 && (v.l.curve || v.idle > 150)) v.lost += STEP; } }   // whoever is stuck for good fades away
+  }
+  /** The lanes beside this one that run the same way: [to the left, to the right], or none. */
+  beside(l) { if (l.next) return l.next; const own = l.b.lanes.map(([off, dir, sort], i) => [off * dir, dir, sort, i]).filter(q => q[1] === l.dir && q[2] !== BIKES), near = s => own.filter(q => (q[0] - l.off) * s > .5).sort((a, c) => (a[0] - c[0]) * s)[0]; return l.next = [1, -1].map(s => { const q = near(s); return q && abs(q[0] - l.off) < 5 ? this.lane(l.b, q[3]) : null; }); }
+  /** Taxis and vans now and then stop beside the parked cars with all blinkers on, where others can get past: only at the edge of a street with a second lane. Decided when they turn into it. */
+  pause(v) {
+    const l = v.l, far = max(26, v.long + 14), share = v.kind === TAXI ? .07 : v.kind === VAN || v.kind === TRUCK ? .10 : 0; if (random() > share || v.car.name === 'school' || l.len < far + 20) return; const [left, right] = this.beside(l); if (!left === !right || l.list.some(o => o.halt)) return;
+    v.halt = { at: far + random() * (l.len - 18 - far), for: v.kind === TAXI ? 9 + random() * 14 : 35 + random() * 60, side: (left ? -1 : 1) * .55 };
+  }
+  /** Go round whoever has stopped ahead, if there is room in the next lane. */
+  pass(v) {
+    const l = v.l; for (const [k, m] of this.beside(l).entries()) {
+      if (!m || m.b !== l.b) continue; l.at(v.s, A); const [s, off] = m.find(A.x, A.y); if (s < v.long + 7 || m.len - s < 14 || m.list.some(o => o.halt && o.s > s - 5 && o.s < s + 45 || o.s - o.long < s + 8 + v.v * .8 && o.s > s - v.long - 3 - max(0, o.v - v.v * .6) * 2.2)) continue;
+      l.list.splice(l.list.indexOf(v), 1); v.l = m; v.left = l; v.shift = v.s - s; l.leaver = v; v.s = s; v.slip = v.tail = off; m.list.push(v); m.list.sort((a, c) => c.s - a.s); v.sway = k ? 2 : 1; v.swing = this.clock + 3; this.choose(v); return true;
+    } return false;
   }
   go(v, dt) {
     const l = v.l, i = l.list.indexOf(v), left = l.len - v.s; let gap = 1e3, speed = 0, stop = 1e3;   // `gap` to the one in front, who goes at `speed`; `stop`: metres to where it must halt
-    if (i > 0) { const o = l.list[i - 1]; gap = o.s - o.long - v.s; speed = o.v; }
+    let least = v.kind === BIKE ? .8 : v.room; if (i > 0) { const o = l.list[i - 1]; gap = o.s - o.long - v.s; speed = o.v; if (o.halt && o.v < 4 && v.kind !== BIKE) { if (gap < 34 && gap > 6 && v.s > v.long + 7 && !v.halt && this.pass(v)) return this.go(v, dt); least = 9; } }
     else { const o = l.last; if (o && o !== v && o.trail.includes(l)) { const over = o.trail[0] === l ? o.s : o.s + o.trail[0].len; if (over < o.long) { gap = left + over - o.long; speed = o.v; } } let n = v.next, more = left; for (let k = 0; n && k < 2 && more < 45; k++) { const o = n.list.at(-1); if (o) { const g = more + o.s - o.long; if (g < gap) { gap = g; speed = o.v; } break; } more += n.len; n = n.into; } }
-    let top = l.fast * v.bold; if (v.next && v.next.fast < top) top = min(top, sqrt(v.next.fast ** 2 + 3.2 * max(0, left))); if (!v.next) stop = left;
+    const g = l.leaver; if (g) { if (g.left !== l || abs(g.tail) < .9 || !g.l.list.includes(g)) l.leaver = null; else if (g !== v && g.s + g.shift > v.s) { const to = max(.3, g.s + g.shift - g.long - v.s); if (to < gap) { gap = to; speed = g.v; } } }   // who is changing lanes is still in the way here
+    let top = l.fast * v.bold; if (v.next && v.next.fast < top) top = min(top, sqrt(v.next.fast ** 2 + 3.2 * max(0, left))); if (!v.next) stop = left; if (v.halt) { stop = v.halt.at - v.s; if (v.v < .1 && stop < 1) { v.halt.for -= dt; if (v.halt.for < 0) v.halt = null; } }
     if (!l.curve && v.next && left < max(14, v.v * v.v / 3 + 6)) { if (!this.clear(v, left, dt)) stop = left - .2; }
     else if (l.curve && l.way) { const o = l.into, e = o.dir > 0 ? 0 : 1, at = l.len - 6.4 - v.s; if (at > 0 && o.b.walkers[e]) stop = at; }   // people on the crosswalk it turns into
     if (l.curve) for (const o of this.crossing) {   // others on the same crossing: follow who goes to the same lane, and stop short of who is in the way
       if (o === v || o.l === l || !o.l.curve || abs(o.x - v.x) + abs(o.y - v.y) > 45) continue; if (o.l.into === l.into) { const g = left - (o.l.len - o.s) - o.long; if (o.l.len - o.s < left && g < gap && (g > -1 || o.l.from !== l.from)) { gap = max(g, .3); speed = o.v; } continue; }
       if (o.l.from === l.from) continue; const mine = this.meets(o.l, l), theirs = this.meets(l, o.l); if (mine > v.s + .5 && theirs < o.s + 1.5 && theirs > o.s - o.long - 1.5) stop = min(stop, max(0, mine - 2.4 - v.s));
     }
-    const want = (g, to, least) => { const s = least + max(0, v.v * 1.05 + v.v * (v.v - to) / (2 * sqrt(v.pull * 2.4))); return (s / max(g, .15)) ** 2; }; let a = v.pull * (1 - (v.v / top) ** 4 - max(gap < 900 ? want(gap, speed, v.kind === BIKE ? .8 : 1.9) : 0, stop < 900 ? want(stop + .6, 0, .6) : 0)); a = max(-6.5, min(v.pull, a)); v.pushed = v.pushed === undefined ? a : v.pushed * .4 + a * .6;
-    let go = max(0, min(v.v + a * dt, 16)); const step = max(0, min((v.v + go) / 2 * dt, min(gap - .35, stop + .3))); if (step < (v.v + go) / 2 * dt - .02) go = min(go, step / dt); v.v = go; v.s += step; v.d += step;
-    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; this.choose(v); }
+    const want = (g, to, least) => { const s = least + max(0, v.v * 1.05 + v.v * (v.v - to) / (2 * sqrt(v.pull * 2.4))); return (s / max(g, .15)) ** 2; }; let a = v.pull * (1 - (v.v / top) ** 4 - max(gap < 900 ? want(gap, speed, least) : 0, stop < 900 ? want(stop + .6, 0, .6) : 0)); a = max(-6.5, min(v.pull, a)); v.pushed = v.pushed === undefined ? a : v.pushed * .4 + a * .6;
+    let go = max(0, min(v.v + a * dt, 16)); const step = max(0, min((v.v + go) / 2 * dt, min(gap - .35, stop + .3))); if (step < (v.v + go) / 2 * dt - .02) go = min(go, step / dt); v.v = go; v.s += step; v.d += step; const aside = v.halt ? v.halt.side : 0; if (v.slip !== aside || v.tail !== v.slip) { const d = aside - v.slip; v.slip += Math.sign(d) * min(abs(d), step * min(.40, .06 + abs(d) * .4)); v.tail += (v.slip - v.tail) * min(1, step / v.base); if (abs(v.tail - v.slip) < .004) v.tail = v.slip; }
+    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; v.halt = v.left = null; this.choose(v); if (v.car && !v.l.curve) this.pause(v); }
   }
   /** May it cross the stop line, `left` metres ahead? */
   clear(v, left, dt) {
