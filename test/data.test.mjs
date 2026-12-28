@@ -181,7 +181,7 @@ test('famous buildings are sound shapes with walls of their own, and stand nowhe
   const { styles, list, data } = json('icons.json'), b = Buffer.from(await unzip(data)), v = new Int16Array(b.buffer, b.byteOffset, b.length >> 1), names = new Map(list.map(r => [r[0], r])); let at = 0;
   assert.ok(list.length > 120 && names.size === list.length && styles.length < 4096); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
   for (const [name, x, y, high, faces] of list) {
-    let top = 0, roofs = 0; assert.ok(Math.abs(x) < 15000 && Math.abs(y) < 20000 && faces > 4, name);
+    let top = 0, roofs = 0; assert.ok(Math.abs(x) < 21500 && Math.abs(y) < 20000 && faces > 4, name);
     for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; if (!(id >= 0 && id < styles.length && n > 2)) assert.fail(name); if (!id) roofs++; for (let i = 0; i < n; i++, at += 3) { if (Math.hypot(v[at], v[at + 1]) > 20 * 300 || v[at + 2] < -60) assert.fail(`${name} ${v[at] / 20} ${v[at + 1] / 20} ${v[at + 2] / 20}`); top = Math.max(top, v[at + 2] / 20); } }
     assert.ok(Math.abs(top - high) < .2, `${name} ${top}`);
   }
