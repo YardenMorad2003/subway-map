@@ -19,11 +19,11 @@ async function sheet(url) {
 const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile';
 const col = (x, z) => (x / KX + LON0 + 180) / 360 * 2 ** z, row = (y, z) => (1 - Math.asinh(Math.tan((y / KY + LAT0) * Math.PI / 180)) / Math.PI) / 2 * 2 ** z;
 const CURVE = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** .92);
-/** One of them, still packed; null where there is none. The last few hundred are kept, about 5 MB, because pieces side by side share tiles. */
-const kept = new Map();
+/** One of them, still packed; null where there is none. The last ones are kept, because pieces side by side share tiles: up to 15 MB on computers, 1 MB on phones. */
+const kept = new Map(); let most = 900;
 function tile(url) {
-  let t = kept.get(url); if (t) return t; t = fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
-  t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > 300) kept.delete(kept.keys().next().value); return t;
+  let t = kept.get(url); if (t) { kept.delete(url); kept.set(url, t); return t; } t = fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
+  t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > most) kept.delete(kept.keys().next().value); return t;
 }
 /** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out. */
 function tiles(from, [west, north, size, z], some) {
@@ -100,6 +100,7 @@ async function work() {
   open?.image.close(); open = null; busy = false;
 }
 onmessage = async ({ data: j }) => {
+  if (j.tight === 'etc') most = 60;
   try { [j.list, , j.over, j.under] = await Promise.all([j.live && tiles(j.under ? JERSEY : !j.url ? TILES : j.fine ? FINE : CITY(2016), j.live, j.under || j.url && !j.fine), j.url && file(j.url), j.url && j.live && !j.fine && newer(j.url.replace(/0\/[^/]*$/, ''), j.live), j.under && tiles(TILES, [...j.live.slice(0, 3), j.under])]); } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
   queue.push(j); work();
 };
