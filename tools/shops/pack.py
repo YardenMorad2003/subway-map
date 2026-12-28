@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, grey_opening
 
 ROOMS = 'deli market cafe restaurant bar pizza clothes books pharmacy bank salon spa laundry wine thrift phones office empty'.split(); SHOWS = 'food cakes curtain figures gifts bottles care plants shoes tools seats'.split()
 LAYERS = ROOMS + ['show_' + s for s in SHOWS] + ['fruit', 'flowers', 'papers', 'scrawl']; W, H, R = 512, 304, random.Random(4)
@@ -38,6 +38,11 @@ def papers():
     return m.resize((W, H), Image.LANCZOS), Image.new('L', (256, 152), 255)
 
 
+def far_away(m):
+    """How far in things are, made calm: thin things (lamps, chair legs) go to what is behind them and gaps close, because the look into the room (site/js/shops.js) tears what has ragged edges."""
+    v = np.array(m.resize((256, 152), Image.LANCZOS)); v = grey_closing(v, (7, 7)); v = grey_opening(v, (9, 9)); return Image.fromarray(np.clip(gaussian_filter(v.astype(float), 1.6), 0, 255).astype(np.uint8))
+
+
 def scrawl():
     """Spray paint on a shutter, no words: two quick tags, and two rows of fat outlined shapes. One in each quarter of the picture."""
     k = 3; tone = Image.new('RGB', (W * k, H * k), '#20242c'); mask = Image.new('L', tone.size, 0); d, a = ImageDraw.Draw(tone), ImageDraw.Draw(mask); q = W * k / 4
@@ -60,7 +65,7 @@ if __name__ == '__main__':
             p = f'{work}/{name}.png'
             if not os.path.exists(p): print('missing', name); continue
             m = Image.open(p)
-            if name in ROOMS: c, a = m.convert('RGB').resize((W, H), Image.LANCZOS), Image.open(f'{work}/{name}_far.png').convert('L').resize((256, 152))
+            if name in ROOMS: c, a = m.convert('RGB').resize((W, H), Image.LANCZOS), far_away(Image.open(f'{work}/{name}_far.png').convert('L'))
             else:   # colours run on beyond the edges of things, or these would get dark rims
                 v = np.array(m.convert('RGBA')); near = distance_transform_edt(v[..., 3] < 200, return_distances=False, return_indices=True); v[..., :3] = v[..., :3][tuple(near)]; c = Image.fromarray(v[..., :3]).filter(ImageFilter.GaussianBlur(.3)).resize((W, H), Image.LANCZOS); a = Image.fromarray(v[..., 3]).resize((256, 152), Image.LANCZOS)
                 if (v[..., 3] < 200).any(): far = np.array(a.resize((W, H))) < 8; q = np.array(c); q[far] = q[~far].mean(0); c = Image.composite(Image.fromarray(q).filter(ImageFilter.GaussianBlur(6)), c, Image.fromarray((far * 255).astype(np.uint8)))

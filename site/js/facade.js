@@ -129,7 +129,7 @@ export const FACADE = `
     veil = max(veil, shade(q, ray, vec2(.02, top + 1.1), vec2(wide_ - .02, top + 1.22), .14, w)); lamp = 0.;
     float open = inside(L, R, q.x, w.x) * (1. - smoothstep(top - w.y, top + w.y, q.y));
     if (open > 0.) {
-      vec3 s; float gloss = 0., bright = 0.; vec2 h = q + slip * .15, bow = vec2(0.); bool shut = d < (uDay < .5 ? .30 : .07); float deep = .15; s = metal;
+      vec3 s; float gloss = 0., bright = 0.; vec2 h = q + slip * .15, bow = vec2(0.); bool shut = d < (uDay < .5 ? .17 : .04); float deep = .15; s = metal;
       if (shut) { bow = tilt; tilt = vec2(0.); s = shutter(h, w, b); vec2 z = tilt; tilt = bow; bow = z; s = mix(s, metal, 1. - inside(L + .06, R - .06, h.x, w.x)); }
       else {
         float dw = 1.05, dx = a < .4 ? L + .12 : a < .75 ? R - dw - .12 : wide_ * .5 - dw * .5, way = inside(dx - .08, dx + dw + .08, h.x, w.x), panes = max(1., floor((R - L) / 1.7 + .5)), pw = (R - L) / panes, sill = .28 + .34 * b; vec4 r; vec2 p = h; bool door = way > .5;
