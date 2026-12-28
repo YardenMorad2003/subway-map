@@ -207,8 +207,8 @@ def langham():
 
 
 def hsbc():
-    """452 Fifth Avenue: a tower of dark green-blue glass by Attia & Perkins, 1985, bent around the Knox Hat Building of 1902 (drawn below)."""
-    glass = style('hsbc', '4f6468', '2f4348', '3b5054', bay=1.5, floor=3.85, x=(.04, .96), y=(.24, .97), shine=.45, gloss=1, vary=.3); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
+    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below)."""
+    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
 
 
 def hutton():
@@ -684,6 +684,23 @@ OWN_WALLS = {
 }
 
 
+AGAINST = {'Navarre Building': 'ws', 'Bricken Casino Building': 'e', '1400 Broadway': 'e', '1450 Broadway': 'e', '10 Times Square': 'n', 'Row NYC': 'e', 'Warwick Hotel': 'en', '530 Seventh Avenue': 'w', 'Lefcourt Manhattan Building': 'en', 'Park Central Hotel': 'w'}   # buildings of the first tables with a neighbour close by on these sides
+
+
+def party(b):
+    """Gives a building of the first tables common brick on the sides where it stands against a neighbour, as loft() does."""
+    sides = next((v for k, v in AGAINST.items() if b.name.startswith(k)), '')
+    if not sides: return b
+    k = SIDES[len(b.name) % 5]; name = f'side {k}'
+    if name not in NAMES: strong(name, k, '1f2326', bay=6.8, floor=3.7, x=(.40, .57), y=(.3, .72), deep=.2, gloss=.45, vary=1.)
+    every = np.concatenate([p[:, :2] @ b.R.T for _, p in b.faces]); lo, hi = every.min(0), every.max(0)
+    for i, (id_, p) in enumerate(b.faces):
+        if not id_: continue
+        q = p[:, :2] @ b.R.T; near = dict(w=q[:, 0].max() < lo[0] + 1.6, e=q[:, 0].min() > hi[0] - 1.6, s=q[:, 1].max() < lo[1] + 1.6, n=q[:, 1].min() > hi[1] - 1.6)
+        if any(near[w] for w in sides): b.faces[i] = (NAMES[name], p)
+    return b
+
+
 def cornice(b, level, sides):
     """A ledge of stone around the roof on the street sides; it catches the light and throws a line of shade. How far it stands out is a guess."""
     roof = [shapely.make_valid(shapely.Polygon(p[:, :2])) for id_, p in b.faces if not id_ and abs(p[:, 2].mean() - level) < .3 and np.ptp(p[:, 2]) < .3]
@@ -867,15 +884,21 @@ def six_1301():
     return modelled('1301 Avenue of the Americas', 1023161, lambda z, n, c, lo, hi, a: None if up(n) else crown if lo > 174 else long_ if abs(n[1]) > .7 else short, cuts=[174.8])
 
 
+def nelson():
+    """Nelson Tower, 450 Seventh Avenue, H. Craig Severance, 1931: brown-grey brick piers with the windows in dark upright stripes between them, and white terracotta at the top. Where the white begins is by eye."""
+    wall = strong('nelson', '7d6f5e', '1c1f22', '2c2825', bay=2.3, floor=3.5, x=(.30, .74), y=(.2, .84), deep=.4, gloss=.45, vary=.8); crown = strong('nelson crown', 'bfbab0', '24282b', '8f8b84', bay=2.3, floor=4.4, x=(.30, .72), y=(.16, .86), deep=.4, gloss=.4, vary=.6); foot = masonry('lime store')
+    return modelled('Nelson Tower', 1014408, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 13 else crown if lo > 149 else wall, cuts=[12.5, 149.5], least=2)
+
+
 def hilton():
     """New York Hilton, William B. Tabler, 1963: a thin slab with small folded windows of blue-grey glass on the long sides, blank ends of pale stone, and one tall floor with dark openings under the roof; below it a low block. Walls by eye."""
     side = strong('hilton', '5f6872', '202a38', '3a4450', bay=2.75, floor=2.75, x=(.08, .92), y=(.14, .84), gloss=.45, vary=.45, deep=.3); end = strong('hilton end', 'bdb7aa', kind='solid'); top = strong('hilton top', 'b4b2ab', '2b3638', bay=9.2, floor=8.8, x=(.05, .95), y=(.12, .84), gloss=.4, vary=.6, night=.2); foot = masonry('lime store')
     return modelled('New York Hilton Midtown', 1023163, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 27 else end if abs(n[0]) > .7 else top if lo > 138 else side, cuts=[21, 140.6])
 
 
-ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower', '53 West 53', '1301 Avenue', 'New York Hilton', '1345 Avenue')   # tops drawn by hand, or a twin in site/js/famous-*.js
+ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Building', 'British Empire Building', 'La Maison', 'Carnegie Hall', '4 Times Square', 'Times Square Tower', 'Javits', 'Hampshire House', 'Crown Building', 'McGraw-Hill', 'New York City Center', 'Bush Tower', '53 West 53', '1301 Avenue', 'New York Hilton', '1345 Avenue', 'Nelson Tower')   # tops drawn by hand, or a twin in site/js/famous-*.js
 
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [b if b.name.startswith(ASIS) else topped(b) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton()] + [loft(*r) for r in LOFTS]
+    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson()] + [loft(*r) for r in LOFTS]
