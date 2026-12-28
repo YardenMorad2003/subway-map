@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Takes the boxes that stood for the towers of the great bridges out of the buildings, because bridge-shapes.js draws the towers now.
+"""Makes room for the bridges of bridge-shapes.js: takes the boxes that stood for the towers of the great ones out of the buildings, and the roads that lay on the water below bridges out of the streets.
 
-usage: python3 tools/bridges/clear.py site/data      (run it again after tools/shapes/pack.py or tools/tight.py; what is cleared already is left alone)
+usage: python3 tools/bridges/clear.py site/data      (run it again after tools/shapes/pack.py, tools/tight.py or tools/streets/pack.py; what is cleared already is left alone)
 
 A building stays in its list, so that nothing else has to be packed anew, but all its corners fall on one point.
+wet.json holds the outlines of the roads on the water, in metres: what tools/streets/pack.py had outside the map's land, where the city's map has a bridge.
 """
 import base64
 import json
@@ -13,6 +14,7 @@ import sys
 import zlib
 
 import numpy as np
+import shapely
 
 HIGH, NEAR = 60, 60   # metres: only what is as high as a tower, and starts this close to the middle of one
 KEEP = {92}           # the tram's tower beside the Queensboro Bridge
@@ -55,17 +57,54 @@ def boxes(b, cell, towers):
     return done
 
 
+def numbers(b):
+    """Whole numbers of one byte for every 7 bits, the sign last, and where each ends."""
+    a = np.frombuffer(b, np.uint8); end = np.flatnonzero(a < 128); start = np.r_[0, end[:-1] + 1]; k = np.arange(len(a)) - np.repeat(start, end - start + 1)
+    v = np.add.reduceat((a & 127).astype(np.int64) << 7 * k, start); return np.where(v & 1, -(v + 1 >> 1), v >> 1).tolist(), (end + 1).tolist()
+
+
+def packed(v):
+    out = bytearray()
+    for n in v:
+        n = n * 2 if n >= 0 else -n * 2 - 1
+        while n > 127: out.append(n & 127 | 128); n >>= 7
+        out.append(n)
+    return out
+
+
+def roads(b, cell, wet):
+    """A square of g/, see tools/streets/pack.py: its surfaces without what lies on the water."""
+    n = int.from_bytes(b[:4], 'little'); ground = bytes(b[8:8 + n]); v, end = numbers(ground); at = done = 0; new = bytearray(); here = lambda i: end[i - 1] if i else 0
+    for t in range(16):
+        ox, oy = cell[0] * 2000 + t % 4 * 500, cell[1] * 2000 + t // 4 * 500; count = v[at]; at += 1; parts = []; near = shapely.intersection(wet, shapely.box(ox - 50, oy - 50, ox + 550, oy + 550))
+        for _ in range(count):
+            first = at; kind, way, many = v[at:at + 3]; at += 3; rings = []
+            for _ in range(many): c = v[at]; rings.append(np.cumsum(np.array(v[at + 1:at + 1 + 2 * c]).reshape(-1, 2), 0) / 10 + (ox, oy)); at += 1 + 2 * c
+            whole = shapely.make_valid(shapely.Polygon(rings[0], [r for r in rings[1:] if len(r) > 2])) if many and len(rings[0]) > 2 else None
+            if whole is None or near.is_empty or shapely.intersection(whole, near).area < 25: parts.append(ground[here(first):here(at)]); continue
+            done += 1
+            for p in shapely.get_parts(shapely.get_parts(shapely.difference(whole, near))):
+                if p.geom_type != 'Polygon' or p.area < 4: continue
+                s = [kind, way, 1 + len(p.interiors)]
+                for r in [p.exterior, *p.interiors]: q = np.round((shapely.get_coordinates(r)[:-1] - (ox, oy)) * 10).astype(int); s += [len(q), *np.diff(q, axis=0, prepend=0).ravel().tolist()]
+                parts.append(packed(s))
+        new += packed([len(parts)]) + b''.join(parts)
+    if done: b[:8 + n] = len(new).to_bytes(4, 'little') + b[4:8] + new
+    return done
+
+
 if __name__ == '__main__':
     site = sys.argv[1]; towers = [(b['at'][0] + b['way'][0] * t[0], b['at'][1] + b['way'][1] * t[0]) for b in json.load(open(f'{site}/bridges.json'))['great'] for t in b.get('towers') or []]
-    for kind, side, work in (('d', 3, real), ('f', 12, boxes), ('m', 6, boxes)):
+    wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wet.json')))]); shapely.prepare(wet)
+    beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}; x0, y0, x1, y1 = (math.floor(v / 2000) for v in wet.bounds)
+    under = {(i, j) for i in range(x0, x1 + 1) for j in range(y0, y1 + 1) if wet.intersects(shapely.box(i * 2000, j * 2000, i * 2000 + 2000, j * 2000 + 2000))}
+    for kind, side, work, cells, what in (('d', 3, real, beside, towers), ('f', 12, boxes, beside, towers), ('m', 6, boxes, beside, towers), ('g', 3, roads, under, wet)):
         files = {}
-        for x, y in towers:
-            for i in {math.floor((x + q) / 2000) for q in (-NEAR, NEAR)}:
-                for j in {math.floor((y + q) / 2000) for q in (-NEAR, NEAR)}: files.setdefault(f'{site}/{kind}/{i // side}_{j // side}.json', set()).add((i, j))
+        for i, j in sorted(cells): files.setdefault(f'{site}/{kind}/{i // side}_{j // side}.json', []).append((i, j))
         for f, cells in files.items():
             if not os.path.exists(f): continue
             data = json.load(open(f)); done = 0
             for cell in cells:
                 k = f'{cell[0]}_{cell[1]}'
-                if k in data: b = unpack(data[k]); n = work(b, cell, towers); done += n; data[k] = pack(b) if n else data[k]
+                if k in data: b = unpack(data[k]); n = work(b, cell, what); done += n; data[k] = pack(b) if n else data[k]
             if done: json.dump(data, open(f, 'w'), separators=(',', ':')); print(f, done)

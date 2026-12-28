@@ -70,7 +70,7 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small) {
 /** Lamps, the strings of lights on the cables (white and blue) and the red lights on the towers, as points that keep a least size. */
 function lightMaterial(uReal) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay, uHazeFar: shared.uHazeFar, uReal, uHigh: { value: 800 } },
-    vertexShader: `attribute float sort; uniform float uHigh; varying vec3 vC; varying float vK; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, size = (sort < 1.5 ? 1.7 : sort < 2.5 ? .9 : 1.6) * uHigh * projectionMatrix[1][1] / max(d, 1.) * .5, least = uHigh / 420.; gl_PointSize = max(size, least); vK = clamp(size / least, sort < 1.5 ? .16 : .34, 1.) * (1. - smoothstep(9000., 22000., d)); vC = sort < 1.5 ? vec3(1., .66, .34) : sort < 2.5 ? vec3(.72, .84, 1.) : vec3(1., .12, .08); }`,
+    vertexShader: `attribute float sort; uniform float uHigh; varying vec3 vC; varying float vK; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, size = (sort < 1.5 ? 1.7 : sort < 2.5 ? .9 : 1.6) * uHigh * projectionMatrix[1][1] / max(d, 1.) * .5, least = uHigh / 360.; gl_PointSize = max(size, least); vK = clamp(size / least, sort < 1.5 ? .38 : .72, 1.) * (1. - smoothstep(9000., 22000., d)); vC = sort < 1.5 ? vec3(1., .66, .34) : sort < 2.5 ? vec3(.72, .84, 1.) : vec3(1., .12, .08); }`,
     fragmentShader: `uniform float uDay, uReal; varying vec3 vC; varying float vK; void main() { float d = length(gl_PointCoord - .5) * 2., g = exp(-d * d * 5.) - .007; if (g <= 0.) discard; gl_FragColor = vec4(vC * g * vK * (1. - uDay) * (.35 + .65 * uReal), 1.);\n#include <colorspace_fragment>\n }` });
 }
 
@@ -109,7 +109,7 @@ export class Bridges {
   drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
   /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
   update(camera, pixel, high, cars, time, D) {
-    this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6; if (!this.ready) return; const p = camera.position, moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; this.flow.update(this.items, p, cars, time); if (!moved) return; (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6; if (!this.ready) return; const p = camera.position, moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.items, p, cars, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
     let left = 14 - this.waiting; const todo = [];
     for (const v of this.items) {
       const d = v.d = this.away(v, p.x, -p.z, p.y), show = v.always ? d < 60000 : d < (this.small ? 3500 : SEEN), fine = show && d < v.near;
@@ -117,5 +117,6 @@ export class Bridges {
       const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
+    this.flow.update(this.items, p, cars, time);
   }
 }

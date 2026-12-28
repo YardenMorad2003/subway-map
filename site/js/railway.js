@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { at, laneAt, serves } from './network.js';
 import { light } from './light.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
-import { Viaduct, build, footing, paint } from './viaduct.js';
+import { Viaduct, build, carried, footing, paint } from './viaduct.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
 export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, ...light };
@@ -179,7 +179,7 @@ export class Tracks {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 15)), yaw = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
     for (let i = 0; i < n; i++) {
       const t = (i + .5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, h = a[2] + (b[2] - a[2]) * t - 1.5;
-      if (h < 2) continue;
+      if (h < 2 || carried(x, y)) continue;
       const k = Math.floor(x / 2500) + '_' + Math.floor(y / 2500); if (!cells.has(k)) cells.set(k, []);
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), rx = (b[1] - a[1]) / (L || 1), ry = -(b[0] - a[0]) / (L || 1), w = footing(half), wide = steel ? .55 : 1.1;
       for (const s of [-1, 1]) cells.get(k).push([new THREE.Matrix4().compose(new THREE.Vector3(x + rx * w * s, 0, -(y + ry * w * s)), q, new THREE.Vector3(wide, h, wide)), tone]);

@@ -61,6 +61,7 @@ for b in GREAT:
     for i in range(k - 1, -1, -1): h[i] = max(h[i], h[i + 1] - top * (at[i + 1] - at[i]))
     h[1:-1] = (h[:-2] + 2 * h[1:-1] + h[2:]) / 4; b.update(at=[round(float(q), 2) for q in c], way=[round(float(q), 5) for q in u], high=[round(float(q), 2) for q in h]); great.append(b); print(b['name'], b['at'], b['way'], 'deck', round(h[0], 1), round(h.max(), 1), round(h[-1], 1))
     wide = half + 9; r = lambda s, o: c + u * s + n * o; own = max(half + 5 if side else wide, 0); boxes.append((shapely.Polygon([r(s0, -own), r(s1, -own), r(s1, own), r(s0, own)]), [(r(s0, 0), h[0]), (r(s1, 0), h[-1])]))
+    if 'out' in b: e, f = (s0 - b['out'][1], s0) if b['out'][0] < 0 else (s1, s1 + b['out'][1]); boxes.append((shapely.Polygon([r(e, -wide), r(f, -wide), r(f, wide), r(e, wide)]), []))
 box = shapely.union_all([a for a, _ in boxes])
 
 # --- which decks are raised

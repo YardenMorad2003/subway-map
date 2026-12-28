@@ -47,7 +47,9 @@ class Bridge extends Bag {
   constructor(b) { super(); this.b = b; const l = hypot(...b.way); this.u = [b.way[0] / l, b.way[1] / l]; this.v = [-this.u[1], this.u[0]]; }
   spot(s, o, h) { return [this.u[0] * s + this.v[0] * o, h, -(this.u[1] * s + this.v[1] * o)]; }
   get S() { return [this.u[0], 0, -this.u[1]]; } get O() { return [this.v[0], 0, -this.v[1]]; }
-  high(s) { const { high, s: [a, b] } = this.b, n = high.length - 1, x = max(0, min(n, (s - a) / 20)), i = min(n - 1, floor(x)); if (i === n - 1) { const from = a + i * 20; return high[i] + (high[n] - high[i]) * max(0, min(1, (s - from) / (b - from || 1))); } return high[i] + (high[i + 1] - high[i]) * (x - i); }
+  /** The deck's height. `out` is where the map knows nothing of a bridge's far end: from there its road comes down to the ground, made up. */
+  high(s) { const { high, s: [a, b], out } = this.b; if (out && (s < a) === out[0] < 0 && (s < a || s > b)) { const t = min(1, (s < a ? a - s : s - b) / out[1]), h = s < a ? high[0] : high.at(-1); return max(.2, h * (1 - t * t * (3 - 2 * t))); } return this.known(s); }
+  known(s) { const { high, s: [a, b] } = this.b, n = high.length - 1, x = max(0, min(n, (s - a) / 20)), i = min(n - 1, floor(x)); if (i === n - 1) { const from = a + i * 20; return high[i] + (high[n] - high[i]) * max(0, min(1, (s - from) / (b - from || 1))); } return high[i] + (high[i + 1] - high[i]) * (x - i); }
   beam(a, b, w, t, side, thin = true, ends = false) { this.bar(this.spot(...a), this.spot(...b), w, t, side, ends, thin); }
   /** A block standing on a rectangle, narrower at the top if s2, o2 are given. */
   block(s, o, h0, h1, ds, do_, ds2 = ds, do2 = do_, lid = true, o2 = o, s2 = s) {
@@ -98,9 +100,10 @@ function lamp(g, s, o, h, to, tall = 9, fine = true) {
 function lanes(g, s0, s1, fine) {
   const { b } = g, at = steps(s0, s1, 20).flatMap(s => [s]), seen = new Set(); for (const s of at) seen.add(s);
   for (const [o0, o1, kind, dh, n, way] of b.decks) {
-    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = ['#4a4a4b', '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100);
+    if (dh < 0 && (s1 <= b.s[0] || s0 >= b.s[1])) continue;
+    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = ['#4a4a4b', '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100), from = way > 0 ? w : 0;   // the yellow line is to the left of the drivers
     for (let i = 1; i < at.length; i++) {
-      const a = at[i - 1], c = at[i], ha = g.high(a) + dh, hc = g.high(c) + dh; g.color(tint, made); g.face([g.spot(a, o0, ha), g.spot(c, o0, hc), g.spot(c, o1, hc), g.spot(a, o1, ha)], [0, 1, 0], [[a, 0], [c, 0], [c, w], [a, w]], look);
+      const a = at[i - 1], c = at[i], ha = g.high(a) + dh, hc = g.high(c) + dh; g.color(tint, made); g.face([g.spot(a, o0, ha), g.spot(c, o0, hc), g.spot(c, o1, hc), g.spot(a, o1, ha)], [0, 1, 0], [[a, from], [c, from], [c, w - from], [a, w - from]], look);
       g.color(b.paint, UNDER, .8); g.face([g.spot(a, o0, ha - thick), g.spot(c, o0, hc - thick), g.spot(c, o1, hc - thick), g.spot(a, o1, ha - thick)], [0, -1, 0], [[a, 0], [c, 0], [c, w], [a, w]], w);
       for (const [o, q] of [[o0, -1], [o1, 1]]) { g.color(b.paint, STEEL); const n = g.O.map(v => v * q); g.face([g.spot(a, o, ha - thick), g.spot(c, o, hc - thick), g.spot(c, o, hc), g.spot(a, o, ha)], n, [[a, 0], [c, 0], [c, thick], [a, thick]], thick);
         const tall = kind === 2 ? 1.25 : 1.05, high = kind === 2 && abs(o) > 13 && dh === 0 && abs(o) === max(...b.decks.map(d => max(abs(d[0]), abs(d[1])))) ? 2.6 : tall;
@@ -111,7 +114,7 @@ function lanes(g, s0, s1, fine) {
   }
   const main = b.decks.filter(d => d[2] === 0).sort((a, c) => c[3] - a[3]), up = main[0]?.[3] ?? 0, edge = main.filter(d => d[3] === up), o0 = min(...edge.map(d => d[0])), o1 = max(...edge.map(d => d[1]));
   for (let s = ceil(s0 / 42) * 42; s < s1; s += 42) { if (b.towers?.some(t => abs(t[0] - s) < 9)) continue; const list = main.length ? [[o0 + .1, 0], [o1 - .1, 0]] : b.kind === 'stone' ? [[-2.8, 0]] : []; for (const [o, to] of list) lamp(g, s + (o > 0 ? 21 : 0) > s1 ? s : s + (o > 0 ? 21 : 0), o, g.high(s) + up, to, main.length ? 8.5 : 4, fine); }
-  if (!fine) return; g.color(b.paint, STEEL, .85); const low = min(...b.decks.map(d => d[3])), a = min(...b.decks.map(d => d[0])), c = max(...b.decks.map(d => d[1]));   // beams under the road, and stringers between them
+  if (!fine) return; g.color(b.paint, STEEL, .85); const low = s1 <= b.s[0] || s0 >= b.s[1] ? 0 : min(...b.decks.map(d => d[3])), a = min(...b.decks.map(d => d[0])), c = max(...b.decks.map(d => d[1]));   // beams under the road, and stringers between them
   for (const s of steps(s0, s1, b.every > 5 && b.every < 9 ? b.every : 6)) for (const dh of new Set([low, up])) { const h = g.high(s) + dh - 1.15; g.beam([s, dh === low ? a : o0, h], [s, dh === low ? c : o1, h], .32, .95, g.S, false); }
   for (const dh of new Set([low, up])) for (let o = (dh === low ? a : o0) + 1.4; o < (dh === low ? c : o1); o += 2.9) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, g.high(at[i - 1]) + dh - .95], [at[i], o, g.high(at[i]) + dh - .95], .24, .5, g.O, false);
 }
@@ -216,6 +219,11 @@ function frame(g, fine) {
 /** The long parts of a great bridge between s0 and s1: decks and trusses. */
 function stretch(g, s0, s1, fine) {
   const { b } = g, deck = s => g.high(s); lanes(g, s0, s1, fine);
+  if (s1 <= b.s[0] || s0 >= b.s[1]) {   // the made-up way down
+    const w = max(...b.decks.map(d => d[1])) - 1, v = min(...b.decks.map(d => d[0])) + 1, m = (v + w) / 2; for (const s of steps(s0, s1, 37.5).slice(0, -1)) { const h = deck(s) - 1.6; if (h < 5) continue; g.color('#a19d94', CONCRETE); g.block(s, m, h - 1.7, h, 2, w - v); for (const o of w - v > 16 ? [v + 3, m, w - 3] : [v + 2.5, w - 2.5]) g.block(s, o, -.3, h - 1.7, 1.7, 1.9); }
+    g.color('#a19c91', CONCRETE); for (let s = s0; s < s1; s += 10) { const h = min(deck(s), deck(s + 10)); if (h > .8 && h < 7) g.block(s + 5, m, -.3, h - .6, 10, w - v + 1.4); }
+    for (const o of [v, w]) { g.color(b.paint, STEEL); for (const s of steps(s0, s1, 20).slice(0, -1)) { const e = s + 20 > s1 ? s1 : s + 20; if (deck(e) > 5) g.beam([s, o, deck(s) - 1.2], [e, o, deck(e) - 1.2], .4, 1.2, g.O, false); } } return;
+  }
   if (b.kind === 'hung') {
     const up = b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0, T = b.truss; if (T) for (const o of b.tower === 'lattice' ? [-9.2, 9.2] : b.tower === 'gwb' || b.tower === 'steel2' ? [b.cables[0] + .9, b.cables.at(-1) - .9] : b.cables) truss(g, o, s0, s1, s => deck(s) - T * (1 - up) - .2, s => deck(s) + T * up - .2, b.tower === 'stone' ? 2.3 * (fine ? 2 : 2) : b.tower === 'lattice' ? 6.1 : max(b.every, 7), fine, b.tower === 'stone' ? .28 : b.tower === 'lattice' ? .42 : .55, b.tower === 'stone' || b.tower === 'lattice' ? 'cross' : 'warren');
     if (b.girder) { g.color(b.paint, STEEL); const at = steps(s0, s1, 20); for (const o of [-b.half + .6, b.half - .6]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - b.girder / 2 + .3], [at[i], o, deck(at[i]) - b.girder / 2 + .3], .5, b.girder, g.O, false); }
@@ -241,8 +249,13 @@ function stretch(g, s0, s1, fine) {
 
 const PIECE = 150;
 /** Everything there is to build: of each great bridge its frame, and its stretches. */
-export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, at = steps(a, c, PIECE); return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, long: [a, c], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), signs: file.signs }; }
-export function great(file, k, piece, fine) { const g = new Bridge(file.great[k]); if (piece) stretch(g, ...piece, fine); else frame(g, fine); return g.geometry(); }
+export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), signs: file.signs }; }
+/** How far a deck goes. */
+const span = ({ s: [a, c], out }, dh) => out && dh >= 0 ? out[0] < 0 ? [a - out[1], c] : [a, c + out[1]] : [a, c];
+export function great(file, k, piece, fine) {
+  const g = new Bridge(file.great[k]); if (piece) { stretch(g, ...piece, fine); return g.geometry(); } frame(g, fine);
+  const traffic = g.b.decks.filter(d => d[2] === 0).map(([o0, o1, , dh, lanes, way]) => ({ lanes, wide: o1 - o0, way, path: steps(...span(g.b, dh), 20).flatMap(s => { const [x, h, z] = g.spot(s, (o0 + o1) / 2, g.high(s) + dh); return [x, -z, h]; }) })); return Object.assign(g.geometry(), { traffic });
+}
 
 /** A square of raised decks. */
 export function raised(b, fine, key) {
@@ -270,7 +283,7 @@ export function raised(b, fine, key) {
   for (let w = n(); w > 0; w--) {
     const many = n(), wide = n() / 10, way = n(), flags = n(), sign_ = n(), pts = line(n()), N = pts.length, sides = pts.map((p, i) => { const a = pts[max(0, i - 1)], c = pts[min(N - 1, i + 1)], x = c[0] - a[0], y = c[1] - a[1], l = hypot(x, y) || 1; return [y / l, -x / l]; }); let along = chance(pts[0][0], pts[0][1]) * 12; const look = many + wide / 100 + (way ? 0 : 100); g.color(way < 0 ? '#ffffff' : '#eeeeee', MARKS); let was, next = 20 + 25 * chance(pts[0][1], pts[0][0]), path = [];
     for (let i = 0; i < N; i++) {
-      const p = pts[i], s = sides[i], d = i ? hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0; along += d; const row = [-1, 1].map(q => g.corner(P(p[0] + s[0] * q * wide / 2, p[1] + s[1] * q * wide / 2, p[2] + .03), [0, 1, 0], [along, wide / 2 + q * wide / 2, look])); if (was) g.i.push(was[0], was[1], row[0], row[0], was[1], row[1]); was = row; path.push(p[0], p[1], p[2]);
+      const p = pts[i], s = sides[i], d = i ? hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0; along += d; const row = [-1, 1].map(q => g.corner(P(p[0] + s[0] * q * wide / 2, p[1] + s[1] * q * wide / 2, p[2] + .03), [0, 1, 0], [along, wide / 2 + (way < 0 ? -q : q) * wide / 2, look])); if (was) g.i.push(was[0], was[1], row[0], row[0], was[1], row[1]); was = row; path.push(p[0], p[1], p[2]);
       if (i) while (next < d && flags) { const t = next / d, a = pts[i - 1], x = a[0] + (p[0] - a[0]) * t, y = a[1] + (p[1] - a[1]) * t, h = a[2] + (p[2] - a[2]) * t, q = flags & 2 ? 1 : -1, ox = s[0] * q, oy = s[1] * q, e = wide / 2 + .7, bx = x + ox * e, by = y + oy * e; next += 44; if (h < 1.4) continue; const T = 9.5, S = [-s[1], 0, -s[0]];
         g.color('#8b9195', STEEL); if (fine) { g.bar(P(bx, by, h), P(bx, by, h + T), .16, .16); g.bar(P(bx, by, h + T), P(bx - ox * 2.4, by - oy * 2.4, h + T + .5), .09, .09, S); g.color('#f4ead2', LAMP); g.bar(P(bx - ox * 2.2, by - oy * 2.2, h + T + .42), P(bx - ox * 3, by - oy * 3, h + T + .5), .28, .12, S, true, false); g.color('#ffffff', MARKS); }
         g.lights.push(...P(bx - ox * 2.6, by - oy * 2.6, h + T + .3), 1); } next -= d;
