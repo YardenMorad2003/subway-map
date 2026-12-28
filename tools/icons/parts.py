@@ -11,7 +11,7 @@ import sys
 import numpy as np
 import shapely
 
-from kit import Building, circle
+from kit import Building, sliced
 
 held = lambda area: os.path.join(os.path.dirname(os.path.abspath(__file__)), f'parts-{area}.json')
 
@@ -77,10 +77,10 @@ def stacked(blocks):
         seen = set()
         for q in shapely.get_parts(now):
             if q.geom_type != 'Polygon' or q.is_empty: continue
-            for r in (q.exterior, *q.interiors):
+            for hole, r in enumerate((q.exterior, *q.interiors)):
                 c = ring(r)
                 if len(c) < 3: continue
-                c = c if shapely.LinearRing(c).is_ccw == (r is q.exterior) else c[::-1]
+                c = c if shapely.LinearRing(c).is_ccw == (not hole) else c[::-1]
                 for a, b in zip(c, np.roll(c, -1, 0)):
                     d = b - a; inside = shapely.Point((a + b) / 2 + np.array([-d[1], d[0]]) / np.hypot(*d) * .4); own = [t for t in live if shapely.contains(t[0], inside)]; tag = min(own, key=lambda t: t[0].area)[8] if own else (live[0][8] if live else ''); k = (*np.round(a, 1), *np.round(b, 1), tag); seen.add(k)
                     if k in open_: open_[k][3] = high
@@ -101,10 +101,12 @@ def blocks_of(name, area):
     return out, (m['x'] / 10, m['y'] / 10)
 
 
-def parted(name, look, area, turn=-29.24, title=None, change=None, least=0.):
-    """A building from parts-AREA.json. look(z, n, c, low, high, area, tag, roof) as for kit.modelled(), with the colour volunteers noted for the wall ('' if none, 'under' for an underside) and whether it is a sloping roof. change(blocks) may alter the blocks first."""
+def parted(name, look, area, turn=-29.24, title=None, change=None, least=0., cuts=()):
+    """A building from parts-AREA.json. look(z, n, c, low, high, area, tag, roof) as for kit.modelled(), with the colour volunteers noted for the wall ('' if none, 'under' for an underside) and whether it is a sloping roof. change(blocks) may alter the blocks first; walls are cut at the heights in `cuts`."""
     blocks, middle = blocks_of(name, area); blocks = change(blocks) if change else blocks; b = Building(title or name, *middle, turn); inv = b.R.T
-    for p, tag, roof in stacked(blocks):
+    pieces = stacked(blocks)
+    for z in cuts: pieces = [(q, t, r) for p, t, r in pieces for q in (sliced(p, z) if p[:, 2].min() < z - .05 and p[:, 2].max() > z + .05 else [p])]
+    for p, tag, roof in pieces:
         q = np.c_[p[:, :2] @ inv, p[:, 2]]; r = np.roll(q, -1, 0); n = np.cross(q - q[0], r - q[0]).sum(0) / 2; area = np.linalg.norm(n)
         if area < max(least, .05): continue
         s = look(q[:, 2].mean(), n / area, q.mean(0), q[:, 2].min(), q[:, 2].max(), area, tag, roof)
