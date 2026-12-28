@@ -4,6 +4,7 @@ import { STEP, axis, blocks, city, read, unzip } from './shapes.js';
 import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
 import { keep, places } from './front-places.js';
+import { lawns, piers } from './lawn-shapes.js';
 
 function ring(a, from) {
   const out = []; let x = 0, y = 0;
@@ -24,11 +25,12 @@ function likely(x, y, h, floor) {
 /** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, and a number that differs per building. */
 const paint = (W, L, at, axis, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, 0); };
 
-function buildings(list, ox, oy, known) {
-  const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
+function buildings(list, ox, oy, known, tiled = false) {
+  const P = [], W = [], L = [], A = [], parts = Array.from({ length: tiled ? 27 : 1 }, () => []), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
   list.forEach((b, k) => {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
+    if (tiled) I = parts[(h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3];
     const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)));
     const gable = n === 4 && looks.palette[at]?.[3] === HOUSE && h > 4.5 && h < 13, top = gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
@@ -44,11 +46,15 @@ function buildings(list, ox, oy, known) {
     }
     for (const t of earcut(r)) I.push(q + t * 2 + 1);
   });
-  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
+  const out = { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A) }; if (!tiled) return { ...out, index: new Uint32Array(I) };
+  // In 3 x 3 tiles, as Pile.done() in shapes.js; there is no fuller shape for close by.
+  const count = (from, to) => parts.slice(from, to).reduce((n, l) => n + l.length, 0), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(count(0, 27)), tiles = new Float32Array(9 * 13); let at = 0;
+  for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 13); parts.forEach((l, q) => { const t = q % 9 * 13; index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = P[v * 3], y = -P[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], P[v * 3 + 1]); } });
+  return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles };
 }
 
 /** All other buildings, as tools/tight.py packs them. */
-const packed = b => buildings(b ? blocks(b) : [], 0, 0);
+const packed = b => buildings(b ? blocks(b) : [], 0, 0, null, true);
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
 /** Heights of a landmark's top and of the foot of its spire, the part less than 14 m across, which gets no windows. Bridges are all spire. */
@@ -116,12 +122,12 @@ function load(url) {
 
 let materials = null;
 const shaped = async (raw, cell) => { const out = city(read(await unzip(raw)), looks.palette, 2000); if (out.length) { keep(cell, out[0].walls); delete out[0].walls; } return out; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land } }) => {
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? await shaped(raw, cell) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
-    const move = []; for (const g of kind === 'base' || kind === 'city' ? Object.values(out) : [out]) for (const v of Object.values(g)) if (v.buffer) move.push(v.buffer);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'piers' ? piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land) : kind === 'city' ? await shaped(raw, cell) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
+    const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a.buffer) move.push(a.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }
 };
