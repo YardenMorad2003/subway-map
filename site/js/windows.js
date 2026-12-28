@@ -3,16 +3,17 @@
 // All of it is made up to fit the kind of building; which windows are in pairs, how they are divided and what hangs in them comes from the building's own number.
 
 export const WINDOWS = `
-  /** What glass and water reflect in a direction: the sky with some cloud, and the houses across the street. */
+  vec3 reflected(vec3 r, float rough);   // see light.js
+  /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away. */
   vec3 mirrored(vec3 r) {
-    float rise = max(r.y, 0.); vec3 up = mix(uHaze, uSkyTop * 1.25, 1. - exp(-rise * 2.4)), low = vec3(.17, .17, .165); up = mix(up, vec3(.86, .88, .90), .55 * smoothstep(.50, .64, textureLod(uSurface, vec3(r.xz / (rise + .35) * .13 + .3, 7.), 2.5).r)); vec3 c = mix(low, up, smoothstep(-.12, .06, r.y));
+    float across = max(abs(dot(r, facing)), .1), rise = vWall.y + r.y / across * 20.; vec3 c = reflected(vec3(r.x, clamp((rise - cameraPosition.y) / 20. * across, -1., 3.), r.z), 0.); float day = mix(.05, 1., uDay);
     if (near > 0.) {   // the houses across the street, 20 m away
-      vec2 t = vec2(-facing.z, facing.x); float out_ = max(abs(dot(r, facing)), .1), x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / out_ * 20., y = vWall.y + r.y / out_ * 20., home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
+      vec2 t = vec2(-facing.z, facing.x); float x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / across * 20., y = rise, home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
       vec3 wall = mix(vec3(.24, .13, .09), vec3(.46, .41, .33), step(.45, b) * (.5 + .5 * a)) * (.34 + .80 * max(-dot(uSunAt, facing), 0.) + .012 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); float pane = inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
       wall = mix(wall, mix(vec3(.05), uHaze * .5, smoothstep(6., 22., y)), pane * .8) * (1. + .5 * inside(.17, .25, g.y, .03)); wall *= 1. - .55 * smoothstep(9., 1., y + 3. * sin(x * .9) + 2. * sin(x * 2.3 + 1.));   // darker low down, where trees and cars stand
-      c = mix(c, mix(mix(vec3(.16, .16, .16), wall, smoothstep(-.4, .1, y)), c, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.03, .2, out_));
+      vec3 open_ = reflected(vec3(r.x, max(r.y, .45), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105), wall, smoothstep(-.4, .1, y)) * day, open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
     }
-    return mix(vec3(.01, .014, .024), c, uDay);
+    return c;
   }
   /** The paint of a building's window frames. */
   vec3 framePaint(int k) {
