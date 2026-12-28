@@ -19,7 +19,7 @@ export const ABOVE = `
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
 export const WALLS_ABOVE = `
   /** Glass keeps its colour, brick and stone lose some. */
-  vec3 wallAbove(vec3 c, float own, bool glass) { return mix(c, graded(c, .42, glass ? 1.10 : 1.20, glass ? 1.05 : .74) * vec3(.94, .96, 1.) * (.80 + .22 * own) * mix(.78, 1., smoothstep(0., 45., vWall.y)), above()); }`;
+  vec3 wallAbove(vec3 c, float own, bool glass) { return mix(c, graded(c, .42, glass ? 1.10 : 1.20, glass ? 1.05 : .74) * vec3(.94, .96, 1.) * (.90 + .20 * own) * mix(.80, 1., smoothstep(0., 45., vWall.y)), above()); }`;
 
 /** In the aerial photos streets are a smear of cars, trees and their shade. From higher up than streets.js draws them, they get an even coat of asphalt, thin enough for the photo to show through. `m` is the material of the plain look's streets. */
 export function asphalt(m) {
