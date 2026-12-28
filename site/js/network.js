@@ -16,27 +16,38 @@ export function consist(route) {
   return LONG[r] || [CARS[r] || 10, /^[1-7]$|^GS$/.test(r) ? 15.6 : 18.4];
 }
 
+/** The raised lines are drawn with small kinks in the source, which show once their rails can be seen. Moves those nodes by at most 1.6 m; junctions stay. */
+function straighten(raw) {
+  const n = raw.nodes, N = n.length / 3, next = Array.from({ length: N }, () => new Set()), out = Float64Array.from(n); for (const [, , ids] of raw.tracks) for (let i = 1; i < ids.length; i++) if (ids[i] !== ids[i - 1]) { next[ids[i]].add(ids[i - 1]); next[ids[i - 1]].add(ids[i]); }
+  const free = []; for (let k = 0; k < N; k++) if (n[k * 3 + 2] > 4 && next[k].size === 2) free.push([k * 3, ...[...next[k]].map(v => v * 3)]);
+  for (let turn = 0; turn < 40; turn++) for (const [k, a, b] of free) {
+    const la = Math.hypot(out[k] - out[a], out[k + 1] - out[a + 1]) || 1, lb = Math.hypot(out[k] - out[b], out[k + 1] - out[b + 1]) || 1, t = la / (la + lb); let x = out[k] + (out[a] + (out[b] - out[a]) * t - out[k]) * .6 - n[k], y = out[k + 1] + (out[a + 1] + (out[b + 1] - out[a + 1]) * t - out[k + 1]) * .6 - n[k + 1]; const far = Math.hypot(x, y), keep = far > 16 ? 16 / far : 1; out[k] = n[k] + x * keep; out[k + 1] = n[k + 1] + y * keep;
+  }
+  return out;
+}
+
 export class Network {
   constructor(raw) {
-    const n = raw.nodes;
+    const n = straighten(raw), was = raw.nodes;
     this.routes = raw.routes;
     this.node = i => [n[i * 3] / 10, n[i * 3 + 1] / 10, n[i * 3 + 2] / 10];
     this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
       ({ i, id, name, x: x / 10, y: y / 10, h: h / 10, complex, routes, north, south }));
     this.byId = new Map(this.stations.map(s => [s.id, s]));
     this.shapes = raw.shapes.map(([name, ids]) => {
-      const pts = new Float32Array(ids.length * 3), cum = new Float32Array(ids.length);
+      const pts = new Float32Array(ids.length * 3), cum = new Float32Array(ids.length), old = new Float64Array(ids.length);
       ids.forEach((k, i) => {
         pts.set(this.node(k), i * 3);
-        if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]);
+        if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]), old[i] = old[i - 1] + Math.hypot(was[k * 3] - was[ids[i - 1] * 3], was[k * 3 + 1] - was[ids[i - 1] * 3 + 1]) / 10;
       });
-      return { name, pts, cum, length: cum[cum.length - 1] };
+      return { name, pts, cum, old, length: cum[cum.length - 1] };
     });
     this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(this.node) }));
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
-      const [cars, carLength] = consist(route);
-      return { i, route, shape: this.shapes[shape], dir, head, stops, pos: pos.map(v => v / 10), lanes, cars, carLength, length: cars * carLength };
+      const [cars, carLength] = consist(route), { old, cum } = this.shapes[shape]; let k = 0;
+      const moved = v => { while (k < old.length - 2 && old[k + 1] < v) k++; return cum[k] + (v - old[k]) * (old[k + 1] > old[k] ? (cum[k + 1] - cum[k]) / (old[k + 1] - old[k]) : 1); };   // stops keep their place on the straightened line
+      return { i, route, shape: this.shapes[shape], dir, head, stops, pos: pos.map(v => moved(v / 10)), lanes, cars, carLength, length: cars * carLength };
     });
     this.byShape = new Map();
     for (const p of this.patterns) this.byShape.set(p.shape.name, [...(this.byShape.get(p.shape.name) || []), p]);

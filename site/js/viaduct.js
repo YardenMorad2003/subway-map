@@ -1,0 +1,323 @@
+// Elevated lines from close by: steel columns and cross beams, girders, ties and rails with the sky between them, and the stations up there.
+//
+// railway.js draws the same lines as plain strips. Within `reach` metres of the camera this file takes over: in pieces of about 100 m, each with a simple shape, and
+// a detailed one for what is closest. Every shape fades out by its distance while the next one is already there, so nothing jumps.
+// Known: where the lines run, how many tracks they have, about how high they are, how long the trains are, and where the stairs of the subway's stations meet the
+// street (tools/trains/stairs.py). Made up: the shapes of beams and platforms, the colour of the paint, and that platforms always lie outside the tracks.
+import * as THREE from 'three';
+import { bullet } from './network.js';
+
+const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14 };
+const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
+const PIECE = 100, SPAN = 15, TIE = .6, FLOOR = 1.22;   // metres: length of a piece, from column to column, from tie to tie, and how high a platform lies above the rails
+const PAINT = { 7: '#7b8b85', N: '#aaa79b', W: '#aaa79b', J: '#869288', Z: '#869288', M: '#869288', 1: '#909087', 2: '#99968b', 5: '#99968b', 3: '#949890', 4: '#87918d', 6: '#969890', D: '#a1a198', F: '#8a968e', L: '#909894', A: '#939189', Q: '#999f9a', B: '#999f9a' };
+const railroad = route => /^(LI|MN|PA|NJ|AM)/.test(route);
+/** How a stretch of line is built, from the line and the place. */
+export function build(routes, x, y, h) {
+  const r = routes[0]; if (routes.every(railroad) || r === 'SI') return 'plain';
+  if (r[0] === '7' && x > 1480 && x < 2900 && y < 1700 || r === 'H' || r === 'A' && y < -14000 || (r === 'F' || r === 'G') && h > 9.6 && y > -8000) return 'arch';
+  return 'steel';
+}
+export const paint = routes => PAINT[routes[0][0]] || '#8f9385';
+/** Where the columns stand, off the middle of the line. */
+export const footing = half => half > 6 ? 7.2 : 3.4;
+
+/** A line cut out of the map, which can be walked along: s in metres from its start, `off` metres to the right. */
+export class Way {
+  constructor(pts) {
+    const n = pts.length; this.pts = pts; this.cum = new Float64Array(n); this.side = [];
+    for (let i = 1; i < n; i++) this.cum[i] = this.cum[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); this.length = this.cum[n - 1];
+    for (let i = 0; i < n; i++) {   // as in ribbon()
+      const p = pts[i], a = pts[max(0, i - 1)], b = pts[min(n - 1, i + 1)]; let ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1]; const l = hypot(ux, uy), k = hypot(vx, vy); if (l) { ux /= l; uy /= l; } if (k) { vx /= k; vy /= k; }
+      let tx = ux + vx, ty = uy + vy; const q = hypot(tx, ty) || 1; tx /= q; ty /= q; const m = min(1.8, 1 / max(.4, l && k ? tx * ux + ty * uy : 1)); this.side.push([ty * m, -tx * m]);
+    }
+  }
+  find(s) { let lo = 0, hi = this.cum.length - 2; while (lo < hi) { const m = lo + hi + 1 >> 1; if (this.cum[m] <= s) lo = m; else hi = m - 1; } return lo; }
+  /** [x, y, h, right x, right y] */
+  at(s) { const i = this.find(s), L = this.cum[i + 1] - this.cum[i] || 1, t = max(0, min(1, (s - this.cum[i]) / L)), a = this.pts[i], b = this.pts[i + 1], u = this.side[i], v = this.side[i + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]; }
+  /** Places between s0 and s1 where the line bends enough to need corners. */
+  bends(s0, s1) {
+    const out = [s0]; let was = this.at(s0); for (let i = this.find(s0) + 1; i < this.cum.length && this.cum[i] < s1 - .5; i++) {
+      const s = this.cum[i]; if (s < out.at(-1) + .5) continue; const p = this.at(s), e = this.at(min(s1, this.cum[i + 1] ?? s1)), L = e && hypot(e[0] - was[0], e[1] - was[1]) || 1; const off = abs((p[0] - was[0]) * (e[1] - was[1]) - (p[1] - was[1]) * (e[0] - was[0])) / L, up = abs(p[2] - was[2] - (e[2] - was[2]) * (s - out.at(-1)) / max(1, min(s1, this.cum[i + 1] ?? s1) - out.at(-1)));
+      if (off > .02 || up > .02 || abs(p[3] * was[4] - p[4] * was[3]) > .006) { out.push(s); was = p; }
+    } out.push(s1); return out;
+  }
+}
+
+/** Collects faces. Places are [x, height, z] in the scene, from the middle of the piece. */
+class Frame {
+  constructor(way, ox, oy) { this.way = way; this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.t = []; this.a = []; this.i = []; this.color('#808080', STEEL); }
+  color(c, made, shade = 1) { const v = parseInt(c.slice(1), 16); this.tint = [(v >> 16) * shade | 0, (v >> 8 & 255) * shade | 0, (v & 255) * shade | 0, made]; return this; }
+  /** Four corners in turn, facing n. at: along and up of each, and the height of the whole face. */
+  face(q, n, at, tall = 0) {
+    const [a, b, c] = q, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], out = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] > 0, k = this.p.length / 3;
+    for (let j = 0; j < 4; j++) { this.p.push(...q[j]); this.n.push(n[0], n[1], n[2]); this.t.push(...this.tint); this.a.push(at[j][0], at[j][1], tall); }
+    if (out) this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); else this.i.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  }
+  /** A place on the line: s along it, off to the right, up above the rails. */
+  spot(s, off, up, w) { const v = w || this.way.at(s); return [v[0] + v[3] * off - this.ox, v[2] + up, -(v[1] + v[4] * off) + this.oy]; }
+  /** Pull an outline of [off, up] along the line. Its corners go round against the clock, seen looking along the line; `open`: no face from the last to the first. */
+  pull(ring, s0, s1, open = false, bends = this.way.bends(s0, s1)) {
+    const w = bends.map(s => this.way.at(s)); for (let e = 0; e < ring.length - (open ? 1 : 0); e++) {
+      const a = ring[e], b = ring[(e + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (!l) continue;
+      const flat = this.tint[3] === DECK || this.tint[3] === BED;
+      for (let k = 0; k + 1 < w.length; k++) { const u = w[k], v = w[k + 1], r = hypot(u[3] + v[3], u[4] + v[4]) || 1, n = [dy / l * (u[3] + v[3]) / r, -dx / l, -dy / l * (u[4] + v[4]) / r], p0 = flat ? a[0] : 0, p1 = flat ? b[0] : l;
+        this.face([this.spot(0, a[0], a[1], u), this.spot(0, a[0], a[1], v), this.spot(0, b[0], b[1], v), this.spot(0, b[0], b[1], u)], n, [[bends[k], p0], [bends[k + 1], p0], [bends[k + 1], p1], [bends[k], p1]], l); }
+    }
+  }
+  /** The same for a plain box. sides: 1 bottom, 2 right, 4 top, 8 left. */
+  run(x0, x1, y0, y1, s0, s1, sides = 15) { const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; if (sides === 15) return this.pull(c, s0, s1); for (let k = 0; k < 4; k++) if (sides >> k & 1) this.pull([c[k], c[(k + 1) % 4]], s0, s1, true); }
+  /** A bar between two places, w wide and t thick; `side` is the direction of its width. */
+  bar(a, b, w, t, side, ends = false) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = hypot(...d) || 1, f = d.map(v => v / L); let r = side || [-f[2], 0, f[0]]; const m = hypot(...r) || 1; r = r.map(v => v / m); const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+    const c = (p, i, j) => [p[0] + r[0] * w / 2 * i + u[0] * t / 2 * j, p[1] + r[1] * w / 2 * i + u[1] * t / 2 * j, p[2] + r[2] * w / 2 * i + u[2] * t / 2 * j];
+    for (const [i, j, k, l, n, wide] of [[1, -1, 1, 1, r, t], [-1, -1, -1, 1, r.map(v => -v), t], [-1, 1, 1, 1, u, w], [-1, -1, 1, -1, u.map(v => -v), w]]) this.face([c(a, i, j), c(b, i, j), c(b, k, l), c(a, k, l)], n, [[0, 0], [L, 0], [L, wide], [0, wide]], wide);
+    if (ends) for (const [p, n] of [[a, f.map(v => -v)], [b, f]]) this.face([c(p, -1, -1), c(p, 1, -1), c(p, 1, 1), c(p, -1, 1)], n, [[0, 0], [w, 0], [w, t], [0, t]], t);
+  }
+  /** A flat sheet standing up between two places, seen from both sides. */
+  sheet(a, b, y0, y1, lift = 0) { const dx = b[0] - a[0], dz = b[2] - a[2], L = hypot(dx, dz) || 1, n = [-dz / L, 0, dx / L]; for (const s of [1, -1]) this.face([[a[0], a[1] + y0, a[2]], [b[0], b[1] + y0, b[2]], [b[0], b[1] + y1, b[2]], [a[0], a[1] + y1, a[2]]].map(p => [p[0] + n[0] * s * .012, p[1] + lift, p[2] + n[2] * s * .012]), n.map(v => v * s), [[0, 0], [L, 0], [L, y1 - y0], [0, y1 - y0]], y1 - y0); }
+  /** An upright box on the ground, turned as the line is there. */
+  post(s, off, y0, y1, wide, deep, sides = 15) { const w = this.way.at(s), l = hypot(w[3], w[4]), rx = w[3] / l, rz = -w[4] / l, x = w[0] + w[3] * off - this.ox, z = -(w[1] + w[4] * off) + this.oy; this.pillar(x, z, rx, rz, y0, y1, wide, deep, sides); }
+  pillar(x, z, rx, rz, y0, y1, wide, deep, sides = 15) {
+    const c = (i, j, y) => [x + rx * wide / 2 * i - rz * deep / 2 * j, y, z + rz * wide / 2 * i + rx * deep / 2 * j], T = y1 - y0;
+    for (const [i, j, k, l, n, w] of [[1, -1, 1, 1, [rx, 0, rz], deep], [-1, 1, -1, -1, [-rx, 0, -rz], deep], [1, 1, -1, 1, [-rz, 0, rx], wide], [-1, -1, 1, -1, [rz, 0, -rx], wide]]) this.face([c(i, j, y0), c(k, l, y0), c(k, l, y1), c(i, j, y1)], n, [[0, 0], [w, 0], [w, T], [0, T]], T);
+    if (sides > 15) this.face([c(-1, -1, y1), c(1, -1, y1), c(1, 1, y1), c(-1, 1, y1)], [0, 1, 0], [[0, 0], [wide, 0], [wide, deep], [0, deep]], deep);
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry(), n = this.p.length / 3; g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => round(max(-1, min(1, v)) * 127)), 3, true));
+    g.setAttribute('tint', new THREE.BufferAttribute(Uint8Array.from(this.t), 4, true)); g.setAttribute('at', new THREE.BufferAttribute(Float32Array.from(this.a), 3)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); g.computeBoundingSphere(); return g;
+  }
+}
+
+/** The line itself, from s0 to s1. */
+function line(f, c, s0, s1, fine, shift) {
+  const { half, kind, steel } = c, tracks = half > 6 ? [-6, -2, 2, 6] : [-2, 2], foot = footing(half), way = f.way, edge = half - .1, dark = fine ? .8 : .85;
+  // the columns: one frame every SPAN metres, moved aside where a street passes below
+  const frames = []; for (let k = ceil(s0 / SPAN - .5); (k + .5) * SPAN < s1; k++) frames.push(shift((k + .5) * SPAN)); const low = [];   // low: stretches that come down to the street
+  const bends = way.bends(s0, s1); for (let k = 0; k + 1 < bends.length; k++) if (min(way.at(bends[k])[2], way.at(bends[k + 1])[2]) < 3.6) low.push([bends[k], bends[k + 1]]);
+  if (kind === 'steel') {
+    f.color(steel, STEEL); for (const s of [-1, 1]) if (fine) { const x = s * (edge - .16); f.run(x - .02, x + .02, -1.30, .04, s0, s1, 10); f.run(x - .17, x + .17, .02, .07, s0, s1); f.run(x - .17, x + .17, -1.34, -1.29, s0, s1); } else f.run(min(s * edge, s * (edge - .3)), max(s * edge, s * (edge - .3)), -1.34, .06, s0, s1);
+    if (!fine) { f.color('#4d463f', DECK); f.pull([[edge - .3, -.02], [-edge + .3, -.02]], s0, s1, true); f.pull([[-edge + .3, -.05], [edge - .3, -.05]], s0, s1, true); }
+    else {
+      for (let k = ceil(s0 / 1.5); k * 1.5 < s1; k++) for (const s of [-1, 1]) { const w = way.at(k * 1.5); f.bar(f.spot(0, s * (edge - .09), -1.29, w), f.spot(0, s * (edge - .09), .02, w), .10, .02, [w[3] * s, 0, -w[4] * s]); }   // stiffeners
+      f.color(steel, STEEL, dark); for (const t of tracks) for (const r of [-.72, .72]) { f.run(t + r - .015, t + r + .015, -.95, -.26, s0, s1, 10); f.run(t + r - .14, t + r + .14, -.99, -.95, s0, s1); f.run(t + r - .14, t + r + .14, -.29, -.25, s0, s1, 11); }
+      for (let k = ceil(s0 / 5); k * 5 < s1 - 5; k++) for (const t of tracks) f.bar(f.spot(k * 5, t - .72 * (k % 2 ? 1 : -1), -.9), f.spot(k * 5 + 5, t + .72 * (k % 2 ? 1 : -1), -.9), .10, .08);
+    }
+    for (const s of frames) { const w = way.at(s), h = w[2]; if (h < 3.6) continue; const len = hypot(w[3], w[4]), rx = w[3] / len, rz = -w[4] / len, along = [-rz, 0, rx], bare = h > 36;   // on the great bridges the bridge carries the tracks
+      f.color(steel, STEEL, .93); if (fine) { f.bar(f.spot(0, -edge + .2, -.70, w), f.spot(0, edge - .2, -.70, w), .03, 1.0, along); for (const u of [-.22, -1.20]) f.bar(f.spot(0, -edge + .2, u, w), f.spot(0, edge - .2, u, w), .36, .05, along); } else f.bar(f.spot(0, -edge + .2, -.72, w), f.spot(0, edge - .2, -.72, w), .34, 1.02, along);
+      if (bare) continue; f.color(steel, STEEL);
+      for (const q of [-1, 1]) {
+        const x = q * foot; if (!fine) { f.post(s, x, 0, h - 1.2, .44, .44); f.bar(f.spot(0, x, -2.5, w), f.spot(0, x - q * 1.4, -1.2, w), .2, .2); f.bar(f.spot(0, x, -2.5, w), f.spot(0, x + q * .75, -1.2, w), .2, .2); continue; }
+        for (const j of [-1, 1]) f.post(s + j * .20, x, .45, h - 1.2, .44, .04); f.post(s, x, .45, h - 1.2, .03, .38);   // an I, as seen from above
+        for (let y = 1.2; y < h - 2.4; y += .62) for (const e of [-1, 1]) { const a = f.spot(s - .2, x + e * .2, 0), b = f.spot(s + .2, x + e * .2, 0), up = round(y / .62) % 2; a[1] = y + (up ? .5 : 0); b[1] = y + (up ? 0 : .5); f.bar(a, b, .07, .02, [0, 1, 0]); }   // lacing
+        f.bar(f.spot(0, x - q * .2, -3.0, w), f.spot(0, x - q * 1.75, -1.24, w), .22, .10); f.bar(f.spot(0, x + q * .2, -2.4, w), f.spot(0, x + q * 1.0, -1.24, w), .22, .10); for (const j of [-1, 1]) f.bar(f.spot(s + j * .2, x, -2.7), f.spot(s + j * 1.7, x, -1.32), .18, .10);   // braces
+        f.color('#8d8a83', CONCRETE); f.post(s, x, -.2, .45, .78, .78, 31); f.color(steel, STEEL);
+      }
+      if (h > 13) for (let y = 3; y < h - 5; y += 6) { const a = f.spot(0, -foot, 0, w), b = f.spot(0, foot, 0, w), at = (p, y) => [p[0], y, p[2]]; f.bar(at(a, y), at(b, y + 5.4), .16, .12, along); f.bar(at(b, y), at(a, y + 5.4), .16, .12, along); f.bar(at(a, y - .3), at(b, y - .3), .22, .2, along); }
+    }
+  } else {
+    const concrete = '#aea89c', arch = kind === 'arch'; f.color(concrete, CONCRETE); f.pull([[-half, -1.25], [half, -1.25], [half, .85], [half - .28, .85], [half - .28, -.12]], s0, s1, true); f.pull([[-half + .28, -.12], [-half + .28, .85], [-half, .85], [-half, -1.25]], s0, s1, true);
+    if (fine) for (const s of [-1, 1]) f.run(min(s * (half + .08), s * (half - .34)), max(s * (half + .08), s * (half - .34)), .85, .97, s0, s1);
+    f.color('#6b655d', BED); f.pull([[half - .28, -.10], [-half + .28, -.10]], s0, s1, true); f.color(concrete, CONCRETE);
+    for (let j = 0; j < frames.length; j++) { const s = frames[j], w = way.at(s), h = w[2]; if (h < 3.6 || h > 36) continue; const len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len];
+      f.bar(f.spot(0, -half + .25, -1.65, w), f.spot(0, half - .25, -1.65, w), 1.25, .85, along, true); for (const q of half > 6 ? [-1, 0, 1] : [-1, 1]) f.post(s, q * (half - 1.25), 0, h - 2.0, 1.15, 1.0);
+      if (fine) for (const q of half > 6 ? [-1, 0, 1] : [-1, 1]) { f.post(s, q * (half - 1.25), 0, .5, 1.45, 1.3, 31); }
+    }
+    if (arch) for (let k = ceil(s0 / SPAN - .5) - 1; (k + .5) * SPAN < s1; k++) { const a = shift((k + .5) * SPAN), b = shift((k + 1.5) * SPAN), N = 10; if (way.at(max(0, min(way.length, a)))[2] > 36) continue;   // round arches between the piers, as on Queens Boulevard
+      for (let j = 0; j < N; j++) { const u = a + (b - a) * j / N, v = a + (b - a) * (j + 1) / N, mid = (u + v) / 2; if (mid < s0 || mid >= s1 || u < 0 || v > way.length) continue; const deep = s => -1.25 - 2.3 * (1 - sqrt(max(0, 1 - (abs((s - a) / (b - a) * 2 - 1)) ** 2.4))), p = way.at(u), q = way.at(v), y0 = deep(u), y1 = deep(v); if (p[2] < 4.6) continue;
+        for (const x of [half - .06, half - .55, -half + .06, -half + .55]) { const out = (abs(x) > half - .3 ? 1 : -1) * sign(x), l = hypot(p[3], p[4]); f.face([f.spot(0, x, y0, p), f.spot(0, x, y1, q), f.spot(0, x, -1.2, q), f.spot(0, x, -1.2, p)], [p[3] / l * out, 0, -p[4] / l * out], [[u, y0 + 4], [v, y1 + 4], [v, 2.8], [u, 2.8]], 3); }
+        for (const x of [-1, 1]) f.face([f.spot(0, x * (half - .55), y0, p), f.spot(0, x * (half - .55), y1, q), f.spot(0, x * (half - .06), y1, q), f.spot(0, x * (half - .06), y0, p)], [0, -1, 0], [[u, 0], [v, 0], [v, .5], [u, .5]], .5); } }
+  }
+  if (fine) {
+    const ballast = kind !== 'steel', rail = tracks.length;
+    for (const t of tracks) {
+      f.color('#54493f', WOOD); for (let k = ceil(s0 / TIE); k * TIE < s1; k++) { const w = way.at(k * TIE), len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len], long = !ballast && k % 6 === 0 && abs(t) > rail - 1 ? sign(t) * .45 : 0, tone = .82 + .3 * ((k * 37 + round(t) * 11 & 15) / 15); f.color(ballast ? '#8b867d' : '#5a4e43', ballast ? CONCRETE : WOOD, tone); f.bar(f.spot(0, t - 1.28 + min(0, long), ballast ? -.12 : -.15, w), f.spot(0, t + 1.28 + max(0, long), ballast ? -.12 : -.15, w), .23, .2, along, true); }
+      f.color('#77716c', RAIL); for (const r of [-.7175 - .035, .7175 + .035]) { f.run(t + r - .036, t + r + .036, .055, .10, s0, s1, 14); f.run(t + r - .012, t + r + .012, -.03, .055, s0, s1, 10); } f.color('#4a3a30', CONCRETE); for (const r of [-.7525, .7525]) f.run(t + r - .07, t + r + .07, -.05, -.03, s0, s1, 14);
+      if (kind !== 'plain') { f.color('#51483f', WOOD); for (const r of [-1.12, 1.12]) f.run(t + r - .08, t + r + .08, -.05, .08, s0, s1, 14); }
+      const x = t + sign(t) * (abs(t) > 4 || rail < 3 ? -1.46 : 1.46) * (rail < 3 ? 1 : 1); f.color('#6a625c', RAIL); f.run(x - .05, x + .05, .04, .16, s0, s1); f.color('#7a6c56', WOOD); f.run(x - .14, x + .14, .24, .28, s0, s1);   // the third rail under its board
+    }
+    if (!ballast) { 
+      for (const s of [-1, 1]) for (const [a, b] of c.open(s0, s1, s)) { f.color('#6d6255', WOOD); f.run(min(s * (edge - .1), s * (edge - .95)), max(s * (edge - .1), s * (edge - .95)), .07, .12, a, b); f.color(c.steel, STEEL); for (const y of [.62, 1.12]) { f.run(s * edge - .022, s * edge + .022, y, y + .045, a, b); } for (let k = ceil(a / 2); k * 2 < b; k++) f.post(k * 2, s * edge, way.at(k * 2)[2] + .05, way.at(k * 2)[2] + 1.15, .05, .05); } }
+  }
+  for (const [a, b] of low) { f.color('#a39d92', CONCRETE); const u = way.at(a), v = way.at(b), n = hypot(u[3] + v[3], u[4] + v[4]) || 1; for (const s of [-1, 1]) { const x = s * (half - .02), p = f.spot(0, x, -.2, u), q = f.spot(0, x, -.2, v); f.face([[p[0], -.3, p[2]], [q[0], -.3, q[2]], [q[0], max(-.2, q[1]), q[2]], [p[0], max(-.2, p[1]), p[2]]], [(u[3] + v[3]) / n * s, 0, -(u[4] + v[4]) / n * s], [[a, 0], [b, 0], [b, v[2]], [a, u[2]]], 3); } }
+}
+
+/** Where a platform begins beside a line of this half width, and how wide it is. */
+const edge = half => half > 6 ? [7.62, 2.7] : [3.62, 3.1];
+/** A station: two platforms with roofs, the hall below them, and its stairs. */
+function station(f, c, fine) {
+  const { way, mid, long, cells, steel, stone, hall, slot } = c, frame = stone ? '#8f959a' : steel, y = FLOOR, roof = c.rail ? .22 : .30, covered = s => abs(s - mid) < long * roof, step = 5;
+  for (const q of [-1, 1]) {
+    // stretches where nothing is in the way
+    const runs = []; for (let k = 0; k < cells.n; k++) if (cells[q][k]) { if (runs.length && runs.at(-1)[1] === cells.from + k * step && runs.at(-1)[2] === cells.half[k]) runs.at(-1)[1] += step; else runs.push([cells.from + k * step, cells.from + (k + 1) * step, cells.half[k]]); }
+    const X = (a, b) => [min(q * a, q * b), max(q * a, q * b)];
+    for (const [a, b, half] of runs) {
+      const [out, wide] = edge(half), back = out + wide; if (b - a < 8) continue; f.color('#b3aea4', PLATFORM); f.run(...X(out + .5, back), y - .22, y, a, b, 4); f.color('#77736c', CONCRETE); f.run(...X(out, back), y - .22, y - .02, a, b, 1 + (q > 0 ? 8 : 2) + (q > 0 ? 2 : 8)); f.color('#d8ab1c', TACTILE); f.run(...X(out, out + .5), y - .02, y + .003, a, b, 4);
+      f.color(stone ? '#a39d92' : frame, stone ? CONCRETE : STEEL); f.run(...X(back - .3, back - .02), y - 1.25, y - .22, a, b); if (fine) f.run(...X(out + .15, out + .4), y - .6, y - .22, a, b);
+      for (const s of [a, b]) { const w = way.at(s), p = f.spot(0, q * (out + .3), y, w), r = f.spot(0, q * back, y, w); f.color('#5d6468', RAILING); f.sheet(p, r, 0, 1.25); }
+      const spans = []; for (let s = a; s < b; s += step) { const on = covered(s + step / 2); if (spans.length && spans.at(-1)[2] === on) spans.at(-1)[1] = s + step; else spans.push([s, s + step, on]); }
+      for (const [u, v, on] of spans) {
+        const bends = way.bends(u, v); for (let k = 0; k + 1 < bends.length; k++) { const p = f.spot(bends[k], q * (back - .1), y), r = f.spot(bends[k + 1], q * (back - .1), y); f.color(on ? frame : '#6b7276', on ? PANEL : RAILING); f.sheet(p, r, 0, on ? 2.3 : 1.35); }
+        if (on) { const lo = 3.0, hi = 3.35, A = out + .15, B = back + .25; f.color('#7d8583', ROOF); f.pull(q > 0 ? [[B, y + lo + .10], [A, y + hi + .10]] : [[-A, y + hi + .10], [-B, y + lo + .10]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull(q > 0 ? [[A, y + hi], [B, y + lo]] : [[-B, y + lo], [-A, y + hi]], u, v, true); f.color(frame, STEEL); f.run(...X(A - .03, A + .03), y + hi - .12, y + hi + .14, u, v); f.run(...X(B - .03, B + .03), y + lo - .1, y + lo + .14, u, v); }
+      }
+      f.color(frame, STEEL); for (let s = ceil(a / 6) * 6; s < b; s += 6) { const w = way.at(s), up = w[2] + y, len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len];
+        if (covered(s)) { f.color(frame, STEEL); f.post(s, q * (back - .45), up, up + 3.08, .14, .14); f.bar(f.spot(0, q * (back + .2), y + 2.96, w), f.spot(0, q * (out + .2), y + 3.28, w), .09, .16, along); if (fine) f.bar(f.spot(0, q * (back - .45), y + 2.3, w), f.spot(0, q * (back - 1.35), y + 3.06, w), .07, .07, along); f.color('#fff6e0', LAMP); f.bar(f.spot(s + 2.2, q * (out + wide * .45), y + 2.98), f.spot(s + 3.8, q * (out + wide * .45), y + 2.98), .16, .07, null, true); }
+        else if (round(s / 6) % 3 === 0) { f.color('#5b6164', STEEL); f.post(s, q * (back - .3), up, up + 3.6, .09, .09); f.bar(f.spot(0, q * (back - .3), y + 3.6, w), f.spot(0, q * (back - 1.4), y + 3.7, w), .06, .06, along); f.color('#fff6e0', LAMP); f.bar(f.spot(0, q * (back - 1.3), y + 3.63, w), f.spot(0, q * (back - 1.9), y + 3.66, w), .22, .09, along, true); }
+        if (!stone && fine && w[2] > 3.6) { f.color(steel, STEEL, .9); f.bar(f.spot(0, q * (half - .15), -1.2, w), f.spot(0, q * (back - .25), y - 1.1, w), .14, .16, along); f.bar(f.spot(0, q * out, y - .34, w), f.spot(0, q * (back - .2), y - .34, w), .16, .24, along); }
+        const turn = round(s / 6) % 6; if (slot && (turn === 1 || turn === 4) && (fine || covered(s))) {   // the name, on the wall and across the platform
+          f.color('#101112', SIGN); const wd = 2.6, u = f.spot(s - wd / 2, q * (back - .16), y), v = f.spot(s + wd / 2, q * (back - .16), y), n = [-w[3] / len * q, 0, w[4] / len * q], ends = q > 0 ? [1, 0] : [0, 1]; f.face([[u[0], u[1] + 1.62, u[2]], [v[0], v[1] + 1.62, v[2]], [v[0], v[1] + 1.97, v[2]], [u[0], u[1] + 1.97, u[2]]], n, [[ends[0], 0], [ends[1], 0], [ends[1], 1], [ends[0], 1]], slot);
+          if (turn === 4 && covered(s)) { const l = f.spot(0, q * (out + .75), y, w), r = f.spot(0, q * (out + 2.35), y, w); for (const g of [-1, 1]) f.face([[l[0], l[1] + 2.42, l[2]], [r[0], r[1] + 2.42, r[2]], [r[0], r[1] + 2.64, r[2]], [l[0], l[1] + 2.64, l[2]]].map(p => [p[0] + along[0] * g * .03, p[1], p[2] + along[2] * g * .03]), along.map(v => v * g), (g * q > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[1, 0], [0, 0], [0, 1], [1, 1]]), slot); }
+        }
+        if (fine && turn === 3 && covered(s)) { f.color('#7b5b3a', WOOD); const u = f.spot(s - .9, q * (back - .55), y + .45), v = f.spot(s + .9, q * (back - .55), y + .45); f.bar(u, v, .42, .06, null, true); f.bar([u[0], u[1] + .38, u[2]], [v[0], v[1] + .38, v[2]], .05, .3, null, true); f.color('#33373a', STEEL); for (const j of [-.8, .8]) f.bar(f.spot(s + j, q * (back - .75), y), f.spot(s + j, q * (back - .75), y + .44), .06, .06, [1, 0, 0]); }
+      }
+    }
+  }
+  if (!hall) return;
+  const deep = 4.35, W = min(c.half - .5, 5.6); for (const g of hall) {
+    const w = way.at(g.s), h = w[2], floor_ = h - deep; if (floor_ < 3.4) continue; f.color(frame, HOUSE); f.run(-W, W, -deep, -1.36, g.a, g.b, 10); f.color('#6f6b64', CONCRETE); f.run(-W - .15, W + .15, -deep - .25, -deep, g.a - .1, g.b + .1, 11);
+    for (const s of [g.a, g.b]) { const v = way.at(s), p = f.spot(0, -W, -deep, v), r = f.spot(0, W, -deep, v); f.color(frame, HOUSE); f.sheet(p, r, 0, deep - 1.36); }
+    if (fine) for (const q of [-1, 1]) if (cells[q][floor((g.s - cells.from) / step)]) {   // stairs up to the platform
+      const [out] = edge(cells.half[floor((g.s - cells.from) / step)]), x0 = q * (out + 1.0), x1 = q * (out + 2.2); f.color('#2a2a2a', STEPS); f.run(min(x0, x1), max(x0, x1), y, y + .012, g.s - 2.4, g.s + 2.4, 4); f.color('#5d6468', RAILING); for (const x of [x0, x1]) f.sheet(f.spot(g.s - 2.4, x, y), f.spot(g.s + 2.4, x, y), 0, 1.1); f.sheet(f.spot(g.s - 2.4, x0, y), f.spot(g.s - 2.4, x1, y), 0, 1.1); }
+    for (const d of g.doors) {
+      const p = way.at(d.s), l = hypot(p[3], p[4]), rx = p[3] / l, ry = p[4] / l, fx = -ry * d.dir, fy = rx * d.dir, X = d.x - f.ox, Z = -d.y + f.oy, to = (a, b, h) => [X + fx * a + rx * b, h, Z - fy * a - ry * b], side = [rx, 0, -ry], inner = -sign(d.off) * max(0, abs(d.off) - W);
+      if (d.kind === 1) { f.color('#7d8a90', HOUSE); f.pillar(X, Z, rx, -ry, -.15, h + 4.4, 2.3, 2.5); f.color('#6b7074', STEEL); f.pillar(X, Z, rx, -ry, h + 4.4, h + 4.55, 2.6, 2.8, 31); continue; }
+      if (floor_ > 9 || d.kind === 2) { if (floor_ > 9 || abs(d.off) > W + 1) { const top_ = floor_ > 9 ? floor_ + 3 : 4.2; f.color(stone ? '#a39d92' : '#8f8577', HOUSE); f.pillar(X, Z, rx, -ry, -.15, top_, 5, 6); f.color('#77736c', CONCRETE); f.pillar(X, Z, rx, -ry, top_, top_ + .3, 5.4, 6.4, 31); } if (abs(inner) > 1 && floor_ > 9) { f.color(frame, HOUSE); f.bar(to(0, 0, floor_ + 1.4), to(0, inner, floor_ + 1.4), 2.6, 2.8); } continue; }
+      const run = floor_ / .64, n = round(floor_ / .18), wd = 1.7, slope = hypot(run, floor_);
+      if (fine) for (let k = 0; k < n; k++) { const a = run * k / n, u = floor_ * (k + 1) / n; f.color('#77756f', CONCRETE, k % 2 ? 1 : .95); f.bar(to(a + .16, -wd / 2, u - .03), to(a + .16, wd / 2, u - .03), .34, .06, [fx, 0, -fy]); }
+      else { f.color('#6b6a66', STEPS); f.face([to(0, -wd / 2, 0), to(run, -wd / 2, floor_), to(run, wd / 2, floor_), to(0, wd / 2, 0)], [0, 1, 0], [[0, 0], [slope, 0], [slope, wd], [0, wd]], wd); f.color('#4b4b49', CONCRETE); f.face([to(0, -wd / 2, -.1), to(run, -wd / 2, floor_ - .1), to(run, wd / 2, floor_ - .1), to(0, wd / 2, -.1)], [0, -1, 0], [[0, 0], [slope, 0], [slope, wd], [0, wd]], wd); }
+      f.color(frame, STEEL); for (const e of [-1, 1]) { const b = e * (wd / 2 + .05); f.bar(to(-.1, b, -.05), to(run, b, floor_ - .05), .32, .08, [0, 1, 0]); f.color('#5f676b', RAILING); const a0 = to(0, b, 0), a1 = to(run, b, floor_); f.sheet(a0, a1, .12, 1.05); f.color(frame, STEEL); f.bar(to(0, b, 1.05), to(run, b, floor_ + 1.05), .06, .06); f.bar(to(.05, b, -.15), to(.05, b, 2.6), .1, .1, side); f.bar(to(run / 2, b, floor_ / 2), to(run / 2, b, floor_ / 2 + 2.45), .08, .08, side); }
+      f.color(steel, ROOF); for (const [o, dn] of [[.06, 1], [0, -1]]) f.face([to(-.3, -wd / 2 - .3, 2.42 + o), to(run, -wd / 2 - .3, floor_ + 2.55 + o), to(run, wd / 2 + .3, floor_ + 2.55 + o), to(-.3, wd / 2 + .3, 2.42 + o)], [0, dn, 0], [[0, 0], [slope, 0], [slope, wd], [0, wd]], wd);
+      f.color(frame, STEEL); f.bar(to(-.3, -wd / 2 - .3, 2.42), to(-.3, wd / 2 + .3, 2.42), .05, .2, [fx, 0, -fy]); f.color('#fff6e0', LAMP); f.bar(to(run * .5, -.3, floor_ / 2 + 2.3), to(run * .5, .3, floor_ / 2 + 2.3), .16, .06, [fx, 0, -fy], true); f.color(frame, HOUSE);   // roof, light, and the way across to the hall
+      const top = run + 1.1; f.color('#6f6b64', CONCRETE); f.bar(to(top, -wd / 2 * sign(inner || 1), floor_ - .12), to(top, inner, floor_ - .12), 2.2, .24, [fx, 0, -fy], true); if (abs(inner) > 1.2) { f.color(frame, PANEL); for (const j of [0, 2.2]) f.sheet(to(run + j, (j ? -1 : 1) * wd / 2 * sign(inner), floor_), to(run + j, inner, floor_), 0, 2.4); f.color(steel, ROOF); f.bar(to(top, -wd / 2 * sign(inner) * 1.1, floor_ + 2.55), to(top, inner, floor_ + 2.55), 2.5, .12, [fx, 0, -fy], true); }
+      if (abs(d.off) > c.half + 1.4) { f.color(frame, STEEL); f.pillar(to(top, 0, 0)[0], to(top, 0, 0)[2], rx, -ry, -.1, floor_ - .2, .3, .3); }
+    }
+  }
+}
+
+const LOOK = `uniform float uDay, uIn, uOut; uniform vec3 uHaze; uniform sampler2D uNames; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vFar;
+  float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
+  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
+  float bars(float x, float p, float w, float a) { float d = abs(mod(x, p) - p * .5), k = smoothstep(.25, .6, a / p); return mix(1. - smoothstep(w * .5 - a * .5, w * .5 + a * .5, d), w / p, k); }`;
+
+/** The stations' names, white on black, with the letters of their lines. */
+class Names {
+  constructor(net) { this.net = net; this.free = Array.from({ length: 42 }, (_, k) => 42 - k); if (typeof document === 'undefined') return; const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }); this.pen = c.getContext('2d'); this.pen.fillStyle = '#0b0c0d'; this.pen.fillRect(0, 0, 1024, 1024); this.texture = new THREE.CanvasTexture(c); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 4; this.texture.flipY = false; }
+  take(s) {
+    const g = this.pen, k = g && this.free.pop(); if (!k) return 0; const x = (k - 1) % 2 * 512, y = floor((k - 1) / 2) * 48, face = '"Helvetica Neue", Helvetica, Arial, sans-serif'; g.fillStyle = '#0b0c0d'; g.fillRect(x, y, 512, 48); g.fillStyle = '#e9e9e6'; g.fillRect(x, y + 5, 512, 2); g.textBaseline = 'middle';
+    const seen = [...new Map(s.group.routes.map(l => [l, Object.entries(this.net.routes).find(([id]) => bullet(id).letter === l)?.[1]])).entries()].filter(([l, r]) => r && l.length < 2).slice(0, 5); g.textAlign = 'left'; g.font = `600 27px ${face}`; g.fillText(s.name, x + 16, y + 28, 480 - seen.length * 36); const w = min(g.measureText(s.name).width, 480 - seen.length * 36);
+    g.textAlign = 'center'; g.font = `bold 22px ${face}`; seen.forEach(([l, r], q) => { const X = x + 16 + w + 26 + q * 35; g.fillStyle = r.color; g.beginPath(); g.arc(X, y + 27, 15, 0, 7); g.fill(); g.fillStyle = r.text; g.fillText(l, X, y + 29); }); this.texture.needsUpdate = true; return k;
+  }
+  give(k) { if (k) this.free.push(k); }
+}
+
+export class Viaduct {
+  constructor(net, shared, small) {
+    this.net = net; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.reach = small ? 380 : 750; this.near = small ? 70 : 115; this.names = new Names(net); this.pieces = []; this.stations = []; this.doors = {}; this.roads = null; this.crossings = new Map(); this.was = new THREE.Vector3(1e9, 0, 0);
+    this.gone = { value: 0 };   // up to this distance from the camera the plain lines of railway.js leave the place to these
+    const make = (from, to) => this.material(shared, { value: from }, { value: to }); this.full = make(0, this.reach); this.far = make(this.near, this.reach); this.close = make(0, this.near); this.wide = make(0, small ? 700 : 1300); this.wideFar = make(this.near, small ? 700 : 1300);
+    this.lines();
+  }
+  material(shared, uIn, uOut) {
+    const m = new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uIn, uOut, uNames: { value: this.names.texture } };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint; attribute vec3 at; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vPlace = (modelMatrix * vec4(position, 1.)).xyz; vFar = distance(vPlace, cameraPosition);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
+        int made = int(vTint.a + .5); float solid = 1. - smoothstep(uOut - (uOut < 200. ? 14. : 60.), uOut, vFar); if (uIn > 0.) solid = min(solid, smoothstep(uIn - 32., uIn - 14., vFar)); if (solid < .02) discard;
+        vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = fwidth(q); float a = max(max(fw.x, fw.y), .002), tall = vAt.z, night = 1. - uDay, shine = 0., grime = a < .4 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.8, .5)) : .5; vec3 way = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+        if (made == ${STEEL}) { float streak = a < .15 ? cloud(vec2((vPlace.x + vPlace.z) * 3.1, vPlace.y * .55)) : .5; base *= .80 + .30 * grime; base = mix(base, vec3(.16, .065, .03), smoothstep(.72, .98, streak) * .38); base *= mix(.72, 1., smoothstep(-.9, .4, way.y + .5));
+          if (a < .02 && tall > .3) { vec2 r = vec2(mod(q.x, .17) - .085, min(q.y, tall - q.y) - .07); float d = length(r), k = 1. - smoothstep(.008, .02, a); base *= 1. + k * (.45 * (1. - smoothstep(.010, .022, length(r - vec2(0., .006)))) - .40 * (1. - smoothstep(.014, .030, length(r + vec2(0., .008))))); } }
+        else if (made == ${CONCRETE}) { float streak = a < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 1.7, vPlace.y * .22)) : .5; base *= .82 + .28 * grime; base *= 1. - .30 * smoothstep(.55, .95, streak); base *= 1. - .35 * (1. - smoothstep(.01, .01 + a, abs(mod(q.x, 6.) - 3.))) * step(a, .08) * step(1., tall); base *= mix(.72, 1., smoothstep(-.9, .4, way.y + .5)); }
+        else if (made == ${WOOD}) { base *= .75 + .5 * cloud(vec2(q.x * 1.3, q.y * 22.) + floor(vPlace.xz * 2.)) * (1. - smoothstep(.02, .08, a)) + .25 * smoothstep(.02, .08, a); }
+        else if (made == ${RAIL}) { base = mix(base, vec3(.42, .43, .44), step(.5, way.y)); shine = .35 * step(.5, way.y); }
+        else if (made == ${DECK} || made == ${BED}) {   // ties and rails from further off, with the gaps between them
+          float t = abs(mod(q.y, 4.) - 2.), tie = bars(q.x, ${TIE}, .25, fw.x) * (1. - smoothstep(1.28, 1.28 + a, t)), k = 1. - smoothstep(.10, .5, fw.y); float walk = smoothstep(1.32, 1.32 + a, t) * .8; vec3 wood = base * (.8 + .4 * chance(vec2(floor(q.x / ${TIE}), floor(q.y / 4.))) * (1. - smoothstep(.2, .6, fw.x)) + .2 * smoothstep(.2, .6, fw.x));
+          float rail = (1. - smoothstep(.04, .04 + fw.y, abs(t - .752))) * min(1., .08 / max(fw.y, .08) + .15); if (made == ${BED}) { base = base * (.75 + .5 * chance(floor(q * 9.))) * (1. - smoothstep(.05, .2, a)) + base * smoothstep(.05, .2, a); base = mix(base, vec3(.27, .26, .24), tie * .6); } else { base = mix(wood * .45, wood, max(tie, walk)); solid *= max(max(tie, walk), max(rail, .12)); }
+          base = mix(base, mix(vec3(.10, .085, .075), vec3(.40, .41, .42), step(.3, way.y)), rail); shine = .3 * rail * step(.3, way.y); if (way.y < 0.) base *= .5; }
+        else if (made == ${ROOF}) { float k = 1. - smoothstep(.03, .12, fw.x); base *= .86 + .14 * grime + .22 * k * sin(q.x * 6.2832 / .22); base = mix(base, vec3(.15, .07, .035), smoothstep(.72, .95, grime) * .4); glow = base * vec3(1., .84, .6) * night * step(way.y, 0.) * .5; }
+        else if (made == ${TACTILE}) { vec2 g = mod(q, .10) - .05; base *= 1. - .28 * smoothstep(.022, .034, length(g)) * (1. - smoothstep(.02, .06, a)) - .10 * grime; glow = base * vec3(1., .84, .6) * night * .30; }
+        else if (made == ${PLATFORM}) { base *= .84 + .22 * grime; base *= 1. - .35 * (1. - smoothstep(.006, .006 + a, min(abs(mod(q.x, 1.8) - .9), abs(q.y - 1.3)))) * (1. - smoothstep(.04, .12, a)); glow = base * vec3(1., .84, .6) * night * (.18 + .24 * (.5 + .5 * cos((q.x - 3.) * 6.2832 / 6.))); }
+        else if (made == ${LAMP}) glow = mix(vec3(.55), vec3(1.9, 1.62, 1.15), night);
+        else if (made == ${SIGN}) { float k = floor(tall + .5) - 1.; vec3 c = texture2D(uNames, vec2((mod(k, 2.) + clamp(q.x, .003, .997)) / 2., (floor(k / 2.) + clamp(1. - q.y, .03, .97)) * 48. / 1024.)).rgb; base = c * .8; glow = c * night * .7; }
+        else if (made == ${PANEL}) { float post = bars(q.x, 1.5, .07, fw.x), glass = step(1.05, q.y) * step(q.y, tall - .22) * (1. - post), rail = (1. - smoothstep(.03, .03 + a, abs(q.y - 1.05))); base *= .84 + .24 * grime; base *= 1. - .25 * post; base *= 1. - .10 * bars(q.x, .19, .05, fw.x) * step(q.y, 1.0); base = mix(base, base * .55, rail);
+          base = mix(base, vec3(.36, .41, .41), glass); solid *= 1. - .42 * glass; glow = vec3(.60, .52, .38) * night * mix(.10, .42, glass); shine = .12 * glass; }
+        else if (made == ${RAILING}) { float bar = max(bars(q.x, .14, .022, fw.x), bars(q.x, 2., .055, fw.x)); bar = max(bar, max(1. - smoothstep(.02, .02 + a, abs(q.y - tall + .03)), 1. - smoothstep(.015, .015 + a, abs(q.y - .10)))); solid *= bar; }
+        else if (made == ${HOUSE}) { float post = bars(q.x, 2.4, .12, fw.x), glass = smoothstep(1.0, 1.0 + a, mod(q.y, 3.)) * (1. - smoothstep(2.05, 2.05 + a, mod(q.y, 3.))) * (1. - post), mull = bars(q.x, .6, .05, fw.x); base *= .82 + .26 * grime; base *= 1. - .22 * post - .10 * bars(q.x, .3, .04, fw.x) * (1. - glass); vec3 pane = mix(vec3(.10, .12, .13), vec3(.30, .34, .35), chance(floor(vec2(q.x / .6, q.y))) * .5); base = mix(base, pane, glass * (1. - mull)); glow = vec3(.95, .80, .55) * night * glass * (1. - mull) * .8; shine = .2 * glass; }
+        else if (made == ${STEPS}) base *= mix(1., .35 + .9 * fract(q.x / .3), 1. - smoothstep(.06, .2, fw.x));
+        base *= mix(vec3(.22, .25, .33), vec3(1.), uDay); glow += base * vec3(1., .66, .34) * night * .35 * smoothstep(9., 2., vPlace.y);   // the light of the street lamps from below
+        diffuseColor.rgb = base; diffuseColor.a = solid;`)
+        .replace('#include <opaque_fragment>', `if (shine > 0.) { vec3 v = normalize(vPlace - cameraPosition); float e = pow(1. - abs(dot(v, way)), 3.); outgoingLight = mix(outgoingLight, uHaze * mix(.6, 1., uDay), clamp(shine * (.5 + e), 0., 1.)); }\noutgoingLight += glow;\n#include <opaque_fragment>`); };
+    return m;
+  }
+
+  /** Cut all raised lines into pieces, and find the stations on them. */
+  lines() {
+    const near = this.grid = new Map(), put = (t, a, b) => { const n = ceil(hypot(b[0] - a[0], b[1] - a[1]) / 20) || 1; let was; for (let k = 0; k <= n; k++) { const key = floor((a[0] + (b[0] - a[0]) * k / n) / 25) * 65536 + floor((a[1] + (b[1] - a[1]) * k / n) / 25); if (key !== was) { if (!near.has(key)) near.set(key, []); near.get(key).push([t, a, b]); was = key; } } };
+    for (const t of this.net.tracks) {
+      let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes); run = null; };
+      for (let i = 1; i < t.pts.length; i++) { const a = t.pts[i - 1], b = t.pts[i]; if (max(a[2], b[2]) > .4) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); put(t, a, b); } else end(); } end();
+    }
+    const seen = new Set(); for (const p of this.net.patterns) p.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h > .4 && s.name !== '~edge' && !seen.has(i)) { seen.add(i); this.stations.push({ s, p, pos: p.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: 0 }); } });
+    const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
+    this.all = [...this.pieces, ...this.stations];
+  }
+  cut(pts, half, routes) {
+    if (pts.length < 2) return; const way = new Way(pts), n = max(1, round(way.length / PIECE)); if (!way.length) return;
+    for (let k = 0; k < n; k++) { const s0 = way.length * k / n, s1 = way.length * (k + 1) / n, m = way.at((s0 + s1) / 2), e = way.at(s0); this.pieces.push({ way, s0, s1, half, routes, x: m[0], y: m[1], h: m[2], r: max((s1 - s0) / 2, hypot(e[0] - m[0], e[1] - m[1])) + half }); }
+  }
+  /** Middle lines of the streets near a place, if they are known. */
+  streets(x, y) {
+    if (!this.roads) return []; const i = floor(x / 2000), j = floor(y / 2000), k = i + '_' + j; let g = this.crossings.get(k); if (!g) { this.crossings.set(k, g = new Map()); if (this.crossings.size > 12) this.crossings.delete(this.crossings.keys().next().value);
+      for (const [kind, , ...v] of this.roads[k] || []) { let px = 0, py = 0; for (let q = 0; q < v.length; q += 2) { const nx = px + v[q] / 10, ny = py + v[q + 1] / 10; if (q) { const n = ceil(hypot(nx - px, ny - py) / 20) || 1; let was; for (let m = 0; m <= n; m++) { const c = floor((px + (nx - px) * m / n) / 40) * 1000 + floor((py + (ny - py) * m / n) / 40); if (c !== was) { if (!g.has(c)) g.set(c, []); g.get(c).push([i * 2000 + px, j * 2000 + py, i * 2000 + nx, j * 2000 + ny, [9, 7, 4.5][kind] ?? 4.5]); was = c; } } } px = nx; py = ny; } } }
+    return g.get(floor((x - i * 2000) / 40) * 1000 + floor((y - j * 2000) / 40)) || [];
+  }
+  /** Where a column really stands: beside a street that crosses there, not in it. */
+  shift(way, s) {
+    if (s < 0 || s > way.length) return s; const p = way.at(s), tx = -p[4], ty = p[3], l = hypot(tx, ty); for (const [ax, ay, bx, by, w] of this.streets(p[0], p[1])) {
+      const dx = bx - ax, dy = by - ay, L = hypot(dx, dy) || 1, cross = abs(tx * dy - ty * dx) / L / l; if (cross < .5) continue; const d = ((ax - p[0]) * dy - (ay - p[1]) * dx) / ((tx * dy - ty * dx) / l), u = ((p[0] + tx / l * d - ax) * dx + (p[1] + ty / l * d - ay) * dy) / L; if (u < -8 || u > L + 8) continue;
+      const room = w / cross * .8 + .6; if (abs(d) < room) return max(0, min(way.length, s + d + (d > 0 ? -room : room))); }
+    return s;
+  }
+  /** The plan of a station: which stretches of its platforms are free, and its halls. */
+  plan(v) {
+    if (v.plan !== undefined) return v.plan; const { cum, pts } = v.p.shape, from = v.pos - v.long / 2, to = v.pos + v.long / 2, line = [], put = (x, y, h) => { const e = line.at(-1); if (!e || hypot(e[0] - x, e[1] - y) > .05) line.push([x, y, h]); };
+    const pt = d => { let i = 0; while (i < cum.length - 2 && cum[i + 1] <= d) i++; const L = cum[i + 1] - cum[i] || 1, t = (d - cum[i]) / L, c = max(0, min(1, t)); return [pts[i * 3] + (pts[i * 3 + 3] - pts[i * 3]) * t, pts[i * 3 + 1] + (pts[i * 3 + 4] - pts[i * 3 + 1]) * t, pts[i * 3 + 2] + (pts[i * 3 + 5] - pts[i * 3 + 2]) * c]; };
+    put(...pt(from)); for (let i = 0; i < cum.length; i++) if (cum[i] > from && cum[i] < to) put(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); put(...pt(to)); const way = new Way(line);
+    const own = this.around(v.x, v.y).sort((a, b) => a.d - b.d)[0]; if (!own) return v.plan = null; const routes = own.t.routes, half = own.t.lanes === 4 ? 8.6 : 4.4, n = floor(way.length / 5), cells = { n, from: (way.length - n * 5) / 2, 1: [], '-1': [], half: [] }, mid = way.length / 2;
+    for (let k = 0; k < n; k++) { const w = way.at(cells.from + k * 5 + 2.5), here = this.around(w[0], w[1]).sort((a, b) => a.d - b.d)[0], wide_ = cells.half[k] = here ? here.t.lanes === 4 ? 8.6 : 4.4 : half, [out, wide] = edge(wide_); for (const q of [-1, 1]) { let free = w[2] > 3; if (free) for (const x of [out + .2, out + wide / 2, out + wide]) { const X = w[0] + w[3] * x * q, Y = w[1] + w[4] * x * q; for (const { t, a, b } of this.around(X, Y)) { const dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy) || 1, off = abs((X - a[0]) * dy - (Y - a[1]) * dx) / L, u = ((X - a[0]) * dx + (Y - a[1]) * dy) / L; if (u < -1 || u > L + 1) continue; for (const m of t.lanes === 4 ? [2, 6] : [2]) if (abs(off - m) < (x < out + .3 ? 1.55 : 1.7)) free = false; } if (!free) break; } cells[q].push(free); } }
+    const kind = build(routes, v.x, v.y, v.h), doors = [], raw = this.doors[v.s.id] || []; for (let k = 0; k < raw.length; k += 3) { const x = v.s.x + raw[k + 1] / 10, y = v.s.y + raw[k + 2] / 10; let best = 1e9, s = 0; for (let u = 0; u <= way.length; u += 2) { const w = way.at(u), d = (w[0] - x) ** 2 + (w[1] - y) ** 2; if (d < best) { best = d; s = u; } } const w = way.at(s); doors.push({ kind: raw[k], x, y, s, off: ((x - w[0]) * w[3] + (y - w[1]) * w[4]) / hypot(w[3], w[4]) }); }
+    doors.sort((a, b) => a.s - b.s); const hall = []; for (const d of doors) if (abs(d.off) < 34 && d.s > 1 && d.s < way.length - 1) { const g = hall.at(-1); if (g && d.s - g.doors.at(-1).s < 45) g.doors.push(d); else hall.push({ doors: [d] }); }
+    for (const g of hall) { const m = g.doors.reduce((a, d) => a + d.s, 0) / g.doors.length, floor_ = way.at(m)[2] - 4.35, tops = []; for (const d of g.doors) { d.dir = abs(m - d.s) > 4 ? sign(m - d.s) : sign(mid - d.s) || 1; tops.push(d.kind || floor_ > 9 ? d.s : max(2, min(way.length - 2, d.s + d.dir * (floor_ / .64 + 1.1)))); } g.a = max(1, min(...tops, m - 5) - 1.6); g.b = min(way.length - 1, max(...tops, m + 5) + 1.6); g.s = (g.a + g.b) / 2; }
+    return v.plan = { way, mid, long: way.length, half, cells, stone: kind !== 'steel', steel: paint(routes), rail: railroad(routes[0]), hall: hall.length ? hall : null };
+  }
+  /** Raised tracks within reach of a place. */
+  around(x, y) { const out = [], i = floor(x / 25), j = floor(y / 25), seen = new Set(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of this.grid.get((i + a) * 65536 + j + b) || []) { if (seen.has(e[1])) continue; seen.add(e[1]); const [t, p, q] = e, dx = q[0] - p[0], dy = q[1] - p[1], u = max(0, min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))), d = hypot(p[0] + dx * u - x, p[1] + dy * u - y); if (d < 26) out.push({ t, a: p, b: q, d }); } return out; }
+
+  make(v, fine) {
+    if (v.s) { const c = this.plan(v); if (!c) return null; v.slot ??= this.names.take(v.s); c.slot = v.slot; const f = new Frame(c.way, v.x, v.y); station(f, c, fine); return this.mesh(f, v); }
+    v.kind ||= build(v.routes, v.x, v.y, v.h); v.steel ||= paint(v.routes); v.open ||= (a, b, q) => this.open(v, a, b, q); const f = new Frame(v.way, v.x, v.y); line(f, v, v.s0, v.s1, fine, s => this.shift(v.way, s)); return this.mesh(f, v);
+  }
+  /** Stretches of one side of a piece that have a railing: those without a platform beside them or another line running through. */
+  open(v, a, b, q) {
+    const out = []; for (let s = a; s < b - .01; s += 5) {
+      const w = v.way.at(s + 2.5), e = min(b, s + 5), X = w[0] + w[3] * q * (v.half - .3), Y = w[1] + w[4] * q * (v.half - .3); if (this.stations.some(t => hypot(t.x - w[0], t.y - w[1]) < t.long / 2 + 3)) continue;
+      if (this.around(X, Y).some(({ t, a, b }) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy) || 1, u = ((X - a[0]) * dx + (Y - a[1]) * dy) / L, off = abs((X - a[0]) * dy - (Y - a[1]) * dx) / L; return u > -1 && u < L + 1 && (t.lanes === 4 ? [2, 6] : [2]).some(m => abs(off - m) < 1.9); })) continue;
+      if (out.length && out.at(-1)[1] === s) out.at(-1)[1] = e; else out.push([s, e]);
+    } return out;
+  }
+  mesh(f, v) { const m = new THREE.Mesh(f.geometry(), this.full); m.position.set(v.x, 0, -v.y); m.receiveShadow = !this.small; this.object.add(m); return m; }
+  drop(v, k) { if (!v[k]) return; this.object.remove(v[k]); v[k].geometry.dispose(); v[k] = null; }
+
+  /** Bring in what is near the camera and let go of the rest. Builds a few pieces each time, the closest first; returns whether more are to come. */
+  update(camera, on, budget = 3) {
+    this.object.visible = on; if (!on) { this.gone.value = 0; return false; } const p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return false; this.was.copy(p); const want = []; let hole = this.reach;
+    for (const v of this.all) {
+      const d = max(0, hypot(v.x - p.x, v.y + p.z) - (v.r || 0)), D = hypot(d, max(0, p.y - v.h - 6)), to = v.s ? (this.small ? 700 : 1300) : this.reach;
+      if (D < to + 120) { if (!v.simple && !v.none) { want.push([D, v, false]); if (!v.s) hole = min(hole, D); } } else if (v.simple && D > to + 400) { this.drop(v, 'simple'); if (v.slot) { this.names.give(v.slot); v.slot = undefined; } }
+      if (D < this.near + 40) { if (!v.fine && !v.none) want.push([D + 60, v, true]); } else if (v.fine && D > this.near + 160) this.drop(v, 'fine');
+      if (v.simple) { v.simple.visible = D < to; v.simple.castShadow = D < 600; v.simple.material = v.fine ? v.s ? this.wideFar : this.far : v.s ? this.wide : this.full; } if (v.fine) v.fine.visible = D < this.near;
+    }
+    want.sort((a, b) => a[0] - b[0]); const start = performance.now(); for (const [k, [, v, fine]] of want.slice(0, budget).entries()) { if (k && budget < 9 && performance.now() - start > 5) break; const m = this.make(v, fine); if (!m) { v.none = true; continue; } v[fine ? 'fine' : 'simple'] = m; if (fine) m.material = this.close; }
+    this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy;
+  }
+}
