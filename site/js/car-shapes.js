@@ -32,7 +32,7 @@ function wheel(b, k, x, r, z, lod, wide = .20, rim = .70, dish = 0) {   // a nar
   if (lod === 2) b.flat(circle(x, r, r, 8).map(p => [...p, z]), WHEEL, WHITE, { uv: circle(0, 0, r, 8).map(([u, v]) => sheet(u / r, v / r, r)), way: [0, 0, 1], shade: .8, tag: 'wheel' });
   else if (lod === 1) b.turned(x, r, [[0, z - .03 - dish, .9], [R, z - .012, .9], [r * .97, z - .004, .8], [r, z - .05, .6], [r, z - wide, .3]], 11, WHEEL, WHITE, { sheet, soft: false });
   else b.turned(x, r, [[0, z - .030 - dish, 1], [R * .90, z - .050 - dish * .5, .72], [R * .96, z - .014, .9], [R * 1.02, z - .006, 1], [r * .86, z + .002, .95], [r * .955, z - .012, .85], [r, z - .045, .7], [r, z - wide, .3]], 22, WHEEL, WHITE, { sheet, soft: true });
-  if (lod < 2) b.flat(circle(x, r, r * .99, lod ? 7 : 12).map(p => [...p, z - wide]), MATT, '#0b0b0c', { way: [0, 0, -1], shade: .2, tag: 'wheel' }); b.wheel = 0;
+  if (lod < 2) b.flat(Array.from({ length: lod ? 11 : 22 }, (_, i) => { const t = i / (lod ? 11 : 22) * 2 * PI; return [x + r * cos(t), r + r * sin(t), z - wide]; }), MATT, '#0b0b0c', { way: [0, 0, -1], shade: .2, tag: 'wheel' }); b.wheel = 0;
 }
 /** The dark hollow above a wheel, behind the edge that was cut into the skin. */
 function hollow(b, where, x, y, r, lod, deep = .50, low = -.12) {
