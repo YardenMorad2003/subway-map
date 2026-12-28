@@ -33,7 +33,7 @@ const LOOK = `varying vec4 vTint, vTone; varying vec3 vOwn; varying float vSeed,
   }
   /** What a pane shows from the street: the sky, and lower down the houses across. */
   vec3 pane(vec3 r) { float up = r.y / max(length(r.xz), .1) * 17. + vHigh, x = atan(r.z, r.x) * 9.; vec3 house = mix(vec3(.13, .065, .045), vec3(.22, .19, .15), step(.5, fract(floor(x / 1.7) * .37))) * mix(1., .35, step(.55, fract(x)) * step(.45, fract(up / 3.3))); return mix(vec3(.01, .013, .02), mix(mix(vec3(.10, .10, .098), house, smoothstep(-1., .5, up)), mix(uHaze, vec3(.24, .38, .58), .55), smoothstep(10., 13., up + 3. * sin(floor(x / 1.7) * 7.))), uDay); }
-  vec3 sky(vec3 r) { vec3 up = mix(uHaze, vec3(.24, .38, .58), 1. - exp(-max(r.y, 0.) * 2.4)); return mix(vec3(.02, .024, .034), mix(vec3(.10, .10, .098), up, smoothstep(-.10, .10, r.y)), uDay); }`;
+  vec3 reflected(vec3 r, float rough); vec3 sky(vec3 r) { return reflected(r, 0.); }`;
 
 function placed(m, uniforms) {
   m.onBeforeCompile = s => {

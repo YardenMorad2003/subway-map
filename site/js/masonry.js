@@ -1,5 +1,6 @@
 // Stone, brick and plaster from close by, and what each building chose of them: its trim, the shade of its brick, where its windows lie. Shader code for facade.js; walls-same.js has the same sums for shapes that sit on the walls.
 export const MASONRY = `
+  float tall = 0.; float faced = 0.; vec2 storeys = vec2(0.);   // tall: the building's height, rounded; faced: the stone in front of this spot: 1 the building's trim, 2 brownstone; and foundation() for the whole building
   bool brownstone(int k) { return k == 1 && vPaint.g / max(vPaint.r, .001) > .33 && dot(vPaint, vec3(.3, .59, .11)) < .2; }
   /** Neighbours were built of different brick. This only shifts the colour a building already has (it was read from photos): redder, browner, darker, never from dark to light. */
   vec3 ownShade(vec3 wall, int k) {
@@ -34,7 +35,6 @@ export const MASONRY = `
   vec3 trimmed(vec3 wall, vec3 trim) { return dot(trim, vec3(.33)) > dot(wall, vec3(.33)) * 1.15 ? mix(trim, wall, .15) : mix(wall, vec3(.47, .43, .36), dot(wall, vec3(.33)) < .3 ? .75 : .15); }
   /** Less light under a ledge: d metres below it, one that sticks out by "far". */
   float under(float d, float far) { return step(0., d) * exp(-max(d, 0.) / far); }
-  float faced = 0.; vec2 storeys = vec2(0.);   // the stone in front of this spot: 1 the building's trim, 2 brownstone; and foundation() for the whole building
   /** Windows in threes between wide piers: these buildings need a number of bays that three goes into. */
   bool threes(int k) { float s = fract(vSeed * 19.1); return k == 2 && s >= .34 && s < .72; }
 
@@ -43,7 +43,7 @@ export const MASONRY = `
     vec2 w = max(wide * .6, .002); float px = max(wide.x * .5, wide.y); vec4 s = surface(at, m); vec3 c = wall; vec2 rough = (s.gb - .5) * 2.;
     if (m == 0) {   // bricks; in many walls every sixth row shows their short ends
       float row = floor(at.y / .067), along = at.x / .21 - .5 * mod(row, 2.), ends = step(.5, fract(vSeed * 3.3)) * step(mod(row, 6.), .5), id = floor(along * (1. + ends)), a = hash(vec3(id, row, face)), fine = 1. - smoothstep(.018, .045, px), age = fract(vSeed * 5.7); vec3 joint = age > .8 ? wall * .50 : age < .25 ? wall * .85 : mix(wall, vec3(.42, .39, .34), .6), brick = max((wall - .17 * joint) / .83, wall * .6);
-      float burnt = step(.90, a); brick *= 1. + fine * ((a - .5) * .36 - .38 * burnt) + (s.r - .5) * 1.0; brick = mix(brick, brick * vec3(1.12, .95, .84), (fract(a * 17.) - .5) * 1.6 * fine);
+      float burnt = step(.90, a), even = 1. - .6 * smoothstep(.14, .40, dot(wall, vec3(.3, .59, .11))); brick *= 1. + fine * even * ((a - .5) * .36 - .38 * burnt) + (s.r - .5) * 1.0; brick = mix(brick, brick * vec3(1.12, .95, .84), (fract(a * 17.) - .5) * 1.6 * fine * even);   // pale bricks differ less than red ones
       float split = ends * line(fract(along) - .5, .022, w.x / .21) * fine; c = mix(brick, joint * (.75 + .5 * s.r), max(smoothstep(.62, .22, s.a), split)); tilt += rough * .85;
       float cluster = hash(vec3(floor(at.x / .84 - .5 * mod(floor(at.y / .268), 2.)), floor(at.y / .268), face + 9.)) - .5; c *= 1. + cluster * .13 * smoothstep(.014, .04, px) * (1. - smoothstep(.10, .25, px));   // from where single bricks can't be told apart, uneven patches still can
     } else if (m == 8) { c *= (1. + (s.r - .5) * 1.1) * (.62 + .62 * s.a); tilt += rough * 1.5;   // blocks left rough
@@ -62,7 +62,7 @@ export const MASONRY = `
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
     float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
-    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .42 + runs * .30) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
+    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .40 + runs * .24) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
     if (m == 0 && below > 1.5) {   // mended patches, their edges along the courses
       vec2 q = at / vec2(3.36, 2.68), i = floor(q), f = fract(q); float h = hash(vec3(i, face + 51.)); if (h < .055) { vec2 lo = vec2(.05 + .3 * fract(h * 97.), .1 + .3 * fract(h * 231.)), hi = lo + vec2(.25 + .4 * fract(h * 411.), .2 + .35 * fract(h * 713.)), w = wide / vec2(3.36, 2.68) + .004; c *= mix(vec3(1.), h < .028 ? vec3(1.18, 1.16, 1.12) : vec3(.84, .86, .90), inside(lo.x, hi.x, f.x + .016 * mod(floor(at.y / .067), 2.), w.x) * inside(lo.y, hi.y, f.y, w.y)); }
     }

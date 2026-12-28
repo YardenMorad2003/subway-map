@@ -27,7 +27,7 @@ export function plan(v, t) {
   const lamp = luck(48) < .62; if (!door) { } else if (foot > 0) add(kind, at, 0, foot, 0, 1, tall, 1.3, own(luck(49) < .5, luck(50) < .4, lamp, paint), trim); else if (high > 3.4) add(kind === PEDIMENT ? BEAM : kind, at, 0, .3, 0, 1, 2.32, 1.02, own(0, 0, lamp, paint), trim);
 
   // Bays come in rows: a builder put the same front on several houses.
-  const escape = high > 12.5 && high < 25 && seed > .3 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 12.5) : min(1.55, room - 2.1);
+  const escape = v.tall > 12.5 && v.tall < 25 && seed > .3 && t.hung(), rows = luckOf(floor(v.x / 48) + 3, floor(v.y / 48)) < .30; const [A, B, , out] = v.paved || [0, long, 0, 0]; yard = v.paved && out > 1.3 ? min(out - .16, room - 2, 12.5) : min(1.55, room - 2.1);
   if (foot > 0 && door && v.mates < 2 && n > 2.5 && floors > .5 && !escape && !shed && luck(51) < (rows ? .72 : m === 0 ? .05 : .10)) {
     const mid = end ? cx : long - cx, wide = min(2 * cx - .34, 3.9), F = floors < 5 && luck(52) < .6 ? floors : min(floors, 1 + floor(luck(53) * 2)), tone = m === 0 ? trim : v.wall.map(c => c * .98); if (clear(mid - wide / 2, mid + wide / 2, 1)) {
       from = end ? 0 : n - 2; bays = 2; bay = F; const down = yard > 1.05 && room > 3.2; add(down ? BAY_FOOT : BAY_UNDER, mid, 0, down ? 0 : foot, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone); for (let q = 0; q < F; q++) add(BAY, mid, 0, foot + q * cy, 0, 1, cy, wide, own(0, 0, 0, luck(54)), tone); add(BAY_TOP, mid, 0, foot + F * cy, 0, 1, 1, wide, own(0, 0, 0, luck(54)), tone);

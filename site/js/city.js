@@ -24,7 +24,7 @@ const T = 13, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how 
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
+    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${near.code}`)
       .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = photo(vSpot, dFdx(vSpot), dFdy(vSpot)); ${near.use} diffuseColor.rgb = mix(diffuseColor.rgb, found * uTone, uReal); }`);
@@ -33,7 +33,7 @@ function photographed(m, real, kind, lawns) {
 /** Water that ripples and mirrors the sky. */
 function wet(m, real, wind) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
@@ -87,10 +87,10 @@ export class City {
     this.roofs = new Roofs(small, this, near);
     this.wallMat.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b; vFrontAt = look.a;`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; float vKind, vSeed, vFront, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; float vKind, vSeed, vFront, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${FACADE} ${STYLED} ${ROOF}`)
         .replace('#include <color_fragment>', `
@@ -267,11 +267,11 @@ export class City {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
     const { high } = this.at; return Math.max(high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0, this.towers.get(Math.floor(x / STEP) * 1e5 + Math.floor(y / STEP)) || 0);
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground? */
-  hidden(from, x, y) {
-    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? */
+  hidden(from, x, y, foot = 0) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
     for (let d = STEP * 2; d < far; d += STEP) {
-      const h = d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
+      const h = foot + d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
     }
     return false;
   }

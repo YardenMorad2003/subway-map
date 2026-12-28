@@ -9,6 +9,7 @@ import { Tracks, Trains, shared } from './railway.js';
 import { City } from './city.js';
 import { TwoShadows, mood, setLight } from './light.js';
 import { OpenSky } from './open-sky.js';
+import { develop } from './picture.js';
 import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
 import { Week } from './week.js';
@@ -73,12 +74,17 @@ function daylight(now) {
 }
 
 /** Colour sun, sky and air: even and pale in the plain look, by the hour in the realistic one. */
-function shine(D) {
+function shine(D, ms, dt) {
   const k = city.earth.amount, a = S.plain, b = S.mood, blend = (to, name) => to.copy(a[name]).lerp(b[name], k), low = S.day > .1 && S.up < .42 ? .23 + .19 * Math.max(S.up, 0) / .42 : Math.max(S.up, .42);   // a sun lower than that would leave all streets in shade
-  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const open = 1 + k * S.day * (.28 - .36 * THREE.MathUtils.smoothstep(D, 60, 320)); sky.intensity = (a.soft + (b.soft - a.soft) * k) * open;   // down in the streets the camera opens up for the shade
+  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const above = 1 + k * S.day * .25 * THREE.MathUtils.smoothstep(D, 60, 320); sky.intensity = (a.soft + (b.soft - a.soft) * k) * above;   // from above, haze and distance fill the shade
   sun.intensity = a.strong + (b.strong - a.strong) * k;
   S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
-  const got = setLight(b, S.sun, S.day, k, D), pale = got.sky.r * .3 + got.sky.g * .59 + got.sky.b * .11, all = got.sun.clone().add(got.sky.multiplyScalar(open).lerp(new THREE.Color(pale, pale, pale), .75)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
+  const got = setLight(b, S.sun, S.day, k, D), sky_ = got.sky.multiplyScalar(above), pale = sky_.r * .3 + sky_.g * .59 + sky_.b * .11, all = got.sun.clone().add(sky_.lerp(new THREE.Color(pale, pale, pale), .4)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
+  if (ms > (S.lit?.due || 0) || dt > 1) {   // is the sun in view, and how much of the street ahead does it reach?
+    const p = camera.position, t = controls.target, w = S.sun, far = 700 / Math.hypot(w.x, w.z), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, dark = (x, z, y = 1) => city.hidden({ x: x + w.x * far, y: y + w.y * far, z: z + w.z * far }, x, -z, y); let n = 0;
+    if (D < 420) for (let i = 0; i < 6; i++) { const d = l * .6 + 8 + i * 9; if (dark(p.x + dx / l * d, p.z + dz / l * d)) n++; } S.lit = { due: ms + 200, seen: D < 420 && !dark(p.x, p.z, p.y), shaded: n / 6 + (D < 200 ? .55 * openSky.leafy(city, p.x + dx / l * 20, p.z + dz / l * 20) : 0) };
+  }
+  develop(k, D, S.day, S.up, S.lit.seen, S.lit.shaded, dt, renderer.domElement);
 }
 
 // --- moving the camera -----------------------------------------------------------
@@ -298,7 +304,7 @@ function frame(ms, force) {
   street.come(force ? 9 : dt, !S.follow); camera.updateMatrixWorld();
   camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  shine(D); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
+  shine(D, ms, force ? 9 : dt); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
   const close = D < 3800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
   if (close) {
@@ -317,11 +323,11 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   if (force || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0) shadows.next(force); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
-  const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
+  const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
-  { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), ms, force); }
+  { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 130 ? 190 : D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), camera, city.earth.sky.material.uniforms, ms, force); }
   city.cull(camera, controls.target.x, -controls.target.z, D); tracks.cull(camera, D, city.cover); renderer.render(scene, camera);
   const s = $('sheet'), streets = [], behind = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
@@ -356,7 +362,7 @@ const painted = () => schools?.on ? 'schools' : people?.on ? people.homes ? 'hom
 const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => kind === 'schools' ? schools : people;
 /** Show or hide the colours of one such layer. */
 function paint(kind, on) {
-  const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.lit = null; S.panel = 0; S.still = performance.now();
+  const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.keyed = null; S.panel = 0; S.still = performance.now();
   top(kind, on); if (!on) { if (S.area || S.home || S.district || S.school) act.clear(); return; } legend();
   if (dist() < 9000 && kind === 'people' && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
 }
