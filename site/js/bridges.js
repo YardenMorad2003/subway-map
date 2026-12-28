@@ -31,7 +31,7 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small) {
     Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, fat; attribute vec3 at; uniform float uPixel; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vec3 off = fat.xyz / 2048.; float thick = length(off); vThin = 1.;
-        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .52); } }
+        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .6); } }
         vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n if (abs(tint.a * 255. - ${MARKS}.) < .5) { vec4 near = projectionMatrix * (mvPosition + vec4(0., 0., min(.9 + .012 * -mvPosition.z, -mvPosition.z * .3), 0.)); gl_Position.z = near.z / near.w * gl_Position.w; }`);   // lane lines lie on the deck, however roughly its surface was cut into triangles
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <color_fragment>', `
