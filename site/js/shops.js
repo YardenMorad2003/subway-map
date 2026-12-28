@@ -112,6 +112,7 @@ export class Shops {
         .replace('#include <project_vertex>', `#include <project_vertex>\nvAt = at; vBox = box; vDoor = door; vMetal = metal; vec3 to = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; vLook = vec3(dot(to, vec3(normal.z, 0., -normal.x)), to.y, -dot(to, normal)); ${GONE}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
         const float STEPS = ${this.small ? 6 : 12}.; const vec2 ROOM = vec2(5.2, 3.0875); vec2 onto(vec3 p) { vec2 v = (p.xy - ROOM * .5) * 6. / (6. + p.z) / ROOM + .5; return vec2(v.x, 1. - v.y); }
+        float wall = 0.;   // whether the last look met a bare wall
         /** What a look into the room meets. p, d: from where and which way, x to the right, y up, z in. */
         vec4 look(vec3 p, vec3 d, float layer, vec2 dx, vec2 dy, float close) {
           vec3 inv = 1. / (d + vec3(1e-5)), far = max((vec3(0.) - p) * inv, (vec3(ROOM, 5.) - p) * inv); float t = max(min(far.x, min(far.y, far.z)), 0.); vec3 h = p + d * t; vec2 v = onto(h);
@@ -119,7 +120,7 @@ export class Shops {
             float a = 0., b = t, n = STEPS, more = t / n; bool met = false; for (float i = 1.; i <= n; i++) { vec3 q = p + d * (more * i); float over = q.z - textureLod(uRooms, vec3(onto(q), layer), 0.).a * 5.; if (over > .02 && over < d.z * more + .8) { a = more * (i - 1.); b = more * i; met = true; break; } }
             if (met) { for (int i = 0; i < 4; i++) { float m = (a + b) * .5; vec3 q = p + d * m; if (q.z > textureLod(uRooms, vec3(onto(q), layer), 0.).a * 5. + .02) b = m; else a = m; } h = p + d * b; v = onto(h); }   // what is far behind the thing in the picture is not hit: lamps and chairs are thin
           }
-          return vec4(textureGrad(uRooms, vec3(v, layer), dx, dy).rgb, h.z);
+          wall = max(step(ROOM.x * .5 - .10, abs(h.x - ROOM.x * .5)), step(4.8, h.z)) * smoothstep(1.05, 1.08, h.y) * smoothstep(3.06, 3.0, h.y); return vec4(textureGrad(uRooms, vec3(v, layer), dx, dy).rgb, h.z);
         }
         float bar(float x, float half_, float w) { return 1. - smoothstep(half_ - w, half_ + w, abs(x)); }`)
         .replace('#include <color_fragment>', `
@@ -133,7 +134,7 @@ export class Shops {
             else if (t == tx) { hard = max(max(1. - smoothstep(.44 - w, .44 + w, h.y), bar(h.y - 2.72, .05, w)), max(bar(h.z - .03, .03, w), bar(h.z - back, .05, w))); solid_ = vMetal * .8; inset = 1.; }
             else { float x = h.x - vDoor.x, y = h.y; hard = 1. - smoothstep(.07 - w, .07 + w, x) * (1. - smoothstep(vDoor.y - .07 - w, vDoor.y - .07 + w, x)) * smoothstep(.18 - w, .18 + w, y) * (1. - bar(y - 2.2, .05, w)) * (1. - smoothstep(2.66, 2.70, y)); solid_ = vMetal; float grip = bar(x - vDoor.y + .16, .014, w) * bar(y - 1.1, .28, w); hard = max(hard, grip); solid_ = mix(solid_, vec3(.5, .5, .48), grip); inset = 1.; }
           }
-          vec4 room = look(from, go, layer, gx, gy, close); vec3 seen = room.rgb * mix(1., .72, room.a / 5. * uDay); float item = 0.; vec3 thing = vec3(0.); if (layer == ${at.restaurant}.) seen = seed < .28 ? mix(seen.grb, vec3(dot(seen, vec3(.33))), .35) : seed < .5 ? mix(seen.bgr, vec3(dot(seen, vec3(.33))), .62) : seed < .7 ? mix(seen.rrb, vec3(seen.r), .45) : seen;   // the same room with walls of another colour
+          vec4 room = look(from, go, layer, gx, gy, close); vec3 seen = room.rgb * mix(1., .72, room.a / 5. * uDay); float item = 0.; vec3 thing = vec3(0.); if (layer == ${at.restaurant}.) seen *= mix(vec3(1.), seed < .24 ? vec3(.62, .15, .10) : seed < .42 ? vec3(.20, .34, .24) : seed < .56 ? vec3(.16, .27, .42) : seed < .72 ? vec3(.90, .62, .28) : vec3(1.), wall);   // the same room with walls of another colour
           if (show > 0. && from.z < .1 && hard < 1.) { vec3 h = from + go * (.40 / d.z); if (h.x > .02 && h.x < ROOM.x - .02 && h.y > 0. && h.y < ROOM.y) { vec4 t = textureGrad(uRooms, vec3(onto(h), show), gx, gy); item = smoothstep(.35, .65, t.a); thing = t.rgb; } }
           float lit = mix(late < .17 ? .05 : 1., 1., uDay); vec3 inside = seen * mix(1.18, .42, uDay) * lit; inside = mix(inside, thing * mix(.85 * max(lit, .12), .36, uDay), item); inside = mix(inside, solid_ * mix(.35, .45, uDay), hard) * dim; pane = 1. - hard;
           vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); float gleam = (.17 + .75 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
