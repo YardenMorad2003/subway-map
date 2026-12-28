@@ -282,8 +282,8 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json' }), add = (e, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(e.index, 1)); const m = new THREE.Mesh(lean(g), this.edge); m.renderOrder = order; this.quays.add(m); };
-    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.changed = true; return v.land;
+    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json', rim: !this.small }), add = (e, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(e.index, 1)); const m = new THREE.Mesh(lean(g), this.edge); m.renderOrder = order; this.quays.add(m); };
+    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.changed = true; this.rims = v.rims; return v.land;
   }
 
   begin() { this.begun = true; this.sow(); this.changed = true; }
