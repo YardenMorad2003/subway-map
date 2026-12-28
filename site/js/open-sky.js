@@ -22,17 +22,18 @@ export class OpenSky {
     const pass = (uniforms, body) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: quad, fragmentShader: `uniform sampler2D uFrom; uniform float uSize; varying vec2 vUv; ${body}` })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); s.uniforms = m.material.uniforms; return s; }, from = t => ({ uFrom: { value: t.texture }, uSize: { value: 1000 } });
     this.look = pass(from(this.high), `vec4 at(vec2 p) { vec4 v = texture2D(uFrom, p); v.r *= v.r * ${TOP}.; return v; }
       void main() {
-        float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .5236, open = 0., rise = 0., high = 0.; vec4 here = at(vUv); vec2 leaf = vec2(here.g, here.b * here.g); float all = here.g;
+        float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .5236, open = 0., rise = 0., high = 0.; vec4 here = at(vUv); vec2 leaf = vec2(here.g, here.b * here.g); float all = here.g, own = here.r > 2.5 ? here.r : 0.; if (own > 0.) turn = .2;
         for (int i = 0; i < 12; i++) {
           float a = float(i) * .5236 + turn, steep = 0., top = 0.; vec2 d = vec2(cos(a), sin(a)) / uSize; float r = 1.6 + turn * 1.2;
-          for (int k = 0; k < 6; k++) { vec4 v = at(vUv + d * r); float t = v.r / r; if (t > steep) { steep = t; top = v.r; } if (k < 2) { leaf += vec2(v.g, v.b * v.g) * .5; all += v.g * .5; } r *= 2.15; }
+          for (int k = 0; k < 6; k++) { vec4 v = at(vUv + d * r); float t = (v.r - own) / r; if (t > steep) { steep = t; top = v.r; } if (k < 2) { leaf += vec2(v.g, v.b * v.g) * .5; all += v.g * .5; } r *= 2.15; }
           open += 1. / (1. + steep * steep); rise += top;
         }
-        gl_FragColor = vec4(here.r > 2.5 ? 0. : max(open / 12., .02), sqrt(clamp(rise / 12. / ${TOP}., 0., 1.)), leaf.x / 13., leaf.y / max(all, .001));   // no red: a place inside a house
+        gl_FragColor = vec4(own > 0. ? 0. : max(open / 12., .02), sqrt(clamp(rise / 12. / ${TOP}., 0., 1.)), leaf.x / 13., leaf.y / max(all, .001));   // no red: a place inside a house
+        if (own > 0.) gl_FragColor.ba = vec2(1. - open / 12., sqrt(min(2. * own / ${TOP}., 1.)));   // on a roof there are no crowns of trees; what darkens it are the higher houses beside it, written down as if it lay under a tree twice its height
       }`);
     this.blur = pass(from(this.rough), `void main() {   // places inside houses count for nothing, so that walls find the light of the street in front of them
-        vec4 sum = vec4(0.); float all = 0., tall = 0.; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec4 t = texture2D(uFrom, vUv + vec2(i, j) / ${n}.); float w = (step(.01, t.r) + .002) * (i * i + j * j > 7 ? .4 : 1.); sum += vec4(t.rgb, t.a * t.b) * w; tall += t.b * w; all += w; }
-        float o = sum.r / all; gl_FragColor = vec4(mix(.34, 1., pow(o, .9)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
+        vec4 sum = vec4(0.); float all = 0., some = 0., tall = 0., roof = 1. - step(.01, texture2D(uFrom, vUv).r); for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec4 t = texture2D(uFrom, vUv + vec2(i, j) / ${n}.); float near = i * i + j * j > 7 ? .4 : 1., out_ = step(.01, t.r), w = (out_ + .002) * near, v = (abs(roof - out_) + .002) * near; sum += vec4(t.rg * w, vec2(t.b, t.a * t.b) * v); tall += t.b * v; some += v; all += w; }
+        float o = sum.r / all; gl_FragColor = vec4(mix(.34, 1., pow(o, .9)), sum.g / all, sum.b / some, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
       }`);
     // Everything around the camera. Which house stands where is right, its colour and windows are not known here.
     this.around = null; this.make = sky => pass({ ...from(this.high), ...sky, uEye: { value: new THREE.Vector4() }, uBox: { value: new THREE.Vector2() } }, `${SKY} ${AROUND} uniform vec4 uEye; uniform vec2 uBox;
