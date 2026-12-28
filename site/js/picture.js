@@ -12,7 +12,9 @@ export const FILM = `uniform vec4 uFilm; uniform vec3 uFrame;
   vec3 film(vec3 c) {
     if (uFilm.y <= 0.) return c; vec2 q = gl_FragCoord.xy * uFrame.xy - .5; float most = max(c.r, max(c.g, c.b)); vec3 x = max(mix(c, vec3(dot(c, vec3(.3, .59, .11))), .12 - .12 * smoothstep(.2, .9, most)), 0.) * uFilm.x * mix(vec3(1.), vec3(1.02, .985, .99), uFrame.z) * (1. - uFilm.z * smoothstep(.12, .62, dot(q, q)));
     x = x * (1.076 * x + .0353) / (x * (x + .667) + .0699);
-    return mix(c, max(mix(vec3(dot(x, vec3(.3, .59, .11))), x, 1.14 + .06 * uFrame.z), 0.), uFilm.y); }`;
+    x = max(mix(vec3(dot(x, vec3(.3, .59, .11))), x, 1.14 + .22 * uFrame.z), 0.);
+    if (uFrame.z > 0.) x = mix(x, mix(.17 * pow(x / .17, vec3(1.2)), 1. - .83 * pow(max(1. - x, 0.) / .83, vec3(1.2)), step(.17, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
+    return mix(c, x, uFilm.y); }`;
 
 let glare = 0, dim = 0;
 /** Before each frame. `amount`: how far the realistic look is switched on; `D`: how far away the camera is; `day` 1 to 0; `up` how high the sun stands; `seen`: is the sun in view of the camera; `shaded`: how much of the street ahead lies in the shade of houses, 0 to 1; `dt` seconds since the last frame. */
