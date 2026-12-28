@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { Bed, OF, shape } from './lawn-things.js';
 import { BENCH, BUSH, FERN, FLOWERS, REEDS } from './lawn-shapes.js';
 
-const EACH = 30, NEAR = 45, FAR = 260, DECK = 2600, PATH = 1.75;   // places in a piece; metres from which it is simpler, without plants, and gone; half the width of the path
+const EACH = 30, NEAR = 36, FAR = 200, DECK = 2600, PATH = 1.75;   // places in a piece; metres from which it is simpler, without plants, and gone; half the width of the path
 const { METAL, CONCRETE, PLANKS, SOIL, LINKS } = OF, { sin, max, min, hypot, atan2 } = Math, chance = n => { const v = sin(n * 91.7 + 1.3) * 43758.5453; return v - Math.floor(v); };
 
 export class HighLine {
   /** @param make (kind, how high, for the shadow?) gives the material of things that stand so high */
-  constructor(small, make) { this.small = small; this.make = make; this.deck = small ? 700 : DECK; this.object = new THREE.Group(); this.object.visible = false; this.pieces = []; this.looks = new Map(); }
+  constructor(small, make) { this.small = small; this.make = make; this.deck = small ? 700 : DECK; this.near = small ? 15 : NEAR; this.far = small ? 90 : FAR; this.object = new THREE.Group(); this.object.visible = false; this.pieces = []; this.looks = new Map(); }
   look(kind) { let m = this.looks.get(kind); if (!m) this.looks.set(kind, m = [this.make(kind, kind === null ? 0 : this.high, false), this.make(kind, kind === null ? 0 : this.high, true)]); return m; }
   async load(url) {
     const d = await (await fetch(url)).json(); this.high = d.high;
@@ -25,20 +25,20 @@ export class HighLine {
     this.object.visible = on; if (!on) return false; let built = false;
     for (const p of this.pieces) {
       const far = hypot(max(0, hypot(p.x - x, p.z - z) - 30), h); if (far < this.deck && !p.deck && !built) { this.build(p); built = true; } if (!p.deck) continue; p.deck.visible = far < this.deck; if (far > this.deck * 1.3) { this.drop(p); continue; }
-      if (far < FAR && !p.green && !built) { this.plant(p); built = true; } if (p.green) { p.green[0].visible = far < NEAR; p.green[1].visible = far >= NEAR && far < FAR; }
+      if (far < this.far && !p.green && !built) { this.plant(p); built = true; } if (p.green) { p.green[0].visible = far < this.near; p.green[1].visible = far >= this.near && far < this.far; }
     } return built;
   }
   drop(p) { const gone = m => { const g = m.geometry; if (m !== p.deck) { for (const a of ['position', 'normal', 'tint', 'leaf']) g.deleteAttribute(a); g.setIndex(null); } g.dispose(); }; for (const g of p.green || []) { g.children.forEach(gone); this.object.remove(g); } if (p.deck) { gone(p.deck); this.object.remove(p.deck); } p.deck = p.green = null; }
   letGo() { this.pieces.forEach(p => this.drop(p)); for (const l of this.looks.values()) l.forEach(m => m.dispose()); this.looks.clear(); }
   mesh(s, kind, spots, p) {
     const g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal', 'tint', 'leaf']) g.setAttribute(a, s[a]); g.attributes.tint.normalized = true; g.setIndex(s.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); g.instanceCount = spots.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, 0), 55);
-    const [look, cast] = this.look(kind), m = new THREE.Mesh(g, look); m.position.set(p.x, 0, p.z); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = cast; return m;
+    const [look, cast] = this.look(kind), m = new THREE.Mesh(g, look); m.position.set(p.x, 0, p.z); m.castShadow = kind !== FLOWERS && kind !== FERN; m.receiveShadow = true; m.customDepthMaterial = cast; return m;
   }
   build(p) {
     const k = new Bed(), H = this.high, B = H - 1.35, on = (q, s, y) => [q.x - p.x + q.sx * s, y, q.z - p.z + q.sz * s], strip = (a, b, s, S, y, Y, colour, made, up = [0, 1, 0]) => k.cards.push({ p: [on(a, s[0], y), on(b, s[1], y), on(b, S[1], Y), on(a, S[0], Y)], n: Array(4).fill(up), uv: [[s[0], a.i * 2], [s[1], b.i * 2], [S[1], b.i * 2], [S[0], a.i * 2]], shade: [1, 1, 1, 1], layer: 0, colour, made });
     for (let i = 1; i < p.at.length; i++) {
       const a = p.at[i - 1], b = p.at[i], L = [a.left, b.left], R = [-a.right, -b.right], l = [min(a.off + PATH, a.left - .5), min(b.off + PATH, b.left - .5)], r = [max(a.off - PATH, .5 - a.right), max(b.off - PATH, .5 - b.right)], out = [a.sx, 0, a.sz], back = [-a.sx, 0, -a.sz], near = v => v.map(q => q - Math.sign(q) * .12);
-      strip(a, b, l, near(L), H, H + .08, '#4a3a2b', SOIL); strip(a, b, r, near(R), H, H + .08, '#4a3a2b', SOIL); strip(a, b, l, r, H + .02, H + .02, '#8f8b83', PLANKS); strip(a, b, L, R, B, B, '#25292a', METAL, [0, -1, 0]);
+      strip(a, b, l, near(L), H, H + .08, '#4a3a2b', SOIL); strip(a, b, r, near(R), H, H + .08, '#4a3a2b', SOIL); strip(a, b, l, r, H + .02, H + .02, '#84878a', PLANKS); strip(a, b, L, R, B, B, '#6d7573', METAL, [0, -1, 0]);
       for (const [e, way, inside] of [[L, out, back], [R, back, out]]) {
         strip(a, b, e, e, B, H + .28, '#39423f', METAL, way); strip(a, b, near(e), near(e), H, H + .28, '#39423f', METAL, inside); strip(a, b, e, near(e), H + .28, H + .28, '#4b5551', METAL); strip(a, b, e.map(q => q * 1.012), e.map(q => q * 1.012), B, B + .14, '#4b5551', METAL, way); strip(a, b, e.map(q => q * 1.012), e.map(q => q * 1.012), H - .10, H + .06, '#4b5551', METAL, way);
         for (const y of [.52, .70, .88, 1.06]) strip(a, b, near(e), near(e), H + y, H + y + (y > 1 ? .05 : .022), y > 1 ? '#5a625f' : '#767e7c', METAL, way); const c = on(a, near(e)[0], 0); k.box(c[0] - .025, c[0] + .025, H + .2, H + 1.1, c[2] - .025, c[2] + .025, '#4b5551', METAL, 'yY'); const o = on(a, e[0] * 1.012, 0); k.box(o[0] - .05, o[0] + .05, B, H + .1, o[2] - .05, o[2] + .05, '#434c49', METAL, 'yY');
@@ -54,7 +54,7 @@ export class HighLine {
     p.at.slice(0, -1).forEach(q => {
       const seat = q.i % 11 === 5; for (const side of [1, -1]) {
         const edge = side > 0 ? q.left : q.right, from = side * q.off + PATH, bed = chance(Math.floor(q.i / 6) * 2 + side); if (seat && side > 0 === chance(q.i) > .5) { put(BENCH, q, q.off + side * (PATH - .55), atan2(q.sz * side, -q.sx * side), 0); continue; }
-        for (let s = from + .4, n = 0; s < edge - .35; s += .85, n++) for (const half of [0, 1]) { const c = chance(q.i * 31 + n * 7 + side * 3 + half * 13), f = { ...q, x: q.x + q.sz * (half - .5 + c * .5), z: q.z - q.sx * (half - .5 + c * .5) }; if (c < .10) continue; put(c < .56 ? REEDS : bed < .35 ? FLOWERS : bed < .7 ? FERN : c < .75 ? BUSH : FLOWERS, f, side * (s + .3 * (c - .5)), c * 40, Math.floor(c * 9973) % 256); }
+        for (let s = from + .4, n = 0; s < edge - .35; s += .85, n++) for (const half of [0, 1]) { const c = chance(q.i * 31 + n * 7 + side * 3 + half * 13), f = { ...q, x: q.x + q.sz * (half - .5 + c * .5), z: q.z - q.sx * (half - .5 + c * .5) }; if (c < .10 || this.small && (n + half + q.i) % 2) continue; put(c < .56 ? REEDS : bed < .35 ? FLOWERS : bed < .7 ? FERN : c < .75 ? BUSH : FLOWERS, f, side * (s + .3 * (c - .5)), c * 40, Math.floor(c * 9973) % 256); }
       }
     });
     p.green = [true, false].map(fine => { const g = new THREE.Group(); for (const [kind, spots] of Object.entries(list)) g.add(this.mesh(shape(+kind, fine), +kind, spots, p)); g.visible = false; this.object.add(g); return g; });
