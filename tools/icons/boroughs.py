@@ -11,18 +11,19 @@ from kit import Building, circle, modelled, rect
 from parts import parted, stacked
 
 SAME = {}
-LIKE = [.35, .3, 0, 0, *[.07] * 4, *[.05] * 3, .15, *[.06] * 3, .06, *[.05] * 3, .15, .5, .25, 0, .1]   # how far two styles may lie apart and still count as one, number by number (see kit.py)
+LIKE = [.35, .3, 0, 0, *[.07] * 4, *[.03] * 3, .15, *[.04] * 3, .06, *[.015] * 3, .15, .5, .25, 0, .1]   # how far two styles may lie apart and still count as one, number by number (see kit.py)
 
 
-def quiet(c, by=.4):
-    """Tan and brick read from a photograph taken in the sun come out orange in the map's own sun: warm colours lose some of theirs."""
+def true(c, glass=False, by=.4):
+    """The colours below were read off photographs taken in the sun. What a wall really gives back is less: white glazed brick .58, limestone and pale precast .33 to .45, buff brick .3, red brick .18, clear glass with a dark room behind it .05 to .11. Warm colours are also less strong than in such pictures. The map's light does the rest (above.js)."""
     if not c: return c
-    v = np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], float); warm = np.clip((v[0] - v[2]) / 40, 0, 1); v += (v @ (.3, .59, .11) - v) * by * warm; return '%02x%02x%02x' % tuple(np.round(v).astype(int))
+    v = np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], float); warm = np.clip((v[0] - v[2]) / 40, 0, 1) * (not glass); v += (v @ (.3, .59, .11) - v) * by * warm; v = (v / 255) ** 2.2; y = max(v @ (.21, .72, .07), 1e-3)
+    v *= min(1, .19 * y ** -.45) if glass else np.interp(y, (0, .19, .3, .45, .9), (1, 1, .82, .68, .66)); return '%02x%02x%02x' % tuple(np.clip(np.round(v ** (1 / 2.2) * 255), 0, 255).astype(int))
 
 
 def W(wall, glass='2b3238', sill=None, **k):
     """A style without a name of its own; towers with the same walls share one, which keeps the table short."""
-    wall, sill = quiet(wall), quiet(sill); k = {**dict(gloss=.7, vary=.5), **k}; key = repr((wall, glass, sill, sorted(k.items())))
+    wall, sill, glass = true(wall), true(sill), true(glass, True); k = {**dict(gloss=.7, vary=.5), **k}; key = repr((wall, glass, sill, sorted(k.items())))
     if key in SAME: return SAME[key]
     n = kit.style('boroughs ' + str(len(SAME)), wall, glass, sill, **k); v = kit.STYLES[-1]
     for m in SAME.values():   # one that nobody could tell from it will do
