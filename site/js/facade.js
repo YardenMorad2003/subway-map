@@ -257,7 +257,7 @@ export const FACADE = `
     float base = shop * (1. - step(foot, vWall.y)), own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3);
     if (n > 2.5 && half_ > 62. && (k == 3 || k == 4 || k == 8) && abs(floor(g.y) - last + (own3 < .3 ? 1. : own3 < .8 ? 2. : 9.)) < .5) { holes = false; wall = mix(wall * .22, vec3(.055, .058, .062), .6); }   // a floor for machines near the top of tall ones: louvres
     float body = step(floor(g.y) + .5, last) * step(k == 5 ? .6 : 1., vWall.y) * (holes ? 1. : 0.); if (below > high * .999) body = 0.;
-    float who = hash(vec3(key, face + vHouse * 91.)); vec3 pan = mix(vec3(.022, .028, .034), vec3(.15, .175, .20), who * who * who);   // dark rooms, a few with the sky in them
+    float who = hash(vec3(key, face + vHouse * 91.)); vec3 pan = mix(vec3(.022, .028, .034), vec3(.17, .20, .23), who * who * who);   // dark rooms, a few with the sky in them
     float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) pan = mix(vPaint * .24, vPaint * .92, .10 + .42 * who * who + .42 * area);
     vec3 trim = trimOf(k, wall), brick = wall; faced = 0.; storeys = foundation(tall, last, shop);
     if (vFront > .9 && at.y < foot + storeys.x * cell.y && at.y >= foot * shop || at.y > foot + (last - storeys.y) * cell.y && storeys.y > 0.) { faced = 1.; wall = trimmed(wall, trim); }   // the lowest floors, and on some the top ones, are of stone
@@ -288,7 +288,7 @@ export const FACADE = `
         float seen = (ribbon ? 1. : inside(p.x, p.y, h.x, w)) * inside(p.z, p.w, h.y, w); vec3 side = wall * (h.y < p.z ? .95 : h.y > p.w ? .34 : .55);
         if (k == 0 && sF.z < 1. && hash(vec3(floor(g), face + 5.)) < .10) pan = mix(pan, vec3(.34, .34, .33), inside(p.z, p.z + .13, h.y, w) * inside(p.x + .05, p.y - .05, h.x, w));     // air conditioner
         if (k != 3) {
-          vec2 size = vec2(p.y - p.x, p.w - p.z) * cell, u = (h - p.xz) * cell; float part = drawn(floor(g), face), bar = 1. - smoothstep(.26, .40, wide.y); pan = mix(pan, blindPaint(floor(g), face) * .52, step(1. - part, u.y / size.y) * step(.01, part) * (k == 6 ? 0. : 1.));
+          vec2 size = vec2(p.y - p.x, p.w - p.z) * cell, u = (h - p.xz) * cell; float part = drawn(floor(g), face), bar = 1. - smoothstep(.26, .40, wide.y); veil = clamp((u.y / size.y - 1. + part) * cell.y * .5 / wide.y + .5, 0., 1.) * step(.01, part) * (k == 6 ? 0. : 1.); pan = mix(pan, blindPaint(floor(g), face) * .52, veil);
           if (bar > 0.) { vec2 parts; float units, split; bool two; sashes(size, units, split, two, parts); float post = split > 0. ? line(abs(u.x - size.x * .5) - size.x * (.5 - split), .045, wide.x * .6) : units > 1.5 ? line((fract(u.x / size.x * units + .5) - .5) * size.x / units, .045, wide.x * .6) : 0., meet = two ? line(u.y - size.y * .5, .04, wide.y * .6) : 0., rim_ = 1. - smoothstep(.05, .05 + wide.y, min(min(u.x, size.x - u.x) + (ribbon ? 9. : 0.), min(u.y, size.y - u.y)));
           vec2 bars = parts * vec2(split > 0. ? 1. : units, two ? 2. : 1.); float fill = clamp(dot(bars - 1., vec2(.028) / size), 0., .35) * (sA.w > 4.5 && sA.w < 5.5 ? 1.5 : 1.); pan = mix(pan, framed, bar * max(max(post * min(1., .10 / wide.x), max(meet, rim_) * min(1., .10 / wide.y)) * .85, fill)); }
           pan = mix(pan, framed, .11 * (1. - bar));   // further away frames only make a window a little paler
@@ -306,7 +306,7 @@ export const FACADE = `
       if (streetish && run.y > 5. && own2 < sD.z && tall > 6. && at.y > foot) mid = mix(mid, trim, .8 * (1. - smoothstep(.5 - wide.x * .5, .5 + wide.x * .5, min(run.x, run.y - run.x))) * min(1., .52 / wide.x));
       float soot = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)) * (vFront < .9 ? .9 : .7); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * max(1. - below * .1, 0.) * step(0., -soot));   // rain and soot run down in streaks, more so where nobody cleans
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .15 + .9 * fract(who * 7.3)) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
-      veil = pane * (k == 3 ? .85 * aloft() : bare ? .2 : .65) * uReal;   // the sun lights paint, but goes through a pane; on towers of glass only from the air, from the street they would look too dark
+      veil = pane * (k == 3 ? .85 * aloft() : bare ? .2 : .70 - .50 * max(veil, .6 * who * who * who)) * uReal;   // the sun lights paint, but goes through a pane; on towers of glass only from the air, from the street they would look too dark
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them
         float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each) * (sC.x > 6.5 ? inside(.5, n - .5, g.x, .01) : 1.); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
       }
