@@ -64,7 +64,7 @@ stops = {s['stop_id']: (s['stop_name'], *place(float(s['stop_lon']), float(s['st
 for p in read('shapes'): shapes[p['shape_id']].append((int(p['shape_pt_sequence']), float(p['shape_pt_lon']), float(p['shape_pt_lat'])))
 clock = lambda s: sum(int(v) * k for v, k in zip(s.split(':'), (60, 1, 0)))
 for c in read('stop_times'): calls[c['trip_id']].append((int(c['stop_sequence']), c['stop_id'], clock(c['arrival_time']), clock(c['departure_time'])))
-lines, line_of, patterns, pattern_of, boats, used = [], {}, [], {}, collections.defaultdict(list), set(); seen = set()
+calls_of = {}; lines, line_of, patterns, pattern_of, boats, used = [], {}, [], {}, collections.defaultdict(list), set(); seen = set()
 def line(c): lines.append(delta(c)); return len(lines) - 1
 for t in read('trips'):
     if t['route_id'] not in routes or t['service_id'] not in days: continue
@@ -75,7 +75,7 @@ for t in read('trips'):
     path = shapely.LineString(ring(lines[line_of[s]])); begin, along, last = run[0][3], [], 0
     for _, stop, a, d in run:   # where along the line each stop lies: the nearest place after the one before
         rest = shapely.ops.substring(path, last, path.length) if last < path.length else shapely.Point(path.coords[-1]); go = last + (rest.project(shapely.Point(stops[stop][1:])) if rest.geom_type == 'LineString' else 0); far = last + min((q for q in np.linspace(0, max(path.length - last, 0), 400) if rest.geom_type != 'LineString' or rest.interpolate(q).distance(shapely.Point(stops[stop][1:])) < 60), default=go - last); last = min(go, far + 60) if stop != run[-1][1] else go; along += [round(last), a - begin, d - begin]; used.add(stop)
-    p = (line_of[s], tuple(along)); pattern_of.setdefault(p, len(pattern_of)); boats[day, t['block_id'], t['route_id']].append((begin, pattern_of[p]))
+    p = (line_of[s], tuple(along)); pattern_of.setdefault(p, len(pattern_of)); calls_of[pattern_of[p]] = [c[1] for c in run]; boats[day, t['block_id'], t['route_id']].append((begin, pattern_of[p]))
 patterns = [[k, *a] for k, a in pattern_of]; ferry = [[], []]
 for (day, _, route), trips in sorted(boats.items()): ferry[day].append([routes[route]['route_color'], *[v for t in sorted(trips) for v in t]])
 print(len(lines), 'ferry lines', len(patterns), 'patterns', [len(f) for f in ferry], 'boats; share over land', [round(dryness(ring(l)), 3) for l in lines])
@@ -97,7 +97,8 @@ kill = channel(*P((-74.043, 40.655), (-74.08, 40.649), (-74.14, 40.644), (-74.14
 harlem = channel(*P((-73.928, 40.7845), (-73.934, 40.80), (-73.931, 40.825), (-73.921, 40.86), (-73.911, 40.873), (-73.927, 40.878)), keep=60, on=narrow)
 cut = lambda c, a, b: shapely.get_coordinates(shapely.ops.substring(shapely.LineString(c), shapely.LineString(c).project(shapely.Point(place(*a))), shapely.LineString(c).project(shapely.Point(place(*b)))))
 round_ = np.concatenate([cut(hudson, (-74.004, 40.765), (-74.024, 40.703)), cut(east, (-74.018, 40.695), (-73.930, 40.780)), harlem, cut(hudson, (-73.93, 40.880), (-74.004, 40.765))])   # once round Manhattan
-trade = [line(c) for c in (hudson, east, kill, sea, clean(shapely.LineString(round_), 2))]
+def after(a, b): l = shapely.LineString(a); return np.concatenate([shapely.get_coordinates(shapely.ops.substring(l, 0, l.project(shapely.Point(b[0])))), b])   # along a, then b from where it begins
+inward = sea[::-1]; trade = [line(clean(shapely.LineString(c), 2)) for c in (after(inward, hudson), after(inward, east), after(inward, kill), round_)]
 print('channels km', [round(shapely.LineString(ring(lines[k])).length / 1000, 1) for k in trade], 'over land', [round(dryness(ring(lines[k])), 3) for k in trade])
 def spots(count, box, keep, apart):
     out = []; tries = 0
@@ -111,16 +112,38 @@ anchored = [place(*q) for q in ((-74.0585, 40.6275), (-74.0530, 40.6345), (-74.0
 
 # --- landings: which way the shore lies ------------------------------------------------------------------------
 hydro = [x for x in json.load(open(WORK + '/raw/hydro.geojson'))['features'] if x['geometry'] and x['properties']['feat_code'] == '2800']; piers = [g for x in hydro for g in shapely.get_parts(shapely.make_valid(shapely.transform(shapely.geometry.shape(x['geometry']), metres)))]
-infra = [shapely.transform(shapely.from_wkb(x['geometry']), metres) for x in pickle.load(open(WORK + '/infra.pkl', 'rb')) if x['class'] == 'pier']; firm = np.array(polys + [g for g in piers + infra if g.geom_type == 'Polygon' and g.area > 800], object); solid = shapely.STRtree(firm)
-landings = []
-def landing(name, x, y):
-    p = shapely.Point(x, y); hold = set(solid.query(p, 'within').tolist()); near = [g for g in firm[solid.query(p, 'dwithin', distance=250)]]; near = [g for g in near if not g.contains(p)] or [polys[parts.nearest(p)]]
-    q = shapely.ops.nearest_points(min(near, key=p.distance), p)[0]; d = p.distance(q); way = (q.x - x, q.y - y); landings.append((name, x, y, way[0] / max(d, .1), way[1] / max(d, .1), d))
-for s in sorted(used): landing(*stops[s])
-for k, kind, *_ in shuttles:
-    for x, y in ring(lines[k])[[0, -1]]:
-        if kind in ('way', 'tour') and all(np.hypot(x - l[1], y - l[2]) > 60 for l in landings): landing(kind, x, y)
-print('landings', [(l[0], round(l[5])) for l in landings])
+infra = [shapely.transform(shapely.from_wkb(x['geometry']), metres) for x in pickle.load(open(WORK + '/infra.pkl', 'rb')) if x['class'] == 'pier']
+# --- where boats lie at each stop: beside the nearest piers and quays that leave room for one ------------------
+block = shapely.STRtree(np.array(polys + piers + [g if g.geom_type == 'Polygon' else g.buffer(1) for g in infra if g.geom_type in ('Polygon', 'LineString')], object)); berths, landings, places = [], [], {}
+def hull(x, y, a, l, w): c, s = np.cos(a), np.sin(a); u, v = np.array([c, s]) * l / 2, np.array([-s, c]) * w / 2; o = np.array([x, y]); return shapely.Polygon([o + u + v, o + u - v, o - u - v, o - u + v])
+def berth(x, y, l, w, most):
+    """Up to `most` places for a boat of that size near (x, y): along the edges of what lies around, nearest first; where nothing does, a landing of our own."""
+    for (a, b, k, m), i in places.items():
+        if np.hypot(a - x, b - y) < 30 and k == l and m >= most: return i
+    p = shapely.Point(x, y); round_about = [block.geometries[i] for i in block.query(p, 'dwithin', distance=110)]; firm = shapely.union_all(round_about) if round_about else None; out = []; gap = p.distance(firm) if firm is not None else 1e3
+    if gap >= 14:   # open water: a floating landing between here and the shore
+        q = shapely.ops.nearest_points(firm, p)[0] if firm is not None else shapely.Point(x + 1, y); d = p.distance(q); wx, wy = (q.x - x) / d, (q.y - y) / d; off = 4.7 + w / 2; landings.append((x + wx * min(off, d - 5), y + wy * min(off, d - 5), wx, wy, d - min(off, d - 5) - 4.5)); out = [(x - wx * max(0, off - d + 5), y - wy * max(0, off - d + 5), np.arctan2(-wx, wy) + np.pi)]
+        out += [(out[0][0] - wx * (w + 1) * i, out[0][1] - wy * (w + 1) * i, out[0][2]) for i in range(1, most)]
+    else:
+        near = shapely.intersection(shapely.boundary(firm), p.buffer(105)); found = []
+        for g in shapely.get_parts(shapely.line_merge(near) if near.geom_type == 'MultiLineString' else near):
+            c = shapely.get_coordinates(shapely.simplify(g, .6))
+            for a, b in zip(c, c[1:]):
+                e = np.hypot(*(b - a))
+                if e < 9: continue
+                t = (b - a) / e; m = np.array([-t[1], t[0]]); turn = np.arctan2(t[1], t[0])
+                for s in np.arange(min(e / 2, l * .35), max(e - l * .35, e / 2) + .1, 5):
+                    for side in (1, -1): q = a + t * s + m * side * (w / 2 + .5); found.append((np.hypot(q[0] - x, q[1] - y) + max(0, l * .6 - e) * 2, q[0], q[1], turn + (np.pi if side < 0 else 0)))   # the pier on the right-hand side
+        firm_ = firm; shapely.prepare(firm_); taken = []
+        for _, u, v, turn in sorted(found):
+            h = hull(u, v, turn, l, w)
+            if len(out) < most and not firm_.intersects(h) and all(h.distance(o) > 1 for o in taken): taken.append(h); out.append((u, v, turn))
+        if not out: out = [(x, y, 0)]; print('no room at', round(x), round(y), l)
+    places[x, y, l, most] = len(berths); berths.append([round(float(v), 2) for o in out for v in o]); return places[x, y, l, most]
+LONG = {'way': (24, 7.6), 'tour': (42, 11)}
+for s in shuttles: ends = ring(lines[s[0]])[[0, -1]]; s += [berth(*q, *LONG[s[1]], 2) for q in ends] if s[1] in LONG else [-1, -1]
+at_stop = {s: berth(*stops[s][1:], 26.5, 8.6, 4) for s in sorted(used)}; patterns = [[*p, *[at_stop[q] for q in calls_of[i]]] for i, p in enumerate(patterns)]
+print('landings of our own', len(landings), 'berths', len(berths), [len(b) // 3 for b in berths])
 
 # --- boats at their moorings: along the narrow piers of marinas ---------------------------------------------------
 marinas = shapely.union_all([shapely.make_valid(shapely.transform(shapely.from_wkb(x['geometry']), metres)).buffer(60) for x in pickle.load(open(WORK + '/use.pkl', 'rb')) if x['class'] == 'marina']); shapely.prepare(marinas)
@@ -148,5 +171,5 @@ for a, b, wide in fingers:
 print('moored', len(moored), 'marinas', len(shapely.get_parts(marinas)))
 moored.sort(key=lambda b: (b[0] // 2000, b[1] // 2000)); M = np.array(moored); small = lambda a, kind: base64.b64encode(np.asarray(a, kind).tobytes()).decode()
 out = {'wet': {'x': X0 // 500, 'y': Y0 // 500, 'w': n // 10, 'h': n // 10, 'size': 500, 'bits': small(bits, 'u1')}, 'lines': lines, 'patterns': patterns, 'ferry': ferry, 'shuttles': shuttles, 'trade': trade, 'sails': delta(sails, 1), 'anchored': delta(anchored, 1),
-       'landings': [[round(v, 2) for v in l[1:]] for l in landings], 'moored': {'x': small(np.round(M[:, 0]), '<i2'), 'y': small(np.round(M[:, 1]), '<i2'), 'fine': small(np.round((M[:, :2] - np.round(M[:, :2]) + .5) * 255), 'u1'), 'turn': small(np.round(M[:, 2] % (2 * np.pi) / (2 * np.pi) * 255), 'u1'), 'kind': small(M[:, 3] + 128 * M[:, 4], 'u1')}}
+       'landings': [[round(float(v), 2) for v in l] for l in landings], 'berths': berths, 'moored': {'x': small(np.round(M[:, 0]), '<i2'), 'y': small(np.round(M[:, 1]), '<i2'), 'fine': small(np.round((M[:, :2] - np.round(M[:, :2]) + .5) * 255), 'u1'), 'turn': small(np.round(M[:, 2] % (2 * np.pi) / (2 * np.pi) * 255), 'u1'), 'kind': small(M[:, 3] + 128 * M[:, 4], 'u1')}}
 s = json.dumps(out, separators=(',', ':')); open(SITE + '/water.json', 'w').write(s); print(len(s) // 1024, 'KB', {k: len(json.dumps(v)) for k, v in out.items()})

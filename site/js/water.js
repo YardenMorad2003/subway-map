@@ -59,11 +59,11 @@ const SHADE = `if (uReal > 0.) {
       vec2 back = -normalize(v.xz + 1e-5); float low = max(-v.y, .004), fuzz = sqrt(.5 * (rough.x + rough.y)); vec2 seen = s + back * min(fuzz * fuzz / low, fuzz * 1.1);   // seen at a flat angle, the sides of waves that face the eye hide the others
       vec3 n = normalize(vec3(seen.x, 1., seen.y)); float cosine = max(dot(-v, n), .02); vec3 r = reflect(v, n); r.y = abs(r.y); r = normalize(r + vec3(0., .004, 0.));
       float edge = .02 + .98 * pow(1. - cosine, 5. * exp(-2.7 * fuzz)) / (1. + 22. * pow(fuzz, 1.5));
-      float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.026, .058, .066), vec3(.036, .066, .060), mud); deep = mix(deep, vec3(.064, .088, .062), shoal * .45); deep *= .90 + .22 * gust;
+      float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep *= .90 + .22 * gust;
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
       vec3 above = mirror(v, r, fuzz, far); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
       vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
-      c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(3.));
+      c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(1.7));
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, c, uReal);
   }`;
@@ -72,13 +72,13 @@ const SHADE = `if (uReal > 0.) {
 const plainWalls = tint => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...shared, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() }, uStyle: { value: null }, uLow: { value: LEVEL } }, defines: tint ? { TINT: 1 } : {},
   vertexShader: `varying vec3 vAt, vPaint; varying float vGlass;
     #ifdef TINT
-      attribute vec4 tint;
+      attribute vec4 tint; ${tint || ''}
     #else
       attribute vec4 wall, look; uniform highp sampler2D uStyle;
     #endif
     void main() { vec4 w = modelMatrix * vec4(position, 1.);
       #ifdef TINT
-        vPaint = pow(tint.rgb, vec3(2.2)); vGlass = tint.a > .5 && tint.a < .6 ? 1. : 0.;
+        vec3 lies = position, n = normal; w = vec4(afloat(lies, n) + modelMatrix[3].xyz, 1.); int made = int(tint.a * 255. / 16.); vPaint = pow(made == 5 ? paint.rgb : tint.rgb, vec3(2.2)); vGlass = made == 7 || made == 8 ? 1. : 0.;
       #else
         float kind = floor(wall.a * 255. / 16. + .5); if (kind == ${OWN}.) { int id = int(look.b * 255. + .5) + 256 * int(floor(look.a * 255. + .5)); vec4 a = texelFetch(uStyle, ivec2(2, id), 0), b = texelFetch(uStyle, ivec2(4, id), 0); vPaint = mix(a.rgb, b.rgb, .4); } else vPaint = pow(wall.rgb, vec3(2.2)) * (.72 + .28 * look.g) * .86; vGlass = position.y > 3. ? 1. : 0.;
       #endif
@@ -98,16 +98,18 @@ export class Water extends THREE.Mesh {
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < N; k++) { const a = i * N + k, b = i * N + (k + 1) % N; I.push(a, b, a + N, b, b + N, a + N); }   // small triangles near the eye, or places on the water would be a little off and ripples would tremble
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
-    this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.mirrored = []; this.wetness = null; this.beat = 0; this.shoreKey = '';
+    this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.wetness = null; this.beat = 0; this.shoreKey = '';
     const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: { value: new THREE.Vector4() }, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal };
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
       s.fragmentShader = '#define FILMED\n' + s.fragmentShader.replace('#include <common>', `#include <common>\n${WATER}`).replace('#include <color_fragment>', SHADE);
     }; floored(m); m.customProgramCacheKey = () => 'water';
-    this.walls = plainWalls(false); this.hulls = plainWalls(true); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
+    this.walls = plainWalls(''); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.shoreKey = '');
   }
+  /** Boats show in the mirror too. `afloat`: how they lie, see boats.js. */
+  carry(fleet, afloat, wave) { this.fleet = fleet; this.hulls = plainWalls(afloat); this.hulls.uniforms.uWave = wave; }
   /** The pictures, made when the realistic look is first shown. */
   ready() {
     if (this.image) return; const s = this.small, u = this.uniforms; u.uSlopes.value = slopes();
@@ -157,12 +159,12 @@ export class Water extends THREE.Mesh {
     e.projectionMatrix.copy(camera.projectionMatrix); e.projectionMatrix.elements[0] /= -1.25; e.projectionMatrix.elements[5] /= 1.25; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.multiplyMatrices(flip, camera.matrixWorld); e.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, flip); e.near = camera.near; e.far = camera.far;
     // Turned left to right as well, so that the front sides of things stay in front.
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
-    for (const m of [this.walls, this.hulls]) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
+    for (const m of [this.walls, this.hulls]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
     const low = c.near.children.filter(m => m.userData.show); for (const m of low) { const { center, radius } = m.geometry.boundingSphere; m.userData.shade = D < 700 && Math.hypot(center.x + m.position.x - camera.position.x, center.z + m.position.z - camera.position.z) - radius < 500 ? 'far' : 'tall'; m.onBeforeShadow(); }
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
       s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons, ...(c.bridges ? [c.bridges] : [])].filter(o => o.visible); r.render(s, e);
-      if (this.mirrored.length) { s.overrideMaterial = this.hulls; s.children = this.mirrored.filter(o => o.visible); r.render(s, e); } s.children = []; s.overrideMaterial = null;
+      if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
     for (const m of low) m.onAfterShadow();
   }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 export const MADE = { PAINT: 0, GLASS: 1, WHITE: 2, RED: 3, GREEN: 4, OWN: 5, RAIL: 6, PANES: 7, TALL: 8, SAIL: 9, BOXES: 10, DECK: 11, RUBBER: 12, HULL: 13, PORTS: 14 };
-const M = MADE, rgb = c => { const v = parseInt(c.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
+const M = MADE, rgb = c => { const v = parseInt(c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
 
 class Kit {
   constructor(fine) { this.fine = fine; this.P = []; this.N = []; this.T = []; this.U = []; this.I = []; }
@@ -35,7 +35,7 @@ class Kit {
     const k = rgb(colour), cols = ribs.map(([x, w, d, h], i) => { const a = ribs[Math.max(0, i - 1)], b = ribs[Math.min(ribs.length - 1, i + 1)], lean = -(b[2] - a[2]) / Math.max(b[0] - a[0], .1); return [[-1, w * .86], [0, w], [h * .55, w + (d - w) * .62], [h + bulwark, d]].map(([y, half]) => [1, -1].map(s => { const n = new THREE.Vector3(Math.max(lean, -.2), -(d - w) / Math.max(h, 1) * .7, s).normalize().toArray(); return this.point([x + (i === ribs.length - 1 ? y / Math.max(h, 1) * (ribs.rake || 0) : 0), y, z + half * s], n, k, M.HULL, x, y); })); });
     for (let i = 0; i + 1 < cols.length; i++) for (let j = 0; j < 3; j++) { const [a, b, c, d] = [cols[i][j], cols[i + 1][j], cols[i + 1][j + 1], cols[i][j + 1]]; this.I.push(a[0], b[0], c[0], a[0], c[0], d[0], a[1], c[1], b[1], a[1], d[1], c[1]); }
     const [x, w, d, h] = ribs[0]; this.quad([x, -1, z - w * .86], [x, -1, z + w * .86], [x, h + bulwark, z + d], [x, h + bulwark, z - d], colour, M.HULL, [0, -1, 1, -1, 1, h, 0, h]); const e = ribs[ribs.length - 1]; if (e[2] > .3) this.quad([e[0], -1, z + e[1]], [e[0], -1, z - e[1]], [e[0] + (ribs.rake || 0), e[3] + bulwark, z - e[2]], [e[0] + (ribs.rake || 0), e[3] + bulwark, z + e[2]], colour, M.HULL, [0, -1, 1, -1, 1, h, 0, h]);
-    const kd = rgb(deck), row = ribs.map(([x, , d, h]) => [1, -1].map(s => this.point([x, h, z + s * Math.max(d - .12, 0)], [0, 1, 0], kd, M.DECK, x, s * d))); for (let i = 0; i + 1 < row.length; i++) this.I.push(row[i][0], row[i + 1][0], row[i + 1][1], row[i][0], row[i + 1][1], row[i][1]);
+    const kd = rgb(deck), row = ribs.map(([x, , d, h]) => [1, -1].map(s => this.point([x, h, z + s * Math.max(d - (bulwark ? .12 : .01), 0)], [0, 1, 0], kd, M.DECK, x, s * d))); for (let i = 0; i + 1 < row.length; i++) this.I.push(row[i][0], row[i + 1][0], row[i + 1][1], row[i][0], row[i + 1][1], row[i][1]);
     if (bulwark) for (let i = 0; i + 1 < ribs.length; i++) for (const s of [1, -1]) { const a = ribs[i], b = ribs[i + 1], p = (r, y) => [r[0], y, z + s * Math.max(r[2] - .12, 0)], q = [p(a, a[3]), p(b, b[3]), p(b, b[3] + bulwark), p(a, a[3] + bulwark)]; if (s > 0) q.reverse(); this.quad(...q, colour); }
     if (stripe) for (let i = 0; i + 1 < ribs.length; i++) for (const s of [1, -1]) { const a = ribs[i], b = ribs[i + 1], p = (r, y) => [r[0], r[3] + bulwark - y, z + s * (r[2] + .05)], q = [p(a, stripe[1]), p(b, stripe[1]), p(b, stripe[2]), p(a, stripe[2])]; if (s < 0) q.reverse(); this.quad(...q, stripe[0]); }
   }
@@ -118,7 +118,7 @@ const SHAPES = {
     const h = 8; k.hull([[-90, 5, 13, h], [-74, 13, 16, h], [55, 16, 16, h], [74, 9, 14, h + 1], [90, .3, 3, h + 3]], '#7c2f28', { deck: '#8c4a40' }); k.box(-84, -66, h, h + 17, -13, 13, '#eceeec', M.PANES); k.box(-80, -70, h + 17, h + 20, -16, 16, '#eceeec', M.PANES); k.box(-88, -82, h, h + 21, -4, 4, '#2b3038'); k.box(-60, 62, h + 1.4, h + 2.4, -2, 2, '#a9998c'); for (const x of [-30, 6]) k.bar([x, h, 0], [x, h + 14, 0], .5, '#d9d4c8'); if (k.fine) for (let x = -56; x < 60; x += 14) k.box(x, x + .6, h + 1, h + 1.9, -14, 14, '#a9998c'); k.lamps(-72, h + 18, 16, [-75, h + 24]); k.bar([-75, h + 20, 0], [-75, h + 24, 0], .3, '#ddd');
   },
   /** A sloop of 10 m under sail. */
-  sail(k) { hullOf(k, 5, 1.55, 1.05, '#f4f5f3'); k.house([[-2.2, .95], [.9, .8], [2, .35]], 1.05, 1.5, '#eceeec', { made: 0 }); k.bar([.6, 1.1, 0], [.6, 14, 0], .07, '#d8dadb'); k.bar([.6, 2.1, 0], [-4, 2.0, .5], .06, '#d8dadb'); const c = '#f3f1ea'; sheet(k, [.5, 2.3, 0], [-4, 2.2, .5], [.5, 13.6, 0], .55, c); sheet(k, [4.7, 1.6, 0], [.4, 1.8, .9], [.7, 12.2, 0], .45, c); },
+  sail(k) { hullOf(k, 5, 1.55, 1.05, '#f4f5f3'); k.house([[-2.2, .95], [.9, .8], [2, .35]], 1.05, 1.5, '#eceeec', { made: 0 }); k.bar([.6, 1.1, 0], [.6, 14, 0], .07, '#d8dadb'); k.bar([.6, 2.1, 0], [-4, 2.0, .5], .06, '#d8dadb'); const c = '#f3f1ea'; sheet(k, [.5, 2.3, 0], [-4, 2.2, .5], [.5, 13.6, 0], .55, c); sheet(k, [4.7, 1.6, 0], [.4, 1.8, .9], [.7, 12.2, 0], .45, '#dcdcd6'); },
   /** The same at its mooring, sails down. */
   mast(k) { hullOf(k, 5, 1.55, 1.05, '#eef0ee'); k.house([[-2.2, .95], [.9, .8], [2, .35]], 1.05, 1.5, '#eceeec', { made: 0 }); k.bar([.6, 1.1, 0], [.6, 13, 0], .06, '#c9ccce'); k.bar([.6, 2.1, 0], [-4, 2.05, 0], .14, '#2b4a7a', M.OWN); if (k.fine) { k.bar([4.7, 1.4, 0], [.6, 12.8, 0], .02, '#8a8d8f'); k.bar([-4.8, 1.2, 0], [.6, 12.9, 0], .02, '#8a8d8f'); k.bar([.6, 7, -.9], [.6, 7, .9], .03, '#c9ccce'); k.rail([[4.4, .5], [1, 1.45], [-4.6, 1.25]], 1.05, .6); } },
   /** A motor boat of 10 m; smaller and larger ones are the same shape in another size. */
@@ -141,3 +141,5 @@ export function landing(fine, out) {
   for (const [x, z] of [[-13.8, -5], [-13.8, 5], [13.8, -5], [13.8, 5]]) { k.tube(x, z, -2, 5.4, .45, .45, '#3a3532'); k.tube(x, z, 5.4, 6.0, .5, .1, '#e8eaea'); }
   if (out > 4) { k.quad([-1.3, 1.05, -4.5], [1.3, 1.05, -4.5], [1.3, 1.75, -4.5 - out], [-1.3, 1.75, -4.5 - out], '#7b8285', M.DECK); for (const x of [-1.3, 1.3]) { k.quad([x, 1.05, -4.5], [x, 1.75, -4.5 - out], [x, 2.95, -4.5 - out], [x, 2.25, -4.5], '#d5dadb', M.RAIL, [0, 0, out, 0, out, 1.15, 0, 1.15]); } k.box(-1.4, 1.4, .65, 1.05, -5, -4.5, '#5d6467'); } k.rail([[-12.8, 4.3], [-4, 4.3]], 1.0); k.rail([[4, 4.3], [12.8, 4.3]], 1.0); return k.done();
 }
+/** The posts beside a berth: the boat lies at 0, the pier to its right. */
+export function posts() { const k = new Kit(true); for (const x of [-9.5, 9.5]) { k.tube(x, 5.0, -2, 5.6, .42, .42, '#35312e'); k.tube(x, 5.0, 5.6, 6.2, .46, .08, '#e8eaea'); } return k.done(); }
