@@ -4,7 +4,7 @@ usage: python3 tools/trees/ashore.py site HYDRO.geojson      (needs numpy and sh
 HYDRO.geojson: the city's own outlines of water, 16 MB: https://data.cityofnewyork.us/resource/pjs3-c3z5.geojson?$limit=20000&$select=name,feat_code,the_geom
 
 1. Small islands with trees that the map's land lacks (Ruffle Bar in Jamaica Bay, those in the lakes of Prospect Park and Central Park) are added to the land, at the end of base.json's list, because piers.json counts through it.
-2. A tree up to NEAR metres past the edge of the land moves just inside it: the canopy it comes from hangs over the water, the trunk does not. Those further out go. Trees on the piers of piers.json stay.
+2. A tree up to NEAR metres past the edge of the land moves just inside it: the canopy it comes from hangs over the water, the trunk does not. Those further out go. Trees on the piers of piers.json and on Little Island stay.
 3. The version for phones in site/phone knows no piers.json, so the same piers are written as plain land to site/phone/data/piers.json, and its trees are treated the same.
 Running it again changes nothing.
 """
@@ -43,6 +43,11 @@ def piers():
             for _ in range(n()): x += n(); y += n(); r.append((x / 4, y / 4))
             rings.append(r)
         yield shapely.Polygon(rings[0], rings[1:])
+
+
+def hills():
+    """Little Island, which stands on pots over the water: tools/lawns/island.py."""
+    if os.path.exists(own('island.json')): d = json.load(open(own('island.json'))); yield shapely.Polygon(np.array(d['edge']).reshape(-1, 2) / 10 + d['at']).buffer(.3)
 
 
 def pieces(shapes, cells):
@@ -96,7 +101,7 @@ def ashore(folder, ground):
 
 
 if __name__ == '__main__':
-    base = json.load(open(own('base.json'))); land = [*outlines(base['land']), *outlines(base['parks']), *outlines(json.load(open(own('wide.json')))['land']), *piers()]; places = [], []
+    base = json.load(open(own('base.json'))); land = [*outlines(base['land']), *outlines(base['parks']), *outlines(json.load(open(own('wide.json')))['land']), *piers(), *hills()]; places = [], []
     for f in glob.glob(own('t/*.json')):
         for k, text in json.load(open(f)).items(): i, j = (int(v) * CELL for v in k.split('_')); x, y, _ = felled(text); places[0].append((i, j)); places[1].append(shapely.points(i + x * STEP, j + y * STEP))
     cells, points = np.array(places[0]), np.concatenate(places[1]); ground = pieces(land, cells); wet = np.ones(len(points), bool); wet[ground.query(points, 'intersects')[0]] = False

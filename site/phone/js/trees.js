@@ -1,6 +1,7 @@
 // Trees near the point you are looking at. Data: site/data/t/, made by tools/photo/trees.py.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { CELL as HILLS, high } from './island.js';
 const CELL = 2000;
 
 export class Trees {
@@ -10,9 +11,9 @@ export class Trees {
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); this.card.setIndex([0, 1, 2, 0, 2, 3]);
     this.size = { value: 1 }; const own = (s, eye, back) => {
       s.uniforms.uSize = this.size; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tree; uniform float uSize; varying vec2 vAt; varying vec3 vFlat; flat varying vec3 vEye, vWide, vLeaf;').replace('#include <begin_vertex>', `
-        float big = abs(tree.z) * .88 * uSize; bool fir = tree.z < 0.; vWide = big * (fir ? vec3(.7, 1.7, .7) : vec3(1., 1.12, 1.)); vec3 mid = vec3(tree.x, big * 1.5 + 1.2, tree.y), toward = ${eye};
+        float big = abs(tree.z) * .88 * uSize, lift = floor(tree.w) * .1; bool fir = tree.z < 0.; vWide = big * (fir ? vec3(.7, 1.7, .7) : vec3(1., 1.12, 1.)); vec3 mid = vec3(tree.x, big * 1.5 + 1.2 + lift, tree.y), toward = ${eye};
         vEye = normalize(toward / vWide); vec3 right = abs(vEye.y) > .999 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), vEye)), up = cross(vEye, right);
-        vAt = position.xy * 1.15; vFlat = right * vAt.x + up * vAt.y; vec3 out3 = vFlat; if (fir) out3.xz *= 1. - .45 * vFlat.y; vLeaf = vec3(tree.w, big, tree.z);
+        vAt = position.xy * 1.15; vFlat = right * vAt.x + up * vAt.y; vec3 out3 = vFlat; if (fir) out3.xz *= 1. - .45 * vFlat.y; vLeaf = vec3(fract(tree.w), big, tree.z);
         vec3 transformed = mid + out3 * vWide - normalize(toward) * big * ${back};`); };
     this.material = new THREE.MeshLambertMaterial({ color: '#fff', side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // the canvas itself stays solid, as with the walls
     this.material.onBeforeCompile = s => { own(s, 'cameraPosition - (modelMatrix * vec4(mid, 1.)).xyz', '0.'); s.uniforms.uDay = shared.uDay; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; varying vec3 vFlat; flat varying vec3 vEye, vWide, vLeaf; uniform float uDay;\nfloat speck(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 a = fract(sin(dot(i, vec3(127.1, 311.7, 74.7)) + vec4(0., 127.1, 311.7, 438.8)) * 43758.5453), b = fract(sin(dot(i, vec3(127.1, 311.7, 74.7)) + 74.7 + vec4(0., 127.1, 311.7, 438.8)) * 43758.5453); vec4 m = mix(a, b, f.z); return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y); }')
@@ -36,9 +37,10 @@ export class Trees {
   }
   load(k, i, j, file) {
     const c = { used: 0, n: 0 }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => {
+    p.then(async all => {
+      const up = k === HILLS && await high(this.base);
       if (c.dead || !all[k]) return; const b = Uint8Array.from(atob(all[k]), v => v.charCodeAt(0)), n = c.n = b.length / 4, t = new Float32Array(n * 4);
-      for (let q = 0; q < n; q++) { const o = q * 4, r = (b[o + 3] & 63) / 63 * 5.6 + 1.2; t[o] = (b[o] | (b[o + 1] & 15) << 8) / 4096 * CELL; t[o + 1] = -((b[o + 1] >> 4) | b[o + 2] << 4) / 4096 * CELL; t[o + 2] = b[o + 3] & 64 ? -r : r; t[o + 3] = (q * .618034) % 1; }
+      for (let q = 0; q < n; q++) { const o = q * 4, r = (b[o + 3] & 63) / 63 * 5.6 + 1.2; t[o] = (b[o] | (b[o + 1] & 15) << 8) / 4096 * CELL; t[o + 1] = -((b[o + 1] >> 4) | b[o + 2] << 4) / 4096 * CELL; t[o + 2] = b[o + 3] & 64 ? -r : r; t[o + 3] = (q * .618034) % 1; if (up) t[o + 3] += Math.round(up(i * CELL + t[o], t[o + 1] - j * CELL) * 10); }   // on Little Island's hills: tenths of a metre
       const g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal']) g.setAttribute(a, this.card.attributes[a]); g.setIndex(this.card.index); g.setAttribute('tree', new THREE.InstancedBufferAttribute(t, 4)); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75);
       const m = c.mesh = new THREE.Mesh(g, this.material); m.customDepthMaterial = this.cast; m.receiveShadow = !this.small; m.position.set(i * CELL, 0, -j * CELL); this.object.add(m); this.changed = true;
     }).catch(() => this.cells.delete(k));

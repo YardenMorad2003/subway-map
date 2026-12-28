@@ -1,7 +1,8 @@
 // The safety net for phones. A phone that runs out of memory closes the page without a word, and opens it again at once; if that goes wrong too, it gives up.
 // So while the map is in use, a note says so. It is taken away when the visitor leaves. A note that is still there at the next start means that the phone
 // closed the map, and then the map starts one step lighter: 0 is everything a phone gets, 1 half of the small things and fewer pixels, 2 the plain look.
-const KEY = 'subway-map-open', MAKE = 1;   // raise MAKE when the map needs less memory than before: then every phone may try step 0 again
+// On the website a phone that closed the map twice gets the older, lighter map in phone/ instead, from a line at the top of index.html.
+const KEY = 'subway-map-open', MAKE = 2;   // raise MAKE, here and in index.html, when the map needs less memory than before: then every phone may try step 0 again
 
 export class Careful {
   constructor(on) {

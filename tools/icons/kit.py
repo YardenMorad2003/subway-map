@@ -112,7 +112,12 @@ class Model:
     def read(cls, bin_):
         """Its flat faces, corner by corner, in map metres; its outline on the ground today; and the middle of that."""
         import os
+        import pickle
         import sys
+        if os.environ.get('TALL'):   # a small file with the 8,000 tall buildings alone: {BIN: corners from the middle, corners of each face, outline, middle}
+            if not cls.held: cls.held = pickle.load(open(os.environ['TALL'], 'rb'))
+            if str(bin_) in cls.held: xyz, n, g, c = cls.held[str(bin_)]; return [p + (*c, 0) for p in np.split(xyz.astype(float), np.cumsum(n)[:-1])] if len(n) else [], shapely.from_wkb(g), c
+            raise KeyError(f'{bin_} is not in $TALL')
         import pandas as pd
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shapes')); import model
         if not cls.held: f = pd.read_pickle(f'{model.RAW}/foot.pkl'); cls.held = f, dict(np.load(f'{model.W}/match.npz')), {}, {b: i for i, b in enumerate(f.bin.values)}

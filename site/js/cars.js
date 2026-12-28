@@ -21,12 +21,14 @@ export function make(kind, seed, parked, small) {
   const c = new THREE.Color(name === 'bus' || name === 'police' || name === 'garbage' ? '#f2f3f3' : name === 'school' ? '#f2a10a' : name === 'moped' ? pick(MOPEDS, r) : kind === TAXI ? r < .93 ? '#f2ae0c' : '#6ea83a' : name === 'box' ? pick(TRUCKS, r) : name === 'van' || name === 'oldvan' || name === 'steps' ? pick(WHITES, r) : name === 'large' ? pick(BLACKS, r) : pick(COLOURS, r)).convertLinearToSRGB(); known.set(key, m = { model: NAMES.indexOf(name), name, size: MODELS[name].size, axles: MODELS[name].axles, rgb: [c.r, c.g, c.b].map(v => Math.round(v * 255)) }); return m;
 }
 
-const ROUND = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 7);   // three.js would like to work it out from lists that are gone by then
+export const ROUND = new THREE.Sphere(new THREE.Vector3(0, 1.5, 0), 7);   // three.js would like to work it out from lists that are gone by then
 /** What carShape() made, as a geometry. Its lists are given back once the graphics card has them. */
 export function geometry(s, g = new THREE.BufferGeometry()) {
   const once = a => a.onUpload(function () { this.array = null; }), face = once(new THREE.InterleavedBuffer(s.face, 4)), set = (name, array, size, unit) => g.setAttribute(name, once(new THREE.BufferAttribute(array, size, unit))); set('position', s.place, 3); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(face, 3, 0, true)); g.setAttribute('shade', new THREE.InterleavedBufferAttribute(face, 1, 3, true));
   set('tint', s.tint, 4, true); set('art', s.art, 2, true); set('spin', s.spin, 3); g.setIndex(once(new THREE.BufferAttribute(s.index, 1))); g.boundingSphere = ROUND; return g;
 }
+/** The number of a model in a form, for shapeOf(). */
+export const keyOf = (name, form) => NAMES.indexOf(name) * 3 + form;
 /** Every model in every form, for City.warm(). */
 export const CARS = [2, 1, 0].flatMap(form => NAMES.map((_, model) => model * 3 + form));
 const shapes = new Map(), asked = new Set(), waiting = new Map(); let maker = null, idle = 0;
@@ -36,9 +38,11 @@ function ask(keys) {
   clearTimeout(idle); for (const k of keys) asked.add(k); maker.postMessage(keys.map(k => [k, NAMES[Math.floor(k / 3)], k % 3]));
 }
 /** The shape of a model in a form, or nothing as long as it is being built. The first question has all of them built; on phones only what is in view, the rough form first. */
-function shapeOf(key, small) { const s = shapes.get(key); if (!s) ask(small ? [key - key % 3 + 2, key - key % 3 + 1, key] : CARS); return s; }
+export function shapeOf(key, small) { const s = shapes.get(key); if (!s) ask(small ? [key - key % 3 + 2, key - key % 3 + 1, key] : CARS); return s; }
+/** Others who draw these shapes, such as the traffic on bridges. Their rest() is called before the shapes go. */
+export const others = new Set();
 /** On phones: forget all shapes and the painted sheet once the camera is far above the streets. */
-export function letGo(...fleets) { for (const f of fleets) f.rest(); shapes.clear(); asked.clear(); maker?.terminate(); maker = null; clearTimeout(idle); art.drop(); }
+export function letGo(...fleets) { for (const f of [...fleets, ...others]) f.rest(); shapes.clear(); asked.clear(); maker?.terminate(); maker = null; clearTimeout(idle); art.drop(); }
 const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // as in things.js: covering only some of a pixel's samples needs no sorting
 
 /** The lists for one crowd of cars. `place` is the shader code of those that move (see carMaterial); without it they stand where their `spot` says. */

@@ -8,7 +8,7 @@ import { sky } from './sky.js';
 import { Helper } from './helper.js';
 import { ABOVE } from './above.js';
 
-const PIECE = 512, WHOLE = { x: -125000, z: -162000, size: 320000 };
+const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
 const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 5600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
 
 /** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. */
@@ -42,28 +42,31 @@ export class Earth {
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
-    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); });
+    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close?.(); });
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.levels.forEach((l, i) => l.sheets = new Set(list[Math.max(0, i - 1)] || [])); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
+      this.etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { const t = this.light; return t.gain[t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0]; }
-  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, ...what }); }); }
+  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, tight: !!this.etc, ...what }); }); }
 
-  /** Make the empty textures. On phones a pixel takes two bytes instead of four. */
+  /** Make the empty textures. On phones a pixel takes half a byte instead of four, see etc.js, or where that is not possible two. */
   room() { for (const l of this.levels) { l.held.clear(); l.table.image.data.fill(0); l.table.needsUpdate = true; this.store(l.texture, l.n * PIECE, null); } }
   store(t, side, image) {
-    const gl = this.gl, tight = this.small, inside = tight ? gl.RGB565 : gl.RGBA8; if (t.sourceTexture) gl.deleteTexture(t.sourceTexture);
+    const { gl, etc } = this, tight = this.small, inside = etc ? etc.COMPRESSED_RGB8_ETC2 : tight ? gl.RGB565 : gl.RGBA8; if (t.sourceTexture) gl.deleteTexture(t.sourceTexture);
     t.sourceTexture = gl.createTexture(); this.renderer.state.bindTexture(gl.TEXTURE_2D, t.sourceTexture); this.plain();
-    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(side)) + 1, inside, side, side); const wrap = image ? gl.CLAMP_TO_EDGE : gl.REPEAT;
+    gl.texStorage2D(gl.TEXTURE_2D, etc ? COPIES : Math.floor(Math.log2(side)) + 1, inside, side, side); const wrap = image ? gl.CLAMP_TO_EDGE : gl.REPEAT;
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const more = gl.getExtension('EXT_texture_filter_anisotropic'); if (more) gl.texParameterf(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, tight ? 4 : 8);
-    if (image) { this.put(0, 0, image); gl.generateMipmap(gl.TEXTURE_2D); } this.renderer.state.unbindTexture();
+    if (image?.parts) image.parts.forEach((v, k) => this.put(k % (side / PIECE) * PIECE, Math.floor(k * PIECE / side) * PIECE, v)); else if (image) { this.put(0, 0, image); gl.generateMipmap(gl.TEXTURE_2D); } this.renderer.state.unbindTexture();
   }
   plain() { const gl = this.gl; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); }
-  put(x, y, image) { const gl = this.gl, f = this.small ? gl.RGB : gl.RGBA; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, f, gl.UNSIGNED_BYTE, image); }
+  put(x, y, image) {
+    const { gl, etc } = this; if (!(image instanceof Uint8Array)) return gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, this.small ? gl.RGB : gl.RGBA, gl.UNSIGNED_BYTE, image);
+    for (let l = 0, o = 0, s = PIECE; l < COPIES; l++, s >>= 1) { const n = s * s / 2; gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, x >> l, y >> l, s, s, etc.COMPRESSED_RGB8_ETC2, image.subarray(o, o + n)); o += n; }   // with its smaller copies
+  }
 
   /** Ask for the pieces around (x, y), nearest first. `D` is how far away the camera is. */
   want(x, y, D) {
@@ -83,7 +86,7 @@ export class Earth {
     else if (l.sheets.has(k)) what = { url: `${this.base}p/${l.i - 1}/${k}.webp`, sx: (i - I * 4) * PIECE, sy: (j - (-1 - J) * 4) * PIECE };
     else if (l.zoom && this.live) what = { live: [i * l.size, north, l.size, l.zoom], gain: this.gain((i + .5) * l.size, (j + .5) * l.size) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
-    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close(); }, () => { if (l.held.get(slot) === mine) setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), what.live ? 6e4 : 4000); });
+    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => { if (l.held.get(slot) === mine) setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), what.live ? 6e4 : 4000); });
   }
   mark(l, slot, m, fade) { l.table.image.data.set([m.i, m.j, fade, 0], slot * 4); l.table.needsUpdate = true; }
 
@@ -93,13 +96,11 @@ export class Earth {
     this.uniforms.uReal.value = this.amount; this.sky.visible = this.amount > 0; this.sky.material.uniforms.uReal.value = this.amount;
     if (!this.ready) return false; const gl = this.gl, dirty = new Set(); let n = force ? 99 : this.small ? 1 : 3;
     while (this.done.length && n--) {
-      const { l, slot, mine, piece } = this.done.shift(); if (l.held.get(slot) !== mine) { piece.close(); n++; continue; }
-      this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); this.plain(); this.put(slot % l.n * PIECE, Math.floor(slot / l.n) * PIECE, piece); piece.close(); mine.fade = .01; dirty.add(l);
+      const { l, slot, mine, piece } = this.done.shift(); if (l.held.get(slot) !== mine) { piece.close?.(); n++; continue; }
+      this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); this.plain(); this.put(slot % l.n * PIECE, Math.floor(slot / l.n) * PIECE, piece); piece.close?.(); mine.fade = .01; dirty.add(l);
     }
-    for (const l of dirty) { this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); gl.generateMipmap(gl.TEXTURE_2D); } if (dirty.size) this.renderer.state.unbindTexture();
+    if (!this.etc) for (const l of dirty) { this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); gl.generateMipmap(gl.TEXTURE_2D); } if (dirty.size) this.renderer.state.unbindTexture();
     let busy = dirty.size > 0; for (const l of this.levels) for (const [slot, m] of l.held) if (m.fade > 0 && m.fade < 1) { m.fade = force ? 1 : Math.min(1, m.fade + dt * 3); this.mark(l, slot, m, m.fade); busy = true; }
     return busy;
   }
-  /** After the phone took the graphics memory back. */
-  again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.end(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
 }
