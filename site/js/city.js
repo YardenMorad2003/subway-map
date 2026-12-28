@@ -257,14 +257,14 @@ export class City {
     for (const [k, c] of this.large) if (c.mesh) { const all = this.near.visible && this.cells.get(k); c.mesh.userData.on = !(all && all.wait === 0 && all.on); }
   }
   update(x, y, reach, D, camera) {
-    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
+    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
     this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
   }
-  updateNear(x, y, reach) {
+  updateNear(x, y, reach, D) {
     const far = reach > 5e4; this.near.visible = this.streets.visible = !far; if (far) return;   // whole-city view
-    const want = [], R = Math.min(reach, this.small ? 3200 : 5200), n = Math.ceil(R / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    const want = [], R = Math.min(reach, !this.small ? 5200 : D < 900 ? 1800 : 2300), n = Math.ceil(R / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);   // low down on a phone only the large houses show from further away
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const dx = Math.max(i * CELL - x, 0, x - (i + 1) * CELL), dy = Math.max(j * CELL - y, 0, y - (j + 1) * CELL), d = Math.hypot(dx, dy);
       if (d < R) want.push([d, i, j]);
@@ -275,7 +275,7 @@ export class City {
       if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now;
     }
     for (const c of this.cells.values()) { const on = c.used === now; if (on !== c.on) { c.on = on; for (const [, m] of c.parts) { m.userData.on = on; if (m.material === this.streetMat) m.visible = on; } } }   // the others are only kept in case one comes back
-    const limit = this.small ? 18 : 45;
+    const limit = this.small ? Math.min(want.length, 14) + 2 : 45;
     if (this.cells.size > limit) for (const [k, c] of [...this.cells].sort((a, b) => a[1].used - b[1].used).slice(0, this.cells.size - limit)) this.drop(k, c);
   }
   load(k, i, j) {
