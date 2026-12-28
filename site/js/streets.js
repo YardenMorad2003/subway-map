@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
+import { OVER, wet } from './above.js';
 import { FALLEN } from './litter.js';
 import { handOver, opened } from './unpack.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
@@ -15,7 +16,7 @@ import { lean } from './bytes.js';
 const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11, -11.9], FAR = 2600, UP = ['1.95', '1.75', '1.5'], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp; FAR: how many metres off streets still show from the air on computers; UP: how much lighter roads, sidewalks and paint are from the air
 
 const COMMON = `
-  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
+  precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} ${OVER} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
   float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1., 0.)), f.x), mix(rand(i + vec2(0., 1.)), rand(i + 1.), f.x), f.y); }
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
@@ -24,8 +25,8 @@ const COMMON = `
   bool under(vec2 a, vec2 b, float half_) { vec2 p = vWorld.xz * vec2(1., -1.) - a, d = b - a; float l = length(d); d /= l; float s = dot(p, d); return s > 0. && s < l && abs(dot(p, vec2(-d.y, d.x))) < half_; }
   // The car tunnels under the rivers, from shore to shore, and the roads of the Brooklyn Bridge, which its model carries: the city's list of roads has them, but no one sees them from above.
   bool tunnel() { vec2 p = vWorld.xz; if (p.x < -7000. || p.x > -900. || p.y < -4000. || p.y > 4900.) return false;
-    return under(vec2(-4010., -2361.), vec2(-3505., -2262.), 24.) || under(vec2(-5554., -3182.), vec2(-5506., -3370.), 26.) || under(vec2(-5512., -3345.), vec2(-5200., -4298.), 34.) || under(vec2(-5230., -4220.), vec2(-4933., -4846.), 34.) || under(vec2(-6842., -93.), vec2(-5208., -449.), 45.) || under(vec2(-5550., 3872.), vec2(-4485., 3385.), 55.) || under(vec2(-1514., 1999.), vec2(-928., 1422.), 50.); }
-  float left() { if (tunnel()) return 0.; float far = distance(vWorld, cameraPosition); return uAmount * (1. - smoothstep(uNear * uFades, uNear, far)); }
+    return under(vec2(-5554., -3182.), vec2(-5506., -3370.), 26.) || under(vec2(-5512., -3345.), vec2(-5200., -4298.), 34.) || under(vec2(-5230., -4220.), vec2(-4933., -4846.), 34.) || under(vec2(-6842., -93.), vec2(-5208., -449.), 45.) || under(vec2(-5550., 3872.), vec2(-4485., 3385.), 55.) || under(vec2(-1514., 1999.), vec2(-928., 1422.), 50.); }
+  float left() { if (tunnel()) return 0.; float far = distance(vWorld, cameraPosition); return uAmount * (1. - smoothstep(uNear * uFades, uNear, far)) * dry(vWorld); }
   /** 1 where the small things are drawn: wear, curbs, dirt along them. */
   float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
   /** Seen from a plane, old asphalt is a middle grey and concrete nearly white; standing on it one sees both darker, with the sun low over them. By eye. */
@@ -166,7 +167,7 @@ export class Streets {
     this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.changed = false; const up = new THREE.Vector3(0, 1, 0);
     const make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 4 : 8; t.unpackAlignment = 1; return handOver(t); };
     const uGround = this.ground = { value: make(new Uint8Array(16 * LAYERS).fill(128), 4) }; this.pictures = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); };
-    const uniforms = { ...real, ...shared, uGround, uNear: this.near = { value: 900 }, uFades: { value: small ? .55 : .75 }, uDetail: this.detail = { value: 600 }, uPixel: this.pixel = { value: .001 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
+    const uniforms = { ...real, ...shared, ...wet, uGround, uNear: this.near = { value: 900 }, uFades: { value: small ? .55 : .75 }, uDetail: this.detail = { value: 600 }, uPixel: this.pixel = { value: .001 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
     // Over the photo, not see-through in the sense of three.js: these must be drawn before everything that stands on them.
     const mix = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));

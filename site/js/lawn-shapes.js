@@ -16,9 +16,12 @@ function reader(b) {
   return { next, line(n, rough) { const by = rough ? 8 : 1, out = []; if (rough) { x = Math.floor((x + 4) / 8) * 8; y = Math.floor((y + 4) / 8) * 8; } for (; n > 0; n--) { x += next() * by; y += next() * by; out.push(x / UNIT, y / UNIT); } return out; } };
 }
 
+/** The low fenders round the foot of the Brooklyn Bridge's western tower, which the city's records count as piers: from the air they looked like rafts. */
+const fender = q => { let x = 0, y = 0; for (let i = 0; i < q.length; i += 2) { x += q[i]; y += q[i + 1]; } return Math.hypot(x * 2 / q.length + 4083, y * 2 / q.length + 2524) < 45; };
+
 /** The piers missing from the map's land and the edges round them, and in blocks of 5 km the strips where a beach or a bank meets the water. `banks` says which sides of the rings of `ground`, the map's land, are one. */
 export function piers(b, banks, ground, rim) {
-  const r = reader(b), land = [], edges = []; for (let n = r.next(); n > 0; n--) { const rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next())); land.push(rings); rings.forEach((q, k) => { if (area(q) > 0 === k > 0) { const back = []; for (let i = q.length - 2; i >= 0; i -= 2) back.push(q[i], q[i + 1]); q = back; } edges.push([...q, q[0], q[1]]); }); }
+  const r = reader(b), land = [], edges = []; for (let n = r.next(); n > 0; n--) { const rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next())); if (fender(rings[0])) continue; land.push(rings); rings.forEach((q, k) => { if (area(q) > 0 === k > 0) { const back = []; for (let i = q.length - 2; i >= 0; i -= 2) back.push(q[i], q[i + 1]); q = back; } edges.push([...q, q[0], q[1]]); }); }
   const P = [], I = []; for (const rings of land) { const flat = [], holes = [], q = P.length / 3; rings.forEach((g, k) => { if (k) holes.push(flat.length / 2); for (const v of g) flat.push(v); }); for (let i = 0; i < flat.length; i += 2) P.push(flat[i], 0, -flat[i + 1]); for (const t of earcut(flat, holes)) I.push(q + t); }
   const s = reader(banks), blocks = {}, outlines = edges.map(l => [l, null]); let left = s.next(), from = s.next(), many = s.next(), at = 0;
   for (const rings of ground) rings.forEach((d, k) => {

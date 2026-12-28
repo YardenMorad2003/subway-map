@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 import shapely
-import shapely.ops
+import shapely.affinity, shapely.ops
 from PIL import Image, ImageDraw
 from scipy import ndimage, sparse
 from scipy.sparse import csgraph
@@ -185,7 +185,27 @@ for g in infra:
             for i in range(k): c = a + (b - a) / l * (3 + (l - 6) * (i / (k - 1) if k > 1 else .5) if k > 1 else l / 2); moored.append((c[0], c[1], np.arctan2(b[1] - a[1], b[0] - a[0]), 0, False)); docks += 1
 print('pieces of dock', docks)
 print('moored', len(moored), 'marinas', len(shapely.get_parts(marinas)))
+# --- what lies along working shores: barges, tugs, ships at the port, excursion boats. The quays are real, which boat lies there is made up -------------
+KINDS = ['heap', 'crates', 'tug', 'tour', 'way', 'ship', 'tanker', 'car']; LONG_ = {'heap': (77, 18), 'crates': (77, 18), 'tug': (28, 9.5), 'tour': (42, 11), 'way': (24, 7.6), 'ship': (290, 40), 'tanker': (180, 32), 'car': (46, 15)}
+ZONES = [((-74.175, 40.660, -74.132, 40.702), 9, 'ship'), ((-74.016, 40.662, -73.994, 40.690), 30, 'heap heap crates tug tug tug car'), ((-74.034, 40.636, -74.004, 40.662), 14, 'heap crates tug tug'), ((-73.982, 40.696, -73.966, 40.708), 7, 'heap tug tug crates'), ((-73.965, 40.713, -73.915, 40.746), 16, 'heap heap crates tug'),
+         ((-74.180, 40.634, -74.070, 40.652), 34, 'tug tug tug heap crates tanker'), ((-73.905, 40.786, -73.855, 40.822), 14, 'heap heap tug crates'), ((-74.130, 40.655, -74.045, 40.705), 10, 'ship ship crates tug heap'), ((-74.026, 40.700, -73.990, 40.776), 20, 'tour tour way tug way car'),
+         ((-74.010, 40.698, -73.968, 40.716), 5, 'tour way tug'), ((-74.045, 40.700, -74.020, 40.770), 8, 'way tour heap tug'), ((-73.945, 40.790, -73.915, 40.880), 8, 'heap tug crates'), ((-74.270, 40.480, -74.190, 40.620), 16, 'heap tug tanker crates')]
+walls = [(np.array(a), np.array(b)) for g in list(polys) + piers for r in (shapely.get_parts(shapely.get_rings(g))) for a, b in zip(shapely.get_coordinates(shapely.simplify(r, 1)), shapely.get_coordinates(shapely.simplify(r, 1))[1:])]; mids = np.array([(a + b) / 2 for a, b in walls]); longs = np.array([np.hypot(*(b - a)) for a, b in walls])
+def outline(x, y, a, l, w): return shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-l / 2, -w / 2, l / 2, w / 2), a, (0, 0), use_radians=True), x, y)
+sailed = shapely.STRtree(np.array([shapely.LineString(ring(l)) for l in lines], object)); small_ = shapely.STRtree(np.array([shapely.Point(b[0], b[1]) for b in moored], object)); tied, hulls = [], [outline(b[i], b[i + 1], b[i + 2], 30, 12) for b in berths for i in range(0, len(b), 3)]
+for (w0, s0, e0, n0), many, sorts in ZONES:
+    x0, y0 = place(w0, s0); x1, y1 = place(e0, n0); inside = np.flatnonzero((mids[:, 0] > x0) & (mids[:, 0] < x1) & (mids[:, 1] > y0) & (mids[:, 1] < y1) & (longs > 18)); done = 0
+    for _ in range(many * 60):
+        if done >= many or not len(inside): break
+        i = inside[rand.randrange(len(inside))]
+        if np.hypot(mids[i][0] + 4083, mids[i][1] + 2524) < 130: continue   # the fenders of the Brooklyn Bridge
+        kind = rand.choice(sorts.split()); l, w = LONG_[kind]; a, b = walls[i]; e = longs[i]
+        if e < l * .62: continue
+        t = (b - a) / e; m = np.array([-t[1], t[0]]) * (1 if rand.random() < .5 else -1); c = a + t * (rand.uniform(l / 2, e - l / 2) if e > l else e / 2) + m * (w / 2 + 1.2); h = outline(c[0], c[1], np.arctan2(t[1], t[0]), l, w)
+        if len(block.query(h, 'intersects')) or len(sailed.query(h.buffer(9), 'intersects')) or len(small_.query(h.buffer(6), 'intersects')) or any(h.distance(o) < 5 for o in hulls) or shapely.Point(c + m * (w / 2 + 14)).distance(shapely.union_all(block.geometries[block.query(h.buffer(60))])) < 6: continue
+        hulls.append(h); turn = np.arctan2(t[1], t[0]) + (np.pi if rand.random() < .5 else 0); tied += [round(float(c[0]), 1), round(float(c[1]), 1), round(float(turn % (2 * np.pi)), 3), KINDS.index(kind)]; done += 1
+    print('tied up', sorts.split()[0], done, 'of', many)
 moored.sort(key=lambda b: (b[0] // 2000, b[1] // 2000)); M = np.array(moored); small = lambda a, kind: base64.b64encode(np.asarray(a, kind).tobytes()).decode()
-out = {'wet': {'x': X0 // 500, 'y': Y0 // 500, 'w': n // 10, 'h': n // 10, 'size': 500, 'bits': small(bits, 'u1')}, 'lines': lines, 'patterns': patterns, 'ferry': ferry, 'shuttles': shuttles, 'trade': trade, 'sails': delta(sails, 1), 'anchored': delta(anchored, 1),
+out = {'wet': {'x': X0 // 500, 'y': Y0 // 500, 'w': n // 10, 'h': n // 10, 'size': 500, 'bits': small(bits, 'u1')}, 'lines': lines, 'patterns': patterns, 'ferry': ferry, 'shuttles': shuttles, 'trade': trade, 'sails': delta(sails, 1), 'anchored': delta(anchored, 1), 'tied': tied,
        'landings': [[round(float(v), 2) for v in l] for l in landings], 'berths': berths, 'moored': {'x': small(np.round(M[:, 0]), '<i2'), 'y': small(np.round(M[:, 1]), '<i2'), 'fine': small(np.round((M[:, :2] - np.round(M[:, :2]) + .5) * 255), 'u1'), 'turn': small(np.round(M[:, 2] % (2 * np.pi) / (2 * np.pi) * 255), 'u1'), 'kind': small(M[:, 3] + 128 * M[:, 4], 'u1')}}
 s = json.dumps(out, separators=(',', ':')); open(SITE + '/water.json', 'w').write(s); print(len(s) // 1024, 'KB', {k: len(json.dumps(v)) for k, v in out.items()})

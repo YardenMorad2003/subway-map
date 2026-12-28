@@ -24,11 +24,22 @@ export const WALLS_ABOVE = `
   /** vPaint is what a wall really sends back of the light (tools/walls/true.py), so there is little left to do: from above one sees more of the soot, which differs from house to house, and is thickest under ledges and near the street. */
   vec3 wallAbove(vec3 c, float own, bool glass) { return glass ? c : mix(c, graded(c, .22, 1.10, 1.04) * (.80 + .32 * own), above()); }`;
 
+/** Where water is (water.js fills these in): white is land, seen straight from above, and the square it shows: corner, 1 / size, whether it is there. */
+export const wet = { uPlan: { value: null }, uShoreBox: { value: new THREE.Vector4() } };
+/** The bridges that bridges.js draws high above water, from end to end (tools/bridges/great.py). */
+const GREAT = [[-4277, -2321, -3552, -3080], [-3592, -2148, -3245, -2968], [-2263, -1667, -1478, -1981], [-8999, -14131, -7127, -13335], [1757, 5879, 2180, 5153], [9906, 8520, 10411, 7482], [13214, 7364, 13207, 8244], [-893, 3276, 88, 2716], [2158, 16244, 2467, 16514], [1792, 13021, 2091, 12829], [1702, 12863, 1868, 12810], [1697, -367, 1870, -172], [-920, 13691, 486, 13328], [-16308, -10042, -16165, -9546]];
+/** Shader code. land(): 1 on land and where nothing is known, 0 on water. dry(): the same for a road, but only where one of those bridges carries it, so that it doesn't lie on the river below as well. Needs `wet`. */
+export const OVER = `uniform sampler2D uPlan; uniform vec4 uShoreBox; const vec4 GREAT[${GREAT.length}] = vec4[${GREAT.length}](${GREAT.map(v => `vec4(${v.map(n => n.toFixed(1))})`)});
+  float land(vec3 p) { if (uShoreBox.w <= 0.) return 1.; vec2 q = (p.xz - uShoreBox.xy) * uShoreBox.z; return max(abs(q.x - .5), abs(q.y - .5)) > .5 ? 1. : textureLod(uPlan, vec2(q.x, 1. - q.y), 0.).r; }
+  float dry(vec3 p) { float l = land(p); if (l < .95) for (int i = 0; i < ${GREAT.length}; i++) { vec2 a = GREAT[i].xy, d = GREAT[i].zw - a, b = vec2(p.x, -p.z) - a; if (length(b - d * clamp(dot(b, d) / dot(d, d), 0., 1.)) < 60.) return l; } return 1.; }`;
+
 /** In the aerial photos streets are a smear of cars, trees and their shade. Further off than streets.js draws them, they get an even coat of asphalt in the same grey, with a paler rim for the sidewalks. `m` is the material of the plain look's streets. */
 export function asphalt(m) {
+  Object.assign(m.uniforms, wet);
+  m.vertexShader = m.vertexShader.replace('void main() {', 'varying vec3 vOver;\n      void main() {').replace('vA = across;', 'vA = across; vOver = p;');
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.uniforms.uTar = { value: 0 };
-  m.fragmentShader = m.fragmentShader.replace('void main() {', `uniform float uTar; uniform vec3 uTone; ${AIR}\n      void main() {`)
-    .replace('gl_FragColor =', `if (uTar > 0.) { float w = fwidth(vA.x), worn = .5 + .5 * sin(vA.z * .021) * sin(vA.z * .0083 + 2.), rim = smoothstep(vA.y * .74 - w * .5, vA.y * .74 + w * .5, abs(vA.x)); c = mix(uAir.rgb, film(mix(vec3(.189, .192, .196) * mix(.90, 1.10, worn), vec3(.44, .435, .42), rim * .8) * 1.22 * uTone), clearTo(vD)); float lamps = .55 + .45 * smoothstep(.2, .9, abs(sin(vA.z * .0785))); c += vec3(1., .66, .36) * (.30 + .14 * vA.y / 9.) * lamps * (1. - uDay) * clearTo(vD); solid = uTar * (1. - smoothstep(vA.y - max(w, 1.2), vA.y, abs(vA.x))); }\n        gl_FragColor =`);
+  m.fragmentShader = m.fragmentShader.replace('void main() {', `uniform float uTar; uniform vec3 uTone; varying vec3 vOver; ${AIR} ${OVER}\n      void main() {`)
+    .replace('gl_FragColor =', `if (uTar > 0.) { float w = fwidth(vA.x), worn = .5 + .5 * sin(vA.z * .021) * sin(vA.z * .0083 + 2.), rim = smoothstep(vA.y * .74 - w * .5, vA.y * .74 + w * .5, abs(vA.x)); c = mix(uAir.rgb, film(mix(vec3(.189, .192, .196) * mix(.90, 1.10, worn), vec3(.44, .435, .42), rim * .8) * 1.22 * uTone), clearTo(vD)); float lamps = .55 + .45 * smoothstep(.2, .9, abs(sin(vA.z * .0785))); c += vec3(1., .66, .36) * (.30 + .14 * vA.y / 9.) * lamps * (1. - uDay) * clearTo(vD); solid = uTar * (1. - smoothstep(vA.y - max(w, 1.2), vA.y, abs(vA.x))) * dry(vOver); }\n        gl_FragColor =`);
 }
 /** Which streets show: all of them in the plain look, asphalt from some way up in the realistic one, when `on` (no layer lies over it). `D`: how far away the camera is. */
 export function pave(m, real, on, D) { const tar = on ? .90 * THREE.MathUtils.smoothstep(D, 250, 500) * (1 - THREE.MathUtils.smoothstep(D, 5000, 7000)) : 0; m.uniforms.uTar.value = tar; m.visible = !real || tar > 0; }
