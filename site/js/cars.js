@@ -20,7 +20,7 @@ export function make(kind, seed, parked) {
 }
 
 const shapes = new Map(), shapeOf = (model, form) => { const k = model * 3 + form; let s = shapes.get(k); if (!s) shapes.set(k, s = carShape(NAMES[model], form)); return s; };
-let built = 0;   // when the last detailed form was built: one in each frame is enough
+let built = 0, spent = 0;   // when the last form was built, and the milliseconds that went into forms in this frame: one full form, or a few plain ones, is enough
 const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // as in things.js: covering only some of a pixel's samples needs no sorting
 
 /** The lists for one crowd of cars. `place` is the shader code of those that move (see carMaterial); without it they stand where their `spot` says. */
@@ -29,7 +29,7 @@ export class Fleet {
     this.small = small; this.place = place; this.object = new THREE.Group(); this.models = []; this.faces = 0; this.missing = false; this.paint = carMaterial(new THREE.MeshLambertMaterial({ ...solid }), uniforms, place); this.cast = carMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms, place);
   }
   form(model, form) {
-    const own = this.models[model] ||= []; if (own[form]) return own[form]; if (form < 2 && !shapes.has(model * 3 + form)) { const now = performance.now(); if (now - built < 30) { this.missing = true; return this.form(model, form + 1); } built = now; }
+    const own = this.models[model] ||= []; if (own[form]) return own[form]; if (form < 2 && !shapes.has(model * 3 + form)) { const now = performance.now(); if (now - built > 16) spent = 0; if (spent > (form ? 14 : 0)) { this.missing = true; return this.form(model, form + 1); } shapeOf(model, form); built = performance.now(); spent += built - now; }
     const s = shapeOf(model, form), g = new THREE.InstancedBufferGeometry(), most = ROOM[form] >> (this.small ? 1 : 0), all = {}; for (const k of ['position', 'normal', 'shade', 'tint', 'art', ...(this.place ? ['spin'] : [])]) g.setAttribute(k, s[k]); g.setIndex(s.index); const add = (name, array, size, unit) => { const a = all[name] = new THREE.InstancedBufferAttribute(array, size, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); };
     if (this.place) { const p = all.places = new THREE.InstancedInterleavedBuffer(new Float32Array(most * 16), 16).setUsage(THREE.DynamicDrawUsage); for (let k = 0; k < 4; k++) g.setAttribute('a' + k, new THREE.InterleavedBufferAttribute(p, 4, k * 4)); add('kin', new Float32Array(most * 4), 4); } else add('spot', new Float32Array(most * 4), 4); add('tone', new Uint8Array(most * 4), 4, true); g.instanceCount = 0;
     const m = new THREE.Mesh(g, this.paint); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); Object.assign(m, { lists: all, most, n: 0, all: 0, faces: s.index.count / 3 });
