@@ -83,7 +83,7 @@ export class Fronts {
 
   /** Load the squares around the camera, or around (x, y) until it is known; hide everything while `on` is false, and, if `from` is not 0, what is on walls nearer than that, which are see-through. `have` lists the squares there are, `roads` those with streets. */
   update(x, y, D, on, have, roads, from = 0) {
-    if (Math.abs(from - this.from) > 1) this.was.x = 1e9; this.from = from;
+    if (Math.abs(from - this.from) > 1 || this.shops.value !== this.awned) this.was.x = 1e9; this.from = from; this.awned = this.shops.value;
     this.object.visible = on && D < 2600; if (!this.object.visible) { this.iron.value = 0; return; } const e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], reach = e && e.y > 560 ? 0 : 520, ms = performance.now(); let ready = true;
     for (let i = Math.floor((u - reach) / CELL); i <= Math.floor((u + reach) / CELL); i++) for (let j = Math.floor((v - reach) / CELL); j <= Math.floor((v + reach) / CELL); j++) {
       const k = i + '_' + j; if (!reach || !have.has(k) || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start;
