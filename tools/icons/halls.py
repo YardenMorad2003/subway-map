@@ -81,11 +81,25 @@ def liberty():
 
 
 def trinity():
-    """Only the tower and the spire: the city's own shape of the church, which stays, has neither. Measures as in site/js/famous-rockefeller.js, which takes over from close by."""
-    b = Building('Trinity Church', -5246.28, -2443.3, turn=-31.77); wall = style('trinity', '786356', '2b2620', '6b584c', bay=4.4, floor=14.6, x=(.32, .68), y=(.2, .85), gloss=.1, deep=.6); stone = style('trinity spire', '7d6a5c', kind='solid', night=.1)
-    x, y = 21.9, .08; b.box(x, y, 8.8, 8.8, 0, 43.8, wall, stone); ring = lambda r, x=x, y=y, n=8: circle(x, y, r, n, 180 / n); b.loft([(43.8, ring(3.95)), (83, ring(.18)), (86, ring(.05))], stone)
+    """Outline and heights from the city's own shape, bays and spire as in site/js/famous-rockefeller.js, which takes over from close by."""
+    b = Building('Trinity Church', -5246.28, -2443.3, turn=-31.77); brown = '786356'; wall = style('trinity', brown, '2b2620', '6b584c', bay=4.1, floor=12.6, x=(.33, .67), y=(.34, .88), gloss=.1, deep=.6); belfry = style('trinity tower', brown, '2b2620', '6b584c', bay=4.4, floor=14.6, x=(.32, .68), y=(.2, .85), gloss=.1, deep=.6)
+    stone, lead, seamed = style('trinity spire', '7d6a5c', kind='solid', night=.1), style('trinity lead', '83878a', kind='solid', night=.1), style('trinity roof', '77695b', kind='solid', night=.1)
+
+    def house(x0, x1, y0, y1, eaves, top, roof, along=True):   # walls with a steep roof, its ridge along x or along y
+        b.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 0, eaves, wall, False); x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        p, q = ((x0, y, top), (x1, y, top)) if along else ((x, y0, top), (x, y1, top)); c = [(x0, y0, eaves), (x1, y0, eaves), (x1, y1, eaves), (x0, y1, eaves)]
+        for f in ([c[0], c[1], q, p], [c[2], c[3], p, q]) if along else ([c[1], c[2], q, p], [c[3], c[0], p, q]): b.face(f, roof)
+        for f in ([c[1], c[2], q], [c[3], c[0], p]) if along else ([c[0], c[1], p], [c[2], c[3], q]): b.face(f, stone)
+    house(-28.1, 17.4, -6, 6, 24.8, 28.4, seamed); house(-34.4, -16.6, 11.9, 18.45, 11.2, 14.8, lead); house(-35.9, -13, -25.6, -16.1, 9.4, 13, lead)
+    for s in (-1, 1):
+        o = [(-28.1, 6 * s), (16.45, 6 * s), (16.45, 11.9 * s), (-28.1, 11.9 * s)]; b.prism(o, 0, 13.4, wall, False); q = [(*o[3], 13.4), (*o[2], 13.4), (*o[1], 16.4), (*o[0], 16.4)]; b.face(q if s < 0 else q[::-1], lead)
+        for (x, _), d in zip(o[:2], (1, -1)): t = [(x, 6 * s, 13.4), (x, 11.9 * s, 13.4), (x, 6 * s, 16.4)]; b.face(t[::d * s], stone)
+        house(11.15, 16.4, *sorted((11.9 * s, 16.4 * s)), 6.6, 10, lead, False)
+    b.prism([(-34.4, -11.9), (-28.1, -11.9), (-28.1, 11.9), (-34.4, 11.9)], 0, 10.4, wall, lead); b.prism([(-33.8, -16.1), (-16.1, -16.1), (-16.1, -11.9), (-33.8, -11.9)], 0, 9, wall, lead); b.prism([(-41.5, 5.9), (-34.4, 5.9), (-34.4, 14.5), (-39, 14.5), (-39, 17.3), (-41.5, 17.3)], 0, 8.7, wall, lead)
+
+    x, y = 21.9, .08; b.box(x, y, 8.8, 8.8, 0, 43.8, belfry, stone); ring = lambda r, x=x, y=y, n=8: circle(x, y, r, n, 180 / n); b.loft([(43.8, ring(3.95)), (83, ring(.18)), (86, ring(.05))], stone)
     for i in (-1, 1):
-        for j in (-1, 1): b.loft([(q, ring(r, x + 4.3 * i, y + 4.3 * j, 4)) for q, r in ((38, .95), (46, .9), (51.5, .05))], stone)
+        for j in (-1, 1): b.loft([(q, ring(r, x + 4.3 * i, y + 4.3 * j, 4)) for q, r in ((0, 1.25), (34, 1.05), (46, .9), (51.5, .05))], stone)
     return b
 
 

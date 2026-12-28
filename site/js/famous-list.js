@@ -22,7 +22,7 @@ export const FAMOUS = [
   { name: "St. Bartholomew's Church", file: 'rockefeller', draw: 'stBarts', x: -1958.21, y: 3026.63, turn: -29.24, r: 47, bins: [[-1941.5, 2996.7]], bare: [[-36, -31, .3, 36, 31, 60]] },
   { name: 'La Maison Française', file: 'rockefeller', draw: 'maison', x: -2373.93, y: 3143.34, turn: -29.24, r: 42, bins: [[-2347.4, 3121.2]], quiet: [33, -8, 40, 6] },
   { name: 'British Empire Building', file: 'rockefeller', draw: 'british', x: -2354.56, y: 3177.95, turn: -29.24, r: 42, bins: [[-2327, 3150.7]], quiet: [33, -8, 40, 10] },
-  { name: 'Trinity Church', file: 'rockefeller', draw: 'trinity', x: -5246.28, y: -2443.3, turn: -31.77, r: 48, bare: true, bins: [[-5227.4, -2458.4]] },
+  { name: 'Trinity Church', file: 'rockefeller', draw: 'trinity', x: -5246.28, y: -2443.3, turn: -31.77, r: 48, bare: true },
   { name: 'Plaza Hotel', file: 'park', draw: 'plaza', x: -2067.7, y: 3828.9, turn: -29.24, r: 60, cut: 72, quiet: [40, -12, 49, 12] },
   { name: 'Metropolitan Museum of Art', file: 'park', draw: 'met', x: -1115, y: 5486, turn: -29.24, r: 165, bins: [[-1146.7, 5597.4]], quiet: [95, -70, 110, -40] },
   { name: 'Guggenheim Museum', file: 'park', draw: 'guggenheim', x: -758.6, y: 5885.6, turn: -29.24, r: 45, quiet: [15, -20, 30, -5] },
