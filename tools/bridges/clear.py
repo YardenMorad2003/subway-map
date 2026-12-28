@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes room for the bridges of bridge-shapes.js: takes the boxes that stood for the towers of the great ones out of the buildings, and the roads that lay on the water below bridges out of the streets.
+"""Makes room for the bridges of bridge-shapes.js: takes the boxes that stood for the towers of the great ones out of the buildings, with the boxes on roofs that are really a deck above the house, and the roads that lay on the water below bridges out of the streets.
 
 usage: python3 tools/bridges/clear.py site/data      (run it again after tools/shapes/pack.py, tools/tight.py or tools/streets/pack.py; what is cleared already is left alone)
 
@@ -39,6 +39,30 @@ def real(b, cell, towers):
             for i in range(c + 1, end): nought(b, X, C, i); nought(b, Y, C, i)
             done += 1
         r, c = e, end
+    return done
+
+
+def decks(site):
+    """The outlines of all raised decks, and their heights: the great bridges and the rings in the tiles, see pack.py."""
+    file = json.load(open(f'{site}/bridges.json')); shapes, high = [], []
+    for b in file['great']:
+        l = math.hypot(*b['way']); u, v = b['way'][0] / l, b['way'][1] / l; w = max(abs(d[k]) for d in b['decks'] for k in (0, 1)) + 1
+        for i, (p, q) in enumerate(zip(b['high'], b['high'][1:])): s = b['s'][0] + 20 * i; shapes.append(shapely.Polygon([(b['at'][0] + u * a - v * o, b['at'][1] + v * a + u * o) for a, o in ((s, -w), (s + 20, -w), (s + 20, w), (s, w))])); high.append(min(p, q))
+    for t, d in file['tiles'].items():
+        i, j = map(int, t.split('_')); v = numbers(bytes(unpack(d)))[0]; at = 1
+        for _ in range(v[0]):
+            rings = []; at += 2
+            for _ in range(v[at - 1]): n = v[at]; rings.append(np.cumsum(np.array(v[at + 1:at + 1 + 4 * n]).reshape(-1, 4) * (1, 1, 1, 0), 0) / 10 + (i * 1000, j * 1000, 0, 0)); at += 1 + 4 * n
+            shapes.append(shapely.make_valid(shapely.Polygon(rings[0][:, :2], [r[:, :2] for r in rings[1:]]))); high.append(np.median(rings[0][:, 2]))
+    return shapely.STRtree(shapes), np.array(high)
+
+
+def lofts(b, cell, over):
+    """Things on roofs that reach up to a deck: the scan saw the bridge there, not the house."""
+    tree, high = over; B, R, C, S, F, T = np.frombuffer(b, '<u4', 6).tolist(); at = 28 + 5 * B; n = two(b, at, R); top = two(b, at + 2 * R, R); X = at + 5 * R; Y = X + 2 * C; dx, dy = signed(b, X, C), signed(b, Y, C); roofs = np.frombuffer(b, np.uint8, B, 28).astype(int); on = np.frombuffer(b, np.uint8, B, 28 + 3 * B).astype(int); t = len(b) - 9 * T
+    first = np.r_[0, np.cumsum(roofs)[:-1]]; corner = np.r_[0, np.cumsum(n)[:-1]][first]; x, y = np.cumsum(dx[corner]), np.cumsum(dy[corner]); k = np.repeat(np.arange(B), on); r = first[k] + np.frombuffer(b, np.uint8, T, t); px, py = (x[k] + signed(b, t + T, T)) / 10 + cell[0] * 2000, (y[k] + signed(b, t + 3 * T, T)) / 10 + cell[1] * 2000; W, D, H = t + 5 * T, t + 6 * T, t + 8 * T; done = 0
+    a, q = tree.query(shapely.points(px, py), predicate='dwithin', distance=4)
+    for i in sorted({i for i, q in zip(a.tolist(), q.tolist()) if b[H + i] > 30 and top[r[i]] / 10 < high[q] - 2 and -4 < top[r[i]] / 10 + b[H + i] / 10 - high[q] < 9}): b[W + i] = b[H + i] = 0; b[D + i] = 1; done += 1
     return done
 
 
@@ -97,8 +121,9 @@ if __name__ == '__main__':
     site = sys.argv[1]; towers = [(b['at'][0] + b['way'][0] * t[0], b['at'][1] + b['way'][1] * t[0]) for b in json.load(open(f'{site}/bridges.json'))['great'] for t in b.get('towers') or []]
     wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wet.json')))]); shapely.prepare(wet)
     beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}; x0, y0, x1, y1 = (math.floor(v / 2000) for v in wet.bounds)
+    over = decks(site); long = {(math.floor(x / 2000), math.floor(y / 2000)) for g in over[0].geometries for x, y in [g.bounds[:2], g.bounds[2:]]}
     under = {(i, j) for i in range(x0, x1 + 1) for j in range(y0, y1 + 1) if wet.intersects(shapely.box(i * 2000, j * 2000, i * 2000 + 2000, j * 2000 + 2000))}
-    for kind, side, work, cells, what in (('d', 3, real, beside, towers), ('f', 12, boxes, beside, towers), ('m', 6, boxes, beside, towers), ('g', 3, roads, under, wet)):
+    for kind, side, work, cells, what in (('d', 3, real, beside, towers), ('d', 3, lofts, long, over), ('f', 12, boxes, beside, towers), ('m', 6, boxes, beside, towers), ('g', 3, roads, under, wet)):
         files = {}
         for i, j in sorted(cells): files.setdefault(f'{site}/{kind}/{i // side}_{j // side}.json', []).append((i, j))
         for f, cells in files.items():
