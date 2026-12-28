@@ -39,7 +39,7 @@ const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
 shared.uFall.value = Math.min(1, Math.max(0, +params.get('fall') || 0));   // ?fall=0.6: how far autumn has come, 0 to 1
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
+const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
 let net, timetable, live, tracks, trains, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
@@ -119,7 +119,7 @@ function aim() {
     ((s.hidden ? 0 : s.offsetHeight) - (week?.on ? $('week').offsetHeight : 0)) / 2, left = s.hidden || !wide ? 0 : s.offsetWidth / 2;
   document.body.style.setProperty('--sheet', (s.hidden || wide ? 0 : s.offsetHeight) + 'px');
   S.blocks = [...document.querySelectorAll('#layers, #layers .scale'), ...(wide ? [$('bar'), $('week'), s] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]);
-  const w = innerWidth, h = innerHeight; if (up || left) camera.setViewOffset(w, h, -left, up, w, h); else camera.clearViewOffset();
+  S.lens = [-left, up];
 }
 const behind = t => Math.atan2(-t.pos.tx, t.pos.ty);
 const act = {
@@ -227,7 +227,7 @@ function sync(now) {
   }
   for (const [k, t] of S.trains) if (!keep.has(k)) { S.trains.delete(k); if (S.selected === t) { act.clear(); if (was === S.live) toast(`The ${bullet(t.run.route).letter} train to ${t.run.head} has finished its trip.`); } }
   S.list = [...S.trains.values()];
-  const b = $('status'); b.className = 'plain ' + (week.on ? 'sim' : S.live ? 'live' : 'plan'); b.lastElementChild.textContent = week.on ? 'Typical week' : S.live ? `Live · ${Math.round(status.age)} s${innerWidth < 430 ? '' : ' ago'}` : 'Timetable';
+  const b = $('status'); b.className = 'plain ' + (week.on ? 'sim' : S.live ? 'live' : 'plan'); b.lastElementChild.textContent = week.on ? 'Typical week' : S.live ? innerWidth < 440 ? 'Live' : `Live · ${Math.round(status.age)} s ago` : 'Timetable';
   $('clock').textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(now * 1000);
   $('source').textContent = week.on ? 'You’re watching a typical week without holidays, following the MTA’s published timetable.' : !S.live ? 'Live data isn’t available here right now, so trains are moving to the MTA’s published timetable. Delays and changes won’t show.'
     : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak) follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
@@ -245,10 +245,14 @@ const tag = t => {
 };
 /** The button that takes you down to the street and up again, just above the layer buttons on phones. */
 function way() {
-  const b = $('down'), hide = !street.roads || !street.on && (dist() > 5000 || !$('sheet').hidden && !SIDE.matches) || week.on; if (b.hidden !== hide) b.hidden = hide; if (hide) return;
+  $('fold').style.bottom = above(); const b = $('down'), hide = !street.roads || !street.on && (dist() > 5000 || !$('sheet').hidden && !SIDE.matches) || week.on; if (b.hidden !== hide) b.hidden = hide; if (hide) return;
   if (b.classList.contains('up') !== street.on) { b.classList.toggle('up', street.on); b.lastElementChild.textContent = street.on ? 'Back up' : 'Street level'; }
-  const l = $('layers').getBoundingClientRect(); b.style.bottom = l.top > innerHeight / 2 ? innerHeight - l.top + 10 + 'px' : '';
+  const key = !SIDE.matches && [...document.querySelectorAll('.top .scale')].find(e => e.offsetWidth); b.style.bottom = key ? innerHeight - key.getBoundingClientRect().top + 8 + 'px' : above();   // over the colour key, if one shows
 }
+/** Just over the layer buttons, where they are at the bottom; the style sheet knows the place without them. */
+const above = () => { const l = $('layers').getBoundingClientRect(); return l.width && l.top > innerHeight / 2 ? innerHeight - l.top + 10 + 'px' : ''; };
+/** Phones can fold the layer buttons away. */
+function fold(on) { document.body.classList.toggle('folded', on); const b = $('fold'); b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Show the layer buttons' : 'Hide the layer buttons'); b.style.bottom = on ? '' : above(); S.panel = 0; S.still = performance.now(); }
 function panel(now) {
   if (S.plane) sheet.plane(S.plane, S);
   else if (S.airport) sheet.airport(S.airport, planes, S.hour * 3600);
@@ -316,6 +320,7 @@ function frame(ms, force) {
   if (camera.position.y < 1.7) camera.position.y = 1.7;
   street.come(force ? 9 : dt, !S.follow); camera.updateMatrixWorld();
   camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
+  { const [w, h] = S.screen, x = S.lens[0], y = S.lens[1] - (h > w ? h * .13 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW)) : 0); if (x || y) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset(); }   // an upright phone in the street shows less of the asphalt and more of the houses, which stay upright too
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   shine(D, ms, force ? 9 : dt); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   const close = city.shadow.visible = D < 6800; sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800); tracks.piers.visible = D < 5000;   // the sun keeps casting: without it, three.js makes every drawing program a second time
@@ -377,7 +382,7 @@ function surround(D = dist()) {
 }
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, small ? Math.max(1, Math.sqrt((careful.level ? 6e5 : 1.9e6) / (w * h))) : 2); sharp = sharp ? Math.min(sharp, dpr) : dpr; renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
-  camera.aspect = w / h; lens = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
+  S.screen = [w, h]; camera.aspect = w / h; lens = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
 }
 
 /** Which layer colours the ground, if any: 'people', 'homes' or 'schools'. */
@@ -531,6 +536,7 @@ function input() {
   });
   swipe($('sheet'));
   $('north').onclick = () => { S.ride = false; const p = controls.target; fly(() => ({ x: p.x, y: -p.z, h: p.y, D: dist(), az: 0 }), 700); };
+  fold(saved('layers') === 'folded'); $('fold').onclick = () => { const on = !document.body.classList.contains('folded'); fold(on); try { localStorage.setItem('layers', on ? 'folded' : 'open'); } catch {} };
   $('down').onclick = () => {
     const p = controls.target, az = controls.getAzimuthalAngle(); if (S.follow) { S.follow = S.ride = false; }
     if (street.on) return fly(() => ({ x: p.x, y: -p.z, D: 700, polar: .95 }), 1500);
@@ -545,7 +551,7 @@ function input() {
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
   const sunlit = on => { S.sunny = on; lightAt = -1e9; $('sunny').setAttribute('aria-pressed', on); for (const r of document.querySelectorAll('[name=light]')) r.checked = (r.value === 'day') === on; S.still = performance.now(); };
-  sunlit(params.has('day') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
+  sunlit(params.has('day') || params.has('test') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
   $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
   for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.spare(1); careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };

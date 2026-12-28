@@ -127,9 +127,9 @@ export class Labels {
       const f1 = `600 13px ${FONT}`, f2 = `700 14px ${FONT}`, W = Math.max(this.text(p.name, f1), this.text(p.value, f2)), box = [q[0] - W / 2, q[1] - 17, q[0] + W / 2, q[1] + 17]; if (!free(box, 7)) continue;
       taken.push(box); drawText(p.name, q[0] - this.text(p.name, f1) / 2, q[1] - 8, f1); drawText(p.value, q[0] - this.text(p.value, f2) / 2, q[1] + 9, f2); if (++names > (w < 700 ? 14 : 34)) break;
     }
-    let tags = 0;
+    let tags = 0;   // on a phone three at most, and none for trains at a station, which has its own name there
     if (dist < 5200 || selected) for (let i = seen.length - 1; i >= 0; i--) {
-      const [t, x, y] = seen[i], mine = t === selected; if (!mine && (dist > 5200 || tags > (dist > 2300 ? 3 : w < 700 ? 5 : 12))) continue;
+      const [t, x, y] = seen[i], mine = t === selected; if (!mine && (dist > 5200 || tags > (w < 700 ? 2 : dist > 2300 ? 3 : 12) || w < 700 && dist > 300 && t.info.state === 'station')) continue;
       const [name, rest] = tag(t), f1 = `600 13px ${FONT}`, f2 = `400 13px ${FONT}`, w1 = this.text(name, f1), w2 = rest ? this.text(rest, f2) + 5 : 0, W = w1 + w2 + 18, H = 24;
       const X = Math.max(4, Math.min(w - W - 4, x - W / 2)), Y = y - (mine ? 11 : r) - H - 5, box = [X, Y, X + W, Y + H];
       if (!free(box, 3) && !mine) continue;
