@@ -73,7 +73,7 @@ export const FACADE = `
   vec3 skin(vec3 wall, int m, vec2 at, vec2 wide, float face, float cut) {
     vec2 w = max(wide * .6, .002); float px = max(wide.x * .5, wide.y); vec4 s = surface(at, m); vec3 c = wall; vec2 rough = (s.gb - .5) * 2.;
     if (m == 0) {
-      float row = floor(at.y / .067), id = floor(at.x / .21 - .5 * mod(row, 2.)), a = hash(vec3(id, row, face)), fine = 1. - smoothstep(.025, .07, px), age = fract(vSeed * 5.7); vec3 joint = age > .8 ? wall * .55 : mix(wall, vec3(.44, .41, .36), .6), brick = max((wall - .17 * joint) / .83, wall * .6);
+      float row = floor(at.y / .067), id = floor(at.x / .21 - .5 * mod(row, 2.)), a = hash(vec3(id, row, face)), fine = 1. - smoothstep(.018, .045, px), age = fract(vSeed * 5.7); vec3 joint = age > .8 ? wall * .55 : mix(wall, vec3(.44, .41, .36), .6), brick = max((wall - .17 * joint) / .83, wall * .6);
       brick *= 1. + fine * ((a - .5) * .34 - .34 * step(.93, a)) + (s.r - .5) * .9; brick = mix(brick, brick * vec3(1.06, .97, .90), (fract(a * 17.) - .5) * fine);
       c = mix(brick, joint * (.75 + .5 * s.r), smoothstep(.62, .22, s.a)); tilt += rough * .75;
     } else {
@@ -111,10 +111,10 @@ export const FACADE = `
     c = mix(c, vec3(.66, .62, .54) * (.86 + .14 * sin(u.x * 42.) * (1. - smoothstep(.01, .04, w.x))), curtain); c = mix(c, vec3(.74, .71, .63) * (1. - .10 * step(.5, fract(u.y / .05)) * (1. - smoothstep(.006, .02, w.y))), drawn); level = mix(mix(level, .42, curtain), .48, drawn);
     light(c, on * level * 1.5 * (1. - frame), fract(a * 7. + b), k == 2 && vTop > 0. && vWall.y > 25. || k == 8);
     float seen = mix(.04 + .07 * a, .30 + .14 * fract(a * 5.), max(curtain * .85, drawn)); seen *= 1. - .35 * smoothstep(.35, 0., size.y - u.y); c *= seen; if (S.y > 1.5 && S.y < 2.5) c *= 1. - .4 * inside(cut.y - .13, cut.y, u.y, w.y);   // the upper sash shades the lower one
-    warp = (vec3(hash(vec3(id + pane * .37, face + 1.)), hash(vec3(id + pane * .53, face + 2.)), hash(vec3(id - pane * .71, face + 4.))) - .5) * .035; shine = .54 * (1. - frame); return mix(c, paint, frame);
+    warp = (vec3(hash(vec3(id + pane * .37, face + 1.)), hash(vec3(id + pane * .53, face + 2.)), hash(vec3(id - pane * .71, face + 4.))) - .5) * (k == 6 ? .022 : .035); shine = .54 * (1. - frame); return mix(c, paint, frame);
   }
   /** Rolling shutters. */
-  vec3 shutter(vec2 u, vec2 w, float a) { float f = u.y / .085, fine = 1. - smoothstep(.02, .06, w.y); tilt.y += cos(f * 6.2832) * .8 * fine; vec4 s = surface(u, 7); return mix(vec3(.36, .37, .37), vec3(.24, .27, .30), step(.6, a)) * (.8 + .5 * s.r) * (1. - .3 * fine * step(.85, fract(f))); }
+  vec3 shutter(vec2 u, vec2 w, float a) { float f = u.y / .085, fine = 1. - smoothstep(.007, .022, w.y); tilt.y += cos(f * 6.2832) * .8 * fine; vec4 s = surface(u, 7); return mix(vec3(.36, .37, .37), vec3(.24, .27, .30), step(.6, a)) * (.8 + .5 * s.r) * (1. - .3 * fine * step(.85, fract(f))); }
   const vec3 CLOTH[8] = vec3[8](vec3(.03, .10, .06), vec3(.20, .02, .03), vec3(.02, .035, .10), vec3(.025, .025, .028), vec3(.36, .03, .02), vec3(.03, .12, .09), vec3(.16, .07, .03), vec3(.30, .28, .24));
 
   const vec3 GOODS[8] = vec3[8](vec3(.62, .55, .42), vec3(.05, .07, .14), vec3(.42, .08, .05), vec3(.52, .33, .08), vec3(.09, .18, .10), vec3(.74, .72, .66), vec3(.07, .065, .06), vec3(.36, .20, .11));
@@ -176,7 +176,7 @@ export const FACADE = `
     float warmth = vPaint.g / max(vPaint.r, .001), bright = dot(vPaint, vec3(.3, .59, .11));
     int m = k == 0 ? 0 : k == 1 ? (bright > .3 ? (own2 < .5 ? 1 : 0) : warmth > .33 && bright < .2 ? 2 : warmth < .6 ? 0 : 4) : k == 2 ? (bright < .42 ? 6 : 1) : k == 4 ? (warmth < .64 || bright > .5 ? 0 : 3) : k == 5 ? (warmth < .6 ? 0 : 7) : k == 6 ? (warmth < .5 || own2 < .3 ? 0 : own2 < .65 ? 3 : 4) : 5;
     vec3 c = wall; bool base = k == 2 && street && at.y < cell.y + .1 && !shops;
-    if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * fine * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
+    if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * (1. - smoothstep(.02, .05, wide.y)) * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
     else if (k == 3) c = wall; else c = skin(wall, m, at, wide, face, m == 1 || m == 6 ? (base ? .045 : k == 1 ? .005 : .010) : m == 2 && own3 > .4 ? .006 : 0.);
     if (k == 8 && m == 5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .008, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .008, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .55 * max(d.x, d.y); }
     float dirt = surface(at + face * 3.1, 7).r - .5; c *= 1. + dirt * (k == 3 || k == 8 ? .10 : k == 7 || m == 3 || m == 1 ? .20 : .32);
