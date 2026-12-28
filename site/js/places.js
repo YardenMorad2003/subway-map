@@ -65,6 +65,7 @@ function placed(m, uniforms) {
         { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz);
           if (night > 0.) { glow += base * vec3(1., .66, .34) * night * (.05 + .13 * max(n.y, 0.)); if (vMore.y > ${NIGHT - .5} && made != ${MADE.LEAF}) glow += base * vec3(1., .80, .55) * night * vOpen * (.24 + .46 * max(dot(n, normalize(vec3(-v.x, -.55, -v.z))), 0.)); }   // the street's lamps, and floodlights from below
           if (shine > 0.) { vec3 r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.), open = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.) * uDay; vec3 seen = mirrored(r) * (.35 + .65 * vOpen), sun = vec3(1., .92, .78) * open * pow(max(dot(r, uSunWay), 0.), made == ${MADE.WATER} ? 160. : 22.);
+            if (made == ${MADE.WATER}) { float high = smoothstep(25., 160., cameraPosition.y) * uDay; seen = mix(seen, vec3(dot(seen, vec3(.30, .55, .15))) * vec3(.80, .98, 1.) * .40, high * .9); }   // from the air a basin shows its dark bottom, not the blue of the sky, as in water.js
             if (made == ${MADE.GOLD}) outgoingLight = outgoingLight * .75 + pow(vTint.rgb, vec3(2.2)) * (seen * 1.05 + sun * 1.5); else if (made == ${MADE.BRONZE}) outgoingLight += (seen * .16 * (.35 + edge) + sun * .22) * shine; else { outgoingLight = mix(outgoingLight, seen, clamp(shine * (.12 + .60 * edge), 0., .95)); outgoingLight += sun * shine * .5; } }
         }
         outgoingLight += glow;
