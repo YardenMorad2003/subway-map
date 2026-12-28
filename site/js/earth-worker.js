@@ -92,7 +92,7 @@ async function work() {
   while (queue.length) {
     const [{ id, url, sx, sy, side, live, site, fine, gain, list, under, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = fine ? await sharper(list, url, sx, sy, side) : under ? await best(list, (await outside(under, gain)).data, null, [1.12, 1.05, 1.06, .95, 130]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+      let piece; if (live) { const im = fine ? await sharper(list, url, sx, sy, side) : under ? await best(list, (await outside(under, gain)).data, null, [1.08, 1.05, 1.10, .95, 130]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
