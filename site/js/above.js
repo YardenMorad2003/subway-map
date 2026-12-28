@@ -4,14 +4,16 @@
 // All of it comes in slowly between 120 and 450 metres of height, and depends on the height alone, so that nothing changes across a picture.
 import * as THREE from 'three';
 import { AIR } from './light.js';
+import { small } from './small.js';
 
 /** Shader code. above() is 0 near the street and 1 high up, in the realistic look only. Needs uReal and uDay. */
 export const ABOVE = `
   float above() { return smoothstep(120., 450., cameraPosition.y) * uReal; }
   /** More or less contrast around a middle brightness, and more or less colour. */
   vec3 graded(vec3 c, float middle, float steep, float colour) { float l = max(dot(c, vec3(.3, .59, .11)), .002); return max(mix(vec3(l), c, colour), 0.) * pow(l / middle, steep - 1.); }
-  /** The photos blur the edges between roofs, so each gets a little of one even tone of its own (made up; most of what one sees is still the photo). */
-  vec3 roofAbove(vec3 c, float own) { float tone = fract(own * 37.7); c = mix(c, (tone < .45 ? vec3(.44, .43, .42) : tone < .8 ? vec3(.30, .30, .30) : vec3(.15, .15, .16)) * (.9 + .2 * fract(own * 91.3)), .30 * above()); return mix(c, min(graded(c, .30, 1.18, .86) * vec3(1.31, 1.24, 1.13), vec3(.88)), above()); }
+  ${small ? `/** The photos blur the edges between roofs, so each gets a little of one even tone of its own (made up; most of what one sees is still the photo). */
+  vec3 roofAbove(vec3 c, float own) { float tone = fract(own * 37.7); c = mix(c, (tone < .45 ? vec3(.44, .43, .42) : tone < .8 ? vec3(.30, .30, .30) : vec3(.15, .15, .16)) * (.9 + .2 * fract(own * 91.3)), .30 * above()); return mix(c, min(graded(c, .30, 1.18, .86) * vec3(1.31, 1.24, 1.13), vec3(.88)), above()); }` : `/** The photos show each roof as it is; here only a little more contrast. */
+  vec3 roofAbove(vec3 c, float own) { return mix(c, min(graded(c, .34, 1.20, .92) * vec3(1.14, 1.05, .94), vec3(.86)), above()); }`}
   /** Woods and lawns are drab in the photos, which were taken in flat light; here they get the green of the trees that stand on them closer by. */
   vec3 groundAbove(vec3 c) { float l = dot(c, vec3(.3, .59, .11)), leaf = smoothstep(1.03, 1.30, c.g / max(max(c.r, c.b), .004)); return mix(c, mix(graded(c, .30, 1.22, .90) * vec3(.84, .87, .92), l * vec3(1.02, 1.42, .46), leaf * .7), above()); }
   /** What is left of the sky's light in the shade, bluer and darker between the houses than in the open. */
