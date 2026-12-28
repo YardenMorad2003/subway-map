@@ -7,4 +7,7 @@ for i in 52n9-sdep ees7-4ufv k5k6-6jex inkn-q76z mzxg-pwib; do get $i "$i.geojso
 get bus "ycrg-ses3.geojson?\$limit=600000"                                                                                      # bus lanes
 python3 "$HERE/overture.py" theme=base/type=infrastructure/ geometry,bbox,class,subtype,source_tags "$W/infra2.pkl"         # crossings, signals, stop signs, mailboxes
 python3 "$HERE/read.py" "$W"; python3 "$HERE/lines.py" "$W"; python3 "$HERE/pack.py" "$W" "$HERE/../../site/data" "$W/extra.json"; python3 "$HERE/surfaces.py" "$W" "$HERE/../../site/data"
+curl -sS --retry 3 -o "$W/historic.geojson" "https://data.cityofnewyork.us/resource/skyk-mpzq.geojson?\$limit=5000"                    # historic districts
+python3 "$HERE/overture.py" theme=transportation/type=segment/ geometry,bbox,class,subtype,road_surface "$W/segments.pkl"    # which streets are paved with stone
+python3 "$HERE/pave.py" "$W" "$HERE/../../site/data"
 # then tools/things/pack.py with $W/extra.json

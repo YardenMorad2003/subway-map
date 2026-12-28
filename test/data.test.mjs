@@ -1,7 +1,8 @@
 // node --test test/   (uses feeds captured from the MTA on 22 December 2026)
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
@@ -239,4 +240,15 @@ test('street signs unpack onto poles with known faces, and the corner of 5 Av an
     }
   }
   assert.ok(poles > 290000 && stops > 30000, `${poles} poles, ${stops} stop signs`); assert.ok(corner.includes('g5 Av') && corner.includes('gBroadway'));
+});
+
+test('the denser text for the Claude page reads back as the same bytes', () => {
+  for (let n = 0; n < 600; n++) { const b = Uint8Array.from({ length: n % 211 }, (_, i) => n % 5 === 0 ? 0 : n % 5 === 1 ? 255 : (i * 2654435761 + n * 97) >>> 13 & 255), t = dense(b); assert.deepEqual(bytes(t), b); assert.equal(JSON.stringify(t).length, t.length + 2); assert.deepEqual(bytes(Buffer.from(b).toString('base64')), b); }
+});
+
+test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
+  const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
+  const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };
+  for (const [route, name, deep] of [['R', '23 St', true], ['Q', 'Canal St', true], ['7', 'Court Sq', false], ['1', '125 St', false], ['F', 'Smith-9 Sts', false], ['MN1', 'Grand Central', true], ['LI10', 'Woodside', false]]) assert.equal(under(...way(route, name)), deep, `${route} at ${name}`);
+  const [q, canal] = way('Q', 'Canal St'), [, dekalb] = way('Q', 'DeKalb Av'); assert.equal(under(q, (canal + dekalb) / 2), false, 'the Manhattan Bridge');
 });

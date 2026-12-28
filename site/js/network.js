@@ -68,6 +68,22 @@ export class Network {
   }
 }
 
+/** Which parts of each pattern's way are tunnel, from under.json (tools/trains/under.py): pairs of distances, start and end. */
+export function tunnels(net, { stations, mouths }) {
+  const below = new Set(stations), found = new Map(), p = {};
+  const holes = shape => { if (found.has(shape)) return found.get(shape); const out = [], { pts, cum } = shape;
+    for (const [x, y] of mouths) { let best = 300, d = -1; for (let i = 0; i < cum.length; i++) { const u = pts[i * 3] - x; if (u > best || u < -best) continue; const e = Math.hypot(u, pts[i * 3 + 1] - y); if (e < best) { best = e; d = cum[i]; } } if (d >= 0) out.push({ d, mouth: true, below: true }); }
+    found.set(shape, out); return out; };
+  for (const t of net.patterns) {
+    const stops = t.stops.map((i, k) => ({ d: t.pos[k], below: below.has(net.stations[i].id) })), all = [...stops, ...holes(t.shape).filter(m => m.d > stops[0].d - 400 && m.d < stops.at(-1).d + 400)].sort((a, b) => a.d - b.d), way = t.under = [];
+    const add = (a, b) => {   // whatever stands above the street is out in the open, such as the Manhattan Bridge between two tunnels
+      for (let s = a; s < b; s += 40) { const e = Math.min(b, s + 40); if (at(t.shape, (s + e) / 2, p).h > .6) continue; const last = way.at(-1); if (last && s - last[1] < 1) last[1] = e; else way.push([s, e]); }
+    };
+    if (all[0].below) add(all[0].d - 400, all[0].d); all.forEach((a, k) => { const b = all[k + 1]; if (!b) { if (a.below) add(a.d, a.d + 400); return; } if (a.below && b.below) add(a.d, b.d); else if (a.below && !a.mouth) add(a.d, (a.d + b.d) / 2); else if (b.below && !b.mouth) add((a.d + b.d) / 2, b.d); });
+  }
+}
+export const under = (pattern, d) => pattern.under?.some(([a, b]) => d >= a && d <= b) || false;
+
 export function bullet(route) {
   if (system(route)) return { letter: system(route), diamond: false };
   if (route === 'GS' || route === 'FS' || route === 'H') return { letter: 'S', diamond: false };
