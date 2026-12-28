@@ -34,6 +34,7 @@ export class StreetLevel {
   step(dt, free) {
     const c = this.controls, cam = this.camera, t = c.target, D = cam.position.distanceTo(t), low = free && D < LOW; if (low !== this.on) { this.on = low; this.eye = null; this.turn = this.walk = 0; this.was = null; c.enablePan = !low; }
     if (!low) return false; c.enablePan = false; const k = 1 - Math.exp(-GLIDE * dt), turn = this.turn * k, walk = this.walk * k, s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(t)); this.turn -= turn; this.walk -= walk; if (Math.abs(this.turn) + Math.abs(this.walk) < .3) this.turn = this.walk = 0;
+    if (this.eye && Math.hypot(t.x - this.at[0], t.z - this.at[1]) > 60) this.eye = this.was = null;   // set down somewhere else, not walked there
     if (D < STAND + 3) return this.stand(dt, s, turn, walk); this.eye = null;
     s.theta -= turn * TURN; const go = walk * WALK * D; let x = t.x - Math.sin(s.theta) * go, y = -t.z + Math.cos(s.theta) * go;
     if (this.city.over(x, y)) { if (this.was) [x, y] = this.slide(this.was, x, y); else [x, y] = this.out(x, y, dt); } else { this.was = [x, y]; this.busy = false; }
