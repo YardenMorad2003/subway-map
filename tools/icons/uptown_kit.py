@@ -51,9 +51,9 @@ def balconies(edge, dark='2b2f31', floor=3., rail=.36, name='balcony'):
 ROWS = {r['name']: r for r in json.load(open(f'{HERE}/uptown-walls.json'))}
 
 
-def dull(colour, by=.72):
-    """Brick and stone look yellower in our evening sun than in the photographs the colours were read from: a little greyer."""
-    v = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]; m = .35 * v[0] + .5 * v[1] + .15 * v[2]; return ''.join(f'{round(m + (q - m) * by):02x}' for q in v)
+def dull(colour, by=None):
+    """Brick and stone look yellower in our evening sun than in the photographs the colours were read from: a little greyer, tan ones the most."""
+    v = [int(colour[i:i + 2], 16) for i in (0, 2, 4)]; by = by or (.55 if (v[1] - v[2]) > .5 * (v[0] - v[2]) else .7); m = .35 * v[0] + .5 * v[1] + .15 * v[2]; return ''.join(f'{round(m + (q - m) * by):02x}' for q in v)
 
 
 def walls(name):
@@ -97,6 +97,12 @@ def simpler(faces, tol=1., small=25., gap=1.6, turn=GRID):
             if c.geom_type != 'Polygon' or c.area < .3: continue
             for t in ([c] if not c.interiors else shapely.get_parts(shapely.constrained_delaunay_triangles(c))): q = np.array(t.exterior.coords)[:-1] @ R; out.append(np.c_[q, np.full(len(q), z)])
     return out
+
+
+def ribbed(name, width, narrow, least=.6, simple=None):
+    """tower() with another style on walls narrower than `width` m: ribs, rounded ends, piers."""
+    tiers, cuts = walls(name); look_ = plain(*tiers); faces, _, c = Model.read(ROWS[name]['bin'])
+    return dressed(name, simpler(faces, **simple) if simple else faces, c, lambda z, n, m, lo, hi, a: narrow if abs(n[2]) < .3 and hi - lo > 3 and a / (hi - lo) < width else look_(z, n, m, lo, hi, a), cuts=cuts, least=least)
 
 
 def lot(bin_, turn=GRID):
