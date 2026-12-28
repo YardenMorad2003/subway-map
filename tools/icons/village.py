@@ -213,7 +213,7 @@ def whitney():
     f = Front(b, (west, 1.6), (west, -20.4)); f.pane(3, f.width - 3, 9, 13.6, glass, .1); f.pane(3, f.width - 3, 20, 24.4, glass, .1)
     south = Front(b, (west, -20.4), (40, -20.4)); [south.pane(u0, u1, z0, z1, glass, .1) for u0, u1, z0, z1 in ((8, 34, 9.4, 11.6), (8, 34, 14.6, 16.8), (44, 78, 8.4, 12.8), (52, 78, 20, 24.2))]
     for z, x0, x1 in ((25, 24, 34), (32.2, 16, 26), (39.2, 10, 18)): b.beam((x1, -12, z), (x0, -12, z + 7), (2.2, .4), top); b.beam((x1, -12, z + 1.1), (x0, -12, z + 8.1), .12, solid('6b7478'))   # outside stairs from deck to deck; their place is by eye
-    return b
+    b.box(33, 13.1, 37, 14.6, 0, 16.4, S('8b9296', '46525a', bay=1.8, floor=4.1, x=(.1, .9), y=(.3, .8), gloss=.7), None); return b   # the High Line's own house next door; the city's list of heights has the two mixed up
 
 
 def bowery():

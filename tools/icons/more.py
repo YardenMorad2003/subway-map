@@ -34,7 +34,7 @@ ROWS = [
     ('780 Third Avenue', 1036228, '8f5a49', '3a4146', None, dict(bay=2.1, floor=3.7, x=(.22, .78), y=(.26, .8), **STONE)),
     ('Park Avenue Plaza', 1083869, '6f8d84', '4d7069', '5f7f77', dict(bay=1.5, floor=3.9, x=(.04, .96), y=(.26, .97), shine=.4, gloss=1, vary=.25)),
     ('One Wall Street', 1000815, 'd8d0bd', '4a5055', 'bdb5a3', dict(bay=1.9, floor=3.8, x=(.3, .7), y=(.24, .84), every=3, thick=.14, **STONE)),
-    ('26 Broadway (Standard Oil Building)', 1000819, 'cbbfa6', '3f454a', None, dict(bay=2.6, floor=3.9, x=(.28, .72), y=(.22, .78), **STONE)),
+    ('30 Broad Street (Continental Bank Building)', 1000819, 'cbbfa6', '3f454a', None, dict(bay=2.6, floor=3.9, x=(.28, .72), y=(.22, .78), **STONE)),
     ('570 Lexington Avenue (General Electric Building)', 1036459, 'a8745a', '363a3d', '8c6350', dict(bay=1.7, floor=3.6, x=(.26, .74), y=(.26, .82), every=4, thick=.24, **STONE)),
     ('150 East 42nd Street (Socony-Mobil Building)', 1036153, 'b4b8b8', '3d474e', None, dict(bay=1.6, floor=3.8, x=(.26, .74), y=(.28, .8), shine=.4, gloss=.7)),
     ('Trump International Hotel & Tower', 1027191, '665842', '4d4436', '5a4e3b', dict(bay=1.5, floor=3.4, x=(.05, .95), y=(.2, .97), shine=.5, gloss=1, vary=.25)),

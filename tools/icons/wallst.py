@@ -185,5 +185,36 @@ def small():
     out.append(b); return out
 
 
+def ferries():
+    """The two ferry houses at the foot of Whitehall Street, which the city's model leaves out. Outlines from the city and OpenStreetMap, the ferry hall's 23 m of glass and the number of bays from descriptions; heights within the walls are by eye."""
+    b = Building('Whitehall Terminal (Staten Island Ferry)', -5329.3, -3180.3, 7.4); pale, clear = solid('b9c0c0', shine=.2), glazed('b7c6c9', '7f9aa2', bay=2.8, floor=4.6, y=(.05, .97), shine=.5, night=.5)
+    b.prism([(-44.7, -71.1), (-50.4, -71), (-50.6, -85.7), (4.1, -87.1), (50.8, -79.7), (46.1, -55), (40, -56), (31.5, -30), (-43.3, -30)], 0, 15, S('a9b2b3', '5c7078', bay=4.2, floor=7.5, x=(.06, .94), y=(.36, .9), gloss=.9, night=.3))
+    hall = [(31.5, -30), (20.7, 2.9), (-22, 13.1), (-38.8, -8.9), (-43.3, -30)]; b.prism(hall, 0, 23.4, clear, False); b.prism(grown(hall, 1.6), 23.4, 24.6, pale, None, pale); b.prism(grown(hall, -9), 24.6, 27.7, pale)
+    b.prism([(38, -29.1), (23.8, 11.8), (23.4, 26.5), (20.8, 30.9), (11.7, 34), (5, 30.1), (7.5, 26.5), (13.3, 29.1), (18.3, 25.6), (17.5, 20.8), (12.1, 16.4), (-12, 20.2), (-16.5, 23), (-16.8, 27.8), (-6.7, 40.7), (-6.7, 54.5), (-38.3, 92.6), (-42.2, 89.1), (-15.1, 58.4), (-10.5, 48.6), (-14, 38.1), (-50.2, -.1), (-42.9, -29.1), (-38.9, -8.9), (-22, 13.1), (20.7, 2.9), (31.5, -30)], 4.5, 5, pale, pale, pale)   # the long roof that leads to the square and the bus stops
+    out = [b]; b = Building('Battery Maritime Building', -5213.7, -3213.2, 16.5); sage, cream, dark = solid('a3b09b'), solid('d3cda9'), solid('39474a'); wall = S('a3b09b', '46565a', bay=4, floor=5.2, x=(.24, .76), y=(.2, .82), deep=.3)
+    b.prism([(-39, -5), (40.6, -5), (40.6, 31), (-41.2, 31), (-41.2, 21.5), (-39, 21.5)], 0, 16.4, wall); b.prism([(-48.6, -30), (48.5, -30), (48.5, -12.6), (40.7, -12.6), (40.7, -5), (-45.7, -5), (-45.7, -11.5), (-48.6, -11.5)], 0, 21.6, wall)
+    f = Front(b, (40.6, 31), (-41.2, 31)); w = f.width   # to the street: a deep porch on tall iron columns above five wide doorways
+    f.pane(4, w - 4, 7.4, 14, dark); f.panes(5, .72, .2, 5.6, dark, 4, w - 4); f.box(2, w - 2, 6.2, 7.2, cream, 2.2); f.box(0, w, 14, 16.6, sage, 2.4); f.cornice(16.6, .9, 3.2, cream)
+    for u in f.spread(5, 4, w - 4): f.columns(2, u - 8.2, u - 6.4, 1.4, 7.2, 14, .5, cream, sides=6)
+    f.columns(2, w - 5.6, w - 3.8, 1.4, 7.2, 14, .5, cream, sides=6)
+    f = Front(b, (-48.6, -30), (48.5, -30)); f.arches(3, .74, 0, 14.6, dark, 2, f.width - 2, v=.12); f.cornice(21, 1, 1.4, cream); f.box(0, f.width, 15.8, 16.6, cream, .5)   # to the harbour: three ferry slips
+    b.prism(rect(0, -8, 66, 26), 16.4, 27.6, glazed('a9bcc0', '6b858e', bay=1.8, floor=3.7, night=.4)); return [*out, b]
+
+
+def by_the_trade_center():
+    """St. Nicholas Shrine (Santiago Calatrava), Fulton Center (Grimshaw) and the Corbin Building beside it. Outlines and roof heights are the city's; four corner towers, forty ribs in the dome, the round stair towers and the size of Fulton Center's skylight are from published descriptions; the rest is by eye."""
+    b = Building('St. Nicholas National Shrine', -5337, -2204.3, -32.8); white, band = solid('eeebe3'), S('ebe8e0', 'bfbcb4', bay=40, floor=2.1, kind='bands', x=(0, 1), y=(.55, 1), gloss=.55, vary=0, night=0)
+    x, y = -.5, -2.4; b.prism(circle(x, y, 8.4, 24), 0, 16.2, white)
+    for i in (-1, 1): [b.prism(rect(x + 6.6 * i, y + 6.6 * j, 5.6, 5.6), 0, 16.8, band, white) for j in (-1, 1)]; b.prism(circle(-14.6, y + 5.1 * i, 3, 12), 0, 14, band, white)   # the towers to the west hold the stairs
+    b.prism(rect(-12, y, 6, 8), 0, 13, white, white); dome(b, x, y, 8.4, 16.2, 7.3, S('f1eee6', 'fbf2d8', bay=1.32, floor=30, x=(.22, .78), y=(0, 1), gloss=.6, vary=0, night=.9), n=20)
+    out = [b]; b = Building('Fulton Center', -4979.2, -2171.7, -33.5); steel = S('9aa1a3', '6c838b', bay=3, floor=5.3, x=(.04, .96), y=(.06, .95), shine=.35, gloss=1, vary=.3, night=.4); dull = S('a4a9aa', '5f6d73', bay=1.8, floor=4.4, x=(.08, .92), y=(.4, .9), gloss=.7)
+    b.prism([(-24.4, -18.4), (24.5, -18.4), (24.5, 25.9), (21.1, 25.9), (21.1, 27.6), (-24.4, 27.6)], 0, 16, steel); b.prism([(-11.3, -20.3), (24.5, -20.3), (24.5, 14.4), (12, 14.4), (12, -8.8), (-11.3, -8.8)], 16, 27, dull)
+    b.prism(rect(-6.2, -23.9, 23.3, 7.3), 0, 33.7, dull); b.prism(rect(14.9, -22.9, 19.2, 7.3), 0, 39.5, dull); b.loft([(16, circle(.3, 2.8, 10.9, 20)), (26.6, circle(.3, 2.8, 9.4, 20))], S('c4cbcd', '9db3b9', bay=1.7, floor=2.6, x=(.05, .95), y=(.05, .95), shine=.4, gloss=1, night=.6), solid('a9bfc6', shine=.6, night=.5)); out.append(b)
+    b = Building('Corbin Building', -4995.9, -2198, -33.5); body = [(-25, -2.8), (17.5, -9.6), (23.9, -10.6), (23.9, 3.7), (-25, 3.7)]; brick, stone_ = stone('8a5540', bay=2.5, floor=4.2, x=(.16, .84), y=(.18, .84), every=2, thick=.14, deep=.4), stone('8f7663', bay=3.4, floor=4.6, x=(.14, .86), y=(.12, .84), deep=.5)
+    b.prism(body, 0, 9.4, stone_, False); b.prism(body, 9.4, 34.5, brick); ledge(b, body, 33.2, 1.1, .8, solid('6f4a3a'))
+    for q in ([(-25, -2.8), (-18.4, -3.9), (-18.4, 3.7), (-25, 3.7)], [(17, -9.5), (23.9, -10.6), (23.9, 3.7), (17, 3.7)]): b.prism(q, 34.5, 37.4, brick, False); spire(b, q, 37.4, 41.6, solid('7d4a37'))
+    return [*out, b]
+
+
 def buildings():
-    return [federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small()]
+    return [federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small(), *ferries(), *by_the_trade_center()]
