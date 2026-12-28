@@ -35,7 +35,7 @@ export class OpenSky {
     if (key === this.key || !force && ms < this.due) return; this.key = key; this.due = ms + 400;
     const r = this.renderer, was = r.getRenderTarget(), clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.shadowMap.autoUpdate, a = this.above; r.setClearColor(0, 0); r.shadowMap.autoUpdate = false;
     a.left = a.bottom = -size / 2; a.right = a.top = size / 2; a.position.set(cx, 800, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld();
-    city.object.updateMatrixWorld(); this.stage.children = [city.near, city.icons, city.tall]; for (const [target, what, eye] of [[this.high, this.stage, a], [this.rough, this.look, this.eye], [this.done, this.blur, this.eye]]) { if (what.material) what.material.uniforms.uSize.value = size; r.setRenderTarget(target); r.clear(); r.render(what, eye); } this.stage.children = [];
+    city.whole(); city.object.updateMatrixWorld(); this.stage.children = [city.near, city.icons, city.tall]; for (const [target, what, eye] of [[this.high, this.stage, a], [this.rough, this.look, this.eye], [this.done, this.blur, this.eye]]) { if (what.material) what.material.uniforms.uSize.value = size; r.setRenderTarget(target); r.clear(); r.render(what, eye); } this.stage.children = [];
     r.setRenderTarget(was); r.setClearColor(colour, clear); r.shadowMap.autoUpdate = auto; light.uOpen.value.sourceTexture = r.properties.get(this.done.texture).__webglTexture; box.set([cx - size / 2, cz - size / 2, 1 / size, strong]);
   }
 }
