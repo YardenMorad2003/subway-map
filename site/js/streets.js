@@ -33,7 +33,7 @@ const groundFragment = `${PHOTO} ${COMMON} varying vec4 vAbout;
   }
   /** Sidewalks are poured in flags of five feet, a few at a time and each lot by its owner, so their greys differ. In the old quarters many are bluestone. */
   vec3 slabs(vec2 p, vec2 q, float w, bool old) {
-    vec2 lot = vec2(${FLAG} * 4., ${FLAG} * 3.); float row = floor(q.y / lot.y); vec2 o = q + vec2(floor(rand(vec2(row, 3.)) * 4.) * ${FLAG}, 0.), l = floor(o / lot); float by = rand(l + 11.), blue = old && rand(l + 61.) < .34 ? 1. : 0.;
+    vec2 lot = vec2(${FLAG} * 4., ${FLAG} * 3.); float row = floor(q.y / lot.y); vec2 o = q + vec2(floor(rand(vec2(row, 3.)) * 4.) * ${FLAG}, 0.), l = floor(o / lot); float by = rand(l + 11.), blue = old && rand(l + 61.) < .42 ? 1. : 0.;
     vec2 size = vec2(${FLAG}); if (blue > .5) { size.x = ${FLAG} * (rand(vec2(row, l.x)) < .5 ? 1.333333 : .8); } vec2 inside = o - l * lot, i = floor((blue > .5 ? inside : q) / size), f = (blue > .5 ? inside : q) - i * size; if (blue > .5) i += l * 7.; float one = rand(i);
     float gap = blue > .5 ? .006 : .008, joint = max(span(-gap, gap, f.x, w) + span(size.x - gap, size.x + gap, f.x, w), span(-gap, gap, f.y, w) + span(size.y - gap, size.y + gap, f.y, w)), turn = floor(rand(i + 31.) * 4.);
     vec2 t = turn < 1. ? p : turn < 2. ? p.yx : turn < 3. ? -p : -p.yx; float fine = grain(${CONCRETE}, t / 2.6 + one), stain = grain(${WORN}, p / 11.) * .5 + cloud(p / 5.) * .55;
