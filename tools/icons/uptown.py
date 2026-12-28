@@ -9,7 +9,7 @@ import uptown_bronx
 import uptown_halls
 import uptown_old
 from kit import NAMES, Building, circle, rect, sliced
-from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, dull, look, lot, solid, start, tower, walls
+from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, drop, dull, look, lot, solid, start, tower, walls
 
 # ---- towers newer than the city's model, or not the way it shows them ----
 
@@ -234,7 +234,14 @@ def accordion(b):
     for i, h in enumerate((93, 99, 105, 105, 99, 93)): bay(b, 'w', .12 + i * .152, 7.4, 2.6, 33, h - 6, w, None, cut=2.4, z=60)
 
 
-EXTRA = {'Zuckerman Research Center': zuckerman, 'The Chatham': chatham, 'The Grand Sutton': grand_sutton, 'The Element': element, 'The Rio': rio, 'The Royale': royale, 'The America': america, '30 Lincoln Plaza': accordion,
+def faculty(b):
+    """The city's model has the Scholars Residence next door in it too: that goes, and the shared base gets a roof."""
+    drop(b, lambda p: p[:, 0].mean() > 24 if p[:, 2].max() > 25 else p[:, 0].min() > (4 if p[:, 2].max() > 18 else 30))
+    b.prism([(5, 20), (21, 20), (21, 3), (29, 3), (29, 30), (5, 29)], 0, 18.5, walls(b.name)[0][0][1], solid('8d8a82'))
+
+
+EXTRA = {'Faculty House, 500 East 63rd Street': faculty,
+         'Zuckerman Research Center': zuckerman, 'The Chatham': chatham, 'The Grand Sutton': grand_sutton, 'The Element': element, 'The Rio': rio, 'The Royale': royale, 'The America': america, '30 Lincoln Plaza': accordion,
          'One Sherman Square': stacks('c2bba9', 2.9, 6, 108, [(w, a) for w in 'ew' for a in (.14, .38, .62, .86)]), 'The Kingsley': stacks('9a7a68', 2.95, 14, 100, [(w, a) for w in 'nsew' for a in (.25, .75)]), '45 East 89th Street': stacks('7b5148', 2.95, 14, 112, [(w, a) for w in 'ew' for a in (.12, .4, .6, .88)]),
          'The Promenade': stacks('b3a48c', 2.95, 20, 100, [(w, a) for w in 'ns' for a in (.3, .7)])}
 HEAVY = {'220 Riverside Boulevard', '180 Riverside Boulevard', '77 West 66th Street (ABC)', 'The Element', 'The Heritage at Trump Place'}   # their models have hundreds of ledges
