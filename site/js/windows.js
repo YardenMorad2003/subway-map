@@ -5,6 +5,8 @@
 export const WINDOWS = `
   float downtown = 0.;   // 1 for the towers of icons.js: they mirror stone and glass, not brick houses
   vec3 reflected(vec3 r, float rough); uniform vec3 uSunTint, uSkyTint;   // see light.js and sky.js
+  /** What glass reflects to somebody up in the air: the lower houses round about, dark where they are near and between their streets, hazy where they are far, and only then the sky. So towers get lighter toward their tops. */
+  vec3 overlooked(vec3 r) { float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); return mix(mix(vec3(.050, .050, .054), uHaze * .50, 1. - exp(-far_ / 1500.)), mix(uHaze, uSkyTop, .5), smoothstep(-.03, .16, r.y)) * mix(.05, 1., uDay); }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
     float across = max(abs(dot(r, facing)), .1), rise = vWall.y + r.y / across * 20.; vec3 c = reflected(vec3(r.x, clamp((rise - cameraPosition.y) / 20. * across, -1., 3.), r.z), 0.); float day = mix(.05, 1., uDay);
@@ -14,7 +16,7 @@ export const WINDOWS = `
       wall = mix(wall, mix(vec3(.05), uHaze * .5, smoothstep(6., 22., y)), pane * .8) * (1. + .5 * inside(.17, .25, g.y, .03)); wall *= 1. - .55 * smoothstep(9., 1., y + 3. * sin(x * .9) + 2. * sin(x * 2.3 + 1.));   // darker low down, where trees and cars stand
       vec3 open_ = reflected(vec3(r.x, max(r.y, .32), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105) * day, wall, smoothstep(-.4, .1, y)), open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
     }
-    return c;
+    return mix(c, overlooked(r), above());
   }
   /** The paint of a building's window frames. */
   vec3 framePaint() {
