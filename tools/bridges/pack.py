@@ -100,7 +100,13 @@ def level(x, y, h, least=1.6):
         if abs(z - h) < least: return True
     return False
 
-# --- the roads on them
+# --- the roads on them: highways and ramps, and the ordinary streets that are raised, such as the ways up to the Brooklyn Bridge
+for f in json.load(open(f'{W}/raw/st1.geojson'))['features']:
+    p = f['properties']
+    if not f['geometry'] or max(int(p.get('from_level_code') or 13), int(p.get('to_level_code') or 13)) < 14: continue
+    for l in f['geometry']['coordinates']:
+        l = shapely.LineString([((x + 73.95) * 84478, (y - 40.73) * 111049) for x, y, *_ in l])
+        if l.length >= 2: S.append(dict(q=shapely.get_coordinates(shapely.line_interpolate_point(l, np.linspace(0, l.length, max(2, int(l.length / 5) + 1)))), **{k: p.get(k) for k in ('full_street_name', 'rw_type', 'from_level_code', 'to_level_code', 'number_travel_lanes', 'streetwidth', 'trafdir')}))
 for e in S: e['on'] = np.zeros(len(e['q'])) - 1; e['h'] = np.zeros(len(e['q'])); e['name'] = e['full_street_name'] or ''
 Q = np.concatenate([e['q'] for e in S]); lev = np.concatenate([np.linspace(float(e['from_level_code'] or 13), float(e['to_level_code'] or 13), len(e['q'])) for e in S]); a, b = tree.query(shapely.points(Q), predicate='intersects'); best = np.full(len(Q), -1.); at = np.full(len(Q), -1)
 for k in np.unique(b): m = a[b == k]; z = decks[k].high(Q[m]); better = (z > best[m]) & (lev[m] > 12); best[m[better]] = z[better]; at[m[better]] = k
