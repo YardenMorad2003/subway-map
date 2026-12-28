@@ -19,6 +19,7 @@ import { Water } from './water.js';
 import { Shore } from './shore.js';
 import { AFLOAT, Boats } from './boats.js';
 import { LIVE, Life } from './life.js';
+import { FarCars } from './far-cars.js';
 import { CARS } from './cars.js';
 import { Fronts } from './fronts.js';
 import { Shops } from './shops.js';
@@ -65,7 +66,7 @@ export class City {
     this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.stands = new Map(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = []; this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
-    this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
+    this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
     const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
     this.shops = new Shops(this.base, small, this.signs, this.fronts); this.shops.open = (x, y) => this.over(x, y) < 4;
     this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
@@ -149,7 +150,7 @@ ${ROOF}
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
-    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const late = extra?.what && !extra.what.plan ? undefined : LATER[file], real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
@@ -158,7 +159,7 @@ ${ROOF}
   /** How long a piece of work can wait: that is, how far its square is from the place looked at or the camera. What lies behind the camera comes later, as do small things that a house may hide. */
   wait({ data, late, cell }) {
     if (!cell) return late ?? -1; const [i, j] = cell, { x, y, ex, ey } = this.focus, box = [i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL], behind = ((i + .5) * CELL - ex) * (x - ex) + ((j + .5) * CELL - ey) * (y - ey) < 0;
-    return Math.min(gap(box, x, y), gap(box, ex, ey)) + (behind ? 1200 : 0) + (data.kind === 'fronts' ? 500 : data.kind === 'lawns' ? 250 : 0);
+    return Math.min(gap(box, x, y), gap(box, ex, ey)) + (behind ? 1200 : 0) + (data.kind === 'fronts' ? 500 : data.kind === 'far' ? 400 : data.kind === 'lawns' ? 250 : 0);
   }
   /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. What can wait does so until the first squares have been asked for. */
   hand() {
@@ -182,7 +183,7 @@ ${ROOF}
     }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size, g.names && g.ends)) { const part = m.clone(); part.geometry = lean(t); this.boxed(part); this.pair(part, g.names); this.icons.add(part); } this.changed = true; };
     const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
-    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
+    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = this.farCars.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     first?.();   // the squares around the first view, before anything else is ready
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.ground) this.shops.ground(g.ground, g.lobby, g.names); for (const q of g.solid || []) { const k = q.i + '_' + q.j; this.stands.set(k, q); raise(this.cells.get(k)?.low, q); } if (g.solid) this.version++; if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) this.towers.push(g.high); }).catch(() => {}).then(() => { if (kind === 'icons') this.drawn = true; });

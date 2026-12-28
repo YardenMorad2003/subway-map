@@ -272,3 +272,14 @@ test('the squares have whole shapes, and everything stands somewhere in the area
   const raw = zlib.inflateRawSync(Buffer.from(d.data, 'base64')); let at = 0; for (const [name, ...v] of d.parts) { if (name === 'liberty') { const [step, n] = v[0]; let z = 0, top = 0; for (let i = 0; i < n; i++) { const q = raw[at + n * 4 + i] | raw[at + n * 5 + i] << 8; z += q & 1 ? -(q + 1) / 2 : q / 2; top = Math.max(top, z); } const p = d.put.find(p => d.parts[p[0]][0] === name); assert.ok(Math.abs(p[3] + top * step * p[5] - 93) < 1.5, String(p[3] + top * step)); } for (const [, n, faces] of v) at += n * 8 + faces * 6; }
   for (const name of ['washington arch', 'unisphere', 'liberty', 'wonder wheel', 'red steps', 'bull']) assert.ok(d.put.some(p => d.parts[p[0]][0] === name), name);
 });
+
+test('cars seen from the air stand and drive on their own squares', async () => {
+  const { CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), have = new Set(json('index.json').g); let parked = 0, stretches = 0;
+  for (const f of fs.readdirSync(new URL('../site/data/v/', import.meta.url))) for (const [k, text] of Object.entries(json('v/' + f))) {
+    const [i, j] = k.split('_').map(Number), v = farCars(await unzip(text), i * CELL, j * CELL); assert(have.has(k)); assert.equal(`${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, f); have.delete(k);
+    assert.equal(v.parked[SIDE * SIDE] * 4, v.still.length); assert.equal(v.driven[SIDE * SIDE] * 8, v.going.length); parked += v.still.length / 4;
+    for (let q = 0; q < v.still.length; q += 4) assert(v.still[q] > i * CELL - 60 && v.still[q] < (i + 1) * CELL + 60 && -v.still[q + 1] > j * CELL - 60 && -v.still[q + 1] < (j + 1) * CELL + 60 && v.still[q + 3] < MANY * 5, `${k}: car ${q / 4}`);
+    for (let q = 0; q < v.going.length; q += 8) { if (!v.going[q + 3]) stretches++; assert(v.going[q + 4] > 0 && v.going[q + 4] < 482 && v.going[q + 3] < v.going[q + 6], `${k}: lane ${q / 8}`); }
+  }
+  assert.equal(have.size, 0); assert(parked > 9e5 && stretches > 9e4, `${parked} ${stretches}`);
+});
