@@ -16,11 +16,12 @@ export const FALLEN = `
     vec2 q = (world - uLitterBox.xy) * uLitterBox.z; vec4 m = textureLod(uLitter, q, 0.); vec2 e = abs(q - .5); float many = m.a * more * uLitterBox.w * (1. - smoothstep(.42, .5, max(e.x, e.y))); if (many <= .004) return vec4(0.);
     many *= .35 + .65 * smoothstep(-.9, 1.3, sin(p.x * .83 + 1.7 * sin(p.y * .57)) + sin(p.y * 1.13 + 1.3 * sin(p.x * .71)));   // the wind sweeps them together
     vec4 t = texture(uLeaves, vec3(p / 1.9, ${LITTER}.)); vec3 l = readLeaf(t.rgb); float near = 1. - smoothstep(.012, .05, w), one = fract(l.y * 57.3), lies = smoothstep(.35, .65, t.a) * smoothstep(0., .05, many - l.y);
-    vec3 c = m.rgb * m.rgb * mix(1., l.x, near), dry = vec3(.17, .095, .045) * l.x; c = mix(c * (.75 + .5 * one), dry, near * step(.74, one)); return vec4(c, mix(min(many, 1.) * .55, lies, near)); }
-  /** The ground as photographed in summer, with the crowns that show in the photo turned and leaves laid over it. */
-  vec3 fallenGround(vec3 c, vec2 world, float w) {
-    if (uFall <= 0.) return c; float green = clamp((c.g - max(c.r, c.b)) / max(c.g, .02) * 7., 0., 1.), tone = dot(c, vec3(.3, .59, .11)); c = mix(c, tone * mix(vec3(1.75, .95, .30), vec3(1.55, 1.15, .32), fract(world.x * .013 + sin(world.y * .021))), green * uFall * (1. - smoothstep(.10, .20, tone)) * .8);
-    vec4 l = litter(world, world, w, .8); return mix(c, l.rgb, l.a); }`;
+    vec3 c = m.rgb * m.rgb; c = mix(c, vec3(.42, .27, .05), .65 * step(one, .22)) * mix(1., l.x, near); vec3 dry = vec3(.17, .095, .045) * l.x; c = mix(c * (.75 + .5 * one), dry, near * step(.74, one)); return vec4(c, mix(min(many, 1.) * .55, lies, near)); }
+  /** The ground was photographed in summer: this turns the crowns that show in the photo. */
+  vec3 turnedPhoto(vec3 c, vec2 world) {
+    if (uFall <= 0.) return c; float green = clamp((c.g - max(c.r, c.b)) / max(c.g, .02) * 7., 0., 1.), tone = dot(c, vec3(.3, .59, .11)); return mix(c, tone * mix(vec3(1.75, .95, .30), vec3(1.55, 1.15, .32), fract(world.x * .013 + sin(world.y * .021))), green * uFall * (1. - smoothstep(.10, .20, tone)) * .8); }
+  /** Leaves laid over it. */
+  vec3 strewn(vec3 c, vec2 world, float w) { if (uFall <= 0.) return c; vec4 l = litter(world, world, w, 1.); return mix(c, l.rgb, l.a); }`;
 
 const colour = v => v.split(',').map(Number), PALETTE = FALL.map(colour), { max, min, floor, sqrt } = Math, part = v => v - floor(v);
 

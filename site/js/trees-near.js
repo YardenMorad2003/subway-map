@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 
-export const NEEDLE = 6, LITTER = 10;
-const AIRY = 0, PLANE = 1, EGG = 2, NARROW = 3, VASE = 4, ROUND = 5, SMALL = 7, ROUGH = 6, PATCHY = 7, SMOOTH = 8, IVY = 9, BARE = 11, SHEETS = 12;   // honeylocust; London plane; pear and linden; ginkgo; zelkova and elm; oak and maple; needle trees; cherry
+export const NEEDLE = 6, IVY = 9, LITTER = 10;
+const AIRY = 0, PLANE = 1, EGG = 2, NARROW = 3, VASE = 4, ROUND = 5, SMALL = 7, ROUGH = 6, PATCHY = 7, SMOOTH = 8, BARE = 11, SHEETS = 12;   // honeylocust; London plane; pear and linden; ginkgo; zelkova and elm; oak and maple; needle trees; cherry
 const table = [   // width, height and middle of the crown (in half crowns), and its green
   [1.08, .95, 1.62, .128, .172, .046], [1.08, 1.3, 1.92, .096, .143, .046], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .112, .165, .046], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary

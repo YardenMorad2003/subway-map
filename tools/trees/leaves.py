@@ -1,5 +1,5 @@
 """Makes site/data/leaves.webp, the sprays of leaves, bare twigs and bark that trees-near.js puts together to trees, and the fallen leaves that litter.js lays on the ground.
-leaves.py SOURCES OUT.webp     SOURCES holds the unpacked 1K-JPG folders of LeafSet010, 014, 017, 019, 024, 025, 030 and Bark001, 002, 009 from ambientcg.com (CC0).
+leaves.py SOURCES OUT.webp     SOURCES holds the unpacked 1K-JPG folders of LeafSet010, 014, 017, 019, 024, 030 and Bark001, 002, 009 from ambientcg.com (CC0).
 The picture is four squares wide and three high: honeylocust, maple and plane, oval leaves, oak / needles, ginkgo, ivy, fallen leaves / rough bark, plane bark, smooth bark, bare twigs.
 Bark is in its own colours. All else holds no colours but, written as brightness, blue and red of a picture: how light a leaf is (.5 on average), a number of its own from 0 to 1, and whether it is wood. The map colours it by kind of tree and season with that."""
 import sys, os, numpy as np, cv2
@@ -129,8 +129,8 @@ def plane():
     return np.dstack([srgb(c), np.ones((S, S))])
 
 if __name__ == '__main__':
-    maple = cut('LeafSet010') ; broad = cut('LeafSet025'); oak = cut('LeafSet030', -1, .6); oval = cut('LeafSet024')[:6] + cut('LeafSet014'); fir = cut('LeafSet019', -1); vine = cut('LeafSet017')
-    print(len(maple), len(broad), len(oak), len(oval), len(fir), len(vine)); fine = [feather() for _ in range(5)]; fans = [fan() for _ in range(5)]
+    maple = cut('LeafSet010') ; oak = cut('LeafSet030', -1, .6); oval = cut('LeafSet024')[:6] + cut('LeafSet014'); fir = cut('LeafSet019', -1); vine = cut('LeafSet017')
+    print(len(maple), len(oak), len(oval), len(fir), len(vine)); fine = [feather() for _ in range(5)]; fans = [fan() for _ in range(5)]
     needles = Spray(); stem, _ = bough(N / 2, N - 4, 0, N * .8, .1); needles.twig(stem, 10)
     for i in range(17): u = .06 + .92 * i / 16; p, d = at(stem, u); side = 1 if i % 2 else -1; needles.leaf(fir[rng.integers(len(fir))], *p, d + side * (1.05 - .6 * u) * rng.uniform(.8, 1.1), 400 * (1.05 - .5 * u), rng.uniform(.8, 1.1), rng.uniform(.7, 1.15))
     tiles = [small(leafy(fine, 118, 9, (.6, 1.), 1.2)), small(leafy(maple, 92, 8, (.45, 1.), 1.3)), small(leafy(oval, 64, 14, (.4, .95), 1.25)), small(leafy(oak, 92, 10, (.6, 1.1), 1.15)),
