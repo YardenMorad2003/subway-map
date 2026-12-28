@@ -17,7 +17,10 @@ from facts import houses
 from tight import pack, two, unpack
 from where import onto, outlines
 
-CELL, CLOSE, REACH = 2000, 1.2, 9.   # metres: a sign this close to a wall belongs to it; one that hangs in the air may move this far
+CELL, CLOSE, REACH = 2000, 1.2, 9.
+# Signs with a place of their own: text, near which place to look for it, where it goes and how high its feet are, in metres. The middle of a wall is not always free.
+PLACED = [('Domino', -1480, -1724, -1484.7, -1737.3, 54), ('Sugar', -1480, -1724, -1484.7, -1737.3, 46)]
+# metres: a sign this close to a wall belongs to it; one that hangs in the air may move this far
 
 
 def signs(b):
@@ -45,13 +48,15 @@ if __name__ == '__main__':
     rest = np.concatenate([s['rest'] for *_, s in all_], 1); size, turn = rest[3], rest[1] * np.pi / 128; z = rest[0] * np.where(size > 40, 2., .1); nx, ny = np.cos(turn), np.sin(turn)
     X, Y = x.copy(), y.copy(); X, Y = onto(site, X, Y, z, nx, ny); p = shapely.points(X, Y); by = np.zeros(len(p), bool); by[near.query(p, 'dwithin', 14)[0]] = True; by &= z < 40   # only near drawn buildings; what hangs high up on a crown was placed by hand
     tree = walls(site, {f'{int(a)}_{int(b)}' for a, b in np.unique(np.c_[x[by], y[by]] // CELL, axis=0)}, marks); k = np.flatnonzero(by); held = np.zeros(len(k), bool); held[tree.query(p[k], 'dwithin', CLOSE)[0]] = True; loose = k[~held]
-    gone = np.zeros(len(x), bool)
+    gone = np.zeros(len(x), bool); text = [t.decode() for *_, s in all_ for t in s['text']]
+    for t, a, b, px, py, up in PLACED:
+        for i in [i for i, q in enumerate(text) if q == t and np.hypot(x[i] - a, y[i] - b) < 40]: X[i], Y[i], loose = px, py, loose[loose != i]; rest[0, i] = round(up / (2 if size[i] > 40 else .1))
     if len(loose):
         lx, ly = onto(site, X[loose], Y[loose], z[loose], nx[loose], ny[loose], REACH, REACH); found = np.hypot(lx - X[loose], ly - Y[loose]) > .3; X[loose[found]], Y[loose[found]] = lx[found], ly[found]
         inside = shapely.contains(shapely.union_all(marks[np.unique(near.query(p[loose], 'dwithin', 14)[1])]), p[loose]); gone[loose[~found]] = True; print(found.sum(), 'more moved further,', (~found).sum(), 'dropped, of them', (inside & ~found).sum(), 'inside a building')
     start = 0
     for f, k, s in all_:
         c = slice(start, start + len(s['x'])); start = c.stop; o = np.array(list(map(int, k.split('_')))) * CELL; new = [np.clip(np.round((v[c] - o[q]) * 10), 0, 65535).astype(np.int64) for q, v in enumerate((X, Y))]
-        if gone[c].any() or (new[0] != s['x']).any() or (new[1] != s['y']).any(): s['x'], s['y'] = new; files[f][k] = packed(s, ~gone[c])
+        if gone[c].any() or (new[0] != s['x']).any() or (new[1] != s['y']).any() or (rest[0, c] != s['rest'][0]).any(): s['x'], s['y'] = new; s['rest'][0] = rest[0, c]; files[f][k] = packed(s, ~gone[c])
     for f, d in files.items(): json.dump(d, open(f, 'w'), separators=(',', ':'))
     print(len(x), 'signs before,', int((~gone).sum()), 'now')
