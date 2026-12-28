@@ -38,7 +38,6 @@ ROWS = [
     ('388 Greenwich Street', 1082816, '938576', '394248', None, dict(bay=1.6, floor=3.9, x=(.2, .8), y=(.24, .84), **STONE)),
     ('Four Seasons Hotel', 1077862, 'b7ad9a', '464c4f', None, dict(bay=2.5, floor=3.6, x=(.28, .72), y=(.2, .82), **STONE)),
     ('712 Fifth Avenue', 1077363, 'afaba2', '33393d', None, dict(bay=2.3, floor=3.8, x=(.26, .74), y=(.24, .78), **STONE)),
-    ('Nelson Tower', 1014408, 'a4967e', '2e3235', None, dict(bay=2.3, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
     ('Jacob K. Javits Federal Building', 1001674, '828582', '373f44', None, dict(bay=1.6, floor=3.9, x=(.16, .84), y=(.18, .84), gloss=.7, vary=.9)),
     ('10 East 40th Street', 1017601, '988269', '2e3133', None, dict(bay=2.2, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
 ]
