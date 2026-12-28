@@ -7,12 +7,12 @@ A style is a row of 24 numbers, read by site/js/icons.js:
   how much panes differ      how deep they lie back (m)      height at which the floors start (m)      light on the wall at night
 A building stands on map metres (x east, y north). Faces are lists of (x, y, z) in metres from its middle.
 """
-import base64
 import json
-import zlib
 
 import numpy as np
 import shapely
+
+from fold import folded
 
 STYLES, NAMES = [[1, 1, 3, 0] + [0] * 20], {}
 
@@ -107,8 +107,8 @@ def save(buildings, path, **more):
     for b in buildings:
         top = max(p[:, 2].max() for _, p in b.faces); rows.append([b.name, b.x, b.y, round(float(top), 1), len(b.faces)])
         for s, p in b.faces: out.append(np.r_[row[int(s)], len(p), np.round(p * 20).astype(int).ravel()])
-    v = np.concatenate(out); assert np.abs(v).max() < 32768; z = zlib.compressobj(9, zlib.DEFLATED, -15); z = z.compress(v.astype('<i2').tobytes()) + z.flush()
-    json.dump(dict(**more, styles=[STYLES[s] for s in used], list=rows, data=base64.b64encode(z).decode()), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(used) - 1, 'styles,', len(out), 'faces,', round(len(z) * 4 / 3000), 'KB')
+    v = np.concatenate(out); assert np.abs(v).max() < 32768; z = folded(v, rows)
+    json.dump(dict(**more, styles=[STYLES[s] for s in used], list=rows, faces=z), open(path, 'w'), separators=(',', ':')); print(len(rows), 'buildings,', len(used) - 1, 'styles,', len(out), 'faces,', round(len(z) / 1000), 'KB')
 
 
 class Model:

@@ -20,6 +20,9 @@ import cv2
 import numpy as np
 from scipy.ndimage import percentile_filter
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'icons'))
+from fold import unfolded
+
 W = os.environ.get('PHOTO_WORK', '/tmp/w') + '/shapes'; SHIFT = np.array([-.122, .918]); CELL, PAD, STACKED = 2000, 40, 255   # SHIFT: see roofs.py
 
 
@@ -46,7 +49,7 @@ def unpack(raw):
 
 def drawn(file):
     """The faces of icons.json that one sees from above: [points in metres, height, level?, building], and the colour of each building's walls."""
-    d = json.load(open(file)); v = np.frombuffer(unzip(d['data']), '<i2').astype(float); at = 0; out, tint = [], []
+    d = json.load(open(file)); v = unfolded(d).astype(float); at = 0; out, tint = [], []
     for b, (name, ox, oy, high, faces) in enumerate(d['list']):
         paint = {}
         for _ in range(faces):
