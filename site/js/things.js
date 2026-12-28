@@ -10,7 +10,7 @@ import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
-const CLOSE = [115, 120, 120, 65, 65, 110, 90, 70, 70, 100, 100, 100, 110, 100, 110, 100], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420];   // metres from the camera
+const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35]];   // half the length and width of the dark spot under each
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
@@ -28,14 +28,14 @@ const LIGHT = `varying vec4 vTint, vTone, vOwn; varying vec3 vRay; uniform float
   float mark(float a, float b, float x, float w) { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
   vec3 sky(vec3 r) { vec3 up = mix(uHaze, vec3(.24, .38, .58), 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.10, .10, .098); return mix(vec3(.02, .024, .034), mix(low, up, smoothstep(-.10, .10, r.y)), uDay); }
   /** A made-up poster without words. */
-  vec3 poster(vec2 p, float seed) { vec4 h = fract(sin(seed * vec4(12.99, 78.23, 37.72, 93.98) + 1.) * 43758.55); vec3 a = mix(vec3(.42), .5 + .5 * cos(6.283 * (h.x + vec3(0., .33, .67))), .62), b = mix(vec3(.55, .52, .47), .5 + .5 * cos(6.283 * (h.y + vec3(.1, .4, .75))), .45);
-    vec3 c = mix(a, b, smoothstep(.4, 2.3, p.y + p.x * .5)) * .8; float w = max(fwidth(p.y), .004), d = length(p - vec2(h.z * .3 - .15, 1.35 + h.w * .3)); c = mix(c, h.w > .5 ? vec3(.93, .91, .85) : b * .3, 1. - smoothstep(.27 - w, .27 + w, d)); c = mix(c, a * a * .6, mark(.13, .20, d, w) * step(.4, h.x));
+  vec3 poster(vec2 p, float seed, float w) { vec4 h = fract(sin(seed * vec4(12.99, 78.23, 37.72, 93.98) + 1.) * 43758.55); vec3 a = mix(vec3(.42), .5 + .5 * cos(6.283 * (h.x + vec3(0., .33, .67))), .62), b = mix(vec3(.55, .52, .47), .5 + .5 * cos(6.283 * (h.y + vec3(.1, .4, .75))), .45);
+    vec3 c = mix(a, b, smoothstep(.4, 2.3, p.y + p.x * .5)) * .8; w = max(w, .004); float d = length(p - vec2(h.z * .3 - .15, 1.35 + h.w * .3)); c = mix(c, h.w > .5 ? vec3(.93, .91, .85) : b * .3, 1. - smoothstep(.27 - w, .27 + w, d)); c = mix(c, a * a * .6, mark(.13, .20, d, w) * step(.4, h.x));
     return mix(c, vec3(.92), (mark(.62, .68, p.y, w) * step(abs(p.x), .36) + mark(.52, .55, p.y, w) * step(abs(p.x), .24)) * .85); }
   /** Looking down the stairs through a flat hole: the steps, and the tiled walls beside them. */
-  vec3 stairs(vec3 p, vec3 v) {
+  vec3 stairs(vec3 p, vec3 v, float fine) {
     const float W = .92, L = 4.6, FALL = .60; vec3 d = normalize(v); d.y = min(d.y, -.02); float s = FALL * p.x / (d.y - FALL * d.x), side = ((d.z > 0. ? W : -W) - p.z) / (abs(d.z) < 1e-4 ? 1e-4 : d.z), end = d.x < -1e-4 ? (-L - p.x) / d.x : 1e4; if (s < 0.) s = 1e4;
-    float t = min(s, min(side, end)); vec3 q = p + d * t; float deep = -q.y, dim = exp(-deep * .62), n = -q.x / .29, f = fract(n), w = clamp(fwidth(n) * .7, .02, .5); vec3 c;
-    if (t == s) c = mix(mix(vec3(.30, .295, .28), vec3(.62, .52, .16), 1. - smoothstep(.16, .16 + w, f)), vec3(.075), smoothstep(.62 - w, .62 + w, f)) * step(n, 15.4); else if (t == side) c = mix(vec3(.55, .54, .48), vec3(.16, .17, .16), mark(.72, .77, q.y - FALL * q.x, .01)) * .55; else c = vec3(.03);
+    float t = min(s, min(side, end)); vec3 q = p + d * t; float deep = -q.y, dim = exp(-deep * .62), n = -q.x / .29, f = fract(n), w = clamp(fine * 2.4, .02, .5); vec3 c;
+    if (s <= min(side, end)) c = mix(mix(vec3(.30, .295, .28), vec3(.62, .52, .16), 1. - smoothstep(.16, .16 + w, f)), vec3(.075), smoothstep(.62 - w, .62 + w, f)) * step(n, 15.4); else if (side <= end) c = mix(vec3(.55, .54, .48), vec3(.16, .17, .16), mark(.72, .77, q.y - FALL * q.x, .01)) * .55; else c = vec3(.03);
     return c * (mix(.10, dim, uDay) + (1. - uDay) * smoothstep(.2, 2.4, deep) * vec3(.62, .56, .42)); }`;
 
 /** Marks out a material that draws a kind of thing wherever the list says. */
@@ -44,17 +44,17 @@ function placed(m, uniforms) {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned(normal);')
       .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 transformed = turned(position) + vec3(spot.x, 0., spot.y); if (made == ${MADE.EXTRA}. && spot.w > .5) transformed = vec3(spot.x, 0., spot.y);
-        ${own ? '' : `bool light = mod(made, 32.) > 3.5 && mod(made, 32.) < 8.5; vTint = vec4(tint.rgb, made); vTone = tone; vOwn = vec4(position, light ? lit(made, spot.w) : spot.w); vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); float c = cos(spot.z), n = sin(spot.z); vRay = position - vec3(eye.x * c - eye.z * n, eye.y, eye.z * c + eye.x * n);`}`);
+        ${own ? `if (made == ${MADE.CLEAR}.) transformed = vec3(spot.x, 0., spot.y);` : `bool light = mod(made, 32.) > 3.5 && mod(made, 32.) < 8.5; vTint = vec4(tint.rgb, made); vTone = tone; vOwn = vec4(position, light ? lit(made, spot.w) : spot.w); vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); float c = cos(spot.z), n = sin(spot.z); vRay = position - vec3(eye.x * c - eye.z * n, eye.y, eye.z * c + eye.x * n);`}`);
     if (own) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', ''); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIGHT}`).replace('#include <color_fragment>', `
-        int made = int(mod(vTint.a + .5, 32.)); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float shine = 0., clear = 1., night = 1. - uDay; vec3 way = cross(dFdx(vOwn.xyz), dFdy(vOwn.xyz));
+        int made = int(mod(vTint.a + .5, 32.)); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float shine = 0., clear = 1., night = 1. - uDay; vec3 ddx = dFdx(vOwn.xyz), ddy = dFdy(vOwn.xyz), way = cross(ddx, ddy); float fine = length(abs(ddx) + abs(ddy)) * .7;   // metres to a pixel
         if (made == ${MADE.PAINT}) { base *= pow(vTone.rgb, vec3(2.2)); shine = .55; }
         else if (made == ${MADE.GLASS}) shine = 1.;
         else if (made == ${MADE.METAL}) shine = .30;
         else if (made == ${MADE.LAMP}) glow = vec3(1.5, 1.22, .82) * night;
         else if (made <= ${MADE.WALK} && made >= ${MADE.RED}) { vec3 c = made == ${MADE.RED} ? vec3(1., .035, .02) : made == ${MADE.AMBER} ? vec3(1., .46, .02) : made == ${MADE.GREEN} ? vec3(.02, .86, .46) : made == ${MADE.HAND} ? vec3(1., .22, .02) : vec3(.86, .92, 1.); base = c * .06 + .012; glow = c * vOwn.w * mix(1.35, 1.0, uDay); }
-        else if (made == ${MADE.SCREEN}) { bool back = abs(way.x) > abs(way.z); vec3 c = poster(vec2(back ? abs(vOwn.z) - .85 : vOwn.x, vOwn.y), floor(vOwn.w + .5) + (back ? 3. + step(0., vOwn.z) : step(0., way.z) * 7.)); base = c * .6; glow = c * mix(1.05, .22, uDay); shine = .25; }
-        else if (made == ${MADE.STAIRS}) { base = vec3(0.); glow = stairs(vOwn.xyz, vRay); }
+        else if (made == ${MADE.SCREEN}) { bool back = abs(way.x) > abs(way.z); vec3 c = poster(vec2(back ? abs(vOwn.z) - .85 : vOwn.x, vOwn.y), floor(vOwn.w + .5) + (back ? 3. + step(0., vOwn.z) : step(0., way.z) * 7.), fine); base = c * .6; glow = c * mix(1.05, .22, uDay); shine = .25; }
+        else if (made == ${MADE.STAIRS}) { base = vec3(0.); glow = stairs(vOwn.xyz, vRay, fine); }
         else if (made == ${MADE.GLOBE}) { glow = base * mix(1.3, .12, uDay); shine = .3; }
         else if (made == ${MADE.CLEAR}) { clear = .34; shine = .9; }
         else if (made == ${MADE.SIGN}) glow = base * (vTint.a > 31.5 ? vec3(1., .86, .62) * 1.1 : vec3(1., .82, .5) * 1.25) * night;
@@ -76,11 +76,11 @@ function placed(m, uniforms) {
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
-    this.budget = small ? 110000 : 210000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uNow: this.now };
+    this.budget = small ? 110000 : 230000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
     this.dark(uniforms); this.shine(uniforms);
-    // The camera is only known while drawing, so each frame uses that of the frame before; the lists reach a little beyond the picture for that.
+    // The camera is first met while drawing (see dark()). From then on the lists are checked before each frame.
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
   /** The two shapes of a kind, made when the first of them comes into view. */
@@ -119,9 +119,11 @@ export class Things {
   /** Load the squares around (x, y), the place looked at from D metres away, and hide everything while `on` is false. `now` is a time in seconds, for the signals. */
   update(x, y, D, on, now) {
     this.now.value = now % CYCLE / CYCLE; this.object.visible = on && D < 3200; if (!this.object.visible) return; if (!this.files) { if (!this.asked) { this.asked = true; fetch(this.base + 'index.json').then(r => r.json()).then(v => this.files = new Set(v.o || [])).catch(() => this.asked = false); } return; }
-    const reach = D * .8 + 500, ms = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), dark = shared.uDay.value < .7; this.gleam.uniforms.uFar.value = (this.small ? 1300 : 2200) + D * .5;
-    for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
-      const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j; if (d > reach || !this.files.has(k)) continue;
+    // Shapes are needed round the camera, light at night also round the place looked at.
+    const ms = performance.now(), dark = shared.uDay.value < .7, e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], near = e && e.y > 460 ? 0 : 480, reach = dark ? D * .7 + 700 : 0, gap = (i, j, x, y) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); this.gleam.uniforms.uFar.value = (this.small ? 1300 : 2200) + D * .5;
+    const lo = (a, b) => Math.floor(Math.min(a - near, b - reach) / CELL), hi = (a, b) => Math.floor(Math.max(a + near, b + reach) / CELL);
+    for (let i = lo(u, x); i <= hi(u, x); i++) for (let j = lo(v, y); j <= hi(v, y); j++) {
+      const k = i + '_' + j; if (!this.files.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) c.glow.visible = dark;
     }
     for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 6 : 16)) { this.cells.delete(k); c.dead = true; if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); } } }
@@ -139,7 +141,7 @@ export class Things {
       c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13) lights.push(x, -y, turn, kind * 256 + seed);
     }
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
-    this.was.x = 1e9; this.changed = true;
+    this.was.x = 1e9;
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
