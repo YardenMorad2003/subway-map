@@ -33,13 +33,23 @@ export const OVER = `uniform sampler2D uPlan; uniform vec4 uShoreBox; const vec4
   float land(vec3 p) { if (uShoreBox.w <= 0.) return 1.; vec2 q = (p.xz - uShoreBox.xy) * uShoreBox.z; return max(abs(q.x - .5), abs(q.y - .5)) > .5 ? 1. : textureLod(uPlan, vec2(q.x, 1. - q.y), 0.).r; }
   float dry(vec3 p) { float l = land(p); if (l < .95) for (int i = 0; i < ${GREAT.length}; i++) { vec2 a = GREAT[i].xy, d = GREAT[i].zw - a, b = vec2(p.x, -p.z) - a; if (length(b - d * clamp(dot(b, d) / dot(d, d), 0., 1.)) < 60.) return l; } return 1.; }`;
 
+export const WET = .01;   // this much wider is a street over water, which has no coat: see tools/streets/wet.mjs
+/** Cuts a line where it comes to water and leaves it: [points, 1 over water or 0], from the list of metres from ... to, from ... to. */
+export function split(pts, wet) {
+  const out = [[[pts[0]], wet[0] <= 0 ? 1 : 0]]; let s = 0, n = wet[0] <= 0 ? 1 : 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; n < wet.length && wet[n] < s + long; n++) { const t = Math.max(0, (wet[n] - s) / long), p = a.map((v, q) => v + (b[q] - v) * t); out.at(-1)[0].push(p); out.push([[p], n % 2 ? 0 : 1]); }
+    out.at(-1)[0].push(b); s += long;
+  }
+  return out;
+}
 /** In the aerial photos streets are a smear of cars, trees and their shade. Further off than streets.js draws them, they get an even coat of asphalt in the same grey, with a paler rim for the sidewalks. `m` is the material of the plain look's streets. */
 export function asphalt(m) {
   Object.assign(m.uniforms, wet);
   m.vertexShader = m.vertexShader.replace('void main() {', 'varying vec3 vOver;\n      void main() {').replace('vA = across;', 'vA = across; vOver = p;');
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.uniforms.uTar = { value: 0 };
   m.fragmentShader = m.fragmentShader.replace('void main() {', `uniform float uTar; uniform vec3 uTone; varying vec3 vOver; ${AIR} ${OVER}\n      void main() {`)
-    .replace('gl_FragColor =', `if (uTar > 0.) { float w = fwidth(vA.x), worn = .5 + .5 * sin(vA.z * .021) * sin(vA.z * .0083 + 2.), rim = smoothstep(vA.y * .74 - w * .5, vA.y * .74 + w * .5, abs(vA.x)); c = mix(uAir.rgb, film(mix(vec3(.189, .192, .196) * mix(.90, 1.10, worn), vec3(.44, .435, .42), rim * .8) * 1.22 * uTone), clearTo(vD)); float lamps = .55 + .45 * smoothstep(.2, .9, abs(sin(vA.z * .0785))); c += vec3(1., .66, .36) * (.30 + .14 * vA.y / 9.) * lamps * (1. - uDay) * clearTo(vD); solid = uTar * (1. - smoothstep(vA.y - max(w, 1.2), vA.y, abs(vA.x))) * dry(vOver); }\n        gl_FragColor =`);
+    .replace('gl_FragColor =', `if (uTar > 0.) { if (abs(fract(vA.y * 2.) - .02) < .008) discard; float w = fwidth(vA.x), worn = .5 + .5 * sin(vA.z * .021) * sin(vA.z * .0083 + 2.), rim = smoothstep(vA.y * .74 - w * .5, vA.y * .74 + w * .5, abs(vA.x)); c = mix(uAir.rgb, film(mix(vec3(.189, .192, .196) * mix(.90, 1.10, worn), vec3(.44, .435, .42), rim * .8) * 1.22 * uTone), clearTo(vD)); float lamps = .55 + .45 * smoothstep(.2, .9, abs(sin(vA.z * .0785))); c += vec3(1., .66, .36) * (.30 + .14 * vA.y / 9.) * lamps * (1. - uDay) * clearTo(vD); solid = uTar * (1. - smoothstep(vA.y - max(w, 1.2), vA.y, abs(vA.x))) * dry(vOver); }\n        gl_FragColor =`);
 }
 /** Which streets show: all of them in the plain look, asphalt from some way up in the realistic one, when `on` (no layer lies over it). `D`: how far away the camera is. */
 export function pave(m, real, on, D) { const tar = on ? .90 * THREE.MathUtils.smoothstep(D, 250, 500) * (1 - THREE.MathUtils.smoothstep(D, 5000, 7000)) : 0; m.uniforms.uTar.value = tar; m.visible = !real || tar > 0; }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
 import { Helper } from './helper.js';
-import { ABOVE, WALLS_ABOVE, asphalt } from './above.js';
+import { ABOVE, WALLS_ABOVE, asphalt, split, WET } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
@@ -348,10 +348,11 @@ ${ROOF}
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;
-      const lines = list.map(([kind, name, ...v]) => {
+      const wet = new Map(), over = this.index.wet?.[k] || []; for (let q = 0; q < over.length; q += 3) wet.get(over[q])?.push(over[q + 1], over[q + 2]) || wet.set(over[q], [over[q + 1], over[q + 2]]);
+      const lines = list.flatMap(([kind, name, ...v], l) => {
         const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) { x += v[q]; y += v[q + 1]; pts.push([x / 10, y / 10, 0]); }
         if (name && pts.length > 1) { const m = pts.length >> 1, a = pts[m - 1], b = pts[m]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 45) c.names.push({ name, major: kind < 2, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, tx: b[0] - a[0], ty: b[1] - a[1] }); }
-        return { pts, half: [9, 7, 4.5][kind] ?? 4.5 };
+        const half = [9, 7, 4.5][kind] ?? 4.5; return wet.has(l) ? split(pts, wet.get(l)).map(([pts, on]) => ({ pts, half: half + on * WET })) : { pts, half };
       });
       return this.spans.then(() => { const m = ribbon(lines.flatMap(l => this.bridges.ashore(l.pts).map(pts => ({ ...l, pts }))), this.streetMat); m.renderOrder = -15; keep(this.streets, m); });
     }).catch(() => {});
