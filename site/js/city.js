@@ -15,6 +15,7 @@ import { groundShade } from './light.js';
 import { Life } from './life.js';
 import { Fronts } from './fronts.js';
 import { CornerSigns } from './corner-signs.js';
+import { Places } from './places.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 /** Lay the aerial photo over a flat surface. */
@@ -65,7 +66,7 @@ export class City {
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
     this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra));
-    this.corners = new CornerSigns(this.base, small, renderer);
+    this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
@@ -117,7 +118,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
@@ -222,7 +223,7 @@ export class City {
     return c;
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
-  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
+  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
