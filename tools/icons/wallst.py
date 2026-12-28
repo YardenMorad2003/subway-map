@@ -7,7 +7,7 @@ Woolworth, City Hall, the Stock Exchange, the Custom House, the Municipal Buildi
 """
 import numpy as np
 
-from kit import Building, circle, modelled, notched, rect, style
+from kit import Building, ccw, circle, modelled, notched, rect, style
 from lower import GRID, WALL, S, city, glazed, osm, solid, stone, tone
 from ornament import Front, dome, finished, grown, lean, ledge, spire
 
@@ -61,12 +61,25 @@ def surrogates():
 
 def county_court():
     """New York County Courthouse, 60 Centre Street: six sides around a round court, ten columns and a great pediment above the stairs to Foley Square."""
-    pale = solid('d3cdbf'); wall = stone('cac3b3', bay=4.4, floor=6.4, x=(.3, .7), y=(.16, .8)); b = Building('New York County Courthouse', -4354.3, -1741.4, -42.2); p = [(-22.1, -42), (-19.4, -40.6), (26.8, -43.7), (28, -43.1), (54.2, -2.5), (33.3, 39.9), (32.1, 40.6), (-15.1, 43.7), (-41.8, 4.6), (-44.5, 3.3)]
-    b.prism(p, 0, 39.8, wall, None); ledge(b, p, 28.2, 1.4, 1.1, pale); ledge(b, p, 38.7, 1.2, .7, pale); b.prism(circle(5.2, 0, 17.4, 20), 39.8, 44.5, wall, False); spire(b, circle(5.2, 0, 17.8, 20), 44.5, 49.6, solid('a9a99f'), point=.3)
+    pale = solid('d3cdbf'); wall = stone('cac3b3', bay=4.4, floor=6.4, x=(.3, .7), y=(.16, .8)); court = stone('beb7a7', bay=3.6, floor=4.6, x=(.3, .7), y=(.24, .78)); b = Building('New York County Courthouse', -4354.3, -1741.4, -42.2); p = [(-22.1, -42), (-19.4, -40.6), (26.8, -43.7), (28, -43.1), (54.2, -2.5), (33.3, 39.9), (32.1, 40.6), (-15.1, 43.7), (-41.8, 4.6), (-44.5, 3.3)]
+    six = [(-20.7, -42), (27.4, -43.7), (54.6, -2.5), (32.7, 40.6), (-15.5, 43.7), (-43.2, 4)]; a, c, d, e = (grown(six, -v) for v in (4.6, 11, 11.1, 16.5))   # six courts around a drum that is open above its dome: from the laser scan of 2017, like the heights
+    b.prism(p, 0, 39.4, wall, False); b.flat(ccw(p), 39.4, None, [c]); b.prism(c, 31, 39.4, court, False); b.flat(d, 31, None, [e]); b.prism(e, 0, 31, court, False); b.flat(e, 1); ledge(b, p, 28.2, 1.4, 1.1, pale); ledge(b, p, 38.3, 1.2, .7, pale)
+    for i in (1, 2, 4, 5): j = (i + 1) % 6; b.prism([a[i], a[j], c[j], c[i]], 39.4, 44, wall)
+    m = np.array([6.3, .6]); drum, eye = circle(*m, 17.4, 20), circle(*m, 8.2, 20); b.prism(drum, 1, 40.6, court, False); b.flat(drum, 40.6, None, [eye]); b.prism(eye, 19, 40.6, pale, False); b.flat(eye, 19); spire(b, circle(*m, 7.6, 12), 19, 28, solid('a9a99f'), point=.2)
+    for i in range(6): q = (e[i] + e[(i + 1) % 6]) / 2; u = (q - m) / np.hypot(*(q - m)); n = np.array([-u[1], u[0]]) * 3; f = m + u * 16.6; q = q + u; b.prism([f - n, q - n, q + n, f + n], 1, 39 if i in (2, 5) else 31, court)
     a, c = (-54.3, -6.8), (-36, -43.7); f = Front(b, a, c); inner = [(-50.2, -4.7), (-32, -41.6), (-24.1, -37.9), (-42.4, -.9)]; b.prism(inner, 0, 31.5, wall, None)
     f.box(-1, f.width + 1, 0, 6.2, pale, .6, -5); f.pane(1, f.width - 1, 6.2, 24, solid('8f897c'), -4.4)
     for i in range(6): f.box(1.5, f.width - 1.5, 0 if i == 0 else i * 1.03, (i + 1) * 1.03, pale, 10.4 - i * 1.6, .6)
     f.columns(10, 1.8, f.width - 1.8, -1.2, 6.2, 23.4, 1.05, pale); f.box(0, f.width, 23.4, 27.4, pale, .4, -5); f.gable(-.4, f.width + .4, 27.6, 6.2, pale, .4, -12, solid('beb8aa')); return b
+
+
+def police():
+    """One Police Plaza: a cube of brick with a machine floor on top, over halls of different heights; those are from the laser scan of 2017."""
+    wall = S('8d6354', '262b2e', '7f584a', bay=3.3, floor=4.4, x=(.18, .82), y=(.22, .78), gloss=.6, vary=.4, deep=.9); brick = solid('8a6152'); b = Building('One Police Plaza', -4379.7, -1977.4, -29.24)
+    for p, z in (([(-20.8, 39.4), (36.3, 37.1), (35.3, -20.3), (-22.3, -18.2)], 64.4), ([(-21, 34.7), (-21.5, 4.8), (-35.5, 5.2), (-34.5, 35.1)], 12.6), ([(3.3, 61), (32.5, 60.2), (31.8, 36), (2.6, 37)], 17), ([(32.5, 60.2), (21.7, 60.5), (21.9, 68.3), (41.9, 67.7), (40.5, 23.5), (35.8, 23.6), (36.2, 36), (31.8, 36.2)], 6), ([(35.8, 23.6), (67.9, 22.7), (67, -6.7), (49, -6.1), (49.6, 13.6), (35.6, 14)], 9.4),
+                 ([(35.6, 14), (49.6, 13.6), (48.7, -15.8), (35.2, -15.4)], 20.6), ([(-17.4, -26.2), (-17.4, -20.7), (2.4, -21.3), (2.4, -18.9), (12, -19.5), (11, -51.2), (-17.8, -50.6)], 17.4),
+                 ([(-17.8, -50.6), (1.9, -50.9), (1.7, -55.5), (-7.8, -55.2), (-8, -59.2), (-35.8, -58.4), (-35.7, -53.7), (-44.6, -53.4), (-44.4, -48.7), (-55, -48.5), (-53.8, -10.4), (-43.1, -10.7), (-43.5, -25.4), (-40.1, -25.5), (-39.9, -19.4), (-20.8, -20), (-21.1, -26.1), (-17.4, -26.2)], 8.8)): b.prism(p, 0, z, wall)
+    b.prism([(-8, 24.7), (22.5, 23.6), (21.6, -5.6), (-8.8, -4.6)], 64.4, 68.4, brick); b.prism([(-14, -6), (8.5, -6.8), (8.2, -14.4), (-14.2, -13.6)], 64.4, 67.2, brick); return b
 
 
 def marshall():
@@ -145,7 +158,7 @@ def civic():
     """The ones whose shape is drawn on OpenStreetMap or in the city's model already."""
     out = []; add = out.append; cap = solid('d6cfbd')
     add(osm('Manhattan Criminal Courthouse', [(10, stone('9d978a', bay=4, floor=10, x=(.3, .7), y=(.1, .8))), (400, stone('cdc6b4', '383f43', '8f8a7e', bay=2.7, floor=3.9, x=(.3, .72), y=(.2, .84), deep=.5))]))
-    add(osm('One Police Plaza', S('8d6354', '262b2e', '7f584a', bay=3.3, floor=4.4, x=(.18, .82), y=(.22, .78), gloss=.6, vary=.4, deep=.9)))
+    add(police())
     add(osm('Chatham Towers', S('b2a893', '39424a', 'a1977f', bay=3.7, floor=2.85, x=(.24, .7), y=(.24, .86), gloss=.6, vary=.6, deep=.9)))
     add(osm('Chatham Green', S('b08d72', '4a5054', '9f7c62', bay=3.4, floor=2.75, kind='bands', x=(.08, .92), y=(.36, .9), gloss=.4, vary=.7, deep=.8)))
     b = osm('111 Broadway (Trinity Building)', [(20, stone('cbc3b0', bay=3.6, floor=10, x=(.22, .78), y=(.06, .86))), (400, stone('d2cab7', bay=2.4, floor=3.85, x=(.26, .74)))], slope=solid('8d9a88')); add(b)
@@ -157,7 +170,10 @@ def civic():
     add(b)
     for n in ('Independence Plaza North', 'Independence Plaza II'): add(osm(n, S('927d6d', '424b50', 'a89a88', bay=3.6, floor=2.75, x=(.16, .84), y=(.3, .86), gloss=.6, vary=.7, deep=.4)))
     add(osm('Fiterman Hall', S('7d5146', '4d5f69', '8c5f52', bay=2.9, floor=4.5, x=(.16, .84), y=(.12, .9), gloss=.8, vary=.35)))
-    add(osm('200 Rector Place', S('b89a80', '434d52', 'cbb79e', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6)))
+    # the steps of its crown and its heights are from the laser scan of 2017
+    w = S('b89a80', '434d52', 'cbb79e', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6); b = osm('200 Rector Place', w); b.faces = [(i, np.c_[p[:, :2], np.interp(p[:, 2], (0, 8, 31.1, 134.2), (0, 8, 26.5, 115))]) for i, p in b.faces]
+    for x0, y0, x1, y1, low, top in ((-2, -25.8, 24.5, 3.2, 115, 122.6), (.5, -18.8, 22, -3.8, 122.6, 129), (4.5, -18.8, 17.5, -3.8, 129, 134)): b.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], low, top, w)
+    add(b)
     add(osm('Tribeca Pointe', S('b38c70', '434d52', 'c9b294', bay=2.9, floor=2.8, x=(.18, .82), y=(.28, .86), gloss=.6, vary=.6)))
     add(city('Potter Building', 1001355, [(9, stone('6f5a50', '2d3235', bay=3.2, floor=4.5, x=(.16, .84), y=(.1, .82))), (400, stone('8f4f3e', '2f3437', 'a9674f', bay=1.9, floor=3.9, x=(.28, .72), y=(.18, .8), every=3, thick=.24, deep=.6))], least=1.5))
     add(city('41 Park Row (New York Times)', 1001356, [(14, stone('a8a194', bay=4.4, floor=7, x=(.2, .8), y=(.08, .82))), (400, stone('c5bba6', bay=2.2, floor=4.2, x=(.26, .74), y=(.16, .82), every=3, thick=.22, deep=.5))], slope=solid('8d9088')))

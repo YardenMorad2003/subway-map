@@ -2,12 +2,12 @@
 //   node tools/famous/outline.mjs "Flatiron" 1 20 60 90            one of data/icons.json, cut level at these heights (m)
 //   node tools/famous/outline.mjs -2380.5 2210.3 60                the city's own shapes (data/d/) within 60 m of a place on the map: each roof with its height, and the first corner that famous-list.js wants under `bins`
 // TURN=-29.24 (degrees) sets how the axes are turned; Manhattan's streets are the default. AT="x,y" sets another middle than the building's own.
-import fs from 'fs'; import { read, unzip } from '../../site/js/shapes.js';
+import fs from 'fs'; import { faces as unfold, read, unzip } from '../../site/js/shapes.js';
 const data = new URL('../../site/data/', import.meta.url).pathname, turn = +(process.env.TURN || -29.24) * Math.PI / 180, c = Math.cos(turn), s = Math.sin(turn), [a, ...rest] = process.argv.slice(2), n = v => +v.toFixed(2); let mid = process.env.AT?.split(',').map(Number);
 const own = (x, y) => [(x - mid[0]) * c + (y - mid[1]) * s, -(x - mid[0]) * s + (y - mid[1]) * c], area = p => p.reduce((t, q, i) => { const r = p[(i + 1) % p.length]; return t + q[0] * r[1] - r[0] * q[1]; }, 0) / 2, show = p => `${p.length} corners, ${n(Math.abs(area(p)))} m2: ${JSON.stringify((area(p) < 0 ? [...p].reverse() : p).map(q => q.map(n)))}`;
 const straight = p => p.filter((q, i) => { const o = p[(i + p.length - 1) % p.length], r = p[(i + 1) % p.length], l = Math.hypot(r[0] - o[0], r[1] - o[1]); return Math.hypot(q[0] - o[0], q[1] - o[1]) > .03 && Math.abs((q[0] - o[0]) * (r[1] - o[1]) - (q[1] - o[1]) * (r[0] - o[0])) / (l || 1) > .02; });
 if (isNaN(+a)) {
-  const d = JSON.parse(fs.readFileSync(data + 'icons.json')), bytes = await unzip(d.data), v = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1); let at = 0;
+  const d = JSON.parse(fs.readFileSync(data + 'icons.json')), v = await unfold(d); let at = 0;
   for (const [name, x, y, high, faces] of d.list) {
     const mine = name.toLowerCase().includes(a.toLowerCase()), list = []; for (let f = 0; f < faces; f++) { const k = v[at + 1], p = []; at += 2; for (let i = 0; i < k; i++, at += 3) p.push([x + v[at] / 20, y + v[at + 1] / 20, v[at + 2] / 20]); if (mine) list.push(p); } if (!mine) continue;
     mid ||= [x, y]; const [mx, my] = mid; console.log(`${name}: middle ${mx}, ${my}, ${high} m high, turn ${n(turn * 180 / Math.PI)}`); const tops = new Map(); for (const p of list) { const h = p[0][2]; if (p.every(q => Math.abs(q[2] - h) < .06)) { const q = p.map(r => own(r[0], r[1])), m = Math.abs(area(q)); tops.set(n(h), (tops.get(n(h)) || 0) + m); } } console.log('level parts, height: m2 ', [...tops].filter(t => t[1] > 8).sort((p, q) => p[0] - q[0]).slice(0, 60).map(([h, m]) => `${h}: ${Math.round(m)}`).join(', '));

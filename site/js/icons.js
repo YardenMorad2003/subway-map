@@ -40,8 +40,8 @@ export const STYLED = `
     vec2 G = at / vec2(9., 7.8), F = fract(G), wideG = wide / vec2(9., 7.8);   // far off, single lit windows blur together, so light larger patches, as facade.js does
     float lit = mix(.05, step(.66, hash(vec3(floor(G) + 7.5, face))) * step(.12, F.x) * step(.18, F.y) * .5, 1. - smoothstep(.5, 1.4, max(wideG.x, wideG.y)));
     vec2 size = vec2(b.y - b.x, b.w - b.z) * cell; bool same = kind == 0 && dot(abs(sill.rgb - wall.rgb), vec3(1.)) < .02, old = kind < 2 && wall.a < .3 && more.y > .05 && size.x > .5 && size.x < 3.4 && size.y > .8 && size.y < 3.3; shades = .6; downtown = 1.;   // windows in a wall of stone or brick; all others are panes of glass from post to post
-    float high_ = min(above() * 2., 1.); if (!old && glass.a > .4) { float up = high_; glass.rgb *= 1. - .3 * up; up *= smoothstep(.1, .3, wall.a); c *= 1. - .48 * up; sill.rgb *= 1. - .5 * up; }   // from the air one looks down into dark rooms, and the frames look darker too
-    float odd = step(.86, who) * sharp; vec3 pane = glass.rgb * max(1. + 2.6 * more.x * (tone - .5), .25) + vec3(.075, .080, .085) * odd; float hole = X * Y, seen = hole;
+    float high_ = aloft(); if (!old && glass.a > .4) { float up = high_; glass.rgb *= 1. - .3 * up; up *= smoothstep(.1, .3, wall.a); c *= 1. - .48 * up; sill.rgb *= 1. - .5 * up; }   // from the air one looks down into dark rooms, and the frames look darker too
+    float odd = step(.86, who) * sharp; vec3 pane = glass.rgb * max(1. + 2.6 * more.x * (tone - .5), .25) + vec3(.075, .080, .085) * odd * (old ? 1. : 1. - .6 * high_); float hole = X * Y, seen = hole;
     if (old) { pane = mix(pane, vec3(.32, .31, .28), .16 * (1. - sharp)); if (same) sill.rgb *= below < 2.4 * cell.y ? .40 : fract(float(id_) * .618) < .45 ? .46 : fract(float(id_) * .618) < .75 ? .66 : .86; }   // panels between the floors, darker than the piers, most of all at the top
     if (kind == 2) {   // a net of triangles; the floors show through it
       float up = g.x + g.y, down = g.x - g.y, w = aa.x + aa.y, net = max(max(share(up, 0., sill.a, w), share(down, 0., sill.a, w)), share(g.y * 2. + sill.a * .5, 0., sill.a, aa.y * 2.)), floors = share(at.y / a.w, b.z, b.w, max(wide.y / a.w, .003));
@@ -70,8 +70,8 @@ export const STYLED = `
       if (wall.a >= .2 && cell.y > 2.4 && cell.y < 6.5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .007, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .007, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .5 * close * plate * max(d.x, d.y); }   // joints between plates of metal
     }
     #endif
-    if (!old) veil = max(veil, seen * .88 * high_);   // the sun lights paint, but goes through a pane
-    bend *= 1. - hole; warp = close * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a * (old ? .25 + 1.1 * fract(who * 7.3) * sharp + .55 * (1. - sharp) : .55 + .9 * tone), seen); if (uDay < 1.) {
+    veil = max(veil, seen * (old ? .65 * (1. - close) : .88 * high_));   // the sun lights paint, but goes through a pane
+    bend *= 1. - hole; warp = max(close, 2. * high_ * sharp) * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a * (old ? .25 + 1.1 * fract(who * 7.3) * sharp + .55 * (1. - sharp) : .55 + .9 * tone), seen); if (uDay < 1.) {
       vec3 key = vec3(floor(g), face); float floor_ = hash(vec3(floor(g.y), face, 4.5)), on = step(floor_ > .93 ? .12 : .60 + .32 * area, hash(key + .5)), q = hash(key + 2.7), dim = .16 + .52 * hash(key + 5.1) * hash(key + 8.3) + .10 * step(.93, floor_), at_ = mix(lit * .62 * smoothstep(.12, .22, seen), on * seen * dim, sharp) * (1. - uDay); if (inner >= 0.) at_ = mix(at_, on * inner * (.5 + .9 * dim) * (1. - uDay), close);
       vec3 flood = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); lampTone = at_ > glow ? (q < .52 ? vec3(1., .64, .30) : q < .80 ? vec3(1., .76, .46) : q < .94 ? vec3(1., .90, .72) : vec3(.70, .84, 1.)) : flood; if (at_ > glow && inner >= 0.) lampTone = mix(lampTone, innerTone, close); glow = max(glow, at_);
     }

@@ -5,13 +5,11 @@ usage: python3 tools/icons/scan_tops.py site/data/icons.json [NAME ...]      aft
 The scan of 2017 covers New York City, the one of 2014 (thinner) also Jersey City and Hoboken; both are free (NOAA Digital Coast 9306 and 4920). What a later building has on its roof is not in them:
 nothing is written for one that the scan doesn't show at its drawn height. For each roof the scan is laid over the drawn shape; what stands higher than drawn by more than 1.3 m becomes a box along the walls.
 """
-import base64
 import io
 import json
 import os
 import sys
 import threading
-import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import laspy
@@ -21,6 +19,8 @@ import pyproj
 import shapely
 import urllib3
 from scipy import ndimage
+
+from fold import unfolded
 
 HERE = os.path.dirname(os.path.abspath(__file__)); KEEP = os.environ.get('SCAN', '/tmp/scan'); STEP = .5; MOST = 9
 SCANS = {9306: (562538., 4482568., 47488.), 4920: None}   # number at NOAA and the octree's box: west, south, side
@@ -136,7 +136,7 @@ def large(b): return b[2] * b[3] > 60 or (b[5] - b[4] > 6.5 and b[2] * b[3] > 25
 
 
 if __name__ == '__main__':
-    path, *only = sys.argv[1:]; d = json.load(open(path)); v, at = np.frombuffer(zlib.decompress(base64.b64decode(d['data']), -15), '<i2').astype(float), 0; part, parts = map(int, os.environ.get('PART', '0/1').split('/')); f = HERE + '/tops.json'; old = json.load(open(f)) if os.path.exists(f) else {}
+    path, *only = sys.argv[1:]; d = json.load(open(path)); v, at = unfolded(d).astype(float), 0; part, parts = map(int, os.environ.get('PART', '0/1').split('/')); f = HERE + '/tops.json'; old = json.load(open(f)) if os.path.exists(f) else {}
     todo = []
     for name, x, y, _, count in d['list']:
         l = []

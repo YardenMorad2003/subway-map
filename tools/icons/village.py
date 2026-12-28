@@ -4,8 +4,9 @@ Outlines and heights are from the city's footprints and 3-D model or OpenStreetM
 bays and floors are counted where that was possible, sizes and colours are by eye. A plain guess says so.
 """
 import numpy as np
+import shapely
 
-from kit import Building, ccw, circle, modelled, rect, style
+from kit import Building, Model, ccw, circle, modelled, rect, style
 from lower import GRID, WALL, S, city, glazed, looks, osm, solid, stone, tone
 from ornament import Front, dome, finished, fronts, grown, lean, ledge, spire
 from wallst import scaled
@@ -123,8 +124,10 @@ def cooper():
     for z in (9.2, 15.4, 21.4): f.arches(9, .56, z, z + 4.4, dark, 1, f.width - 1, v=.5, steps=5)
     f.panel([(f.width / 2 + 1.5 * np.cos(q), 31 + 1.5 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 13)[:-1]], solid('e3dcc8'), .1); out.append(b)
     out.append(cooper41()); black = glazed('2f373c', '262f36', '3a444a', bay=1.6, floor=4.2, y=(.1, 1), shine=.7, vary=.22); out.append(osm('51 Astor Place', black, slope=black)); out.append(osm('Astor Place Tower', [(12.1, stone('d9d3c6', '4e5c63', bay=3, floor=6, x=(.12, .88), y=(.1, .9), gloss=.8)), (400, glazed('9db1ba', '7d99a8', '8ba3af', bay=1.6, floor=3.3, y=(.08, 1), shine=.7, vary=.25))]))
-    b = Building('The Standard, East Village', -3448.9, -247.5, -29.9); q = np.array([(-7, -4), (2, -5.4), (7, -4.6), (9, 2), (11.4, 10), (11, 22), (7, 26.4), (-7, 25.8), (-9.5, 20), (-8, 8)]); b.prism([(-12, -3), (12, -5), (12.2, 5), (17, 4.3), (16.6, 19.8), (11.4, 26.7), (-11.9, 26.2), (-11.6, 4.1)], 0, 9, stone('8d8a84', '4b575e', bay=3, floor=4.5)); w = S('e2e5e4', '8ba0aa', 'd5dad9', bay=1.5, floor=3.05, x=(.08, .72), y=(.12, .92), gloss=1, vary=.45, shine=.3)   # white and clear glass, wider towards the top; how much is a guess
-    b.loft([(9, scaled(q, .84)), (30, scaled(q, .9)), (56, scaled(q, 1)), (73.4, scaled(q, 1.03))], w, None); out.append(b); return out
+    # heights and outlines of this one from the laser scan of 2017: glass that leans out towards the west on its way up
+    b = Building('The Standard, East Village', -3449, -246.6, -29.9); low = stone('8d8a84', '4b575e', bay=3, floor=4.5); b.prism([(-12.5, -3), (6, -3), (6, 3), (-12.5, 4.5)], 0, 13, low); b.prism([(-12, 20), (5.6, 20), (5.6, 26), (-12, 26)], 0, 15.4, low); b.prism([(-12, 4.5), (15.6, 4.5), (15.6, 20), (-12, 20)], 0, 5, low)
+    w = S('e2e5e4', '8ba0aa', 'd5dad9', bay=1.5, floor=3.05, x=(.08, .72), y=(.12, .92), gloss=1, vary=.45, shine=.3); foot, body = [(-4.6, 4), (-1.5, 2.6), (3, 2.3), (15.2, 5), (15.8, 14), (14.4, 18.6), (9, 19.8), (-1, 20.2), (-4.4, 19.4)], [(-6, 3.6), (-1.6, 2.4), (3, 2.1), (15.4, 4.9), (16.2, 14), (14.6, 18.9), (9, 20.2), (-1.4, 21), (-6, 20)]
+    b.loft([(5, foot), (61.3, body)], w, None); b.prism([(-6, 3.6), (-1.6, 2.4), (10, 5.8), (10.4, 15), (2, 19.6), (-1.4, 21), (-6, 20)], 61.3, 71, w); b.prism([(-1.3, 7), (6.7, 7), (6.7, 15), (-1.3, 15)], 71, 75, w); out.append(b); return out
 
 
 def cooper41():
@@ -144,10 +147,14 @@ def cooper41():
 
 def village():
     out = []; red = stone('9a4f3e', '363b3f', 'cdbfa8', bay=3.1, floor=6.4, x=(.3, .7), y=(.16, .82), deep=.5); slate = solid('6f7679'); band = solid('cdbfa8')
-    b = modelled('Jefferson Market Library', 1082668, lambda z, n, c, low, high, area: False if z > 38 and np.hypot(c[0] - 6.5, c[1] - 17.2) < 7 else None if abs(n[2]) > .9 else slate if abs(n[2]) > .15 else red, GRID, 1.2, [38]); x, y = 6.6, 17.3; o = circle(x, y, 4.3, 8, 22.5); b.prism(o, 28, 43.6, stone('9a4f3e', bay=3.3, floor=15.6, x=(.3, .7), y=(.52, .86), start=28), False); ledge(b, o, 43, 1, .8, band); spire(b, grown(o, .4), 44, 53.4, slate); ledge(b, o, 34.4, .7, .4, band)
+    b = Building('Jefferson Market Library', -4155.3, 513.4, GRID); g = shapely.simplify(shapely.union_all(Model.read(1082668)[1]), .5); q = (np.array(shapely.get_parts(g)[0].exterior.coords)[:-1, :2] - (b.x, b.y)) @ b.R.T; b.prism(q, 0, 18.5, red, slate)   # outline from the city's footprints, heights of walls, roofs and tower from the laser scan of 2017
+    x, y = 7.2, 16.7; o = circle(x, y, 4.3, 8, 22.5); b.prism(o, 0, 43.6, stone('9a4f3e', bay=3.3, floor=15.6, x=(.3, .7), y=(.52, .86), start=28), False); ledge(b, o, 43, 1, .8, band); spire(b, grown(o, .4), 44, 53.4, slate); ledge(b, o, 34.4, .7, .4, band); ledge(b, o, 18.3, .7, .4, band)
     for i, f in enumerate(fronts(b, o)):
         if i % 2 == 0: m = f.width / 2; f.panel([(m + 1.25 * np.cos(q), 40.6 + 1.25 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 11)[:-1]], lit('jefferson clock', 'ece6d3', .8), .1)
-    p = [(-10.9, -21.8), (10.9, -21.8), (10.9, 12), (-10.9, 17.8)]; r = rect(0, -4, 20.8, 34); b.loft([(28.4, r), (35.6, [(0, -13.5), (0, -13.5), (0, 5.5), (0, 5.5)])], slate); f = Front(b, (10.9, -21), (10.9, 10)); f.gable(12, 24, 28.6, 6.6, solid('9a4f3e'), .3, -8, None, slate); f.gable(1, 9, 28.6, 4.6, solid('9a4f3e'), .3, -7, None, slate); f.box(12.4, 23.6, 19.2, 28.4, solid('9a4f3e'), .25); f.arches(2, .7, 20, 27.4, solid(DARK), 13, 23, v=.33); f.cornice(18.6, .6, .35, band); f.cornice(9.6, .6, .35, band); out.append(b)
+    b.loft([(18.5, [(-8.6, -10.6), (11.4, -10.6), (11.4, 3.4), (-8.6, 3.4)]), (27, [(-6.8, -3.6), (11.4, -3.6), (11.4, -3.6), (-6.8, -3.6)])], slate)   # one steep roof across, lower ones on both sides of it
+    b.loft([(18.5, [(-6.4, 3), (11.2, 3), (11.2, 12.4), (2, 13)]), (21.6, [(-3.6, 3), (9, 3), (9, 9.8), (3, 10.4)])], slate, slate); b.loft([(18.5, [(11.2, -10), (-7, -10), (-4.6, -14), (.6, -18), (11.2, -18.6)][::-1]), (21.6, [(9, -10), (-4.4, -10), (-2.6, -12.4), (1.4, -15.4), (9, -15.8)][::-1])], slate, slate)
+    for u, v, r, h in ((-8.4, 6, 1.7, 21.5), (8.6, -20, 2, 21)): b.prism(circle(u, v, r, 8), 0, h, solid('9a4f3e'), False); spire(b, circle(u, v, r + .3, 8), h, h + 4.5, slate)
+    f = Front(b, (11.6, -18.4), (11.6, 11)); f.gable(7.8, 21.8, 18.7, 8.4, solid('9a4f3e'), .3, -8, None, slate); f.gable(.6, 6.6, 18.7, 4, solid('9a4f3e'), .3, -5, None, slate); f.box(9, 20.6, 9.4, 18.5, solid('9a4f3e'), .25); f.arches(2, .7, 10.2, 17.6, solid(DARK), 9.4, 20.2, v=.33); f.cornice(8.8, .6, .35, band); f.cornice(4.4, .6, .35, band); out.append(b)
     marble, roof = stone('dcd7ca', '35393f', bay=3.4, floor=9, x=(.32, .68), y=(.16, .84), deep=.5), solid('8a8e8c'); b = Building('Grace Church', -3446.7, 223.7, -12.4); pale = solid('dcd7ca')   # white marble, with a spire that stops the view up Broadway
     for x0, x1, y0, y1, h, rise, along in ((-28, 16, -9.6, 2.2, 13.4, 6.2, 1), (4, 13.6, -22.9, 14, 13, 5.4, 0), (14, 31, 9, 24, 9, 7.5, 0), (16, 33.6, -24.4, -10.6, 14, 5, 1)):
         q = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; b.prism(q, 0, h, marble, False)
@@ -157,18 +164,21 @@ def village():
     b.prism(circle(-30, -4, 3.1, 8, 22.5), 27, 37, stone('dcd7ca', bay=2.4, floor=10, x=(.3, .7), y=(.1, .82), start=27), pale); spire(b, circle(-30, -4, 3.1, 8, 22.5), 37, 69.5, pale); out.append(b)
     amber, cream = stone('b98f68', '383c40', bay=4, floor=9.5, x=(.3, .7), y=(.18, .84)), solid('d9ccb1'); b = Building('Judson Memorial Church', -4094.3, 25.4, -32.8); p = [(-3.8, -15.4), (15.6, -15.4), (15.6, 15.4), (-3.8, 15.4)]; b.prism(p, 0, 17, amber, False); f = Front(b, (15.6, 15.4), (-3.8, 15.4)); f.gable(0, f.width, 17, 4.6, solid('b98f68'), .2, -30.8, cream, solid('9a5a45')); f.arches(3, .62, 6.4, 13.6, solid(DARK), 1.5, f.width - 1.5); f.arch(f.width / 2, 3.4, .3, 5.4, solid(DARK)); f.cornice(5.8, .5, .4, cream)
     t = rect(-8.4, 10.8, 8, 8); b.prism([(-15.7, -9.7), (-3.8, -9.7), (-3.8, 6.8), (-15.7, 6.8)], 0, 24, stone('b98f68', bay=2.6, floor=3.8)); b.prism(t, 0, 40, stone('b98f68', '383c40', bay=2.6, floor=3.9, x=(.3, .7), y=(.2, .78)), False); ledge(b, t, 33.4, .7, .5, cream); ledge(b, t, 39.4, 1.2, 1, cream); spire(b, grown(t, .7), 40.4, 43.6, solid('9a5a45')); out.append(b)   # the bell tower's height is by eye
-    b = Building("Lenox Health (O'Toole Building)", -4299.2, 861.4, -29.2); p = [(-15, -30.3), (30, -30.3), (30, 30.7), (-15, 31.3), (-15, -.3), (-29.9, -.3), (-29.9, -28.3), (-15, -28.3)]; p = [(-29.9, -28.3), (30, -30.3), (30, 30.7), (-15, 31.3), (-15, -.3), (-29.9, -.3)]; white = S('e6e5df', 'dcdbd4', bay=.6, floor=.6, x=(.04, .96), y=(.04, .96), gloss=.15, vary=.35); dark = solid('343c42')   # like a ship: white tiles, each layer out over the one below, scalloped at its foot
-    b.prism(grown(p, -5), 0, 7, glazed('50595e', '39464d', bay=2, floor=4.6), False)
-    for k, (z0, z1) in enumerate(((6.4, 13), (13, 19.6), (19.6, 26.9))):
-        r = grown(p, -4 + 2 * k); b.prism(r, z0, z1, white, None, solid('c9c8c2'))
+    b = Building("Lenox Health (O'Toole Building)", -4297.6, 861.3, -29.2); white = S('e6e5df', 'dcdbd4', bay=.6, floor=.6, x=(.04, .96), y=(.04, .96), gloss=.15, vary=.35); dark, tile = solid('343c42'), solid('c9c8c2')   # like a ship: white tiles, each layer out over the one below, scalloped at its foot; heights from the laser scan of 2017
+    p = [(-11.5, -30.3), (28.4, -30.3), (28.4, 30.2), (-11.5, 30.2)]; b.prism(grown(p, -3.4), 0, 6.4, glazed('50595e', '39464d', bay=2, floor=4.6), False)
+    for k, (z0, z1) in enumerate(((5.6, 11.9), (11.9, 18.4))):
+        r = grown(p, -2 + 2 * k); b.prism(r, z0, z1, white, None, tile)
         for i, f in enumerate(fronts(b, r)):
             if i in (0, 1, 2): n = int(round(f.width / 4.6)); [f.panel([(u - 1.75, z0), (u + 1.75, z0), (u + 1.25, z0 + 1.5), (u, z0 + 2.1), (u - 1.25, z0 + 1.5)], dark, .08) for u in f.spread(n, 1, f.width - 1)]
-    out.append(b)
-    p = [(-13.9, -28.5), (8.5, -12.2), (8.6, 5), (14, 8.9), (-.3, 28.4), (-12.6, 19.5), (-13.4, 18), (-12, 14.3), (-13.9, 7.3)]; b = Building('One Jackson Square', -4425.5, 1025.6, 25.2); w = S('8f9698', '6d8088', bay=1.3, floor=3.35, kind='bands', x=(.05, .95), y=(.1, .84), gloss=1, vary=.4, shine=.3)   # glass that ripples along Greenwich Avenue
+    b.prism([(-11.5, -29.8), (4.8, -29.8), (4.8, 28.8), (-11.5, 28.8)], 18.4, 22.4, white); b.prism([(-16.7, -31.4), (-11.5, -31.4), (-11.5, 30.6), (-16.7, 30.6)], 0, 27, white)
+    for y in np.linspace(-23, 21, 8): b.prism([(-10, y - 1.2), (3, y - 1.2), (3, y + 1.2), (-10, y + 1.2)], 22.4, 25.9, tile)   # the skylights in a row
+    b.prism(circle(21.6, -.4, 3.8, 14), 18.4, 24, white); b.prism(circle(5.5, 13.6, 7, 16), 18.4, 21.3, white); b.prism([(-31, -25), (-16.7, -25), (-16.7, -13), (-31, -13)], 0, 21.6, white); b.prism([(-31, -28.4), (-16.7, -28.4), (-16.7, -.4), (-31, -.4)], 0, 7.4, white); out.append(b)
+    p = [(-13.9, -28.5), (2, -17.2), (1.2, -.5), (11.4, 9.8), (.4, 27.4), (-12.6, 19.5), (-13.4, 18), (-12, 14.3), (-13.9, 7.3)]; b = Building('One Jackson Square', -4424.5, 1026.3, 25.2); w = S('8f9698', '6d8088', bay=1.3, floor=3.35, kind='bands', x=(.05, .95), y=(.1, .84), gloss=1, vary=.4, shine=.3)   # glass that ripples along Greenwich Avenue
     def wave(q, k, i0=8): l = []; q = np.array(q, float); [l.extend([a + (c - a) * t + np.array([(c - a)[1], -(c - a)[0]]) / np.hypot(*(c - a)) * (k * np.sin(t * np.pi * 5) if i == i0 else 0) for t in (np.linspace(0, 1, 20)[:-1] if i == i0 else (0,))]) for i, (a, c) in enumerate(zip(q, np.roll(q, -1, 0)))]; return l
-    b.prism(wave(p, 1.1), 0, 23.4, w); up = [(-10.3, -25.5), (.6, -17), (.8, -1), (14, 8.9), (-.3, 28.4), (-10.4, 21), (-10.4, 5)]; b.prism(wave(up, 1.1, 6), 23.4, 43, w); out.append(b)
+    b.prism(wave(p, 1.1), 0, 21.8, w); b.prism([(2, -17.2), (8.5, -12.2), (8.6, 5), (1.2, -1)], 0, 5.5, w)   # steps from the laser scan of 2017: seven floors along Greenwich Avenue, eleven where it meets Eighth
+    b.prism(wave([(-11.2, -25), (.6, -16.8), (.1, 0), (-3.9, 4.6), (-11.2, 11.6)], 1.1, 4), 21.8, 26.2, w); b.prism(wave([(0, -.6), (10.3, 10.4), (3.7, 21), (-.5, 25.8), (-10.3, 19.2), (-10.7, 11.6)], 1.1, 5), 21.8, 39.7, w); b.prism([(3.3, 5.6), (10.1, 12), (4.1, 20.4), (-4.3, 12.8)], 39.7, 44.6, w); out.append(b)
     p = [(13.9, -18.1), (1.7, -17.2), (-1.4, -13.9), (-1.9, -10.5), (.9, -5.1), (2.3, 2.9), (2.2, 5), (-.5, 9.7), (-.8, 14.3), (.4, 17.8), (22.7, 24.2), (22.7, 30.9), (4.6, 29.3), (-8.7, 30.9), (-15.9, 28.8), (-21, 23.4), (-22.8, 17.3), (-21.8, 11.2), (-16.7, 3.4), (-15, -2.5), (-15.3, -8.6), (-19.2, -18.9), (-17.7, -25.5), (-14.4, -29.1), (-9.9, -30.9), (4.4, -27.7), (14.3, -27.7)]
-    b = Building('160 Leroy Street', -5073.3, 16, -9.3); b.prism(p, 0, 58.2, S('dfe0da', '7b929d', bay=1.6, floor=3.9, kind='bands', x=(.03, .97), y=(.14, .84), gloss=1, vary=.3)); out.append(b); p = [(-22.3, -26.4), (22.2, -26.4), (22.2, .3), (13.7, 1.7), (13.7, 26.4), (-22.3, 26.4)]; b = Building('565 Broome', -4697.7, -660.4, -6.9); w = glazed('d3d8d7', '8ea5b0', 'b9c4c6', bay=1.5, floor=3.6, y=(.12, .98), shine=.45, vary=.25); b.prism(p, 0, 12, w)
+    b = Building('160 Leroy Street', -5072.3, 17.7, -9.3); w = S('dfe0da', '7b929d', bay=1.6, floor=3.9, kind='bands', x=(.03, .97), y=(.14, .84), gloss=1, vary=.3); b.prism(p, 0, 48.7, w); b.prism(circle(-7.4, 17, 9.6, 20), 48.7, 52.6, w); b.prism(circle(-8.2, -19, 9.4, 20), 48.7, 52.3, w); b.prism(circle(-9, 17.6, 5.8, 14), 52.6, 58.4, w); out.append(b); p = [(-22.3, -26.4), (22.2, -26.4), (22.2, .3), (13.7, 1.7), (13.7, 26.4), (-22.3, 26.4)]; b = Building('565 Broome', -4697.7, -660.4, -6.9); w = glazed('d3d8d7', '8ea5b0', 'b9c4c6', bay=1.5, floor=3.6, y=(.12, .98), shine=.45, vary=.25); b.prism(p, 0, 12, w)
     for x0 in (-21.4, .6): b.prism([(x0 + (10.3 + s * (10.3 - 3) + 3 * np.cos(q)), -14 + t * (12 - 3) + 3 * np.sin(q)) for s, t, a in ((-1, -1, 180), (1, -1, 270), (1, 1, 0), (-1, 1, 90)) for q in np.radians(np.linspace(a, a + 90, 5))], 12, 96, w)   # two towers with round glass corners; how they stand on the plot is by eye
     out.append(b)
     brass = S('8f7e62', '49565c', bay=2.4, floor=3.75, kind='bands', x=(.03, .97), y=(.42, .96), gloss=.85, shine=.2, vary=.35); b = city('New School University Center', 1088879, brass, turn=GRID, least=3); glass = glazed('9aa5a8', '5e7480', bay=1.4, floor=1.6)   # stairs climb behind slanting glass
