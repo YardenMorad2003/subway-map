@@ -1,4 +1,4 @@
-// Cars seen from the air: every parked row and the traffic between them, from where the real shapes of cars.js end to about 2.5 km away.
+// Cars seen from the air: every parked row and the traffic between them, from where the real shapes of cars.js end to about 2.5 km away (1.7 on phones).
 //
 // Which car stands where is what one meets close by (tools/life/far.mjs), so a row stays the same on the way down. The traffic is invented: cars stand a fixed distance apart on their lane, moved a little by chance, and the
 // shader moves the whole lane along, so a frame costs no JavaScript. Three forms: a body with a cabin, a box with windows painted on, and one flat piece. The lists are put together anew when the camera has moved some way.
@@ -8,8 +8,9 @@ import { SUNK } from './street-shapes.js';
 import { drive } from './life-moves.js';
 import { BOX, BUS, CAR, CELL, COACH, FIRST, LAST, MANY, PACE, PATCH, SIDE, SLOT, SUV, TINTS, TOWN, VAN } from './far-cars-data.js';
 
-const TOP = 1900, NEAR = 560, MIDDLE = 1250, FAR = 2700, FILES = 6, { min, max, floor, hypot } = Math;   // metres: how high the camera may be; how far each form reaches
-const ROOM = [[2600, 1100], [9000, 5200], [22000, 18000]];   // how many parked cars, and places in the traffic, fit in the list of each form
+const FILES = 6, { min, max, floor, hypot } = Math;
+/** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and places in the traffic, fit in the list of each form. cells: how many squares are kept. Phones get a third of it, half a megabyte of lists. */
+const WIDE = { top: 1900, near: 560, middle: 1250, far: 2700, room: [[2600, 1100], [9000, 5200], [22000, 18000]], cells: 14 }, SLIM = { top: 1100, near: 260, middle: 800, far: 1700, room: [[700, 400], [4000, 2400], [8000, 6600]], cells: 4 };
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
 const SHAPES = { [CAR]: [4.75, 1.84, .98, 1.46, -.41, .21, -.26, .05], [SUV]: [4.75, 1.96, 1.10, 1.74, -.485, .23, -.42, .06], [VAN]: [5.8, 2.06, 1.30, 2.45, -.5, .33, -.495, .21], [BOX]: [7.5, 2.5, 1.95, 3.35, -.5, .20, -.5, .20], [BUS]: [12.1, 2.6, 1.25, 3.1, -.5, .5, -.495, .492] };
 /** What drives by: shares in Manhattan and elsewhere, as [share, look]. */
@@ -56,21 +57,21 @@ const PAINT = `float part = mod(floor(vOn.w), 16.), night = 1. - uDay, alpha = v
 export class FarCars {
   /** @param ask loads and builds a square in the worker */
   constructor(small, ask) {
-    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.have = null; this.changed = false; this.count = 0; this.at = null; if (small) return;
-    const v4 = k => [CAR, SUV, VAN, BOX, BUS].map(s => new THREE.Vector4(...SHAPES[s].slice(k, k + 4))); this.uniforms = { uSize: { value: v4(0) }, uCabin: { value: v4(4) }, uTint: { value: TINTS.map(t => { const c = new THREE.Color(t).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); }) }, uPick: { value: picks }, uNow: { value: 0 }, uBusy: { value: 1 }, uFar: { value: FAR }, uNear: { value: new THREE.Vector2() }, uDay: shared.uDay, uHaze: shared.uHaze };
+    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.have = null; this.changed = false; this.count = 0; this.at = null; this.size = small ? SLIM : WIDE; const { far, room } = this.size;
+    const v4 = k => [CAR, SUV, VAN, BOX, BUS].map(s => new THREE.Vector4(...SHAPES[s].slice(k, k + 4))); this.uniforms = { uSize: { value: v4(0) }, uCabin: { value: v4(4) }, uTint: { value: TINTS.map(t => { const c = new THREE.Color(t).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); }) }, uPick: { value: picks }, uNow: { value: 0 }, uBusy: { value: 1 }, uFar: { value: far }, uNear: { value: new THREE.Vector2() }, uDay: shared.uDay, uHaze: shared.uHaze };
     const m = this.material = new THREE.MeshLambertMaterial({ transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', VERTEX).replace('#include <beginnormal_vertex>', PLACE)
         .replace('#include <begin_vertex>', `vec3 transformed = show > .004 ? vec3(at.x + own.x * on.x - own.z * on.y, own.y - ${SUNK}, at.y + own.x * on.y + own.z * on.x) : vec3(at.x, -9., at.y);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; uniform vec3 uHaze; uniform vec4 uCabin[5]; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind;`).replace('#include <color_fragment>', PAINT).replace('#include <opaque_fragment>', `if (part != ${SHADE}.) outgoingLight = mix(outgoingLight, uHaze, (part == ${GLASS}. ? .10 : .045) * uDay * max(dot(normal, vec3(viewMatrix[1])) + .25, 0.)); outgoingLight += glow;\n#include <opaque_fragment>`); };
     this.lists = [0, 1, 2].map(form => [0, 1].map(k => {
-      const g = body(form), most = ROOM[form][k], add = name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }, spot = add('spot'), lane = k ? add('lane') : null; g.instanceCount = 0;
+      const g = body(form), most = room[form][k], add = name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }, spot = add('spot'), lane = k ? add('lane') : null; g.instanceCount = 0;
       if (!k) g.setAttribute('lane', new THREE.InstancedBufferAttribute(new Float32Array(4), 4, false, 1e6)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = mesh.visible = false; mesh.receiveShadow = true; mesh.renderOrder = 3.2; this.object.add(mesh); return { mesh, g, spot, lane, most, n: 0, faces: g.index.count / 3 };
     })); this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3(); this.was = new THREE.Vector3(); this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
   /** Before each frame. `parked` and `driven`: how far from the camera the real shapes of cars.js reach, for standing and for moving cars; `pixel`: how much of the view a pixel takes; `most`: how much to draw on slow devices, 1 to 0; `cover`: what houses hide (hidden.js). Down in the street only the next kilometre counts. */
   update(camera, on, hour, parked, driven, pixel, most = 1, cover = null) {
-    const p = camera.position; if (this.small || !this.have) return; this.object.visible = on && p.y < TOP; if (!this.object.visible) { this.at = null; return; }
-    const u = this.uniforms, up = min(1, max(0, (p.y - 20) / 130)), far = u.uFar.value = min(FAR - max(0, p.y - TOP + 400) * (FAR - TOP) / 400, 2.8 / pixel) * (.5 + .5 * most) * (.42 + .58 * up), ms = performance.now(); u.uNow.value = this.still ? 0 : Date.now() / 1000 % 3600; u.uBusy.value = drive(hour % 24); u.uNear.value.set(parked, driven);
+    const p = camera.position, { top, near: NEAR, middle: MIDDLE, far: FAR, cells } = this.size; if (!this.have) return; this.object.visible = on && p.y < top; if (!this.object.visible) { this.at = null; if (this.small && p.y > 1500) this.cells.clear(); return; }
+    const u = this.uniforms, up = min(1, max(0, (p.y - 20) / 130)), far = u.uFar.value = min(FAR - max(0, p.y - top + 400) * (FAR - top) / 400, 2.8 / pixel) * (.5 + .5 * most) * (.42 + .58 * up), ms = performance.now(); u.uNow.value = this.still ? 0 : Date.now() / 1000 % 3600; u.uBusy.value = drive(hour % 24); u.uNear.value.set(parked, driven);
     camera.getWorldDirection(this.was); if (this.at && !this.fresh && p.distanceTo(this.at) < 10 + 35 * up && this.was.dot(this.way) > .998 && this.fov === camera.projectionMatrix.elements[0] && Math.abs(this.reach - far) < 40) return;
     this.fresh = false; this.way.copy(this.was); (this.at ||= new THREE.Vector3()).copy(p); this.fov = camera.projectionMatrix.elements[0]; this.reach = far; const { planes } = this.seen.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.z * z + constant < -r) return false; } return true; }, x = p.x, y = -p.z, side = v => floor(v / CELL); for (const l of this.lists.flat()) l.n = 0;
@@ -78,7 +79,7 @@ export class FarCars {
       const k = i + '_' + j, gap = hypot(max(i * CELL - x, 0, x - (i + 1) * CELL), max(j * CELL - y, 0, y - (j + 1) * CELL), p.y); if (!this.have.has(k) || gap > far || !sees((i + .5) * CELL, -(j + .5) * CELL, CELL * .75)) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.still) this.gather(c, i, j, p, far, up > .5 ? NEAR * most : 0, MIDDLE * most, parked, driven, sees, cover);
     }
-    if (this.cells.size > 14) for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > 14) this.cells.delete(k);
+    if (this.cells.size > cells) for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > cells) this.cells.delete(k);
     this.count = this.faces = 0; for (const { mesh, g, spot, lane, n, faces } of this.lists.flat()) { mesh.visible = n > 0; g.instanceCount = n; this.count += n; this.faces += n * faces; if (n) for (const a of [spot, lane]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
   }
   /** Puts the patches of a square that are in the picture into the lists. */

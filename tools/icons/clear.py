@@ -1,4 +1,4 @@
-"""Takes the plain shapes out of site/data where icons.json has a building drawn by hand: from d/ (the city), m/ (outside it) and f/ (both, from further away).
+"""Takes the plain shapes out of site/data where icons.json, or grounds.json with its stadiums and park buildings, has something drawn by hand: from d/ (the city), m/ (outside it) and f/ (both, from further away).
 
 usage: python3 tools/icons/clear.py site/data      after build.py; needs numpy, shapely, pandas and node; safe to run again
 """
@@ -63,7 +63,9 @@ def far(site, marks, kind):
 
 
 if __name__ == '__main__':
-    site = sys.argv[1]; marks = outlines(site); places = near(site, marks)
+    site = sys.argv[1]; marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
+    if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
+    places = near(site, marks)
     if places:
         with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
     left = near(site, marks); print(len(marks), 'drawn buildings;', len(places) - len(left), 'plain ones taken out of d/,', len(left), 'left there,', far(site, marks, 'm'), 'out of m/,', far(site, marks, 'f'), 'out of f/')
