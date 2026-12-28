@@ -3,8 +3,10 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 import { bytes } from './bytes.js';
-export const [STOOP, SIDE, STEP, HOOD, FENCE, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 19 }, (_, i) => i);
+import { NO_DOOR, pack, pave, plan } from './rowhouses.js';
 import { pane, threes, trimOf, wallColour } from './walls-same.js';
+
+export const [STEP, HOOD, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 16 }, (_, i) => i);
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
 const NET = 25, W = 14, { floor, max, min, hypot, fround: f32 } = Math, fract = v => v - floor(v);
 
@@ -22,28 +24,27 @@ export function keep(cell, walls) { kept.delete(cell); kept.set(cell, walls); if
 /** Pieces of line in a grid, to look up what is near. */
 class Net {
   constructor() { this.at = new Map(); this.lines = []; }
-  add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 8); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
-  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. */
+  add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 2); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
+  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. `into` says whether that line leads into an area (true) or out of one. */
   hit(x, y, u, v, far) {
-    let best = far; const seen = new Set(), L = this.lines;
-    for (let s = 0; s <= far + 8; s += 8) { const l = this.at.get(floor((x + u * min(s, far)) / NET) * 1000 + floor((y + v * min(s, far)) / NET)); if (!l || seen.has(l)) continue; seen.add(l);
-      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) best = t; } }
+    let best = far; this.into = true; const seen = new Set(), L = this.lines;
+    for (let s = 0; s < far + 2; s += 2) { const l = this.at.get(floor((x + u * min(s, far)) / NET) * 1000 + floor((y + v * min(s, far)) / NET)); if (!l || seen.has(l)) continue; seen.add(l);
+      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) { best = t; this.into = over > 0; } } }
     return best;
   }
 }
 
-/** The curbs in a square's streets; street-shapes.js and tools/streets/pack.py describe the numbers. */
+/** The curbs in a square's streets, and the edges of its sidewalks; street-shapes.js and tools/streets/pack.py describe the numbers. */
 function curbs(b) {
-  const net = new Net(); let at = 8; const number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; };
+  const net = new Net(), walks = new Net(); let at = 8; const number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; };
   for (let t = 0; t < 16; t++) { const ox = t % 4 * 500, oy = floor(t / 4) * 500, cut = v => v === 0 || v === 5000;
-    for (let n = number(); n > 0; n--) { const kind = number(); number(); for (let r = number(); r > 0; r--) { const p = []; let x = 0, y = 0; for (let c = number(); c > 0; c--) { x += number(); y += number(); p.push(x, y); } if (kind) continue;
-      for (let i = 0, m = p.length; i < m; i += 2) { const a = p[i], c = p[i + 1], d = p[(i + 2) % m], e = p[(i + 3) % m]; if (a === d && cut(a) || c === e && cut(c)) continue; net.add(a / 10 + ox, c / 10 + oy, d / 10 + ox, e / 10 + oy); } } } }
-  return net;
+    for (let n = number(); n > 0; n--) { const kind = number(); number(); for (let r = number(); r > 0; r--) { const p = []; let x = 0, y = 0; for (let c = number(); c > 0; c--) { x += number(); y += number(); p.push(x, y); }
+      for (let i = 0, m = p.length; i < m; i += 2) { const a = p[i], c = p[i + 1], d = p[(i + 2) % m], e = p[(i + 3) % m]; if (a === d && cut(a) || c === e && cut(c)) continue; (kind ? walks : net).add(a / 10 + ox, c / 10 + oy, d / 10 + ox, e / 10 + oy); } } } }
+  return [net, walks];
 }
 
 // As in facade.js.
 const GRID = [[2.7, 3.1], [2.05, 3.4], [2.3, 3.7], [1.6, 3.9], [3.7, 2.85], [3.3, 2.9], [4.6, 4.4], [1.75, 4.1], [2.9, 3.2]], CLOTH = [[.03, .10, .06], [.20, .02, .03], [.02, .035, .10], [.025, .025, .028], [.36, .03, .02], [.03, .12, .09], [.16, .07, .03], [.30, .28, .24]], IRON = [[.012, .012, .013], [.012, .012, .013], [.02, .035, .025], [.05, .02, .015]];
-const pack = c => c.reduce((s, v, i) => s + Math.round(255 * min(1, max(0, v)) ** (1 / 2.2)) * 256 ** i, 0);   // a linear colour as one number
 
 /** Everything a wall's drawing depends on, worked out as facade() does. Distances along a wall run from its end to its start, as measure() has them. */
 export function wallOf(w, i) {
@@ -57,18 +58,34 @@ export function wallOf(w, i) {
 
 /** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json. */
 export async function places(cell, make, ground, real) {
-  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), roads = ground ? curbs(ground) : new Net(), solid = new Net(), out = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
+  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), [roads, walks] = ground ? curbs(ground) : [new Net(), new Net()], solid = new Net(), out = [], homes = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
   const pairs = (text, size) => { if (!text) return []; const v = bytes(text), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };
   const cafes = pairs(real?.cafes?.[cell], 3), tables = new Map(); for (const [x, y, many] of cafes) tables.set(key(x, y), [...tables.get(key(x, y)) || [], [x, y, many]]);
-  for (let i = 0; i < w.length; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.long > 1.6 && v.high > 2.6 && v.kind < 8.5) front(v); }
-  return { list: new Float32Array(out) };
+  for (let i = 0; i < w.length;) {   // a building at a time
+    const id = w[i + 13], own = []; for (; i < w.length && w[i + 13] === id; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.high > 2.6 && v.kind < 8.5) own.push(v); }
+    for (const v of own) if (v.long > .8) v.gap = strip(v); before(own); for (const v of own) if (v.long > (v.k === 1 ? .8 : 1.6)) front(v);
+  }
+  return { list: new Float32Array(out), homes: new Float32Array(homes) };
+
+  /** How far the sidewalk begins from a wall: no plan of the streets covers what lies between. 0 where it touches. */
+  function strip(v) { const far = v.k === 1 ? 12.5 : 7.5; let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 13), c = roads.hit(...a, 16); if (!roads.into) return 0; if (d < far && d < c - 1) most = max(most, d); } return most; }
+  /** Pave that, or the photo of the ground would show there. The walls of a building that look the same way get one piece, from the one furthest back. */
+  function before(own) {
+    const sides = []; const first = v => v.long + (v.k === 1 && v.flag < NO_DOOR - 4 ? 1e3 : 0); for (const v of [...own].sort((a, b) => first(b) - first(a))) { if (v.k === 5) continue; let g = sides.find(g => g.v.nx * v.nx + g.v.ny * v.ny > .5); if (!g) sides.push(g = { v, all: [] }); g.all.push(v); }
+    for (const { v, all } of sides) {
+      let from = 1e9, to = -1e9, a = 1e9, b = -1e9, fenced = 0; for (const o of all) for (const s of [0, o.long]) { const [x, y] = o.at(s), d = (x - v.x) * v.nx + (y - v.y) * v.ny, l = (x - v.x) * v.tx + (y - v.y) * v.ty; from = min(from, d); a = min(a, l); b = max(b, l); if (o.gap) to = max(to, d + o.gap); }
+      for (const o of all) o.mates = all.length; if (to - from < .05 || b - a < .8) continue; to = min(to + .08, from + (v.k === 1 ? 14 : 9));
+      if (to - from > .8) for (let q = 0; q < 5; q++) { const [x, y] = v.at(a + (b - a) * (.02 + .24 * q)); to = min(to, from + max(0, roads.hit(x + v.nx * (from + .05), y + v.ny * (from + .05), v.nx, v.ny, 16) - .3)); }   // never into the road
+      if (to - from > .05) v.paved = [a, b, from, to];
+    }
+  }
 
   function front(v) {
     const { long, k, n, cx, cy, foot, high, shops, face, own, own3, seed, turn } = v, add = (kind, along, off, up, turned, sx, sy, sz, seed, colour) => { const [x, y] = v.at(along); out.push(kind, x + v.nx * off, y + v.ny * off, up, turn + turned, sx, sy, sz, floor(seed * 255.99), typeof colour === 'number' ? colour : pack(colour)); };
     const luck = q => chance(v.x * 1.7 + q * 9.1, v.y + v.long + q * 3.7), clear = (a, b, deep, from = .15) => { for (const s of b - a > 1.4 ? [a, (a + b) / 2, b] : [a, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * from, y + v.ny * from, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return solid.hit(x + v.nx * (deep + from) * .5, y + v.ny * (deep + from) * .5, v.tx, v.ty, b - a) >= b - a && solid.hit(x + v.nx * deep, y + v.ny * deep, v.tx, v.ty, b - a) >= b - a; };   // nothing of a house in the way
-    const curb = s => { const [x, y] = v.at(s); return roads.hit(x, y, v.nx, v.ny, 16); }, C = curb(long / 2), street = C < 16, [mx, my] = v.at(long / 2), shed = high > 5 && street && shedded(mx, my), iron = IRON[floor(luck(1) * 4)], stone = v.wall.map(c => c * .95);
+    const curb = s => { const [x, y] = v.at(s); const d = roads.hit(x, y, v.nx, v.ny, 16); return roads.into ? d : 0; }, C = curb(long / 2), street = C < 16, [mx, my] = v.at(long / 2), shed = high > 5 && street && shedded(mx, my), iron = IRON[floor(luck(1) * 4)], stone = v.wall.map(c => c * .95);
     const busy = [];   // stretches of the ground floor that are taken
 
     if (shed) {   // bays of about 2.4 m, out to just before the curb
@@ -76,24 +93,10 @@ export async function places(cell, make, ground, real) {
       if (deep > 1.5) for (let q = 0; q < bays; q++) { const s = (q + .5) * wide; if (curb(s) > deep + .2 && clear(s - wide * .45, s + wide * .45, deep)) add(SHED, s, .06, 0, 0, deep, 1, wide, (q % 2 ? .51 : .01) + (q ? 0 : .25) + (q === bays - 1 ? .125 : 0), tone); }
     }
 
-    // Row houses: a stoop up to the parlour floor, and the sunken yard beside it behind an iron fence.
-    if (k === 1 && !shops && n > .5) {
-      const last = own >= .5, s = ((last ? n - 1 : 0) + .5) * cx, room = min(curb(s), 9);
-      if (foot > 0 && !shed && long > 3.4) {
-        const deep = min(3.7, room - 1.9), masonry = v.grey < .42 && own3 < .45, bits = (masonry ? 1 / 256 : 0) + luck(3) * .99, tone = (m => m)(v.lin[1] / max(v.lin[0], .001) < .6 ? stone.map(c => (c + (stone[0] + stone[1] + stone[2]) / 3 * .7) / 1.7) : stone); let out_ = 0;
-        if (deep >= 2.45 && clear(s - .95, s + .95, deep)) { add(STOOP, s, 0, 0, 0, deep, foot, 1, masonry ? .2 + luck(3) * .2 : .6 + luck(3) * .2, tone); out_ = deep; busy.push([s - 1, s + 1]); }
-        else if (room > 2.9 && long > 5.1 && clear(last ? s - 3.9 : s - .95, last ? s + .95 : s + 3.9, 1.3)) { add(SIDE, s, 0, 0, 0, 1.25, foot, last ? -1 : 1, luck(3), tone); out_ = 1.25; busy.push([last ? s - 3.9 : s - 1, last ? s + 1 : s + 3.9]); }
-        if (out_ && own3 > .3 && min(2.75, cy * .84) > 2.5) add(HOOD, s, 0, foot + min(2.75, cy * .84) + .13, 0, 1, 1, 1, luck(4), stone.map(c => c * 1.04));
-        const yard = min(1.55, room - 2.1); if (out_ > 2 && yard > .8 && luck(5) < .9) {
-          const from = last ? .06 : s + 1.02, to = last ? s - 1.02 : long - .06, parts = max(1, Math.round((to - from) / 1.25)), wide = (to - from) / parts; if (to - from > .9 && clear(from, to, yard + .05)) {
-            for (let q = 0; q < parts; q++) add(FENCE, from + (q + .5) * wide, yard, 0, 0, 1, 1, wide, q % 3 ? .2 : .7, iron); add(FENCE, last ? from : to, yard / 2, 0, Math.PI / 2, 1, 1, yard, .7, iron);
-            const many = floor(luck(7) * 3.6), side = last ? 1 : -1; for (let q = 0; q < many; q++) add(BIN, (last ? to - .45 : from + .45) - side * q * .68, .42 + luck(q + 30) * .1, 0, (luck(q + 8) - .5) * .3, 1, 1, 1, luck(q + 11), [.05, .055, .06]);
-            if (luck(12) < .6) for (let q = 0; q < 2; q++) add(PLANT, (last ? from + .45 : to - .45) + side * q * .9, yard - .42, 0, luck(q + 13) * 6, .8 + .4 * luck(q + 15), .8 + .5 * luck(q + 17), 1, luck(q + 19), [.30, .12, .06]);
-          }
-        }
-      } else if (!foot && room > 1.8 && clear(s - .7, s + .7, .8)) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), stone); busy.push([s - .8, s + .8]); }
-    }
-    if (k === 5 && !shops && n > .5) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
+    if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, f32(seed), 7) < .16 });
+    if (v.paved) pave(add, v, k === 1 && !shops, luck);
+    if (long < 1.6) return;
+    if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
 
     // A lobby in the middle: on some a canopy, out to the curb where there is a doorman.
     const lobby = !shops && long > 8 && k !== 3 && k !== 1 && k < 5, mid = long / 2;
