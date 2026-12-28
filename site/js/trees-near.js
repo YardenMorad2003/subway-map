@@ -15,13 +15,17 @@ export { IVY, LITTER, NEEDLE };
 const table = [   // width, height and middle of the crown (in half crowns), and its green
   [1.08, .95, 1.62, .092, .134, .043], [1.08, 1.3, 1.92, .080, .120, .042], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .090, .134, .042], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary
+/** 0 for someone in the street, 1 for a camera high above the trees. */
+export const ALOFT = 'float aloft() { return smoothstep(35., 130., cameraPosition.y); }';
 export const KINDS = {
   uniform: { value: table.map(t => new THREE.Vector3(...t)) },
   shape: `uniform vec3 uKind[8]; const vec3 GREEN[8] = vec3[8](${table.map(t => `vec3(${t.slice(3)})`)});
     float middle(int sort, float big) { return big * uKind[sort].z + 1.2; }
     float swap(vec2 span, float own) { return mix(span.x + 9., span.y - 6., fract(own * 29.)); }   // at what distance the card takes over: every tree has its own, so that few are half gone at a time
     float lamp(float size, float own, float height) { return size < 0. && fract(own * 17.) < .6 ? smoothstep(12., 3.5, height) : 0.; }   // trees in the sidewalk, whose size is stored as less than nothing, may stand by a street light
-    vec3 green(int sort, float own) { return GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); }
+    ${ALOFT}
+    /** From the air a wood is deep and a little dusty, with trees of olive among those of a dark, cool green. */
+    vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.60, .72, .84), vec3(.90, .92, .78), smoothstep(.15, 1., fract(own * 47.))), up) : c; }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
@@ -32,11 +36,11 @@ export const KINDS = {
 export const READ = `vec3 readLeaf(vec3 t) { float y = dot(t, vec3(.299, .587, .114)); return vec3(y * y * 4.05, clamp((t.b - y) * 1.41 + .5, 0., 1.), clamp((t.r - y) * 2.377 + .5, 0., 1.)); }`;
 
 /** Dimmer and bluer after dark, and warm where a street light is near. */
-export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .42) * .16 * vLamp * (1. - uDay); diffuseColor.rgb *= mix(vec3(.2, .24, .34), vec3(1.), uDay);';
+export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .42) * .16 * vLamp * (1. - uDay); diffuseColor.rgb *= mix(vec3(.2, .24, .34) * (1. + .8 * aloft()), vec3(1.), uDay);';
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
-export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = texture( shadowMap, shadowCoord.xyz );');
+export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
 /** Sunlight that shines through the leaves towards you. */
-export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40);`;
+export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft());`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
 export const LOOKS = [.1, .675, 1.25], PICTURE = { side: 1.24, x: 1 / 2.5, y: 1 / 3.4, low: -2.14 };
 
@@ -98,7 +102,7 @@ export class NearTrees {
         vAt = vec4(leaf.xy, float(sheet), leaf.w); vec3 lit = normal * mirror; lit.xz = turn * lit.xz; vLit = mat3(viewMatrix) * lit; vFade = (1. - smoothstep(0., 5., far - swap(uFar, own))) * (spray ? 1. : smoothstep(.8, 2., close)); { vec3 h = (hub * mirror + (spray ? position * mirror * grown * .7 : vec3(0.))) * .9; h.xz = turn * h.xz; float b = dot(h, uSunWay), deep = -b + sqrt(max(b * b + 1. - dot(h, h), 0.)); vSunny = hub.y < -1.1 ? 1. : .12 + .88 * exp(-1.9 * max(deep - .12, 0.)); }   // how much sun is left after its way through the crown
         vLamp = lamp(tree.z, own, transformed.y); vLost = season.y * .8; vPick = pick; transformed.y += lift;
         float hue = mix(.86, 1.14, pick); if (wood) vTint = vTint2 = mix(vec3(1.05), vec3(.80, .77, .72), own); else if (sheet == ${IVY}) { vTint = vec3(.030, .068, .020) * hue; vTint2 = vec3(.050, .105, .028) * hue; } else { vTint = dress(sort, own, .12, season.x) * hue; vTint2 = dress(sort, own, .88, season.x) * hue; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <common>', `#include <common>\nuniform lowp sampler2DArray uLeaves; uniform float uDay; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; ${READ}`).replace('#include <color_fragment>', `
+      s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <common>', `#include <common>\nuniform lowp sampler2DArray uLeaves; uniform float uDay; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; ${ALOFT} ${READ}`).replace('#include <color_fragment>', `
         vec4 t = texture(uLeaves, vAt.xyz, -.6); int sheet = int(vAt.z + .5); bool wood = sheet >= ${ROUGH} && sheet <= ${SMOOTH}; float solid = 1., thin = 1.; vec3 c;
         if (wood) c = t.rgb * t.rgb * vTint;
         else {   // from close by a leaf has a sharp edge; where many share a pixel, they cover as much of it as the picture says
@@ -121,6 +125,8 @@ export class NearTrees {
   /** Take the small pictures for the far cards. */
   draw() {
     const { renderer } = this, wide = this.small ? 64 : 128, high = wide * 1.5, target = this.target = new THREE.WebGLArrayRenderTarget(wide, high, 48, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), room = this.pictures.value = target.texture;
+    // Each is drawn larger first and then shrunk, or single leaves would leave hard dots in it.
+    const fold = this.small ? 2 : 4, large = new THREE.WebGLRenderTarget(wide * fold, high * fold, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), shrink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLarge: { value: large.texture } }, vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D uLarge; varying vec2 vAt; void main() { gl_FragColor = textureLod(uLarge, vAt, ${Math.log2(fold)}.); }` }), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shrink), table = new THREE.Scene(); sheet.frustumCulled = false; table.add(sheet);
     const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uLeaves: this.sheet, uKind: { value: null }, uRight: { value: null }, uUp: { value: null }, uOut: { value: null } }, vertexShader: `attribute vec4 leaf, face; attribute vec3 hub; uniform vec3 uKind, uRight, uUp, uOut; varying vec4 vAt; varying vec3 vLie; varying float vFacing;
         void main() { bool spray = leaf.z < ${ROUGH - .5}; vec3 p = hub + position * (leaf.z > ${IVY - .5} ? 0. : 1.) / uKind.xyx; vAt = leaf; vLie = vec3(dot(normal, uRight), dot(normal, uUp), dot(normal, uOut)); vFacing = spray ? smoothstep(.12, .34, abs(dot(face.xyz, uOut))) : 1.; gl_Position = vec4(dot(p, uRight) * ${2 * PICTURE.x}, (dot(p, uUp) - ${PICTURE.low}) * ${2 * PICTURE.y} - 1., -dot(p, uOut) * .3, 1.); }`,
       fragmentShader: `uniform lowp sampler2DArray uLeaves; varying vec4 vAt; varying vec3 vLie; varying float vFacing; ${READ}
@@ -128,10 +134,10 @@ export class NearTrees {
     const scene = new THREE.Scene(), eye = new THREE.Camera(), was = renderer.getRenderTarget(), clear = renderer.getClearAlpha(), u = mat.uniforms; renderer.setClearAlpha(0);
     this.models.forEach((m, k) => {
       const g = new THREE.BufferGeometry(); Object.assign(g.attributes, m.attributes); g.setIndex(m.index); g.boundingSphere = AROUND; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; scene.add(mesh); u.uKind.value = KINDS.uniform.value[k];
-      for (let i = 0; i < 6; i++) { const a = i < 3 ? .4 : 2.2, e = LOOKS[i % 3]; u.uOut.value = new THREE.Vector3(cos(e) * sin(a), sin(e), cos(e) * cos(a)); u.uRight.value = new THREE.Vector3(cos(a), 0, -sin(a)); u.uUp.value = new THREE.Vector3().crossVectors(u.uOut.value, u.uRight.value); room.mipmapsAutoUpdate = k === 7 && i === 5; renderer.setRenderTarget(target, k * 6 + i); renderer.clear(); renderer.render(scene, eye); }
+      for (let i = 0; i < 6; i++) { const a = i < 3 ? .4 : 2.2, e = LOOKS[i % 3]; u.uOut.value = new THREE.Vector3(cos(e) * sin(a), sin(e), cos(e) * cos(a)); u.uRight.value = new THREE.Vector3(cos(a), 0, -sin(a)); u.uUp.value = new THREE.Vector3().crossVectors(u.uOut.value, u.uRight.value); room.mipmapsAutoUpdate = k === 7 && i === 5; renderer.setRenderTarget(large); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(target, k * 6 + i); renderer.clear(); renderer.render(table, eye); }
       scene.remove(mesh); g.attributes = {}; g.setIndex(null); g.dispose();   // the model's own lists stay
     });
-    renderer.setRenderTarget(was); renderer.setClearAlpha(clear); mat.dispose();
+    renderer.setRenderTarget(was); renderer.setClearAlpha(clear); mat.dispose(); shrink.dispose(); sheet.geometry.dispose(); large.dispose();
   }
   start() { if (!this.asked) { this.asked = true; const { visit } = this; this.load().catch(e => { console.warn('Leaves did not load', e); setTimeout(() => { if (visit === this.visit) this.asked = false; }, 20000); }); } }
   /** Make room for n trees in a list. three.js remembers how many the first one held, and must forget it. */
@@ -140,8 +146,9 @@ export class NearTrees {
   /** Pick the trees in view near the camera, again only after it has moved or turned a little. */
   update(camera, dt) {
     this.camera = camera;
-    const p = camera.position, low = p.y < this.reach + 25, e = camera.projectionMatrix.elements, lens = e[0] * 31 + e[5] + this.trees.share, slow = this.trees.most < 1 ? .6 : 1;
-    const goal = low ? min(this.reach * slow, this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
+    const p = camera.position, low = p.y < 95,   // from higher up the cards look better: a crown shown with few sprays has holes
+       e = camera.projectionMatrix.elements, lens = e[0] * 31 + e[5] + this.trees.share, slow = this.trees.most < 1 ? .6 : 1;
+    const goal = low ? min(this.reach * slow * (1 - .5 * min(max(p.y - 40, 0) / 55, 1)), this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
     if (!this.stale && lens === this.lens && far === this.last && p.distanceToSquared(this.at) < 9 && this.turn.dot(camera.quaternion) ** 2 > .9998) return;
     this.stale = false; this.lens = lens; this.last = far; this.at.copy(p); this.turn.copy(camera.quaternion); this.pick(far, low);
     // Too many of them: come a little closer next time.
