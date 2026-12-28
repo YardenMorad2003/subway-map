@@ -75,7 +75,7 @@ export class City {
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
     const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
     this.shops = new Shops(this.base, small, this.signs, this.fronts); this.shops.open = (x, y) => this.over(x, y) < 4;
-    this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
+    this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small); this.grounds = small ? null : new Places(this.base, small, 'grounds.json');   // parks and stadiums as one sees them from the air
     this.workers = Array.from({ length: small ? 1 : Math.min(4, Math.max(1, navigator.hardwareConcurrency >> 1)) }, () => new Helper(new URL('./city-worker.js', import.meta.url), small ? 4000 : 0, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.shore = new Shore(this); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
@@ -156,7 +156,7 @@ ${ROOF}
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
-    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, ...(this.grounds ? [this.grounds.object] : []), this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const late = extra?.what && !extra.what.plan ? undefined : kind === 'solids' ? 700 : LATER[file], real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
@@ -388,7 +388,7 @@ ${ROOF}
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await ready.prepare(o); }
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
-  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
+  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; if (this.grounds) this.grounds.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
