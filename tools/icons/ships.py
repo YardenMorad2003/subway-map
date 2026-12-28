@@ -1,4 +1,4 @@
-"""Museum ships that lie at Manhattan's piers all year. The city's lists have them as buildings, so without this file they stood there as brick houses on the water.
+"""Museum ships that lie at Manhattan's piers all year, and what stands beside them. The city's lists have them as buildings, so without this file they stood there as brick houses on the water.
 
 Place, length, width, height of the decks, masts and yards: measured in the laser scan of 2017 and the city's aerial photo of 2024. Colours of the decks as in that photo; everything below the rail, and what the deckhouses look like from the side, is by eye.
 Heights are above the pier (the river lies about two and a half metres lower).
@@ -74,7 +74,16 @@ def barge():
     return b
 
 
+def house():
+    """The small house on Pier 25 beside the Lilac, with its roofs of grey metal, which only the photo of 2024 shows as they are; what it is clad with is a guess."""
+    b = Building('Pier 25 house', -5412, -1092, -12); wall, roof = solid('8b7d6c'), solid('7c8992')
+    for p, a, c in (([(-15.6, 1.2), (2, -.6), (2, 9), (-11.6, 8.4), (-11.6, 6.6), (-15.6, 6.4)], 4.6, 6), ([(2, 2.6), (9.6, 3.4), (9.6, 10), (2, 9.4)], 3.6, 3)):
+        z = [a + (c - a) * (x - min(q[0] for q in p)) / (max(q[0] for q in p) - min(q[0] for q in p)) for x, _ in p]; b.face([(*q, h) for q, h in zip(p, z)], roof)
+        for i in range(len(p)): j = (i + 1) % len(p); b.face([(*p[i], 0), (*p[j], 0), (*p[j], z[j]), (*p[i], z[i])], wall)
+    return b
+
+
 @lean
 def buildings():
     return [wavertree(), lightship('Ambrose (lightship)', -4431.2, -2740.6, -49.3, ((-11, -2.2, 4.4, 5.3, 'c3c8c0'), (3.4, 8, 3, 3.6, 'c5a570'), (9, 13.4, 3.8, 5.1, 'b9beb8')), ((-4.4, 20.2), (9, 23.4)), 'b3b8ad'),
-            lightship('Frying Pan (lightship)', -5009.4, 2456.4, -31.7, ((-9.5, -5.5, 4, 5, '596463'), (-1, 6, 5, 4.4, 'c5bfae'), (10, 15.5, 4.6, 3.9, '7d8d88')), ((-6.8, 18.5), (8.2, 19.5)), '8b9890'), harvey(), barge(), lilac()]
+            lightship('Frying Pan (lightship)', -5009.4, 2456.4, -31.7, ((-9.5, -5.5, 4, 5, '596463'), (-1, 6, 5, 4.4, 'c5bfae'), (10, 15.5, 4.6, 3.9, '7d8d88')), ((-6.8, 18.5), (8.2, 19.5)), '8b9890'), harvey(), barge(), lilac(), house()]

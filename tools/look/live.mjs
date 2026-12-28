@@ -1,6 +1,6 @@
 // Keeps the real app open in a browser without a screen and takes pictures on command, which is much faster than starting it each time. Needs playwright and a server for site/.
 //   BASE=http://localhost:8080 LIVE=/tmp/live node tools/look/live.mjs &      (W, H, DPR: size of the picture; AT: the time shown, in unix seconds, for example 1797986000 for night; PHONE=1: as on a phone)
-//   LIVE=/tmp/live python3 tools/look/go.py '{"views": [[x, y, h, D, az, polar]], "out": "/tmp/a"}'      (see go.py)
+//   LIVE=/tmp/live python3 tools/look/go.py '{"views": [[x, y, h, D, az, polar]], "out": "/tmp/a"}'      (see go.py; "shot": "/tmp/b.jpg" also takes the whole page, with its buttons and labels)
 import { createRequire } from 'module'; import fs from 'fs'; const { chromium } = createRequire('/opt/')('playwright');
 const W = +(process.env.W || 1200), H = +(process.env.H || 800), dir = (process.env.LIVE || '/tmp/live').replace(/\/$/, '') + '/', AT = process.env.AT || 1797960600;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -14,8 +14,9 @@ while (Date.now() - last < 3600e3) {
   try {
     if (job.reload) await open(); if (job.eval) out += JSON.stringify(await p.evaluate(job.eval)) + '\n';
     for (const [k, v] of (job.views || []).entries()) { await p.evaluate(v => { const s = window.subway; s.look(v[0], v[1], v[3], v[4], v[5], v[2]); s.frame(performance.now(), true); }, v); await settle(); const u = await p.evaluate(() => { const s = window.subway; s.frame(performance.now() + 500, true); s.frame(performance.now() + 900, true); const i = s.renderer.info.render; return [s.renderer.domElement.toDataURL('image/jpeg', .93), i.triangles, i.calls]; }); fs.writeFileSync(`${job.out}${job.views.length > 1 ? k : ''}.jpg`, Buffer.from(u[0].split(',')[1], 'base64')); out += `${k}: ${u[1]} triangles, ${u[2]} calls\n`; }
+    if (job.shot) await p.screenshot({ path: job.shot, type: 'jpeg', quality: 90, timeout: 60000 });
     if (job.after) out += JSON.stringify(await p.evaluate(job.after)) + '\n';
-  } catch (e) { out += 'FAILED ' + e.message.slice(0, 1500); }
+  } catch (e) { out += 'FAILED ' + e.message.slice(0, 1500); if (/crash|closed/i.test(e.message)) await open(); }
   out += log.splice(0).slice(0, 12).join('\n'); fs.writeFileSync(dir + 'out.tmp', out); fs.renameSync(dir + 'out.tmp', dir + 'out/' + f.replace('.json', '.txt'));
 }
 await b.close();
