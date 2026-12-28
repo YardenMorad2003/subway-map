@@ -16,9 +16,9 @@ GRID, HERE = -29.24, os.path.dirname(os.path.abspath(__file__)); SAME = {}
 def real(colour, glass=False, shine=0.):
     """Photographs show walls in the full sun, which makes them paler than they are. This takes a colour read off one to what the wall gives back of the light: red brick .15 to .2, buff brick
     .3 to .35, limestone and concrete .3 to .45, white brick .55; metal and glass panels .2 to .35; panes .03 to .12, because what one sees in them is the sky, which the map adds by itself."""
-    v = [(int(colour[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]; l = .3 * v[0] + .59 * v[1] + .11 * v[2]; knee, slope = (.035, .34) if glass else (.13, .52) if shine >= .15 else (.2, .7)
+    v = [(int(colour[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]; l = .3 * v[0] + .59 * v[1] + .11 * v[2]; knee, slope = (.035, .34) if glass else (.13, .52) if shine >= .15 else (.2, .6)
     k = (knee + (l - knee) * slope) / l if l > knee else 1.
-    if not glass and shine < .15: v = [l + (q - l) * .74 for q in v]   # and they show brick more orange than it is
+    if not glass and shine < .15: v = [l + (q - l) * (.58 if v[2] < .5 * v[0] else .74) for q in v]   # and they show brick more orange than it is, as does our own film curve
     return ''.join(f'{round(min(q * k, 1.) ** (1 / 2.2) * 255):02x}' for q in v)
 
 

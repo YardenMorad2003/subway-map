@@ -20,6 +20,9 @@ import cv2
 import numpy as np
 from scipy.ndimage import percentile_filter
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'icons'))
+from fold import unfolded
+
 W = os.environ.get('PHOTO_WORK', '/tmp/w') + '/shapes'; SHIFT = np.array([-.122, .918]); CELL, PAD, STACKED = 2000, 40, 255   # SHIFT: see roofs.py
 
 
@@ -46,13 +49,13 @@ def unpack(raw):
 
 def drawn(file):
     """The faces of icons.json that one sees from above: [points in metres, height, level?, building], and the colour of each building's walls."""
-    d = json.load(open(file)); v = np.frombuffer(unzip(d['data']), '<i2').astype(float); at = 0; out, tint = [], []
+    d = json.load(open(file)); v = unfolded(d).astype(float); at = 0; out, tint = [], []
     for b, (name, ox, oy, high, faces) in enumerate(d['list']):
         paint = {}
         for _ in range(faces):
             s, n = int(v[at]), int(v[at + 1]); p = v[at + 2:at + 2 + 3 * n].reshape(-1, 3) / 20 + (ox, oy, 0); at += 2 + 3 * n; q = np.roll(p, -1, 0); a = np.cross(p - p[0], q - p[0]).sum(0) / 2; size = np.linalg.norm(a)
             if s and abs(a[2]) < .1 * size: paint[s] = paint.get(s, 0) + size
-            if a[2] > .05 * size and a[2] > .3 and p[:, 2].max() > 3: out.append((p, p[:, 2].mean(), a[2] > .995 * size, b))
+            if abs(a[2]) > max(.05 * size, .3) and p[:, 2].max() > 3: out.append((p, p[:, 2].mean(), abs(a[2]) > .995 * size, b))   # some are drawn the other way round; undersides lie below another face
         s = max(paint, key=paint.get) if paint else 0; c = np.array(d['styles'][s][8:11]); tint.append(tuple(c ** (1 / 2.2) * 255) if s and c.max() > .06 else (150, 150, 146))   # glass towers have metal on top
     return out, tint
 
