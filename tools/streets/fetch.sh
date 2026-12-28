@@ -10,4 +10,5 @@ python3 "$HERE/read.py" "$W"; python3 "$HERE/lines.py" "$W"; python3 "$HERE/pack
 curl -sS --retry 3 -o "$W/historic.geojson" "https://data.cityofnewyork.us/resource/skyk-mpzq.geojson?\$limit=5000"                    # historic districts
 python3 "$HERE/overture.py" theme=transportation/type=segment/ geometry,bbox,class,subtype,road_surface "$W/segments.pkl"    # which streets are paved with stone
 python3 "$HERE/pave.py" "$W" "$HERE/../../site/data"
+node "$HERE/bus.mjs" "$W/raw/bus.geojson" "$HERE/../../site/data"                                                                          # red bus lanes, added to pave.json
 # then tools/things/pack.py with $W/extra.json
