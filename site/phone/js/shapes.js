@@ -1,0 +1,172 @@
+// The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
+// tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
+import earcut from '../../vendor/earcut.js';
+
+const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
+const METAL = [150, 150, 146], WOOD = [104, 80, 60], STEEL = [70, 68, 66];
+
+export async function unzip(text) {
+  const zipped = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  return new Uint8Array(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+}
+
+/** The packed numbers, list by list. */
+export function read(bytes) {
+  const [B, R, C, S, F, T] = new Uint32Array(bytes.slice(0, 28).buffer); let at = 28;
+  const one = n => bytes.subarray(at, at += n), two = n => { const lo = one(n), hi = one(n), out = new Int32Array(n); for (let i = 0; i < n; i++) out[i] = lo[i] | hi[i] << 8; return out; };
+  const signed = n => { const v = two(n); for (let i = 0; i < n; i++) v[i] = v[i] & 1 ? -(v[i] + 1 >> 1) : v[i] >> 1; return v; };
+  const d = { roofs: one(B), wall: one(B), face: one(B), many: one(B), small: one(B), n: two(R), top: two(R), kind: one(R), x: signed(C), y: signed(C), edge: one(Math.ceil(C / 4)), foot: two(F), eaves: two(S), rise: one(S), on: one(T), tx: signed(T), ty: signed(T), w: one(T), d: one(T), turn: one(T), h: one(T) };
+  if (at !== bytes.length) throw new Error('This square is not packed as expected'); return d;
+}
+
+/** One square's signs, as packed by tools/signs/pack.py, in metres from its corner. */
+export function readSigns(bytes) {
+  const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); let at = 4; const one = () => bytes.subarray(at, at += n), two = () => { const lo = one(), hi = one(); return Array.from(lo, (v, i) => (v | hi[i] << 8) / 10); };
+  const x = two(), y = two(), z = one(), turn = one(), w = one(), size = one(), colour = one(), long = one(), text = new TextDecoder(), out = [];
+  for (let i = 0; i < n; i++) out.push({ x: x[i], y: y[i], z: z[i] * (size[i] > 40 ? 2 : .1), turn: turn[i] * Math.PI / 128, w: w[i] / 5, size: size[i] / 20, colour: colour[i], text: text.decode(bytes.subarray(at, at += long[i])) }); return out;
+}
+
+/** Corners and triangles, growing as needed. From nearby the map draws `fine` and `close`, from further off only `tall` and `far`, which make do with fewer of the same corners. */
+class Pile {
+  constructor() { this.n = 0; this.room(4096); this.tall = []; this.far = []; this.fine = []; this.close = []; }
+  room(n) { for (const [k, Kind, size] of [['position', Float32Array, 3], ['wall', Uint8Array, 4], ['look', Uint8Array, 4], ['spot', Int16Array, 2]]) { const v = new Kind(n * size); if (this[k]) v.set(this[k]); this[k] = v; } this.max = n; }
+  /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. */
+  corner(x, y, up, share) {
+    const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
+    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.look[n * 4] = b.tone * (.72 + .28 * share); this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
+  }
+  done() {
+    const { n } = this, lists = [this.tall, this.far, this.fine, this.close], index = new Uint32Array(lists.reduce((s, l) => s + l.length, 0)); let at = 0; for (const l of lists) { index.set(l, at); at += l.length; }
+    return { position: this.position.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall: this.tall.length, far: this.tall.length + this.far.length };
+  }
+}
+
+/** The planes of a sloping roof, [a, b, c] for height = a + b x + c y in metres; the roof is the lowest of them. They hang on a box along the longest edge, as in tools/shapes/roofs.py. */
+export function planes(X, Y, kind, step, eaves, rise) {
+  const m = X.length; let best = -1, c = 1, s = 0;
+  for (let q = 0; q < m; q++) { const dx = X[(q + 1) % m] - X[q], dy = Y[(q + 1) % m] - Y[q], d = Math.sqrt(dx * dx + dy * dy); if (d > best + 1e-6) { best = d; c = dx / d; s = dy / d; } }
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let q = 0; q < m; q++) { const u = X[q] * c + Y[q] * s, v = Y[q] * c - X[q] * s; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  let U = (u1 - u0) / 20, V = (v1 - v0) / 20; const mu = (u0 + u1) / 20, mv = (v0 + v1) / 20, x = mu * c - mv * s, y = mu * s + mv * c; if (U < V) { [U, V] = [V, U]; [c, s] = [-s, c]; }
+  const plane = (a, bu, bv) => { const b = bu * c - bv * s, d = bu * s + bv * c; return [eaves + a - b * x - d * y, b, d]; }, r = rise, k = step * .15;
+  const along = [plane(r * V * (1 + k), 0, -r), plane(r * V * (1 - k), 0, r)], across = [plane(r * U * (1 + k), -r, 0), plane(r * U * (1 - k), r, 0)];
+  if (kind === GABLE) return along; if (kind === GABLE_ACROSS) return across; if (kind === SHED_ACROSS) return [plane(0, 0, r)]; if (kind === SHED) return [plane(0, r, 0)];
+  const hip = [plane(r * V, 0, -r), plane(r * V, 0, r), plane(r * U, -r, 0), plane(r * U, r, 0)]; return kind === CUT_HIP ? [...hip, plane(r * step * .3 * V, 0, 0)] : hip;
+}
+const on = (p, x, y) => p[0] + p[1] * x / 10 + p[2] * y / 10;
+const lowest = (P, x, y) => { let h = Infinity; for (const p of P) h = Math.min(h, on(p, x, y)); return h; };
+
+/** The part of an outline where plane k is the lowest. */
+function under(P, k, ring) {
+  for (let j = 0; j < P.length && ring.length > 4; j++) {
+    if (j === k) continue; const out = [], n = ring.length, over = i => on(P[k], ring[i], ring[i + 1]) - on(P[j], ring[i], ring[i + 1]);
+    for (let i = 0; i < n; i += 2) {
+      const e = (i + 2) % n, a = over(i), b = over(e); if (a <= 0) out.push(ring[i], ring[i + 1]);
+      if (a < 0 && b > 0 || a > 0 && b < 0) { const t = a / (a - b); out.push(ring[i] + (ring[e] - ring[i]) * t, ring[i + 1] + (ring[e + 1] - ring[i + 1]) * t); }
+    }
+    ring = out;
+  }
+  return ring;
+}
+
+function slopes(pile, small, away, ring, X, Y, feet, P, turn) {
+  const m = X.length, to = small ? pile.close : pile.fine, from = to.length;
+  for (let q = 0; q < m; q++) {
+    if (feet[q] < 0) continue; turn(q); const e = (q + 1) % m, ts = [0, 1], x = t => X[q] + (X[e] - X[q]) * t, y = t => Y[q] + (Y[e] - Y[q]) * t, foot = feet[q] / 10;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {   // where the roof line bends along this wall
+      const a = on(P[i], X[q], Y[q]) - on(P[j], X[q], Y[q]), b = on(P[i], X[e], Y[e]) - on(P[j], X[e], Y[e]), t = a / (a - b); if (t > .01 && t < .99 && on(P[i], x(t), y(t)) - lowest(P, x(t), y(t)) < .01) ts.push(t);
+    }
+    ts.sort((a, b) => a - b); const h = ts.map(t => Math.max(lowest(P, x(t), y(t)), foot + .1)), high = Math.max(...h), a = pile.corner(X[q], Y[q], foot, foot / high); let last = pile.corner(X[e], Y[e], foot, foot / high);
+    for (let i = ts.length - 1; i >= 0; i--) { const v = pile.corner(x(ts[i]), y(ts[i]), h[i], h[i] / high); to.push(a, last, v); last = v; }
+  }
+  turn(-1);
+  for (let k = 0; k < P.length; k++) {
+    const part = P.length > 1 ? under(P, k, ring) : ring; if (part.length < 6) continue; const first = pile.n; for (let i = 0; i < part.length; i += 2) pile.corner(part[i], part[i + 1], on(P[k], part[i], part[i + 1]), 1);
+    if (part.length === 6) to.push(first, first + 1, first + 2); else for (const t of earcut(part)) to.push(first + t);
+  }
+  if (away) for (let i = from; i < to.length; i++) away.push(to[i]);
+}
+
+/** The corners worth keeping from afar: those that stick out by a metre, and those where the foot of the wall changes. */
+function fewer(X, Y, feet) {
+  const m = X.length, out = []; if (m < 5) { for (let q = 0; q < m; q++) out.push(q); return out; }
+  for (let q = 0; q < m;) {
+    out.push(q); let e = q + 1;
+    while (e < m && feet[e] === feet[q]) {
+      const z = (e + 1) % m, dx = X[z] - X[q], dy = Y[z] - Y[q], d = Math.hypot(dx, dy); let fits = d > 0;
+      for (let w = q + 1; w <= e && fits; w++) { const a = X[w] - X[q], b = Y[w] - Y[q], along = a * dx + b * dy; fits = Math.abs(a * dy - b * dx) < 10 * d && along >= -10 * d && along <= d * d + 10 * d; } if (!fits) break; e++;
+    }
+    q = e;
+  }
+  return out;
+}
+
+function level(pile, small, away, ring, X, Y, feet, top, rim, turn) {
+  const m = X.length, to = small ? pile.close : pile.fine, starts = new Int32Array(m), ends = new Int32Array(m), high = (top + rim) / 10, up = new Int32Array(m * 8).fill(-1), crest = q => { const k = q * 8 + (pile.brush.front >> 5); return up[k] < 0 ? up[k] = pile.corner(X[q], Y[q], high, 1) : up[k]; }; let end = -1, first = -1, last = -1, side = -1;
+  for (let q = 0; q < m; q++) {
+    if (feet[q] < 0) { end = -1; continue; } const now = turn(q); if (now !== last) end = -1; last = now; if (!q) side = now;
+    const e = (q + 1) % m, foot = Math.min(feet[q], top) / 10, at = r => pile.corner(X[r], Y[r], foot, foot / high), a = end >= 0 && feet[q - 1] === feet[q] ? end : at(q); if (!q) first = a;
+    const b = e || first < 0 || feet[0] !== feet[q] || side !== now ? at(e) : first, c = crest(q), d = crest(e); to.push(a, b, c, c, b, d); end = b; starts[q] = a; ends[q] = b;
+  }
+  turn(-1); const flat = pile.n; if (rim) for (let q = 0; q < m; q++) pile.corner(X[q], Y[q], top / 10, 1); const v = q => { if (rim) return flat + q; for (let k = q * 8; k < q * 8 + 8; k++) if (up[k] >= 0) return up[k]; return crest(q); };
+  const cut = m === 3 ? [0, 1, 2] : earcut(ring); for (const t of cut) to.push(v(t)); if (!away) return;
+  const few = fewer(X, Y, feet), n = few.length; if (n < 3) return;
+  for (let i = 0; i < n; i++) { const q = few[i], e = few[(i + 1) % n]; if (feet[q] < 0 || feet[q] > 0 && top + rim - feet[q] < 32) continue; turn(q); const c = crest(q), d = crest(e), drop = feet[q] > 0 && feet[q] < 50, a = drop ? pile.corner(X[q], Y[q], 0, 0) : starts[q], b = drop ? pile.corner(X[e], Y[e], 0, 0) : ends[(e || m) - 1]; away.push(a, b, c, c, b, d); } turn(-1);   // low walls between roofs are too small to see
+  if (n === m) for (const t of cut) away.push(crest(t)); else { const part = []; for (const q of few) part.push(X[q], Y[q]); for (const t of earcut(part)) away.push(crest(few[t])); }
+}
+
+/** What stands on a roof: a box, or a wooden water tank on legs. */
+function thing(pile, x, y, up, w, d, turn, h) {
+  const to = pile.close, b = pile.brush, own = b.rgb, c = Math.cos(turn), s = Math.sin(turn), paint = rgb => { b.rgb = [...rgb, PLAIN * 16]; };
+  if (d) {
+    paint(h > 2.1 && w * d > 200 ? own.slice(0, 3).map(v => v * .94) : METAL); const at = [];
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (w * i * c - d * j * s), py = y + (w * i * s + d * j * c); at.push(pile.corner(px, py, up, 0), pile.corner(px, py, up + h, 1)); }
+    for (let i = 0; i < 4; i++) { const a = at[i * 2], e = at[(i * 2 + 2) % 8]; to.push(a, e, a + 1, a + 1, e, e + 1); } to.push(at[1], at[3], at[5], at[1], at[5], at[7]);
+  } else {
+    const low = up + h * .34, high = up + h * .8, ring = (r, z, share) => { const f = pile.n; for (let i = 0; i < 8; i++) pile.corner(x + Math.cos(i * Math.PI / 4) * r, y + Math.sin(i * Math.PI / 4) * r, z, share); return f; }, band = (a, e) => { for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; to.push(a + i, a + j, e + i, e + i, a + j, e + j); } };
+    paint(WOOD); band(ring(w, low, .3), ring(w * .96, high, .9)); paint(WOOD.map(v => v * .8)); const edge = ring(w * 1.08, high, .8), tip = pile.corner(x, y, up + h, 1); for (let i = 0; i < 8; i++) to.push(edge + i, edge + (i + 1) % 8, tip);
+    paint(STEEL); for (let i = 0; i < 4; i++) { const a = turn + Math.PI / 4 + i * Math.PI / 2, px = x + Math.cos(a) * w * .8, py = y + Math.sin(a) * w * .8, tx = -Math.sin(a) * 1.8, ty = Math.cos(a) * 1.8, f = pile.corner(px - tx, py - ty, up, 0); pile.corner(px + tx, py + ty, up, 0); pile.corner(px - tx, py - ty, low, 1); pile.corner(px + tx, py + ty, low, 1); to.push(f, f + 1, f + 2, f + 2, f + 1, f + 3); }
+  }
+  b.rgb = own;
+}
+
+/** Marks a roof on a coarse map of heights, 5 m to a step and 2 m to a number, which tells what hides behind what. */
+export const STEP = 5, WIDE = 400;
+function mark(high, X, Y, top) {
+  const m = X.length, k = STEP * 10, h = Math.min(255, Math.ceil(top / 20)); let y0 = Infinity, y1 = -Infinity; for (const y of Y) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (let r = Math.max(0, Math.ceil(y0 / k - .5)); r < WIDE && (r + .5) * k <= y1; r++) {
+    const y = (r + .5) * k, cuts = []; for (let q = 0; q < m; q++) { const e = (q + 1) % m; if (Y[q] > y !== Y[e] > y) cuts.push(X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])); } cuts.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cuts.length; i += 2) for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)); c < WIDE && (c + .5) * k <= cuts[i + 1]; c++) if (high[r * WIDE + c] < h) high[r * WIDE + c] = h;
+  }
+}
+
+/** Builds one square in nine parts, so that those out of view can be skipped. `side` is the square's side in metres, `palette` that of looks.json. */
+export function city(d, palette, side) {
+  const high = new Uint8Array(WIDE * WIDE), piles = Array.from({ length: 9 }, () => new Pile()), third = v => Math.max(0, Math.min(2, Math.floor(v * .3 / side))), edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, bx = 0, by = 0;
+  for (let b = 0; b < d.roofs.length; b++) {
+    bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, seed = v - Math.floor(v), k = .97 + seed * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
+    const paint = i => { const p = palette[i] || palette[0]; return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16]; }, wall = paint(d.wall[b]), face = paint(d.face[b]), shops = d.small[b] & 2 ? 255 : 128;
+    pile.brush = { rgb: wall, front: 0, tone: 205 + Math.floor(seed * 9) * 5, seed: seed * 255, x: Math.round(bx / 10), y: Math.round(-by / 10) };
+    for (; r < end; r++) {
+      const m = d.n[r], X = new Array(m), Y = new Array(m), feet = new Array(m), ring = new Array(m * 2), front = new Uint8Array(m); let x = bx, y = by;
+      for (let q = 0; q < m; q++, c++) {
+        if (q === 3 && m === 4) { x = X[0] + X[2] - X[1] + d.x[c]; y = Y[0] + Y[2] - Y[1] + d.y[c]; } else if (q || r > first) { x += d.x[c]; y += d.y[c]; }
+        const w = edge(c); X[q] = ring[q * 2] = x; Y[q] = ring[q * 2 + 1] = y; feet[q] = w === 1 ? -1 : w === 2 ? d.foot[f++] : 0; front[q] = w === 3 ? 1 : 0;
+      }
+      for (let q = 0; q < m; q++) if (front[q]) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); if (l > 15) streets.push([dx / l, dy / l]); }
+      parts.push([X, Y, feet, ring, front]);
+    }
+    for (let i = 0; i < parts.length; i++) {
+      const [X, Y, feet, ring, front] = parts[i], m = X.length, at = first + i, brush = pile.brush; mark(high, X, Y, d.top[at]); let area = 0; for (let q = 0; q < m; q++) area += X[q] * Y[(q + 1) % m] - X[(q + 1) % m] * Y[q];
+      // Walls that look onto a street have their own colour; so do those further up that look the same way, unless they are narrow, as in light courts.
+      const turn = q => {
+        let flag = 0; if (q >= 0 && front[q]) flag = shops; else if (q >= 0 && streets.length) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); let near = 0; for (const [a, b] of streets) { const v = a * dx + b * dy; if (feet[q] > 0 && l > 50 && v > .94 * l) flag = 64; near = Math.max(near, Math.abs(v)); } if (!flag && near < .4 * l) flag = 32; }
+        brush.rgb = flag > 32 ? face : wall; return brush.front = flag;
+      };
+      const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : pile.far;   // porches and sheds don't show from afar
+      if (kind) { slopes(pile, small, away, ring, X, Y, feet, planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48), turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
+    }
+    for (let e = t + d.many[b]; t < e; t++) thing(pile, bx + d.tx[t], by + d.ty[t], d.top[first + d.on[t]] / 10, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, d.h[t] / 10);
+  }
+  const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) parts[0].high = high; return parts;
+}

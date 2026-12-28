@@ -27,7 +27,7 @@ const colour = v => v.split(',').map(Number), PALETTE = FALL.map(colour), { max,
 
 export class Litter {
   constructor(trees) {
-    this.trees = trees; this.map = shared.uLitter.value = new THREE.DataTexture(new Uint8Array(SIDE * SIDE * 4), SIDE, SIDE); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.map.needsUpdate = true; this.sum = new Float32Array(SIDE * SIDE * 4); this.key = '';
+    this.trees = trees; this.none = shared.uLitter.value; this.key = '';
     const g = new THREE.InstancedBufferGeometry(), own = new Float32Array(MANY * 4); for (let i = 0; i < MANY * 4; i++) own[i] = part(Math.sin(i * 12.9898 + 4.1) * 43758.5453); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, .75, .35, -.1, -.75, .35, -.1, 0, 0, 1.1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([0, 1, 0]).flat(), 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4));
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uLitter: shared.uLitter, uLitterBox: shared.uLitterBox, uDay: shared.uDay, uWind: trees.near.wind }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 own; uniform sampler2D uLitter; uniform vec4 uLitterBox; uniform float uWind; varying vec3 vLeaf;').replace('#include <begin_vertex>', `
@@ -37,11 +37,14 @@ export class Litter {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying vec3 vLeaf;').replace('#include <color_fragment>', 'diffuseColor.rgb = vLeaf * mix(vec3(.2, .24, .34), vec3(1.), uDay);'); };
     this.object = new THREE.Mesh(g, m); this.object.frustumCulled = false; this.object.visible = false; g.instanceCount = trees.small ? MANY / 2 : MANY;
   }
+  /** The map exists only while leaves lie about. */
+  start() { const map = this.map = shared.uLitter.value = new THREE.DataTexture(new Uint8Array(SIDE * SIDE * 4), SIDE, SIDE); map.minFilter = map.magFilter = THREE.LinearFilter; this.sum = new Float32Array(SIDE * SIDE * 4); }
+  release() { shared.uLitterBox.value.w = 0; this.object.visible = false; this.key = ''; if (this.map) { this.map.dispose(); shared.uLitter.value = this.none; this.map = this.sum = null; } }
   /** Draw the map again when the camera has moved on, other trees have come, or the season has changed. */
   update(camera) {
-    const fall = shared.uFall.value, p = camera.position, box = shared.uLitterBox.value; if (fall <= 0 || !this.trees.near.ready) { box.w = 0; this.object.visible = false; this.key = ''; return; }
+    const fall = shared.uFall.value, p = camera.position, box = shared.uLitterBox.value; if (fall <= 0 || !this.trees.near.ready) return this.release();
     const side = p.y < 70 ? 320 : min(320 * 2 ** Math.ceil(Math.log2(p.y / 70)), 2560), step = side / 8, X = Math.round(p.x / step) * step, Z = Math.round(p.z / step) * step, key = [side, X, Z, fall.toFixed(2), this.trees.loaded].join(); this.object.visible = p.y < 40; this.object.position.set(Math.round(p.x / BOX) * BOX, 0, Math.round(p.z / BOX) * BOX);
-    if (key === this.key) return; this.key = key; box.set(X - side / 2, Z - side / 2, 1 / side, 1); const { sum, map } = this, k = SIDE / side, out = map.image.data; sum.fill(0);
+    if (key === this.key) return; this.key = key; if (!this.map) this.start(); box.set(X - side / 2, Z - side / 2, 1 / side, 1); const { sum, map } = this, k = SIDE / side, out = map.image.data; sum.fill(0);
     for (const c of this.trees.cells.values()) for (const t of c.parts) {
       const mx = t.mesh.position.x - box.x, mz = t.mesh.position.z - box.y; if (t.x - box.x > side || t.x + t.side < box.x || -t.y - box.y < 0 || -t.y - t.side - box.y > side) continue;
       for (let i = 0; i < t.n; i++) {

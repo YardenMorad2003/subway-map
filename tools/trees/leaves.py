@@ -1,5 +1,5 @@
 """Makes site/data/leaves.webp, the sprays of leaves, bare twigs and bark that trees-near.js puts together to trees, and the fallen leaves that litter.js lays on the ground.
-leaves.py SOURCES OUT.webp     SOURCES holds the unpacked 1K-JPG folders of LeafSet010, 014, 017, 019, 024, 030 and Bark001, 002, 009 from ambientcg.com (CC0).
+leaves.py SOURCES OUT.webp     writes OUT.webp and, at half its size for phones, OUT-small.webp. SOURCES holds the unpacked 1K-JPG folders of LeafSet010, 014, 017, 019, 024, 030 and Bark001, 002, 009 from ambientcg.com (CC0).
 The picture is four squares wide and three high: honeylocust, maple and plane, oval leaves, oak / needles, ginkgo, ivy, fallen leaves / rough bark, plane bark, smooth bark, bare twigs.
 Bark is in its own colours. All else holds no colours but, written as brightness, blue and red of a picture: how light a leaf is (.5 on average), a number of its own from 0 to 1, and whether it is wood. The map colours it by kind of tree and season with that."""
 import sys, os, numpy as np, cv2
@@ -53,12 +53,12 @@ def branches(sides=11, spread=(.6, 1.2), reach=(330, 470), third=4, wild=.05):
         for v in np.linspace(.3, .85, third) + rng.uniform(-.08, .08, third): q, e = at(t, v); w, _ = bough(*q, e + rng.choice([-1, 1]) * rng.uniform(.5, .95), long * rng.uniform(.3, .5), rng.normal(0, .3), 8, wild); out.append((w, 3, 2))
     return out
 
-def leafy(leaves, long, per, wide=(.5, 1.), fan=.95, bare=.25, small=.75, **k):
-    """Leaves along every twig, the ones behind first and darker."""
+def leafy(leaves, long, per, wide=(.5, 1.), fan=.95, bare=.5, small=.75, **k):
+    """Leaves in bunches at the ends of the twigs, with air between them; the ones behind first and darker."""
     s = Spray(); B = branches(**{'reach': (330, 440), **k}); spots = []
     for t, thick, kind in B:
         s.twig(t, thick, .8); size = {0: .74 * N, 1: 330, 2: 150}[kind]; n = max(int(per * size / 330), 1)
-        for u in np.linspace(bare if kind else .45, 1, n): p, d = at(t, u); spots.append((*p, d + rng.choice([-1, 1]) * rng.uniform(.15, fan) * (1 - .75 * (u > .97)), rng.random()))
+        for u in np.linspace(bare if kind else .7, 1, n): p, d = at(t, u); spots.append((*p, d + rng.choice([-1, 1]) * rng.uniform(.15, fan) * (1 - .75 * (u > .97)), rng.random()))
     spots.sort(key=lambda v: v[3])
     for x, y, d, z in spots: s.leaf(leaves[rng.integers(len(leaves))], x + rng.normal(0, 7), y + rng.normal(0, 7), d, long * rng.uniform(small, 1.2), rng.uniform(*wide), (.55 + .6 * z) * rng.uniform(.85, 1.15))
     return s
@@ -133,8 +133,10 @@ if __name__ == '__main__':
     print(len(maple), len(oak), len(oval), len(fir), len(vine)); fine = [feather() for _ in range(5)]; fans = [fan() for _ in range(5)]
     needles = Spray(); stem, _ = bough(N / 2, N - 4, 0, N * .8, .1); needles.twig(stem, 10)
     for i in range(17): u = .06 + .92 * i / 16; p, d = at(stem, u); side = 1 if i % 2 else -1; needles.leaf(fir[rng.integers(len(fir))], *p, d + side * (1.05 - .6 * u) * rng.uniform(.8, 1.1), 400 * (1.05 - .5 * u), rng.uniform(.8, 1.1), rng.uniform(.7, 1.15))
-    tiles = [small(leafy(fine, 118, 9, (.6, 1.), 1.2)), small(leafy(maple, 92, 8, (.45, 1.), 1.3)), small(leafy(oval, 64, 14, (.4, .95), 1.25)), small(leafy(oak, 92, 10, (.6, 1.1), 1.15)),
-             small(needles), small(leafy(fans, 64, 14, (.5, 1.05), 1.4)), bark('Bark001', .15, .7, .5), plane(), bark('Bark002', .15, .45, .5), small(ivy(vine)), small(fallen([(maple, 118), (oval, 72), (oak, 98), (fans, 66)]), True), small(bare())]
+    tiles = [small(leafy(fine, 118, 5.5, (.6, 1.), 1.2)), small(leafy(maple, 92, 4.6, (.45, 1.), 1.3)), small(leafy(oval, 64, 7.5, (.4, .95), 1.25)), small(leafy(oak, 92, 5.6, (.6, 1.1), 1.15)),
+             small(needles), small(leafy(fans, 64, 7.5, (.5, 1.05), 1.4)), bark('Bark001', .15, .7, .5), plane(), bark('Bark002', .15, .45, .5), small(ivy(vine)), small(fallen([(maple, 118), (oval, 72), (oak, 98), (fans, 66)]), True), small(bare())]
     tiles = [tiles[i] for i in (0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8, 11)]   # bark away from the green of fallen leaves, which would bleed into it
-    im = np.vstack([np.hstack(tiles[i:i + 4]) for i in (0, 4, 8)]); Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(OUT, quality=int(os.environ.get('Q', 66)), alpha_quality=70, method=6, exact=True)
-    print(OUT, im.shape, os.path.getsize(OUT) // 1000, 'KB')
+    half = [t.reshape(256, 2, 256, 2, 4).mean((1, 3)) for t in tiles]   # tile by tile, so that none bleeds into the next
+    for path, all, quality in ((OUT, tiles, 66), (OUT.replace('.webp', '-small.webp'), half, 78)):
+        im = np.vstack([np.hstack(all[i:i + 4]) for i in (0, 4, 8)]); Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(path, quality=quality, alpha_quality=70, method=6, exact=True)
+        print(path, im.shape, os.path.getsize(path) // 1000, 'KB')
