@@ -712,7 +712,7 @@ def loft(title, bin_, what, low=0, against=''):
         k = SIDES[bin_ % 5]; blank = f'side {k}'
         if blank not in NAMES: strong(blank, k, '1f2326', bay=6.8, floor=3.7, x=(.40, .57), y=(.3, .72), deep=.2, gloss=.45, vary=1.)
     def side(n, m): return any(w in against and v for w, v in (('e', n[0] ** 2 > .9 and m[0] > hi_[0] - 1.6), ('w', n[0] ** 2 > .9 and m[0] < lo_[0] + 1.6), ('n', n[1] ** 2 > .9 and m[1] > hi_[1] - 1.6), ('s', n[1] ** 2 > .9 and m[1] < lo_[1] + 1.6)))
-    b = dressed(title, faces, c, lambda z, n, m, lo, hi, a: None if abs(n[2]) > .6 else blank if blank and side(n, m) else base if low and hi < low + .2 else wall, GRID, 1.5, [low] if low else [])
+    b = dressed(title, faces, c, lambda z, n, m, lo, hi, a: None if abs(n[2]) > .6 else blank if blank and side(n, m) else base if low and hi < low + .2 else wall, GRID, 5 if bin_ == 1085873 else 1.5, [low] if low else [])   # the Sofitel's round front comes in 1,900 triangles, too many
     b = topped(b)
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
