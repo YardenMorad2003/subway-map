@@ -57,6 +57,20 @@ def decks(site):
     return shapely.STRtree(shapes), np.array(high)
 
 
+def pierced(b, cell, over):
+    """A square of d/: houses under a deck that the scan made as high as the deck, and small ones it cuts through. Not the bus station that does stand on the road to the George Washington Bridge."""
+    tree, high = over; B, R, C = np.frombuffer(b, '<u4', 3).tolist(); roofs = np.frombuffer(b, np.uint8, B, 28).copy(); at = 28 + 5 * B; n = two(b, at, R); top = two(b, at + 2 * R, R); X = at + 5 * R; Y = X + 2 * C; dx, dy = signed(b, X, C), signed(b, Y, C); r = c = x = y = done = 0
+    for k in range(B):
+        x += dx[c]; y += dy[c]; e = r + int(roofs[k]); end = c + int(n[r:e].sum()); m = int(n[r]); p = np.c_[np.r_[0, np.cumsum(dx[c + 1:c + m])] + x, np.r_[0, np.cumsum(dy[c + 1:c + m])] + y] / 10 + np.array(cell) * 2000
+        if m > 2 and np.ptp(p[:, 0]) > 0 and len(hit := [q for q in tree.query(shapely.box(*p.min(0), *p.max(0)), predicate='intersects') if high[q] > 4]):
+            p = shapely.make_valid(shapely.Polygon(p)); on = [p.intersection(tree.geometries[q]).area for q in hit]; d = high[hit[int(np.argmax(on))]]; much = sum(on) / max(p.area, 1); h = top[r:e].max() / 10
+            if (much > .85 and h > d - 1.5 and p.distance(shapely.Point(150, 11890)) > 60) or (much > .2 and h > d + 2 and p.area < 250 and h < d + 14):
+                for i in range(c + 1, end): nought(b, X, C, i); nought(b, Y, C, i)
+                done += 1
+        r, c = e, end
+    return done
+
+
 def lofts(b, cell, over):
     """Things on roofs that reach up to a deck: the scan saw the bridge there, not the house."""
     tree, high = over; B, R, C, S, F, T = np.frombuffer(b, '<u4', 6).tolist(); at = 28 + 5 * B; n = two(b, at, R); top = two(b, at + 2 * R, R); X = at + 5 * R; Y = X + 2 * C; dx, dy = signed(b, X, C), signed(b, Y, C); roofs = np.frombuffer(b, np.uint8, B, 28).astype(int); on = np.frombuffer(b, np.uint8, B, 28 + 3 * B).astype(int); t = Y + 2 * C + (C + 3) // 4 + 2 * F + 3 * S   # each building's style may follow the things
@@ -174,7 +188,7 @@ if __name__ == '__main__':
         wet = shapely.union(wet, shapely.difference(near, shapely.union_all([q for q in land if q.intersects(near)])))
     over = decks(site); long = {(math.floor(x / 2000), math.floor(y / 2000)) for g in over[0].geometries for x, y in [g.bounds[:2], g.bounds[2:]]}
     x0, y0, x1, y1 = (math.floor(v / 2000) for v in wet.bounds); under = {(i, j) for i in range(x0, x1 + 1) for j in range(y0, y1 + 1) if wet.intersects(shapely.box(i * 2000, j * 2000, i * 2000 + 2000, j * 2000 + 2000))}
-    for kind, side, work, cells, what in (('d', 3, real, beside, towers), ('d', 3, lofts, long, over), ('f', 12, boxes, beside, towers), ('m', 6, boxes, beside, towers), ('g', 3, roads, under, wet), ('l', 3, rims, round_, ring)):
+    for kind, side, work, cells, what in (('d', 3, real, beside, towers), ('d', 3, lofts, long, over), ('d', 3, pierced, long, over), ('f', 12, boxes, beside, towers), ('m', 6, boxes, beside, towers), ('g', 3, roads, under, wet), ('l', 3, rims, round_, ring)):
         files = {}
         for i, j in sorted(cells): files.setdefault(f'{site}/{kind}/{i // side}_{j // side}.json', []).append((i, j))
         for f, cells in files.items():

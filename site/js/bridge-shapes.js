@@ -96,12 +96,14 @@ function lamp(g, s, o, h, to, tall = 9, fine = true) {
   g.lights.push(...g.spot(s, o + q * 2.2, h + tall + .3), 1);
 }
 
+/** The colour of a road that is this light in the aerial photo: asphalt is dark and cool, old concrete light and a little yellow. */
+const pavement = grey => { const v = grey || 118, k = max(0, min(1, (v - 100) / 70)); return '#' + [1 + .02 * k, 1, 1 - .045 * k].map(q => round(v * .82 * q).toString(16).padStart(2, '0')).join(''); };
 /** The roads, tracks and walkways of a great bridge between s0 and s1. */
 function lanes(g, s0, s1, fine) {
   const { b } = g, at = steps(s0, s1, 20).flatMap(s => [s]), seen = new Set(); for (const s of at) seen.add(s);
   for (const [o0, o1, kind, dh, n, way] of b.decks) {
     if (dh < 0 && (s1 <= b.s[0] || s0 >= b.s[1])) continue;
-    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = ['#4a4a4b', '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100), from = way > 0 ? w : 0;   // the yellow line is to the left of the drivers
+    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = [pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100), from = way > 0 ? w : 0;   // the yellow line is to the left of the drivers
     for (let i = 1; i < at.length; i++) {
       const a = at[i - 1], c = at[i], ha = g.high(a) + dh, hc = g.high(c) + dh; g.color(tint, made); g.face([g.spot(a, o0, ha), g.spot(c, o0, hc), g.spot(c, o1, hc), g.spot(a, o1, ha)], [0, 1, 0], [[a, from], [c, from], [c, w - from], [a, w - from]], look);
       g.color(b.paint, UNDER, .8); g.face([g.spot(a, o0, ha - thick), g.spot(c, o0, hc - thick), g.spot(c, o1, hc - thick), g.spot(a, o1, ha - thick)], [0, -1, 0], [[a, 0], [c, 0], [c, w], [a, w]], w);
@@ -255,7 +257,7 @@ function afar(b) {
     const own = b.decks.filter(d => d[3] === dh), at = steps(...span(b, dh), 45), o0 = min(...own.map(d => d[0])), o1 = max(...own.map(d => d[1])), T = own[0][2] === 2 ? .4 : 2.2;
     for (let i = 1; i < at.length; i++) {
       const a = at[i - 1], c = at[i], h = deck(a) + dh, k = deck(c) + dh, sheet = (p, q, x, y, n) => g.face([g.spot(a, p, h + x), g.spot(c, p, k + x), g.spot(c, q, k + y), g.spot(a, q, h + y)], n, [[a, 0], [c, 0], [c, 1], [a, 1]]);
-      for (const [p, q, kind] of own) { g.color(['#4a4a4b', '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], [ROAD, TRACK, PATH][kind]); sheet(p, q, 0, 0, [0, 1, 0]); }
+      for (const [p, q, kind] of own) { g.color([pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], [ROAD, TRACK, PATH][kind]); sheet(p, q, 0, 0, [0, 1, 0]); }
       g.color(b.paint, STEEL); sheet(o0, o1, -T, -T, [0, -1, 0]); sheet(o0, o0, -T, .9, g.O.map(v => -v)); sheet(o1, o1, -T, .9, g.O);
     }
   }
@@ -297,13 +299,13 @@ function plump(flat, tri) {
   return tri;
 }
 /** A square of raised decks. */
-export function raised(b, fine, key) {
+export function raised(b, fine, key, tones = '') {
   const g = new Bag(), [ti, tj] = key.split('_').map(Number); let at = 0; const u = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, n = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
   const line = (m, flags) => { const out = []; let x = 0, y = 0, h = 0; for (let i = 0; i < m; i++) { x += n(); y += n(); h += n(); out.push([x / 10, y / 10, h / 10, flags ? n() : 0]); } return out; };
   const X = ti * TILE, Y = tj * TILE, steel = X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = steel ? '#7f8a80' : '#8c9290', under = steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
-  for (let d = n(); d > 0; d--) {
+  for (let d = n(), nth = 0; d > 0; d--) {
     const kind = n(), rings = [], flat = [], holes = []; for (let r = n(); r > 0; r--) rings.push(line(n(), true)); rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = rings.flat(), tri = plump(flat, earcut(flat, holes)), up = [0, 1, 0];
-    g.color(kind ? '#7f7a6c' : '#4c4c4d', kind ? GREEN : ROAD); let k = all.map(p => g.corner(P(p[0], p[1], p[2]), up, [p[0] + X, p[1] + Y, 0])); for (let i = 0; i < tri.length; i += 3) g.i.push(k[tri[i]], k[tri[i + 1]], k[tri[i + 2]]);
+    g.color(kind ? '#7f7a6c' : pavement(parseInt(tones.substr(nth++ * 2, 2), 16)), kind ? GREEN : ROAD); let k = all.map(p => g.corner(P(p[0], p[1], p[2]), up, [p[0] + X, p[1] + Y, 0])); for (let i = 0; i < tri.length; i += 3) g.i.push(k[tri[i]], k[tri[i + 1]], k[tri[i + 2]]);
     if (all.some(p => p[2] > 3)) { g.color(steel ? '#6d7570' : '#8b877e', UNDER, .8); k = all.map(p => g.corner(P(p[0], p[1], max(-.3, p[2] - (kind ? .9 : .5))), [0, -1, 0], [p[0], p[1], 0])); for (let i = 0; i < tri.length; i += 3) if (all[tri[i]][2] + all[tri[i + 1]][2] + all[tri[i + 2]][2] > 7) g.i.push(k[tri[i]], k[tri[i + 2]], k[tri[i + 1]]); }
     for (const r of rings) {
       let area = 0; for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length]; area += a[0] * c[1] - c[0] * a[1]; } const turn = (area > 0) === (r === rings[0]) ? 1 : -1, N = r.length, side = i => { const a = r[(i + N) % N], c = r[(i + 1 + N) % N], x = c[0] - a[0], y = c[1] - a[1], l = hypot(x, y) || 1; return [y / l * turn, -x / l * turn, l]; }, miter = i => { const a = side(i - 1), c = side(i), x = a[0] + c[0], y = a[1] + c[1], l = max(.6, (x * x + y * y) / 2); return [x / l, y / l]; }; let along = 0;
