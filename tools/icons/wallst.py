@@ -2,14 +2,14 @@
 
 Outlines and heights are from the city's footprints and 3-D model or OpenStreetMap (parts-lower.json). Columns, pediments, arches, cornices and domes are drawn by hand after photographs and published descriptions:
 their number and place are right, their sizes are by eye. Every colour is by eye. A plain guess says so.
+
+Woolworth, City Hall, the Stock Exchange, the Custom House, the Municipal Building and Trinity Church are drawn from close by in site/js/famous-*.js, which counts on their shapes elsewhere: they are left out here.
 """
 import numpy as np
-import shapely
 
-from kit import Building, ccw, circle, modelled, notched, rect, style
+from kit import Building, circle, modelled, notched, rect, style
 from lower import GRID, S, city, glazed, osm, solid, stone
-from ornament import Front, dome, fronts, grown, ledge, spire
-from parts import blocks_of
+from ornament import Front, dome, grown, ledge, spire
 
 DARK, BRONZE, SLATE, COPPER = '2b3237', '6a5a44', '767c7d', '93ab9b'
 
@@ -20,40 +20,17 @@ def lit(name, colour, night=.35): return style('wallst ' + name, colour, kind='s
 def scaled(p, sx, sy=None, at=None): p = np.asarray(p, float); m = p.mean(0) if at is None else np.array(at, float); return m + (p - m) * (sx, sx if sy is None else sy)
 
 
-def exchange():
-    """New York Stock Exchange: a podium, six Corinthian columns before a wall of glass, a pediment. 11 Wall Street stands behind it."""
-    pale = solid('ece7db'); f0 = [(45.5, stone('e2dccd', bay=3.5, floor=4.5, x=(.28, .72), y=(.2, .76))), (400, stone('d8ceb8', bay=2.3, floor=3.7))]; b = osm('New York Stock Exchange', f0, turn=-27.5)
-    f = Front(b, (23.1, -34.8), (21.6, 6.5)); f.box(3.6, 37.7, 0, 9.4, pale, 1.9); f.panes(7, .36, .4, 5.4, solid(DARK), 5.5, 35.8, 1.98); f.panes(7, .4, 6.6, 8.4, solid(DARK), 5.5, 35.8, 1.98)
-    f.pane(7.2, 34.1, 9.5, 26.2, glazed('6b7478', '3f4d55', bay=2.7, floor=3.2, y=(.06, .96)), .12)
-    for u in (3.6, 34.3): f.box(u, u + 3.4, 9.4, 26.2, pale, 1.5)
-    f.columns(6, 9.2, 32.1, .85, 9.4, 26.2, .95, pale); f.box(3.6, 37.7, 26.2, 30, pale, 2); f.gable(3.4, 37.9, 30.2, 6.6, pale, 2, 0, solid('d6cfbf')); f.cornice(44.2, 1.3, 1.1, pale); return b
-
-
 def federal_hall():
-    """A Doric temple of marble, eight columns at each end, with George Washington on the steps to Wall Street."""
-    b, pale, w, y = Building('Federal Hall', -5089.6, -2517.8, -36.4), solid('d9d6cb'), 28.3, 23.2; b.prism(rect(0, 0, w, 2 * y), 0, 15.4, stone('d3d0c4', bay=4.6, floor=7.7, x=(.3, .7), y=(.12, .74)), None)
-    for s, foot, run in ((-1, 3.4, 6.), (1, .9, 1.5)):
-        f = Front(b, (s * w / 2, s * y), (-s * w / 2, s * y)); f = Front(b, *(((-w / 2, -y), (w / 2, -y)) if s < 0 else ((w / 2, y), (-w / 2, y))))
-        f.portico(8, 1.1, w - 1.1, foot, 15.4, .85, pale, 4., 2.6, 0, run, solid('4a4a48'), cap=.09); f.gable(-.5, w + .5, 15.5, 4.1, pale, 5., -y, solid('cbc8bc'), solid('8d9490'))
-    f = Front(b, (-w / 2, -y), (w / 2, -y)); f.box(w / 2 - 1.1, w / 2 + 1.1, 0, 3.6, pale, 11.2, 8.8); f.box(w / 2 - .5, w / 2 + .5, 3.6, 6.9, solid(BRONZE), 10.5, 9.6); return b
+    """A Doric temple of marble, eight columns at each end, with George Washington on the steps to Wall Street.
 
-
-def custom_house():
-    """Alexander Hamilton Custom House: 44 columns round the three street sides, a mansard roof, the four Continents by the stairs."""
-    pale, slate = solid('c3bdb0'), stone('7a7f80', bay=4.4, floor=9, x=(.34, .66), y=(.2, .56)); keep = lambda bl: [q for q in bl if q[2] > 10 and q[0].area > 90]
-    b = osm('Alexander Hamilton Custom House', [(7, stone('b8b2a5', bay=4.6, floor=7, x=(.3, .7), y=(.12, .74))), (400, stone('bdb7aa', bay=4.6, floor=7.4, x=(.28, .72), y=(.14, .8)))], turn=-.8, change=keep, least=3)
-    q = max((x for x in blocks_of('Alexander Hamilton Custom House', 'lower')[0] if x[2] > 28.5), key=lambda x: x[0].area)[0]; a = np.radians(-.8); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); p = ccw(np.array(shapely.simplify(q, .5).exterior.coords)[:-1]) @ R.T
-    for f in fronts(b, p):
-        if f.width < 40: continue
-        north = f.n[1] > .9; k = 12; f.cornice(21.6, 2.2, 1.6, pale); f.cornice(6.6, .8, .5, pale)
-        for i in range(k):
-            u = f.width * (i // 2 + .5) / (k // 2) * .94 + f.width * .03 + (-1.1 if i % 2 else 1.1)
-            f.column(u, .75, 7.4, 21.6, .72, pale, 6 if north else 4, .12 if north else 0)
-        f.b.face([f.at(1, .1, 27.6), f.at(f.width - 1, .1, 27.6), f.at(f.width - 4, -4, 34), f.at(4, -4, 34)], slate); f.b.face([f.at(4, -4, 34), f.at(f.width - 4, -4, 34), f.at(f.width - 4, -12, 34.6), f.at(4, -12, 34.6)], solid(SLATE))
-        if north:
-            m = f.width / 2; f.box(m - 9, m + 9, 0, 2.2, pale, 9); f.box(m - 8, m + 8, 2.2, 5, pale, 5); f.arch(m, 4.6, 5, 14, solid(DARK), .1)
-            for u in (m - 21, m - 11.5, m + 11.5, m + 21): f.box(u - 1.7, u + 1.7, 0, 3.2, pale, 5.4, 1.4); f.box(u - 1.3, u + 1.3, 3.2, 5.4, solid('dcd8cc'), 5, 1.8); f.box(u - .8, u + .8, 5.4, 7.4, solid('dcd8cc'), 4.2, 2.4)
-    return b
+    Sizes from the measured drawings of 1940. The close-up model in site/js/famous-downtown.js takes its place by name, so the two must line up."""
+    b, pale, w = Building('Federal Hall', -5089.77, -2516.85, -36.42), solid('c5bfb1'), 26.9; b.prism(rect(0, 0, 27.4, 55.2), 0, 3.5, pale); b.prism(rect(0, 0, 25, 47.4), 3.5, 13.28, stone('c5bfb1', bay=4.74, floor=9.78, x=(.32, .68), y=(.2, .78), start=3.5), False); b.prism(rect(0, 0, w, 54.4), 13.28, 16.6, pale, False, pale)
+    for y in (-26, 26):
+        for x in (1.82, 5.46, 9.1, 12.74): [b.loft([(3.5, circle(u, y, .86, 8)), (13.28, circle(u, y, .66, 8))], pale) for u in (-x, x)]
+        b.face([(-w / 2, y * 27.2 / 26, 16.6), (w / 2, y * 27.2 / 26, 16.6), (0, y * 27.2 / 26, 20.5)], pale)
+    for x in (-w / 2, w / 2): b.face([(x, -27.2, 16.6), (x, 27.2, 16.6), (0, 27.2, 20.5), (0, -27.2, 20.5)], solid('8d9490'))
+    for i in range(5): b.box(0, -27.6 - (5 - i) / 2, 24, 5 - i, .7 * i, .7 * (i + 1), pale, pale)
+    b.box(0, -30, 2.2, 2.4, 0, 4.6, pale, pale); b.box(0, -30, .95, .9, 4.6, 8, solid(BRONZE)); return b
 
 
 def reserve():
@@ -63,28 +40,9 @@ def reserve():
     return b
 
 
-def trinity():
-    """Trinity Church, brownstone, its spire once the highest point of the city."""
-    wall, brown, dark = stone('8f7260', '2b2a2c', bay=5.2, floor=12, x=(.32, .68), y=(.18, .86), deep=.6), solid('8f7260'), solid('2b2a2c'); keep = lambda bl: [q for q in bl if q[0].area > 3]; b = osm('Trinity Church', wall, slope=solid('6d6e6c'), change=keep); x, y, a = 27.1, 2.5, -2.6
-    spire(b, circle(x, y, 4.5, 8, 22.5), 41, 84.5, brown); b.box(x, y, .3, .3, 84, 87, brown, None)
-    t = rect(x, y, 10.9, 10.9, a)
-    for i, f in enumerate(fronts(b, t)):
-        f.arch(f.width / 2, 3.4, 26, 38.5, dark, .1)
-        if i == 1: f.arch(f.width / 2, 3.2, .3, 8, dark, 2.1); f.arch(f.width / 2, 4.6, 11, 19.5, dark, 1.2)
-        f.panel([(f.width / 2 + 1.2 * np.cos(q), 23.4 + 1.2 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 9)[:-1]], solid('d8cfb4'), .12)
-    return b
-
-
 def st_pauls():
     """St. Paul's Chapel, stone of the island itself, 1766."""
     b = osm("St. Paul's Chapel", [(20.4, stone('9c8872', '3a3f42', bay=4.6, floor=10, x=(.32, .68), y=(.16, .82))), (400, stone('b89a72', '3a3f42', bay=5, floor=10, x=(.34, .66), y=(.2, .78)))], slope=solid('8a7f72'), change=lambda bl: [q for q in bl if q[0].area > 1.5]); f = Front(b, (22.2, -11.2), (23.2, 8.2)); f.columns(4, .8, f.width - .8, -.7, .5, 10, .62, solid('a08a70')); f.box(-.4, f.width + .4, 0, .6, solid('a08a70'), .4, -4); return b
-
-
-def city_hall():
-    """City Hall, 1812: two wings, a porch of columns, a cupola with Justice on top."""
-    pale = solid('e9e5d8'); b = osm('City Hall', [(14, stone('e6e1d3', '3b4347', bay=3.5, floor=6.5, x=(.3, .7), y=(.16, .82))), (400, stone('e9e5d8', '4a5358', bay=2.8, floor=7, x=(.32, .68), y=(.14, .84)))], slope=solid('8e9791'), turn=-31.3, change=lambda bl: [q for q in bl if q[3] not in (36.6, 7.7)])
-    f = Front(b, (-9.7, -11.4), (8.4, -12.1)); f.portico(8, 1, f.width - 1, 1.5, 7.9, .42, pale, 3.2, 1.2, 0, 5, solid(DARK)); f.arches(5, .56, 8.6, 13.2, solid(DARK)); f.cornice(13.2, .7, .6, pale)
-    dome(b, -.3, -2.9, 2.2, 31, 2.4, solid('b9beb4'), 10, 3); b.box(-.3, -2.9, .7, .7, 33.4, 36.6, pale, None); return b
 
 
 def tweed():
@@ -192,7 +150,7 @@ def civic():
     add(osm('Chatham Green', S('b08d72', '4a5054', '9f7c62', bay=3.4, floor=2.75, kind='bands', x=(.08, .92), y=(.36, .9), gloss=.4, vary=.7, deep=.8)))
     b = osm('111 Broadway (Trinity Building)', [(20, stone('cbc3b0', bay=3.6, floor=10, x=(.22, .78), y=(.06, .86))), (400, stone('d2cab7', bay=2.4, floor=3.85, x=(.26, .74)))], slope=solid('8d9a88')); add(b)
     add(osm('1 Broadway (International Mercantile Marine)', [(10, stone('d8d1bf', bay=4.4, floor=10, x=(.24, .76), y=(.1, .8))), (400, stone('dcd5c3', bay=2.9, floor=4))], slope=solid('7f8a82')))
-    b = osm('Home Life Insurance Building', [(400, stone('dfd9c6', bay=2.5, floor=4.1, x=(.26, .74)))], slope=solid('7d8a80')); f = Front(b, (-15.3, -7.3), (-14.9, 8.5)); add(b)   # the colour of its pyramid is a guess
+    b = osm('Home Life Insurance Building', [(400, stone('dfd9c6', bay=2.5, floor=4.1, x=(.26, .74)))], slope=solid('7d8a80')); add(b)   # the colour of its pyramid is a guess
     tiers = [(z, stone('d8d3c5', '2f3538', bay=4.5, floor=12.6, x=(.2, .8), y=(.1, .82), deep=1.1, start=14)) for z in (113,)]; b = osm('195 Broadway', [(14, stone('d3cebf', '2f3538', bay=4.5, floor=14, x=(.2, .8), y=(.06, .8), deep=1.2)), *tiers, (400, stone('b9b4a6', bay=4.5, floor=6))], slope=solid('b7a77e'))   # eight layers of columns, three floors each
     p = [(-43, -22.1), (41.4, -24.8), (43, 22.2), (-18.8, 24.1), (-19.6, -.1), (-42.2, .7)]
     for i in range(8): ledge(b, p, 13.2 + 12.6 * i, .9, .55, cap)
@@ -228,4 +186,4 @@ def small():
 
 
 def buildings():
-    return [exchange(), federal_hall(), custom_house(), reserve(), trinity(), st_pauls(), city_hall(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small()]
+    return [federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small()]
