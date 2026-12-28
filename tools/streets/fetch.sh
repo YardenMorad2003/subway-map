@@ -1,0 +1,10 @@
+#!/bin/sh
+# Downloads the city's drawings of its streets (about 1.4 GB) and makes site/data/g/ from them.  usage: tools/streets/fetch.sh WORK
+set -e; W=$1; HERE=$(dirname "$0"); mkdir -p "$W/raw"
+get() { [ -s "$W/raw/$1.geojson" ] || curl -sS --compressed --retry 3 -o "$W/raw/$1.geojson" "https://data.cityofnewyork.us/resource/$2"; }
+for i in 0 1 2 3 4 5; do get rb$i "i36f-5ih7.geojson?\$limit=20000&\$offset=$((i * 20000))&\$order=:id" & done; wait   # roadbeds, in pieces because one long download breaks off
+for i in 52n9-sdep ees7-4ufv k5k6-6jex inkn-q76z mzxg-pwib; do get $i "$i.geojson?\$limit=600000" & done; wait                 # sidewalks, medians, plazas, centre lines, bike routes
+get bus "ycrg-ses3.geojson?\$limit=600000"                                                                                      # bus lanes
+python3 "$HERE/overture.py" theme=base/type=infrastructure/ geometry,bbox,class,subtype,source_tags "$W/infra2.pkl"         # crossings, signals, stop signs, mailboxes
+python3 "$HERE/read.py" "$W"; python3 "$HERE/lines.py" "$W"; python3 "$HERE/pack.py" "$W" "$HERE/../../site/data" "$W/extra.json"; python3 "$HERE/surfaces.py" "$W" "$HERE/../../site/data"
+# then tools/things/pack.py with $W/extra.json

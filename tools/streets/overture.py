@@ -1,4 +1,8 @@
-import sys, io, collections, pickle; sys.path.insert(0,'/home/user/subway-map/tools/metro')
+"""Downloads the city's part of one of Overture Maps' themes.
+
+usage: python3 tools/streets/overture.py theme=base/type=infrastructure/ COLUMNS,WITH,COMMAS OUT.pkl      (needs pyarrow and shapely)
+"""
+import sys, io, os, collections, pickle; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'metro'))
 import fetch_buildings as F, pyarrow.parquet as pq, urllib.request, urllib.parse, re, shapely
 from concurrent.futures import ThreadPoolExecutor
 def keys(prefix):

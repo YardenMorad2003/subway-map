@@ -43,7 +43,8 @@ export function ribbon(lines, material) {
 export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift = 0, opacity = 1, glow = false } = {}) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: track ? { TRACK: 1 } : {},
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 } },
+    ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 } },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
       #ifdef TRACK
         attribute vec3 c0, c1, c2; varying vec3 v0, v1, v2;
@@ -56,13 +57,13 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
         #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
-    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow; varying vec3 vA; varying float vD, vS;
+    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin; varying vec3 vA; varying float vD, vS;
       #ifdef TRACK
         varying vec3 v0, v1, v2;
       #endif
       float band(float x, float at, float w, float aa) { return 1. - smoothstep(w, w + aa, abs(x - at)); }
       void main() {
-        vec3 c = uColor;
+        vec3 c = uColor; float solid = uOpacity;
         #ifdef TRACK
           float x = vA.x, h = vA.y, aa = fwidth(x) + .001;
           vec3 bed = mix(vec3(.10, .11, .13), vec3(.25, .27, .29), uDay), rail = mix(vec3(.36, .38, .42), vec3(.62, .63, .64), uDay);
@@ -76,8 +77,10 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           line = pow(line, vec3(2.2)) * mix(.75, 1., uDay);
           c = mix(c, line, smoothstep(1.05, 2.6, vS) * .92);
           c = mix(c, uHaze * .8, uDim * .75);
+          // On a street seen from close by: only its rails and its colours, as if through the road.
+          float edge = band(abs(x), h - .30, .22, aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
         #endif
-        gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), uOpacity);
+        gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);
         #include <colorspace_fragment>
       }`,
   });

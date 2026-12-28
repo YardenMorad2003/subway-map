@@ -6,8 +6,10 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
+import { SUNK } from './street-shapes.js';
 import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
 
+const isCar = kind => kind > 8 && kind < 14;   // these stand on the road, which lies lower than the sidewalk
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420];   // metres from the camera
@@ -75,7 +77,7 @@ function placed(m, uniforms) {
 
 export class Things {
   constructor(base, small) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
+    this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
     this.budget = small ? 110000 : 230000; this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
@@ -97,7 +99,7 @@ export class Things {
   dark(uniforms) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(2000 * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.instanceCount = 0;
     const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...uniforms, uFoot: { value: FOOT.map(v => new THREE.Vector2(...v)) } },
-      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
+      vertexShader: `attribute vec4 spot; uniform vec2 uFoot[16]; varying vec2 vAt, vHalf; varying float vFade; void main() { int kind = int(mod(spot.w, 16.)); vFade = floor(spot.w / 16.) / 15.; vHalf = uFoot[kind]; vAt = position.xz * (vHalf + .45); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, kind > 8 && kind < 14 ? ${.035 - SUNK} : .035, vAt.y * c - vAt.x * s + spot.y, 1.); }`,
       fragmentShader: `varying vec2 vAt, vHalf; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .62 * vFade * (1. - smoothstep(-.15, .62, d))); }` })); m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
   /** Light at night: a pool on the ground under each lamp, and a glow round lamps and signals. */
@@ -130,16 +132,25 @@ export class Things {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}`; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}o/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => all[k] && unzip(all[k])).then(b => { if (b && !c.dead) this.fill(c, b); }).catch(() => this.cells.delete(k)); return c;
+    p.then(all => all[k] && unzip(all[k])).then(b => { if (b && !c.dead) this.fill(c, b, this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
-  /** Sort a square's records by patch, so that those near the camera are found at once. */
-  fill(c, b) {
-    const n = c.n = b.length >> 3, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), lights = [], two = (q, at) => (b[n * at + q] | b[n * at + n + q] << 8) / 65536 * CELL; c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);   // the records are stored byte by byte
-    for (let q = 0; q < n; q++) { patch[q] = Math.floor(two(q, 2) / PATCH) * SIDE + Math.floor(two(q, 4) / PATCH); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
+  /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */
+  more(k, list) { this.extra.set(k, list); if (this.extra.size > 16) this.extra.delete(this.extra.keys().next().value); const c = this.cells.get(k); if (c?.bytes) this.fill(c, c.bytes, list); }
+  /** Sort a square's records by patch, so that those near the camera are found at once. `more` are those of more(). */
+  fill(c, b, more = []) {
+    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, rows = [], stops = new Map(), lights = [];   // the records are stored byte by byte
+    for (let q = 0; q < own; q++) { const kind = b[q], x = two(q, 2), y = two(q, 4); rows.push(kind, x, y, b[own * 6 + q] / 256 * 2 * Math.PI, isCar(kind) ? -1 : b[own + q]); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); } }
+    for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant or a bus stop
+      const x = more[q + 1], y = more[q + 2]; let free = true; if (isCar(more[q])) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) if (Math.hypot(l[t] - x, l[t + 1] - y) < l[t + 2]) { free = false; break; } }
+      if (free) rows.push(more[q], x, y, more[q + 3], isCar(more[q]) ? -1 : more[q + 4]);
+    }
+    const n = c.n = rows.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);
+    for (let q = 0; q < n; q++) { patch[q] = side(rows[q * 5 + 1]) * SIDE + side(rows[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) {
-      const t = next[patch[q]]++, kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[n * 6 + q] / 256 * 2 * Math.PI, seed = c.seed[t] = kind > 8 && kind < 14 ? (b[n * 2 + q] >> 2) * 7 + (b[n * 4 + q] >> 2) * 13 + b[n * 3 + q] * 5 & 255 : b[n + q];
+      const t = next[patch[q]]++, [kind, x, y, turn, variant] = rows.slice(q * 5, q * 5 + 5), seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
       c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13) lights.push(x, -y, turn, kind * 256 + seed);
     }
+    if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); c.glow = null; }
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
     this.was.x = 1e9;
   }
@@ -150,7 +161,7 @@ export class Things {
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: e.projectionMatrix.elements[0], most: this.most }); w.way.copy(way); this.seen ||= new THREE.Frustum(); this.seen.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let tries = 0; tries < 4; tries++) { const faces = this.list(p, ox, oz); this.faces = faces; if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const k of this.kinds) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
+    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, isCar(q) ? -SUNK : 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
     this.under.position.set(ox, 0, oz); this.under.geometry.instanceCount = this.spots; if (this.spots) send(this.under.geometry.attributes.spot, this.spots);
   }
   list(p, ox, oz) {

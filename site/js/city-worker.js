@@ -1,6 +1,7 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
 import { STEP, city, read, unzip } from './shapes.js';
+import { streets } from './street-shapes.js';
 
 function ring(a, from) {
   const out = []; let x = 0, y = 0;
@@ -131,7 +132,7 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
     const move = []; for (const g of kind === 'base' || kind === 'city' ? Object.values(out) : [out]) for (const v of Object.values(g)) if (v.buffer) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }

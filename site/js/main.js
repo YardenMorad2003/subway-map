@@ -42,7 +42,7 @@ const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THRE
 sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048); sun.shadow.autoUpdate = false; sun.shadow.bias = -.0006; sun.shadow.normalBias = .4;
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
-Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 45, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
+Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 9, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
 const fingers = new TwoFingers(camera, controls), keys = new Keys(camera, controls, calm);
 const dist = () => camera.position.distanceTo(controls.target);
 function look(x, y, D, az, polar, h = 0) {
@@ -269,13 +269,14 @@ function frame(ms, force) {
         if (turn > Math.PI) turn -= 2 * Math.PI; if (turn < -Math.PI) turn += 2 * Math.PI;
         s.theta += turn * Math.min(1, dt * 1.6); camera.position.setFromSpherical(s).add(controls.target);
       }
-    } else if (!S.follow) { const h = controls.target.y; if (h > .01) { controls.target.y = h * .9; camera.position.y -= h * .1; } }
+    } else if (!S.follow) { const d = (2.1 * (1 - THREE.MathUtils.smoothstep(D, 25, 140)) - controls.target.y) * (force ? 1 : .1); if (Math.abs(d) > .001) { controls.target.y += d; camera.position.y += d; } }   // down in the street, look at what is at eye level
+    controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260);   // close to the ground the view may be level
     if (fingers.active) { if (fingers.step(S.follow) && S.ride) { S.ride = false; S.panel = 0; } } else controls.update();
     const by = keys.step(dt);
     if (by) { S.still = ms; if (by.moved && S.follow) { S.follow = S.ride = false; S.panel = 0; } else if (by.turned && S.ride) { S.ride = false; S.panel = 0; } }
   }
-  if (camera.position.y < 9) camera.position.y = 9;
-  camera.near = Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  if (camera.position.y < 1.7) camera.position.y = 1.7;
+  camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
   const close = D < 3800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
@@ -284,10 +285,12 @@ function frame(ms, force) {
     if (Math.abs(c.right - r) > r * .08) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 10; c.far = 5000; c.updateProjectionMatrix(); }
     sun.target.position.set(tx, 0, tz); sun.position.copy(S.sun).multiplyScalar(2200).add(sun.target.position); city.shadow.position.set(tx, .02, tz);
   } else sun.position.copy(S.sun).multiplyScalar(2200), sun.target.position.set(0, 0, 0);
+  if (D > 170) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
+  tracks.ground.material.uniforms.uThin.value = city.earth.amount * (1 - THREE.MathUtils.smoothstep(D, 700, 1500));
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
-  city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : 1);
-  city.see(S.solid, one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (.35 + .65 * S.solid);
+  city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
+  city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
     city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);
@@ -312,8 +315,9 @@ function frame(ms, force) {
 function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D); }
-  city.signs.update(controls.target.x, -controls.target.z, D, S.solid > .98 && S.squash > .98 && !painted()); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt);
+  city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted()); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height);
+  if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
 }

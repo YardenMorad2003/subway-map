@@ -50,7 +50,7 @@ def walk(line, step=1.):
     k = min(7, len(d) | 1); d = np.c_[[np.convolve(np.pad(d[:, a], k // 2, 'edge'), np.ones(k) / k, 'valid')[:len(at)] for a in (0, 1)]].T; return at, p, d / np.linalg.norm(d, axis=1)[:, None], s[-1]
 
 
-def pieces(p, a, b, bend=.12):
+def pieces(p, a, b, bend=.2):
     """Cut the stations a..b into straight pieces: pairs of station numbers."""
     out = []; i = a
     while i < b:
@@ -164,7 +164,7 @@ def cell(job):
         if r['type'] == '1':
             for side, room in ((1, left), (-1, rightp)):
                 off = shift + side * wide / 2; float_ = bike and bike[0] == 'protected' and (one and side == (1 if flow > 0 else -1)); step = 2.7 if float_ else 0.
-                for i, j in pieces(p, a, b, .35):
+                for i, j in cut:
                     u, v = P(i, off), P(j, off); toward = flow if one else -side; runs.append((*u, float(np.arctan2(*(v - u)[::-1])), float(np.hypot(*(v - u))), (PARK if room and not r['bus'] else 0) | LAMPS | (4 if side > 0 else 0) | (8 if toward > 0 else 0) | (16 if step else 0), int(i == a) | int(j == b) << 1))
     return ci, cj, marks, runs, things
 

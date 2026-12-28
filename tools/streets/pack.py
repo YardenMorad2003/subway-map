@@ -2,26 +2,26 @@
 
 usage: python3 tools/streets/pack.py WORK site/data EXTRA_JSON      (needs numpy and shapely; run read.py and lines.py first)
 
-site/data/g/{i/3}_{j/3}.json holds, for every square of 2000 m, the base64 of a gzip of: three lengths (4 bytes each), then
+site/data/g/{i/3}_{j/3}.json holds, for every square of 2000 m, the base64 of deflated bytes: two lengths (4 bytes each), then
 1. the ground, in 16 tiles of 500 m, row by row: number of surfaces, and for each its kind (0 road, 1 sidewalk, 2 plaza), the way it runs (180 degrees = 256),
-   its number of rings and for each ring the number of corners and the corners, each as steps from the last one in units of 5 cm (all whole numbers take one byte for every 7 bits, sign last);
-2. the paint: columns of kind, x, y, angle, length, width, start of the dashes (see `paint` below);
-3. stretches of curb, for parked cars and lamps: columns of x, y, angle, length, flags, ends.
+   its number of rings and for each ring the number of corners and the corners, each as steps from the last one in units of 10 cm (all whole numbers take one byte for every 7 bits, sign last).
+   Sidewalks reach a little under the road, which is drawn over them, so the curb itself is stored only once;
+2. what lies along the streets, in bundles of parallel lines (see bundles()): marks of paint, and stretches of curb for parked cars and lamps.
 EXTRA_JSON gets the signals and mailboxes for tools/things/pack.py.
 """
 import base64
 import collections
-import gzip
 import json
 import os
 import pickle
 import sys
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import shapely
 
-CELL, TILE, UNIT = 2000, 500, 20   # metres; steps to a metre
+CELL, TILE, UNIT = 2000, 500, 10   # metres; steps to a metre
 
 
 def number(out, v):
@@ -35,25 +35,35 @@ def turn(g):
     c = [np.diff(shapely.get_coordinates(r), axis=0) for r in shapely.get_rings(g)]; d = np.concatenate(c); n = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]) * 4; return (np.arctan2((n * n * np.sin(a)).sum(), (n * n * np.cos(a)).sum()) / 4) % np.pi
 
 
-def clean(g, least): return [p for p in shapely.get_parts(shapely.make_valid(g)) if p.geom_type == 'Polygon' and p.area > least] if not g.is_empty else []
+def polygons(g):
+    q = shapely.get_parts(shapely.get_parts(shapely.make_valid(g))); return q[shapely.get_type_id(q) == 3]
+
+
+def whole(g): return shapely.union_all(polygons(g), grid_size=.01)
+def less(a, b): return shapely.difference(whole(a), whole(b), grid_size=.01)
+def plain(g, by): return whole(shapely.simplify(whole(g), by))
+def filled(g):
+    """Without tree pits, cellar doors and narrow notches along the houses."""
+    g = whole(shapely.buffer(shapely.buffer(g, .8, join_style='mitre'), -.8, join_style='mitre')); return shapely.union_all([shapely.Polygon(p.exterior, [h for h in p.interiors if shapely.Polygon(h).area > 25]) for p in polygons(g)], grid_size=.01)
+def clean(g, least): return [p for p in polygons(g) if p.area > least]
 
 
 def cell(job):
     i, j = job; box = shapely.box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL); wide = box.buffer(30, join_style='mitre')
     def near(t): k = t[1].query(wide); return shapely.union_all(shapely.intersection(shapely.buffer(t[0][k], .01), wide), grid_size=.01) if len(k) else shapely.Polygon()
-    r, s, m, p = near(road), near(side), near(median), near(plaza); r = shapely.difference(shapely.difference(r, m), p, grid_size=.01)
-    r = shapely.simplify(shapely.buffer(shapely.buffer(r, .15, join_style='mitre'), -.15, join_style='mitre'), .1); slim = shapely.difference(m, shapely.buffer(shapely.buffer(m, -1.6), 1.7)); s = shapely.union_all([s, slim]); s = shapely.simplify(shapely.difference(shapely.difference(s, r), p, grid_size=.01), .16)
-    p = shapely.simplify(p, .15); out = bytearray(); X, Y = i * CELL, j * CELL; blocks = []
+    r, s, m, p = near(road), near(side), near(median), near(plaza); r = less(less(r, m), p)
+    r = plain(shapely.buffer(shapely.buffer(r, .15, join_style='mitre'), -.15, join_style='mitre'), .1); slim = less(m, shapely.buffer(shapely.buffer(m, -1.6), 1.7)); s = less(less(shapely.union_all([whole(s), whole(slim)], grid_size=.01), r), p)
+    tuck = lambda g, by: plain(whole(shapely.intersection(shapely.buffer(g, 1.1, join_style='mitre'), whole(shapely.union_all([g, r], grid_size=.01)), grid_size=.01)), by); s, p = tuck(filled(s), .35), tuck(filled(p), .35); out = bytearray(); X, Y = i * CELL, j * CELL; blocks = []
     for kind, g in ((1, s), (2, p)):   # a whole block's sidewalk runs one way
         for q in clean(g, 1.5): blocks.append((kind, q, turn(q)))
     tree = shapely.STRtree([b[1] for b in blocks]) if blocks else None
     for b in range(4):
         for a in range(4):
             x, y = X + a * TILE, Y + b * TILE; t = shapely.box(x, y, x + TILE, y + TILE); parts = []
-            for q in clean(shapely.intersection(r, t), .5): parts.append((0, q, turn(q)))
+            for q in clean(shapely.intersection(r, t, grid_size=.01), .5): parts.append((0, q, turn(q)))
             if tree is not None:
                 for k in tree.query(t):
-                    for q in clean(shapely.intersection(blocks[k][1], t), .5): parts.append((blocks[k][0], q, blocks[k][2]))
+                    for q in clean(shapely.intersection(blocks[k][1], t, grid_size=.01), .5): parts.append((blocks[k][0], q, blocks[k][2]))
             number(out, len(parts))
             for kind, q, way in parts:
                 number(out, kind); number(out, int(way / np.pi * 256) & 255); rings = []
@@ -64,11 +74,28 @@ def cell(job):
                 for c in rings:
                     number(out, len(c)); u = v = 0
                     for e, f in c.tolist(): number(out, e - u); number(out, f - v); u, v = e, f
-    marks, runs, _ = lines.get((i, j), ([], [], [])); at = lambda v, o: np.clip(np.round((np.array(v) - o) / CELL * 65536), 0, 65535).astype('<u2'); angle = lambda v: (np.round(np.array(v) / (2 * np.pi) * 65536).astype(int) & 65535).astype('<u2'); split = lambda v: v.view(np.uint8).reshape(-1, 2).T.tobytes()
-    marks = sorted(marks, key=lambda m: (m[0], int(m[2] // 250), m[1])); runs = sorted(runs, key=lambda m: (int(m[1] // 250), m[0])); paint = curb = b''
-    if marks: k, mx, my, a, l, w, ph = zip(*marks); paint = bytes(k) + b''.join(split(v) for v in (at(mx, X), at(my, Y), angle(a), np.clip(np.round(np.array(l) * 100), 0, 65535).astype('<u2'))) + bytes(np.clip(np.round(np.array(w) * 20), 1, 255).astype(np.uint8)) + bytes((np.array(ph) / 12 * 256).astype(int).astype(np.uint8))
-    if runs: rx, ry, a, l, f, e = zip(*runs); curb = b''.join(split(v) for v in (at(rx, X), at(ry, Y), angle(a), np.clip(np.round(np.array(l) * 100), 0, 65535).astype('<u2'))) + bytes(f) + bytes(e)
-    head = np.array([len(out), len(paint), len(curb)], '<u4').tobytes(); return i, j, base64.b64encode(gzip.compress(head + bytes(out) + paint + curb, 9, mtime=0)).decode(), len(out), len(paint), len(curb)
+    along = bundles(*lines.get((i, j), ([], [], []))[:2], X, Y); z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    return i, j, base64.b64encode(z.compress(np.array([len(out), len(along)], '<u4').tobytes() + bytes(out) + along) + z.flush()).decode(), len(out), len(along)
+
+
+def bundles(marks, runs, X, Y):
+    """Lines of one stretch of street have their middle, direction and length in common, and differ in how far they lie to the left of the first.
+    Number of bundles, of lines and of sorts of line (4 bytes each); the sorts: kind (a stretch of curb: 64) and width (in 5 cm; of a curb: see below); then in columns, numbers of two bytes with all low bytes first,
+    per bundle: x (steps from the bundle before; 2000 m = 65536), y, angle (a full turn = 65536), length in cm, start of the dashes (12 m = 256), number of lines; per line: sort, distance to the left in cm (plus 32768).
+    The "width" of a curb is flags (1 cars may park here, 2 lamps, 4 the left curb, 8 traffic runs along the line, 16 cars stand off the curb, beside a bike lane) + 32 if a crossing is at its start + 64 if at its end."""
+    rows = [(k, x, y, a, l, int(np.clip(round(w * 20), 1, 255)), ph) for k, x, y, a, l, w, ph in marks] + [(64, x + np.cos(a) * l / 2, y + np.sin(a) * l / 2, a, l, f | e << 5, 0) for x, y, a, l, f, e in runs]; found, near = [], collections.defaultdict(list)
+    for k, x, y, a, l, w, ph in rows:
+        key = (round(a % (2 * np.pi) * 500), round(l * 20)); u, v = np.cos(a), np.sin(a)
+        for g in near[key]:
+            dx, dy = x - g[0], y - g[1]
+            if abs(dx * u + dy * v) < .12 and abs(dy * u - dx * v) < 60 and (k not in (1,) or not g[4] or g[4] == ph): g[5].append((k, w, dy * u - dx * v)); g[4] = g[4] or ph; break
+        else: g = [x, y, a, l, ph, [(k, w, 0.)]]; near[key].append(g); found.append(g)
+    found.sort(key=lambda g: g[0]); sorts = [s for s, _ in collections.Counter((k, w) for g in found for k, w, _ in g[5]).most_common()]; place = {s: i for i, s in enumerate(sorts)}; assert len(sorts) < 256
+    two = lambda v: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.round(np.array(v, float)).astype(np.int64) & 65535)
+    if not found: return np.zeros(3, '<u4').tobytes()
+    x, y, a, l, ph, ls = zip(*found); x = np.clip(np.round((np.array(x) - X) / CELL * 65536), 0, 65535); y = np.clip(np.round((np.array(y) - Y) / CELL * 65536), 0, 65535); each = [q for g in ls for q in g]
+    return np.array([len(found), len(each), len(sorts)], '<u4').tobytes() + bytes(v for s in sorts for v in s) + two(np.diff(x, prepend=0)) + two(y) + two(np.array(a) / (2 * np.pi) * 65536) + two(np.clip(np.array(l) * 100, 0, 65535)) + \
+        bytes(int(p / 12 * 256) & 255 for p in ph) + bytes(min(len(g), 255) for g in ls) + bytes(place[k, w] for k, w, _ in each) + two([o * 100 + 32768 for *_, o in each])
 
 
 def setup(work):
@@ -77,7 +104,7 @@ def setup(work):
 
 
 if __name__ == '__main__':
-    work, site, extra = sys.argv[1:4]; only = [tuple(map(int, a.split('_'))) for a in sys.argv[4:]]; lines = pickle.load(open(f'{work}/lines.pkl', 'rb')); files = collections.defaultdict(dict); size = np.zeros(3, int)
+    work, site, extra = sys.argv[1:4]; only = [tuple(map(int, a.split('_'))) for a in sys.argv[4:]]; lines = pickle.load(open(f'{work}/lines.pkl', 'rb')); files = collections.defaultdict(dict); size = np.zeros(2, int)
     with ProcessPoolExecutor(4, initializer=setup, initargs=(work,)) as pool:
         for i, j, text, *n in pool.map(cell, only or sorted(lines)): files[f'{i // 3}_{j // 3}'][f'{i}_{j}'] = text; size += n
     os.makedirs(f'{site}/g', exist_ok=True); total = 0
@@ -86,4 +113,4 @@ if __name__ == '__main__':
     if not only:
         M = lambda a: np.c_[(a[:, 0] + 73.95) * 84478, (a[:, 1] - 40.73) * 111049]; box = shapely.get_coordinates(shapely.transform(shapely.from_wkb([r['geometry'] for r in pickle.load(open(f'{work}/infra2.pkl', 'rb')) if r['class'] == 'post_box']), M))
         json.dump([[k, round(x, 2), round(y, 2), round(a, 3), 0] for v in lines.values() for k, x, y, a in v[2]] + [[8, round(x, 2), round(y, 2), 0, 0] for x, y in box.tolist()], open(extra, 'w'))
-    print(len(files), 'files,', total // 1024, 'KB;', dict(zip(('ground', 'paint', 'curbs'), (size // 1024).tolist())), 'KB before packing')
+    print(len(files), 'files,', total // 1024, 'KB;', dict(zip(('ground', 'lines'), (size // 1024).tolist())), 'KB before packing')
