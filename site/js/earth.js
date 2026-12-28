@@ -5,6 +5,7 @@
 // and memory never grows. A small table per level says which piece is in each slot, and how far it has faded in.
 import * as THREE from 'three';
 import { sky } from './sky.js';
+import { Helper } from './helper.js';
 import { ABOVE } from './above.js';
 
 const PIECE = 512, WHOLE = { x: -125000, z: -162000, size: 320000 };
@@ -41,8 +42,7 @@ export class Earth {
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
-    this.worker = new Worker(new URL('./earth-worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); };
+    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close(); });
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.levels.forEach((l, i) => l.sheets = new Set(list[Math.max(0, i - 1)] || [])); this.wooded = new Set(list[3] || []); this.light = list[4];
       const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close(); this.ready = true;
@@ -50,7 +50,7 @@ export class Earth {
   }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { const t = this.light; return t.gain[t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0]; }
-  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, ...what }); }); }
+  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, ...what }); }); }
 
   /** Make the empty textures. On phones a pixel takes two bytes instead of four. */
   room() { for (const l of this.levels) { l.held.clear(); l.table.image.data.fill(0); l.table.needsUpdate = true; this.store(l.texture, l.n * PIECE, null); } }
@@ -101,5 +101,5 @@ export class Earth {
     return busy;
   }
   /** After the phone took the graphics memory back. */
-  again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.terminate(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
+  again() { if (!this.ready) return; this.ready = false; for (const t of [this.whole, ...this.levels.map(l => l.texture)]) t.sourceTexture = null; this.started = null; this.worker.end(); this.jobs.clear(); this.done = []; this.start().catch(() => {}); }
 }

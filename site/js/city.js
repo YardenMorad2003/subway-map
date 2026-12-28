@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
+import { Helper } from './helper.js';
 import { WALLS_ABOVE, asphalt } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
@@ -60,8 +61,7 @@ export class City {
     const near = surfaces(this.base, this.trees.near.wind); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
     this.shops = new Shops(this.base, small, this.signs, this.fronts);
     this.corners = new CornerSigns(this.base, small, renderer);
-    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
-    for (const w of this.workers) { w.busy = 0; w.onmessage = ({ data }) => { w.busy--; this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); }; }
+    this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Helper(new URL('./city-worker.js', import.meta.url), small, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
@@ -115,7 +115,7 @@ export class City {
     this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra };
+  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small ? 4 : 0, ...extra };
     const at = kind === 'base' || kind === 'piers' ? 0 : [...file].reduce((a, c) => a + c.charCodeAt(0), 0) % this.workers.length;   // what needs the same file goes to the same worker, which still has it
     return new Promise((ok, no) => { this.jobs.set(data.id, { ok, no }); this.queue.push({ data, w: this.workers[at], cell: extra?.cell?.split('_').map(Number) }); this.hand(); }); }
   /** How long a piece of work can wait: that is, how far its square is from the place looked at or the camera. What lies behind the camera comes later, as do small things that a house may hide. */
@@ -125,7 +125,7 @@ export class City {
   }
   /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. */
   hand() {
-    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= 5) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.busy++; q.w.postMessage(q.data); }
+    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= (this.small ? 1 : 5)) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.send(q.data); }
   }
   /** Receives finished parts, a few megabytes for each picture, so that none has to wait for many at once. */
   take(room = 6e6) {

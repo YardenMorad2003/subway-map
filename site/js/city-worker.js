@@ -7,6 +7,12 @@ import { streets } from './street-shapes.js';
 import { keep, places } from './front-places.js';
 import { lawns, piers } from './lawn-shapes.js';
 
+/** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
+class Row {
+  constructor(Kind, n = 4096) { this.v = new Kind(n); this.length = 0; }
+  push(...list) { if (this.length + list.length > this.v.length) { const v = new this.v.constructor(this.v.length * 2); v.set(this.v); this.v = v; } for (const x of list) this.v[this.length++] = x; }
+  done() { return this.v.slice(0, this.length); }
+}
 function ring(a, from) {
   const out = []; let x = 0, y = 0;
   for (let i = from; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; out.push(x / 10, y / 10); }
@@ -27,7 +33,7 @@ function likely(x, y, h, floor) {
 const paint = (W, L, at, axis, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, 0); };
 
 function buildings(list, ox, oy, known, tiled = false) {
-  const P = [], W = [], L = [], A = [], parts = Array.from({ length: tiled ? 27 : 1 }, () => []), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length;
+  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length;
   list.forEach((b, k) => {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
@@ -47,10 +53,10 @@ function buildings(list, ox, oy, known, tiled = false) {
     }
     for (const t of earcut(r)) I.push(q + t * 2 + 1);
   });
-  const out = { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A) }; if (!tiled) return { ...out, index: new Uint32Array(I) };
+  const out = { position: P.done(), wall: W.done(), look: L.done(), spot: A.done() }; if (!tiled) return { ...out, index: I.done() };
   // In 3 x 3 tiles, as Pile.done() in shapes.js; there is no fuller shape for close by.
   const count = (from, to) => parts.slice(from, to).reduce((n, l) => n + l.length, 0), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(count(0, 27)), tiles = new Float32Array(9 * 13); let at = 0;
-  for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 13); parts.forEach((l, q) => { const t = q % 9 * 13; index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = P[v * 3], y = -P[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], P[v * 3 + 1]); } });
+  for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 13); parts.forEach((l, q) => { const t = q % 9 * 13; l = l.done(); index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = out.position[v * 3], y = -out.position[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], out.position[v * 3 + 1]); } });
   return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles };
 }
 
@@ -113,17 +119,18 @@ function polygons(list) {
 }
 
 // Each building file holds a block of 3 x 3 squares, 6 x 6 or 12 x 12; keep the last few so neighbours load at once.
-const packs = new Map();
+const packs = new Map(); let most = 12;
 function load(url) {
   let p = packs.get(url); packs.delete(url);
   if (!p) { p = fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => packs.delete(url)); }
-  packs.set(url, p); if (packs.size > 12) packs.delete(packs.keys().next().value);
+  packs.set(url, p); if (packs.size > most) packs.delete(packs.keys().next().value);
   return p;
 }
 
 let materials = null;
 const shaped = async (raw, cell) => { const out = city(read(await unzip(raw)), looks.palette, 2000); if (out.length) { keep(cell, out[0].walls); delete out[0].walls; } return out; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few } }) => {
+  if (few) most = few;
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
