@@ -326,7 +326,7 @@ export const FACADE = `
       c = mix(c, d, close);
     }
     #endif
-    c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; return c * dim;
+    c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; if (k == 3) veil = max(veil, shine * min(above() * 2., 1.)); return c * dim;   // the sun lights paint, but goes through a pane; seen from the street that would look too dark
   }
   /** Lit windows after dark. Where facade() drew them one by one it has already said which are lit. */
   void lights(vec2 at, vec2 wide, float face) {

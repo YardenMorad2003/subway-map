@@ -6,7 +6,7 @@ export const WINDOWS = `
   float downtown = 0.;   // 1 for the towers of icons.js: they mirror stone and glass, not brick houses
   vec3 reflected(vec3 r, float rough); uniform vec3 uSunTint, uSkyTint;   // see light.js and sky.js
   /** What glass reflects to somebody up in the air: the lower houses round about, dark where they are near and between their streets, hazy where they are far, and only then the sky. So towers get lighter toward their tops. */
-  vec3 overlooked(vec3 r) { float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); return mix(mix(vec3(.050, .050, .054), uHaze * .50, 1. - exp(-far_ / 1500.)), mix(uHaze, uSkyTop, .5), smoothstep(-.03, .16, r.y)) * mix(.05, 1., uDay); }
+  vec3 overlooked(vec3 r) { float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); return mix(mix(vec3(.050, .050, .054), uHaze * .50, 1. - exp(-far_ / 2400.)), mix(uHaze, uSkyTop, .5), smoothstep(-.03, .16, r.y)) * mix(.05, 1., uDay); }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
     float high_ = above(); if (high_ > .99) return overlooked(r);
