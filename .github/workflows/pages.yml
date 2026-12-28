@@ -7,7 +7,7 @@ concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.again.outputs.page_url || steps.out.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - run: npm test
@@ -15,4 +15,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: out
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub sometimes can't find the upload yet right after it was made. One more try, and that one counts.
+      - if: steps.out.outcome == 'failure'
+        run: sleep 45
+      - id: again
+        if: steps.out.outcome == 'failure'
         uses: actions/deploy-pages@v4

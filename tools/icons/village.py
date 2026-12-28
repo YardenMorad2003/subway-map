@@ -6,14 +6,14 @@ bays and floors are counted where that was possible, sizes and colours are by ey
 import numpy as np
 
 from kit import Building, ccw, circle, modelled, rect, style
-from lower import GRID, S, city, glazed, looks, osm, solid, stone
-from ornament import Front, dome, fronts, grown, ledge, spire
+from lower import GRID, WALL, S, city, glazed, looks, osm, solid, stone, tone
+from ornament import Front, dome, finished, fronts, grown, ledge, spire
 from wallst import scaled
 
 DARK = '2b3237'
 
 
-def lit(name, colour, night, shine=.2): return style('village ' + name, colour, kind='solid', shine=shine, night=night)
+def lit(name, colour, night, shine=.2): return style('village ' + name, tone(colour, WALL), kind='solid', shine=shine, night=night)
 
 
 def by_side(front, side, test, roof=None, slope=None):
@@ -62,7 +62,7 @@ def soho():
     g = Front(b, (-11.2, -15.5), (7.6, -15.5)); g.arches(2, .42, 6.2, 19, pane, 2, 17); g.panes(6, .4, 20.4, 23.4, pane, 1, 18); g.arches(2, .42, .3, 5, pane, 2, 17); out.append(b)
     r = stone('9a5342', '363c40', bay=3.9, floor=4.5, x=(.2, .8), y=(.14, .82), deep=.5); b = city('Puck Building', 1007941, [(8, solid('9a5342')), (400, r)], turn=-25, least=2); p = [(-17.8, -30.5), (17.9, -39), (12.1, 38.5), (-9.1, 39)]; dark = solid('30353a')   # rows of round arches, five floors in three bands
     for f, n in zip(fronts(b, p), (9, 18, 5, 17)): f.arches(n, .74, .4, 7.4, dark, v=.12); f.cornice(7.9, .5, .45, solid('9a5342')); f.cornice(23.4, .5, .45, solid('9a5342')); f.cornice(31.2, .9, .8, solid('9a5342'))
-    b.box(11.4, 37.2, 1.1, 1.1, 32.4, 36.4, style('village gilt', 'c9a04e', kind='solid', shine=.5, night=.3), None); out.append(b); return out
+    b.box(11.4, 37.2, 1.1, 1.1, 32.4, 36.4, style('village gilt', tone('c9a04e', WALL), kind='solid', shine=.5, night=.3), None); out.append(b); return out
 
 
 def low_front(b, axis):
@@ -234,4 +234,4 @@ def bowery():
     return out
 
 
-def buildings(): return [*soho(), police_hq(), *union_square(), *cooper(), *village(), *riverside(), *bowery()]
+def buildings(): return finished([*soho(), police_hq(), *union_square(), *cooper(), *village(), *riverside(), *bowery()])
