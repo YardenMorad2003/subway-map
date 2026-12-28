@@ -76,7 +76,7 @@ export class OpenSky {
     r.setRenderTarget(target); if (target.depthBuffer) r.clear(); for (const w of [what].flat()) r.render(w, eye); r.setRenderTarget(was); r.setClearColor(colour, clear); r.autoClear = auto; r.shadowMap.autoUpdate = shades;
   }
   heights(city, cx, cz, size) {
-    const a = this.above; a.left = a.bottom = -size / 2; a.right = a.top = size / 2; a.position.set(cx, 800, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld(); city.object.updateMatrixWorld();
+    const a = this.above; a.left = a.bottom = -size / 2; a.right = a.top = size / 2; a.position.set(cx, 800, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld(); city.whole(); city.object.updateMatrixWorld();
     this.leaves.uniforms.uSize.value = city.trees.size.value; const crowns = []; if (city.trees.object.visible) for (const c of city.trees.cells.values()) for (const p of c.parts) {
       if (Math.abs(p.x + 250 - cx) > size / 2 + 260 || Math.abs(p.y + 250 + cz) > size / 2 + 260 || !p.mesh.visible) continue; if (!p.crown) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.card); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('tree', p.mesh.geometry.attributes.tree); g.instanceCount = p.n; p.crown = new THREE.Mesh(g, this.leaves); p.crown.frustumCulled = false; p.crown.matrixAutoUpdate = false; }
       p.crown.matrixWorld.makeTranslation(p.mesh.position.x, 0, p.mesh.position.z); crowns.push(p.crown);
