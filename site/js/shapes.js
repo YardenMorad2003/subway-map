@@ -3,6 +3,7 @@
 import { apart, bytes } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { FINE, fill, lows } from './hidden.js';
+import { SHINGLE } from './low-houses.js';
 import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
@@ -197,8 +198,8 @@ function oneDoor(parts) {
   for (const g of sides) { const out = w => w.x * g[0].nx + w.y * g[0].ny, most = Math.max(...g.map(out)), good = w => (w.l < 17 ? -9 : 0) + Math.min(12, most - out(w)) * .12 + Math.min(60, w.l) * .06; let best = g[0]; for (const w of g) if (good(w) > good(best)) best = w; for (const w of g) if (w !== best || g[0].l < 17) w.front[w.q] = 2; }
 }
 
-/** Builds one square in nine parts, so that those out of view can be skipped. `more`: from readTops(). `side` is the square's side in metres, `palette` that of looks.json. */
-export function city(d, palette, side, more = []) {
+/** Builds one square in nine parts, so that those out of view can be skipped. `more`: from readTops(). `side` is the square's side in metres, `palette` that of looks.json, `behind` yards() from yards.js, if there is room for that. */
+export function city(d, palette, side, more = [], behind = null) {
   const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, own = v - Math.floor(v), k = .97 + own * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
@@ -232,5 +233,9 @@ export function city(d, palette, side, more = []) {
     let deck = 0; for (let e = t + d.many[b]; t < e; t++) { const h = d.h[t] / 10, on = d.on[t], up = on === STACKED ? deck : d.top[first + on] / 10; if (on !== STACKED) deck = up + h; if (!slight(d.w[t] * 2, d.d[t] * 2, h)) thing(pile, bx + d.tx[t], by + d.ty[t], up, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h); }
   }
   for (const [x, y, up, w, dd, turn, h, rgb] of more) if (!slight(w, dd, h)) { const pile = piles[third(x) + third(y) * 3], v = Math.sin(x * 1.29898 + y * 7.8233) * 43758.5453; pile.open(ninth(x) % 3 + ninth(y) % 3 * 3); pile.brush = { rgb: [...rgb, 16], front: 0, axis: turn / Math.PI * 2 % 1 * 255, seed: (v - Math.floor(v)) * 255, style: 0, x: 0, y: 0 }; thing(pile, x, y, up, w, dd, turn, h); }
+  behind?.(walls, (x, y) => {
+    const pile = piles[third(x * 10) + third(y * 10) * 3]; pile.open(ninth(x * 10) % 3 + ninth(y * 10) % 3 * 3); const b = pile.brush = { rgb: null, front: 0, axis: 0, seed: 0, style: 0, x: Math.round(x), y: Math.round(-y) };
+    return [pile.close, (x, y, up, rgb) => { b.rgb = [...rgb, SHINGLE * 16]; return pile.corner(x * 10, y * 10, up, 1); }];
+  });
   const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls); } return parts;
 }

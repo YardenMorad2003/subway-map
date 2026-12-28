@@ -11,6 +11,9 @@ import { keep, places } from './front-places.js';
 import { distant, great, plan, raised } from './bridge-shapes.js';
 import { lawns, piers } from './lawn-shapes.js';
 import { spared } from './famous-list.js';
+import { yards } from './yards.js';
+import { planted } from './suburb-trees.js';
+import { SHINGLE, machines, pitched, rows } from './low-houses.js';
 
 /** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
 class Row {
@@ -30,21 +33,25 @@ let looks = { palette: [[196, 188, 176, 0]], by: {} };
 const kinds = {}; const learn = v => { looks = v; for (const k in kinds) delete kinds[k]; v.palette.forEach((p, i) => (kinds[p[3]] ||= []).push(i)); };
 const [BRICK, , , GLASS, SLAB, HOUSE, WORKS, , PANEL] = [0, 1, 2, 3, 4, 5, 6, 7, 8], scatter = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** A likely wall for a building without records, by its size. The same building always gets the same one. */
-function likely(x, y, h, floor) {
+function likely(x, y, h, floor, suburb = false) {
   const a = scatter(x, y), b = scatter(y, x), kind = h < 13 ? floor < 420 ? HOUSE : floor < 900 && a < .6 ? BRICK : WORKS : h < 32 ? a < .55 ? BRICK : a < .8 ? SLAB : PANEL : a < .4 ? GLASS : a < .75 ? SLAB : BRICK, of = kinds[kind];
+  if (suburb && kind === HOUSE && of) { const clad = a > .16, some = of.filter(i => looks.palette[i][0] < looks.palette[i][2] * 1.45 === clad); return some[Math.floor(b * some.length)] ?? of[0]; }   // outside the city five of six houses have boards on their walls, not bricks
   return of ? of[Math.floor(b * of.length)] : 0;
 }
 /** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style. */
 const paint = (W, L, at, axis, foot, seed, way = 0, style = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, style * 6); };
 
-function buildings(list, ox, oy, known, tiled = false) {
-  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length;
+/** `tiled`: a square of houses outside the city, in tiles. `tops` then has a byte for each roof from tools/photo/roofs.py, and `hues` their colours; `bare`: nothing on the roofs; `few`: with the least corners, for phones. */
+function buildings(list, ox, oy, known, tiled = false, few = false, tops = null, hues = null, bare = false) {
+  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null;
+  const lone = k => !rowed[k] && Math.abs(Math.abs(area(outlines[k])) - 130) < 90, usually = tiled && list.filter((b, k) => lone(k)).map(b => b[0] / 10).sort((a, b) => a - b), most = tiled && Math.max(9.5, 1.6 * (usually[usually.length >> 1] || 0));   // a small house that stands alone and is far taller than its neighbours was measured with the tree above it
   list.forEach((b, k) => {
-    const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
+    const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) I = parts[(h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3];
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r))), style = usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
-    const gable = n === 4 && looks.palette[at]?.[3] === HOUSE && h > 4.5 && h < 13, top = gable ? h * .7 : h;
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
+    const house = looks.palette[at]?.[3] === HOUSE && h < 13 && !rowed?.[k], size = Math.abs(area(r)), sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = sign === 3 && h > 7 || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
+    const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
     for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
@@ -56,7 +63,13 @@ function buildings(list, ox, oy, known, tiled = false) {
       for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed, 4, style); }
       I.push(v(s), v(s + 1), e, v(s + 2), v(s + 3), e + 1, v(s + 1), v(s + 2), e + 1, v(s + 1), e + 1, e, v(s + 3), v(s), e, v(s + 3), e, e + 1); return;
     }
-    for (const t of earcut(r)) I.push(q + t * 2 + 1);
+    if (!tiled || few) { for (const t of earcut(r)) I.push(q + t * 2 + 1); return; }
+    // Roofs with a colour of their own, and so with corners of their own.
+    const coat = hue || tile(roof, seed), shade = .94 + .12 * scatter(r[1], r[0]), put = (x, y, z, tint = coat) => { A.push(...spot); P.push(x - ox, z, oy - y); W.push(Math.min(255, tint[0] * shade), Math.min(255, tint[1] * shade), Math.min(255, tint[2] * shade), SHINGLE * 16); L.push(tone, 255, seed * 255, style * 6); return P.length / 3 - 1; };
+    if (!roof || roof.lid) { const o = P.length / 3; for (let i = 0; i < n; i++) put(r[i * 2], r[i * 2 + 1], top); for (const t of n === 4 ? SQUARE : earcut(r)) I.push(o + t); }
+    if (roof) for (const [a, b, c, d, e, f, hip] of roof.slopes) { const A = put(...a), B = put(...b), C = put(...c), D = put(...d), E = put(...e), F = put(...f); I.push(A, B, F, A, F, E, C, D, E, C, E, F); if (hip) I.push(D, A, E, B, C, F); }
+    if (roof) for (const g of roof.gables) { const o = P.length / 3; g.forEach(([x, y, z], i) => { A.push(...spot); P.push(x - ox, z, oy - y); paint(W, L, at, tone, 255, seed, [1, 7, 4][i], style); }); I.push(o, o + 1, o + 2); }
+    if (!bare) for (const [corners, faces, rgb] of roof ? roof.bits : machines(r, top, seed, size)) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) I.push(o + v); }
   });
   const out = { position: P.done(), wall: W.done(), look: L.done(), spot: A.done() }; if (!tiled) return { ...out, index: I.done() };
   // In 3 x 3 tiles, as Pile.done() in shapes.js; there is no fuller shape for close by.
@@ -65,8 +78,13 @@ function buildings(list, ox, oy, known, tiled = false) {
   return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles };
 }
 
-/** All other buildings, as tools/tight.py packs them. */
-const packed = b => buildings(b ? blocks(b) : [], 0, 0, null, true);
+const SQUARE = [0, 1, 2, 0, 2, 3];
+/** A made-up colour for a roof no photo tells us about: shingles in grey, black or brown, and on flat ones tar, gravel or a white coat. */
+const SHINGLES = [[112, 110, 108], [84, 84, 86], [134, 128, 120], [104, 90, 80], [70, 70, 73], [146, 140, 134], [120, 96, 84]], FLAT = [[92, 91, 90], [150, 147, 142], [116, 112, 106], [196, 196, 194], [74, 74, 76]];
+const tile = (roof, seed) => { const of = roof ? SHINGLES : FLAT; return of[Math.floor((seed * 53.7 % 1) * of.length)]; };
+
+/** All other buildings, as tools/tight.py packs them. `tops`: the roofs of this square, see tools/photo/roofs.py. */
+const packed = (b, few, bare, tops, hues) => buildings(b ? blocks(b) : [], 0, 0, null, true, few, tops, hues, bare);
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
 /** Heights of a landmark's top and of the foot of its spire, the part less than 14 m across, which gets no windows. Bridges are all spire. */
@@ -136,17 +154,22 @@ function load(url) {
   return p;
 }
 
+/** Is this the file of the large houses alone, which are seen from afar? */
+const large = url => /\/f\/[^/]*$/.test(url);
+/** The bytes for the roofs of a square, and what colours they stand for. */
+async function colours(file, cell, url) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; return own ? [await unzip(own), all.palette] : []; }
+
 let materials = null; const spans = new Map();
 /** What stands on this square's hand-drawn buildings, or null where the scan of roofs was not read. */
 let standing = null; const onTowers = async (looks, cell) => { const f = await (standing ||= load(looks.replace('looks.json', 'tops.json')).catch(() => ({}))); return f[cell] ? readTops(await unzip(f[cell])) : null; };
-const shaped = async (raw, cell, from) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || []); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
+const shaped = async (raw, cell, from, few) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : yards); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null;   // the drawn towers' faces, kept for the job that comes a little later
 const stood = async raw => { const [list, bytes] = towers || [raw.list, await unzip(raw.data)]; towers = null; return [list, new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1)]; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, tops, wood } }) => {
   if (few) most = 6; try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = kind === 'solids' && towers ? {} : await (what ? spans.get(url) || spans.set(url, load(url)).get(url) : load(url)), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile]) : kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, (towers = [raw.list, await unzip(raw.data)])[1]) : kind === 'solids' ? { solid: solids(...await stood(raw)) } : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim) : kind === 'city' ? await shaped(raw, cell, from) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell, from), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell)) : buildings(raw, ox, oy, known);
+    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile]) : kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, (towers = [raw.list, await unzip(raw.data)])[1]) : kind === 'solids' ? { solid: solids(...await stood(raw)) } : kind === 'grove' ? await planted({ ...wood, rings: raw ? blocks(await unzip(raw)).map(b => ring(b, 2)) : [] }) : kind === 'packed' ? packed(raw && await unzip(raw), few, large(url), ...await colours(tops, cell, url)) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim) : kind === 'city' ? await shaped(raw, cell, from, few) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell, from, few), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell)) : buildings(raw, ox, oy, known);
     if (few && !cell && kind !== 'base') { packs.delete(url); packs.delete(land); }   // these come only once
     const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a.buffer) move.push(a.buffer);
     postMessage({ id, out, size: move.reduce((n, b) => n + b.byteLength, 0) }, move);
