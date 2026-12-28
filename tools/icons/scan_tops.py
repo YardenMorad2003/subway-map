@@ -97,7 +97,7 @@ def cut(u, v, deep=0):
 
 
 def tops(threads, faces, at, scan):
-    """What the scan shows above the drawn roofs of one building: its boxes [x, y, wide, deep, foot, top, 1 if it is a round tank], the turn of its walls, [height of a roof, of its parapet], and the share of the roof that the scan confirms. Metres, from the building's middle."""
+    """What the scan shows above the drawn roofs of one building: its boxes [x, y, wide, deep, foot, top, 1 if it is a round tank], the turn of its walls, and the share of the roof that the scan confirms. Metres, from the building's middle."""
     v = np.concatenate(faces); x0, y0 = np.floor(v[:, :2].min(0)) - 3; x1, y1 = np.ceil(v[:, :2].max(0)) + 3; w, h = int((x1 - x0) / STEP), int((y1 - y0) / STEP); X, Y = np.meshgrid(x0 + (np.arange(w) + .5) * STEP, y0 + (np.arange(h) + .5) * STEP); D, a = drawn(faces, X, Y)
     L = heights(threads, x0 + at[0], y0 + at[1], w, h, scan)
     for _ in range(2): L = np.where(L < -90, ndimage.grey_dilation(L, 3), L)
@@ -108,14 +108,13 @@ def tops(threads, faces, at, scan):
     g = level_(L); fit = {(i, j): (np.abs(moved(L, i, j)[core] - D[core] - g) < 1).mean() - .002 * (abs(i) + abs(j)) for i in range(-6, 7) for j in range(-6, 7)}; i, j = max(fit, key=fit.get); L = moved(L, i, j); g = level_(L); round_ = ~ndimage.binary_dilation(stands, iterations=2) & (L > -90); sea = float(np.percentile(L[round_], 15)) if round_.sum() > 50 else g
     on, main = stands & (L > -90), core & (L > -90); off = L - D - g; share = (np.abs(off[main]) < 1.2).mean(); above = ((off[main] > 1.2) & (off[main] < 14)).mean(); fact = dict(share=round(float(share), 2), taller=round(float(g - sea), 1), shift=[i / 2, j / 2])
     if share < .3 or share + above < .55 or abs(g - sea) > 25: return fact
-    boxes, rims = [], []; level = np.round(D / .4).astype(int) * on; c, s = np.cos(a), np.sin(a)
+    boxes = []; level = np.round(D / .4).astype(int) * on; c, s = np.cos(a), np.sin(a)
     for k in np.unique(level[level > 0]):
         region = ndimage.binary_dilation(level == k) & (np.abs(D - k * .4) < .45)
         if region.sum() * STEP ** 2 < 45: continue
         part = off[region]; m = np.median(part[np.abs(part) < 2.5]) if (np.abs(part) < 2.5).sum() > .25 * len(part) else None
         if m is None: continue
-        up = np.where(region, off - m, 0); edge = region & ~ndimage.binary_erosion(region, iterations=3); low = ndimage.grey_erosion(np.where(on, D, 0), 9) < k * .4 - 1.5; rim = up[edge & low]; z = float(np.median(D[region]))
-        if len(rim) > 30: r = float(np.percentile(rim, 72)); rims.append([z, r]) if .45 < r < 4.5 else None
+        up = np.where(region, off - m, 0); edge = region & ~ndimage.binary_erosion(region, iterations=3); low = ndimage.grey_erosion(np.where(on, D, 0), 9) < k * .4 - 1.5; z = float(np.median(D[region]))
         core = ndimage.binary_erosion(region, iterations=2) | (region & ~low & ~edge); high = ndimage.binary_opening(core & (up > 1.3), np.ones((3, 3))); lab, n = ndimage.label(high)
         for q in range(1, n + 1):
             i = np.flatnonzero(lab.ravel() == q)
@@ -130,7 +129,10 @@ def tops(threads, faces, at, scan):
                     a0, a1, b0, b1 = *np.percentile(U[more], [4, 96]), *np.percentile(V[more], [4, 96])
                     if (a1 - a0) * (b1 - b0) < 1.8 * len(more) * STEP ** 2 and min(a1 - a0, b1 - b0) > 1.5: m0, m1 = (a0 + a1) / 2, (b0 + b1) / 2; boxes.append([m0 * c - m1 * s, m0 * s + m1 * c, a1 - a0, b1 - b0, z + t, z + float(np.median(o[more])), 0])
     boxes.sort(key=lambda b: -b[2] * b[3] * (b[5] - b[4]) ** .5); most = int(np.clip(MOST + main.sum() * STEP ** 2 / 900, MOST, 20))
-    return dict(**fact, turn=round(float(np.degrees(a)), 1), boxes=[[round(float(v), 1) for v in b[:6]] + [b[6]] for b in boxes[:most]], rims=[[round(z, 1), round(r, 1)] for z, r in rims])
+    return dict(**fact, turn=round(float(np.degrees(a)), 1), boxes=[[round(float(v), 1) for v in b[:6]] + [b[6]] for b in boxes[:most]])
+
+
+def large(b): return b[2] * b[3] > 60 or (b[5] - b[4] > 6.5 and b[2] * b[3] > 25)   # a machine floor, a set-back or a crown, no single machine
 
 
 if __name__ == '__main__':
@@ -151,7 +153,8 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(int(os.environ.get('JOBS', '6'))) as work:
         for name, x, y, r in work.map(one, todo):
             print(f'{name[:44]:44s}', 'nothing in the scan' if not r else {k: (len(v) if k == 'boxes' else v) for k, v in r.items()}, flush=True)
-            if r and 'boxes' in r and (r['boxes'] or r['rims']): old[name] = dict(at=[x, y], **{k: r[k] for k in ('turn', 'boxes', 'rims')})
+            if r and 'boxes' in r: r['boxes'] = [b for b in r['boxes'] if large(b) or (x < -6350 and y < 4200)]   # in New York the small things come from the roofs' own list (tools/roofs)
+            if r and r.get('boxes'): old[name] = dict(at=[x, y], turn=r['turn'], boxes=r['boxes'])
             else: old.pop(name, None)
     import fcntl; lock = open(KEEP + '/lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX); names = {t[0] for t in todo}; now = json.load(open(f)) if os.path.exists(f) else {}; old = {**{k: v for k, v in now.items() if k not in names}, **{k: v for k, v in old.items() if k in names}}; old = dict(sorted(old.items()))
     json.dump(old, open(f, 'w'), separators=(',', ':'), ensure_ascii=False); print(len(old), 'buildings', os.path.getsize(f) // 1024, 'KB')

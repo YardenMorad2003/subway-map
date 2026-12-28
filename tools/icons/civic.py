@@ -273,16 +273,6 @@ def hoboken():
     b.loft([(58.2, rect(*m, 8, 8, t)), (69, rect(*m, .3, .3, t))], trim); return b
 
 
-def jersey_central():
-    """The Central Railroad of New Jersey's terminal in Liberty State Park, 1889: brick, a steep roof with dormers, a cupola with a clock toward the river. Outline and roof height from OpenStreetMap, the roof's parts by eye."""
-    b = Building('Central Railroad of New Jersey Terminal', -7198, -2529); hall = np.array([(-11.5, -27.5), (27.9, -33.7), (37.9, 32.1), (-2.3, 38.1)]); red, stone, slate = W('96543f', '3f494c', 'c4b396', bay=4.2, floor=5.2, x=(.24, .76), y=(.16, .8), gloss=.6, deep=.4), bare('c8b795'), bare('5f6a69'); face, dark = bare('f0eee2', .1, .9), bare('26211e'); b.prism([(-18.3, 54.7), (-34.8, -56.7), (-16.3, -59.4), (-11.5, -27.5), (-2.3, 38.1), (-.2, 52)], 0, 8, W('8a4c3a', '4a565a', bay=5, floor=8, x=(.14, .86), y=(.06, .78), deep=.4)); b.prism(hall, 0, 13.6, red, False); b.prism(hall + (hall - hall.mean(0)) * .02, 13, 14, stone, slate)
-    m = hall.mean(0); ax = (hall[2] - hall[1]) / np.hypot(*(hall[2] - hall[1])); ac = np.array([ax[1], -ax[0]]); top = [m + ac * x + ax * y for x, y in ((-6, -20), (6, -20), (6, 20), (-6, 20))]; b.loft([(14, hall), (22.3, np.array(top))], slate, slate); f = m + ac * 20.2
-    b.prism(rect(*(f - ac * 4), 9, 13, np.degrees(np.arctan2(*ac[::-1]))), 0, 19, red); gable(b, f + ac * .6 - ax * 6.5, f + ac * .6 + ax * 6.5, 9, 19, 24.5, stone, slate); clock(b, f + ac * .6, np.degrees(np.arctan2(*ac[::-1])), 17, 1.9, face, dark); c = m; b.prism(rect(*c, 6.4, 6.4, 8), 22, 27, red); b.prism(circle(*c, 3., 8, 22), 27, 31, stone, False); lathe(b, *c, [(31, 3.6), (34, 2.2), (37, .15)], slate, 8)
-    for s in (-1, 1):
-        for y in (-22, 22): q = m + ac * 17 * s + ax * y; b.loft([(14, rect(*q, 5, 5, 8)), (21, rect(*q, 5, 5, 8)), (27, rect(*q, .2, .2, 8))], red)
-    return b
-
-
 def island_hall():
     """Staten Island Borough Hall, 1906, by the ferry: brick and limestone in the French manner, a steep roof and a clock tower. The outline is the city's; the roof and the tower's place and height are by eye."""
     red, stone, slate = W('a26450', '3f484c', 'd5cbb5', bay=3.8, floor=5.2, x=(.28, .72), y=(.18, .82), gloss=.6, deep=.35), bare('d8cfba'), bare('6b7674'); b = tower('Staten Island Borough Hall', (5, W('d5cbb5', '434c4f', bay=3.8, floor=5, x=(.3, .7), y=(.2, .8), deep=.4)), red, change=lambda l: [block(l[0][0], 0, 17.5)]); g = shapely.simplify(blocks_of('Staten Island Borough Hall', 'boroughs')[0][0][0], .3); o = np.array(g.exterior.coords)[:-1]
@@ -296,4 +286,4 @@ def island_hall():
 def buildings():
     b77 = tower('Building 77 (Brooklyn Navy Yard)', W('d3ccbd', '4b5a63', bay=3.4, floor=3.9, x=(.14, .86), y=(.3, .82), gloss=.85, deep=.3), side=lambda d, z, c: None, key='Building 77'); hotel_n = hotel('TWA Hotel, north wing', [(-38.8, 88.5), (-30.5, 89.), (-13.8, 86.8), (3.2, 81.), (19.2, 71.2), (36.5, 54.2), (47, 61.5), (36, 78.5), (27, 85.8), (17.2, 92.2), (-3.2, 100.8), (-24.8, 104.8), (-39.8, 105.)])
     hotel_s = hotel('TWA Hotel, south wing', [(-4., -98.), (8., -94.8), (25., -87.6), (34., -81.6), (44.9, -72.1), (51.4, -65.4), (61.5, -51.8), (48.6, -42.6), (40.4, -53.9), (34.3, -60.6), (21.6, -70.9), (12.4, -76.3), (-7.9, -83.3)])
-    return [refinery(), museum(), library(), clocktower(), weylin(), kings(), borough_hall(), *eggs(), citi_field(), ashe(), armstrong(), twa(), hotel_n, hotel_s, tower_queens_plaza(), hunters_library(), science(), terrace(), marine(), dock72(), brooklyn_tech(), b77, lga_tower(), hoboken(), jersey_central(), island_hall()]
+    return [refinery(), museum(), library(), clocktower(), weylin(), kings(), borough_hall(), *eggs(), citi_field(), ashe(), armstrong(), twa(), hotel_n, hotel_s, tower_queens_plaza(), hunters_library(), science(), terrace(), marine(), dock72(), brooklyn_tech(), b77, lga_tower(), hoboken(), island_hall()]
