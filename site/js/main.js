@@ -290,7 +290,7 @@ function frame(ms, force) {
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
-  city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
+  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
     city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);

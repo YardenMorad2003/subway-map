@@ -143,7 +143,7 @@ function mark(high, X, Y, top) {
 
 /** Builds one square in nine parts, so that those out of view can be skipped. `side` is the square's side in metres, `palette` that of looks.json. */
 export function city(d, palette, side) {
-  const high = new Uint8Array(WIDE * WIDE), piles = Array.from({ length: 9 }, () => new Pile()), third = v => Math.max(0, Math.min(2, Math.floor(v * .3 / side))), edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, bx = 0, by = 0;
+  const high = new Uint8Array(WIDE * WIDE), piles = Array.from({ length: 9 }, () => new Pile()), third = v => Math.max(0, Math.min(2, Math.floor(v * .3 / side))), edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, seed = v - Math.floor(v), k = .97 + seed * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
     const paint = i => { const p = palette[i] || palette[0]; return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16]; }, wall = paint(d.wall[b]), face = paint(d.face[b]), shops = d.small[b] & 2 ? 255 : 128;
@@ -165,9 +165,11 @@ export function city(d, palette, side) {
         brush.rgb = flag > 32 ? face : wall; return brush.front = flag;
       };
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : pile.far;   // porches and sheds don't show from afar
-      if (kind) { slopes(pile, small, away, ring, X, Y, feet, planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48), turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
+      const P = kind ? planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48) : null;
+      for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(lowest(P, X[q], Y[q]), lowest(P, X[e], Y[e]), lowest(P, (X[q] + X[e]) / 2, (Y[q] + Y[e]) / 2)) : (d.top[at] + more) / 10, brush.rgb[3] / 16, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
+      if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
     }
     for (let e = t + d.many[b]; t < e; t++) thing(pile, bx + d.tx[t], by + d.ty[t], d.top[first + d.on[t]] / 10, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, d.h[t] / 10);
   }
-  const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) parts[0].high = high; return parts;
+  const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].walls = new Float32Array(walls); } return parts;
 }
