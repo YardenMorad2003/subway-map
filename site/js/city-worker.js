@@ -8,6 +8,7 @@ import { streets } from './street-shapes.js';
 import { keep, places } from './front-places.js';
 import { distant, great, plan, raised } from './bridge-shapes.js';
 import { lawns, piers } from './lawn-shapes.js';
+import { spared } from './famous-list.js';
 
 /** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
 class Row {
@@ -82,8 +83,8 @@ function models(list, known) {
 }
 /** Famous buildings from tools/icons: flat faces, one after another, each a style, a number of corners and the corners in steps of 5 cm. Style 0 is a roof with the photo on it. */
 function icons({ styles, list }, bytes) {
-  const v = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), P = [], W = [], L = [], A = [], I = []; let at = 0;
-  for (const [, ox, oy, high, faces] of list) for (let f = 0; f < faces; f++) {
+  const v = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), P = [], W = [], L = [], A = [], I = [], names = [], ends = []; let at = 0;
+  for (const [name, ox, oy, high, faces] of list) { for (let f = 0; f < faces; f++) {
     const id = v[at++], n = v[at++], q = P.length / 3; let nx = 0, ny = 0, nz = 0, least = 1e9, most = -1e9;
     for (let i = 0; i < n; i++, at += 3) P.push(ox + v[at] / 20, v[at + 2] / 20, -oy - v[at + 1] / 20);
     const c = (i, k) => P[(q + i % n) * 3 + k];
@@ -94,8 +95,8 @@ function icons({ styles, list }, bytes) {
     for (let i = 0; i < n; i++) { A.push(ox + tx * least, -oy + tz * least); if (id) W.push(wide, rest, 0, 160); else W.push(176, 171, 162, 144); L.push(skew ? 236 : 225, Math.max(0, Math.min(255, c(i, 1) / high * 255)), id & 255, id >> 8); }
     if (n < 5) for (let i = 2; i < n; i++) I.push(q, q + i - 1, q + i);
     else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const t of earcut(flat)) I.push(q + t); }
-  }
-  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index: new Uint32Array(I), high: tops(P, I), styles };
+  } names.push(name); ends.push(I.length); }   // which triangles are whose, for famous.js
+  return { names, ends, position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index: new Uint32Array(I), high: tops(P, I), styles };
 }
 /** Where these towers stand, in steps of STEP metres, and how high: [x, y, metres] over and over. City.hidden() needs it. */
 function tops(P, I) {
@@ -130,7 +131,7 @@ function load(url) {
 }
 
 let materials = null; const spans = new Map();
-const shaped = async (raw, cell) => { const out = city(read(await unzip(raw)), looks.palette, 2000); if (out.length) { keep(cell, out[0].walls); delete out[0].walls; } return out; };
+const shaped = async (raw, cell) => { const out = city(read(await unzip(raw)), looks.palette, 2000); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what } }) => {
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
