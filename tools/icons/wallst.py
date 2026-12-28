@@ -84,7 +84,7 @@ def police():
 
 def marshall():
     """Thurgood Marshall Courthouse: a tower on a temple, with a gilded pyramid."""
-    pale, gold = solid('d9d1bf'), lit('gold leaf', 'd0a955', .8); low = stone('cfc7b5', bay=4.2, floor=6, x=(.3, .7), y=(.16, .8)); shaft = stone('d4ccba', bay=2.7, floor=3.9, x=(.3, .7), y=(.22, .8)); b = Building('Thurgood Marshall Courthouse', -4419.3, -1809.2, -53.7); x, y = -9.7, -13.7
+    pale, gold = solid('d9d1bf'), lit('gold leaf', 'd0a955', .4); low = stone('cfc7b5', bay=4.2, floor=6, x=(.3, .7), y=(.16, .8)); shaft = stone('d4ccba', bay=2.7, floor=3.9, x=(.3, .7), y=(.22, .8)); b = Building('Thurgood Marshall Courthouse', -4419.3, -1809.2, -53.7); x, y = -9.7, -13.7
     p = [(-36.4, -42.8), (-30.4, -43), (-30.5, -49.6), (-8.2, -58.9), (1.3, -30.2), (6.8, -30.2), (7, -16.2), (48.9, -4.9), (47.7, -.9), (49, 4), (54.9, 11.7), (55.1, 21.5), (50.1, 28.8), (41, 32.3), (39.9, 36.2), (37.3, 35.4), (36, 40.1), (-5.7, 28.4), (-6.1, 29.6), (-29.9, 22.9), (-30, 14.9), (-35.3, 15)]
     b.prism(p, 0, 30.4, low, None); ledge(b, p, 27.6, 1.6, 1.1, pale); b.prism(rect(x, y, 33, 32.6), 30.4, 112, shaft); b.prism(notched_(x, y, 30.4, 2), 112, 121, stone('d4ccba', bay=3.4, floor=9, x=(.28, .72), y=(.12, .82))); ledge(b, rect(x, y, 33, 32.6), 110.6, 1.6, .7, pale)
     b.prism(rect(x, y, 27.6, 27.6), 121, 141, stone('d9d1bf', bay=3.4, floor=20, x=(.26, .74), y=(.12, .8), night=.2)); ledge(b, rect(x, y, 27.6, 27.6), 140, 1.8, 1, pale); b.loft([(141.8, rect(x, y, 25.4, 25.4)), (171, rect(x, y, 3.6, 3.6))], gold); b.box(x, y, 3.2, 3.2, 171, 176, pale); spire(b, rect(x, y, 3.8, 3.8), 176, 180, gold)

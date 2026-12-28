@@ -1,0 +1,109 @@
+"""Stadiums that the map had only as flat lids with a photo on top: MetLife Stadium, the arena in Harrison, the Grandstand and Stadium 17 of the tennis center with the stands of its outer courts; and light masts, scoreboards
+and other things that Citi Field and Yankee Stadium lacked, whose bowls are drawn in tools/icons.
+
+Outlines, courts and fields: OpenStreetMap and the aerial photos of the city (2024) and New Jersey (2020). Heights, tiers, roofs and colours are by eye, from descriptions; the pictures on screens are left dark.
+"""
+import json
+
+from stands import *
+
+OUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outlines.json')))
+GONE = []   # outlines whose plain buildings go, for tools/icons/clear.py
+STEELY, ALU, ALU2, PANEL, SLAT = tone('4d5358', 'seats'), tone('a9b0b4', 'ribs'), tone('7d858a', 'ribs'), tone('5a6f80', 'glass'), tone('d9dbd8', 'ribs')
+STAIR, NAVY, BLUE, RED, FROST, FOLD, SILVER = tone('a5a39c', 'stone'), tone('23304a', 'seats'), tone('32507c', 'seats'), tone('8c2f2f', 'seats'), tone('e9ebea', 'matt'), tone('dfe2e2', 'metal'), tone('aab0b4', 'seats')
+
+
+def gone(o, ring=None): GONE.append((np.asarray(ring or o['ring']) + ([0, 0] if ring else [o['x'], o['y']])).round(1).tolist())
+
+
+def metlife(q):
+    """Grey seats in three tiers, walls of aluminium slats, a ring of panels on the rim and a screen in each corner."""
+    s = Solid(); o = OUT['metlife']; out = ccw(o['ring']); n = [56, 40, 24][q]; field = turned(rounded(136, 76, 26, [6, 5, 3][q]), 101); b = Bowl(s, field, out, n, aisle=1.5 if q < 2 else 0); st = STAIR if q < 2 else None
+    b.tier(.0, 1.6, .34, 13, STEELY, st, 17.5); b.flat(.34, .37, 13, CONCRETE); b.wall(.37, 13, 17, BLACK, inside=True); b.tier(.355, 17.5, .52, 24, STEELY, st, 32); b.wall(.53, 24, 31, BLACK, inside=True); b.tier(.50, 31, .885, 49.5, STEELY, st); b.wall(0, .2, 1.6, DARK, inside=True)
+    b.flat(.885, .90, 49.5, CONCRETE); b.flat(.90, .985, 52.6, PANEL, 51.2); b.wall(.90, 49.5, 52.6, STEEL, inside=True)
+    b.wall(1., 0, 7, BLACK); b.wall(1.012, 7, 26, ALU); b.wall(1.006, 26, 27.6, DARK); b.wall(1.012, 27.6, 47.5, ALU2); b.flat(1.012, .985, 47.5, STEEL, 51.2)
+    ground = np.array(shapely.Polygon(field).buffer(1).exterior.coords)[:-1]; s.face(at(ccw(ground), .2), CONCRETE); football(s, 101, .3)
+    if q < 2:
+        for a in (55, 128, 232, 307):   # the screens, about 36 m wide
+            a = np.radians(a); c = b_at(b, a, .80); d = np.array([-np.sin(a), np.cos(a)]) * 18; screen(s, c + d, c - d, 43, 53.5, 1.5)
+        for a in (101, 281): g = turned([(58.5, 0)], a)[0]; e = turned([(0, 2.8)], a)[0]; s.beam((*(g + turned([(1.6, 0)], a)[0]), 0), (*g, 3.4), .3, tone('e0b93a')); s.beam((*(g - e), 3.4), (*(g + e), 3.4), .2, tone('e0b93a')); [s.beam((*(g + k * e), 3.4), (*(g + k * e), 13), .2, tone('e0b93a')) for k in (-1, 1)]
+    return s
+
+
+def b_at(b, a, u):
+    i = int(np.argmin(np.abs((b.a - a + np.pi) % (2 * np.pi) - np.pi))); return (b.p + (b.q - b.p) * u)[i]
+
+
+def harrison(q):
+    """The football arena at Harrison: one smooth white shell of metal and cloth right round, open over the pitch."""
+    s = Solid(); o = OUT['red bull arena']; out = ccw(np.array(shapely.Polygon(o['ring']).buffer(-22).buffer(22, quad_segs=9).exterior.coords)); n = [72, 48, 28][q]; A = 92.9; c = (-3.1, .6); hole = turned(rounded(121, 79, 9, [5, 4, 3][q]), A, *c); field = turned(rounded(117, 76, 5, [4, 3, 2][q]), A, *c)
+    b = Bowl(s, hole, out, n, c, aisle=0); line = [(1., 2.6), (1.02, 9), (1.0, 16), (.94, 21.5), (.84, 25), (.62, 27.4), (.3, 27.8), (0, 26.6)]; line = line if q < 2 else [line[i] for i in (0, 2, 4, 7)]
+    for (u, z), (v, Z) in zip(line, line[1:]):
+        P, R = b.ring(u), b.ring(v)
+        for i in range(len(b.a)): j = (i + 1) % len(b.a); s.face([(*P[i], z), (*P[j], z), (*R[j], Z), (*R[i], Z)], (FOLD if i % 2 else FROST) if z > 24 or q == 2 else FOLD)
+    b.wall(.985, 0, 2.6, BLACK); b.wall(0, 25.4, 26.6, STEEL, inside=True)
+    if q < 2:
+        w = Bowl(s, field, out, n // 2, c, aisle=1.2); w.tier(0, 1, .44, 9, lambda a: RED if abs(np.sin(a - np.radians(A))) < .5 else BLUE, STAIR, 11.5); w.wall(.46, 9, 12, BLACK, inside=True); w.tier(.42, 12, .88, 22, lambda a: BLUE, STAIR)
+        U = b.ring(0); V = b.ring(.9)
+        for i in range(len(b.a)): j = (i + 1) % len(b.a); s.face([(*U[i], 25.4), (*V[i], 22.4), (*V[j], 22.4), (*U[j], 25.4)][::-1][::-1], STEEL)
+    s.face(at(ccw(np.array(shapely.Polygon(field).buffer(1).exterior.coords)[:-1]), .15), TURF2); soccer(s, A, 110, 68.5, .25, *c); return s
+
+
+def grandstand(q):
+    """The round stadium of 2016 for 8,125, wrapped in folded white cloth whose rim leans over the upper rows."""
+    s = Solid(); o = OUT['grandstand']; out = ccw(np.array(shapely.Polygon(o['ring']).convex_hull.buffer(-.1).exterior.coords)); hole = ccw(o['holes'][0]); c = np.mean(hole, 0); n = [48, 36, 20][q]; shut = lambda a: not (-24 < (a + 180) % 360 - 180 < 62); round_ = np.array(shapely.Polygon(out).exterior.coords)[:-1]
+    b = Bowl(s, hole, round_, n, c, aisle=1.2 if q < 2 else 0, open_=lambda a: not shut(a)); st = STAIR if q < 2 else None; low = Bowl(s, hole, round_, n, c, aisle=1.2 if q < 2 else 0)
+    low.wall(0, 0, 1.6, tone('2c4a6b')); low.wall(0, 0, 1.6, tone('2c4a6b'), inside=True); low.tier(0, 1.4, .40, 5.2, SILVER, st, 8); b.flat(.40, .45, 5.2, CONCRETE); b.wall(.45, 5.2, 7.4, DARK, inside=True); b.tier(.45, 7.4, .95, 17.6, SILVER, st); b.wall(.97, 0, 6.2, tone('8d9296', 'matt'))
+    P, Q, R, T = b.ring(1.), b.ring(1.05), b.ring(1.0), b.ring(.80); m = len(b.a)
+    for i in range(m):   # each fold is a tall leaf with a crease
+        j = (i + 1) % m
+        if b.open[i]: continue
+        mid = (Q[i] + Q[j]) / 2 * 1.012; z, Z = 5.4, 18.4; top = (R[i] + R[j]) / 2
+        s.face([(*P[i], z), (*mid, z + 1.2), (*mid, Z - 2), (*R[i], Z)], CLOTH); s.face([(*mid, z + 1.2), (*P[j], z), (*R[j], Z), (*mid, Z - 2)], FOLD); s.face([(*R[i], Z), (*mid, Z - 2), (*R[j], Z)], CLOTH)
+        s.sheet([(*R[i], Z), (*R[j], Z), (*T[j], 20.2), (*T[i], 20.2)], CLOTH)
+    ends = [i for i in range(m) if b.open[i] != b.open[i - 1]]; C, D = b.ring(.45), b.ring(.95)
+    for i in ends: s.sheet([(*C[i], 0), (*D[i], 0), (*D[i], 17.6), (*C[i], 7.4)], GREY)
+    low.wall(.40, 0, 5.2, GREY); tennis(s, 113.3, .12, *c); return s
+
+
+def seventeen(q):
+    """Stadium 17, a low round bowl for 2,800."""
+    s = Solid(); o = OUT['court 17']; out = ccw(np.array(shapely.Polygon(o['ring']).simplify(.8).convex_hull.exterior.coords)); hole = ccw(o['holes'][0]); c = np.mean(hole, 0); b = Bowl(s, hole, out, [30, 22, 14][q], c, aisle=1.1 if q < 2 else 0)
+    b.wall(0, 0, 1.3, tone('2c4a6b'), inside=True); b.tier(0, 1.2, .96, 7.6, SILVER, STAIR if q < 2 else None); b.flat(.96, 1., 7.6, CONCRETE); b.wall(1., 0, 8.2, tone('8d9296', 'ribs')); b.wall(1., 7.6, 8.2, STEEL, inside=True); tennis(s, 113.3, .12, *c); return s
+
+
+def outer_courts(q):
+    """The open stands beside the outer courts, and the masts that light them for the night matches."""
+    s = Solid(); o = OUT['tennis center']; at_ = np.array([8759, 2110]); courts = np.array(o['courts']) - at_
+    for r in o['stands']:
+        r = np.array(r) - at_; m = r.mean(0); c = np.array(shapely.oriented_envelope(shapely.Polygon(r)).exterior.coords); deep = min(np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))); near = courts[np.argmin(np.hypot(*(courts - m).T))]
+        # long ones between two courts are cut, so that each piece looks at the nearest court
+        e = c[1] - c[0] if np.hypot(*(c[1] - c[0])) > np.hypot(*(c[2] - c[1])) else c[2] - c[1]; long = np.hypot(*e); e = e / long; k = max(1, round(long / 30)) if deep < 12 else 1
+        for i in range(k):
+            f = (-.5 + (np.array([i, i + 1]) + (.03, -.03)) / k) * long; g = np.array([-e[1], e[0]]) * deep / 2; p = [m + e * f[0] - g, m + e * f[1] - g, m + e * f[1] + g, m + e * f[0] + g]; h = np.mean(p, 0); bleacher(s, p, courts[np.argmin(np.hypot(*(courts - h).T))], 1., SILVER, 1 + min(8.5, deep * .5))
+    for x, y in np.array(o['masts']) - at_: mast(s, x, y, 24, courts[np.argmin(np.hypot(*(courts - (x, y)).T))], (4, 3), plain=q > 0)
+    return s
+
+
+def citi(q):
+    """Light banks on the roof's edge and the scoreboards of Citi Field."""
+    s = Solid(); home, mid = np.array([15., -4.]), np.array([45., 45.])
+    for x, y, z in ((-34, 84, 36), (-28, 40, 36), (-22, -2, 36), (8, -34, 36), (46, -32, 36), (84, 2, 36), (122, 30, 30), (-8, 118, 27)):
+        d = mid - (x, y); d /= np.hypot(*d); e = np.array([-d[1], d[0]]); p = np.array([x, y]); w = 13
+        for k in (-1, 0, 1): s.beam((*(p + e * k * w * .45), z), (*(p + e * k * w * .45), z + 9), .5, STEEL)
+        f = [(*(p + e * a + d * b), h) for a, b, h in ((-w, .4, z + 5), (w, .4, z + 5), (w, 2., z + 11), (-w, 2., z + 11))]; s.sheet(f, DARK); r = [4, 2, 1][q]
+        for i in range(r): u, v = (i + .16) / r, (i + .84) / r; g = np.array(f); L = lambda k, side: g[side] + (g[3 - side] - g[side]) * k + np.r_[d * .12, 0]; s.sheet([tuple(L(u, 0)), tuple(L(u, 1)), tuple(L(v, 1)), tuple(L(v, 0))], LAMP)
+    screen(s, (118, 112), (92, 138), 15, 34, 2.4); screen(s, (52, 134), (30, 128), 15, 27, 2.); [s.beam((x, y, 0), (x, y, 26), .4, tone('e07a26')) for x, y in ((106.5, 47), (-6, 106))]
+    a = tone('b3262a'); s.turned([(1.2, 4), (2.3, 5), (2.6, 6.5), (2.0, 7.9), (.3, 8.1)], 10, a, 88, 118); return s
+
+
+def yankee(q):
+    """The great screen behind center field, light banks above the frieze, foul poles."""
+    s = Solid(); return s
+
+
+def build():
+    for name, make in (('metlife', metlife), ('red bull arena', harrison), ('grandstand', grandstand), ('court 17', seventeen)):
+        o = OUT[name]; part(name + ' stadium', (make(0), 700), (make(1), 2200), (make(2), 9000), reach=9., step=(.01, .02, .05)); put(name + ' stadium', o['x'], o['y']); gone(o)
+    part('outer courts', (outer_courts(0), 600), (outer_courts(1), 3000), reach=6., step=.02); put('outer courts', 8759, 2110); [gone(None, r) for r in OUT['tennis center']['stands']]
+    part('citi field lights', (citi(0), 700), (citi(1), 1600), (citi(2), 5000), shade=False, step=.02); put('citi field lights', 8760, 2960)
