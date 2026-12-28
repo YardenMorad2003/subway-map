@@ -393,7 +393,7 @@ def arch(b, x, y, half, low, spring, look):
 def public_library():
     """The New York Public Library, Carrere & Hastings, 1911: white marble; on Fifth Avenue a porch with three great arches between coupled Corinthian columns, five arched windows and columns on either side, and a small temple front at each end; toward Bryant Park tall narrow windows for the book stacks (landmark reports LP-0246 and LP-0880)."""
     c = 'e0dbcf'; wall = style('nypl', c, '33383b', 'd3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, kind='solid', night=.15); dark = style('nypl arch', '4a4640', kind='solid', night=.35); roof = style('nypl roof', '8a8a84', kind='solid'); stacks = style('nypl stacks', c, '33383b', bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
-    b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: roof if slope else None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, AREA, change=lambda l: [q for q in same(l) if q[0].area > 100]); f = 43.4; m = -2.3
+    b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); f = 43.4; m = -2.3; held = len(b.faces)
     b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, marble); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
     for k in (-1, 0, 1): arch(b, f + .1, m + 9.6 * k, 2.9, 3.7, 11.6, dark)
     for y in (-14.4, -5.6, -4., 4., 5.6, 14.4): column(b, f + 1.6, m + y, 3.6, 16.6, .72, marble)
@@ -404,6 +404,7 @@ def public_library():
         b.box(37.6, y, 1.4, 12.4, 0, 17.6, marble, marble); b.prism([(36.9, y - 6.6), (39.2, y - 6.6), (39.2, y + 6.6), (36.9, y + 6.6)], 17.6, 19.4, marble, marble); b.face([(39.2, y - 6.6, 19.4), (39.2, y + 6.6, 19.4), (39.2, y, 22.6)], marble)
         for s in (-1, 1): b.face([(39.2, y + 6.6 * s, 19.4), (39.2, y, 22.6), (34, y, 22.6), (34, y + 6.6 * s, 19.4)], roof)
         for k in (-4.8, -1.6, 1.6, 4.8): column(b, 39., y + k, 2.6, 17.6, .55, marble, 6)
+    b.faces[held:] = [(look, np.c_[p[:, :2], np.interp(p[:, 2], [0, 3.6, 16.6, 20, 24.4], [0, 5.6, 17.8, 21, 29.3])]) for look, p in b.faces[held:]]   # porch and columns were drawn for a lower body than the one the city measured (parts-measured.json, which site/js/famous-fifth.js stands on)
     return b
 
 
@@ -443,7 +444,9 @@ def city_center():
     b.loft([(21, circle(x, y, 14, 24)), (22.5, circle(x, y, 14, 24)), *[(22.5 + 13.5 * np.sin(t), circle(x, y, 13.6 * np.cos(t) + .1, 24)) for t in np.linspace(0, 1.45, 6)]], tile, tile); return b
 
 
-def rock_twin(name): return lambda: parted(name, lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else rock(), AREA, change=same, title=name.replace('Francaise', 'Française'))
+def rock_twin(name):
+    """In the steps and heights of the city's model (parts-measured.json), which the detail in site/js/famous-rockefeller.js is drawn on."""
+    return lambda: parted(name, lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else rock(), 'measured', change=same, title=name.replace('Francaise', 'Française'))
 
 
 def west_28th_520():

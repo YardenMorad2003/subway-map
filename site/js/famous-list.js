@@ -17,7 +17,7 @@ export const FAMOUS = [
   { name: 'New York Life Building', file: 'fifth', draw: 'newYorkLife', x: -3006, y: 1416.4, turn: -29.24, r: 74, cut: 59.6 },
   { name: "St. Patrick's Cathedral", file: 'rockefeller', draw: 'stPatricks', x: -2200, y: 3159.8, turn: -29.24, r: 82, bare: true },
   { name: '30 Rockefeller Plaza', file: 'rockefeller', draw: 'thirtyRock', x: -2505.5, y: 3238.3, turn: -29.24, r: 90, cut: 45.2 },
-  { name: 'Radio City Music Hall', file: 'rockefeller', draw: 'radioCity', x: -2526, y: 3331, turn: -29.24, r: 92, bins: [[-2541.3, 3322], [-2491.7, 3350.7]] },
+  { name: 'Radio City Music Hall', file: 'rockefeller', draw: 'radioCity', x: -2526, y: 3331, turn: -29.24, r: 92, bins: [[-2541.3, 3322], [-2491.7, 3350.7]], quiet: [-32, -2, -4, 20] },
   { name: 'International Building (630 Fifth Avenue)', file: 'rockefeller', draw: 'international', x: -2331, y: 3220, turn: -29.24, r: 62, bins: [[-2297.2, 3204.2]], bare: [[1.5, -4.4, 33.2, 5.1, .8, 58.9], [1.2, 24.2, 32.4, 4.7, 29.6, 58.1], [9.4, 19.6, 28.7, 13, 24.4, 54.4], [10, 7.8, 19.2, 13.6, 17.8, 44.9]] },
   { name: "St. Bartholomew's Church", file: 'rockefeller', draw: 'stBarts', x: -1958.21, y: 3026.63, turn: -29.24, r: 47, bins: [[-1941.5, 2996.7]], bare: [[-36, -31, .3, 36, 31, 60]] },
   { name: 'La Maison Française', file: 'rockefeller', draw: 'maison', x: -2373.93, y: 3143.34, turn: -29.24, r: 42, bins: [[-2347.4, 3121.2]], quiet: [33, -8, 40, 6] },
@@ -41,7 +41,6 @@ export const FAMOUS = [
   { name: 'Seagram Building', file: 'brooklyn', draw: 'seagram', x: -1858.9, y: 3153.4, turn: -28.66, r: 66, cut: 147 },
   { name: 'Lever House', file: 'brooklyn', draw: 'leverHouse', x: -1935.5, y: 3287.1, turn: -29.03, r: 44, quiet: [24, 0, 34, 16] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100 },
-  { name: 'Madison Square Garden, Seventh Avenue', file: 'brooklyn', draw: 'gardenGate', x: -3532.2, y: 2201.4, turn: -29.24, r: 18, bins: [[-3515.8, 2205.9]] },
 ];
 
 /** The walls of a square that front-places.js may put awnings, stoops and scaffolds on (14 numbers each, see city() in shapes.js): not those of famous buildings. */
