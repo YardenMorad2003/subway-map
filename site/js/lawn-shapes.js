@@ -17,19 +17,35 @@ function reader(b) {
 }
 
 /** The piers missing from the map's land and the edges round them, and in blocks of 5 km the strips where a beach or a bank meets the water. `banks` says which sides of the rings of `ground`, the map's land, are one. */
-export function piers(b, banks, ground) {
+export function piers(b, banks, ground, rim) {
   const r = reader(b), land = [], edges = []; for (let n = r.next(); n > 0; n--) { const rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next())); land.push(rings); rings.forEach((q, k) => { if (area(q) > 0 === k > 0) { const back = []; for (let i = q.length - 2; i >= 0; i -= 2) back.push(q[i], q[i + 1]); q = back; } edges.push([...q, q[0], q[1]]); }); }
   const P = [], I = []; for (const rings of land) { const flat = [], holes = [], q = P.length / 3; rings.forEach((g, k) => { if (k) holes.push(flat.length / 2); for (const v of g) flat.push(v); }); for (let i = 0; i < flat.length; i += 2) P.push(flat[i], 0, -flat[i + 1]); for (const t of earcut(flat, holes)) I.push(q + t); }
-  const s = reader(banks), blocks = {}; let left = s.next(), from = s.next(), many = s.next(), at = 0;
+  const s = reader(banks), blocks = {}, outlines = edges.map(l => [l, null]); let left = s.next(), from = s.next(), many = s.next(), at = 0;
   for (const rings of ground) rings.forEach((d, k) => {
     const n = d.length / 2, c = new Float64Array(d.length); let x = 0, y = 0; for (let i = 0; i < n; i++) { x += d[i * 2]; y += d[i * 2 + 1]; c[i * 2] = x / 10; c[i * 2 + 1] = y / 10; }
+    const soft = new Uint8Array(n), back = area(c) > 0 === k > 0;
     for (; left > 0 && from < at + n; from += many + (--left ? s.next() : 0), many = left ? s.next() : 0) {
-      const l = []; for (let i = 0; i <= many; i++) { const j = (from - at + (area(c) > 0 === k > 0 ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
+      const l = []; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1; for (let i = 0; i <= many; i++) { const j = (from - at + (area(c) > 0 === k > 0 ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
       (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([1, l]);
     }
+    if (rim) { const l = new Float64Array(n * 2 + 2), t = new Uint8Array(n); for (let i = 0; i <= n; i++) { const j = (back ? n - i : i) % n; l[i * 2] = c[j * 2]; l[i * 2 + 1] = c[j * 2 + 1]; if (i < n) t[i] = soft[back ? n - 1 - i : i]; } outlines.push([l, t]); }
     at += n;
   });
-  return { land: { position: new Float32Array(P), index: new Uint32Array(I) }, edge: walls(edges.map(l => [2, l])), banks: Object.values(blocks).map(walls) };
+  return { land: { position: new Float32Array(P), index: new Uint32Array(I) }, edge: walls(edges.map(l => [2, l])), banks: Object.values(blocks).map(walls), rims: rim ? rims(outlines) : [] };
+}
+
+/** The outlines as strips for shore.js, in blocks of 4 km: at each corner a point for the land's side and one for the water's, with the direction out to the water. `soft`: which sides are natural banks. The land lies to the left. */
+function rims(rings) {
+  const blocks = new Map(), S = 8192;
+  for (const [l, soft] of rings) {
+    const m = l.length / 2 - 1, side = i => { const j = (i + m) % m, x = l[j * 2 + 2] - l[j * 2], y = l[j * 2 + 3] - l[j * 2 + 1], d = Math.hypot(x, y); return d ? [y / d, -x / d] : [0, 0]; }; let last = null, end = -1, was = -1;
+    const corner = (b, i, bank) => { const p = side(i - 1), n = side(i), x = p[0] + n[0], y = p[1] + n[1], k = Math.max(.6, (x * x + y * y) / 2), q = b.P.length / 3; for (const z of [-1, 1]) { b.P.push(l[i * 2], 0, -l[i * 2 + 1]); b.A.push(x / k * S, -y / k * S, z, bank); } return q; };
+    for (let i = 0; i < m; i++) {
+      const x = l[i * 2], y = l[i * 2 + 1]; if (x === l[i * 2 + 2] && y === l[i * 2 + 3]) continue; const key = Math.floor(x / 4000) + '_' + Math.floor(y / 4000), bank = soft ? soft[i] : 0; let b = blocks.get(key); if (!b) blocks.set(key, b = { P: [], A: [], I: [] });
+      const q = b === last && was === bank && end >= 0 ? end : corner(b, i, bank), e = corner(b, i + 1, bank); b.I.push(q, q + 1, e + 1, q, e + 1, e); last = b; was = bank; end = e;
+    }
+  }
+  return [...blocks.values()].map(b => ({ position: new Float32Array(b.P), away: new Int16Array(b.A), index: new Uint32Array(b.I) }));
 }
 
 /** Upright faces below the edge of the land, seen from the water; for a natural shore a flat strip from 4 m inland to 7 m out. The land lies to the left of each line. */

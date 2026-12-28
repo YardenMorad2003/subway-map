@@ -22,9 +22,9 @@ const COMMON = `
   /** How much of a pixel, w wide, lies between a and b. */
   float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
   bool under(vec2 a, vec2 b, float half_) { vec2 p = vWorld.xz * vec2(1., -1.) - a, d = b - a; float l = length(d); d /= l; float s = dot(p, d); return s > 0. && s < l && abs(dot(p, vec2(-d.y, d.x))) < half_; }
-  // The car tunnels under the rivers, from shore to shore: the city's list of roads has them, but no one sees them from above.
+  // The car tunnels under the rivers, from shore to shore, and the roads of the Brooklyn Bridge, which its model carries: the city's list of roads has them, but no one sees them from above.
   bool tunnel() { vec2 p = vWorld.xz; if (p.x < -7000. || p.x > -900. || p.y < -4000. || p.y > 4900.) return false;
-    return under(vec2(-5554., -3182.), vec2(-5506., -3370.), 26.) || under(vec2(-5512., -3345.), vec2(-5200., -4298.), 34.) || under(vec2(-5230., -4220.), vec2(-4933., -4846.), 34.) || under(vec2(-6842., -93.), vec2(-5208., -449.), 45.) || under(vec2(-5550., 3872.), vec2(-4485., 3385.), 55.) || under(vec2(-1514., 1999.), vec2(-928., 1422.), 50.); }
+    return under(vec2(-4010., -2361.), vec2(-3505., -2262.), 24.) || under(vec2(-5554., -3182.), vec2(-5506., -3370.), 26.) || under(vec2(-5512., -3345.), vec2(-5200., -4298.), 34.) || under(vec2(-5230., -4220.), vec2(-4933., -4846.), 34.) || under(vec2(-6842., -93.), vec2(-5208., -449.), 45.) || under(vec2(-5550., 3872.), vec2(-4485., 3385.), 55.) || under(vec2(-1514., 1999.), vec2(-928., 1422.), 50.); }
   float left() { if (tunnel()) return 0.; float far = distance(vWorld, cameraPosition); return uAmount * (1. - smoothstep(uNear * uFades, uNear, far)); }
   /** 1 where the small things are drawn: wear, curbs, dirt along them. */
   float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
