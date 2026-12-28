@@ -1,6 +1,6 @@
 """Makes the copy of the map for the Claude page, which allows 512 files and 256 MB.   claude_page.py site OUT
 
-The finest photos stay out (the page shows the next level instead), distant photos are saved smaller, trees are thinned, and small files of buildings, streets and street things are joined.
+The finest photos stay out (the page shows the next level instead), distant photos are saved smaller, trees are thinned, and small files of buildings, streets, parks and street things are joined.
 """
 import json,os,shutil,sys
 import cv2,numpy as np
@@ -9,7 +9,7 @@ site,out=sys.argv[1:3]; shutil.rmtree(out,ignore_errors=True); shutil.copytree(s
 load=lambda f:json.load(open(f)); size=lambda f:os.path.getsize(f)
 def dump(f,v): os.makedirs(os.path.dirname(f),exist_ok=True); json.dump(v,open(f,'w'),separators=(',',':'))
 index=load(D+'index.json'); index['joined']={}
-for kind,small in (('m',330_000),('f',330_000),('g',450_000),('o',100_000)):
+for kind,small in (('m',330_000),('f',330_000),('g',450_000),('o',100_000),('l',300_000)):
     todo=sorted((f for f in os.listdir(D+kind) if size(D+kind+'/'+f)<small),key=lambda f:[int(v)//4 for v in f[:-5].split('_')]); part={}; names=[]; total=0; n=0
     def close():
         global part,names,total,n
