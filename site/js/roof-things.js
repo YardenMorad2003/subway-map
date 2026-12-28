@@ -42,8 +42,8 @@ const thingFragment = `
   } else if (of == ${OF.FANS}) {
     vec2 half_ = vSize.xy, u; float R; bool ring = dot(vRing, vRing) > 0.; c = vec3(.40, .41, .405) * (1. + dirt * .4);
     if (side.y > .7) {
-      if (vSize.z > 2.5 && vPlace.w > 3.5 && half_.x > 1.4 && at.y < vSize.z - .05) { u = vec2(abs(at.x) - half_.x * .5, at.z); R = min(half_.x * .5, half_.y) * .82; } else { vec2 n = max(vec2(1.), floor(half_ * 2. / clamp(min(half_.x, half_.y) * 2., .7, 2.3) + .35)), cell = half_ * 2. / n, g = (at.xz + half_) / cell; u = (fract(g) - .5) * cell; R = min(cell.x, cell.y) * .41; if (hash(vec3(floor(g), seed * 17.)) < .12) R = 0.; }
-      float d = length(u), a = atan(u.y, u.x), in_ = smoothstep(w, -w, d - R); float blade = smoothstep(-.25, .25, sin(a * 5. + d / max(R, .1) * 1.6 + seed * 6.)), wires = seam(abs(fract(d / .07) - .5) * .07, .006, w); vec3 hole = mix(vec3(.018), vec3(.13), blade * smoothstep(R, R * .8, d) * clamp(.12 / w, 0., 1.)); hole = mix(hole, vec3(.20), smoothstep(w, -w, d - R * .2)); hole = mix(hole, vec3(.34), wires * .55); c = mix(c, hole, in_ * step(.01, R)); c *= 1. - .35 * seam(d - R, .03, w) * step(.01, R);
+      if (vSize.z > 2.5 && vPlace.w > 3.5 && half_.x > 1.4 && at.y < vSize.z - .05) { u = vec2(abs(at.x) - half_.x * .5, at.z); R = min(half_.x * .5, half_.y) * .82; } else { vec2 n = max(vec2(1.), floor(half_ * 2. / clamp(min(half_.x, half_.y) * 2., .7, 2.3) + .35)), cell = half_ * 2. / n, g = (at.xz + half_) / cell; u = (fract(g) - .5) * cell; R = min(cell.x, cell.y) * .41; if (hash(vec3(floor(g), seed * 17.)) < .12 || vSize.z < 2.5 && seed2 > .42) R = 0.; }   // most small boxes on roofs have a plain lid
+      float d = length(u), a = atan(u.y, u.x), in_ = smoothstep(w, -w, d - R); float blade = smoothstep(-.25, .25, sin(a * 5. + d / max(R, .1) * 1.6 + seed * 6.)), wires = seam(abs(fract(d / .07) - .5) * .07, .006, w); vec3 hole = mix(vec3(.018), vec3(.13), blade * smoothstep(R, R * .8, d) * clamp(.12 / w, 0., 1.)); hole = mix(hole, vec3(.20), smoothstep(w, -w, d - R * .2)); hole = mix(hole, vec3(.34), wires * .55); hole = mix(hole, vec3(.15), smoothstep(.05, .3, w)); c = mix(c, hole, in_ * step(.01, R)); c *= 1. - .35 * seam(d - R, .03, w) * step(.01, R);
     }
   } else if (of == ${OF.WOOD}) {
     float round_ = atan(at.z, at.x), n = floor(vSize.x * 6.2832 / .15 + .5), s = round_ / 6.2832 * n, stave = hash(vec3(floor(s), seed * 31., 4.)), show = clamp(.05 / w, 0., 1.), up = at.y / vSize.z; if (side.y > .7) c *= .3; else {
@@ -151,7 +151,7 @@ export class Roofs {
       if (!c.edge) continue; const cx = c.i * CELL, cz = -c.j * CELL, lo = (v, o) => Math.max(0, Math.floor((v - o - wide) / PATCH) + SPARE), hi = (v, o) => Math.min(SIDE - 1, Math.floor((v - o + wide) / PATCH) + SPARE);
       for (let a = lo(ex, cx); a <= hi(ex, cx); a++) for (let b = lo(ez, cz - CELL); b <= hi(ez, cz - CELL); b++) {
         const mx = cx + (a - SPARE + .5) * PATCH, mz = cz - CELL + (b - SPARE + .5) * PATCH, gx = mx - ex, gz = mz - ez, flat = gx * gx + gz * gz; if (flat >= tidy.z) continue; const at = a * SIDE + b, up = p.y - c.high[at], d = Math.max(0, Math.hypot(Math.sqrt(flat), Math.max(0, up)) - 25); if (!this.sees(mx, mz, c.high[at])) continue;
-        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL * scale || !above)) break; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR * scale && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
+        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL * scale || !above)) break; if (!above && (q === SORT.CONDENSER || q === SORT.SKYLIGHT)) continue; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR * scale && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
         if (above && d < EDGE * scale && c.edgeAt[at] < c.edgeAt[at + 1]) near.push([d, c, at]);
       }
     }
@@ -161,7 +161,7 @@ export class Roofs {
       if (E.n >= E.most) { last = d; break; }
     }
     this.dirt.material.uniforms.uFar.value = Math.max(40, last); this.reach.value.set(2 / (e.projectionMatrix.elements[5] * innerHeight), wide ? last - 30 : 0, RIM, Math.min(1, Math.max(0, (TOP - p.y) / 150))); this.dirt.n = E.n; let faces = E.n * 10;
-    for (const m of this.object.children) { if (m.fixed) { m.visible = true; continue; } m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
+    for (const m of this.object.children) { if (m.fixed) { m.visible = p.y > 25; continue; }   m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
   }
   /** Have the boxes of every square within reach arrived, and those that stand in for them? */
   ready(p) { let n = 0; for (const c of this.cells.values()) { const x = c.i * CELL, z = -c.j * CELL, gap = Math.hypot(Math.max(x - p.x, 0, p.x - x - CELL), Math.max(z - CELL - p.z, 0, p.z - z)); if (gap > WIDE + 60) continue; if (!c.edge && !c.failed || this.city.cells.get(c.i + '_' + c.j)?.wait !== 0) return false; n++; } return n > 0; }

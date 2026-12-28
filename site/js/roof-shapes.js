@@ -63,7 +63,7 @@ export function tops(d, palette, side, more) {
       if (type[q] === 3 || long[q] < 3) continue; const e = (q + 1) % m, w = (q + m - 1) % m, meet = o => { const cross = ux[q] * uy[o] - uy[q] * ux[o], cos = ux[q] * ux[o] + uy[q] * uy[o]; if (Math.abs(cross) < .12) return 0; return Math.max(-1.6, Math.min(1.6, (type[o] > 1 ? -cos : 1 - cos) / Math.abs(cross) * -Math.sign(cross))); };
       const x = X[q] / 10, z = -Y[q] / 10, sort = type[q] + (R.size < 160 ? 4 : 0);   // small roofs have thinner parapets
       edges.push(patch(X[q] / 10, z), x, R.top / 10, z, X[e] / 10, -Y[e] / 10, R.rim / 10, meet(w), meet(e), sort + Math.floor(B.seed * 31) * 8, Math.round(B.rgb[0]) * 65536 + Math.round(B.rgb[1]) * 256 + Math.round(B.rgb[2]));
-      if (R.rim > 2 && R.size > 40 && type[q] < 2 && long[q] > 24) rims.push(third(x) * 3 + third(z + side), x, (R.top + R.rim) / 10, z, X[e] / 10, -Y[e] / 10, meet(w), meet(e), Math.floor(B.seed * 31) / 31);   // from further away only the top of a parapet shows
+      if (R.rim > 2 && R.size > 70 && type[q] < 2 && long[q] > 30) rims.push(third(x) * 3 + third(z + side), x, (R.top + R.rim) / 10, z, X[e] / 10, -Y[e] / 10, meet(w), meet(e), Math.floor(B.seed * 31) / 31);   // from further away only the top of a parapet shows
     }
     if (R.size > 25) for (let q = 0; q < m; q++) { const p = patch(X[q] / 10, -Y[q] / 10); high[p] = Math.max(high[p], R.top / 10 + 4); low[p] = Math.min(low[p], R.top / 10); }
   }
