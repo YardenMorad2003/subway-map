@@ -147,15 +147,25 @@ export class Water extends THREE.Mesh {
     }
     return innerHeight * (y - LEVEL) / near / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
-  /** Before each picture. `sun`, `sky`: colour and strength of the light. */
-  update(camera, target, D, time, sun, sky, force) {
+  /** From above only the water at a building's foot shows it, on the side of the camera. Tells of a box of the map, as cull.js has them, whether there is none. */
+  inland(camera) {
+    const w = this.wetness, { x, y: up, z } = camera.position; if (!w) return null; const S = w.size;
+    return (b, at, high) => {
+      const x0 = b[at], y0 = b[at + 1], x1 = b[at + 2], y1 = b[at + 3], dx = x - (x0 + x1) / 2, dy = -z - (y0 + y1) / 2, d = Math.hypot(dx, dy) || 1, steep = Math.atan2(up, d + Math.hypot(x1 - x0, y1 - y0) / 2) - .08; if (steep < .1) return false;   // .08: the waves bend it a little
+      const far = b[at + 4] * high / Math.tan(steep), u = dx / d * far, v = dy / d * far, wide = 60 + far * .15; if (far > 4000) return false;
+      for (let i = Math.floor((x0 + Math.min(u, 0) - wide) / S), i1 = (x1 + Math.max(u, 0) + wide) / S; i <= i1; i++) for (let j = Math.floor((y0 + Math.min(v, 0) - wide) / S), j1 = (y1 + Math.max(v, 0) + wide) / S; j <= j1; j++) { const k = (j - w.y) * w.w + i - w.x; if (i >= w.x && i < w.x + w.w && j >= w.y && j < w.y + w.h && w.bits[k >> 3] >> (k & 7) & 1) return false; }
+      return true;
+    };
+  }
+  /** Before each picture. `sun`, `sky`: colour and strength of the light; `busy`: a shadow map is drawn with this picture. */
+  update(camera, target, D, time, sun, sky, force, busy) {
     const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0)) return; this.ready(); this.shoreline(target.x, target.z, D);
     u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
     u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 60, 280);   // from the air: calm, grey-green, and hardly a mirror
     const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
     if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 10; this.beat++; if (!go) { u.uFlip.value = 0; return; }
-    if (force || !u.uFlip.value || this.beat % (this.small ? 4 : 3) === 0) this.reflect(camera, sun, sky, D); u.uFlip.value = strong;
+    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { this.old = 0; this.reflect(camera, sun, sky, D); } u.uFlip.value = strong;   // not in the same picture as a shadow map, which costs as much
   }
   reflect(camera, sun, sky, D) {
     const e = this.eye, c = this.city, s = this.stage, w = this.walls.uniforms, flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * LEVEL, 0, 0, 1, 0, 0, 0, 0, 1);
@@ -163,7 +173,7 @@ export class Water extends THREE.Mesh {
     // Turned left to right as well, so that the front sides of things stay in front.
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
     for (const m of [this.walls, this.hulls, this.decks]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
-    c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D);
+    c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D, this.inland(camera));
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
       s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(); r.render(s, e);
