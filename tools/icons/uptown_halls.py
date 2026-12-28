@@ -83,7 +83,7 @@ def rose_center():
 def met_museum():
     """Fifth Avenue: three arches between four pairs of columns, with the blocks on top that were never carved."""
     c = 'cbc1ae'; w = look('met museum', wall=c, glass='4b5154', bay=6.2, floor=13, x=(.36, .64), y=(.3, .74), gloss=.4, deep=.6); glass = look('met museum glass', wall='99a3a4', glass='74868a', bay=2.4, floor=2.4, x=(.05, .95), y=(.05, .95), shine=.2, gloss=.9, night=.09); s = solid('d3c9b6', 0, .05); dark = solid('30363a', .4, .09); lead = solid('8c9796', .15)
-    b = city('Met Museum', lambda z, n, c, lo, hi, a: (glass if c[0] < 40 and abs(n[2]) < .93 else None) if n[2] > .12 else glass if c[0] < -40 else w, title='Metropolitan Museum of Art', simple=dict(tol=1.6, small=40, gap=5)); m = 0.; x = max(p[:, 0].max() for p in own(b) if p[:, 1].min() < 8 and p[:, 1].max() > -8)
+    b = city('Met Museum', lambda z, n, c, lo, hi, a: (glass if c[0] < 40 and abs(n[2]) < .93 else None) if abs(n[2]) > .12 else glass if c[0] < -40 else w, title='Metropolitan Museum of Art', simple=dict(tol=1.6, small=40, gap=5)); m = 0.; x = max(p[:, 0].max() for p in own(b) if p[:, 1].min() < 8 and p[:, 1].max() > -8)
     b.prism(box(x, -31, x + 1.4, 31), 0, 24.5, s, s); b.prism(box(x, -32, x + 5, 32), 21.6, 24.5, s, s, floor=s)
     for k in (-14.8, 0, 14.8): arched(b, x + 1.5, m + k, 4.6, 8.4, 14.6, dark, (0, 1))
     for k in (-24.4, -7.4, 7.4, 24.4):

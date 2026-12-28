@@ -60,7 +60,7 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
   put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
       vec3 sharp = shadowCoord.xyz * uClose[0].xyz + uClose[1].xyz; vec2 rim = abs(sharp.xy - .5); bool close = max(rim.x, rim.y) < .43 + .06 * interleavedGradientNoise(gl_FragCoord.xy);
       shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
-  put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
+  put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
   for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];

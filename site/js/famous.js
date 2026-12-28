@@ -3,6 +3,7 @@
 // famous-list.js says which there are, famous-<file>.js draws them with the tools of famous-kit.js, in famous-worker.js. Here they are loaded and shown, and here is the one material they all share.
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
+import { lean } from './bytes.js';
 import { FAMOUS } from './famous-list.js';
 import { NAMES, RECT } from './famous-ornament.js';
 import { Helper } from './helper.js';
@@ -77,7 +78,7 @@ export class Famous {
     const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; this.shared.uOrnament.value = t;
   }
   ask(kind, extra) {
-    if (!this.worker) { this.worker = new Helper(new URL('./famous-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); });
+    if (!this.worker) { this.worker = new Helper(new URL('./famous-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); });
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
@@ -122,7 +123,7 @@ export class Famous {
   }
   async load(p, fine) {
     const got = p.models[fine] = { busy: true }; try {
-      const d = await this.ask('model', { place: { file: p.file, draw: p.draw || p.file, turn: p.turn, x: p.x, y: p.y }, fine: this.small ? 0 : fine }), g = new THREE.BufferGeometry(), put = (name, a, n, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm)); put('position', d.position, 3); put('normal', d.normal, 4, true); put('uv', d.uv, 2); g.setAttribute('cave', new THREE.Float16BufferAttribute(d.cave, 4)); put('look', d.look, 4, true); g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.computeBoundingSphere(); for (const a of [g.index, ...Object.values(g.attributes)]) a.onUpload(function () { this.array = null; });
+      const d = await this.ask('model', { place: { file: p.file, draw: p.draw || p.file, turn: p.turn, x: p.x, y: p.y }, fine: this.small ? 0 : fine }), g = new THREE.BufferGeometry(), put = (name, a, n, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm)); put('position', d.position, 3); put('normal', d.normal, 4, true); put('uv', d.uv, 2); g.setAttribute('cave', new THREE.Float16BufferAttribute(d.cave, 4)); put('look', d.look, 4, true); g.setIndex(new THREE.BufferAttribute(d.index, 1)); lean(g);
       const m = new THREE.Mesh(g, this.material(d.looks)); m.position.set(p.x, 0, -p.y); m.receiveShadow = true; m.castShadow = d.cast > 0; m.renderOrder = -39; m.onBeforeShadow = () => g.setDrawRange(0, d.cast); m.onAfterShadow = () => g.setDrawRange(0, Infinity); m.visible = false; m.userData.triangles = d.index.length / 3; Object.assign(got, { busy: false, mesh: m }); this.object.add(m); this.changed = true;
     } catch (e) { console.warn('Famous building', p.name, e); got.failed = true; got.busy = false; }
   }

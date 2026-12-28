@@ -2,8 +2,8 @@
 //
 // Metres. x points out of the wall, y up, z along the wall. A shape is built at a common size and stretched to fit its house: `hold` names the places, for each direction, that parts keep
 // their distance to, so that a longer awning gets no thicker poles. Without `hold` a direction isn't stretched at all; what is drawn in loose() stretches evenly.
-import * as THREE from 'three';
-import { A, B, C, Kit, MADE, NOT_A, NOT_B, NOT_C, WHEN, ball, bar, tube } from './front-kit.js';
+import { A, B, C, Corners, Kit, MADE, NOT_A, NOT_B, NOT_C, WHEN, ball, bar, tube } from './front-kit.js';
+import { list } from './lists.js';
 import { ROWHOUSE } from './rowhouse-shapes.js';
 
 export { MADE, WHEN };
@@ -121,5 +121,9 @@ export function shape(q, fine) {
     for (let i = 0; i < p.length; i += 3) for (let d = 0; d < 3; d++) { const h = hold['xyz'[d]]; if (h === undefined) continue; const at = h ? h.reduce((a, b) => abs(b - p[i + d]) < abs(a - p[i + d]) ? b : a) : p[i + d]; pull[i + d] = at / size[d]; p[i + d] -= at; }
     return { p, whole, pull, n: s.normal.array, t: s.tint.array, i: s.index.array };
   }, parts = [make(draw, hold), ...loose ? [make(loose, even)] : [], ...more.map(([draw, hold]) => make(draw, hold))], join = key => { const a = parts.map(v => v[key]), out = new a[0].constructor(a.reduce((n, v) => n + v.length, 0)); let at = 0; for (const v of a) { out.set(v, at); at += v.length; } return out; }, index = []; let from = 0; for (const v of parts) { for (const i of v.i) index.push(i + from); from += v.p.length / 3; }
-  const n = join('n'), t = join('t'); return { position: new THREE.BufferAttribute(join('p'), 3), pull: new THREE.BufferAttribute(join('pull'), 3), normal: new THREE.BufferAttribute(n, 3, true), tint: new THREE.BufferAttribute(t, 4, true), index: new THREE.BufferAttribute(new Uint16Array(index), 1), plain: { p: join('whole'), n, t, i: index } };
+  const n = join('n'), t = join('t'); return { position: list(join('p')), pull: list(join('pull')), normal: list(n, 3, true), tint: list(t, 4, true), index: list(new Uint16Array(index), 1), plain: { p: join('whole'), n, t, i: index } };
+}
+/** The same with dark corners, where the shape itself, the wall or the ground keep the light of the sky away. */
+export function front(q, fine) {
+  const { plain, ...s } = shape(q, fine), { ground, foot, name } = KINDS[q]; new Corners(plain, { ground: ground || foot, wall: !['iron fence', 'pot', 'flower bed', 'bags', 'bin', 'table', 'plant'].includes(name) }).step(Infinity); return s;
 }

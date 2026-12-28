@@ -10,6 +10,7 @@ import { FALLEN } from './litter.js';
 import { handOver, opened } from './unpack.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
+import { lean } from './bytes.js';
 
 const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp
 
@@ -169,7 +170,7 @@ export class Streets {
     const c = { used: 0, meshes: [] }, add = (g, mat, order, ball, near = 1e9) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; m.userData.near = near; if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };
     this.old().then(all => this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
-      for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball); });
+      for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball); lean(g); });
       for (const [layer, from, n, ball] of v.spans) { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, [this.small ? 300 : 520, 1e9, this.small ? 150 : 260, 700][layer]); }
       c.along = v.along; c.ways = v.ways; this.changed = true; this.onalong?.(k, v.along);
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(k); }); return c;

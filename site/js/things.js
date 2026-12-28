@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
 import { SUNK } from './street-shapes.js';
-import { CROSS, KINDS, MADE, shared as shape } from './thing-shapes.js';
+import { geometry, made } from './maker.js';
+import { CROSS, KINDS, MADE } from './thing-shapes.js';
 import * as M from './thing-models.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked } from './cars.js';
@@ -90,6 +91,7 @@ export function placed(m, uniforms) {
   }; return m;
 }
 
+let room = { rows: new Float64Array(16384 * 5), before: new Int32Array(16384) };   // fill() sorts every square in here, because lists that grow leave a phone tens of megabytes to clear away
 /** One record of more.mjs may stand for many things: a row of docks with bikes in some of them, racks, newspaper boxes. How many bikes there are, and their colours, is made up. */
 function unpack(kind, x, y, turn, v, zone, put, keep) {
   const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
@@ -102,22 +104,23 @@ function unpack(kind, x, y, turn, v, zone, put, keep) {
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
-    this.budget = small ? 110000 : 240000; this.prints = new Prints(small); this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
+    this.budget = small ? 110000 : 240000; this.prints = new Prints(small); this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.wanted = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), { ...uniforms, uPrints: { value: this.prints.texture } }); this.material.defines = { PRINTED: 1 }; this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
     this.dark(uniforms); this.shine(uniforms); this.cars = new Parked(this, uniforms); this.object.add(this.cars.object);
     // The camera is first met while drawing (see dark()). From then on the lists are checked before each frame.
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
-  /** The two shapes of a kind, made when the first of them comes into view. */
-  kind(q) {
-    if (this.kinds[q]) return this.kinds[q]; const make = (fine, most) => {
-      const s = shape(q, fine), g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal', 'tint']) g.setAttribute(a, s[a]); g.attributes.tint.normalized = true; g.setIndex(s.index);
+  /** Has the two shapes of a kind made when the first of them comes into view. */
+  kind(q) { return this.wanted[q] ||= Promise.all([made('thing', q, false), made('thing', q, true)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
+  show(q, rough, fine) {
+    const make = (s, most) => {
+      const g = geometry(s, new THREE.InstancedBufferGeometry()); g.attributes.tint.normalized = true;
       for (const [name, List, unit] of [['spot', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(true, NEAR), far: make(false, FAR) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = true;
+    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = true;
     k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n;   // the shadow of a near thing is that of its cheap shape, kept at the end of the list
-    return k;
+    this.was.x = 1e9;   // write the lists again, now with these
   }
   /** The soft dark spot under a thing, where the sky does not reach. */
   dark(uniforms) {
@@ -166,13 +169,16 @@ export class Things {
   more(k, list) { this.extra.set(k, list); if (this.extra.size > 16) this.extra.delete(this.extra.keys().next().value); const c = this.cells.get(k); if (c?.bytes) this.fill(c, c.bytes, list); }
   /** Sort a square's records by patch, so that those near the camera are found at once. `more` are those of more(). */
   fill(c, b, more = []) {
-    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, rows = [], stops = new Map(), lights = [], net = new Map(); let door = 0;   // the records are stored byte by byte
-    const put = (kind, x, y, turn, v) => { rows.push(kind, x, y, turn, v); const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8); if (!net.has(at)) net.set(at, []); net.get(at).push(x, y); }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
+    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, stops = new Map(), lights = [], net = new Map(); let door = 0, n = 0, { rows, before } = room;   // the records are stored byte by byte
+    const put = (kind, x, y, turn, v) => {   // `before`: the one put into the same 8 m before it
+      if (n === before.length) { const old = room; rows = new Float64Array(n * 10); before = new Int32Array(n * 2); rows.set(old.rows); before.set(old.before); room = { rows, before }; }
+      const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8), o = n * 5; rows[o] = kind; rows[o + 1] = x; rows[o + 2] = y; rows[o + 3] = turn; rows[o + 4] = v; before[n] = net.get(at) ?? -1; net.set(at, n++);
+    }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
     for (let q = 0; q < own; q++) {
       const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
       put(kind, x, y, turn, isCar(kind) ? -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
     }
-    const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j); if (l) for (let t = 0; t < l.length; t += 2) if (Math.hypot(l[t] - x, l[t + 1] - y) < r) return false; } return true; };
+    const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let t = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j) ?? -1; t >= 0; t = before[t]) if (Math.hypot(rows[t * 5 + 1] - x, rows[t * 5 + 2] - y) < r) return false; return true; };
     for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop or a row of bikes
       const x = more[q + 1], y = more[q + 2], kind = more[q], turn = more[q + 3], z = zone(x, y), luck = chance(x, y); let free = true; if (isCar(kind)) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) if (Math.hypot(l[t] - x, l[t + 1] - y) < l[t + 2]) { free = false; break; } }
       if (!free) continue; if (isCar(kind)) { const other = z & 8 && luck < .004 ? M.STEAM : luck < (z & 4 ? .014 : .006) ? M.WORKS : luck > .9965 ? M.SKIP : 0; put(other || kind, x, y, turn + (other ? LOW - .1681469 : 0), -1); continue; }
@@ -180,7 +186,7 @@ export class Things {
       // Made up: what else stands along the curb near a lamp.
       const beside = (what, s, off, r) => { const px = x - Math.sin(turn) * s - Math.cos(turn) * off, py = y + Math.cos(turn) * s - Math.sin(turn) * off; if (open(px, py, r)) put(what, px, py, turn + Math.PI, -1); }, side = luck < .5 ? 1 : -1; if (z && luck * 10 % 1 < (z & 4 ? .42 : .22)) beside(M.BAGS, side * 2.3, .28, 1.3); if (z && luck * 100 % 1 < (z & 4 ? .30 : .14)) beside(M.BOXES, -side * 2.4, .28, 1.3); if (z & 4 && luck * 1000 % 1 < .16) for (const s of [3.6, 5.0]) beside(M.PLANTER, side * s, .25, .9);
     }
-    const n = c.n = rows.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);
+    const patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.n = n; c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);
     for (let q = 0; q < n; q++) { patch[q] = side(rows[q * 5 + 1]) * SIDE + side(rows[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) {
       const t = next[patch[q]]++, kind = rows[q * 5], x = rows[q * 5 + 1], y = rows[q * 5 + 2], turn = rows[q * 5 + 3], variant = rows[q * 5 + 4], seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
@@ -211,7 +217,7 @@ export class Things {
         const from = c.start[a * SIDE + b], to = c.start[a * SIDE + b + 1]; if (from === to) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > most + 71 || !this.sees(planes, mx, mz, 80 + gap * .04)) continue;
         for (let q = from; q < to; q++) {
           const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
-          const k = this.kinds[kind] || this.kind(kind), turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
+          const k = this.kinds[kind]; if (!k) { this.kind(kind); continue; } const turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
           if (d < CLOSE[kind] * scale) { add(k.near, kind, x, z, turn, kind === 14 && c.names ? d < 70 ? this.prints.board(c.names[0][seed]) : -1 : seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
           if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 64 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
         }

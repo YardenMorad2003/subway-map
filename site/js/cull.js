@@ -1,5 +1,6 @@
 // Leaves out what is not in sight, in tiles: a mesh keeps its corners, and only a list of which of its triangles to draw changes from picture to picture.
 import * as THREE from 'three';
+import { once } from './bytes.js';
 
 /** Is any of a box in the map's x and y, up to `top` metres high, on the inner side of these planes? */
 export function within(planes, x0, y0, x1, y1, top) {
@@ -23,7 +24,7 @@ export class Tiled {
       for (let i = 0; i < all.length; i += 3) { const v = all[i] * 3, x = p[v], z = p[v + 2]; if (Math.max(x1, x) - Math.min(x0, x) > size || Math.max(z1, z) - Math.min(z0, z) > size) close(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } close(all.length);
     } else {
       for (let i = 0; i < all.length; i += 3) { const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = spread(Math.floor((p[a] + p[b] + p[c]) / 3 / size) + 2048) | spread(Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size) + 2048) << 1; let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(all[i], all[i + 1], all[i + 2]); }
-      let at = 0; const sorted = new Uint32Array(all.length); for (const k of [...lists.keys()].sort((a, b) => a - b)) { const l = lists.get(k); sorted.set(l, at); this.tiles.push({ key: k, box: boxOf(p, l), start: at, count: l.length }); at += l.length; } g.setIndex(new THREE.BufferAttribute(sorted, 1));
+      let at = 0; const sorted = new Uint32Array(all.length); for (const k of [...lists.keys()].sort((a, b) => a - b)) { const l = lists.get(k); sorted.set(l, at); this.tiles.push({ key: k, box: boxOf(p, l), start: at, count: l.length }); at += l.length; } g.setIndex(once(new THREE.BufferAttribute(sorted, 1)));
     }
     this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
   }

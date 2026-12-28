@@ -1,6 +1,7 @@
 // Cuts the aerial photos into the small pieces the map asks for, away from the main thread.
 import { KX, KY, LAT0, LON0 } from './network.js';
 import { pack } from './etc.js';
+import { free } from './bytes.js';
 const SIDE = 512, COPIES = 8, files = new Map(), queue = []; let open = null, busy = false;
 
 /** A file as it comes over the network, still packed. The last few are kept, because neighbouring pieces come from the same sheet. */
@@ -42,7 +43,7 @@ async function sharper(list, url, sx, sy, side) {
 }
 
 /** A piece of an open picture, packed for a phone's graphics card. */
-const cut = (image, x, y) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 0, SIDE, SIDE); return pack(two.getImageData(0, 0, SIDE, SIDE).data, SIDE, COPIES); };
+const cut = (image, x, y) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 0, SIDE, SIDE); const v = two.getImageData(0, 0, SIDE, SIDE).data, out = pack(v, SIDE, COPIES); free(v); return out; };
 
 /** Unpack the pieces one after another, those from the open sheet first. */
 async function work() {

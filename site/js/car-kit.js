@@ -3,7 +3,7 @@
 // A skin is a function that gives a place for two numbers. It is laid out as a net of flat pieces whose corners know the true direction of the surface, so light runs smoothly over it however few pieces there are.
 // Then shapes are cut into the skin as on a drawing seen from the side, the front or above: a window, a lamp, the hole for a wheel. Thin lines, such as the gaps round doors, are laid on top.
 //
-// Metres. x points to the front, y up, z to the right. Only the right half is built; done() adds its mirror image. Nothing here needs three.js, so that car-worker.js can do the work.
+// Metres. x points to the front, y up, z to the right. Only the right half is built; done() adds its mirror image. Nothing here needs three.js, so that maker-worker.js can do the work.
 
 const { cos, sin, PI, max, min, hypot, abs, sqrt } = Math;
 /** What a corner is, as places in its list of numbers: where, which way it faces, how much light reaches it (0 to 1), metres round the body, place in the painted sheet, and the wheel it belongs to (0 none, else 1 + its number; below 0 for what is steered with a wheel but does not roll). */

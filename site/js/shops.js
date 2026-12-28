@@ -9,6 +9,7 @@ import { shared } from './railway.js';
 import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
+import { lean } from './bytes.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
 /** The pictures in shops.webp, in the order of tools/shops/pack.py. */
@@ -34,12 +35,17 @@ const CLOTHS = [[.03, .10, .06], [.20, .02, .03], [.02, .035, .10], [.025, .025,
 
 /** Gathers the corners of one patch. Places are given as u, metres to the right seen from the street, y up, and o out of the wall. Fine parts are kept apart, so that they can be left out further away. */
 class Pile {
-  constructor() { this.P = []; this.N = []; this.C = []; this.E = []; this.S = []; this.core = []; this.fine = []; this.small = false; }
+  constructor() { this.core = []; this.fine = []; this.most = 0; this.clear(); this.grow(8192); }
+  clear() { this.n = this.core.length = this.fine.length = 0; this.small = false; return this; }
+  grow(most) { this.most = most; for (const [k, T, size] of [['P', Float32Array, 3], ['N', Float32Array, 3], ['C', Uint8Array, 4], ['E', Float32Array, 3], ['S', Float32Array, 2]]) { const old = this[k]; this[k] = new T(most * size); if (old) this[k].set(old); } }
   on(o) { Object.assign(this, o); return this; }   // where: (u, y, o) to a place; turn: a direction there; spot: whose distance counts
   /** A flat face, against the clock seen from where it faces. `tex`: for pictures, a place for each corner. `when` 1: only at night. */
   face(p, c, made, { tex, layer = 0, when = 0 } = {}) {
-    const [a, b, d] = p, x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = d[0] - a[0], Y = d[1] - a[1], Z = d[2] - a[2], n = this.turn(y * Z - z * Y, z * X - x * Z, x * Y - y * X), l = hypot(...n) || 1, k = this.P.length / 3, list = this.small ? this.fine : this.core;
-    p.forEach((q, i) => { this.P.push(...this.where(...q)); this.N.push(n[0] / l, n[1] / l, n[2] / l); this.C.push(...c, made + 16 * when); this.E.push(...(tex ? tex[i] : abs(y * Z - z * Y) > .7 * l ? [q[2], q[1]] : abs(z * X - x * Z) > .7 * l ? [q[0], q[2]] : [q[0], q[1]]), layer); this.S.push(...this.spot); });
+    const [a, b, d] = p, x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], X = d[0] - a[0], Y = d[1] - a[1], Z = d[2] - a[2], n = this.turn(y * Z - z * Y, z * X - x * Z, x * Y - y * X), l = hypot(...n) || 1, k = this.n, list = this.small ? this.fine : this.core;
+    if (k + p.length > this.most) this.grow(this.most * 2); const { P, N, C, E, S } = this, up = abs(y * Z - z * Y) > .7 * l, along = abs(z * X - x * Z) > .7 * l; for (let i = 0; i < p.length; i++) {
+      const q = p[i], v = this.n++, e = v * 3, w = this.where(...q); for (let m = 0; m < 3; m++) { P[e + m] = w[m]; N[e + m] = n[m] / l; C[v * 4 + m] = 255 * min(1, max(0, c[m])) ** (1 / 2.2) + .5; } C[v * 4 + 3] = made + 16 * when;
+      E[e] = tex ? tex[i][0] : up ? q[2] : q[0]; E[e + 1] = tex ? tex[i][1] : !up && along ? q[2] : q[1]; E[e + 2] = layer; S[v * 2] = this.spot[0]; S[v * 2 + 1] = this.spot[1];
+    }
     for (let i = 1; i < p.length - 1; i++) list.push(k, k + i, k + i + 1);
   }
   /** `not`: faces left out, L R left and right, T B top and bottom, F front. The back is never drawn. */
@@ -54,8 +60,8 @@ class Pile {
   }
   round(u, o, line, n, c, made) { for (let i = 1; i < line.length; i++) for (let q = 0; q < n; q++) { const g = [q, q + 1].map(v => v / n * 2 * PI), [r, y] = line[i - 1], [R, Y] = line[i], p = (g, r, y) => [u + r * cos(g), y, o - r * sin(g)]; this.face(r < .001 ? [p(g[0], r, y), p(g[1], R, Y), p(g[0], R, Y)] : R < .001 ? [p(g[0], r, y), p(g[1], r, y), p(g[0], R, Y)] : [p(g[0], r, y), p(g[1], r, y), p(g[1], R, Y), p(g[0], R, Y)], c, made); } }
   mesh(material) {
-    const g = new THREE.BufferGeometry(), n = this.P.length / 3, C = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let q = 0; q < 3; q++) C[i * 4 + q] = 255 * min(1, max(0, this.C[i * 4 + q])) ** (1 / 2.2) + .5; C[i * 4 + 3] = this.C[i * 4 + 3]; }
-    for (const [name, a, k] of [['position', this.P, 3], ['normal', this.N, 3], ['extra', this.E, 3], ['spot', this.S, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, k)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4)); g.setIndex([...this.core, ...this.fine]); const m = new THREE.Mesh(g, material); m.userData = { core: this.core.length, all: this.core.length + this.fine.length }; return m;
+    const g = new THREE.BufferGeometry(); for (const [name, a, size] of [['position', this.P, 3], ['normal', this.N, 3], ['extra', this.E, 3], ['spot', this.S, 2], ['tint', this.C, 4]]) g.setAttribute(name, new THREE.BufferAttribute(a.slice(0, this.n * size), size));
+    g.setIndex([...this.core, ...this.fine]); const m = new THREE.Mesh(lean(g), material); m.userData = { core: this.core.length, all: this.core.length + this.fine.length }; return m;
   }
 }
 
@@ -247,7 +253,7 @@ export class Shops {
 
   // ---- Patches
   build(p) {
-    const k = new Pile(); p.ink = new Flat(); p.glass = []; p.pools = []; p.caster = []; for (const v of p.shops) this.shop(k, v, p); const t = 1 / this.signs.letters.side;
+    const k = this.pile ? this.pile.clear() : this.pile = new Pile(); p.ink = new Flat(); p.glass = []; p.pools = []; p.caster = []; for (const v of p.shops) this.shop(k, v, p); const t = 1 / this.signs.letters.side;
     for (const s of p.signs) {   // names alone
       const nx = cos(s.turn), ny = sin(s.turn), n = [nx, 0, -ny], [back, front] = this.signs.colours[s.colour], L = this.signs.look(s), half = s.w / 2, h = .45, S = [s.x - p.x, -(s.y - p.y), -1], q = (u, y, o) => [s.x - p.x - ny * u + nx * o, s.z + y, -(s.y - p.y + nx * u + ny * o)], o = L.made === 1 ? .2 : .08; k.on({ where: q, turn: (u, y, o) => [-ny * u + nx * o, y, -(nx * u + ny * o)], spot: S.slice(0, 2), small: false });
       if (L.made < 2) { k.box(-half, half, -h, h, 0, o - .004, L.made ? [.2, .2, .21] : [back.r, back.g, back.b], L.made ? METAL : PAINT); p.ink.quad([q(-half, -h, o), q(half, -h, o), q(half, h, o), q(-half, h, o)], [t, t, t, t], n, back, 1, L.made ? .8 : .1, S); } else p.ink.quad([q(-half, -h, .03), q(half, -h, .03), q(half, h, .03), q(-half, h, .03)], [t, t, t, t], n, back, 1, .1, S);

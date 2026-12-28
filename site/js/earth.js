@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { sky } from './sky.js';
 import { Helper } from './helper.js';
 import { ABOVE } from './above.js';
+import { free } from './bytes.js';
 
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
 const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 5600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
@@ -42,7 +43,7 @@ export class Earth {
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
-    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close?.(); });
+    this.worker = new Helper(new URL('./earth-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) { if (data.live) this.live = false; j?.no(new Error(data.error)); } else j ? j.ok(data.piece) : data.piece.close?.(); });
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.levels.forEach((l, i) => l.sheets = new Set(list[Math.max(0, i - 1)] || [])); this.wooded = new Set(list[3] || []); this.light = list[4];
       this.etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
@@ -65,7 +66,7 @@ export class Earth {
   plain() { const gl = this.gl; gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); }
   put(x, y, image) {
     const { gl, etc } = this; if (!(image instanceof Uint8Array)) return gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, this.small ? gl.RGB : gl.RGBA, gl.UNSIGNED_BYTE, image);
-    for (let l = 0, o = 0, s = PIECE; l < COPIES; l++, s >>= 1) { const n = s * s / 2; gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, x >> l, y >> l, s, s, etc.COMPRESSED_RGB8_ETC2, image.subarray(o, o + n)); o += n; }   // with its smaller copies
+    for (let l = 0, o = 0, s = PIECE; l < COPIES; l++, s >>= 1) { const n = s * s / 2; gl.compressedTexSubImage2D(gl.TEXTURE_2D, l, x >> l, y >> l, s, s, etc.COMPRESSED_RGB8_ETC2, image.subarray(o, o + n)); o += n; } free(image);   // with its smaller copies
   }
 
   /** Ask for the pieces around (x, y), nearest first. `D` is how far away the camera is. */

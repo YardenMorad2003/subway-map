@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
-import { KINDS, MADE, WHEN, shape } from './front-shapes.js';
-import { Corners } from './front-kit.js';
+import { KINDS, MADE, WHEN } from './front-shapes.js';
+import { geometry, made } from './maker.js';
 import { HOME, HOME_FAR, PAVING, dress } from './rowhouses.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, SHORT = 235;   // metres; kinds drawn no further than SHORT are kept apart, so that they cost nothing further out
@@ -98,22 +98,20 @@ const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 
 export class Fronts {
   /** `ask` is City.ask. `shops` is how far shops.js draws shops, with awnings of their own. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
   constructor(base, small, ask, walls) {
-    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 110000 : 250000; this.dull = []; this.paved = []; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.shops = { value: 0 }; this.from = 0;
+    this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.budget = small ? 110000 : 250000; this.wanted = []; this.paved = []; this.fit = 1; this.most = 1; this.iron = { value: 0 }; this.shops = { value: 0 }; this.from = 0;
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSurface: walls?.uSurface || { value: blank() } }, make = side => placed(new THREE.MeshLambertMaterial({ side, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms);
     this.material = make(THREE.FrontSide); this.both = make(THREE.DoubleSide); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uniforms); this.dark();
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
-  /** Darken the corners of new shapes, a few milliseconds in each frame. */
-  soften(ms) { const end = performance.now() + ms; while (this.dull.length && performance.now() < end) { const [corners, tint] = this.dull[0]; if (corners.step(Math.max(.5, end - performance.now()))) { tint.needsUpdate = this.changed = true; this.dull.shift(); } } }
-  /** Does that while the browser has nothing else to do, never while it draws. */
-  later() { if (this.resting || !this.dull.length) return; this.resting = true; const go = d => { this.resting = false; this.soften(d ? Math.max(1, Math.min(8, d.timeRemaining())) : 3); this.later(); }; window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1000 }) : setTimeout(() => go(), 50); }
-  kind(q) {
-    if (this.kinds[q]) return this.kinds[q]; const make = (fine, most) => {
-      const s = shape(q, fine), g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'pull', 'normal', 'tint']) g.setAttribute(a, s[a]); g.setIndex(s.index);
+  /** Has the two shapes of a kind made when the first of them comes into view. */
+  kind(q) { return this.wanted[q] ||= Promise.all([made('front', q, false), made('front', q, true)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
+  show(q, rough, fine) {
+    const make = (s, most) => {
+      const g = geometry(s, new THREE.InstancedBufferGeometry());
       for (const [name, List, unit] of [['spot', Float32Array, false], ['size', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
-      g.instanceCount = 0; this.dull.push([new Corners(s.plain, { ground: KINDS[q].ground || KINDS[q].foot, wall: !['iron fence', 'pot', 'flower bed', 'bags', 'bin', 'table', 'plant'].includes(KINDS[q].name) }), s.tint]); const m = new THREE.Mesh(g, KINDS[q].mirror || KINDS[q].both ? this.both : this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(true, MOST.near), far: make(false, MOST.far) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = !KINDS[q].flat;
-    k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; return k;   // near things throw the shadow of their cheap shape, kept at the end of the list
+      g.instanceCount = 0; const m = new THREE.Mesh(g, KINDS[q].mirror || KINDS[q].both ? this.both : this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
+    }, k = this.kinds[q] = { near: make(fine, MOST.near), far: make(rough, MOST.far) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = !KINDS[q].flat;
+    k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.was.x = 1e9; this.changed = true;   // near things throw the shadow of their cheap shape, kept at the end of the list
   }
   /** The soft dark spot under a thing; at night the lamps of a sidewalk shed light it instead. Drawing it is also how the camera is met. */
   dark() {
@@ -127,7 +125,7 @@ export class Fronts {
   /** Load the squares around the camera, or around (x, y) until it is known; hide everything while `on` is false, and, if `from` is not 0, what is on walls nearer than that, which are see-through. `have` lists the squares there are, `roads` those with streets. */
   update(x, y, D, on, have, roads, from = 0) {
     if (Math.abs(from - this.from) > 1 || this.shops.value !== this.awned) this.was.x = 1e9; this.from = from; this.awned = this.shops.value;
-    this.object.visible = on && D < 2600; if (!this.object.visible) { this.iron.value = 0; return; } this.later(); const e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], reach = e && e.y > 560 ? 0 : 520, ms = performance.now(); let ready = true;
+    this.object.visible = on && D < 2600; if (!this.object.visible) { this.iron.value = 0; return; } const e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], reach = e && e.y > 560 ? 0 : 520, ms = performance.now(); let ready = true;
     for (let i = Math.floor((u - reach) / CELL); i <= Math.floor((u + reach) / CELL); i++) for (let j = Math.floor((v - reach) / CELL); j <= Math.floor((v + reach) / CELL); j++) {
       const k = i + '_' + j; if (!reach || !have.has(k) || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start;
     }
@@ -170,7 +168,7 @@ export class Fronts {
     };
     const put = (r, o, cx, cz) => {
       const kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || kind === AWNING && d < this.shops.value * .93 || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04)) return;
-      const k = this.kinds[kind] || this.kind(kind); if (d < K.near * scale) { add(k.near, r, o, cx, cz, 255); if (kept < 24000 && !K.flat) { late[kept++] = r; late[kept++] = o; late[kept++] = cx; late[kept++] = cz; } } else add(k.far, r, o, cx, cz, Math.round(255 * Math.min(1, (far - d) / (far * .14))));
+      const k = this.kinds[kind]; if (!k) return void this.kind(kind); if (d < K.near * scale) { add(k.near, r, o, cx, cz, 255); if (kept < 24000 && !K.flat) { late[kept++] = r; late[kept++] = o; late[kept++] = cx; late[kept++] = cz; } } else add(k.far, r, o, cx, cz, Math.round(255 * Math.min(1, (far - d) / (far * .14))));
       if (K.foot && d < 230 * scale && this.spots < 1500) { const s = this.spots++ * 4, [f0, f1, wide, strong] = K.foot, l = K.long ? r[o + 5] : 1; spot.array.set([X - ox, kind === SHED ? 1 : 0, Z - oz, r[o + 4]], s); half.array.set([(f1 - f0) * l / 2, wide, (f0 + f1) * l / 2, strong * Math.min(1, (230 * scale - d) / (60 * scale))], s); }
     }, close = HOME_FAR * scale + 12;
     for (const c of this.cells.values()) {

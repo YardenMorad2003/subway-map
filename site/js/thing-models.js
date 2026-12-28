@@ -1,8 +1,7 @@
 // More things for the street: old lamps, bikes and their docks and racks, parking meters, alarm boxes, newspaper boxes, food carts, trash, planters and road works. thing-shapes.js lists them, things.js draws them.
 //
 // As there: metres, x to the front, y up, z to the right of someone looking the way the thing faces. The designs are simplified from what stands in New York; no logos.
-import { KINDS, MADE } from './thing-shapes.js';
-import { TILE } from './thing-prints.js';
+import { KINDS, MADE, TILE } from './thing-shapes.js';
 const { MATT, PAINT, GLASS, LAMP, SCREEN, METAL, CLEAR, PRINT, LIT, GLOBE, SIGN, LENS } = MADE, { cos, sin, PI, max, min, hypot, abs, floor } = Math, WHITE = '#ffffff';
 const chance = n => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return v - floor(v); }, circle = (n, r, f, from = 0) => Array.from({ length: n }, (_, i) => { const a = from + i / n * 2 * PI; return f(r * cos(a), r * sin(a)); });
 /** A disc facing z or -z. */
