@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { SUNK } from './street-shapes.js';
-import { CLOTH, HAS, PART, RIDE, cyclist, person } from './life-shapes.js';
+import { CLOTH, HAS, PART, RIDE, cyclist } from './life-shapes.js';
+import { People } from './person-shapes.js';
 import { Fleet, UNDER, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
 /** People and riders, for City.warm(); cars.js makes the cars. */
-export const LIVE = [0, BIKE];
+export const LIVE = ['people', BIKE];
 //             half length and width, front lamps: ahead, up, aside; tail lamps: behind, up, aside. For cars see `size` in car-shapes.js.
 const RIDER = [.85, .25, .45, .95, 0, .30, .82, 0];
 const SPLINE = `uniform float uPart;
@@ -28,58 +29,27 @@ const DRIVEN = {
   more: '{ float seed = floor(kin.z / 256.), flash = floor(kin.x * .5) * step(.5, fract(uNow * 1.4 + seed * .37)); vMore = vec4(seed, 0., 1. + flash, mod(kin.z, 256.)); vBrake = vec2(mix(mod(kin.x, 2.), kin.y, uPart), 1.); } { vec3 at = back(eye), by = vec3(abs(at.x) - kin.w, at.y - (kin.w > 3.2 ? 3.3 : 1.7), abs(at.z) - 1.); vTone.a *= smoothstep(.1, 1.4, length(max(by, 0.))); }',
 };
 
-const PERSON = `attribute vec4 limb, a0, a1, a2, a3, high, look0, look1, look2, look3; uniform float uNow; ${SPLINE} varying vec4 vRest, vWho; varying vec3 vCloth;
+/** The bikes under the riders of person-shapes.js: wheels, cranks and pedals turn with the metres gone. */
+const CYCLE = `attribute vec4 limb, a0, a1, a2, a3, high, look0, look1, look2, look3; ${SPLINE} varying vec4 vRest, vWho; varying vec3 vCloth;
   vec2 bend(vec2 p, vec2 at, float a) { float c = cos(a), s = sin(a); p -= at; return at + vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
-  vec2 spun(vec2 n, float a) { float c = cos(a), s = sin(a); return vec2(n.x * c - n.y * s, n.x * s + n.y * c); }
   vec3 P, M; vec4 stand;
   void body() {
-    int part = int(limb.x + .5), slot = int(limb.y + .5), need = int(limb.z + .5), has = int(look0.a * 255. + .5); float side = limb.w > 127. ? 1. : -1., seed = look2.a * 255.; bool skirt = (has >> ${HAS.SKIRT} & 1) == 1, bare = (has >> ${HAS.SHORT} & 1) == 1, coat = (has >> ${HAS.COAT} & 1) == 1, phone = (has >> ${HAS.PHONE} & 1) == 1;
-    stand = along(a0, a1, a2, a3); vec4 v = pace(a0, a1, a2, a3); float amp = clamp(length(v.xy) / 1.3, 0., 1.25), tall = .82 + look1.a * .30, broad = .90 + fract(seed * .37) * .22, way = stand.w / (1.42 * tall) * 6.2831853; P = position; M = normal;
+    int part = int(limb.x + .5), slot = int(limb.y + .5), need = int(limb.z + .5), has = int(look0.a * 255. + .5); float side = limb.w > 127. ? 1. : -1., seed = look2.a * 255.; stand = along(a0, a1, a2, a3); P = position; M = normal;
     if (need > 0 && (has >> (need - 1) & 1) == 0) { P = vec3(0., 1., 0.); }
-    #ifdef RIDER
-      float turn = -mod(stand.w, 4.6) / 4.6 * 6.2831853 + (side > 0. ? 0. : 3.14159265); vec2 hub = vec2(${RIDE.crank}), pedal = hub + ${RIDE.arm} * vec2(cos(turn), sin(turn)), hip = vec2(${RIDE.hip[0].toFixed(3)}, ${(RIDE.hip[1] - .03).toFixed(3)}), foot = pedal + vec2(-.05, .10), to = foot - hip;
-      float d = min(length(to), .905), a = acos(clamp((.45 * .45 + d * d - .46 * .46) / (2. * .45 * d), -1., 1.)), dir = atan(to.y, to.x) + a; vec2 knee = hip + .45 * vec2(cos(dir), sin(dir)); if (part == ${PART.THIGH} || part == ${PART.SHIN}) { vec2 from = part == ${PART.THIGH} ? hip : knee, end = part == ${PART.THIGH} ? knee : foot, t = normalize(end - from), side_ = vec2(t.y, -t.x); P.xy = mix(from, end, position.y) + side_ * position.x; M.xy = normalize(t * normal.y * .1 + side_ * normal.x + 1e-5) * length(normal.xy); }
-      else if (part == ${PART.FOOT}) P.xy = pedal + position.xy + vec2(0., .05); else if (part == ${PART.CRANK}) { P.xy = hub + position.xy * vec2(1., 0.) - position.y * ${RIDE.arm} * vec2(cos(turn), sin(turn)); }
-      else if (part == ${PART.WHEEL}) { vec2 at = limb.w > 127. ? vec2(${RIDE.front}) : vec2(${RIDE.back}); float r = -mod(stand.w, ${(2 * Math.PI * RIDE.r).toFixed(4)}) / ${RIDE.r}; P.xy = bend(position.xy, at, r); M.xy = spun(normal.xy, r); }
-    #else
-      float right = way, thR = amp * (.38 * sin(right) + .05), thL = amp * (.05 - .38 * sin(right)), knR = amp * (.10 + .84 * pow(max(cos(right + .35), 0.), 1.4)) + .03, knL = amp * (.10 + .84 * pow(max(-cos(right + .35), 0.), 1.4)) + .03, th = side > 0. ? thR : thL, kn = side > 0. ? knR : knL;
-      float low = max(.40 * cos(thR) + .50 * cos(thR - knR), .40 * cos(thL) + .50 * cos(thL - knL)) - .90; vec2 hip = vec2(0., .90);   // the leg that stands carries the body, which dips when the legs are spread
-      if (part == ${PART.LEG}) {
-        float flat_ = (kn - th) * .8, w = 1. - smoothstep(.05, .14, P.y); P.xy = bend(P.xy, vec2(-.01, .09), flat_ * w); M.xy = spun(M.xy, flat_ * w); w = 1. - smoothstep(.42, .56, position.y); P.xy = bend(P.xy, vec2(.005, .50), -kn * w); M.xy = spun(M.xy, -kn * w); w = 1. - smoothstep(.80, .97, position.y); P.xy = bend(P.xy, hip, th * w); M.xy = spun(M.xy, th * w); if (!skirt && !bare) { P.xz += normal.xz * .006; }
-      } else if (part == ${PART.ARM}) {
-        bool call = phone && side > 0.; float up = call ? .34 : -amp * .40 * sin(right) * side * (1. - .5 * fract(seed * .61)), fold = call ? 1.72 : .14 + amp * (.24 + .16 * sin(right) * -side), w = 1. - smoothstep(1.04, 1.20, position.y); if (coat) P += normal * .007;
-        P.xy = bend(P.xy, vec2(-.004, 1.12), fold * w); M.xy = spun(M.xy, fold * w); w = 1. - smoothstep(1.32, 1.47, position.y); P.xy = bend(P.xy, vec2(-.008, 1.425), up * w); M.xy = spun(M.xy, up * w); P.z += side * (coat ? .008 : 0.) + side * w * .012;
-      } else if (part == ${PART.SKIRT}) { float t = mix(thL, thR, smoothstep(-.10, .10, position.z)) * .62, w = 1. - smoothstep(.62, 1.02, position.y); t = position.x * t > 0. ? t : t * .45; P.xy = bend(P.xy, hip, t * w); }
-      float twist = .10 * amp * sin(right) * smoothstep(.9, 1.4, position.y) * (part == ${PART.HEAD} ? .2 : 1.); if (part == ${PART.HEAD}) { twist += sin(uNow * .23 + seed) * sin(uNow * .11 + seed * 2.) * .55 * (phone ? .1 : 1.); if (phone) { P.xy = bend(P.xy, vec2(-.02, 1.50), -.38); M.xy = spun(M.xy, -.38); } }
-      { float c = cos(twist), s = sin(twist); if (part != ${PART.LEG}) { P.xz = vec2(P.x * c + P.z * s, P.z * c - P.x * s); M.xz = vec2(M.x * c + M.z * s, M.z * c - M.x * s); } }
-      if (part != ${PART.LEG}) P.x += max(0., position.y - .9) * .05 * amp; P.y += low; if (part != ${PART.HEAD}) P.xz *= broad; P.xz *= mix(1., .5 + .5 * tall, .7); P.z += sin(uNow * .9 + seed) * .008 * (1. - amp) * smoothstep(.2, 1., position.y);
-      P.y *= tall;
-    #endif
-    vec3 c = look0.rgb; if (slot == ${CLOTH.LOW}) c = skirt && part == ${PART.LEG} ? fract(seed * .71) < .55 ? vec3(.10) : look2.rgb : look1.rgb; else if (slot == ${CLOTH.SKIN}) c = look2.rgb; else if (slot == ${CLOTH.HAIR}) c = look3.rgb; else if (slot == ${CLOTH.SHOE}) c = fract(seed * .17) < .34 ? vec3(.80, .79, .76) : fract(seed * .29) < .75 ? vec3(.12, .115, .11) : vec3(.36, .24, .15);
-    else if (slot == ${CLOTH.BAG}) c = fract(seed * .43) < .5 ? vec3(.12, .13, .15) : mix(vec3(.45, .30, .20), vec3(.25, .36, .46), step(.75, fract(seed * .43))); else if (slot == ${CLOTH.DARK}) c = vec3(.10, .10, .105); else if (slot == ${CLOTH.SLEEVE}) c = bare ? look2.rgb : look0.rgb; else if (slot == ${CLOTH.CALF}) c = skirt ? fract(seed * .71) < .55 ? vec3(.10) : look2.rgb : bare && fract(seed * .53) < .45 ? look2.rgb : look1.rgb; else if (slot == ${CLOTH.LIGHT}) c = vec3(.80, .82, .84); else if (slot == ${CLOTH.TAIL}) c = vec3(.75, .05, .04);
-    vCloth = pow(c, vec3(2.2)); vRest = vec4(position, float(slot) + .5); vWho = vec4(float(part) + .5, seed, look3.a, coat ? 1. : 0.);
+    float turn = -mod(stand.w, 4.6) / 4.6 * 6.2831853 + (side > 0. ? 0. : 3.14159265); vec2 hub = vec2(${RIDE.crank}), way = vec2(cos(turn), sin(turn));
+    if (part == ${PART.FOOT}) P.xy = hub + ${RIDE.arm} * way + position.xy + vec2(0., .05); else if (part == ${PART.CRANK}) P.xy = hub + position.xy * vec2(1., 0.) - position.y * ${RIDE.arm} * way;
+    else if (part == ${PART.WHEEL}) { vec2 at = limb.w > 127. ? vec2(${RIDE.front}) : vec2(${RIDE.back}); float r = -mod(stand.w, ${(2 * Math.PI * RIDE.r).toFixed(4)}) / ${RIDE.r}; P.xy = bend(position.xy, at, r); M.xy = bend(normal.xy, vec2(0.), r); }
+    vec3 c = slot == ${CLOTH.LIGHT} ? vec3(.80, .82, .84) : slot == ${CLOTH.TAIL} ? vec3(.75, .05, .04) : slot == ${CLOTH.DARK} ? vec3(.10, .10, .105) : fract(seed * .43) < .5 ? vec3(.12, .13, .15) : mix(vec3(.45, .30, .20), vec3(.25, .36, .46), step(.75, fract(seed * .43)));
+    vCloth = pow(c, vec3(2.2)); vRest = vec4(position, float(slot) + .5); vWho = vec4(float(part) + .5, seed, look3.a, 0.);
     float t = stand.z, q = cos(t), s = sin(t); P = vec3(P.x * q + P.z * s + stand.x, P.y + dot(vec4(1., 4., 1., 0.), high) / 6. * (1. - uPart) + dot(vec4(0., 1., 4., 1.), high) / 6. * uPart, P.z * q - P.x * s + stand.y); M = vec3(M.x * q + M.z * s, M.y, M.z * q - M.x * s);
   }`;
 
-function dressed(m, uniforms, rider) {
-  if (rider) m.defines = { ...m.defines, RIDER: 1 }; m.customProgramCacheKey = () => 'life' + (rider ? 1 : 0) + m.type;
+function dressed(m, uniforms) {
+  m.customProgramCacheKey = () => 'life' + m.type;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PERSON}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', `${own ? 'body();' : ''} vec3 transformed = P;${own ? '' : 'vWho.z *= smoothstep(.5, 1.5, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'}`); if (own) return;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRest, vWho; varying vec3 vCloth; uniform float uDay; float grain_(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); } float folds(vec3 p) { return sin(p.y * 34. + sin(p.x * 21. + vWho.y) * 1.7 + p.z * 13.) * .5 + sin(p.y * 61. + p.z * 37. + vWho.y * 3.) * .25; }')
-      .replace('#include <color_fragment>', `
-        vec3 base = vCloth, p = vRest.xyz; int slot = int(vRest.w), part = int(vWho.x); float fine = length(fwidth(p)), near = clamp(.02 / max(fine, 1e-4) - .5, 0., 1.), seed = vWho.y;
-        #ifndef RIDER
-          if (slot == ${CLOTH.TOP} && part == ${PART.TRUNK} && near > 0.) { float open = p.x > .02 ? 1. : 0.; if (p.y > 1.27 && abs(p.z) < (p.y - 1.27) * .36 && open > 0. && fract(seed * .23) < .62) base = mix(base, fract(seed * .19) < .5 ? vec3(.62, .62, .60) : base * .35, near); else base *= 1. - .55 * open * near * (1. - smoothstep(.003, .007 + fine, abs(p.z))) * step(.3, fract(seed * .31)); }
-          if (slot == ${CLOTH.TOP} && part == ${PART.TRUNK} && fract(seed * .47) < .12 && vWho.w < .5) base *= mix(1., .45, step(.5, fract(p.y * 9.)) * clamp(.05 / fine, 0., 1.));
-        #endif
-        if (slot == ${CLOTH.SKIN} && part == ${PART.HEAD} && p.x > .045 && near > 0.) { vec2 e = vec2(abs(p.z) - .031, p.y - 1.660); float eye = 1. - smoothstep(.55, 1., length(e / vec2(.015, .0085))), iris = 1. - smoothstep(.0055, .0085, length(e)), brow = (1. - smoothstep(.0035, .0065, abs(e.y - .021 + e.x * e.x * 14.))) * (1. - smoothstep(.014, .021, abs(e.x))), lips = (1. - smoothstep(.004, .008, abs(p.y - 1.586))) * (1. - smoothstep(.016, .025, abs(p.z)));
-          base = mix(base, base * .62, (1. - smoothstep(.012, .034, length(e * vec2(1., 1.4)))) * near * .55); base = mix(base, vec3(.55), eye * near * .8); base = mix(base, vec3(.02), iris * near); base = mix(base, base * .25, brow * near); base = mix(base, base * vec3(.72, .40, .38), lips * near * .9); }
-        if (slot == ${CLOTH.HAIR}) base *= .75 + .5 * grain_(floor(vec3(atan(p.z, p.x) * 40., p.y * 9., 1.))) * near;
-        #ifndef RIDER
-          base *= mix(.62, 1., smoothstep(-.05, .5, abs(p.z) * 6. + step(1., p.y) + step(p.y, .3)));   // between the legs it is darker
-        #endif
-        if (slot != ${CLOTH.SKIN} && slot != ${CLOTH.LIGHT} && part < 5) base *= 1. + .16 * folds(p) * clamp(.03 / max(fine, 1e-4) - .3, 0., 1.);
-        diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = vWho.z;`)
+    Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${CYCLE}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', `${own ? 'body();' : ''} vec3 transformed = P;${own ? '' : 'vWho.z *= smoothstep(.5, 1.5, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'}`); if (own) return;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRest, vWho; varying vec3 vCloth; uniform float uDay;')
+      .replace('#include <color_fragment>', 'vec3 base = vCloth; int slot = int(vRest.w); diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = vWho.z;')
       .replace('#include <opaque_fragment>', `float night = 1. - uDay; if (night > 0.) { outgoingLight += base * vec3(1., .66, .34) * night * (.055 + .16 * max(dot(normal, vec3(viewMatrix[1])), 0.)); if (slot == ${CLOTH.LIGHT}) outgoingLight += vec3(1., .97, .9) * night * 1.4 * step(.3, vRest.x) * step(.9, vRest.y); } if (slot == ${CLOTH.TAIL}) outgoingLight += vec3(1., .04, .03) * (night * 1.2 + .1);
         #include <opaque_fragment>`);
   }; return m;
@@ -90,7 +60,7 @@ export class Life {
   constructor(streets, things, small) {
     this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uPart: this.part }; const lambert = () => new THREE.MeshLambertMaterial({ ...mixing }), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    this.cloth = [0, 1].map(r => [dressed(lambert(), this.uniforms, r), dressed(depth(), this.uniforms, r)]); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
+    this.cycle = [dressed(lambert(), this.uniforms), dressed(depth(), this.uniforms)]; this.people = new People(this, { ...this.uniforms }, mixing, SPLINE); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
   }
   /** One draw for a shape, with room for `most` of it; `own` are the numbers each one has besides its last four places. */
   mesh(g, material, most, own) {
@@ -102,10 +72,10 @@ export class Life {
   }
   /** A kind's detailed and cheap shape, made when the first one comes into view. The cheap one also throws the shadow of both, whose places are kept at the end of its list. */
   kind(q) {
-    let k = this.kinds.get(q); if (k) return k; const make = (fine, most) => {
-      const g = new THREE.InstancedBufferGeometry(), s = q ? cyclist(fine) : person(fine); for (const a of ['position', 'normal', 'limb']) g.setAttribute(a, s[a]); g.setIndex(s.index); return this.mesh(g, this.cloth[q ? 1 : 0][0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
-    }; const most = q === 0 ? 900 : 90;
-    k = { near: make(true, 60), far: make(false, most) }; k.far.customDepthMaterial = this.cloth[q ? 1 : 0][1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); return k;
+    if (q === 'people') return this.people.all(); let k = this.kinds.get(q); if (k) return k; const make = (fine, most) => {
+      const g = new THREE.InstancedBufferGeometry(), s = cyclist(fine); for (const a of ['position', 'normal', 'limb']) g.setAttribute(a, s[a]); g.setIndex(s.index); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
+    };
+    k = { near: make(true, 60), far: make(false, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); return k;
   }
   /** The dark spot under each, where the sky does not reach. */
   dark() {
@@ -142,22 +112,25 @@ export class Life {
   list(camera) {
     const p = camera.position, w = this.was, way = this.way ||= new THREE.Vector3(); camera.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 3 && way.dot(w.way) > .9997 && w.fov === camera.projectionMatrix.elements[0]) return; Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: camera.projectionMatrix.elements[0] }); w.way.copy(way);
     const planes = (this.seen ||= new THREE.Frustum()).setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).planes, ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, { far, near } = this.moves, dark = shared.uDay.value < .8, late = [];
-    for (const k of this.kinds.values()) k.near.n = k.far.n = k.far.all = 0; this.under.n = this.beams.n = 0; this.cars.start(); const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.y + n.z * z + constant < -r) return false; } return true; };
-    const corners = (a, o, h) => { for (let k = 0; k < 4; k++) { const q = h[k], i = o + k * 4; a[i] = q[0] - ox; a[i + 1] = -q[1] - oz; a[i + 2] = q[2]; a[i + 3] = q[3] - (h[0][3] - h[0][3] % 1024); } }, put = (m, h) => { if (m.n >= m.most) return -1; corners(m.places.array, m.n * 16, h); return m.n++; };
-    const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups || SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
+    for (const k of this.kinds.values()) k.near.n = k.far.n = k.far.all = 0; this.under.n = this.beams.n = 0; this.cars.start(); this.people.begin(); const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.y + n.z * z + constant < -r) return false; } return true; };
+    const corners = (a, o, h, round = 1024) => { for (let k = 0; k < 4; k++) { const q = h[k], i = o + k * 4; a[i] = q[0] - ox; a[i + 1] = -q[1] - oz; a[i + 2] = q[2]; a[i + 3] = q[3] - (h[0][3] - h[0][3] % round); } }, put = this.put = (m, h, round) => { if (m.n >= m.most) return -1; corners(m.places.array, m.n * 16, h, round); return m.n++; };
+    const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups ||= SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
     const show = (q, v, reach, close, foot, low) => {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04)) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kind(q);
       if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
-      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } }
-      if (dark && !(v.look && q === 0)) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
+      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } } if (v.look) this.people.add(v, d, close * .28, close, fade);
+      if (dark) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
-    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); for (const v of this.moves.folk) show(0, v, near, 26 * this.fit * (this.small ? .6 : 1), FOOT, v.up);
+    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
+      const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > near || !sees(x, z, 2 + d * .04)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
+      if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50) * .8], n * 4); }
+    }
     let faces = 0; for (const k of this.kinds.values()) { k.far.all = k.far.n; faces += k.near.n * k.near.faces + k.far.n * k.far.faces; } for (let i = 0; i < late.length; i += 3) { const m = late[i], n = m.n; m.n = m.all; add(m, late[i + 1], late[i + 2], 255); m.all = m.n; m.n = n; }
-    faces += this.cars.end(ox, oz); if (this.cars.missing) w.x = 1e9; this.faces = faces; if (faces > this.budget) { this.fit = Math.max(.25, this.fit * .85); w.x = 1e9; } else if (faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05);
-    const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far])]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
+    this.people.end(); faces += this.people.faces + this.cars.end(ox, oz); if (this.cars.missing) w.x = 1e9; this.faces = faces; if (faces > this.budget) { this.fit = Math.max(.25, this.fit * .85); w.x = 1e9; } else if (faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05);
+    const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far]), ...this.people.meshes.values()]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
   }
 }
-const NONE = [0, 0], SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.17, .22];
+const NONE = [0, 0], SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.30, .33];
 /** Someone's colours as bytes: top and what they have, legs and height, skin and a number of their own, hair and how solid they are. */
 function paints(l) { const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return new Uint8Array([...rgb(l.top), l.has, ...rgb(l.low), Math.round((l.tall - .82) / .30 * 255), ...rgb(l.skin), l.seed, ...rgb(l.hair), 255]); }
