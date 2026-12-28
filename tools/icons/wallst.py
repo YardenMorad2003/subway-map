@@ -8,13 +8,13 @@ Woolworth, City Hall, the Stock Exchange, the Custom House, the Municipal Buildi
 import numpy as np
 
 from kit import Building, circle, modelled, notched, rect, style
-from lower import GRID, S, city, glazed, osm, solid, stone
-from ornament import Front, dome, grown, ledge, spire
+from lower import GRID, WALL, S, city, glazed, osm, solid, stone, tone
+from ornament import Front, dome, finished, grown, ledge, spire
 
 DARK, BRONZE, SLATE, COPPER = '2b3237', '6a5a44', '767c7d', '93ab9b'
 
 
-def lit(name, colour, night=.35): return style('wallst ' + name, colour, kind='solid', shine=.35, night=night)
+def lit(name, colour, night=.35): return style('wallst ' + name, tone(colour, WALL), kind='solid', shine=.35, night=night)
 
 
 def scaled(p, sx, sy=None, at=None): p = np.asarray(p, float); m = p.mean(0) if at is None else np.array(at, float); return m + (p - m) * (sx, sx if sy is None else sy)
@@ -217,5 +217,10 @@ def by_the_trade_center():
     return [*out, b]
 
 
+SOOT = {'Federal Hall': 1, "St. Paul's Chapel": .92, 'Tweed Courthouse': 1.06, "Surrogate's Courthouse": .95, 'New York County Courthouse': .92, 'Federal Reserve Bank of New York': .9, 'Manhattan Criminal Courthouse': .88, '195 Broadway': .94, 'Park Row Building': .92, 'Liberty Tower': 1.05, '90 West Street': .95, '41 Park Row (New York Times)': .84,
+        '150 Nassau Street (American Tract Society)': .88, 'Chatham Towers': .92, '1 Broadway (International Mercantile Marine)': 1.05, 'St. Nicholas National Shrine': 1.1, 'New Amsterdam Pavilion': 1.1, 'Castle Clinton': .9, 'One Police Plaza': .9, 'Perelman Performing Arts Center': 1.12}
+
+
 def buildings():
-    return [federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small(), *ferries(), *by_the_trade_center()]
+    return finished([federal_hall(), reserve(), st_pauls(), tweed(), surrogates(), county_court(), marshall(), wall55(), park_row(), liberty_tower(), west90(), *beekman(), *new_towers(), *civic(), *small(), *ferries(), *by_the_trade_center()], SOOT,
+                    ['Federal Hall', 'Castle Clinton', 'New Amsterdam Pavilion', 'St. Nicholas National Shrine', 'Museum of Jewish Heritage', 'Whitehall Terminal (Staten Island Ferry)'])
