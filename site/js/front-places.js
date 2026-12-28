@@ -23,12 +23,12 @@ export function keep(cell, walls) { kept.delete(cell); kept.set(cell, walls); if
 /** Pieces of line in a grid, to look up what is near. */
 class Net {
   constructor() { this.at = new Map(); this.lines = []; }
-  add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 8); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
-  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. */
+  add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 2); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
+  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. `into` says whether that line leads into an area (true) or out of one. */
   hit(x, y, u, v, far) {
-    let best = far; const seen = new Set(), L = this.lines;
-    for (let s = 0; s <= far + 8; s += 8) { const l = this.at.get(floor((x + u * min(s, far)) / NET) * 1000 + floor((y + v * min(s, far)) / NET)); if (!l || seen.has(l)) continue; seen.add(l);
-      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) best = t; } }
+    let best = far; this.into = true; const seen = new Set(), L = this.lines;
+    for (let s = 0; s < far + 2; s += 2) { const l = this.at.get(floor((x + u * min(s, far)) / NET) * 1000 + floor((y + v * min(s, far)) / NET)); if (!l || seen.has(l)) continue; seen.add(l);
+      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) { best = t; this.into = over > 0; } } }
     return best;
   }
 }
@@ -69,20 +69,22 @@ export async function places(cell, make, ground, real) {
   return { list: new Float32Array(out), homes: new Float32Array(homes) };
 
   /** How far the sidewalk begins from a wall: no plan of the streets covers what lies between. 0 where it touches. */
-  function strip(v) { const far = v.k === 1 ? 12.5 : 7.5; let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 13), c = roads.hit(...a, 16); if (d < far && d < c - 1) most = max(most, d); } return most; }
+  function strip(v) { const far = v.k === 1 ? 12.5 : 7.5; let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 13), c = roads.hit(...a, 16); if (!roads.into) return 0; if (d < far && d < c - 1) most = max(most, d); } return most; }
   /** Pave that, or the photo of the ground would show there. The walls of a building that look the same way get one piece, from the one furthest back. */
   function before(own) {
     const sides = []; const first = v => v.long + (v.k === 1 && v.flag < NO_DOOR - 4 ? 1e3 : 0); for (const v of [...own].sort((a, b) => first(b) - first(a))) { if (v.k === 5) continue; let g = sides.find(g => g.v.nx * v.nx + g.v.ny * v.ny > .5); if (!g) sides.push(g = { v, all: [] }); g.all.push(v); }
     for (const { v, all } of sides) {
       let from = 1e9, to = -1e9, a = 1e9, b = -1e9, fenced = 0; for (const o of all) for (const s of [0, o.long]) { const [x, y] = o.at(s), d = (x - v.x) * v.nx + (y - v.y) * v.ny, l = (x - v.x) * v.tx + (y - v.y) * v.ty; from = min(from, d); a = min(a, l); b = max(b, l); if (o.gap) to = max(to, d + o.gap); }
-      for (const o of all) { o.mates = all.length; } if (to - from > .05 && b - a > .8) v.paved = [a, b, from, min(to + .08, from + (v.k === 1 ? 14 : 9))];
+      for (const o of all) o.mates = all.length; if (to - from < .05 || b - a < .8) continue; to = min(to + .08, from + (v.k === 1 ? 14 : 9));
+      if (to - from > .8) for (let q = 0; q < 5; q++) { const [x, y] = v.at(a + (b - a) * (.02 + .24 * q)); to = min(to, from + max(0, roads.hit(x + v.nx * (from + .05), y + v.ny * (from + .05), v.nx, v.ny, 16) - .3)); }   // never into the road
+      if (to - from > .05) v.paved = [a, b, from, to];
     }
   }
 
   function front(v) {
     const { long, k, n, cx, cy, foot, high, shops, face, own, own3, seed, turn } = v, add = (kind, along, off, up, turned, sx, sy, sz, seed, colour) => { const [x, y] = v.at(along); out.push(kind, x + v.nx * off, y + v.ny * off, up, turn + turned, sx, sy, sz, floor(seed * 255.99), typeof colour === 'number' ? colour : pack(colour)); };
     const luck = q => chance(v.x * 1.7 + q * 9.1, v.y + v.long + q * 3.7), clear = (a, b, deep, from = .15) => { for (const s of b - a > 1.4 ? [a, (a + b) / 2, b] : [a, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * from, y + v.ny * from, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return solid.hit(x + v.nx * (deep + from) * .5, y + v.ny * (deep + from) * .5, v.tx, v.ty, b - a) >= b - a && solid.hit(x + v.nx * deep, y + v.ny * deep, v.tx, v.ty, b - a) >= b - a; };   // nothing of a house in the way
-    const curb = s => { const [x, y] = v.at(s); return roads.hit(x, y, v.nx, v.ny, 16); }, C = curb(long / 2), street = C < 16, [mx, my] = v.at(long / 2), shed = high > 5 && street && shedded(mx, my), iron = IRON[floor(luck(1) * 4)], stone = v.wall.map(c => c * .95);
+    const curb = s => { const [x, y] = v.at(s); const d = roads.hit(x, y, v.nx, v.ny, 16); return roads.into ? d : 0; }, C = curb(long / 2), street = C < 16, [mx, my] = v.at(long / 2), shed = high > 5 && street && shedded(mx, my), iron = IRON[floor(luck(1) * 4)], stone = v.wall.map(c => c * .95);
     const busy = [];   // stretches of the ground floor that are taken
 
     if (shed) {   // bays of about 2.4 m, out to just before the curb
