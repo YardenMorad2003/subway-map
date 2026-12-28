@@ -180,7 +180,7 @@ def market(k):
 def cafe(k):
     shell(k, '8a5a36', 'efe8da', back='2c3a34', ceil='2a2826', tiles=(.14, ('8a5a34', 'plank'))); counter(k, 1.5, 5.0, 3.0, 3.6, 1.05, '3a2c22', 'd8c8a8'); put('CoffeeCart_01', 3.2, 4.4, 1.0, 0, .45); board(k, 1.6, 4.9, DEEP - .01, 1.95, 2.8); [lamp(k, x, 3.2, 2.05) for x in (1.9, 2.9, 3.9, 4.8)]; [lamp(k, x, 1.4, 2.15) for x in (.8, 2.2)]
     k.box(1.7, 3.1, 2.95, 3.0, 1.05, 1.42, 'ffffff', 'glass'); [put(R.choice(['croissant', 'carrot_cake', 'strawberry_chocolate_cake', 'hamburger_buns']), 1.85 + i * .22, 3.25, 1.06, i) for i in range(6)]; put('CashRegister_01', 4.2, 3.3, 1.05, math.pi)
-    for x, y in ((.75, 1.3), (.8, 2.6), (2.4, 1.4)): put('round_wooden_table_02', x, y); [put('dining_chair_02', x + dx, y + dy, 0, t) for dx, dy, t in ((-.05, -.62, math.pi), (.05, .62, 0))]
+    for x, y in ((.75, 1.2), (.8, 3.2)): put('round_wooden_table_02', x, y); [put('dining_chair_02', x + dx, y + dy, 0, t) for dx, dy, t in ((-.05, -.62, math.pi), (.05, .62, 0))]
     [bottle(k, 1.7 + i * .11, DEEP - .15, 1.62, .28) for i in range(28)]; k.box(1.6, 4.9, DEEP - .28, DEEP, 1.58, 1.62, '8a6238'); put('potted_plant_01', .45, 4.3); put('potted_plant_02', 4.75, .9)
 def table(k, x, y, cloth_='f4f0e8', chairs=2):
     k.box(x - .38, x + .38, y - .38, y + .38, .74, .765, cloth_); [k.add('matt', [(x + s * .385, y - .385, .765), (x + s * .385, y + .385, .765), (x + s * .4, y + .4, .48), (x + s * .4, y - .4, .48)], [(0, 1, 2, 3)], lin(cloth_)) for s in (-1, 1)]; k.add('matt', [(x - .385, y - .385, .765), (x + .385, y - .385, .765), (x + .4, y - .4, .48), (x - .4, y - .4, .48)], [(0, 1, 2, 3)], lin(cloth_)); k.tube([(x, y, 0), (x, y, .74)], .04, '2a2420')
@@ -222,13 +222,13 @@ def bank(k):
     [k.tube([(x, 3.0, 0), (x, 3.0, .95)], .025, 'd0d0d0') for x in (1.8, 2.9, 4.0)]; k.box(1.8, 4.0, 2.99, 3.01, .85, .9, '22405e'); put('sofa_02', 4.4, 1.8, 0, -math.pi / 2, .9); put('pachira_aquatica_01', 4.7, .6, 0, 0, .9); k.box(2.0, 3.6, DEEP - .05, DEEP - .01, 2.0, 2.6, 'f0f4f8', 'soft')
 def salon(k):
     shell(k, '4a4846', 'f0ece6', tiles=(.45, ('d8d4cc', ''))); tubes(k, 3, 'fff6ea')
-    for i in range(4): y = .7 + i * 1.05; k.box(0, .03, y, y + .8, .95, 2.1, 'f0f0f0', 'mirror'); k.box(0, .3, y - .05, y + .85, .8, .85, '2a2a2c', 'gloss'); [bottle(k, .12, y + .1 + q * .09, .85, .2, .028, some(BRIGHT), some(BRIGHT)) for q in range(5)]; k.box(0, .04, y - .06, y - .02, .95, 2.1, 'fff0d8', 'soft'); put('BarberShopChair_01', 1.15, y + .35, 0, -math.pi / 2)
-    for i in range(3): y = 1.2 + i * 1.1; k.box(W - .03, W, y, y + .8, .95, 2.1, 'f0f0f0', 'mirror'); put('BarberShopChair_01', W - 1.1, y + .35, 0, math.pi / 2)
+    for i in range(4): y = .7 + i * 1.05; k.box(0, .03, y, y + .8, .95, 2.1, 'f0f0f0', 'mirror'); k.box(0, .3, y - .05, y + .85, .8, .85, '2a2a2c', 'gloss'); [bottle(k, .12, y + .1 + q * .09, .85, .2, .028, some(BRIGHT), some(BRIGHT)) for q in range(5)]; k.box(0, .04, y - .06, y - .02, .95, 2.1, 'fff0d8', 'soft'); (put('BarberShopChair_01', 1.15, y + .35, 0, -math.pi / 2) if i % 2 else None)
+    for i in range(3): y = 1.2 + i * 1.1; k.box(W - .03, W, y, y + .8, .95, 2.1, 'f0f0f0', 'mirror'); (put('BarberShopChair_01', W - 1.1, y + .35, 0, math.pi / 2) if i == 1 else None)
     counter(k, 2.0, 3.5, 4.0, 4.4, 1.05, '1c1c1e', 'e8e8e8', False); shelves(k, 1.6, 4.0, 4.65, .9, 2.2, 4, .25, 'bottle', '2a2a2c'); put('potted_plant_02', 3.3, 4.2, 1.05, 0, .7)
 def spa(k):
-    shell(k, 'b89a80', 'f0dce0', back='c89aa8', ceil='f4f0ee', tiles=(.15, ('b08a68', 'plank'))); [lamp(k, x, y, 2.3, .2, 'f4e8e0', 'fff0e0') for x in (1.2, 2.6, 4.) for y in (1.2, 3.)]
-    for i in range(3): x = 1.0 + i * 1.6; k.box(x - .5, x + .5, 1.6, 2.0, .72, .76, 'faf6f4', 'gloss'); k.box(x - .45, x + .45, 1.65, 1.95, 0, .72, 'f0e8e6'); put('modern_arm_chair_01', x, 1.05, 0, math.pi, .85); put('dining_chair_02', x, 2.4); lamp(k, x + .3, 1.8, 1.0, .07, 'f0f0f0', cord=False)
-    shelves(k, .4, 4.8, 4.6, .9, 2.4, 9, .2, 'can', 'faf4f4'); [put('ArmChair_01', x, 3.7, 0, 0, .9) for x in (.9, 2.0, 3.1, 4.2)]; put('anthurium_botany_01', .4, 4.3, .5)
+    shell(k, 'b89a80', 'f0dce0', back='c89aa8', ceil='f4f0ee', tiles=(.15, ('b08a68', 'plank'))); [lamp(k, x, y, 2.98, .10, 'f4e8e0', 'fff0e0', False) for x in (1.2, 2.6, 4.) for y in (1.2, 3.4)]
+    for i in range(3): x = 1.0 + i * 1.6; k.box(x - .5, x + .5, 1.3, 1.75, .72, .76, 'faf6f4', 'gloss'); k.box(x - .45, x + .45, 1.35, 1.7, 0, .72, 'f0e8e6'); lamp(k, x + .3, 1.55, 1.0, .07, 'f0f0f0', cord=False)
+    shelves(k, .4, 4.8, 4.6, .9, 2.4, 9, .2, 'can', 'faf4f4'); [put('ArmChair_01', x, 3.7, 0, 0, .9) for x in (1.0, 2.6, 4.2)]; put('anthurium_botany_01', .4, 4.3, .5)
 def laundry(k):
     shell(k, 'c0c4c4', 'e8eef0', tiles=(.4, ('8aa0a8', ''))); tubes(k, 4, 'f2faff')
     def machine(x, y, z, side): 
