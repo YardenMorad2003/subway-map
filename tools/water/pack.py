@@ -197,7 +197,9 @@ for (w0, s0, e0, n0), many, sorts in ZONES:
     x0, y0 = place(w0, s0); x1, y1 = place(e0, n0); inside = np.flatnonzero((mids[:, 0] > x0) & (mids[:, 0] < x1) & (mids[:, 1] > y0) & (mids[:, 1] < y1) & (longs > 18)); done = 0
     for _ in range(many * 60):
         if done >= many or not len(inside): break
-        i = inside[rand.randrange(len(inside))]; kind = rand.choice(sorts.split()); l, w = LONG_[kind]; a, b = walls[i]; e = longs[i]
+        i = inside[rand.randrange(len(inside))]
+        if np.hypot(mids[i][0] + 4083, mids[i][1] + 2524) < 130: continue   # the fenders of the Brooklyn Bridge
+        kind = rand.choice(sorts.split()); l, w = LONG_[kind]; a, b = walls[i]; e = longs[i]
         if e < l * .62: continue
         t = (b - a) / e; m = np.array([-t[1], t[0]]) * (1 if rand.random() < .5 else -1); c = a + t * (rand.uniform(l / 2, e - l / 2) if e > l else e / 2) + m * (w / 2 + 1.2); h = outline(c[0], c[1], np.arctan2(t[1], t[0]), l, w)
         if len(block.query(h, 'intersects')) or len(sailed.query(h.buffer(9), 'intersects')) or len(small_.query(h.buffer(6), 'intersects')) or any(h.distance(o) < 5 for o in hulls) or shapely.Point(c + m * (w / 2 + 14)).distance(shapely.union_all(block.geometries[block.query(h.buffer(60))])) < 6: continue
