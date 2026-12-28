@@ -133,10 +133,10 @@ function crossed(g, s, o0, o1, h0, h1, w, fine = true, o2 = o0, o3 = o1) { g.bea
 const TOWERS = {
   /** Brooklyn: limestone and granite, two pointed arches. */
   stone(g, s, H, deck) {
-    const stone = '#b3a68f', foot = 5.5; g.color('#a39b8a', STONE); g.block(s, 0, -1, foot, 20.5, 45.5, 19, 44); g.color(stone, STONE); g.block(s, 0, foot, deck - 1.2, 17.6, 43, 16, 41.4, false); g.color('#c0b399', STONE); g.block(s, 0, deck - 1.6, deck - .4, 17, 42.2, 17, 42.2);
+    const stone = '#8d8980', foot = 5.5; g.color('#827e76', STONE); g.block(s, 0, -1, foot, 20.5, 45.5, 19, 44); g.color(stone, STONE); g.block(s, 0, foot, deck - 1.2, 17.6, 43, 16, 41.4, false); g.color('#c0b399', STONE); g.block(s, 0, deck - 1.6, deck - .4, 17, 42.2, 17, 42.2);
     g.color(stone, STONE); const y0 = deck - .5, arches = [-8.05, 8.05].map(o => g.arch(o, 5.15, y0 + .02, deck + 19.5, deck + 35.2, true, 16)), h1 = H - 7.5; g.wall([[-20.3, y0], [20.3, y0], [20, h1], [-20, h1]], arches, s, 13.6);
-    for (const q of [-1, 1]) for (const [o, w] of [[-17.6, 5.4], [0, 4.6], [17.6, 5.4]]) { g.block(s + q * 7.3, o, y0, h1 - 1.2, 1.7, w, 1.2, w * .94, true); g.color('#c5b89f', STONE); g.block(s + q * 7.3, o, h1 - 1.2, h1 - .2, 2.2, w + .5); g.color(stone, STONE); }   // buttresses
-    for (const [a, h, d, w] of [[h1, 1.3, 15.6, 41.8], [h1 + 1.3, 3.4, 14.2, 40.4], [h1 + 4.7, .9, 15.4, 41.6], [h1 + 5.6, 1.0, 16.6, 42.8], [h1 + 6.6, .9, 15.2, 41.4]]) { g.color(h < 1.4 ? '#c5b89f' : stone, STONE); g.block(s, 0, a, a + h, d, w); }
+    for (const q of [-1, 1]) for (const [o, w] of [[-17.6, 5.4], [0, 4.6], [17.6, 5.4]]) { g.block(s + q * 7.3, o, y0, h1 - 1.2, 1.7, w, 1.2, w * .94, true); g.color('#9b968c', STONE); g.block(s + q * 7.3, o, h1 - 1.2, h1 - .2, 2.2, w + .5); g.color(stone, STONE); }   // buttresses
+    for (const [a, h, d, w] of [[h1, 1.3, 15.6, 41.8], [h1 + 1.3, 3.4, 14.2, 40.4], [h1 + 4.7, .9, 15.4, 41.6], [h1 + 5.6, 1.0, 16.6, 42.8], [h1 + 6.6, .9, 15.2, 41.4]]) { g.color(h < 1.4 ? '#9b968c' : stone, STONE); g.block(s, 0, a, a + h, d, w); }
     g.color('#8d9298', STEEL); g.beam([s, 0, H], [s, 0, H + 11], .16, .16, g.S);
   },
   steel(g, s, H, deck, fine) {   // Manhattan: four slender legs under the four cables
@@ -260,7 +260,7 @@ function afar(b) {
   }
   if (b.kind !== 'hung') { frame(g, false); stretch(g, ...b.s, false); return g.geometry(); } stretch(g, ...b.s, false); const at = cable(b, g), [e0, e1] = b.ends, wide = max(...b.cables.map(abs));
   for (const [s, H] of b.towers) {
-    const h = deck(s); if (b.tower === 'stone') { g.color('#b3a68f', STONE); g.block(s, 0, -1, h - .5, 18, 43); g.wall([[-20.3, h - .5], [20.3, h - .5], [20, H], [-20, H]], [-8.05, 8.05].map(o => g.arch(o, 5.15, h - .4, h + 19.5, h + 35.2, true, 6)), s, 14); continue; }
+    const h = deck(s); if (b.tower === 'stone') { g.color('#8d8980', STONE); g.block(s, 0, -1, h - .5, 18, 43); g.wall([[-20.3, h - .5], [20.3, h - .5], [20, H], [-20, H]], [-8.05, 8.05].map(o => g.arch(o, 5.15, h - .4, h + 19.5, h + 35.2, true, 6)), s, 14); continue; }
     const w = { steel: 8.5, lattice: 4, gwb: 10, triborough: 4 }[b.tower] || 5, o = b.tower === 'gwb' ? 19 : b.tower === 'steel' ? 10.3 : wide, deep = b.tower === 'gwb' ? 15 : 7, t = H - 4; g.color('#a59f92', CONCRETE); g.block(s, 0, -1, 6, deep * 1.8, o * 2 + w * 1.6);
     g.color(b.paint, STEEL); for (const q of [-1, 1]) g.block(s, q * o, 6, t, deep, w, deep * .75, w * .9); for (const [y, d] of [[t, 7], [(t + h) / 2 + 6, 4], [h - 4, 5], [h / 2, 3]]) g.block(s, 0, y - d, y, deep * .6, o * 2);
   }
