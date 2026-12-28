@@ -15,6 +15,7 @@ import { groundShade } from './light.js';
 import { Life } from './life.js';
 import { Fronts } from './fronts.js';
 import { CornerSigns } from './corner-signs.js';
+import { Bridges } from './bridges.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
 
 /** Lay the aerial photo over a flat surface. */
@@ -116,8 +117,8 @@ export class City {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
-    this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
+    this.object.add(this.earth.object, this.water, this.lanes.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
@@ -133,7 +134,7 @@ export class City {
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
-    this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; this.object.add(m); }).catch(() => {});
+    this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.around(mesh, stand);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
@@ -242,5 +243,5 @@ export class City {
     this.wallMat.alphaToCoverage = solid < 1; this.roofs.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach;
   }
-  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = Math.max(v, .001); }
+  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }
 }
