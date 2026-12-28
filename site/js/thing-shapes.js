@@ -13,7 +13,7 @@ const on = (line, x) => { if (x <= line[0][0]) return line[0][1]; for (let i = 1
 const step = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Collects faces, then turns them into one geometry with soft edges where faces meet at a small angle. */
-class Kit {
+export class Kit {
   constructor() { this.list = []; this.move = null; }
   /** A flat face, its corners against the clock seen from outside. With `core`, a point inside the thing, the order does not matter. */
   face(points, colour, made = MATT, core) {
