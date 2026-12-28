@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
 import { Screens } from './screens.js';
+import { breath } from './helper.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
 const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16 };   // as in tools/places/kit.py
@@ -90,13 +91,13 @@ export class Places {
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
   }
   async load() {
-    const d = await fetch(this.base + 'squares.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); this.take(d, bytes); this.was.x = 1e9; this.changed = true;
+    const d = await fetch(this.base + 'squares.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); await this.take(d, bytes); this.was.x = 1e9; this.changed = true;
   }
-  take(d, bytes) {
+  async take(d, bytes) {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;
     this.parts = d.parts.map(([name, ...versions]) => ({ name, far: versions.at(-1)[3], list: [], versions: versions.map(v => { const from = at; at += v[1] * 8 + v[2] * 6; return { from, about: v, far: v[3], faces: v[2], n: 0 }; }) })); this.bytes = bytes; this.tones = tones;
     for (const [part, x, y, z, turn, scale, seed] of d.put) this.parts[part].list.push({ x, y, z, turn: turn * Math.PI / 180, scale, seed });
-    if (d.screens?.length) { this.screens = new Screens(d.screens, d.boards, this.small); this.object.add(this.screens.object); }
+    if (d.screens?.length) { await breath(); const s = new Screens(d.screens, this.small); if (d.boards?.length) { await breath(); s.hang(d.boards); } this.screens = s; this.object.add(s.object); }
   }
   /** A version is unpacked when it is first needed. */
   mesh(p, v) {
@@ -107,18 +108,19 @@ export class Places {
   /** `on`: the realistic look; without it only the large ones show. D: metres from the camera to what it looks at. */
   update(camera, on, D, ms) {
     this.now.value = ms / 1000 % 3600; if (!this.asked && D < 60000) { this.asked = true; this.load().catch(() => setTimeout(() => this.asked = false, 8000)); } if (!this.parts.length) return;
-    this.object.visible = D < 60000; if (!this.object.visible) return; this.screens?.update(camera, on, ms); const p = camera.position, w = this.was, way = this.way; camera.getWorldDirection(way); if (w.on === on && w.fov === camera.projectionMatrix.elements[0] && w.most === this.most && Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 + p.y * .01 && way.dot(w.way) > .9995) return;
+    this.object.visible = D < 60000; if (!this.object.visible) return; this.screens?.update(camera, on, ms); if (this.screens?.changed) { this.screens.changed = false; this.changed = true; } const p = camera.position, w = this.was, way = this.way; camera.getWorldDirection(way); if (w.on === on && w.fov === camera.projectionMatrix.elements[0] && w.most === this.most && Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 + p.y * .01 && way.dot(w.way) > .9995) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: camera.projectionMatrix.elements[0], most: this.most, on }); w.way.copy(way); this.seen.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let i = 0; i < 4; i++) { this.faces = this.list(p, ox, oz, on); if (this.faces > this.budget && this.fit > .4) this.fit *= .85; else { if (this.faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05); break; } }
     for (const q of this.parts) for (const v of q.versions) if (v.mesh) { const m = v.mesh; m.visible = v.n > 0; if (!v.n) continue; m.position.set(ox, 0, oz); m.geometry.instanceCount = v.n; for (const k of ['spot', 'more']) { const a = m.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v.n * 4); a.needsUpdate = true; } }
   }
+  /** Unpacks no more parts than fit between two pictures, and leaves the others for the next ones. */
   list(p, ox, oz, on) {
-    let faces = 0; const reach = this.fit * this.most * (this.small ? .7 : 1);
+    let faces = 0; const from = performance.now(), full = v => !v.mesh && performance.now() - from > 10 && (this.was.x = 1e9); const reach = this.fit * this.most * (this.small ? .7 : 1);
     for (const q of this.parts) {
       for (const v of q.versions) v.n = 0; if (!on && q.far < HERO) continue;
       for (const s of q.list) {
-        const X = s.x, Z = -s.y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (p.y - s.z) ** 2), k = (q.far < HERO ? reach : this.small ? .8 : 1) * s.scale, far = q.far * k; if (d > far) continue; if (q.size === undefined) this.mesh(q, q.versions[0]);
-        const r = q.size * s.scale + 6 + d * .03; if (!this.sees(X, s.z, Z, r)) continue; let i = 0; while (i < q.versions.length - 1 && d > q.versions[i].far * (this.small ? .7 : 1) * this.fit * s.scale) i++; const v = q.versions[i], m = this.mesh(q, v), o = v.n++ * 4, a = m.geometry.attributes.spot.array, b = m.geometry.attributes.more.array;
+        const X = s.x, Z = -s.y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (p.y - s.z) ** 2), k = (q.far < HERO ? reach : this.small ? .8 : 1) * s.scale, far = q.far * k; if (d > far) continue; if (q.size === undefined) { if (full(q.versions[0])) continue; this.mesh(q, q.versions[0]); }
+        const r = q.size * s.scale + 6 + d * .03; if (!this.sees(X, s.z, Z, r)) continue; let i = 0; while (i < q.versions.length - 1 && d > q.versions[i].far * (this.small ? .7 : 1) * this.fit * s.scale) i++; const v = q.versions[i]; if (full(v)) continue; const m = this.mesh(q, v), o = v.n++ * 4, a = m.geometry.attributes.spot.array, b = m.geometry.attributes.more.array;
         a[o] = X - ox; a[o + 1] = Z - oz; a[o + 2] = s.turn; a[o + 3] = s.scale; b[o] = s.z; b[o + 1] = s.seed; b[o + 2] = Math.min(1, (far - d) / (far * .12)); b[o + 3] = q.sunk; faces += v.faces;
       }
     } return faces;

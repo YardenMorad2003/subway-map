@@ -10,22 +10,23 @@ export class Labels {
   constructor(canvas, net) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.net = net; this.cache = new Map(); this.words = new Map(); this.widths = new Map(); this.v = new THREE.Vector3(); this.hits = []; }
   resize(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = w * dpr; this.canvas.height = h * dpr; this.cache.clear(); this.words.clear(); }
   stamp(route, r, ring) {
-    const k = route + r + ring; let c = this.cache.get(k); if (c) return c;
+    const k = route + r + ring; let c = this.cache.get(k); if (c) return c; if (this.left <= 0) { this.more = true; return this.none ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }); } const from = performance.now();
     const { letter, diamond } = bullet(route), info = this.net.routes[route] || { color: '#7c858c', text: '#fff' }, pill = letter.length > 3 || letter === 'MNR' || letter === 'NJT', half = pill && r > 4.5 ? r * (letter.length > 4 ? 2.3 : 1.75) : r;   // railroads get a wide badge
     c = document.createElement('canvas'); c.width = Math.ceil((half + 3) * 2 * this.dpr); c.height = Math.ceil((r + 3) * 2 * this.dpr); const g = c.getContext('2d'); g.scale(this.dpr, this.dpr); g.translate(half + 3, r + 3);
     const shape = q => { g.beginPath(); if (half > r) g.roundRect(r - half - q, -q * .85, (half - r + q) * 2, q * 1.7, 4); else if (diamond) { q *= 1.12; g.moveTo(0, -q); g.lineTo(q, 0); g.lineTo(0, q); g.lineTo(-q, 0); g.closePath(); } else g.arc(0, 0, q, 0, 7); g.fill(); };
     if (ring) { g.fillStyle = '#fff'; shape(r + 1.6); }
     g.fillStyle = info.color; shape(r);
     if (r > 4.5) { g.fillStyle = info.text; g.font = `700 ${half > r ? r * 1.12 : letter.length > 1 ? r * .8 : r * 1.3}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter === 'SIR' ? 'SI' : letter, 0, r * .07); }
-    this.cache.set(k, c); return c;
+    this.left -= performance.now() - from; this.cache.set(k, c); return c;
   }
   text(s, font) { const k = font + s; let w = this.widths.get(k); if (w === undefined) { this.g.font = font; this.widths.set(k, w = this.g.measureText(s).width); } return w; }
   /** Write text with its middle line at y, starting at x or centred on it. Writing is by far the slowest thing a canvas does, so each piece of text is written once and kept as a picture. */
   write(s, x, y, font, fill, halo = '', wide = 0, centre = false) {
     const k = font + fill + halo + wide + s; let c = this.words.get(k); const w = this.text(s, font), pad = 5, d = this.dpr;
     if (!c) {
+      if (this.left <= 0) { this.more = true; return; } const from = performance.now();
       if (this.words.size > 1500) this.words.clear(); c = document.createElement('canvas'); const high = parseFloat(font.match(/([\d.]+)px/)[1]) * 1.6 + pad * 2; c.width = Math.ceil((w + pad * 2) * d); c.height = Math.ceil(high * d); const g = c.getContext('2d'); g.scale(d, d);
-      g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (halo) { g.lineWidth = wide; g.strokeStyle = halo; g.strokeText(s, pad, c.height / d / 2); } g.fillStyle = fill; g.fillText(s, pad, c.height / d / 2); this.words.set(k, c);
+      g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (halo) { g.lineWidth = wide; g.strokeStyle = halo; g.strokeText(s, pad, c.height / d / 2); } g.fillStyle = fill; g.fillText(s, pad, c.height / d / 2); this.words.set(k, c); this.left -= performance.now() - from;
     }
     const W = c.width / d, H = c.height / d, X = x - pad - (centre ? w / 2 : 0), Y = y - H / 2; this.g.drawImage(c, centre ? X : Math.round(X * d) / d, centre ? Y : Math.round(Y * d) / d, W, H);
   }
@@ -47,8 +48,9 @@ export class Labels {
     this.cache.set(k, c); return c;
   }
 
-  draw({ planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, exams = [], employers = [], employer, squash = 1, towns = [], counties = [] }) {
-    const { g, w, h } = this; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
+  /** `patient`: writes new names for a few milliseconds only and leaves the others for the next pictures; `more` then says that some are missing. */
+  draw({ patient, planes, plane, camera, dist, trains, groups, streets, landmarks, tall, selected, focusGroup, only, night, photo, tag, top, bottom, blocks = [], places = [], homes = [], home, exams = [], employers = [], employer, squash = 1, towns = [], counties = [] }) {
+    const { g, w, h } = this; this.left = patient ? 12 : Infinity; this.more = false; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
     const taken = [[0, 0, w, top], [0, h - bottom, w, h], ...blocks], hits = this.hits = [];
     const free = (a, pad = 2) => { for (const b of taken) if (a[0] - pad < b[2] && a[2] + pad > b[0] && a[1] - pad < b[3] && a[3] + pad > b[1]) return false; return true; };
     const ink = night ? '#f4f1ea' : '#1b1c1e', halo = night ? 'rgba(15,18,23,.85)' : 'rgba(236,233,227,.88)';

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
-import { Helper } from './helper.js';
+import { Helper, breath } from './helper.js';
 import { ABOVE, WALLS_ABOVE, asphalt, split, WET } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
@@ -198,7 +198,7 @@ ${ROOF}
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e));
     this.ask('buildings', 'tall.json').then(g => { const m = this.solid(g); lean(m.geometry); this.tall.add(m); }).catch(() => {});
     const b = await base;
-    const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
+    const land = mesh(b.land, this.landMat, -20); await breath(); const parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); this.shore.add(this.lawns.rims); }).catch(e => console.warn("The piers did not load", e));
     this.around(mesh, stand);
   }
@@ -208,7 +208,7 @@ ${ROOF}
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
       this.ask('base', 'wide.json').then(b => { const land = mesh(b.land, this.landMat, -20.2, 10000); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19.2, 10000)); }),
-      json('roads.json').then(async v => { await this.spans; flat(v.flatMap(([kind, , ...line]) => this.bridges.ashore(unpack(line)).map(pts => ({ pts, half: kind ? 7 : 11 }))), this.roadMat, -15.5); }),
+      json('roads.json').then(async v => { await this.spans; const all = []; for (let i = 0; i < v.length; i++) { const [kind, , ...line] = v[i]; for (const pts of this.bridges.ashore(unpack(line))) all.push({ pts, half: kind ? 7 : 11 }); if (i % 400 === 399) await breath(); } await breath(); flat(all, this.roadMat, -15.5); }),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
       json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),
       this.ask('buildings', 'tall_metro.json').then(g => stand(g, 20000)),

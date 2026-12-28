@@ -9,29 +9,15 @@ import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
 import { wet } from './above.js';
 import { OWN } from './icons.js';
+import { made } from './maker.js';
+import { aside, blank } from './ready.js';
+import { slopes } from './drawn.js';
 
 /** Metres the water lies below the streets. */
 export const LEVEL = -1.7;
 const TILE = 256;
 //             size in metres, turned by, metres a second, steepness
 const LAYERS = [[8.3, .35, 1.0, .046], [14.9, -.85, 1.3, .040], [57, .12, 2.7, .036], [93, -.55, 3.4, .026], [430, .05, 6.2, .010]], WIND = [.82, .57];
-
-/** The picture of slopes: along x and z, and the square of each. Its smaller copies are made here, since not every graphics chip can. */
-function slopes() {
-  const n = TILE, f = new Float32Array(n * n * 4), waves = []; let seed = 7; const rand = () => (seed = Math.imul(seed ^ seed >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0, ((seed ^ seed >>> 13) >>> 0) / 4294967296);
-  while (waves.length < 90) {   // most run with the wind, few against it
-    const k = 2 * Math.pow(21, rand()), a = (rand() + rand() + rand() - 1.5) * 1.9, x = Math.round(Math.cos(a) * k), y = Math.round(Math.sin(a) * k), r = Math.hypot(x, y); if (r < 2) continue; waves.push([x, y, rand() * 2 * Math.PI, 1 / Math.pow(r, .35) / r]);
-  }
-  for (const [x, y, phase, a] of waves) {
-    const c = Math.cos(2 * Math.PI * x / n), s = Math.sin(2 * Math.PI * x / n);
-    for (let j = 0, o = 0; j < n; j++) { const p = phase + 2 * Math.PI * y * j / n; let u = Math.cos(p), v = Math.sin(p); for (let i = 0; i < n; i++, o += 4) { f[o] += u * a * x; f[o + 1] += u * a * y; const w = u * c - v * s; v = u * s + v * c; u = w; } }
-  }
-  let sum = 0; for (let o = 0; o < f.length; o += 4) sum += f[o] ** 2 + f[o + 1] ** 2; const one = 1 / Math.sqrt(sum / (n * n));
-  for (let o = 0; o < f.length; o += 4) { f[o] *= one; f[o + 1] *= one; f[o + 2] = f[o] ** 2; f[o + 3] = f[o + 1] ** 2; }
-  const mipmaps = [], half = (a, n) => { const m = n / 2, b = new Float32Array(m * m * 4); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) for (let k = 0; k < 4; k++) b[(j * m + i) * 4 + k] = (a[(j * 2 * n + i * 2) * 4 + k] + a[(j * 2 * n + i * 2 + 1) * 4 + k] + a[((j * 2 + 1) * n + i * 2) * 4 + k] + a[((j * 2 + 1) * n + i * 2 + 1) * 4 + k]) / 4; return b; };
-  for (let a = f, m = n; m; a = m > 1 ? half(a, m) : a, m >>= 1) mipmaps.push({ data: Uint16Array.from(a, THREE.DataUtils.toHalfFloat), width: m, height: m });
-  const t = new THREE.DataTexture(mipmaps[0].data, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.mipmaps = mipmaps; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
-}
 
 const WATER = `
   uniform float uDay, uReal, uFlip, uSmear, uHigh; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise; uniform vec4 uLay[5], uShoreBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
@@ -109,21 +95,23 @@ export class Water extends THREE.Mesh {
     }; floored(m); m.customProgramCacheKey = () => 'water';
     this.walls = plainWalls(''); this.decks = plainWalls('const vec4 paint = vec4(1.); vec3 afloat(vec3 p, vec3 n) { return p; }'); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.shoreKey = '');
+    this.waves = made('waves', TILE).catch(() => slopes(TILE)).then(v => { this.slopes = v; });
   }
   /** Boats show in the mirror too. `afloat`: how they lie, see boats.js. */
   carry(fleet, afloat, wave) { this.fleet = fleet; this.hulls = plainWalls(afloat); this.hulls.uniforms.uWave = wave; }
   /** The pictures, made when the realistic look is first shown. */
   ready() {
-    if (this.image) return; const s = this.small, u = this.uniforms; u.uSlopes.value = slopes();
+    if (this.image) return; const s = this.small, u = this.uniforms, t = u.uSlopes.value = new THREE.DataTexture(this.slopes[0].data, TILE, TILE, THREE.RGBAFormat, THREE.HalfFloatType); t.mipmaps = this.slopes; this.slopes = null; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
     this.image = new THREE.WebGLRenderTarget(s ? 512 : 1024, s ? 160 : 288, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); u.uMirror.value = this.image.texture;
     const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture; wet.uPlan.value = this.plan.texture;
     this.white = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, fog: false, depthTest: false }); this.above = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000); this.above.up.set(0, 0, -1);
     this.blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uWay: { value: new THREE.Vector2() }, uWide: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: 'uniform sampler2D uFrom; uniform vec2 uWay; uniform vec4 uWide; varying vec2 vUv; void main() { vec3 a = vec3(0.); for (int i = -6; i <= 6; i++) { float x = float(i) / 2.4, w = exp(-.5 * x * x); a += vec3(textureLod(uFrom, vUv + uWay * x * uWide.x, uWide.z).r, textureLod(uFrom, vUv + uWay * x * uWide.y, uWide.w).g, 1.) * w; } gl_FragColor = vec4(a.rg / a.b, 0., 1.); }' })); this.blur.frustumCulled = false; this.none = new THREE.Camera();
+    this.early = aside(this.renderer, this.above, this.stage, [[blank(), this.white], [this.blur, this.blur.material]]);
   }
   /** Land near (x, z), blurred over 30 and 260 metres. */
-  shoreline(x, z, D) {
-    const size = 3000 * 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(D, 200) * 4 / 3000))), box = this.uniforms.uShoreBox.value; if (size > 200000 || !this.lands.length) { box.w = 0; return; }
+  shoreline(x, z, D, force) {
+    const size = 3000 * 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(D, 200) * 4 / 3000))), box = this.uniforms.uShoreBox.value; if (size > 200000 || !this.lands.length || !force && !this.early()) { box.w = 0; return; }
     const grid = size / 8, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, key = [cx, cz, size, this.lands.length].join(); if (key === this.shoreKey) return; this.shoreKey = key;
     const a = this.above, h = size / 2, s = this.stage, b = this.blur.material.uniforms; a.left = a.bottom = -h; a.right = a.top = h; a.position.set(cx, 500, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld();
     this.apart(r => {
@@ -160,15 +148,19 @@ export class Water extends THREE.Mesh {
   }
   /** Before each picture. `sun`, `sky`: colour and strength of the light; `busy`: a shadow map is drawn with this picture. */
   update(camera, target, D, time, sun, sky, force, busy) {
-    const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0)) return; this.ready(); this.shoreline(target.x, target.z, D);
+    const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0) || !this.image && !this.slopes) return; this.ready(); this.shoreline(target.x, target.z, D, force);
     u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
     u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 40, 190);   // from the air: calm, grey-green, and hardly a mirror
     const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
     if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 10; this.beat++; if (!go) { u.uFlip.value = 0; return; }
-    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { this.old = 0; this.reflect(camera, sun, sky, D); } u.uFlip.value = strong;   // not in the same picture as a shadow map, which costs as much
+    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { if (!force && !([this.city.near, this.city.icons].some(g => g.visible && this.can(g, this.walls)) && this.can(this.city.earth.sky))) { u.uFlip.value = 0; return; } this.old = 0; this.reflect(camera, sun, sky, D, force); } u.uFlip.value = strong;   // not in the same picture as a shadow map, which costs as much
   }
-  reflect(camera, sun, sky, D) {
+  /** Is the program there that draws these things into the mirror? The first time it is ordered. */
+  can(o, material = o.material) {
+    const m = o.isMesh ? o : o.children.find(c => c.isMesh); return !!m && (material.order ||= aside(this.renderer, this.eye, this.stage, [[m, material]]))();
+  }
+  reflect(camera, sun, sky, D, force) {
     const e = this.eye, c = this.city, s = this.stage, w = this.walls.uniforms, flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * LEVEL, 0, 0, 1, 0, 0, 0, 0, 1);
     e.projectionMatrix.copy(camera.projectionMatrix); e.projectionMatrix.elements[0] /= -1.25; e.projectionMatrix.elements[5] /= 1.25; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.multiplyMatrices(flip, camera.matrixWorld); e.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, flip); e.near = camera.near; e.far = camera.far;
     // Turned left to right as well, so that the front sides of things stay in front.
@@ -177,8 +169,8 @@ export class Water extends THREE.Mesh {
     c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D, this.inland(camera));
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
-      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(camera.position.y); r.render(s, e);
-      if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(camera.position.y); if (s.children.length && (force || this.can(s.children[0], this.decks))) r.render(s, e);
+      if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); if (s.children.length && (force || this.can(s.children[0], this.hulls))) r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
   }
 }
