@@ -1,15 +1,16 @@
 """Where the famous buildings of icons.json stand, so that ordinary shapes can be left out there."""
 import base64
 import json
-import zlib
 
 import numpy as np
 import shapely
 
+from fold import unfolded
+
 
 def faces(site):
     """The faces of each one, corner by corner, in map metres."""
-    d = json.load(open(f'{site}/icons.json')); v, at = np.frombuffer(zlib.decompress(base64.b64decode(d['data']), -15), '<i2').astype(float), 0
+    d = json.load(open(f'{site}/icons.json')); v, at = unfolded(d).astype(float), 0
     for _, x, y, _, count in d['list']:
         l = []
         for _ in range(count): n = int(v[at + 1]); l.append(v[at + 2:at + 2 + 3 * n].reshape(-1, 3) / 20 + (x, y, 0)); at += 2 + 3 * n

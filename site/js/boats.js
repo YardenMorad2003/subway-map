@@ -8,7 +8,8 @@ import { AIR } from './light.js';
 import { boat, dock, landing, MADE, posts, SIZE } from './boat-shapes.js';
 import { LEVEL } from './water.js';
 
-const TAU = 2 * Math.PI, HAZE = 'uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;', unpack = (s, Kind) => { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new Kind(b.buffer); };
+import { bytes } from './bytes.js';
+const TAU = 2 * Math.PI, HAZE = 'uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;', unpack = (s, Kind) => { return new Kind(bytes(s).buffer); };
 const TUGS = ['#a8332a', '#1d5a43', '#c98a1c', '#274f86', '#7a2f2a', '#3a3f44'], TOURS = ['#b9283a', '#1f6b46', '#24508f'], CANVAS = ['#24487a', '#1f6a5a', '#7a2630', '#c9c2b0', '#2d3338', '#3f6ea8'];
 
 /** Where each corner of a boat goes. `place`: x, z, direction, size; `paint`: its own colour, and how much it rolls. Used for the picture and for the mirror. */

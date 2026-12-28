@@ -16,6 +16,7 @@ import numpy as np
 import shapely
 
 from ground import floors
+from heights import settled
 from kit import STYLES, save
 from tops import dress
 from rims import rimmed
@@ -46,17 +47,20 @@ def roofed(all_):
 
 
 def merged(all_):
-    """Files write down the same wall more than once, and the table of styles may not be longer than a phone's largest picture is high (4,096 rows): equal rows become one, and those that no wall wears go."""
+    """Files write down the same wall more than once, and the table of styles may not be longer than the largest picture of an older phone is high, 4,096 rows: equal rows become one, those that no wall wears go, and so do the differences between walls without windows whose colours nobody can tell apart."""
     used, first, new = {s for b in all_ for s, _ in b.faces}, {tuple(STYLES[0]): 0}, []
-    for k, row in enumerate(STYLES): new.append(first.setdefault(tuple(row), len(first)) if k in used else 0)
+    for k, r in enumerate(STYLES):
+        if k and k in used and r[2] == 3: c = [round((round(v ** (1 / 2.2) * 64) / 64) ** 2.2, 4) for v in r[8:11]]; r = [1, 1, 3, 0, 0, 0, 0, 0, *c, round(r[11], 2), *c, 0, 0, 0, 0, 0, 0, 0, 0, r[23]]   # icons.js reads no more than colour, shine and floodlight of these
+        new.append(first.setdefault(tuple(r), len(first)) if k in used else 0)
     for b in all_: b.faces = [(new[s], p) for s, p in b.faces]
     print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'uptown']
+
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)

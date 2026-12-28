@@ -3,7 +3,7 @@ import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
 import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, felled, read, readSigns, unzip } from '../site/js/shapes.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, faces as unfold, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
@@ -178,7 +178,7 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
 });
 
 test('famous buildings are sound shapes with walls of their own, and stand nowhere twice', async () => {
-  const { styles, list, data } = json('icons.json'), b = Buffer.from(await unzip(data)), v = new Int16Array(b.buffer, b.byteOffset, b.length >> 1), names = new Map(list.map(r => [r[0], r])); let at = 0;
+  const drawn = json('icons.json'), { styles, list } = drawn, v = await unfold(drawn), names = new Map(list.map(r => [r[0], r])); let at = 0;
   assert.ok(list.length > 120 && names.size === list.length && styles.length < 8192); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
   for (const [name, x, y, high, faces] of list) {
     let top = 0, roofs = 0; assert.ok(Math.abs(x) < 21500 && Math.abs(y) < 20000 && faces > 4, name);

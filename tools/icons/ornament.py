@@ -8,6 +8,7 @@ import numpy as np
 import shapely
 
 from kit import NAMES, STYLES, ccw, circle, style
+from party import lot_walls
 
 
 class Front:
@@ -114,10 +115,15 @@ def lean(make):
 
 def compact(start, buildings):
     old, new, rows = STYLES[start:], {}, {}
-    for i in sorted({i for b in buildings for i, _ in b.faces if i >= start}): new[i] = rows.setdefault(tuple(old[i - start]), start + len(rows))
-    STYLES[start:] = [[*r] for r in rows]; [NAMES.pop(n) for n in [n for n, i in NAMES.items() if i >= start]]
+    for i in sorted({i for b in buildings for i, _ in b.faces if i >= start}): r = old[i - start]; new[i] = rows.setdefault(near(r), (start + len(rows), r))[0]
+    STYLES[start:] = [[*r] for _, r in rows.values()]; [NAMES.pop(n) for n in [n for n, i in NAMES.items() if i >= start]]
     for b in buildings: b.faces = [(new.get(i, i), p) for i, p in b.faces]
     return buildings
+
+
+def near(r):
+    """The same for styles that nobody can tell apart: a floor within 2 cm, a window within 2 % of its bay, a colour within one of 40 steps."""
+    c = lambda v: tuple(round(q ** (1 / 2.2) * 40) for q in v); return r[2], round(r[0], 1), round(r[1] * 33), r[3], *(round(v * 50) for v in r[4:8]), c(r[8:11]), round(r[11], 1), c(r[12:15]), round(r[15], 1), c(r[16:19]), *(round(v, 1) for v in r[19:23]), round(r[23], 2)
 
 
 def aged(b, k):
@@ -161,9 +167,9 @@ def coping(s):
 
 
 def finished(buildings, soot=(), bare=()):
-    """The last touch: soot or a recent cleaning on stone and brick, then parapets. `soot` names buildings and how light they are (1 is as drawn); for all others a small difference from house to house is made up, so that neighbours of the same stone can be told apart. `bare` get no parapets."""
+    """The last touch: common brick towards the neighbours (party.py), soot or a recent cleaning on stone and brick, then parapets. `soot` names buildings and how light they are (1 is as drawn); for all others a small difference from house to house is made up, so that neighbours of the same stone can be told apart. `bare` get no parapets."""
     soot = dict(soot)
-    for b in buildings:
+    for b in lot_walls(buildings):
         k = soot.get(b.name) or (.86, .92, 1, 1, 1.06)[sum(map(ord, b.name)) % 5]
         if k != 1: aged(b, k)
         if b.name not in bare: parapets(b)
