@@ -81,7 +81,7 @@ export class OpenSky {
       if (Math.abs(p.x + 250 - cx) > size / 2 + 260 || Math.abs(p.y + 250 + cz) > size / 2 + 260 || !p.mesh.visible) continue; if (!p.crown) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.card); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('tree', p.mesh.geometry.attributes.tree); g.instanceCount = p.n; p.crown = new THREE.Mesh(g, this.leaves); p.crown.frustumCulled = false; p.crown.matrixAutoUpdate = false; }
       p.crown.matrixWorld.makeTranslation(p.mesh.position.x, 0, p.mesh.position.z); crowns.push(p.crown);
     }
-    this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
+    city.whole(); this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
   }
   /** How thickly the trees stand around a place in the map's axes, 0 to 1: about a dozen within 28 metres close the roof of leaves over a street. */
   leafy(city, x, z) {
