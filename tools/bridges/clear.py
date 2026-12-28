@@ -17,7 +17,7 @@ import numpy as np
 import shapely
 
 HIGH, NEAR = 60, 60   # metres: only what is as high as a tower, and starts this close to the middle of one
-ALSO = [(-788, 3181, 92), (-2286, -1671, 41)]   # and by name: the tram's tower beside the Queensboro Bridge, which bridge-shapes.js draws, and the end of the Williamsburg Bridge, which was a glass house
+ALSO = [(-788, 3181, 92), (-2286, -1671, 41)]   # and by name: the tram's tower beside the Queensboro Bridge, an open lattice that stood there as a closed box, and the end of the Williamsburg Bridge, which was a glass house
 
 
 def pack(b): z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); return base64.b64encode(z.compress(bytes(b)) + z.flush()).decode()
@@ -164,7 +164,7 @@ def roads(b, cell, wet):
             first = at; kind, way, many = v[at:at + 3]; at += 3; rings = []
             for _ in range(many): c = v[at]; rings.append(np.cumsum(np.array(v[at + 1:at + 1 + 2 * c]).reshape(-1, 2), 0) / 10 + (ox, oy)); at += 1 + 2 * c
             whole = shapely.make_valid(shapely.Polygon(rings[0], [r for r in rings[1:] if len(r) > 2])) if many and len(rings[0]) > 2 else None
-            if whole is None or near.is_empty or shapely.intersection(whole, near).area < 25: parts.append(ground[here(first):here(at)]); continue
+            if whole is None or near.is_empty or shapely.intersection(whole, near).area < min(25, whole.area / 2 + .01): parts.append(ground[here(first):here(at)]); continue
             done += 1
             for p in shapely.get_parts(shapely.get_parts(shapely.difference(whole, near))):
                 if p.geom_type != 'Polygon' or p.area < 4: continue

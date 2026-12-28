@@ -103,7 +103,7 @@ function lanes(g, s0, s1, fine) {
   const { b } = g, at = steps(s0, s1, 20).flatMap(s => [s]), seen = new Set(); for (const s of at) seen.add(s);
   for (const [o0, o1, kind, dh, n, way] of b.decks) {
     if (dh < 0 && (s1 <= b.s[0] || s0 >= b.s[1])) continue;
-    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = [pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100), from = way > 0 ? w : 0;   // the yellow line is to the left of the drivers
+    const w = o1 - o0, made = [ROAD, TRACK, b.name === 'Brooklyn' ? WOOD : PATH][kind], thick = kind === 2 ? .3 : .7, tint = [pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#81786b' : '#83807a'][kind], look = n + w / 100 + (way ? 0 : 100), from = way > 0 ? w : 0;   // the yellow line is to the left of the drivers
     for (let i = 1; i < at.length; i++) {
       const a = at[i - 1], c = at[i], ha = g.high(a) + dh, hc = g.high(c) + dh; g.color(tint, made); g.face([g.spot(a, o0, ha), g.spot(c, o0, hc), g.spot(c, o1, hc), g.spot(a, o1, ha)], [0, 1, 0], [[a, from], [c, from], [c, w - from], [a, w - from]], look);
       g.color(b.paint, UNDER, .8); g.face([g.spot(a, o0, ha - thick), g.spot(c, o0, hc - thick), g.spot(c, o1, hc - thick), g.spot(a, o1, ha - thick)], [0, -1, 0], [[a, 0], [c, 0], [c, w], [a, w]], w);
@@ -257,7 +257,7 @@ function afar(b) {
     const own = b.decks.filter(d => d[3] === dh), at = steps(...span(b, dh), 45), o0 = min(...own.map(d => d[0])), o1 = max(...own.map(d => d[1])), T = own[0][2] === 2 ? .4 : 2.2;
     for (let i = 1; i < at.length; i++) {
       const a = at[i - 1], c = at[i], h = deck(a) + dh, k = deck(c) + dh, sheet = (p, q, x, y, n) => g.face([g.spot(a, p, h + x), g.spot(c, p, k + x), g.spot(c, q, k + y), g.spot(a, q, h + y)], n, [[a, 0], [c, 0], [c, 1], [a, 1]]);
-      for (const [p, q, kind] of own) { g.color([pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#8d7355' : '#83807a'][kind], [ROAD, TRACK, PATH][kind]); sheet(p, q, 0, 0, [0, 1, 0]); }
+      for (const [p, q, kind] of own) { g.color([pavement(b.tone), '#5b5650', b.name === 'Brooklyn' ? '#81786b' : '#83807a'][kind], [ROAD, TRACK, PATH][kind]); sheet(p, q, 0, 0, [0, 1, 0]); }
       g.color(b.paint, STEEL); sheet(o0, o1, -T, -T, [0, -1, 0]); sheet(o0, o0, -T, .9, g.O.map(v => -v)); sheet(o1, o1, -T, .9, g.O);
     }
   }
