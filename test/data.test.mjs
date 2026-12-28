@@ -217,3 +217,14 @@ test('every city public school has a place, believable figures and a card for th
   const of = (s, f) => s[11][fields.indexOf(f)]; for (const s of schools) { assert.equal(of(s, 'shsat_lowest_score') !== null, tests[s[0]]?.[0] === 'shsat', s[1]); for (const f of ['shsat_took_pct', 'shsat_offered_pct']) assert.ok(of(s, f) === null || of(s, 'eighth_graders_applying_to_high_school') > 5, s[1]); }   // a hidden small number never turns into a share
   assert.ok(!closed.some(s => /Hunter College/.test(s[0])));   // public, so no estimate of what its families earn
 });
+
+test('street signs unpack onto poles with known faces, and the corner of 5 Av and Broadway says so', async () => {
+  const code = f => fs.readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8').replace(/^import .*$/gm, ''), { open, unpack } = await import('data:text/javascript,' + encodeURIComponent(code('corner-signs.js'))), index = json('c/index.json'), book = await open(index); let poles = 0, stops = 0, corner = null;
+  for (const f of index.files) for (const [k, t] of Object.entries(json(`c/${f}.json`))) {
+    const [i, j] = k.split('_').map(Number); for (const [x, y, kind, signs] of unpack(t, book)) {
+      poles++; assert.ok(x >= -1 && x <= 2001 && y >= -1 && y <= 2001 && kind >= 0 && kind <= 3 && signs.length, k); for (const [face, way] of signs) { assert.match(face, /^[goh=twuABPSXMCLTO]\S?/, k); assert.ok(way >= 0 && way < 128); if (face === '=stop') stops++; }
+      if (Math.hypot(x + i * 2000 + 3298.4, y + j * 2000 - 1377.1) < 1) corner = signs.map(s => s[0]);
+    }
+  }
+  assert.ok(poles > 290000 && stops > 30000, `${poles} poles, ${stops} stop signs`); assert.ok(corner.includes('g5 Av') && corner.includes('gBroadway'));
+});
