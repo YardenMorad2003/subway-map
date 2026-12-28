@@ -3,8 +3,9 @@
 Looks are names of styles from kit.style(). Everything stands a hand's width in front of the wall behind it, so that the two don't flicker.
 """
 import numpy as np
+import shapely
 
-from kit import ccw, circle
+from kit import NAMES, STYLES, ccw, circle, style
 
 
 class Front:
@@ -87,3 +88,59 @@ def dome(b, x, y, r, z, high, look, n=14, rows=4, top=.06, start=0.):
 
 def spire(b, outline, z, top, look, at=None, point=.02):
     p = np.asarray(outline, float)[:, :2]; m = p.mean(0) if at is None else np.array(at, float); b.loft([(z, p), (top, m + (p - m) * point)], look)
+
+
+def clone(id_, name, times=1., kind=None):
+    """The number of a style like another one, its wall `times` as light."""
+    if name not in NAMES:
+        s = [*STYLES[id_]]; s[8:11], s[12:15] = [round(v * times, 4) for v in s[8:11]], [round(v * times, 4) for v in s[12:15]]; s[2] = s[2] if kind is None else kind; NAMES[name] = len(STYLES); STYLES.append(s)
+    return NAMES[name]
+
+
+def aged(b, k):
+    """All walls of stone and brick of a building darker with soot (k below 1) or cleaner. Glass and metal stay."""
+    b.faces = [(clone(i, f'aged {i} {k}', k), p) if i and STYLES[i][11] < .15 and STYLES[i][23] < .2 else (i, p) for i, p in b.faces]; return b
+
+
+def parapets(b, high=1.1, wide=.55, least=90, budget=110):
+    """The edge of a roof as one sees it from the air: the wall goes on a little above it, with light coping. Only where nothing taller stands next to it, the highest and largest roofs first, until `budget` triangles are used up."""
+    walls, roofs = [], {}
+    for i, p in b.faces:
+        n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2; a = np.linalg.norm(n)
+        if a < .5: continue
+        if abs(n[2]) > .995 * a:
+            if i == 0 and p[0, 2] > 8: roofs.setdefault(round(float(p[:, 2].mean()) / .3), []).append(p)
+        elif abs(n[2]) < .3 * a: walls.append((i, shapely.LineString([p[(p[:, :2] @ (-n[1], n[0])).argmin(), :2], p[(p[:, :2] @ (-n[1], n[0])).argmax(), :2]]), p[:, 2].min(), p[:, 2].max()))
+    if not walls: return b
+    add = lambda look, c: b.faces.append((look, np.array(c, float))); lines = shapely.STRtree([w[1] for w in walls]); rings = []
+    for l in roofs.values():
+        z = float(max(p[:, 2].max() for p in l)); g = shapely.union_all(shapely.make_valid(np.array([shapely.Polygon(p[:, :2]) for p in l])), grid_size=.02)
+        rings += [(z, shapely.simplify(shapely.buffer(shapely.buffer(q, .05, join_style='mitre'), -.05, join_style='mitre'), .3)) for q in shapely.get_parts(g) if q.geom_type == 'Polygon' and q.area > least]
+    for z, g in sorted(rings, key=lambda q: -q[0] * q[1].area ** .5):
+        if g.geom_type != 'Polygon': continue
+        p = ccw(np.array(g.exterior.coords)[:-1, :2]); d = np.roll(p, -1, 0) - p; long_ = np.hypot(*d.T); n = np.c_[d[:, 1], -d[:, 0]] / long_[:, None]; m = np.roll(n, 1, 0); q = p - wide * (n + m) / np.maximum(1 + (n * m).sum(1), .5)[:, None]
+        for i in np.argsort(-long_):
+            j = (i + 1) % len(p)
+            if long_[i] < 1.6 or budget < 6: break
+            at = [k for k in lines.query(shapely.Point((p[i] + p[j]) / 2).buffer(.5), predicate='intersects') if abs(np.dot(np.diff(np.array(walls[k][1].coords), axis=0)[0], n[i])) < .3 * walls[k][1].length]
+            under = [k for k in at if abs(walls[k][3] - z) < .5]
+            if not under or any(walls[k][3] > z + 1.6 for k in at) or STYLES[walls[under[0]][0]][23] > .3: continue
+            s = walls[under[0]][0]; plain = clone(s, f'plain {s}', kind=3) if s else 0; rim = coping(STYLES[s]); budget -= 6
+            add(plain, [(*p[i], z), (*p[j], z), (*p[j], z + high), (*p[i], z + high)]); add(rim, [(*p[i], z + high), (*p[j], z + high), (*q[j], z + high), (*q[i], z + high)]); add(plain, [(*q[j], z), (*q[i], z), (*q[i], z + high), (*q[j], z + high)])
+    return b
+
+
+def coping(s):
+    """What lies on a parapet: metal on glass towers, else stone a little lighter than the wall."""
+    name, colour, shine = ('coping metal', '8f9496', .2) if s[11] > .2 else ('coping light', 'b9b4a8', 0) if np.dot(s[8:11], (.25, .67, .08)) > .28 else ('coping', '9c958a', 0)
+    return NAMES[name] if name in NAMES else NAMES[style(name, colour, kind='solid', shine=shine)]
+
+
+def finished(buildings, soot=(), bare=()):
+    """The last touch: soot or a recent cleaning on stone and brick, then parapets. `soot` names buildings and how light they are (1 is as drawn); for all others a small difference from house to house is made up, so that neighbours of the same stone can be told apart. `bare` get no parapets."""
+    soot = dict(soot)
+    for b in buildings:
+        k = soot.get(b.name) or (.86, .92, 1, 1, 1.06)[sum(map(ord, b.name)) % 5]
+        if k != 1: aged(b, k)
+        if b.name not in bare: parapets(b)
+    return buildings
