@@ -39,7 +39,7 @@ async function sharper(list, url, sx, sy, side) {
   const a = (await mosaic(list)).data; half.drawImage(one.canvas, 0, 0, side, side); two.drawImage(half.canvas, 0, 0, side, side, 0, 0, SIDE, SIDE); const b = two.getImageData(0, 0, SIDE, SIDE).data;
   two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); const im = two.getImageData(0, 0, SIDE, SIDE), v = im.data;
   for (let k = 0; k < v.length; k += 4) { const A = .3 * a[k] + .59 * a[k + 1] + .11 * a[k + 2], B = .3 * b[k] + .59 * b[k + 1] + .11 * b[k + 2], r = Math.max(.45, Math.min(1.9, (A + 9) / (B + 9))), e = 1 + (r - 1) * .85; for (let c = 0; c < 3; c++) v[k + c] = v[k + c] * e + (a[k + c] - A - b[k + c] + B) * .7; }
-  return im;
+  free(a); free(b); return im;
 }
 
 /** A piece of an open picture, packed for a phone's graphics card. */
@@ -51,7 +51,7 @@ async function work() {
   while (queue.length) {
     const [{ id, url, sx, sy, side, live, gain, list, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = url ? await sharper(list, url, sx, sy, side) : await outside(list, gain); piece = tight ? pack(im.data, SIDE, COPIES) : await createImageBitmap(im); }
+      let piece; if (live) { const im = url ? await sharper(list, url, sx, sy, side) : await outside(list, gain); piece = tight ? pack(im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);

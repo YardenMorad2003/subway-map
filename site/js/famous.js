@@ -3,7 +3,7 @@
 // famous-list.js says which there are, famous-<file>.js draws them with the tools of famous-kit.js, in famous-worker.js. Here they are loaded and shown, and here is the one material they all share.
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
-import { lean } from './bytes.js';
+import { free, lean } from './bytes.js';
 import { FAMOUS } from './famous-list.js';
 import { NAMES, RECT } from './famous-ornament.js';
 import { Helper } from './helper.js';
@@ -84,15 +84,15 @@ export class Famous {
   }
   /** Takes the walls of the famous ones out of the shapes of icons.json, so that they can step aside; roofs with the photo on them stay, and so does what is higher than the detail goes: walls that reach past it are cut in two. Leaves the triangles that stay in g.index, with g.ends to say whose they are, and returns [place, its triangles]. */
   split(g) {
-    const { index, names, ends } = g, left = [], out = [], more = { position: [], wall: [], look: [], spot: [] }, size = { position: 3, wall: 4, look: 4, spot: 2 }, count = g.position.length / 3; let n = count, at = 0;
+    const { index, names, ends } = g, out = [], more = { position: [], wall: [], look: [], spot: [] }, size = { position: 3, wall: 4, look: 4, spot: 2 }, count = g.position.length / 3; let n = count, at = 0, stay = 0, room = index.length; for (const { name } of this.places) { const i = names.indexOf(name); if (i >= 0) room += ends[i] - (ends[i - 1] || 0); } const left = new Uint32Array(room);   // cutting makes one triangle two at the most
     const get = (k, i, o) => i < count ? g[k][i * size[k] + o] : more[k][(i - count) * size[k] + o], between = (a, b, t) => { for (const k in more) for (let o = 0; o < size[k]; o++) more[k].push(get(k, a, o) + (get(k, b, o) - get(k, a, o)) * (k === 'wall' ? 0 : t)); return n++; };
     names.forEach((name, i) => {
-      const own = this.places.find(p => p.name === name), to = ends[i], low = [], cut = own?.cut ?? 1e4; if (!own) { for (; at < to; at++) left.push(index[at]); ends[i] = left.length; return; }
+      const own = this.places.find(p => p.name === name), to = ends[i], low = [], cut = own?.cut ?? 1e4; if (!own) { left.set(index.subarray(at, to), stay); stay += to - at; at = to; ends[i] = stay; return; }
       for (; at < to; at += 3) {
-        const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if (g.wall[t[0] * 4 + 3] === 144 && !this.bare(own, t, g.position, 0, 0) || Math.min(...h) >= cut - .06) { left.push(...t); continue; } if (Math.max(...h) <= cut + .06) { low.push(...t); continue; }
-        const under = [], over = []; for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], ha = h[q], hb = h[(q + 1) % 3]; (ha > cut ? over : under).push(a); if (ha > cut !== hb > cut) { const m = between(a, b, (cut - ha) / (hb - ha)); under.push(m); over.push(m); } } for (const [l, r] of [[under, low], [over, left]]) for (let q = 2; q < l.length; q++) r.push(l[0], l[q - 1], l[q]);
-      } ends[i] = left.length; if (low.length) out.push([own, new Uint32Array(low)]);
-    }); if (n > count) for (const k in more) { const v = new g[k].constructor(n * size[k]); v.set(g[k]); v.set(more[k], count * size[k]); g[k] = v; } g.index = new Uint32Array(left); return out;
+        const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if (g.wall[t[0] * 4 + 3] === 144 && !this.bare(own, t, g.position, 0, 0) || Math.min(...h) >= cut - .06) { left.set(t, stay); stay += 3; continue; } if (Math.max(...h) <= cut + .06) { low.push(...t); continue; }
+        const under = [], over = []; for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], ha = h[q], hb = h[(q + 1) % 3]; (ha > cut ? over : under).push(a); if (ha > cut !== hb > cut) { const m = between(a, b, (cut - ha) / (hb - ha)); under.push(m); over.push(m); } } for (let q = 2; q < under.length; q++) low.push(under[0], under[q - 1], under[q]); for (let q = 2; q < over.length; q++, stay += 3) left.set([over[0], over[q - 1], over[q]], stay);
+      } ends[i] = stay; if (low.length) out.push([own, new Uint32Array(low)]);
+    }); if (n > count) for (const k in more) { const v = new g[k].constructor(n * size[k]); v.set(g[k]); v.set(more[k], count * size[k]); free(g[k]); g[k] = v; } g.index = left.slice(0, stay); return out;
   }
   /** The same for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
   take(m, i, j, make) {
