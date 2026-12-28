@@ -3,10 +3,10 @@
 // A building has its own axes in metres: x to the right and y to the back as one stands south of it, z up, turned like the city's streets. Outlines run against the clock seen from above.
 // A Wall is a strip of such an outline, straight or bent. On it things are placed by u (metres from its left end as one stands before it), z (height) and d (how far it stands out of the wall; less than 0 is inside it).
 // Whatever stands out or lies back tells the wall, so that famous.js can work out its shadow and the shade in the corners exactly, sharper than any shadow map (see Model.done).
-import { LETTERS, LETTERS_AT, ORNAMENT } from './famous-ornament.js';
+import { LETTERS, LETTERS_AT, NAMES, RECT } from './famous-ornament.js';
 import { figure } from './famous-figures.js';
 
-export const NAMES = [null, ...Object.keys(ORNAMENT), 'letters'], RECT = { ...ORNAMENT, letters: [0, LETTERS_AT[0], 1024, LETTERS_AT[1], 0] };   // ornament by number; 0 is none
+export { NAMES };
 const FREE = 99, TURN = Math.PI / 180, KINDS = { stone: 0, window: 1, shop: 2, cutout: 3, flag: 4, screen: 5, flutes: 6 };
 const rgb = v => [1, 3, 5].map(i => (parseInt(v.slice(i, i + 2), 16) / 255) ** 2.2);
 

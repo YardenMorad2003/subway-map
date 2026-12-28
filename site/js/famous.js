@@ -3,9 +3,11 @@
 // famous-list.js says which there are, famous-<file>.js draws them with the tools of famous-kit.js, in famous-worker.js. Here they are loaded and shown, and here is the one material they all share.
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
-import { NAMES, RECT } from './famous-kit.js';
 import { FAMOUS } from './famous-list.js';
+import { NAMES, RECT } from './famous-ornament.js';
+import { Helper } from './helper.js';
 import { shared } from './railway.js';
+import { handOver } from './unpack.js';
 
 const TEXELS = 6, ROOM = 128;   // of the table of surfaces: six texels to a row, one row for each surface of a building
 
@@ -17,6 +19,7 @@ const CODE = `
   float inside(float a, float b, float x, float w) { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
   float line(float x, float h, float w) { return (1. - smoothstep(h - w, h + w, abs(x))) * min(1., h * 2.5 / w); }
   vec4 surface(vec2 q, int m, vec2 dx, vec2 dy) { return textureGrad(uSurface, vec3(q / SIZE[m], float(m)), dx / SIZE[m], dy / SIZE[m]); }
+  vec3 cloth(float h) { return h < .2 ? vec3(.55, .50, .42) : h < .38 ? vec3(.36, .25, .15) : h < .56 ? vec3(.07, .09, .16) : h < .72 ? vec3(.11) : h < .84 ? vec3(.62, .62, .60) : h < .92 ? vec3(.28, .05, .06) : vec3(.13, .17, .12); }   // goods in shop windows
   /** The room behind a pane: q a place on the glass that goes from 0 to box, slip how far the view moves along the wall for each metre into it. How bright its lamp makes that place is in w. */
   vec4 room(vec2 q, vec2 box, vec2 slip, vec3 id, float deep, float low) {
     vec2 lo = vec2(-.5, -low), hi = box + vec2(.5, .3), d2 = mix(q - lo, hi - q, step(0., slip)) / max(abs(slip), 1e-3); float d = min(min(d2.x, d2.y), deep), a = hash(id); vec2 h = q + slip * d; vec3 paint = a < .5 ? vec3(.62, .56, .46) : a < .8 ? vec3(.60, .60, .58) : vec3(.42, .47, .50), c; float glare = 0.;
@@ -43,8 +46,8 @@ const COLOUR = `
       float blind = D.w > .01 ? (b < .4 ? 0. : .12 + .6 * fract(b * 9.)) * step(b, D.w + .4) : 0., drawn = smoothstep(-w.y, w.y, q.y - size.y * (1. - blind)), slats = 1. - .16 * step(.5, fract(q.y / .05)) * (1. - smoothstep(.006, .02, w.y)); in_ = mix(in_, (a < .6 ? vec3(.70, .67, .59) : vec3(.55, .52, .45)) * slats, drawn); bright = mix(bright, .48, drawn);
       c = in_ * mix(.05 + .08 * a, .36, drawn) * D.rgb / vec3(.0144, .0212, .0252) * .8 * (1. - .35 * smoothstep(.5, 0., size.y - q.y)); glow = in_ * bright * on * mix(vec3(1., .72, .40), vec3(1., .90, .74), step(.6, a)) * .95;
     } else {   // a shop: goods behind the glass and on shelves further in, lit all day
-      vec2 far = q + slip * 2.4, sh = vec2(far.x / .26, far.y / .5), si = floor(sh), sf = fract(sh); float has = hash(vec3(si, seed + 5.)); vec3 goods = .12 + .5 * vec3(has, fract(has * 7.1), fract(has * 13.7)); if (far.y > .1 && far.y < 2.5 && a < .8) in_ = mix(in_, mix(in_ * .8, goods, inside(.08, .92, sf.x, .05) * inside(.08, .4 + .45 * has, sf.y, .05)), .8 * (1. - smoothstep(.1, .3, w.x * 4.)));
-      vec2 near_ = q + slip * .5; float col = floor(near_.x / .7), g = hash(vec3(col, seed, 2.)), x = (fract(near_.x / .7) - .5) * .7, tall = .5 + 1.1 * g, y = near_.y - .35, body = g > .35 ? max(line(x, .17 - .05 * smoothstep(tall * .5, tall * .85, y), w.x) * inside(0., tall * .84, y, w.y), 1. - smoothstep(.09 - w.x, .09 + w.x, length(vec2(x, y - tall * .95)))) : 0.; in_ = mix(in_, .06 + .55 * vec3(g, fract(g * 5.3), fract(g * 11.9)), body); in_ = mix(in_, vec3(.40, .36, .30), inside(-.5, .35, near_.y, w.y));
+      vec2 far = q + slip * 2.4, sh = vec2(far.x / .26, far.y / .5), si = floor(sh), sf = fract(sh); float has = hash(vec3(si, seed + 5.)); vec3 goods = cloth(fract(has * 7.1)); if (far.y > .1 && far.y < 2.5 && a < .8) in_ = mix(in_, mix(in_ * .8, goods, inside(.08, .92, sf.x, .05) * inside(.08, .4 + .45 * has, sf.y, .05)), .8 * (1. - smoothstep(.1, .3, w.x * 4.)));
+      vec2 near_ = q + slip * .5; float col = floor(near_.x / .7), g = hash(vec3(col, seed, 2.)), x = (fract(near_.x / .7) - .5) * .7, tall = .5 + 1.1 * g, y = near_.y - .35, body = g > .35 ? max(line(x, .17 - .05 * smoothstep(tall * .5, tall * .85, y), w.x) * inside(0., tall * .84, y, w.y), 1. - smoothstep(.09 - w.x, .09 + w.x, length(vec2(x, y - tall * .95)))) : 0.; in_ = mix(in_, y > tall * .84 ? vec3(.52, .47, .40) : cloth(fract(g * 5.3)) * (1. - .25 * step(y, tall * .42)), body); in_ = mix(in_, vec3(.40, .36, .30), inside(-.5, .35, near_.y, w.y));
       bright = max(bright, .6); c = in_ * vec3(1.1, .97, .78) * (.10 + .30 * bright); glow = in_ * bright * step(b, .85) * vec3(1., .84, .60) * 1.2;
     }
     c = mix(c, A.rgb, rim); glow *= 1. - rim; shine = B.w * (1. - rim); rough = 0.; warp = (vec3(hash(who + .7), hash(who + 1.9), hash(who + 4.4)) - .5) * .03; metal = 0.;
@@ -74,9 +77,9 @@ export class Famous {
     const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); t.needsUpdate = true; this.shared.uOrnament.value = t;
   }
   ask(kind, extra) {
-    if (!this.worker) { this.worker = new Worker(new URL('./famous-worker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
-      this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = t; this.changed = true; }).catch(e => console.warn('No ornament', e)); }
-    return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, base: this.base, ...extra }); });
+    if (!this.worker) { this.worker = new Helper(new URL('./famous-worker.js', import.meta.url), this.small, ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); });
+      this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
+    return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
   /** Takes the walls of the famous ones out of the shapes of icons.json, so that they can step aside; roofs with the photo on them stay, and so does what is higher than the detail goes: walls that reach past it are cut in two. Leaves the triangles that stay in g.index and returns [place, its triangles]. */
   split(g) {
@@ -119,17 +122,17 @@ export class Famous {
   }
   async load(p, fine) {
     const got = p.models[fine] = { busy: true }; try {
-      const d = await this.ask('model', { place: { file: p.file, draw: p.draw || p.file, turn: p.turn, x: p.x, y: p.y }, fine: this.small ? 0 : fine }), g = new THREE.BufferGeometry(), put = (name, a, n, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm)); put('position', d.position, 3); put('normal', d.normal, 4, true); put('uv', d.uv, 2); g.setAttribute('cave', new THREE.Float16BufferAttribute(d.cave, 4)); put('look', d.look, 4, true); g.setIndex(new THREE.BufferAttribute(d.index, 1));
-      const m = new THREE.Mesh(g, this.material(d.looks)); m.position.set(p.x, 0, -p.y); m.receiveShadow = true; m.castShadow = d.cast > 0; m.renderOrder = -39; m.onBeforeShadow = () => g.setDrawRange(0, d.cast); m.onAfterShadow = () => g.setDrawRange(0, Infinity); g.computeBoundingSphere(); m.visible = false; m.userData.triangles = d.index.length / 3; Object.assign(got, { busy: false, mesh: m }); this.object.add(m); this.changed = true;
+      const d = await this.ask('model', { place: { file: p.file, draw: p.draw || p.file, turn: p.turn, x: p.x, y: p.y }, fine: this.small ? 0 : fine }), g = new THREE.BufferGeometry(), put = (name, a, n, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, n, norm)); put('position', d.position, 3); put('normal', d.normal, 4, true); put('uv', d.uv, 2); g.setAttribute('cave', new THREE.Float16BufferAttribute(d.cave, 4)); put('look', d.look, 4, true); g.setIndex(new THREE.BufferAttribute(d.index, 1)); g.computeBoundingSphere(); for (const a of [g.index, ...Object.values(g.attributes)]) a.onUpload(function () { this.array = null; });
+      const m = new THREE.Mesh(g, this.material(d.looks)); m.position.set(p.x, 0, -p.y); m.receiveShadow = true; m.castShadow = d.cast > 0; m.renderOrder = -39; m.onBeforeShadow = () => g.setDrawRange(0, d.cast); m.onAfterShadow = () => g.setDrawRange(0, Infinity); m.visible = false; m.userData.triangles = d.index.length / 3; Object.assign(got, { busy: false, mesh: m }); this.object.add(m); this.changed = true;
     } catch (e) { console.warn('Famous building', p.name, e); got.failed = true; got.busy = false; }
   }
   drop(p, fine) { const m = p.models[fine]?.mesh; if (p.models[fine]?.busy) return; delete p.models[fine]; if (m) { this.object.remove(m); m.geometry.dispose(); m.material.own.uLooks.value.dispose(); m.material.dispose(); } }
   get waiting() { let n = 0; for (const p of this.places) for (const m of Object.values(p.models)) if (m.busy) n++; return n; }
-  /** (x, y) is where the camera is on the map, h how high. */
-  update(x, y, h, on) {
-    const far = this.small ? 170 : 340, close = this.small ? 0 : 120;
+  /** (x, y) is where the camera is on the map, h how high; `busy`: other things are loading, so phones wait, and then build one model after another. */
+  update(x, y, h, on, busy) {
+    const far = this.small ? 170 : 340, close = this.small ? -1e3 : 120;   // phones have one level only
     for (const p of this.places) {
-      const d = on ? Math.hypot(Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), Math.max(0, h - 60)) : 1e9, now = p.shown || 0, want = d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + 90) { const first = d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
+      const d = on ? Math.hypot(Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), Math.max(0, h - 60)) : 1e9, now = p.shown || 0, want = d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + 90 && !(this.small && (busy || this.waiting))) { const first = d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
       const best = want && (p.models[want]?.mesh ? want : p.models[3 - want]?.mesh ? 3 - want : 0); if (best !== now) { for (const f of [1, 2]) if (p.models[f]?.mesh) p.models[f].mesh.visible = f === best; for (const m of p.simple) m.userData.away = !!best; p.shown = best; this.changed = true; }
       for (const f of [1, 2]) if (p.models[f]?.mesh && f !== best && d > (f === 2 ? close + 80 : far + 140) || p.models[f]?.mesh && f === 1 && best === 2) this.drop(p, f);
     }

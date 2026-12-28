@@ -513,7 +513,7 @@ def build():
     for i in range(20): e, n = -28 + (i // 2) * 6.2 + g.uniform(-1, 1), (28 + g.uniform(-1.5, 1.5)) * (1 if i % 2 else -1); x, y = on_grid(lawn, e, n); put('chairs green', x, y, g.uniform(0, 360)); put('umbrella sand', x, y) if i % 4 == 1 else None
     for i, a in enumerate(circle(9)): x, y = -2882 + 10.5 * np.cos(a), 2664.4 + 10.5 * np.sin(a); put('chairs green', x, y, g.uniform(0, 360)); put('umbrella sand', x, y) if i % 2 else None
     P('stone urn', urn, 49, 400, use=(1, 2)); [put('stone urn', *on_grid(lawn, e * 30, n * 22), UP, seed=i) for i, (e, n) in enumerate(((-1, 1), (1, 1), (1, -1), (-1, -1)))]
-    plinth('lion pedestal', 1.35, 3.3, 1.7, tone('ded7ca', 'stone'), 1); [(put('lion pedestal', *on_grid((-2678.5, 2552.5), 1.5, n), EAST, seed=LIT), put('lion', *on_grid((-2678.5, 2552.5), 1.5, n), EAST, 1.7, 1., LIT)) for n in (-13., 13.)]
+    # The Library's lions belong to the building: site/js/famous-fifth.js.
     # Herald and Greeley Squares
     n = (-3176.3, 2265.2); P('bennett memorial', bennett, 70, 1500); put('bennett memorial', *n, DOWN, seed=LIT); figure('robed woman', *spot(n, DOWN, 0, .3), DOWN, 5.75, 3.2); [figure('athlete', *spot(n, DOWN, e * 1.55, .75), DOWN + e * 75, 3.4, 2.2) for e in (-1, 1)]; statue('greeley', -3240.4, 2061.9, UP, 2.2, 'seated man', 2.2, 2.3); P('planter', planter, 35, 300, use=(0, 2))
     for i in range(7): x, y = -3196.5 - i * 1.55, 2271 - i * 5.8; put('chairs red', x, y, g.uniform(0, 360)); put('umbrella teal', x, y); put('planter', x - 3.4, y + 2.0, 0, seed=i)
