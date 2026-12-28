@@ -17,8 +17,8 @@ const [USUAL, SAME, PALE, BROWN] = [0, 1, 2, 3];                                
 export const LOW = .14, ROUND = 1, POINTED = 2;                        // arches: a low one, by so many metres; a half circle; a pointed one
 export const [ALL, UPPERMOST, PARLOUR, EDGES] = [0, 1, 2, 3];                      // which floors have them: all; the top one; the first and the top one; the top one and the last of the stone base
 
-const plain = { bay: 2.7, floor: 3.1, deep: .2, pane: [.29, .71, .28, .80], sash: ONE, rhythm: EVEN, by: 0, arch: 0, where: ALL, over: FLAT, sill: .07, quoins: 0, courses: 0, frame: OLD, panel: 1, pier: 0, crown: COPING, attic: 0, stone: 0, balcony: 0, escape: 0, trim: USUAL, glass: 0, rough: 0, spare: 0 };
-/** An entry with two values, as [KEY, FLAT], has the second on some of the houses. */
+const plain = { bay: 2.7, floor: 3.1, deep: .2, pane: [.29, .71, .28, .80], sash: ONE, rhythm: EVEN, by: 0, arch: 0, where: ALL, over: FLAT, sill: .07, quoins: 0, courses: 0, frame: OLD, panel: 1, pier: 0, crown: COPING, attic: 0, stone: 0, balcony: 0, escape: 0, trim: USUAL, glass: 0, rough: 0, low: 0 };
+/** An entry with two values, as [KEY, FLAT], has the second on some of the houses. `stone`: floors of stone at the foot, -1: more of them the taller the house. `low`: a row house without a high stoop. `escape`: how many have a fire escape on the front. */
 const list = [
   // 0: apartments and lofts of brick
   [0, 'old tenement', { bay: 1.88, floor: 3.05, pane: [.25, .75, .19, .80], sash: [TWO, ONE], over: [HOOD, LEDGE], sill: .10, crown: BRACKETS, escape: .9, deep: .22 }],
@@ -37,16 +37,16 @@ const list = [
   // 1: row houses
   [1, 'Federal house', { bay: 2.0, floor: 2.9, pane: [.27, .73, .24, .79], sash: SIX, over: [FLAT, LEDGE], sill: .06, crown: WOODEN, attic: 1, deep: .16, frame: [CREAM, DARK], trim: [BROWN, PALE] }],
   [1, 'Greek Revival house', { bay: 2.1, floor: 3.25, pane: [.26, .74, .20, .81], sash: SIX, over: FLAT, sill: .07, crown: WOODEN, attic: 1, frame: [DARK, CREAM], trim: BROWN }],
-  [1, 'Italianate house', { bay: 2.05, floor: 3.5, pane: [.25, .75, .16, .82], sash: TWO, arch: LOW, where: ALL, over: HOOD, sill: .14, crown: BRACKETS, deep: .28, frame: [DARK, OLD] }],
-  [1, 'neo-Grec house', { bay: 2.0, floor: 3.35, pane: [.25, .75, .18, .80], over: LEDGE, sill: .13, crown: BRACKETS, deep: .26, frame: [DARK, OLD], courses: [0, BASE] }],
+  [1, 'Italianate house', { escape: .1, bay: 2.05, floor: 3.5, pane: [.25, .75, .16, .82], sash: TWO, arch: LOW, where: ALL, over: HOOD, sill: .14, crown: BRACKETS, deep: .28, frame: [DARK, OLD] }],
+  [1, 'neo-Grec house', { escape: .1, bay: 2.0, floor: 3.35, pane: [.25, .75, .18, .80], over: LEDGE, sill: .13, crown: BRACKETS, deep: .26, frame: [DARK, OLD], courses: [0, BASE] }],
   [1, 'Romanesque house', { bay: 2.25, floor: 3.4, pane: [.17, .83, .18, .84], sash: [ONE, OVER], arch: ROUND, where: PARLOUR, over: ROUGH, courses: SILLS, crown: BRACKETS, deep: .32, rough: 1, trim: BROWN, frame: DARK }],
   [1, 'Queen Anne house', { bay: 2.15, floor: 3.2, pane: [.20, .80, .20, .81], sash: OVER, rhythm: TURNS, by: .08, arch: LOW, where: PARLOUR, over: ROUGH, courses: SILLS + TOP, crown: BRACKETS, frame: [DARK, GREEN], trim: BROWN }],
   [1, 'limestone house', { bay: 2.2, floor: 3.35, pane: [.22, .78, .17, .81], over: FRAMED, courses: BASE + TOP, crown: STONE, deep: .30, frame: [DARK, CREAM], trim: [SAME, PALE] }],
-  [1, 'plain row house', { bay: 1.98, floor: 3.05, pane: [.28, .72, .24, .80], over: [FLAT, LEDGE], crown: BRACKETS, frame: OLD }],
+  [1, 'plain row house', { escape: .15, bay: 1.98, floor: 3.05, pane: [.28, .72, .24, .80], over: [FLAT, LEDGE], crown: BRACKETS, frame: OLD }],
   [1, 'two-family house, 1910s', { bay: 1.72, floor: 2.95, pane: [.13, .87, .25, .83], sash: [ONE, OVER], over: FLAT, courses: SILLS, crown: [BRACKETS, PARAPET], trim: PALE, frame: [WHITE, OLD], deep: .18 }],
-  [1, 'attached house, 1950s', { bay: 2.95, floor: 2.75, pane: [.17, .83, .33, .81], sash: [PICTURE, SLIDE], rhythm: TURNS, by: .12, over: BARE, sill: .05, crown: EDGE, frame: [WHITE, METAL], deep: .09, trim: PALE }],
-  [1, 'recent row house', { bay: 2.8, floor: 2.9, pane: [.20, .80, .20, .82], sash: [SLIDE, FIXED], over: [SOLDIERS, BARE], sill: .04, crown: EDGE, frame: [BRONZE, WHITE], balcony: 1, deep: .12 }],
-  [1, 'Tudor row house', { bay: 2.5, floor: 2.85, pane: [.18, .82, .28, .80], sash: CASEMENT, rhythm: TURNS, by: .10, over: [SOLDIERS, FLAT], quoins: .5, crown: PARAPET, frame: DARK, trim: PALE }],
+  [1, 'attached house, 1950s', { low: 1, bay: 2.95, floor: 2.75, pane: [.17, .83, .33, .81], sash: [PICTURE, SLIDE], rhythm: TURNS, by: .12, over: BARE, sill: .05, crown: EDGE, frame: [WHITE, METAL], deep: .09, trim: PALE }],
+  [1, 'recent row house', { low: 1, bay: 2.8, floor: 2.9, pane: [.20, .80, .20, .82], sash: [SLIDE, FIXED], over: [SOLDIERS, BARE], sill: .04, crown: EDGE, frame: [BRONZE, WHITE], balcony: 1, deep: .12 }],
+  [1, 'Tudor row house', { low: 1, bay: 2.5, floor: 2.85, pane: [.18, .82, .28, .80], sash: CASEMENT, rhythm: TURNS, by: .10, over: [SOLDIERS, FLAT], quoins: .5, crown: PARAPET, frame: DARK, trim: PALE }],
   // 2: stone
   [2, 'palazzo of offices', { bay: 1.95, floor: 3.75, pane: [.13, .87, .19, .85], rhythm: THREES, by: .07, arch: ROUND, where: EDGES, over: FLAT, courses: BASE + TOP, crown: STONE, stone: -1, deep: .32, pier: .16, panel: .86 }],
   [2, 'Beaux-Arts house', { bay: 2.35, floor: 3.8, pane: [.24, .76, .09, .82], sash: CASEMENT, arch: ROUND, where: EDGES, over: [FRAMED, KEY], courses: BASE + TOP, quoins: .9, crown: STONE, stone: -1, balcony: 1, deep: .32, attic: 1, frame: DARK, trim: SAME }],
@@ -94,7 +94,7 @@ const list = [
   [8, 'panels, apartments', { bay: 2.7, floor: 3.05, pane: [.12, .88, .09, .90], sash: [FIXED, SLIDE], rhythm: TURNS, by: .16, over: BARE, sill: 0, panel: .6, crown: EDGE, balcony: 2, deep: .12, frame: [BRONZE, METAL], trim: SAME }],
 ];
 /** Two choices in one number: the first, and the sixteenths say what the others are. */
-const either = v => Array.isArray(v) ? v[0] + (v[1] + 1) / 16 + (v.length > 2 ? (v[2] + 1) / 256 : 0) : v, KEYS = ['bay', 'floor', 'deep', 'sash', ...['l', 'r', 'b', 't'], 'rhythm', 'by', 'arch', 'where', 'over', 'sill', 'quoins', 'courses', 'frame', 'panel', 'pier', 'crown', 'attic', 'stone', 'balcony', 'escape', 'trim', 'glass', 'rough', 'spare'];
+const either = v => Array.isArray(v) ? v[0] + (v[1] + 1) / 16 + (v.length > 2 ? (v[2] + 1) / 256 : 0) : v, KEYS = ['bay', 'floor', 'deep', 'sash', ...['l', 'r', 'b', 't'], 'rhythm', 'by', 'arch', 'where', 'over', 'sill', 'quoins', 'courses', 'frame', 'panel', 'pier', 'crown', 'attic', 'stone', 'balcony', 'escape', 'trim', 'glass', 'rough', 'low'];
 /** Every style: its kind of wall, name, and 28 numbers in the order of KEYS. */
 export const STYLES = list.map(([kind, name, own]) => { const s = { ...plain, ...own }, [l, r, b, t] = s.pane; Object.assign(s, { l, r, b, t }); return { kind, name, arch: s.arch, numbers: KEYS.map(k => k === 'arch' && Array.isArray(s.arch) ? s.arch[1] : either(s[k])) }; });
 /** Which style is the first of each kind; and how many there are of it. */
@@ -111,5 +111,5 @@ export const choice = (v, a) => { const b = floor(fract(v) * 16 + .001), c = flo
 /** What style() in facade.js finds for a wall on a street. */
 export function styleOf(kind, sub, seed) {
   const n = STYLES[FIRST_OF[kind] + min(sub, MANY[kind] - 1)].numbers, at = k => n[KEYS.indexOf(k)], a = fract(seed * 61.7);
-  return { bay: at('bay') * (.92 + .16 * fract(seed * 3.7)), floor: at('floor') * (.95 + .10 * seed), pane: n.slice(4, 8), rhythm: at('rhythm'), by: at('by'), arch: at('arch'), where: at('where'), over: choice(at('over'), a), attic: at('attic'), balcony: at('balcony'), escape: at('escape'), sash: choice(at('sash'), fract(seed * 23.3)), trim: choice(at('trim'), a), pier: at('pier'), stone: at('stone'), crown: choice(at('crown'), fract(seed * 31.1)) };
+  return { bay: at('bay') * (.92 + .16 * fract(seed * 3.7)), floor: at('floor') * (.95 + .10 * seed), pane: n.slice(4, 8), rhythm: at('rhythm'), by: at('by'), arch: at('arch'), where: at('where'), over: choice(at('over'), a), attic: at('attic'), balcony: at('balcony'), escape: at('escape'), low: at('low'), sash: choice(at('sash'), fract(seed * 23.3)), trim: choice(at('trim'), a), pier: at('pier'), stone: at('stone'), crown: choice(at('crown'), fract(seed * 31.1)) };
 }

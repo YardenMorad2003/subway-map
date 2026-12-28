@@ -1,7 +1,7 @@
 // Stone, brick and plaster from close by, and what each building chose of them: its trim, the shade of its brick, where its windows lie. Shader code for facade.js; walls-same.js has the same sums for shapes that sit on the walls.
 export const MASONRY = `
   // The building's style, a row of wall-styles.js: A bay, floor, depth of the windows, sash; B the window in its bay; C rhythm, how much it shifts, arch, which floors have it; D lintel, sill, corner stones, courses; E frames, panels between floors, piers, top of the wall;
-  // F height of the top floor, floors of stone, balcony, fire escape; G trim, glass, rough stone.
+  // F height of the top floor, floors of stone, balcony, fire escape; G trim, glass, rough stone, no high stoop.
   vec4 sA, sB, sC, sD, sE, sF, sG;
   /** One of two or three choices, see choice() in wall-styles.js. */
   float choice(float v, float a) { float b = floor(fract(v) * 16. + .001), c = floor(fract(v * 16.) * 16. + .01); return c > 0. && a > .72 ? c - 1. : b > 0. && a > .45 ? b - 1. : floor(v); }
