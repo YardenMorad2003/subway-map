@@ -12,7 +12,7 @@ import { free } from './bytes.js';
 
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
 /** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. from: which of our own sheets, 2 to 32 km wide, has the place.
- *  live: the city's own photo at this zoom of the web map; zoom: the federal photo outside the city; fine: our own photo with fine detail from the live one, for phones. */
+ *  live: the city's own photo at this zoom of the web map, and New Jersey's; zoom: the federal photo outside the city; fine: our own photo with fine detail from the live one, for phones. */
 const LEVELS = SMALL
   ? [{ size: 250, n: 4, below: 750, skip: 2.5, from: 0, fine: 18 }, { size: 500, n: 5, below: 5600, skip: 26, from: 0, zoom: 16 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
   : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 26, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 7, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 400, from: 2 }];
@@ -26,9 +26,10 @@ export const PHOTO = `
     if (px > skip || left < .004) return; vec2 q = floor(w / size); vec4 e = texelFetch(uSlots, ivec2(mod(q, n)) + ivec2(0, row), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
     float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part;
   }
-  vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read
+  const bool CRISP = ${!SMALL}; float crisply = 0.;   // CRISP: are there photos finer than half a metre to a pixel? crisply: how much of the last colour came from them
+  vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
     float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
-    ${LEVELS.map((l, i) => `level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);`).join('\n    ')}
+    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}`).join('\n    ')}
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
   }`;
@@ -37,21 +38,23 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), BALL = new THREE.S
 
 export class Earth {
   constructor(base, small, renderer, wind) {
-    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0; this.live = true;
-    this.heard = 0; this.lost = 0;
+    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
+    this.sites = { city: { lost: 0, pause: 0 }, nj: { lost: 0, pause: 0 }, usgs: { lost: 0, pause: 0 } };
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
     this.levels = LEVELS.map((l, i) => { const v = { ...l, i, row: ROWS[i], texture: new THREE.ExternalTexture(), held: new Map(), sheets: new Set() }; this.uniforms['uP' + i] = { value: v.texture }; return v; });
     this.whole = new THREE.ExternalTexture(); this.uniforms['uP' + LAST] = { value: this.whole };
     this.object = new THREE.Group(); this.object.add(this.sky = sky(wind));
   }
+  /** May this other site be asked now? */
+  open(site) { return performance.now() > this.sites[site].pause; }
   get waiting() { return this.jobs.size + this.done.length; }
 
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
     this.workers = Array.from({ length: this.small ? 1 : 2 }, () => new Helper(new URL('./earth-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => {
-      const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.live) { if (!data.error) this.heard++; else if (!this.heard && ++this.lost > 2) this.live = false; }   // where other sites are out of reach, our own files do
+      const j = this.jobs.get(data.id); this.jobs.delete(data.id); const site = this.sites[data.site]; if (site) { if (!data.error) site.lost = 0; else if (this.open(data.site) && ++site.lost > 3) site.pause = performance.now() + Math.min(16, 2 ** (site.lost - 4)) * 6e4; }   // where other sites are out of reach or refuse, our own files do; asked again after one minute, then two, four ...
       if (data.error) j?.no(new Error(data.error)); else j ? j.ok(data.piece) : data.piece.close?.();
     }));
     return this.started = (async () => {
@@ -60,8 +63,10 @@ export class Earth {
     })().catch(e => { this.started = null; throw e; });
   }
   /** Each state was photographed in another light; this evens it out. */
-  gain(x, z) { const t = this.light; return t.gain[t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0]; }
-  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
+  gain(x, z) { return this.light.gain[this.state(x, z)]; }
+  /** 0 is New Jersey, and wherever there is no other. */
+  state(x, z) { const t = this.light; return +(t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0); }
+  ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[(what.live ? Math.floor(what.live[0] / 500) + Math.floor(what.live[1] / 500) & 1 : id) % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
 
   /** Make the empty textures. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
   room() { this.table.image.data.fill(0); this.table.needsUpdate = true; for (const l of this.levels) { l.held.clear(); this.store(l.texture, l.n * PIECE, null); } }
@@ -89,20 +94,24 @@ export class Earth {
       for (let i = Math.ceil(cx - h); i <= cx + h; i++) for (let j = Math.ceil(cz - h); j <= cz + h; j++) {
         const slot = ((i % l.n) + l.n) % l.n + (((j % l.n) + l.n) % l.n) * l.n, at = l.held.get(slot); if (at && at.i === i && at.j === j) { at.used = now; continue; }
         const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - x, Z - z); if (d >= far + l.size) continue;
-        if (near) { BALL.center.set(X, 20, Z); BALL.radius = l.size * .75 + 20; if (!SEEN.intersectsSphere(BALL) || Math.hypot(Math.max(0, Math.hypot(X - e.x, Z - e.z) - l.size * .7), e.y * .85) * per > l.skip) continue; }   // only what is in sight, and near enough to be seen
+        if (near) { BALL.center.set(X, 20, Z); BALL.radius = l.size * .75 + 20; if (!SEEN.intersectsSphere(BALL) || Math.hypot(Math.max(0, Math.hypot(X - e.x, Z - e.z) - l.size * .7), e.y * .85) * per > l.skip * .9) continue; }   // only what is in sight, and near enough to be seen
         list.push([d / l.size + (last - l.i) * (last > 3 ? 1.3 : 2), l, i, j, slot]);
       }
     }
     list.sort((a, b) => a[0] - b[0]); for (const [, l, i, j, slot] of list.slice(0, most - this.jobs.size)) this.load(l, i, j, slot);
   }
-  load(l, i, j, slot) {
+  load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if ((l.live || l.fine) && own && this.live) what = { ...own, live: [west, north, l.size, l.live || l.fine], fine: !!l.fine };
+    if ((l.live || l.fine) && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live || l.fine], fine: !!l.fine };
     else if (side === PIECE && own) what = own;
-    else if (l.zoom && this.live) what = { live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
+    else if (l.live && west < -5000 && this.state(west, -north) === 0 && this.open('nj') && this.open('usgs') && !alone) { if (l.live < 20) what = { site: 'nj', live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
+    else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
-    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => { if (l.held.get(slot) === mine) setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), what.live && !(own && side === PIECE) ? 6e4 : 4000); });
+    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {
+      if (l.held.get(slot) !== mine) return; const again = ms => setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), ms);
+      if (!what.live) again(4000); else if (!alone && (own ? side === PIECE : l.live && l.zoom)) this.load(l, i, j, slot, true); else again(6e4);   // our own photo instead, if there is one of that size
+    });
   }
   mark(l, slot, m, fade) { const { data, width } = this.table.image; data.set([m.i, m.j, fade, 0], (slot % l.n + (l.row + Math.floor(slot / l.n)) * width) * 4); this.table.needsUpdate = true; }
 
