@@ -5,7 +5,7 @@ from kit import Building, circle, drawn, modelled, place, plain, rect, style
 
 
 def one_wtc():
-    b = Building('One World Trade Center', -5335.6, -1887.2); glass = style('wtc1', '64747e', '596b79', '5a6b76', bay=1.52, floor=4.05, x=(.03, .97), y=(.12, 1), shine=.8, gloss=1, vary=.18); base = style('wtc1 base', '80888c', '67747b', bay=1.2, floor=19, x=(.2, .8), y=(.02, .98), shine=.4, gloss=.8, vary=.3, night=.15); edge = style('wtc1 edge', '909496', kind='solid', shine=.5); mast = style('wtc1 mast', 'b9bcbd', kind='solid', shine=.3, night=.5); ring = style('wtc1 ring', 'a1a5a7', kind='solid', shine=.2)
+    b = Building('One World Trade Center', -5335.6, -1887.2); glass = style('wtc1', '4c585f', '45535d', '46535b', bay=1.52, floor=4.05, x=(.03, .97), y=(.12, 1), shine=.8, gloss=1, vary=.18); base = style('wtc1 base', '5e6466', '4e585d', bay=1.2, floor=19, x=(.2, .8), y=(.02, .98), shine=.4, gloss=.8, vary=.3, night=.15); edge = style('wtc1 edge', '747779', kind='solid', shine=.5); mast = style('wtc1 mast', 'b9bcbd', kind='solid', shine=.3, night=.5); ring = style('wtc1 ring', 'a1a5a7', kind='solid', shine=.2)
     c = lambda r, start: np.array([(r * np.cos(np.radians(start + 90 * k)), r * np.sin(np.radians(start + 90 * k))) for k in range(4)]); low, high = c(44.2, 18), c(31.1, 63); b.prism(low, 0, 57, base, False)
     for i in range(4):   # square at the foot, a square turned by 45 degrees at the top, eight tall triangles between
         j = (i + 1) % 4; b.face([(*low[i], 57), (*low[j], 57), (*high[i], 413)], glass); b.face([(*low[j], 57), (*high[j], 413), (*high[i], 413)], glass)
@@ -16,7 +16,7 @@ def one_wtc():
 
 
 def three_wtc():
-    glass = style('wtc3', '677379', '51626c', '5b686e', bay=1.5, floor=4.1, x=(.04, .96), y=(.14, .98), shine=.5, gloss=1, vary=.25); brace = style('wtc3 braces', 'a8adaf', kind='solid', shine=.35); b = drawn('3 World Trade Center', plain(glass), turn=-25.6)
+    glass = style('wtc3', '4e575c', '404d55', '465156', bay=1.5, floor=4.1, x=(.04, .96), y=(.14, .98), shine=.5, gloss=1, vary=.25); brace = style('wtc3 braces', 'a8adaf', kind='solid', shine=.35); b = drawn('3 World Trade Center', plain(glass), turn=-25.6)
     q = np.concatenate([p for _, p in b.faces if p[:, 2].max() > 300]); q = np.c_[q[:, :2] @ b.R.T, q[:, 2]]; x0, x1, y0, y1 = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
     for x, y, u, v in ((x0, None, y0, y1), (x1, None, y0, y1)):   # steel braces stand out on the two short sides
         out = .5 * np.sign(x - (x0 + x1) / 2)
@@ -24,12 +24,12 @@ def three_wtc():
     return b
 
 
-def four_wtc(): return drawn('4 World Trade Center', plain(style('wtc4', '727e84', '5f7079', '68767d', bay=1.52, floor=4.1, x=(.03, .97), y=(.05, 1), shine=.8, gloss=1, vary=.12)), turn=29)
-def seven_wtc(): return drawn('7 World Trade Center', plain((22, style('wtc7 base', '7e8283', '636a6c', bay=.6, floor=22, x=(.3, .7), y=(.02, .98), shine=.5, gloss=.6, night=.2)), (999, style('wtc7', '6f7b81', '596b74', '67747a', bay=1.52, floor=4.1, x=(.03, .97), y=(.16, 1), shine=.7, gloss=1, vary=.2))), cuts=[22])
+def four_wtc(): return drawn('4 World Trade Center', plain(style('wtc4', '545d62', '49565d', '4e595e', bay=1.52, floor=4.1, x=(.03, .97), y=(.05, 1), shine=.8, gloss=1, vary=.12)), turn=29)
+def seven_wtc(): return drawn('7 World Trade Center', plain((22, style('wtc7 base', '5c5f60', '4c5153', bay=.6, floor=22, x=(.3, .7), y=(.02, .98), shine=.5, gloss=.6, night=.2)), (999, style('wtc7', '525b60', '45535a', '4e585d', bay=1.52, floor=4.1, x=(.03, .97), y=(.16, 1), shine=.7, gloss=1, vary=.2))), cuts=[22])
 
 
 def oculus():
-    b = Building('Oculus', *place(40.7115, -74.0113), -39.8); white, skin, light = style('oculus', 'd3d4d3', kind='solid', shine=.08, night=.35), style('oculus skin', 'a7adaf', '5a686d', bay=2, floor=60, x=(.2, .8), y=(0, 1), shine=.2, gloss=.7, night=.3), style('oculus glass', '67747b', kind='solid', shine=.9, night=.5)
+    b = Building('Oculus', *place(40.7115, -74.0113), -39.8); white, skin, light = style('oculus', 'd3d4d3', kind='solid', shine=.08, night=.35), style('oculus skin', 'a7adaf', '465055', bay=2, floor=60, x=(.2, .8), y=(0, 1), shine=.2, gloss=.7, night=.3), style('oculus glass', '4e585d', kind='solid', shine=.9, night=.5)
     ridge = lambda u: 20 + 16.5 * np.cos(np.clip((u + 8) / 52, -1, 1) * np.pi / 2) ** .8; rise = lambda v: .62 * v + .003 * v * v   # both read from the laser scan of 2017
     us = np.arange(-54, 38.1, 2.); half = lambda u: 17.5 * np.sqrt(max(1 - ((u + 8) / 49) ** 2, .02)); north = lambda u: np.interp(u, [-54, -40, -20, 10, 32, 38], [9, 19, 30, 47, 44, 28]); south = lambda u: np.interp(u, [-54, -50, -18, 4, 38], [27, 37, 35, 29, 9])
     for s, reach in ((1, north), (-1, south)):
@@ -44,7 +44,7 @@ def oculus():
 
 
 def spruce():
-    steel = style('spruce', '808486', '31393e', bay=1.6, floor=3.1, x=(.22, .78), y=(.24, .82), shine=.45, gloss=.8, vary=.4); brick = style('spruce base', '915942', '272a2d', bay=3, floor=4.5, x=(.25, .75), y=(.2, .8), deep=.3)
+    steel = style('spruce', '7f8385', '31393e', bay=1.6, floor=3.1, x=(.22, .78), y=(.24, .82), shine=.45, gloss=.8, vary=.4); brick = style('spruce base', '86604f', '2d3134', bay=3, floor=4.5, x=(.25, .75), y=(.2, .8), deep=.3)
     b = modelled('8 Spruce Street', 1087485, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .6 else brick if hi < 30 else steel if hi - lo < 9 else 'spruce'); out = []; k = [i for i, (s, p) in enumerate(b.faces) if len(p) == 4 and np.ptp(p[:, 2]) > 9 and p[:, 2].max() > 30]
     for i in k:   # the steel ripples: each wall is cut into strips that swell and fall back
         p = b.faces[i][1]; lo, hi = p[:, 2].min(), p[:, 2].max(); a, c = p[p[:, 2] < lo + .1][:2]; d = (c - a)[:2]; L = np.hypot(*d)
@@ -56,7 +56,7 @@ def spruce():
 
 
 def leonard():
-    b = Building('56 Leonard Street', *place(40.71766, -74.0063), 60.8); slab = style('leonard slab', 'b1b0ac', kind='solid'); glass = style('leonard', 'a6a6a2', '4f5e67', '768187', bay=2.4, floor=3.9, x=(.05, .95), y=(.13, 1), gloss=.95, vary=.5); W, D = 24., 34.; rng = np.random.default_rng(56); z = 0   # which rooms stick out is made up; how the stack loosens towards the top is not
+    b = Building('56 Leonard Street', *place(40.71766, -74.0063), 60.8); slab = style('leonard slab', 'b1b0ac', kind='solid'); glass = style('leonard', 'a6a6a2', '3f4a52', '768187', bay=2.4, floor=3.9, x=(.05, .95), y=(.13, 1), gloss=.95, vary=.5); W, D = 24., 34.; rng = np.random.default_rng(56); z = 0   # which rooms stick out is made up; how the stack loosens towards the top is not
     while z < 250:
         loose = 0 if z < 15 else 1.6 if z < 45 else .55 if z < 185 else 3.4; n = 2 if z > 185 else 1; h = 3.9 * n; dx, dy = rng.uniform(-loose, loose, 2); w, d = W + rng.uniform(-loose, loose), D + rng.uniform(-loose, loose)
         if z > 195: w, d = W * rng.uniform(.7, 1.02), D * rng.uniform(.68, 1.02); dx, dy = rng.uniform(-1, 1) * (W - w) / 2 * 1.5, rng.uniform(-1, 1) * (D - d) / 2 * 1.5
@@ -67,17 +67,17 @@ def leonard():
     return b
 
 
-def chase_plaza(): return modelled('28 Liberty Street', 1001021, plain(style('liberty', 'a7aaaa', '262c31', '7f8486', bay=1.47, floor=3.95, x=(.14, .86), y=(.28, .96), every=6, thick=.17, shine=.25, gloss=.8, vary=.5, deep=.3)))
-def one_liberty(): return modelled('One Liberty Plaza', 1001068, plain(style('one liberty', '292726', '2c3134', '212020', bay=7.6, floor=4.2, kind='bands', x=(.05, .95), y=(.4, .96), gloss=.7, vary=.4, deep=.6)))
+def chase_plaza(): return modelled('28 Liberty Street', 1001021, plain(style('liberty', '989b9b', '2c3338', '74797b', bay=1.47, floor=3.95, x=(.14, .86), y=(.28, .96), every=6, thick=.17, shine=.25, gloss=.8, vary=.5, deep=.3)))
+def one_liberty(): return modelled('One Liberty Plaza', 1001068, plain(style('one liberty', '292726', '31363a', '212020', bay=7.6, floor=4.2, kind='bands', x=(.05, .95), y=(.4, .96), gloss=.7, vary=.4, deep=.6)))
 
 
 def long_lines():
-    c = '957b6e'; wall = style('long lines', c, '715b51', bay=4.6, floor=60, x=(.42, .58), y=(0, 1), gloss=0, vary=0, deep=.5); vent = style('long lines vents', c, '322c28', bay=4.6, floor=12, x=(.12, .88), y=(.08, .92), gloss=.05, deep=2.)
+    c = '927c72'; wall = style('long lines', c, '58473f', bay=4.6, floor=60, x=(.42, .58), y=(0, 1), gloss=0, vary=0, deep=.5); vent = style('long lines vents', c, '39322f', bay=4.6, floor=12, x=(.12, .88), y=(.08, .92), gloss=.05, deep=2.)
     return modelled('33 Thomas Street', 1085517, plain((46, wall), (58, vent), (142, wall), (154, vent), (999, wall)), turn=-30.8, cuts=[46, 58, 142, 154])
 
 
 def financial():
-    c = '998a7b'; low = style('wfc low', c, '323d45', bay=2.9, floor=3.95, x=(.27, .73), y=(.28, .78), gloss=.8, deep=.2); mid = style('wfc mid', c, '3c4b55', bay=2.9, floor=3.95, x=(.17, .83), y=(.16, .86), gloss=.9, vary=.3); high = style('wfc high', '8b8881', '475862', bay=2.9, floor=3.95, x=(.06, .94), y=(.07, .95), shine=.2, gloss=.95, vary=.3); copper = style('wfc roof', '688678', kind='solid', shine=.05, night=.15); garden = style('winter garden', 'c1c5c6', '6f7b81', bay=3, floor=3, x=(.06, .94), y=(.06, .94), shine=.3, gloss=.9, night=.4)
+    c = '988a7c'; low = style('wfc low', c, '303a42', bay=2.9, floor=3.95, x=(.27, .73), y=(.28, .78), gloss=.8, deep=.2); mid = style('wfc mid', c, '334049', bay=2.9, floor=3.95, x=(.17, .83), y=(.16, .86), gloss=.9, vary=.3); high = style('wfc high', '7b7871', '39474f', bay=2.9, floor=3.95, x=(.06, .94), y=(.07, .95), shine=.2, gloss=.95, vary=.3); copper = style('wfc roof', '6b8579', kind='solid', shine=.05, night=.15); garden = style('winter garden', 'c8cdce', '525c60', bay=3, floor=3, x=(.06, .94), y=(.06, .94), shine=.3, gloss=.9, night=.4)
     def tower(name, bin_, top): return modelled(name, bin_, plain((55, low), (110, mid), (top, high), (999, copper), slope=copper), turn=17.5 if bin_ != 1000057 else 0, cuts=[55, 110, top])
     two = drawn('2 World Financial Center', lambda z, n, c, lo, hi, a: (copper if z > 179 else garden if 23 < hi < 41 and abs(n[2]) > .1 and abs(n[2]) < .98 else None if abs(n[2]) > .9 else mid) if abs(n[2]) > .3 or z > 179 else low if z < 55 else mid if z < 110 else high, turn=17, cuts=[55, 110], title='2 World Financial Center (225 Liberty)')
     return [tower('1 World Financial Center (200 Liberty)', 1000057, 150), two, tower('3 World Financial Center (200 Vesey)', 1000059, 183), tower('4 World Financial Center (250 Vesey)', 1000060, 146)]

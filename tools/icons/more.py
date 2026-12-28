@@ -49,10 +49,10 @@ ROWS = [
 def buildings():
     out = []
     for name, bin_, wall, glass, sill, rest in ROWS: style(name, wall, glass, sill, **rest); out.append(modelled(name, bin_, plain(name)))
-    by = {b.name: b for b in out}; b = by['383 Madison Avenue']; crown = style('383 crown', '6f797e', '758288', bay=1.6, floor=4, x=(.05, .95), y=(.05, .95), shine=.4, gloss=1, night=.9); top = max(p[:, 2].max() for _, p in b.faces)
+    by = {b.name: b for b in out}; b = by['383 Madison Avenue']; crown = style('383 crown', '535a5e', '565f64', bay=1.6, floor=4, x=(.05, .95), y=(.05, .95), shine=.4, gloss=1, night=.9); top = max(p[:, 2].max() for _, p in b.faces)
     from kit import NAMES
     b.faces = [(NAMES[crown] if s and p[:, 2].min() > top - 30 else s, p) for s, p in b.faces]
-    b = by['140 Broadway']; red = style('red cube', 'be2a1c', kind='solid'); x, y = b.R @ ((-74.01041 + 73.95) * 84478 - b.x, (40.70857 - 40.73) * 111049 - b.y)   # Noguchi's cube, standing on one corner
+    b = by['140 Broadway']; red = style('red cube', 'a4514e', kind='solid'); x, y = b.R @ ((-74.01041 + 73.95) * 84478 - b.x, (40.70857 - 40.73) * 111049 - b.y)   # Noguchi's cube, standing on one corner
     import numpy as np
     import shapely
     s = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)], float) - .5; a, c = np.radians(42), np.radians(20); r = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]]) @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]]) @ np.array([[1, 0, 0], [0, np.cos(.5), -np.sin(.5)], [0, np.sin(.5), np.cos(.5)]]); q = s * (3.6, 3.6, 5.6) @ r.T; q = q + (x, y, -q[:, 2].min())
