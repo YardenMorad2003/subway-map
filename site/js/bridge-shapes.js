@@ -285,7 +285,7 @@ export function raised(b, fine, key) {
     for (let i = 0; i < N; i++) {
       const p = pts[i], s = sides[i], d = i ? hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0; along += d; const row = [-1, 1].map(q => g.corner(P(p[0] + s[0] * q * wide / 2, p[1] + s[1] * q * wide / 2, p[2] + .03), [0, 1, 0], [along, wide / 2 + (way < 0 ? -q : q) * wide / 2, look])); if (was) g.i.push(was[0], was[1], row[0], row[0], was[1], row[1]); was = row; path.push(p[0], p[1], p[2]);
       if (i) while (next < d && flags) { const t = next / d, a = pts[i - 1], x = a[0] + (p[0] - a[0]) * t, y = a[1] + (p[1] - a[1]) * t, h = a[2] + (p[2] - a[2]) * t, q = flags & 2 ? 1 : -1, ox = s[0] * q, oy = s[1] * q, e = wide / 2 + .7, bx = x + ox * e, by = y + oy * e; next += 44; if (h < 1.4) continue; const T = 9.5, S = [-s[1], 0, -s[0]];
-        g.color('#8b9195', STEEL); if (fine) { g.bar(P(bx, by, h), P(bx, by, h + T), .16, .16); g.bar(P(bx, by, h + T), P(bx - ox * 2.4, by - oy * 2.4, h + T + .5), .09, .09, S); g.color('#f4ead2', LAMP); g.bar(P(bx - ox * 2.2, by - oy * 2.2, h + T + .42), P(bx - ox * 3, by - oy * 3, h + T + .5), .28, .12, S, true, false); g.color('#ffffff', MARKS); }
+        if (fine) { const was = g.tint; g.color('#8b9195', STEEL); g.bar(P(bx, by, h), P(bx, by, h + T), .16, .16); g.bar(P(bx, by, h + T), P(bx - ox * 2.4, by - oy * 2.4, h + T + .5), .09, .09, S); g.color('#f4ead2', LAMP); g.bar(P(bx - ox * 2.2, by - oy * 2.2, h + T + .42), P(bx - ox * 3, by - oy * 3, h + T + .5), .28, .12, S, true, false); g.tint = was; }
         g.lights.push(...P(bx - ox * 2.6, by - oy * 2.6, h + T + .3), 1); } next -= d;
     }
     if (sign_ && fine && N > 1) {   // the exit's number, beside the ramp

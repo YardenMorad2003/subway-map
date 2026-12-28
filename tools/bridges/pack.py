@@ -124,7 +124,11 @@ def walk(k, end, h, wide, name):
             if g >= 0: done = z; break
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(line), axis=0).T))] if len(line) > 1 else np.zeros(1); need = h / SLOPE
     if done is not False and done is not None and d[-1] < need + done / SLOPE + 60: return line, np.linspace(h, done, len(line)) if d[-1] < 400 else np.maximum(h - SLOPE * d, done - SLOPE * (d[-1] - d))
-    if d[-1] < need: g = unit(np.subtract(line[-1], line[-2])) if len(line) > 1 else None; return (None, None) if g is None else (line + [tuple(np.array(line[-1]) + g * 12)] if d[-1] > 40 else None, np.r_[h * np.maximum(0, 1 - d / d[-1]), 0] if d[-1] > 40 else None)
+    if d[-1] < need:
+        if d[-1] > 40: return line + [tuple(np.array(line[-1]) + unit(np.subtract(line[-1], line[-2])) * 12)], np.r_[h * np.maximum(0, 1 - d / d[-1]), 0]
+        c = np.array([p for p, _ in pts]); g = unit(c[-1] - c[max(0, len(c) - 4)]); far = np.arange(0, h / .08 + 8, 8)
+        if h < 3 or any(level(*(c[last] + g * v), h, 2.5) for v in (9, 18)): return None, None
+        return [tuple(c[last] + g * v) for v in far], np.maximum(0, h - .08 * far)   # the plan shows no road going on: straight ahead
     k = int(np.searchsorted(d, need)); f = (need - d[k - 1]) / (d[k] - d[k - 1]); p = np.array(line[k - 1]) + (np.array(line[k]) - line[k - 1]) * f; return line[:k] + [tuple(p)], np.r_[h - SLOPE * d[:k], 0]
 ramps, ways = [], []; motor = lambda e: not re.search(r'PATH|PED|BIKE|GREENWAY|FOOT|HIGH BRG|WALKWAY', e['name'])
 def wide(e): n = number(e['number_travel_lanes'], 1 if e['rw_type'] == '9' else 2); w = number(e['streetwidth'], 0) * .3048; return n, float(np.clip(w, n * 3.3 + .6, n * 3.75 + 3.4)) if w else n * 3.5 + 1.6
@@ -141,7 +145,7 @@ for k, e in enumerate(S):
         if box.distance(shapely.Point(p)) < 30: continue
         line, z = walk(k, end, h, w, e['name'])
         if line is not None and len(line) > 1: ramps.append((np.array(line), np.maximum(z, 0), n, w, e['trafdir'], end, e['name']))
-print('ramps', len(ramps), round(sum(shapely.LineString(r[0]).length for r in ramps)), 'm')
+print('ramps', len(ramps), sum(r[1][0] > 3 and np.allclose(np.diff(np.diff(r[0], axis=0), axis=0), 0) for r in ramps), 'of them straight ahead', round(sum(shapely.LineString(r[0]).length for r in ramps)), 'm')
 
 # --- lanes: stretches of the street plan that lie on a deck
 def smooth(line, h):
