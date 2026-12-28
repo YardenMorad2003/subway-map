@@ -89,6 +89,15 @@ export function placed(m, uniforms) {
   }; return m;
 }
 
+/** One record of more.mjs may stand for many things: a row of docks with bikes in some of them, racks, newspaper boxes. How many bikes there are, and their colours, is made up. */
+function unpack(kind, x, y, turn, v, zone, put, keep) {
+  const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
+  if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
+  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
+  if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
+  put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
+}
+
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
@@ -157,7 +166,7 @@ export class Things {
     c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, rows = [], stops = new Map(), lights = [], net = new Map(); let door = 0;   // the records are stored byte by byte
     const put = (kind, x, y, turn, v) => { rows.push(kind, x, y, turn, v); const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8); if (!net.has(at)) net.set(at, []); net.get(at).push(x, y); }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
     for (let q = 0; q < own; q++) {
-      const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { this.unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
+      const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
       put(kind, x, y, turn, isCar(kind) ? -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
     }
     const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j); if (l) for (let t = 0; t < l.length; t += 2) if (Math.hypot(l[t] - x, l[t + 1] - y) < r) return false; } return true; };
@@ -177,15 +186,6 @@ export class Things {
     if (c.glow) { this.lights.remove(c.glow); c.glow.geometry.dispose(); c.glow = null; }
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
     this.was.x = 1e9;
-  }
-
-  /** One record of more.mjs may stand for many things: a row of docks with bikes in some of them, racks, newspaper boxes. How many bikes there are, and their colours, is made up. */
-  unpack(kind, x, y, turn, v, zone, put, keep) {
-    const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
-    if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
-    if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
-    if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
-    put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
