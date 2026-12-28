@@ -35,12 +35,13 @@ export const STYLED = `
     vec3 c = wall.rgb * (1. + grain * .05 * (1. - smoothstep(.2, .9, wide.y)));
     // After dark a crown is lit by floodlights, which show what it is made of, and what is brighter than those is a lamp itself; each window has a lamp of its own, warm or cool, bright or dim, and whole floors are left.
     const vec3 FLOOD = vec3(1., .80, .54); glow = more.w * (1. - uDay); shine = wall.a; lampTone = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); if (kind == 3 || fit < .01) return c * foot;
-    float X = share(g.x, b.x, b.y, aa.x), Y = share(g.y, b.z, b.w, aa.y), pier = a.w > 0. ? share(g.x / a.w + sill.a * .5, 0., sill.a, aa.x / a.w) : 0., sharp = 1. - smoothstep(.3, .85, max(aa.x, aa.y)), who = hash(vec3(floor(g), face)), area = hash(vec3(floor(g / vec2(3., 2.)), face));
+    float X = share(g.x, b.x, b.y, aa.x), Y = share(g.y, b.z, b.w, aa.y), pier = a.w > 0. ? share(g.x / a.w + sill.a * .5, 0., sill.a, aa.x / a.w) : 0., sharp = 1. - smoothstep(.3, .85, max(aa.x, aa.y)), who = hash(vec3(floor(g), face)), area = hash(vec3(floor(vec2((g.x + 2. * mod(floor(g.y), 2.)) / 5., g.y)), face + 2.)), tone = mix(hash(vec3(floor(g / vec2(11., 6.)), face)), .5 * (area + who), sharp);   // one pane, a stretch of a floor, and for afar a patch of the front
     vec2 G = at / vec2(9., 7.8), F = fract(G), wideG = wide / vec2(9., 7.8);   // far off, single lit windows blur together, so light larger patches, as facade.js does
     float lit = mix(.05, step(.66, hash(vec3(floor(G) + 7.5, face))) * step(.12, F.x) * step(.18, F.y) * .5, 1. - smoothstep(.5, 1.4, max(wideG.x, wideG.y)));
-    vec3 pane = glass.rgb * (1. + more.x * (mix(area, who, .5 * sharp + .2) - .5)); float hole = X * Y, seen = hole;
+    float odd = step(.86, who) * sharp; vec3 pane = glass.rgb * max(1. + 2.6 * more.x * (tone - .5), .25) + vec3(.075, .080, .085) * odd; float hole = X * Y, seen = hole;
     vec2 size = vec2(b.y - b.x, b.w - b.z) * cell; bool old = kind < 2 && wall.a < .3 && more.y > .05 && size.x > .5 && size.x < 3.4 && size.y > .8 && size.y < 3.3; shades = .6; downtown = 1.;   // windows in a wall of stone or brick; all others are panes of glass from post to post
-    if (old) pane = mix(pane, vec3(.32, .31, .28), .16 * (1. - sharp));
+    if (old) { pane = mix(pane, vec3(.32, .31, .28), .16 * (1. - sharp)); if (kind == 0) sill.rgb *= fract(float(id_) * .618) < .5 ? .66 : .86; }   // panels between the floors, darker than the piers
+    if (wall.a < .3) c *= 1. + .8 * sooty(at + face * vec2(1.7, 2.3));   // rain and soot
     if (kind == 2) {   // a net of triangles; the floors show through it
       float up = g.x + g.y, down = g.x - g.y, w = aa.x + aa.y, net = max(max(share(up, 0., sill.a, w), share(down, 0., sill.a, w)), share(g.y * 2. + sill.a * .5, 0., sill.a, aa.y * 2.)), floors = share(at.y / a.w, b.z, b.w, max(wide.y / a.w, .003));
       shine = mix(glass.a, wall.a, net); { float at_ = lit * floors * (1. - net) * (1. - uDay) * .7; if (at_ > glow) { glow = at_; lampTone = vec3(1., .72, .42); } } return mix(mix(sill.rgb, pane, floors), c, net) * foot;
@@ -68,7 +69,7 @@ export const STYLED = `
       if (wall.a >= .2 && cell.y > 2.4 && cell.y < 6.5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .007, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .007, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .5 * close * plate * max(d.x, d.y); }   // joints between plates of metal
     }
     #endif
-    bend *= 1. - hole; warp = close * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a, seen); if (uDay < 1.) {
+    bend *= 1. - hole; warp = close * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a * (old ? .25 + 1.1 * fract(who * 7.3) * sharp + .55 * (1. - sharp) : .55 + .9 * tone), seen); if (uDay < 1.) {
       vec3 key = vec3(floor(g), face); float floor_ = hash(vec3(floor(g.y), face, 4.5)), on = step(floor_ > .93 ? .12 : .60 + .32 * area, hash(key + .5)), q = hash(key + 2.7), dim = .16 + .52 * hash(key + 5.1) * hash(key + 8.3) + .10 * step(.93, floor_), at_ = mix(lit * .62 * smoothstep(.12, .22, seen), on * seen * dim, sharp) * (1. - uDay); if (inner >= 0.) at_ = mix(at_, on * inner * (.5 + .9 * dim) * (1. - uDay), close);
       vec3 flood = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); lampTone = at_ > glow ? (q < .52 ? vec3(1., .64, .30) : q < .80 ? vec3(1., .76, .46) : q < .94 ? vec3(1., .90, .72) : vec3(.70, .84, 1.)) : flood; if (at_ > glow && inner >= 0.) lampTone = mix(lampTone, innerTone, close); glow = max(glow, at_);
     }

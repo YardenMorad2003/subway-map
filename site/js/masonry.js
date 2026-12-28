@@ -19,13 +19,18 @@ export const MASONRY = `
     if (brownstone(k)) t = vec3(.80, .92, 1.);
     return wall * mix(vec3(1.), t * (.86 + .28 * b), warm) * mix(1., .93 + .14 * b, 1. - warm);
   }
+  /** Backs, and side walls between neighbours: a pale front goes round no corner, behind it comes plain brick, brown, buff or grey, now and then painted. y: how high up, 0 to 1. */
+  vec3 common_(vec3 wall, int k, float y) {
+    float a = fract(vHouse * 41.3 + vSeed * 3.1), b = fract(vSeed * 91.7), l = dot(wall, vec3(.3, .59, .11)); vec3 t = a < .30 ? vec3(.285, .190, .130) : a < .56 ? vec3(.345, .270, .195) : a < .74 ? vec3(.225, .180, .148) : a < .88 ? vec3(.255, .135, .095) : vec3(.42, .39, .345);
+    wall = mix(wall * vec3(.86, .88, .88), t * (.70 + .32 * b), smoothstep(.13, .23, l) * (k == 4 ? .25 : vFront > .4 ? .94 : .80)); return vFront > .4 && b < .45 && y < .25 + b ? wall * (a < .5 ? 1.22 : .80) : wall;   // where a lower neighbour once stood
+  }
   /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted; the style may say which. */
   vec3 trimOf(int k, vec3 wall) {
-    float f = fract(vSeed * 37.7), light_ = dot(vPaint, vec3(.3, .59, .11)); if (k == 5) return vec3(.78); if (k == 3) return vPaint * .55;
-    if (sG.x > 1.5 && sG.x < 2.5) return light_ > .40 ? wall * 1.12 : f < .5 ? vec3(.58, .54, .46) : vec3(.48, .45, .39); if (sG.x > .5 && sG.x < 1.5 || k == 2 || k == 6 || k == 8) return wall * (f < .5 ? .86 : 1.06); if (k == 7) return mix(wall, vec3(.60, .55, .47), .38);
+    float f = fract(vSeed * 37.7), light_ = dot(vPaint, vec3(.3, .59, .11)); if (k == 5) return vec3(.60); if (k == 3) return vPaint * .55;
+    if (sG.x > 1.5 && sG.x < 2.5) return light_ > .28 ? wall * 1.12 : f < .5 ? vec3(.42, .385, .33) : vec3(.36, .335, .29); if (sG.x > .5 && sG.x < 1.5 || k == 2 || k == 6 || k == 8) return wall * (f < .5 ? .86 : 1.06); if (k == 7) return mix(wall, vec3(.44, .405, .345), .38);
     if (brownstone(k)) return wall * vec3(1.05, 1.03, 1.02); if (sG.x > 2.5) return vec3(.25, .155, .11) * (.8 + .5 * f);
-    if (light_ > .33) return f < .5 ? wall * 1.08 : f < .8 ? vec3(.58, .54, .46) : vec3(.36, .33, .29);
-    return f < .30 ? vec3(.25, .155, .11) : f < .56 ? vec3(.50, .46, .38) : f < .74 ? vec3(.60, .56, .47) : f < .88 ? vec3(.36, .345, .315) : wall * .80;
+    if (light_ > .24) return f < .5 ? wall * 1.08 : f < .8 ? vec3(.42, .385, .33) : vec3(.28, .257, .226);
+    return f < .30 ? vec3(.25, .155, .11) : f < .56 ? vec3(.37, .34, .285) : f < .74 ? vec3(.44, .40, .335) : f < .88 ? vec3(.28, .268, .245) : wall * .80;
   }
   /** Where the window lies in its bay: as the style says, a little different from house to house. i counts bays from one end, n is how many there are, y the floor. */
   vec4 pane(float i, float n, float y, float last) {
@@ -47,7 +52,7 @@ export const MASONRY = `
     if (sF.y == 0. || high < 11. || sF.y < 0. && high < 19. || vFront < .9) return vec2(0.); float low = sF.y > 0. ? sF.y : high > 45. ? 3. : high > 28. ? 2. : 1.;
     return vec2(vFront > 1.5 ? max(low - shop * (sF.y > 0. || high > 28. ? 1. : 0.), 0.) : 0., sF.y < 0. && last > 6.5 && fract(vSeed * 29.9) > .5 ? (high > 40. ? 2. : 1.) : 0.);
   }
-  vec3 trimmed(vec3 wall, vec3 trim) { return dot(trim, vec3(.33)) > dot(wall, vec3(.33)) * 1.15 ? mix(trim, wall, .15) : mix(wall, vec3(.47, .43, .36), dot(wall, vec3(.33)) < .3 ? .75 : .15); }
+  vec3 trimmed(vec3 wall, vec3 trim) { return dot(trim, vec3(.33)) > dot(wall, vec3(.33)) * 1.15 ? mix(trim, wall, .15) : mix(wall, vec3(.38, .35, .295), dot(wall, vec3(.33)) < .22 ? .75 : .15); }
   /** Less light under a ledge: d metres below it, one that sticks out by "far". */
   float under(float d, float far) { return step(0., d) * exp(-max(d, 0.) / far); }
   /** Windows in threes between wide piers: these buildings need a number of bays that three goes into. */
@@ -74,10 +79,12 @@ export const MASONRY = `
   }
   /** Large stains, read the cheap way: they are soft anyway. */
   float stain(vec2 q, vec2 size) { vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 0., 8.)).r; }
+  /** The same from the air: soft streaks some metres wide, around 0. */
+  float sooty(vec2 q) { const vec2 size = vec2(34., 80.); vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 3.8, 8.)).r - .5; }
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
     float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
-    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .40 + runs * .24) * (1. - .35 * smoothstep(.25, .6, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
+    float strong = m == 7 || m == 5 ? .5 : m == 3 || m == 4 ? .7 : 1.; vec3 c = vec3(1. + strong * (a * .40 + runs * .24) * (1. - .35 * smoothstep(.2, .42, vPaint.g))); c *= 1. - strong * .30 * smoothstep(.0, .22, runs + .10 * exp(-below / 4.)) * exp(-below / 7.);
     if (m == 0 && below > 1.5) {   // mended patches, their edges along the courses
       vec2 q = at / vec2(3.36, 2.68), i = floor(q), f = fract(q); float h = hash(vec3(i, face + 51.)); if (h < .055) { vec2 lo = vec2(.05 + .3 * fract(h * 97.), .1 + .3 * fract(h * 231.)), hi = lo + vec2(.25 + .4 * fract(h * 411.), .2 + .35 * fract(h * 713.)), w = wide / vec2(3.36, 2.68) + .004; c *= mix(vec3(1.), h < .028 ? vec3(1.18, 1.16, 1.12) : vec3(.84, .86, .90), inside(lo.x, hi.x, f.x + .016 * mod(floor(at.y / .067), 2.), w.x) * inside(lo.y, hi.y, f.y, w.y)); }
     }
