@@ -105,8 +105,8 @@ function models(list, known) {
 function icons({ styles, list, base = { first: 1e9 } }, bytes) {
   const v = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), names = [], ends = [], ground = [], lobby = []; let at = 0, N = 0, T = 0, widest = 0;
   for (const [, , , , faces] of list) for (let f = 0; f < faces; f++) { const n = v[at + 1]; N += n; T += n * 3; widest = Math.max(widest, n); at += 2 + n * 3; }   // counted first, so that no list has to grow
-  const P = new Float32Array(N * 3), W = new Uint8Array(N * 4), L = new Uint8Array(N * 4), A = new Float32Array(N * 2), I = new Uint32Array(T), F = new Float64Array(widest * 3); let q = 0, t = 0; at = 0;
-  for (const [name, ox, oy, , faces] of list) { for (let f = 0; f < faces; f++) {
+  const P = new Float32Array(N * 3), W = new Uint8Array(N * 4), L = new Uint8Array(N * 4), A = new Float32Array(N * 2), I = new Uint32Array(T), fine = new Uint8Array(N), last = base.kinds ? base.first + base.kinds.length : 1e9, F = new Float64Array(widest * 3); let q = 0, t = 0; at = 0;   // fine: corners of parapets and of strips narrower than 80 cm, which nobody sees from far away; not where a building consists of them
+  for (const [name, ox, oy, , faces] of list) { const from = q; let strips = 0, area = 0; for (let f = 0; f < faces; f++) {
     const id = v[at++], n = v[at++]; let nx = 0, ny = 0, nz = 0, least = 1e9, most = -1e9;
     for (let i = 0; i < n; i++, at += 3) { F[i * 3] = ox + v[at] / 20; F[i * 3 + 1] = v[at + 2] / 20; F[i * 3 + 2] = -oy - v[at + 1] / 20; }
     const c = (i, k) => F[i % n * 3 + k]; let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, c(i, 1));   // how far below the top of its wall each corner is, see styled()
@@ -116,11 +116,12 @@ function icons({ styles, list, base = { first: 1e9 } }, bytes) {
     const wide = Math.floor(fit * 64), rest = Math.round((fit * 64 - wide) * 255), skew = Math.abs(ny) > .97 * Math.hypot(nx, ny, nz), way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;   // way: where it faces, for city.js
     for (let i = 0; i < n; i++) { const k = q + i; for (let a = 0; a < 3; a++) P[k * 3 + a] = F[i * 3 + a]; A[k * 2] = ox + tx * least; A[k * 2 + 1] = -oy + tz * least; W[k * 4] = id ? wide : 176; W[k * 4 + 1] = id ? rest : 171; W[k * 4 + 2] = id ? way : 162; W[k * 4 + 3] = id ? 160 : 144; L[k * 4] = skew ? 236 : 225; L[k * 4 + 1] = Math.min(255, (peak - c(i, 1)) / 2); L[k * 4 + 2] = id & 255; L[k * 4 + 3] = id >> 8; }
     if (id && Math.abs(ny) < .1 * Math.hypot(nx, ny, nz)) { let a = 1e9, b = -1e9, low = 1e9, top = 0; for (let i = 0; i < n; i++) { const u = (c(i, 0) - ox) * tx + (c(i, 2) + oy) * tz; low = Math.min(low, c(i, 1)); top = Math.max(top, c(i, 1)); if (c(i, 1) < 1) { a = Math.min(a, u); b = Math.max(b, u); } } if (low < .6 && top > 3.2 && b - a > 3) { const o = (c(0, 0) - ox) * -tz + (c(0, 2) + oy) * tx; const row = [ox + tx * a - tz * o, oy - tz * a - tx * o, tx, -tz, b - a, ...styles[id].slice(8, 11)]; if (id >= base.first && styles[id][2] < 3) lobby.push(...row, top, bay, +base.kinds[id - base.first], names.length); else ground.push(...row); } }
+    if (id >= last) fine.fill(2, q, q + n); else { const size = Math.hypot(nx, ny, nz) / 2; let long = 0; for (let i = 0; i < n; i++) long = Math.max(long, Math.hypot(c(i, 0) - c(i + 1, 0), c(i, 1) - c(i + 1, 1), c(i, 2) - c(i + 1, 2))); area += size; if (size < .8 * long) { strips += size; fine.fill(1, q, q + n); } }
     if (n < 5) for (let i = 2; i < n; i++) { I[t++] = q; I[t++] = q + i - 1; I[t++] = q + i; }
     else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const k of earcut(flat)) I[t++] = q + k; }
     q += n;
-  } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
-  const index = I.slice(0, t); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, high: tops(P, index), styles };
+  } if (strips > .06 * area) for (let i = from; i < q; i++) if (fine[i] < 2) fine[i] = 0; names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
+  const index = I.slice(0, t); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: tops(P, index), styles };
 }
 /** Where these towers stand, in steps of STEP metres, and how high: [x, y, metres] over and over, sorted by x and then y. City.over() looks there. */
 function tops(P, I) {

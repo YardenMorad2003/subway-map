@@ -47,8 +47,13 @@ function photographed(m, real, kind, lawns) {
       .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${kind === TELL.DECK ? 'float sea = smoothstep(.12, .36, (max(found.g, found.b) - found.r) / max(dot(found, vec3(.3, .59, .11)), .02)); found = mix(found, vec3(.30, .285, .25) * (.92 + .12 * fract(sin(dot(floor(vSpot / 3.), vec2(12.99, 78.23))) * 437.6)), sea);' : ''} ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
   };
 }
-/** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. `ends` says where in the list of triangles each building ends. In each tile all walls come first, and its `runs` say whose they are; then follow the roofs. */
-function tiles(g, size, ends) {
+/** Triangles that show from far away, and those that don't. */
+function coarse(list, fine) {
+  if (!fine) return [list, new Uint32Array(0)]; let n = 0, a = 0, b = 0; for (let i = 0; i < list.length; i += 3) if (fine[list[i]]) n += 3; const large = new Uint32Array(list.length - n), small = new Uint32Array(n);
+  for (let i = 0; i < list.length; i += 3) for (let k = 0, f = fine[list[i]]; k < 3; k++) if (f) small[b++] = list[i + k]; else large[a++] = list[i + k]; return [large, small];
+}
+/** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. `ends` says where in the list of triangles each building ends. In each tile all walls come first, and its `runs` say whose they are; then follow the roofs, and at the end what is too small to see from far away, by the corners marked in `fine`. */
+function tiles(g, size, ends, fine) {
   const p = g.attributes.position.array, all = g.index.array, lists = new Map(), mine = new Uint16Array(all.length / 3), out = []; let who = 0;
   for (let i = 0; i < all.length; i += 3) {
     const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = Math.floor((p[a] + p[b] + p[c]) / 3 / size) * 1000 + Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size); let l = lists.get(k); if (!l) lists.set(k, l = { id: lists.size, n: 0 }); mine[i / 3] = l.id; if (ends) { while (i >= ends[who]) who++; if (l.who !== who) { l.who = who; (l.runs ||= []).push(l.n); } } l.n += 3;
@@ -56,8 +61,8 @@ function tiles(g, size, ends) {
   const made = [...lists.values()]; for (const l of made) { l.list = new Uint32Array(l.n); l.n = 0; } for (let i = 0; i < all.length; i += 3) { const l = made[mine[i / 3]]; for (let q = 0; q < 3; q++) l.list[l.n++] = all[i + q]; }
   for (const { list, runs = [0] } of made) {
     const t = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const [name, a] of Object.entries(g.attributes)) t.setAttribute(name, a); for (const i of list) box.expandByPoint(v.fromArray(p, i * 3)); t.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const sorted = new Uint32Array(list.length), roofs = []; let start = 0; t.runs = runs.map((from, i) => { const own = list.subarray(from, runs[i + 1]), [w, r] = apart(p, own), run = { start, count: w.length, box: boxOf(p, own) }; sorted.set(w, start); start += w.length; roofs.push(r); return run; });
-    roofs.forEach((r, i) => { sorted.set(r, start); t.runs[i].roof = start; t.runs[i].roofs = r.length; start += r.length; }); t.setIndex(new THREE.BufferAttribute(sorted, 1)); out.push(t);
+    const sorted = new Uint32Array(list.length); let start = 0; const each = runs.map((from, i) => apart(p, list.subarray(from, runs[i + 1])).flatMap(l => coarse(l, fine))); t.runs = runs.map((from, i) => ({ box: boxOf(p, list.subarray(from, runs[i + 1])) }));
+    for (const [k, at, many] of [[0, 'start', 'count'], [2, 'roof', 'roofs'], [1, 'ledge', 'ledges'], [3, 'rim', 'rims']]) each.forEach((v, i) => { sorted.set(v[k], start); t.runs[i][at] = start; t.runs[i][many] = v[k].length; start += v[k].length; }); t.setIndex(new THREE.BufferAttribute(sorted, 1)); out.push(t);
   }
   return out;
 }
@@ -181,7 +186,7 @@ ${ROOF}
   async start(first) {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
-    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size, g.names && g.ends)) { const part = m.clone(); part.geometry = lean(t); this.boxed(part); this.pair(part, g.names); this.icons.add(part); } this.changed = true; };
+    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size, g.names && g.ends, g.fine)) { const part = m.clone(); part.geometry = lean(t); this.boxed(part); this.pair(part, g.names); this.icons.add(part); } this.changed = true; };
     const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r) }; this.lanes.have = this.farCars.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
@@ -252,7 +257,7 @@ ${ROOF}
   cull(camera, x, y, D) {
     if (this.inbox.length) this.take();
     const e = camera.position, { cover, view, scale } = this, { planes } = view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), low = D < 1500 && e.y < 250 && !(scale < .999) && this.glass.uSolid.value > .98;
-    this.eye = { x: e.x, y: -e.z }; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
+    this.eye = { x: e.x, y: -e.z, h: e.y }; this.crisp = .35 * this.earth.gl.drawingBufferHeight * camera.projectionMatrix.elements[5]; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
     const flat = [0, 0, 0, 0, 22], squat = low && ((b, at) => { for (let k = 0; k < 4; k++) flat[k] = b[at + k]; return cover.box(flat[0], flat[1], flat[2], flat[3], 22); });   // low houses are at most that high
     // Further away than this a pixel covers more than 12 cm of a wall, wherever in the picture it is, and closeUp() in facade.js has nothing to say.
@@ -264,18 +269,21 @@ ${ROOF}
     for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain, sees); } for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
   }
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows. */
-  dress(m, plain, sees, k = 1) {
+  dress(m, plain, sees, k = 1, dull = this.afar(m.userData.box)) {
     const { runs } = m.geometry, list = m.geometry.groups = m.userData.lists[k] ||= [], far = plain(m.userData.box), shown = this.shown ||= []; let n = 0;
     const put = (start, count, by) => { if (!count) return; const last = list[n - 1]; if (n && last.materialIndex === by && start - last.start - last.count < 900) { last.count = start + count - last.start; return; } const g = list[n++] ||= {}; g.start = start; g.count = count; g.materialIndex = by; };   // a few hundred triangles out of sight cost less than another call
     for (let i = 0; i < runs.length; i++) { const r = runs[i]; if (shown[i] = runs.length < 2 || sees(r.box)) put(r.start, r.count, far || plain(r.box) ? 1 : 0); }
-    for (let i = 0; i < runs.length; i++) if (shown[i]) put(runs[i].roof, runs[i].roofs, 1); list.length = n;
+    for (let i = 0; i < runs.length; i++) if (shown[i]) put(runs[i].roof, runs[i].roofs, 1);
+    if (!dull) { for (let i = 0; i < runs.length; i++) if (shown[i]) put(runs[i].ledge, runs[i].ledges, far || plain(runs[i].box) ? 1 : 0); for (let i = 0; i < runs.length; i++) if (shown[i]) put(runs[i].rim, runs[i].rims, 1); } list.length = n;
   }
+  /** Whether a pixel covers more than 70 cm of what is in this box, so that parapets and narrow strips can't be seen. */
+  afar(b) { const { x, y, h } = this.eye; return Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * Math.min(1, this.scale ?? 1))) > this.crisp; }
   undress(m) { m.geometry.groups = m.userData.lists[0]; }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
     const { D } = this.look, high = Math.min(1, this.scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high);
     for (const m of this.near.children) { const u = m.userData; m.visible = u.on && sees(u.box); const list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (m.visible) this.pick(u, list, D, true, sees, D < 900 ? 150 : -1, D < 1800 ? 'far' : 'tall'); }
-    for (const m of this.icons.children) { m.visible = sees(m.userData.box); if (m.visible) this.dress(m, () => true, sees, 2); }
+    for (const m of this.icons.children) { m.visible = sees(m.userData.box); if (m.visible) this.dress(m, () => true, sees, 2, D > 900); }
   }
   /** Write the triangles to draw of one part into `list`: tiles nearer than `full` to the place looked at in their full shape, the others as `rest` says: 'far', 'big' without small houses, or 'tall' ones only. */
   pick(u, list, D, fine, sees, full, rest, squat, plain = () => true) {
@@ -293,7 +301,7 @@ ${ROOF}
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
       this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall');   // low houses hardly show from further away
     }
-    for (const m of this.icons.children) { m.visible = sees(m.userData.box); if (m.visible) this.dress(m, () => true, sees); }
+    for (const m of this.icons.children) { m.visible = sees(m.userData.box); if (m.visible) this.dress(m, () => true, sees, 1, true); }
   }
   whole() { for (const m of this.near.children) { m.visible = m.userData.on; m.geometry.groups = m.userData.whole; } for (const m of this.icons.children) { m.visible = true; this.undress(m); } }
 
