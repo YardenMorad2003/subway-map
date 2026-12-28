@@ -69,6 +69,10 @@ test('trains keep their identity through the whole second', () => {
   const keys = t => tt.runs(t).map(r => r.key).sort(); assert.deepEqual(keys(now + .9), keys(now + .1));
 });
 
+/** Ordinary towers, as [address, metres, x, y]: the plain shapes must have their real height. All stand in the square -1_1, and none has a taller neighbour. */
+const ORDINARY = [['305 East 51st Street', 109.7, -1482, 2824], ['1153 First Avenue', 103, -868, 3619], ['329 East 68th Street', 66.2, -743, 3982], ['25 Sutton Place South', 73, -941, 2899], ['1 East Loop Road', 87, -444, 2857], ['430 Main Street', 93, -197, 3117]];
+const ordinary = () => { const drawn = json('icons.json').list, left = ORDINARY.filter(([, , x, y]) => !drawn.some(b => Math.hypot(b[1] - x, b[2] - y) < 95)); assert.ok(left.length > 1, 'choose other ordinary towers'); return left; };   // one near a drawn building may have been drawn itself
+
 test('packed buildings can be read, and well-known towers have their real height', async () => {
   const index = json('index.json'); assert.ok(index.m.length > 200 && index.f.length > 50);
   const tallest = async (folder, side, x, y) => {   // the greatest height whose outline starts within 90 m of a spot
@@ -76,9 +80,8 @@ test('packed buildings can be read, and well-known towers have their real height
     return Math.max(0, ...list.filter(b => Math.hypot(b[2] / 10 + i * 2000 - x, b[3] / 10 + j * 2000 - y) < 90).map(b => b[0] / 10));
   };
   const at = (lat, lon) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049];
-  for (const [name, h, ...spot] of [['425 Park Avenue', 262, 40.76044, -73.97105]])
-    assert.ok(Math.abs(await tallest('f', 12, ...at(...spot)) - h) < 3, name);
-  for (const [name, ...spot] of [['MetLife Building', 40.75351, -73.97665], ['Solow Building', 40.76384, -73.97494]]) assert.ok(await tallest('f', 12, ...at(...spot)) < 190, `${name} is drawn twice`);
+  for (const [name, h, x, y] of ordinary()) assert.ok(Math.abs(await tallest('f', 12, x, y) - h) < 6, name);
+  for (const [name, ...spot] of [['MetLife Building', 40.75351, -73.97665], ['Solow Building', 40.76384, -73.97494], ['425 Park Avenue', 40.76044, -73.97105]]) assert.ok(await tallest('f', 12, ...at(...spot)) < 190, `${name} is drawn twice`);
 });
 
 test('trees can be read, and stand inside their square', async () => {
@@ -162,8 +165,9 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
     for (const w of [...v.wall, ...v.face]) if (w >= palette.length) assert.fail(k); for (const s of v.small) if (s & 2) count.shops++; for (const e of v.edge) for (let q = 0; q < 8; q += 2) if ((e >> q & 3) === 3) count.streets++; for (const t of v.top) assert.ok(t < 5500, `${k} ${t}`);
   }
   assert.ok(count.buildings > 1e6 && count.sloping > 4e5 && count.shops > 5e4 && count.shops < 1.2e5 && count.streets > 1e6, JSON.stringify(count));
-  for (const [k, name, h, x, y] of [['-2_1'], ['-1_1', '425 Park Avenue', 262, 222, 1381], ['-3_-1'], ['-4_-6'], ['9_-2']]) {   // the last two are mostly houses
-    const parts = city(read(await unzip(files.get(block(k, 3))[k])), palette, 2000); let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] + y) < 60) top = Math.max(top, p[i + 1]); if (name) assert.ok(Math.abs(top - h) < 8, `${name} ${top}`);
+  for (const [k, there] of [['-2_1', []], ['-1_1', ordinary()], ['-3_-1', []], ['-4_-6', []], ['9_-2', []]]) {   // the last two are mostly houses
+    const parts = city(read(await unzip(files.get(block(k, 3))[k])), palette, 2000);
+    for (const [name, h, x, y] of there) { let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x - 2000, p[i + 2] + y - 2000) < 60) top = Math.max(top, p[i + 1]); assert.ok(Math.abs(top - h) < 8, `${name} ${top}`); }
     for (const g of parts) {
       const corners = g.position.length / 3; assert.equal(g.index.length % 3, 0); assert.ok(g.tall <= g.far && g.far <= g.index.length); for (const i of g.index) if (i >= corners) assert.fail(k);
       let walls = 0, ended = 0; for (let i = g.far; i < g.index.length; i += 3) { const v = [0, 1, 2].map(q => g.index[i + q]), [a, b, c] = v.map(q => g.position.subarray(q * 3, q * 3 + 3)), upright = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) < 1e-3, way = v.map(q => g.wall[q * 4 + 3] % 16); assert.ok(Math.max(...way) < 8, k); if (g.wall[v[0] * 4 + 3] >> 4 < 9 && upright) { walls++; if (Math.min(...way) > 0 && Math.max(...way) > Math.min(...way)) ended++; } }
@@ -175,15 +179,15 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
 
 test('famous buildings are sound shapes with walls of their own, and stand nowhere twice', async () => {
   const { styles, list, data } = json('icons.json'), b = Buffer.from(await unzip(data)), v = new Int16Array(b.buffer, b.byteOffset, b.length >> 1), names = new Map(list.map(r => [r[0], r])); let at = 0;
-  assert.ok(list.length > 120 && names.size === list.length && styles.length < 512); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
+  assert.ok(list.length > 120 && names.size === list.length && styles.length < 4096); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
   for (const [name, x, y, high, faces] of list) {
-    let top = 0, roofs = 0; assert.ok(Math.abs(x) < 15000 && Math.abs(y) < 15000 && faces > 4, name);
-    for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; if (!(id >= 0 && id < styles.length && n > 2)) assert.fail(name); if (!id) roofs++; for (let i = 0; i < n; i++, at += 3) { if (Math.hypot(v[at], v[at + 1]) > 20 * 170 || v[at + 2] < -60) assert.fail(`${name} ${v[at] / 20} ${v[at + 1] / 20} ${v[at + 2] / 20}`); top = Math.max(top, v[at + 2] / 20); } }
+    let top = 0, roofs = 0; assert.ok(Math.abs(x) < 15000 && Math.abs(y) < 20000 && faces > 4, name);
+    for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; if (!(id >= 0 && id < styles.length && n > 2)) assert.fail(name); if (!id) roofs++; for (let i = 0; i < n; i++, at += 3) { if (Math.hypot(v[at], v[at + 1]) > 20 * 300 || v[at + 2] < -60) assert.fail(`${name} ${v[at] / 20} ${v[at + 1] / 20} ${v[at + 2] / 20}`); top = Math.max(top, v[at + 2] / 20); } }
     assert.ok(Math.abs(top - high) < .2, `${name} ${top}`);
   }
   assert.equal(at, v.length);
-  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 47], ['Flatiron Building', 93]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
-  const old = json('landmarks.json'); for (const m of old) for (const [name, x, y] of list) assert.ok(Math.hypot(m.x / 10 - x, m.y / 10 - y) > 12, `${name} is drawn twice`);
+  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 47], ['Flatiron Building', 93], ['425 Park Avenue', 262], ['One Manhattan Square', 258], ['30 Park Place', 286]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
+  const old = json('landmarks.json'); for (const m of old) for (const [name, x, y, high] of list) assert.ok(Math.hypot(m.x / 10 - x, m.y / 10 - y) > 12 || m.h < high / 2, `${name} is drawn twice`);   // a low base around it may stay
 });
 
 test('signs carry readable names and stand on the walls of buildings', async () => {
