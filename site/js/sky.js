@@ -33,9 +33,9 @@ export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; un
 export function sky(wind) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...shared, uReal: { value: 0 }, uNoise: { value: noise() }, uWind: wind, uSunTint: { value: new THREE.Color() }, uSkyTint: { value: new THREE.Color() } },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .999; }',
-    fragmentShader: `${SKY} uniform vec4 uFilm; uniform vec2 uFrame; varying vec3 vDir;
+    fragmentShader: `${SKY} uniform vec4 uFilm; uniform vec3 uFrame; varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame - .5;
+        vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame.xy - .5;
         c += uSunTint * (pow(s, 1400.) * 2.2 * open + (pow(s, 90.) * .16 + pow(s, 14.) * .10) * (.35 + .65 * open)) * uDay; c *= 1. - .6 * uFilm.z * smoothstep(.12, .62, dot(q, q));
         gl_FragColor = vec4(mix(uHaze, min(c, vec3(1.)), uReal), 1.);
         #include <colorspace_fragment>
