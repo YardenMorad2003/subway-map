@@ -279,7 +279,7 @@ function panel(now) {
 }
 
 // --- frame -----------------------------------------------------------------------------
-let lens = 40, sharp = 0, strain = 0, beat = 0, beats = [], turn = 0;
+let lens = 40, sharp = 0, strain = 0, beat = 0, beats = [], turn = 0, late = 0;
 /** On a slow device, first draw fewer pixels, then half of the trees and small things with shadows that move less often, then fewer pixels again, and only if it still crawls the plain look. */
 function pace(ms) {
   const gap = ms - beat; beat = ms; if (gap > 250 || gap <= 0) return; beats.push(gap); if (beats.length < 60) return;
@@ -339,7 +339,8 @@ function frame(ms, force) {
   S.walker?.draw(camera);
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
-  if (close && (force || ready.dim || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || ready.dim, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
+  const again = ready.dim && late++ % 8 === 7;   // while the map opens, more things throw shadows from moment to moment
+  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }

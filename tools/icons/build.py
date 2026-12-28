@@ -24,16 +24,20 @@ from where import clear
 
 
 def single(all_):
-    """Where two files draw the same building (the same ground and the same height), the one with more faces stays."""
+    """Where two files draw the same building (the same ground and the same height), the one with more faces stays. No two have the same name."""
     def ground(b): g = shapely.make_valid(np.array([shapely.Polygon(p[:, :2] + (b.x, b.y)) for _, p in b.faces])); return shapely.union_all(g[shapely.area(g) > .5])
     marks, high = np.array([ground(b) for b in all_]), [max(p[:, 2].max() for _, p in b.faces) for b in all_]; gone = set()
     for i, j in sorted({(min(p), max(p)) for p in shapely.STRtree(marks).query(marks, predicate='intersects').T.tolist() if p[0] != p[1]}):
-        same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]))
+        same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]) or all_[i].name == all_[j].name)
         if i in gone or j in gone or same < .5:
             if same > .2: print('look at', all_[i].name, 'and', all_[j].name, 'which share ground')
             continue
         less, more = sorted((i, j), key=lambda k: len(all_[k].faces)); gone.add(less); print('drawn twice:', all_[less].name, 'gives way to', all_[more].name)
-    return [b for k, b in enumerate(all_) if k not in gone]
+    out, names = [b for k, b in enumerate(all_) if k not in gone], set()
+    for b in out:
+        if b.name in names: b.name += ', Brooklyn' if b.y < -2000 and b.x > -4300 else ' (2)'; print('an address there is twice:', b.name)
+        names.add(b.name)
+    return out
 
 def roofed(all_):
     """A level face with a pattern of windows is a roof that was taken for a wall: it gets the photo from above, like other roofs. Which way it faces says nothing, the city's model turns some over."""
