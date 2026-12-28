@@ -43,9 +43,10 @@ export function ribbon(lines, material) {
   return m;
 }
 
-/** For everything flat on the ground: draw it behind all that is already there. Buildings come first, so the ground they hide costs nothing. */
+/** For everything flat on the ground: draw it behind all that is already there. Buildings come first, so the ground they hide costs nothing.
+ *  Corners behind the camera keep their own depth: a large triangle would else be cut off some metres too early, and the water under it would show. */
 export function floored(m) {
-  const back = 'gl_Position.z = gl_Position.w * .999999;'; m.depthTest = true; m.depthWrite = false;
+  const back = 'if (gl_Position.w > 0.) gl_Position.z = gl_Position.w * .999999;'; m.depthTest = true; m.depthWrite = false;
   if (m.isShaderMaterial) { const end = m.vertexShader.lastIndexOf('}'); m.vertexShader = m.vertexShader.slice(0, end) + ' ' + back + ' }'; }
   else { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + back); }; }
   return m;
