@@ -98,7 +98,7 @@ export class Shops {
           else if (made == ${LAMP}) glow = base * mix(2.2, .5, uDay); else if (made == ${TILE}) { vec2 b = abs(fract(q / .15) - .5); base *= (.85 + .3 * roll(floor(q / .15))) * (1. - .4 * step(.47, max(b.x, b.y)) * (1. - smoothstep(.01, .03, px))); shine = .3; } else if (made == ${LEAF}) base *= .55 + .9 * noise(q * 30.);
           base *= mix(.74, 1., smoothstep(0., 1.4, vHigh)); vec3 own = base; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vShown;`)
         .replace('#include <opaque_fragment>', `
-          float night = 1. - uDay; if (night > 0.) outgoingLight += own * vec3(1., .72, .42) * night * (.09 + .10 * smoothstep(3.5, .5, vHigh));   // lamps, and light from the windows
+          float night = 1. - uDay; if (night > 0.) outgoingLight += own * vec3(1., .72, .42) * night * (.09 + .10 * smoothstep(3.5, .5, vHigh) + .45 * max(-dot(normal, viewMatrix[1].xyz), 0.));   // lamps, and light from the windows, most of all under awnings
           if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.); outgoingLight = mix(outgoingLight, reflected(r, .5), clamp(shine * (.12 + .6 * edge), 0., 1.)); }
           outgoingLight += glow;
           #include <opaque_fragment>`);
@@ -145,7 +145,7 @@ export class Shops {
   /** At night: light from the windows on the sidewalk. */
   light(uniforms) {
     return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay: uniforms.uDay, uNear: uniforms.uNear }, vertexShader: `attribute vec3 way; varying vec3 vWay; ${NEAR} void main() { vWay = way; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${GONE} }`,
-      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-.9, 1., s) * exp(-vWay.y * .62) * smoothstep(5., 3.2, vWay.y); gl_FragColor = vec4(vec3(1., .78, .48) * .30 * k * vShown * (1. - uDay), 1.); }' });
+      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-1.4, 1., s) * exp(-max(vWay.y - .8, 0.) * .42) * (1. - smoothstep(3., 5., vWay.y)); gl_FragColor = vec4(vec3(.46, .34, .19) * k * vShown * (1. - uDay), 1.); }' });
   }
 
   // ---- Where shops are
