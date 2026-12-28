@@ -8,6 +8,7 @@ import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
 import { City } from './city.js';
 import { TwoShadows, mood, setLight } from './light.js';
+import { pave } from './above.js';
 import { OpenSky } from './open-sky.js';
 import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
@@ -300,23 +301,23 @@ function frame(ms, force) {
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   shine(D); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
   city.water.position.set(controls.target.x, 0, controls.target.z); city.water.scale.setScalar(Math.max(1, D / 22000));
-  const close = D < 3800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
+  const close = D < 6800; sun.castShadow = city.shadow.visible = close; tracks.piers.visible = D < 5000;
   if (close) {
-    shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z);
+    shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300)); sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800);
   } sun.position.copy(S.sun).multiplyScalar(2200);
   if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
-  tracks.sink(city.earth.amount * (1 - THREE.MathUtils.smoothstep(D, 700, 1500)), city.lanes.object.visible, D);
+  tracks.sink(city.earth.amount, city.lanes.object.visible, D);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
-  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
+  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid) * sun.shadow.intensity;
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
     city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);
   S.walker?.draw(camera);
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
-  if (force || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0) shadows.next(force); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
+  if (close && (force || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force, D > 2800, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
@@ -343,7 +344,7 @@ function realism(ms, dt, D, force) {
   city.corners.update(camera, real && !e.quiet && !painted(), city.things.most); if (city.corners.changed) { city.corners.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1)); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
+  city.roadMat.visible = !real; pave(city.streetMat, real, real && !e.quiet && !painted(), D); if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
 }
 function resize() {

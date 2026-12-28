@@ -56,7 +56,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, ...(up ? { uGone: up } : {}) },
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}) },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
       #ifdef UP
         varying vec3 vW;
@@ -75,7 +75,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
         #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
-    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin, uWide; varying vec3 vA; varying float vD, vS;
+    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin, uWide, uFull; varying vec3 vA; varying float vD, vS;
       #ifdef TRACK
         varying vec3 v0, v1, v2;
       #endif
@@ -106,10 +106,10 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           c = mix(c, rim, band(abs(x), h - .35, .16, aa) * (1. - smoothstep(.8, 2.5, aa)));
           float u = (x / h * .5 + .5) * 3.; vec3 line = u < 1. ? v0 : u < 2. ? v1 : v2;
           line = pow(line, vec3(2.2)) * mix(.75, 1., uDay);
-          c = mix(c, line, smoothstep(1.05, 2.6, vS) * .92);
+          c = mix(c, line, max(smoothstep(1.05, 2.6, vS), uFull) * .92);
           c = mix(c, uHaze * .8, uDim * .75);
           // On a street seen from close by: only its rails and its colours, as if through the road.
-          float edge = band(abs(x), h - .30, .22, aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
+          float edge = band(abs(x), h - .30, max(.22, uWide), aa); solid = mix(1., max(max(.10, .34 * r), .85 * edge), uThin); c = mix(c, mix(c, line, max(edge, .5)), uThin);
           #ifdef LINES
             c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa);
           #endif
@@ -153,8 +153,9 @@ export class Tracks {
     }
   }
   /** Where streets are drawn, tracks at or under the ground lie below them, and only their colours show on top, as thin lines. `thin`: 0 to 1, D: how far away the camera is. */
-  sink(thin, streets, D) {
-    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400);
+  sink(real, streets, D) {   // `real`: how far the realistic look is switched on
+    const thin = real * (1 - THREE.MathUtils.smoothstep(D, 1500, 2600));
+    this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1500, 2600);
     this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
   }
   sides(walls) {
