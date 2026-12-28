@@ -12,7 +12,7 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 /** @param b the unpacked bytes of a square */
 export function streets(b) {
   const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges), { marks, curbs } = lines(b.slice(8 + ground));
-  return Object.assign(out, paint(marks, edges), { along: new Float32Array(kerbs(curbs)) });
+  return Object.assign(out, paint(marks, edges), { along: new Float32Array(kerbs(curbs, edges)) });
 }
 
 function surfaces(b, edges) {
@@ -68,19 +68,37 @@ function paint(marks, edges) {
   return { place, sort, rampPlace: new Float32Array(R), rampSort: new Float32Array(S) };
 }
 
+/** How far a place is inside the road, negative outside; null where no curb is near. The road is to the left of every edge. */
+function within(edges, x, y) {
+  let best = 1e9, sign = 0; const i = Math.floor(x / NET), j = Math.floor(y / NET);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+    const e = edges.get(a * 1000 + b); if (!e) continue; for (let q = 0; q < e.length; q += 4) {
+      const ex = e[q + 2] - e[q], ey = e[q + 3] - e[q + 1], px = x - e[q], py = y - e[q + 1], t = Math.max(0, Math.min(1, (px * ex + py * ey) / (ex * ex + ey * ey))), dx = px - ex * t, dy = py - ey * t, d = dx * dx + dy * dy, side = ex * py - ey * px;
+      if (d < best - 1e-6) { best = d; sign = side; } else if (d < best + 1e-6 && Math.abs(side) > Math.abs(sign)) sign = side;   // at a corner two edges are equally near
+    }
+  }
+  return best > 1e8 ? null : Math.sqrt(best) * (sign < 0 ? -1 : 1);
+}
+
 /** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there is made up. */
-function kerbs(curbs) {
-  const O = [];
+function kerbs(curbs, edges) {
+  const O = [], taken = new Map(), key = (x, y) => Math.floor(x / 6) * 1000 + Math.floor(y / 6);
+  /** Room for a car: all of it on the road, and no other car there. */
+  const free = (x, y, ux, uy, long) => {
+    for (const s of [-1, 1]) for (const w of [-.8, .8]) { const d = within(edges, x + ux * s * long - uy * w, y + uy * s * long + ux * w); if (d === null || d < -.12) return false; }
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py] of taken.get(key(x + a * 6, y + b * 6)) || []) if (Math.hypot(px - x, py - y) < 5.1) return false;
+    const k = key(x, y); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, y]); return true;
+  };
   for (let i = 0; i < curbs.length; i += 5) {
     const [mx, my, turn, long, flags] = curbs.slice(i, i + 5), ends = flags >> 5, ux = Math.cos(turn), uy = Math.sin(turn), x = mx - ux * long / 2, y = my - uy * long / 2, out = flags & 4 ? 1 : -1, nx = -uy * out, ny = ux * out, seed = chance(x, y);   // (nx, ny) points away from the road
     if (flags & 1) {
       const busy = .58 + .34 * chance(y, x), in_ = flags & 16 ? 3.6 : 1.12, face = turn + (flags & 8 ? 0 : Math.PI); let at = ends & 1 ? 5.5 + seed * 2 : 2.8;
       for (let k = 0; at < long - (ends & 2 ? 7 : 2.2); k++) {
         const r = chance(x + k * 3.7, y - k), kind = r < .40 ? SEDAN : r < .83 ? SUV : r < .92 ? VAN : r < .955 ? TRUCK : TAXI, need = kind === TRUCK ? 8.4 : kind === VAN ? 6.9 : 5.9; if (chance(y + k * 1.9, x + k) > busy) { at += 5.7; continue; }
-        const s = at + need / 2 - .4, gap = in_ + (chance(k, x) - .5) * .16; if (s + need / 2 < long) O.push(kind, x + ux * s - nx * gap, y + uy * s - ny * gap, face + (chance(k, y) - .5) * .035, 0); at += need + chance(k + x, y) * .5;
+        const s = at + need / 2 - .4, gap = in_ + (chance(k, x) - .5) * .16; const cx = x + ux * s - nx * gap, cy = y + uy * s - ny * gap; if (s + need / 2 < long && free(cx, cy, ux, uy, need / 2 - .7)) O.push(kind, cx, cy, face + (chance(k, y) - .5) * .035, 0); at += need + chance(k + x, y) * .5;
       }
     }
-    if (flags & 2 && long > 16) { const every = 38, first = (flags & 4 ? .25 : .75) * every; for (let s = long < every ? long * (flags & 4 ? .3 : .7) : first; s < long - 3; s += every) O.push(LAMP, x + ux * s + nx * .55, y + uy * s + ny * .55, Math.atan2(-ny, -nx), 0); }
+    if (flags & 2 && long > 16) { const every = 38, first = (flags & 4 ? .25 : .75) * every; for (let s = long < every ? long * (flags & 4 ? .3 : .7) : first; s < long - 3; s += every) for (const out of [.55, 1.2]) { const lx = x + ux * s + nx * out, ly = y + uy * s + ny * out; if (within(edges, lx, ly) < -.3) { O.push(LAMP, lx, ly, Math.atan2(-ny, -nx), 0); break; } } }
   }
   return O;
 }
