@@ -75,9 +75,10 @@ function daylight(now) {
 /** Colour sun, sky and air: even and pale in the plain look, by the hour in the realistic one. */
 function shine(D) {
   const k = city.earth.amount, a = S.plain, b = S.mood, blend = (to, name) => to.copy(a[name]).lerp(b[name], k), low = S.day > .1 && S.up < .42 ? .23 + .19 * Math.max(S.up, 0) / .42 : Math.max(S.up, .42);   // a sun lower than that would leave all streets in shade
-  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); sky.intensity = a.soft + (b.soft - a.soft) * k; sun.intensity = a.strong + (b.strong - a.strong) * k;
+  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const open = 1 + k * S.day * (.28 - .36 * THREE.MathUtils.smoothstep(D, 60, 320)); sky.intensity = (a.soft + (b.soft - a.soft) * k) * open;   // down in the streets the camera opens up for the shade
+  sun.intensity = a.strong + (b.strong - a.strong) * k;
   S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
-  const got = setLight(b, S.sun, S.day, k, D), pale = got.sky.r * .3 + got.sky.g * .59 + got.sky.b * .11, all = got.sun.clone().add(got.sky.lerp(new THREE.Color(pale, pale, pale), .4)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
+  const got = setLight(b, S.sun, S.day, k, D), pale = got.sky.r * .3 + got.sky.g * .59 + got.sky.b * .11, all = got.sun.clone().add(got.sky.multiplyScalar(open).lerp(new THREE.Color(pale, pale, pale), .75)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
 }
 
 // --- moving the camera -----------------------------------------------------------

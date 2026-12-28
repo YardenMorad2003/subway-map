@@ -24,7 +24,7 @@ export class OpenSky {
       }`);
     this.blur = pass(this.rough, `void main() {   // places inside houses count for nothing, so that walls find the light of the street in front of them
         vec3 sum = vec3(0.); for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec3 t = texture2D(uFrom, vUv + vec2(i, j) / ${this.n}.).rgb; float w = (t.b + .002) * (i * i + j * j > 7 ? .4 : 1.); sum += vec3(t.rg, 1.) * w; }
-        float o = sum.r / sum.b; gl_FragColor = vec4(mix(.40, 1., pow(o, .8)), sum.g / sum.b, 0., 1.);   // walls hand light on to each other, so it never gets quite dark
+        float o = sum.r / sum.b; gl_FragColor = vec4(mix(.55, 1., pow(o, .8)), sum.g / sum.b, 0., 1.);   // walls hand light on to each other, so it never gets quite dark
       }`);
     this.eye = new THREE.Camera(); renderer.domElement.addEventListener('webglcontextrestored', () => this.key = '');
   }

@@ -7,12 +7,13 @@ import * as THREE from 'three';
 const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
-/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
+/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
-export const AIR = `uniform vec4 uAir, uAirSun; uniform vec3 uSunWay;
-  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - exp(-d * uAir.w)); }`;
+export const AIR = `uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec2 uAirFrom;
+  float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
+  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)); }`;
 /** Shader code: openAt(place) is how much of the sky one sees from there, 1 in the open. */
 export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
   float openAt(vec3 w) {
@@ -23,9 +24,12 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
   const C = THREE.ShaderChunk, put = (name, from, to) => { if (!C[name].includes(from)) throw new Error(`three.js has changed: ${name}`); C[name] = C[name].replace(from, to); };
   C.fog_pars_vertex += '\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n#endif'; C.fog_vertex += '\n#ifdef USE_FOG\n\tvAirAt = mvPosition.xyz;\n#endif';
   C.fog_pars_fragment += `\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n${AIR}\n#endif`;
-  // Very bright places lose detail slowly instead of turning flat white; everything else keeps its colour.
+  // Far off everything fades into the sky as it is in that direction, or a line would show at the horizon when the sun is low. The fog is mixed in screen colours.
+  put('fog_fragment', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `if (fogFactor > 0.) {
+      vec3 far = vAirAt * mat3(viewMatrix); float s = max(dot(normalize(far), uSunWay), 0.); s *= s; s *= s; gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(pow(fogColor, vec3(2.2)) + uAirSun.rgb * s * s * uAirSun.w, vec3(1. / 2.2)), fogFactor); }`);
+  // A little more colour, as cameras give. Very bright places lose detail slowly instead of turning flat white; everything else keeps its colour.
   C.opaque_fragment = `#if defined( LAMBERT ) && defined( USE_FOG )
-      { float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (most > .62) outgoingLight *= mix(1., (.62 + .38 * (1. - exp((.62 - most) / .38))) / most, uAirSun.w); }
+      { outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(.3, .59, .11))), outgoingLight, 1. + .12 * uAirSun.w), 0.); float most = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (most > .74) outgoingLight *= mix(1., (.74 + .26 * (1. - exp((.74 - most) / .26))) / most, uAirSun.w); }
     #endif
     #ifdef USE_FOG
       outgoingLight = aired(outgoingLight, vAirAt * mat3(viewMatrix));
@@ -41,18 +45,18 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox;
       shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uSunWay', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
   [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
-  [-.07, '#59698c', '#1a2c58', '#93a8da', .50, '#9db0de', 1.30, '#77747c', '#4a2c22'],
-  [.00, '#c99f92', '#3a5288', '#ff9f60', 2.30, '#b9bedd', 1.62, '#9a8878', '#a04f22'],
-  [.10, '#dfc6ab', '#4a73ae', '#ffc182', 3.70, '#c6cfe8', 1.62, '#b39a7c', '#7a4a20'],
-  [.32, '#cfdce5', '#3d72b6', '#ffe6c0', 3.60, '#d2dffa', 1.62, '#b5a48a', '#54422a'],
-  [1.0, '#cddde8', '#3569b0', '#fff0d8', 3.20, '#d8e4fc', 1.62, '#b5a48a', '#2c2618'],
+  [-.07, '#59698c', '#1a2c58', '#93a8da', .50, '#a6b5da', 1.45, '#807c80', '#4a2c22'],
+  [.00, '#c99f92', '#3a5288', '#ff9f60', 2.30, '#ccccdc', 2.00, '#a89684', '#a04f22'],
+  [.10, '#dfc6ab', '#4a73ae', '#ffc488', 3.70, '#d8dbe6', 2.20, '#c0a98c', '#7a4a20'],
+  [.32, '#cfdce5', '#3d72b6', '#ffe9c8', 3.70, '#e4eaf5', 2.30, '#c4b69f', '#54422a'],
+  [1.0, '#cddde8', '#3569b0', '#fff2de', 3.30, '#e8edf6', 2.25, '#c4b69f', '#2c2618'],
 ].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
 /** The colours when the sun stands `up` high. */
 export function mood(up) {
@@ -66,7 +70,7 @@ function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.
 export function setLight(m, way, day, amount, D) {
   const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.085, .105, .16];
   const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + (v - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
-  light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20)]); light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
+  light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20)]); light.uAirFrom.value[0] = 200 + 1500 * THREE.MathUtils.smoothstep(D, 40, 250); light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
   return { sun, sky };
 }
 
@@ -76,7 +80,7 @@ export function groundShade() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(1. / 2.2)); real = mix(vec3(1.), real, opacity / .34 * exp(-length(ray) * uAir.w)); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power
+      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.40)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .65); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;
