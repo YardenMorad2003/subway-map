@@ -115,7 +115,7 @@ export class City {
     this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small ? 4 : 0, ...extra };
+  ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
     const at = kind === 'base' || kind === 'piers' ? 0 : [...file].reduce((a, c) => a + c.charCodeAt(0), 0) % this.workers.length;   // what needs the same file goes to the same worker, which still has it
     return new Promise((ok, no) => { this.jobs.set(data.id, { ok, no }); this.queue.push({ data, w: this.workers[at], cell: extra?.cell?.split('_').map(Number) }); this.hand(); }); }
   /** How long a piece of work can wait: that is, how far its square is from the place looked at or the camera. What lies behind the camera comes later, as do small things that a house may hide. */
@@ -125,7 +125,7 @@ export class City {
   }
   /** Gives the workers the most pressing work, and only a little at a time, so that after a jump the new place does not queue behind the old one. */
   hand() {
-    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= (this.small ? 1 : 5)) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.send(q.data); }
+    for (;;) { let best = -1, least = Infinity; this.queue.forEach((q, i) => { if (q.w.busy >= (this.small ? 2 : 5)) return; const v = this.wait(q); if (v < least) { least = v; best = i; } }); if (best < 0) return; const [q] = this.queue.splice(best, 1); q.w.send(q.data); }
   }
   /** Receives finished parts, a few megabytes for each picture, so that none has to wait for many at once. */
   take(room = 6e6) {
