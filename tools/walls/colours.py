@@ -46,6 +46,13 @@ def buildings():
     return D
 
 
+def kinds():
+    """What the records say a wall is made of: the family of its colour, and its stuff where the colour isn't known."""
+    global FAM, STUFF
+    FAM = np.array([next((list(FAMILY).index(f) for f, k in WORDS if k in m.lower()), -1) if isinstance(m, str) and not re.search('cornice|frame|terra cotta block|wood|siding|shingle', m, re.I) else -1 for m in D.landmark])
+    STUFF = np.where(FAM >= 0, FAM, [-1 if not isinstance(m, str) else 8 if 'rick' in m or m == 'Masonry' else 9 if 'ast Iron' in m else 10 if re.search('wood|siding|shingle|clapboard', m, re.I) and 'ornice' not in m else -1 for m in D.landmark])
+
+
 def seen():
     """How each building's walls look in the photos, against walls of the city lit alike: [building, side or street front, shade or sun, 5 figures], and how well they are seen."""
     acc, weight = np.zeros((len(D), 2, 2, 5)), np.zeros((len(D), 2, 2))
@@ -149,7 +156,7 @@ def test():
 
 
 if __name__ == '__main__':
-    site = sys.argv[1]; D = buildings(); FAM = np.array([next((list(FAMILY).index(f) for f, k in WORDS if k in m.lower()), -1) if isinstance(m, str) and not re.search('cornice|frame|terra cotta block|wood|siding|shingle', m, re.I) else -1 for m in D.landmark]); STUFF = np.where(FAM >= 0, FAM, [-1 if not isinstance(m, str) else 8 if 'rick' in m or m == 'Masonry' else 9 if 'ast Iron' in m else 10 if re.search('wood|siding|shingle|clapboard', m, re.I) and 'ornice' not in m else -1 for m in D.landmark]); LOOK, SEEN = seen(); test(); every = np.ones(len(D), bool); MODEL, USUAL = learn(every), habits(every)
+    site = sys.argv[1]; D = buildings(); kinds(); LOOK, SEEN = seen(); test(); every = np.ones(len(D), bool); MODEL, USUAL = learn(every), habits(every)
     with ProcessPoolExecutor(4) as pool: side, s, front, f = (np.concatenate(v) for v in zip(*pool.map(choose, np.array_split(np.arange(len(D)), 64))))
     b = np.flatnonzero(D.colour.map(lambda c: bool(re.fullmatch('#[0-9A-Fa-f]{6}', str(c))) and len(set(str(c)[1:].lower())) > 2) & D.landmark.isna() & ~D.bin.isin(list(K.TOWERS))); own = np.array([K.colour(c) for c in D.colour[b]], float); l = own.mean(1, keepdims=True)
     gain = pd.Series(np.diff(fits(b, 1, MODEL, np.stack([f[b], own], 1)))[:, 0]).groupby(D.colour[b].values).transform('mean').values > -.25; b, own = b[gain], (own * np.clip(l, 45, 215) / np.maximum(l, 1))[gain]; s[b] = f[b] = own; print(len(b), 'buildings in a colour that a volunteer picked from a picture and that fits ours')
