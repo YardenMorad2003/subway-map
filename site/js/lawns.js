@@ -18,6 +18,7 @@ import { lean } from './bytes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, PLAN = 320, FINE = 1024, OPEN = 40, PARK = 41, PIER = 42, STREET = 50;   // metres: a square, a patch of it, the plan; pixels of the plan; what the plan says where no outline lies
 const LOW = 700, HIGH = 1500;   // on a phone nothing here is loaded until the camera is so low, and all is given back when it is so high
+const BED = 4, SOIL = Uint8Array.from({ length: 256 }, (_, k) => (k >= 1 && k <= GARDEN + 1 && k !== GRAVES + 1 || k === PARKLAND + 1 || k === PARK ? 1 : 0) | (k === GRAVES + 1 ? 3 : 0) | (k === OPEN ? 5 : 0));   // metres to a square of learn(); what a number of the plan is good for: 1 blades of grass, 2 headstones, 4 shrubs
 const YARD = -1, GREEN = -2, DECK = -3;   // surfaces of the land itself: anywhere, in a park, on a pier
 
 /** Shader code: lie(kind, place, along, metres to a pixel, photo) is the ground near the camera. Needs photo() and uGround, the four grey pictures of streets.js. */
@@ -243,13 +244,21 @@ const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArr
     #include <colorspace_fragment>
   }`;
 
+/** Triangles sorted by square kilometre: the new list, and for each square where its own begin, how many, and the box round them. */
+function pieces(place, index) {
+  const n = index.length / 3, own = new Uint32Array(n), all = new Map(); for (let t = 0; t < n; t++) { const i = index[t * 3] * 3, k = Math.floor(place[i] / 1000) * 1000 + Math.floor(place[i + 2] / 1000); let p = all.get(k); if (!p) all.set(k, p = { start: 0, count: 0, materialIndex: 0, box: [1e9, 1e9, -1e9, -1e9], id: all.size }); own[t] = p.id; p.count += 3; }
+  const parts = [...all.values()], out = new Uint32Array(n * 3), next = []; let at = 0; for (const p of parts) { p.start = next[p.id] = at; at += p.count; }
+  for (let t = 0; t < n; t++) { const { box: b } = parts[own[t]]; for (let q = 0; q < 3; q++) { const i = index[t * 3 + q], x = place[i * 3], z = place[i * 3 + 2]; out[next[own[t]]++] = i; if (x < b[0]) b[0] = x; if (z < b[1]) b[1] = z; if (x > b[2]) b[2] = x; if (z > b[3]) b[3] = z; } }
+  return [out, parts];
+}
+
 const cover = { depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 export class Lawns {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param near the near trees, for their pictures of leaves and their wind; @param lanes the streets; @param dark the shadow's material */
   constructor(base, small, ask, real, near, lanes, dark, renderer) {
     Object.assign(this, { base, small, ask, lanes, renderer, near }); this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.land = []; this.changed = false; this.most = 1; this.fit = 1; this.budget = small ? 60000 : 130000; const up = new THREE.Vector3(0, 1, 0), sky = near.wind;
-    this.paved = []; this.close = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
+    this.paved = []; this.close = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.rough = new THREE.WebGLRenderTarget(PLAN, PLAN, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.grows = null; this.turn = 0; this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
     const u = this.uniforms = { ...real, ...shared, ...dark.own, uGround: lanes.ground, uLawn: this.close, uWind: sky, uLeaves: near.sheet, uPlan: { value: this.plan.texture }, uPlanAt: this.planAt, uSunAt: { get value() { return sky.sun || up; } }, uDark: { get value() { return dark.opacity; } }, uPaints: { value: BRIGHT.map(c => new THREE.Color(c)) }, uBlooms: { value: BLOOM.map(c => new THREE.Color(c)) } };
     this.flat = floored(new THREE.ShaderMaterial({ vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: u, ...cover })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: u, ...cover, side: THREE.DoubleSide })); this.edge = floored(new THREE.ShaderMaterial({ vertexShader: edgeVertex, fragmentShader: edgeFragment, uniforms: u, ...cover }));
     // The plan: one number for each spot of ground.
@@ -282,14 +291,21 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json' }), add = (e, order) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(e.index, 1)); const m = new THREE.Mesh(lean(g), this.edge); m.renderOrder = order; this.quays.add(m); };
-    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.changed = true; return v.land;
+    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json' }), add = (e, order) => {
+      const g = new THREE.BufferGeometry(), [index, parts] = pieces(e.position, e.index); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(lean(g), [this.edge]); m.renderOrder = order; m.userData.parts = parts; m.visible = false; this.quays.add(m);
+    };
+    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true; return v.land;
+  }
+  /** Only the pieces of the shore round (x, z): further off its shader shows nothing. */
+  shore(x, z) {
+    if (!this.quays || this.shoreAt && Math.hypot(this.shoreAt[0] - x, this.shoreAt[1] - z) < 60) return; this.shoreAt = [x, z];
+    for (const m of this.quays.children) { m.geometry.groups = m.userData.parts.filter(({ box: b }) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])) < 920); m.visible = m.geometry.groups.length > 0; }
   }
 
   begin() { this.begun = true; this.sow(); this.changed = true; }
   /** On a phone, seen from high up: give everything back but the piers' edges. It is made again on the way down. */
   letGo() {
-    this.begun = false; for (const [k, c] of this.cells) this.drop(k, c); this.high.letGo(); this.plan.dispose(); this.parts = -1; this.planAt.value.x = this.was.x = 1e9; const gone = m => { this.object.remove(m); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); };
+    this.begun = false; for (const [k, c] of this.cells) this.drop(k, c); this.high.letGo(); this.plan.dispose(); this.rough.dispose(); this.turn++; this.grows = this.spare = null; this.parts = -1; this.planAt.value.x = this.was.x = 1e9; const gone = m => { this.object.remove(m); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); };
     for (const t of this.patches) gone(t.m); this.patches = []; for (const k of this.kinds) if (k) { gone(k.near); gone(k.far); } this.kinds = []; forget();
   }
   drop(k, c) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { const g = m.geometry; this.object.remove(m); if (m.material === this.gleams) { g.deleteAttribute('position'); g.setIndex(null); } g.dispose(); } }
@@ -298,7 +314,7 @@ export class Lawns {
   update(x, y, h, on, amount) {
     if (this.island.update(x, -y, h, on)) this.changed = true;
     if (this.small) { if (h < LOW && on) { if (this.low) { this.low(); this.low = null; } else if (!this.begun && this.quays) this.begin(); } else if (h > HIGH && this.begun && this.quays) this.letGo(); if (!this.begun) { this.object.visible = this.high.object.visible = false; this.close.value = 0; return; } }
-    if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
+    if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } this.shore(x, -y); if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
@@ -311,7 +327,18 @@ export class Lawns {
     const { table, above, renderer } = this, gx = Math.round(x / 8) * 8, gz = -Math.round(y / 8) * 8, add = (m, mat, order) => { const t = new THREE.Mesh(m.geometry, mat); t.matrixAutoUpdate = false; t.matrix.copy(m.matrixWorld); t.matrix.setPosition(m.position); t.renderOrder = order; table.add(t); }, close = (b, m) => !b || Math.hypot(b.center.x + m.position.x - gx, b.center.z + m.position.z - gz) < b.radius + PLAN * .71; table.clear();
     for (const [m, kind] of this.land) if (close(m.geometry.boundingSphere, m)) add(m, this.says[kind], kind === YARD ? 0 : 1); for (const c of this.cells.values()) if (c.ground) add(c.ground, this.says.own, 2); for (const c of this.lanes.cells.values()) for (const m of c.meshes) if (m.material === this.lanes.material && close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3); for (const m of this.paved) if (close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3);
     above.position.set(gx, 50, gz); above.updateMatrixWorld(); const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, alpha = renderer.getClearAlpha(), clear = renderer.getClearColor(new THREE.Color()), info = renderer.info.autoReset; renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = renderer.info.autoReset = false;
-    renderer.setRenderTarget(this.plan); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need; renderer.info.autoReset = info; this.planAt.value.set(gx, gz, 0); table.clear();
+    renderer.setRenderTarget(this.plan); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(this.rough); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need; renderer.info.autoReset = info; this.planAt.value.set(gx, gz, 0); table.clear(); this.learn(gx, gz);
+  }
+  /** Have the plan come back from the graphics card, a pixel to the metre, to know where a patch of plants has anything to stand on. That takes a few pictures; the plan from before, or none, does until then. */
+  async learn(x, z) {
+    const turn = ++this.turn, had = this.spare || new Uint8Array(PLAN * PLAN * 4); this.spare = null; const got = await this.renderer.readRenderTargetPixelsAsync(this.rough, 0, 0, PLAN, PLAN, had).catch(() => null); this.spare = had; if (!got || turn !== this.turn) return;
+    const n = PLAN / BED, bits = new Uint8Array(n * n); for (let r = 0, q = 0; r < PLAN; r++) for (let c = 0; c < PLAN; c++, q += 4) if (had[q]) bits[Math.floor((PLAN - 1 - r) / BED) * n + Math.floor(c / BED)] |= SOIL[had[q]];
+    this.grows = { x: x - PLAN / 2, z: z - PLAN / 2, bits, parts: this.parts }; this.was.x = 1e9; this.changed = true;
+  }
+  /** Can plants of one sort (a bit of SOIL) stand in the square of side S from (x, z)? */
+  fertile(sort, x, z, S) {
+    const g = this.grows; if (!g || g.parts !== this.parts) return true; const n = PLAN / BED, a = Math.max(0, Math.floor((x - 1 - g.x) / BED)), b = Math.min(n - 1, Math.floor((x + S + 1 - g.x) / BED)), c = Math.max(0, Math.floor((z - 1 - g.z) / BED)), d = Math.min(n - 1, Math.floor((z + S + 1 - g.z) / BED));
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) if (g.bits[j * n + i] & sort) return true; return false;
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0, meshes: [] }, add = (g, mat, order) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); m.updateMatrixWorld(); c.meshes.push(m); this.object.add(m); return m; };
@@ -333,13 +360,13 @@ export class Lawns {
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
   place() {
-    const e = this.eye, p = e.position, w = this.was, way = this.way ||= new THREE.Vector3(); e.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 && way.dot(w.way) > .9997 && w.lens === e.projectionMatrix.elements[0]) return;
+    const e = this.eye, p = e.position, w = this.was, way = this.way ||= new THREE.Vector3(); e.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < (this.cover?.on ? 1 : 2) && way.dot(w.way) > .9997 && w.lens === e.projectionMatrix.elements[0]) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, lens: e.projectionMatrix.elements[0] }); w.way.copy(way); this.seen ||= new THREE.Frustum(); this.seen.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)); const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50;
     for (let tries = 0; tries < 4; tries++) { const faces = this.faces = this.list(p, ox, oz); if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
     for (const k of this.kinds) if (k) for (const m of [k.near, k.far]) { m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.n) send(m.geometry.attributes.spot, m.n); }
     const graves = [...this.cells.values()].some(c => c.ground); for (const [i, t] of this.patches.entries()) {
-      let n = 0; const R = t.reach * (i ? 1 : 1 - .4 * (1 - this.fit)), S = t.side; if (p.y < (i ? 60 : 16) && (i !== 1 || graves)) for (let a = Math.floor((p.x - R) / S); a <= Math.floor((p.x + R) / S); a++) for (let b = Math.floor((p.z - R) / S); b <= Math.floor((p.z + R) / S); b++) { const x = a * S, z = b * S; if (n >= t.much || Math.hypot(Math.max(x - p.x, 0, p.x - x - S), Math.max(z - p.z, 0, p.z - z - S), p.y) > R || !this.sees(this.seen.planes, x + S / 2, z + S / 2, S * .8, 0)) continue; t.a.array[n * 2] = x; t.a.array[n * 2 + 1] = z; n++; }
+      let n = 0; const R = t.reach * (i ? 1 : 1 - .4 * (1 - this.fit)), S = t.side; if (p.y < (i ? 60 : 16) && (i !== 1 || graves)) for (let a = Math.floor((p.x - R) / S); a <= Math.floor((p.x + R) / S); a++) for (let b = Math.floor((p.z - R) / S); b <= Math.floor((p.z + R) / S); b++) { const x = a * S, z = b * S; if (n >= t.much || Math.hypot(Math.max(x - p.x, 0, p.x - x - S), Math.max(z - p.z, 0, p.z - z - S), p.y) > R || !this.sees(this.seen.planes, x + S / 2, z + S / 2, S * .8, 0) || !this.fertile([1, 2, 4, 4][i], x, z, S) || this.cover?.box(x, -z - S, x + S, -z, 2.5)) continue; t.a.array[n * 2] = x; t.a.array[n * 2 + 1] = z; n++; }
       t.m.visible = n > 0; t.m.geometry.instanceCount = n; if (n) send(t.a, n);
     }
   }

@@ -2,6 +2,7 @@
 import earcut from '../vendor/earcut.js';
 import { bytes } from './bytes.js';
 import { STEP, axis, blocks, city, read, unzip } from './shapes.js';
+import { solids } from './hidden.js';
 import { likely as usual } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
@@ -100,7 +101,7 @@ function icons({ styles, list }, bytes) {
     else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const k of earcut(flat)) I[t++] = q + k; }
     q += n;
   } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
-  const index = I.slice(0, t); return { names, ends, ground: new Float32Array(ground), position: P, wall: W, look: L, spot: A, index, high: tops(P, index), styles };
+  const index = I.slice(0, t); return { names, ends, ground: new Float32Array(ground), position: P, wall: W, look: L, spot: A, index, high: tops(P, index), solid: solids(list, v), styles };
 }
 /** Where these towers stand, in steps of STEP metres, and how high: [x, y, metres] over and over, sorted by x and then y. City.over() looks there. */
 function tops(P, I) {

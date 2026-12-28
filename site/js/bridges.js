@@ -107,7 +107,7 @@ export class Bridges {
   }
   /** A mesh of something the worker built. A phone keeps no copy of it in the page once the graphics card has it. */
   solid(g) {
-    const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingSphere();
+    const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingBox(); geo.computeBoundingSphere();
     if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) once(a);
     const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; return m;
   }
@@ -120,6 +120,8 @@ export class Bridges {
       out.visible = false; if (g.traffic) v.traffic = g.traffic; v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
     }).catch(e => { this.waiting--; v[k] = null; console.warn('A bridge did not load', e); });
   }
+  /** Before each picture: leave out what the houses hide. */
+  cull(cover) { for (const v of this.items) for (const q of [v.fine, v.plain]) if (q?.object?.visible) { const { min: a, max: b } = q.mesh.geometry.boundingBox; q.mesh.visible = !(v.d > 600 && cover.box(v.x + a.x, v.y - b.z, v.x + b.x, v.y - a.z, b.y)); } }
   /** The plain shapes near enough to show in the water's mirror (water.js). */
   mirrored() { return this.object.visible && !this.small ? this.items.filter(v => v.plain?.mesh && v.d < (v.always ? 8000 : 1500)).map(v => v.plain.mesh) : []; }
   /** Where to stand on a great bridge near a place of the map, or null: { b, k, x, y, h, az }, on its k-th ledge. With `reach` also from that many metres beside the bridge, and where land lies below, as long as the place is on the deck. */
