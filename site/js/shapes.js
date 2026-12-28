@@ -1,5 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
+import { bytes } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { FINE, fill, lows } from './hidden.js';
 
@@ -8,8 +9,7 @@ export const THING = 3;   // the mark of what stands on a roof, in the place of 
 const METAL = [150, 150, 146], WOOD = [104, 80, 60], STEEL = [70, 68, 66];
 
 export async function unzip(text) {
-  const zipped = Uint8Array.from(atob(text), c => c.charCodeAt(0));
-  return new Uint8Array(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 }
 
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */

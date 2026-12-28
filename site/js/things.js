@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
 import { SUNK } from './street-shapes.js';
-import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
+import { CROSS, KINDS, MADE, shared as shape } from './thing-shapes.js';
 import * as M from './thing-models.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked } from './cars.js';

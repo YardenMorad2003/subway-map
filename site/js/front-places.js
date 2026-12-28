@@ -2,6 +2,7 @@
 //
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
+import { bytes } from './bytes.js';
 export const [STOOP, SIDE, STEP, HOOD, FENCE, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 19 }, (_, i) => i);
 import { pane, threes, trimOf, wallColour } from './walls-same.js';
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
@@ -57,7 +58,7 @@ export function wallOf(w, i) {
 /** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json. */
 export async function places(cell, make, ground, real) {
   if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), roads = ground ? curbs(ground) : new Net(), solid = new Net(), out = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
-  const pairs = (text, size) => { if (!text) return []; const v = Uint8Array.from(atob(text), c => c.charCodeAt(0)), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
+  const pairs = (text, size) => { if (!text) return []; const v = bytes(text), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };
   const cafes = pairs(real?.cafes?.[cell], 3), tables = new Map(); for (const [x, y, many] of cafes) tables.set(key(x, y), [...tables.get(key(x, y)) || [], [x, y, many]]);

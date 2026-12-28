@@ -1,5 +1,6 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
+import { bytes } from './bytes.js';
 import { STEP, axis, blocks, city, read, unzip } from './shapes.js';
 import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
@@ -26,7 +27,7 @@ function likely(x, y, h, floor) {
 const paint = (W, L, at, axis, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, 0); };
 
 function buildings(list, ox, oy, known, tiled = false) {
-  const P = [], W = [], L = [], A = [], parts = Array.from({ length: tiled ? 27 : 1 }, () => []), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
+  const P = [], W = [], L = [], A = [], parts = Array.from({ length: tiled ? 27 : 1 }, () => []), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length;
   list.forEach((b, k) => {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
@@ -64,7 +65,7 @@ function spire(v) {
   return [v[order[0] + 2], -1];
 }
 function models(list, known) {
-  const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)); let n = 0;
+  const P = [], W = [], L = [], A = [], I = [], own = known && bytes(known); let n = 0;
   for (const { x, y, v, i } of list) {
     const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, 172, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
     for (const t of i) I.push(q + t);
@@ -128,6 +129,6 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
     const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'piers' ? piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land) : kind === 'city' ? await shaped(raw, cell) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
     const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a.buffer) move.push(a.buffer);
-    postMessage({ id, out }, move);
+    postMessage({ id, out, size: move.reduce((n, b) => n + b.byteLength, 0) }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }
 };
