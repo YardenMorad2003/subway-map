@@ -2,6 +2,8 @@
 
 Looks are names of styles from kit.style(). Everything stands a hand's width in front of the wall behind it, so that the two don't flicker.
 """
+import os
+
 import numpy as np
 import shapely
 
@@ -90,11 +92,32 @@ def spire(b, outline, z, top, look, at=None, point=.02):
     p = np.asarray(outline, float)[:, :2]; m = p.mean(0) if at is None else np.array(at, float); b.loft([(z, p), (top, m + (p - m) * point)], look)
 
 
-def clone(id_, name, times=1., kind=None):
+def clone(id_, name, times=1.):
     """The number of a style like another one, its wall `times` as light."""
     if name not in NAMES:
-        s = [*STYLES[id_]]; s[8:11], s[12:15] = [round(v * times, 4) for v in s[8:11]], [round(v * times, 4) for v in s[12:15]]; s[2] = s[2] if kind is None else kind; NAMES[name] = len(STYLES); STYLES.append(s)
+        s = [*STYLES[id_]]; s[8:11], s[12:15] = [round(v * times, 4) for v in s[8:11]], [round(v * times, 4) for v in s[12:15]]; NAMES[name] = len(STYLES); STYLES.append(s)
     return NAMES[name]
+
+
+def bare_wall(s):
+    """The number of the plain wall in the colour of style s."""
+    r, g, b, shine = (round(v * 50) / 50 if v > .06 else round(v, 2) for v in STYLES[s][8:12]); name = f'plain {r} {g} {b} {shine}'
+    if name not in NAMES: NAMES[name] = len(STYLES); STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, r, g, b, shine, r, g, b, 0, r, g, b, 0, 0, 0, 0, 0])
+    return NAMES[name]
+
+
+def lean(make):
+    """For a file's buildings(): takes the styles that it added and no building uses, or that are there twice, out of the table again."""
+    def run(): start = len(STYLES); return compact(start, make())
+    return run
+
+
+def compact(start, buildings):
+    old, new, rows = STYLES[start:], {}, {}
+    for i in sorted({i for b in buildings for i, _ in b.faces if i >= start}): new[i] = rows.setdefault(tuple(old[i - start]), start + len(rows))
+    STYLES[start:] = [[*r] for r in rows]; [NAMES.pop(n) for n in [n for n, i in NAMES.items() if i >= start]]
+    for b in buildings: b.faces = [(new.get(i, i), p) for i, p in b.faces]
+    return buildings
 
 
 def aged(b, k):
@@ -103,7 +126,8 @@ def aged(b, k):
 
 
 def parapets(b, high=1.1, wide=.55, least=90, budget=110):
-    """The edge of a roof as one sees it from the air: the wall goes on a little above it, with light coping. Only where nothing taller stands next to it, the highest and largest roofs first, until `budget` triangles are used up."""
+    """Nothing if rims.py is there, with which build.py gives all drawn buildings a parapet as high as the laser scan shows it. Else the edge of a roof as one sees it from the air: the wall goes on a little above it, with light coping. Only where nothing taller stands next to it, the highest and largest roofs first, until `budget` triangles are used up."""
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rims.py')): return b
     walls, roofs = [], {}
     for i, p in b.faces:
         n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2; a = np.linalg.norm(n)
@@ -125,7 +149,7 @@ def parapets(b, high=1.1, wide=.55, least=90, budget=110):
             at = [k for k in lines.query(shapely.Point((p[i] + p[j]) / 2).buffer(.5), predicate='intersects') if abs(np.dot(np.diff(np.array(walls[k][1].coords), axis=0)[0], n[i])) < .3 * walls[k][1].length]
             under = [k for k in at if abs(walls[k][3] - z) < .5]
             if not under or any(walls[k][3] > z + 1.6 for k in at) or STYLES[walls[under[0]][0]][23] > .3: continue
-            s = walls[under[0]][0]; plain = clone(s, f'plain {s}', kind=3) if s else 0; rim = coping(STYLES[s]); budget -= 6
+            s = walls[under[0]][0]; plain = bare_wall(s) if s else 0; rim = coping(STYLES[s]); budget -= 6
             add(plain, [(*p[i], z), (*p[j], z), (*p[j], z + high), (*p[i], z + high)]); add(rim, [(*p[i], z + high), (*p[j], z + high), (*q[j], z + high), (*q[i], z + high)]); add(plain, [(*q[j], z), (*q[i], z), (*q[i], z + high), (*q[j], z + high)])
     return b
 
