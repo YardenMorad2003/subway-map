@@ -86,8 +86,8 @@ const plainWalls = tint => new THREE.ShaderMaterial({ side: THREE.DoubleSide, un
   fragmentShader: `${AIR} uniform vec3 uSunLight, uSkyLight, uHaze; uniform float uDay, uLow; varying vec3 vAt, vPaint; varying float vGlass;
     float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main() {
-      if (vAt.y < uLow) discard; vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), ray = vAt - cameraPosition; if (dot(n, ray) > 0.) n = -n; float up = -n.y; n.y = up;   // the eye is under water: up and down change places
-      vec3 c = vPaint * (uSunLight * max(dot(vec3(n.x, abs(n.y), n.z), uSunWay), 0.) + uSkyLight * (.55 + .45 * abs(n.y)));
+      if (vAt.y < uLow) discard; vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))), ray = vAt - cameraPosition; if (dot(n, ray) > 0.) n = -n;    // the eye is under water, so it sees decks from below, where the sun does not reach
+      vec3 c = vPaint * (uSunLight * max(dot(n, uSunWay), 0.) + uSkyLight * (.55 + .40 * n.y));
       if (uDay < 1. && vGlass > .5 && abs(n.y) < .5) { vec2 g = floor(vec2(dot(vAt.xz, vec2(-n.z, n.x)) / 6.8, vAt.y / 3.7)); float on = step(.70, dice(g + floor(n.xz * 7.) * 31.)); c += vec3(1., .76, .45) * on * (1. - uDay) * .85; }
       gl_FragColor = vec4(aired(c, ray), length(ray) / (length(ray) + 400.));
     }` });
@@ -164,7 +164,7 @@ export class Water extends THREE.Mesh {
     c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D);
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
-      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(); r.render(s, e);
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(camera.position.y); r.render(s, e);
       if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
   }
