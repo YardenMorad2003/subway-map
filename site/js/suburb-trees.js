@@ -20,12 +20,12 @@ async function picture(from, i, j) {
   return v;
 }
 
-/** How much each pixel looks like a crown: above 0 rather yes than no. The weights are those of a logistic regression; lawns and marsh, which it takes for crowns, are ruled out by being bright or even. */
+/** How much each pixel looks like a crown: above 0 rather yes than no. The weights are those of a logistic regression; lawns and marsh, which it takes for crowns, are ruled out by being bright or even, shadows and containers by being hardly green. */
 function crowns(v) {
   const n = N * N, sum = () => new Float64Array((N + 1) * (N + 1)), L = new Float32Array(n), G = new Float32Array(n), a = sum(), b = sum(), c = sum(), W = N + 1, out = new Float32Array(n);
   for (let y = 0, k = 0; y < N; y++) { let p = 0, q = 0, r = 0; for (let x = 0; x < N; x++, k++) { const R = v[k * 4], g = v[k * 4 + 1], B = v[k * 4 + 2], l = L[k] = .3 * R + .59 * g + .11 * B, e = G[k] = g - (R + B) / 2, o = (y + 1) * W + x + 1; p += l; q += l * l; r += e; a[o] = a[o - W] + p; b[o] = b[o - W] + q; c[o] = c[o - W] + r; } }
   const mean = (s, x, y, h) => { const x0 = max(0, x - h), y0 = max(0, y - h), x1 = min(N, x + h + 1), y1 = min(N, y + h + 1); return (s[y1 * W + x1] - s[y0 * W + x1] - s[y1 * W + x0] + s[y0 * W + x0]) / ((x1 - x0) * (y1 - y0)); };
-  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const l = L[k], m = mean(a, x, y, 1), even = l > 82 && mean(b, x, y, 2) - mean(a, x, y, 2) ** 2 < 30; out[k] = even ? -9 : -.0338 * l + .0281 * G[k] - .0717 * m + .0734 * mean(c, x, y, 1) + .1023 * Math.sqrt(max(0, mean(b, x, y, 1) - m * m)) + .0647 * mean(a, x, y, 4) + 9.363 * G[k] / max(l, 10) - 1.115 - .15 * max(0, l - 92); }
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const l = L[k], m = mean(a, x, y, 1), green = mean(c, x, y, 1), even = l > 82 && mean(b, x, y, 2) - mean(a, x, y, 2) ** 2 < 30; out[k] = even || green < 4 ? -9 : -.0338 * l + .0281 * G[k] - .0717 * m + .0734 * green + .1023 * Math.sqrt(max(0, mean(b, x, y, 1) - m * m)) + .0647 * mean(a, x, y, 4) + 9.363 * G[k] / max(l, 10) - 1.115 - .15 * max(0, l - 92); }
   return out;
 }
 
@@ -65,7 +65,7 @@ export async function planted({ from, i, j, rings, land }) {
     for (let q = 0; q < 4; q++) { const u = (a + (q % 2 + luck(a * 4 + q, b + own)) / 2) * GAP, w = (b + ((q >> 1) + luck(b * 4 + q, a + own)) / 2) * GAP, s = u < SIDE && w < SIDE ? at(u, w) : -9; if (s > best) { best = s; x = u; y = w; } }
     if (best <= LEAST || !ground(x, y) || house(x, y) || !outside(i * SIDE + x, j * SIDE + y)) continue;
     let near = 0; for (const [u, w] of [[-8, 0], [8, 0], [0, -8], [0, 8], [-6, -6], [6, 6], [-6, 6], [6, -6]]) near += at(max(0, min(SIDE - 1, x + u)), max(0, min(SIDE - 1, y + w))) > LEAST;
-    if (near < 2 && own < .5) continue;   // one green pixel alone is often a hedge or a shadow
+    if (near < 1 || near < 3 && own < .5) continue;   // one green pixel alone is often a hedge or a shadow
     X[n] = x / SIDE * 4096; Y[n] = y / SIDE * 4096; K[n++] = min(12, floor(4.6 + near * .5 + own * 3)) | SORTS[floor(luck(y, x) * SORTS.length)] << 4;
   }
   return { n, x: X.slice(0, n), y: Y.slice(0, n), kind: K.slice(0, n) };
