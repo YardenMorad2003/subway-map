@@ -23,7 +23,9 @@ LINES = dict(kind='bands', bay=1.5, floor=3.9, x=(.05, .95), y=(.42, .96), gloss
 
 
 def calm(colour):
-    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter. As bright as before."""
+    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green. As bright as before."""
+    red, green, blue = v = np.array([int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2
+    if red > .05 and 1.7 < red / max(green, .001) < 5: new = np.array([red, red / (1.7 + (red / green - 1.7) * .35), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
     c = np.array([int(colour[i:i + 2], 16) for i in (0, 2, 4)], float); grey = c @ (.3, .59, .11); return ''.join(f'{int(round(v)):02x}' for v in np.clip(grey + (c - grey) * (.5 if c[0] >= c[1] > c[2] and c[1] - c[2] > .8 * (c[0] - c[1]) else 1.), 0, 255))
 
 
