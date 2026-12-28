@@ -30,10 +30,10 @@ export function readSigns(bytes) {
 class Pile {
   constructor() { this.n = 0; this.room(4096); this.tall = []; this.far = []; this.fine = []; this.close = []; }
   room(n) { for (const [k, Kind, size] of [['position', Float32Array, 3], ['wall', Uint8Array, 4], ['look', Uint8Array, 4], ['spot', Int16Array, 2]]) { const v = new Kind(n * size); if (this[k]) v.set(this[k]); this[k] = v; } this.max = n; }
-  /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. */
-  corner(x, y, up, share) {
+  /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
+  corner(x, y, up, share, way = 0) {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
-    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.look[n * 4] = b.tone * (.72 + .28 * share); this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
+    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.tone * (.72 + .28 * share); this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = b.front; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
   done() {
     const { n } = this, lists = [this.tall, this.far, this.fine, this.close], index = new Uint32Array(lists.reduce((s, l) => s + l.length, 0)); let at = 0; for (const l of lists) { index.set(l, at); at += l.length; }
@@ -76,8 +76,8 @@ function slopes(pile, small, away, ring, X, Y, feet, P, turn) {
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {   // where the roof line bends along this wall
       const a = on(P[i], X[q], Y[q]) - on(P[j], X[q], Y[q]), b = on(P[i], X[e], Y[e]) - on(P[j], X[e], Y[e]), t = a / (a - b); if (t > .01 && t < .99 && on(P[i], x(t), y(t)) - lowest(P, x(t), y(t)) < .01) ts.push(t);
     }
-    ts.sort((a, b) => a - b); const h = ts.map(t => Math.max(lowest(P, x(t), y(t)), foot + .1)), high = Math.max(...h), a = pile.corner(X[q], Y[q], foot, foot / high); let last = pile.corner(X[e], Y[e], foot, foot / high);
-    for (let i = ts.length - 1; i >= 0; i--) { const v = pile.corner(x(ts[i]), y(ts[i]), h[i], h[i] / high); to.push(a, last, v); last = v; }
+    ts.sort((a, b) => a - b); const even = ts.every(t => Math.abs(t * 2 - Math.round(t * 2)) < .06), way = t => even ? 1 + Math.round(t * 2) * 3 : 0, h = ts.map(t => Math.max(lowest(P, x(t), y(t)), foot + .1)), high = Math.max(...h), a = pile.corner(X[q], Y[q], foot, foot / high, way(0)); let last = pile.corner(X[e], Y[e], foot, foot / high, way(1));
+    for (let i = ts.length - 1; i >= 0; i--) { const v = pile.corner(x(ts[i]), y(ts[i]), h[i], h[i] / high, way(ts[i])); to.push(a, last, v); last = v; }
   }
   turn(-1);
   for (let k = 0; k < P.length; k++) {
@@ -101,17 +101,18 @@ function fewer(X, Y, feet) {
   return out;
 }
 
+// Neighbouring walls share corners, so corners count as the start and the end of a wall in turns. With an odd number of corners the last wall needs one of its own to end at.
 function level(pile, small, away, ring, X, Y, feet, top, rim, turn) {
-  const m = X.length, to = small ? pile.close : pile.fine, starts = new Int32Array(m), ends = new Int32Array(m), high = (top + rim) / 10, up = new Int32Array(m * 8).fill(-1), crest = q => { const k = q * 8 + (pile.brush.front >> 5); return up[k] < 0 ? up[k] = pile.corner(X[q], Y[q], high, 1) : up[k]; }; let end = -1, first = -1, last = -1, side = -1;
+  const m = X.length, to = small ? pile.close : pile.fine, starts = new Int32Array(m), ends = new Int32Array(m), high = (top + rim) / 10, up = new Int32Array(m * 8).fill(-1), way = (q, last) => q % 2 || last ? 7 : 1, crest = (q, last) => { const k = q * 8 + (last ? 3 : pile.brush.front >> 5); return up[k] < 0 ? up[k] = pile.corner(X[q], Y[q], high, 1, way(q, last)) : up[k]; }; let end = -1, first = -1, last = -1, side = -1;
   for (let q = 0; q < m; q++) {
     if (feet[q] < 0) { end = -1; continue; } const now = turn(q); if (now !== last) end = -1; last = now; if (!q) side = now;
-    const e = (q + 1) % m, foot = Math.min(feet[q], top) / 10, at = r => pile.corner(X[r], Y[r], foot, foot / high), a = end >= 0 && feet[q - 1] === feet[q] ? end : at(q); if (!q) first = a;
-    const b = e || first < 0 || feet[0] !== feet[q] || side !== now ? at(e) : first, c = crest(q), d = crest(e); to.push(a, b, c, c, b, d); end = b; starts[q] = a; ends[q] = b;
+    const e = (q + 1) % m, own = !e && m % 2 > 0, foot = Math.min(feet[q], top) / 10, at = (r, last) => pile.corner(X[r], Y[r], foot, foot / high, way(r, last)), a = end >= 0 && feet[q - 1] === feet[q] ? end : at(q); if (!q) first = a;
+    const b = e || own || first < 0 || feet[0] !== feet[q] || side !== now ? at(e, own) : first, c = crest(q), d = crest(e, own); to.push(a, b, c, c, b, d); end = b; starts[q] = a; ends[q] = b;
   }
   turn(-1); const flat = pile.n; if (rim) for (let q = 0; q < m; q++) pile.corner(X[q], Y[q], top / 10, 1); const v = q => { if (rim) return flat + q; for (let k = q * 8; k < q * 8 + 8; k++) if (up[k] >= 0) return up[k]; return crest(q); };
   const cut = m === 3 ? [0, 1, 2] : earcut(ring); for (const t of cut) to.push(v(t)); if (!away) return;
   const few = fewer(X, Y, feet), n = few.length; if (n < 3) return;
-  for (let i = 0; i < n; i++) { const q = few[i], e = few[(i + 1) % n]; if (feet[q] < 0 || feet[q] > 0 && top + rim - feet[q] < 32) continue; turn(q); const c = crest(q), d = crest(e), drop = feet[q] > 0 && feet[q] < 50, a = drop ? pile.corner(X[q], Y[q], 0, 0) : starts[q], b = drop ? pile.corner(X[e], Y[e], 0, 0) : ends[(e || m) - 1]; away.push(a, b, c, c, b, d); } turn(-1);   // low walls between roofs are too small to see
+  for (let i = 0; i < n; i++) { const q = few[i], e = few[(i + 1) % n]; if (feet[q] < 0 || feet[q] > 0 && top + rim - feet[q] < 32) continue; turn(q); const own = !e && m % 2 > 0 && q === m - 1, c = crest(q), d = crest(e, own), drop = feet[q] > 0 && feet[q] < 50, a = drop ? pile.corner(X[q], Y[q], 0, 0, way(q)) : starts[q], b = drop ? pile.corner(X[e], Y[e], 0, 0, way(e, own)) : ends[(e || m) - 1]; away.push(a, b, c, c, b, d); } turn(-1);   // low walls between roofs are too small to see
   if (n === m) for (const t of cut) away.push(crest(t)); else { const part = []; for (const q of few) part.push(X[q], Y[q]); for (const t of earcut(part)) away.push(crest(few[t])); }
 }
 

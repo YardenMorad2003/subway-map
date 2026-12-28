@@ -16,7 +16,11 @@ export const STYLED = `
   vec3 styled(int id, float fit, vec2 at, vec2 wide, float face, vec3 fn) {
     #define S(k) texelFetch(uStyle, ivec2(k, id), 0)
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);
-    float grain = hash(vec3(floor(at / vec2(1.4, .7)), face)) - .5, foot = mix(.72, 1., smoothstep(0., 14., vWall.y)); vec3 c = wall.rgb * (1. + grain * .05 * (1. - smoothstep(.2, .9, wide.y)));
+    float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.09, .15, px), grain = hash(vec3(floor(at / vec2(1.4, .7)), face)) - .5, foot = mix(.72, 1., smoothstep(0., 14., vWall.y));
+    if (close > 0.) {   // from close by, the materials of facade.js: brick if it is red, else blocks of light or dark stone; not on metal
+      near = close * smoothstep(.003, .009, px); if (wall.a < .3) { vec3 skinned = skin(wall.rgb, wall.g < wall.r * .55 ? 0 : wall.g > .3 ? 1 : 6, at, wide, face, .010); bend = close * vec3(-fn.z * tilt.x, tilt.y, fn.x * tilt.x); wall.rgb = mix(wall.rgb, skinned * (1. + .2 * (surface(at + face, 7).r - .5)), close); }
+    }
+    vec3 c = wall.rgb * (1. + grain * .05 * (1. - smoothstep(.2, .9, wide.y)));
     glow = more.w * (1. - uDay); shine = wall.a; if (kind == 3 || fit < .01) return c * foot;
     float X = share(g.x, b.x, b.y, aa.x), Y = share(g.y, b.z, b.w, aa.y), pier = a.w > 0. ? share(g.x / a.w + sill.a * .5, 0., sill.a, aa.x / a.w) : 0., sharp = 1. - smoothstep(.3, .85, max(aa.x, aa.y)), who = hash(vec3(floor(g), face)), area = hash(vec3(floor(g / vec2(3., 2.)), face));
     vec2 G = at / vec2(9., 7.8), F = fract(G), wideG = wide / vec2(9., 7.8);   // far off, single lit windows blur together, so light larger patches, as facade.js does
@@ -31,6 +35,9 @@ export const STYLED = `
       if (kind == 1) Xs = X; vec3 side = wall.rgb * (Ys < .5 && fract(h.y) > b.w ? .32 : .55); float back = (kind == 0 ? X : hole) * (1. - (kind == 0 ? Xs : Ys * Xs)) * sharp;
       vec3 in0 = kind == 1 ? mix(c, mix(sill.rgb, pane, X), Y) : mix(c, mix(sill.rgb, pane, Y), X); c = mix(mix(in0, side, back), wall.rgb, pier); seen = hole * (1. - back) * (1. - pier);
     } else { c = kind == 1 ? mix(c, mix(sill.rgb, pane, X), Y) : mix(c, mix(sill.rgb, pane, Y), X); c = mix(c, wall.rgb, pier); seen = hole * (1. - pier); }
-    shine = mix(wall.a, glass.a, seen); float on = step(.66, hash(vec3(floor(g) + .5, face))); glow = max(glow, mix(lit * smoothstep(.12, .22, seen), on * seen * .8, sharp) * (1. - uDay));
+    if (close > 0. && kind == 0 && wall.a < .3 && more.y > .1 && seen > 0.) {   // a frame, and where the two sashes meet
+      vec2 q = (vec2(fract(g.x) - b.x, fract(g.y) - b.z)) * cell, size = vec2(b.y - b.x, b.w - b.z) * cell, w = max(wide * .6, .002); if (size.x < 2. && size.y < 3.2) { float bar = max(1. - inside(.05, size.x - .05, q.x, w.x) * inside(.05, size.y - .05, q.y, w.y), line(q.y - size.y * .5, .025, w.y)) * seen * close; c = mix(c, mix(glass.rgb, vec3(.09, .085, .08), .7), bar); seen *= 1. - bar; }
+    }
+    bend *= 1. - hole; warp = close * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a, seen); float on = step(.66, hash(vec3(floor(g) + .5, face))); glow = max(glow, mix(lit * smoothstep(.12, .22, seen), on * seen * .8, sharp) * (1. - uDay));
     return c * foot;
   }`;
