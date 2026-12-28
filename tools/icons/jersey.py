@@ -1,7 +1,7 @@
 """Hoboken, Newport, Exchange Place, Journal Square and The Beacon: what still stood there as plain blocks and shows from the air.
 
 jersey.json has for each building its steps: [height, outlines]. Along the water (east of about Jersey Avenue) they were read out of the laser scan of 2014, which also shows machine floors, courts and set-backs; the outlines are OpenStreetMap's and Overture's.
-Later buildings and those further inland are in no free scan: their height is OpenStreetMap's or 3.1 m for each floor, and the steps of 55 Hudson Street, the Journal Square Urby and The Beacon are guesses after photographs.
+Later buildings and those further inland are in no free scan: their height is OpenStreetMap's or 3.1 m for each floor, and the steps of 55 Hudson Street, the Journal Square Urby and The Beacon are guesses after photographs. Four more towers (Vantage's second, 351 Marin Boulevard, Bisby, Sip Avenue) stood there as wide as their lot; how thick the tower on the podium is follows from their number of flats.
 Colours and windows were read off photographs by eye. GUESS lists those drawn without one, by what is usual for their age and kind.
 """
 import json
