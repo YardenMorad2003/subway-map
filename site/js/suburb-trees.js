@@ -20,27 +20,28 @@ async function picture(from, i, j) {
   return v;
 }
 
-/** How much each pixel looks like a crown: above 0 rather yes than no. The weights are those of a logistic regression; lawns and marsh, which it takes for crowns, are ruled out by being bright or even, shadows and containers by being hardly green. */
+/** How much each pixel looks like a crown: above 0 rather yes than no. The weights are those of a logistic regression; lawns and marsh, which it takes for crowns, are ruled out by being bright or even, shadows by being hardly green, containers by the many colours around them. */
 function crowns(v) {
-  const n = N * N, sum = () => new Float64Array((N + 1) * (N + 1)), L = new Float32Array(n), G = new Float32Array(n), a = sum(), b = sum(), c = sum(), W = N + 1, out = new Float32Array(n);
-  for (let y = 0, k = 0; y < N; y++) { let p = 0, q = 0, r = 0; for (let x = 0; x < N; x++, k++) { const R = v[k * 4], g = v[k * 4 + 1], B = v[k * 4 + 2], l = L[k] = .3 * R + .59 * g + .11 * B, e = G[k] = g - (R + B) / 2, o = (y + 1) * W + x + 1; p += l; q += l * l; r += e; a[o] = a[o - W] + p; b[o] = b[o - W] + q; c[o] = c[o - W] + r; } }
+  const n = N * N, sum = () => new Float64Array((N + 1) * (N + 1)), L = new Float32Array(n), G = new Float32Array(n), a = sum(), b = sum(), c = sum(), d = sum(), f = sum(), W = N + 1, out = new Float32Array(n);
+  for (let y = 0, k = 0; y < N; y++) { let p = 0, q = 0, r = 0, s = 0, t = 0; for (let x = 0; x < N; x++, k++) { const R = v[k * 4], g = v[k * 4 + 1], B = v[k * 4 + 2], l = L[k] = .3 * R + .59 * g + .11 * B, e = G[k] = g - (R + B) / 2, o = (y + 1) * W + x + 1; p += l; q += l * l; r += e; s += R - B; t += (R - B) ** 2; d[o] = d[o - W] + s; f[o] = f[o - W] + t; a[o] = a[o - W] + p; b[o] = b[o - W] + q; c[o] = c[o - W] + r; } }
   const mean = (s, x, y, h) => { const x0 = max(0, x - h), y0 = max(0, y - h), x1 = min(N, x + h + 1), y1 = min(N, y + h + 1); return (s[y1 * W + x1] - s[y0 * W + x1] - s[y1 * W + x0] + s[y0 * W + x0]) / ((x1 - x0) * (y1 - y0)); };
-  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const l = L[k], m = mean(a, x, y, 1), green = mean(c, x, y, 1), even = l > 82 && mean(b, x, y, 2) - mean(a, x, y, 2) ** 2 < 30; out[k] = even || green < 4 ? -9 : -.0338 * l + .0281 * G[k] - .0717 * m + .0734 * green + .1023 * Math.sqrt(max(0, mean(b, x, y, 1) - m * m)) + .0647 * mean(a, x, y, 4) + 9.363 * G[k] / max(l, 10) - 1.115 - .15 * max(0, l - 92); }
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const l = L[k], m = mean(a, x, y, 1), green = mean(c, x, y, 1), even = l > 82 && mean(b, x, y, 2) - mean(a, x, y, 2) ** 2 < 30, motley = mean(f, x, y, 4) - mean(d, x, y, 4) ** 2 > 240; out[k] = even || motley || green < 4 ? -9 : -.0338 * l + .0281 * G[k] - .0717 * m + .0734 * green + .1023 * Math.sqrt(max(0, mean(b, x, y, 1) - m * m)) + .0647 * mean(a, x, y, 4) + 9.363 * G[k] / max(l, 10) - 1.115 - .15 * max(0, l - 92); }
   return out;
 }
 
 const FINE = 2, M = SIDE / FINE;   // the map of houses: metres to a step, steps to a side
-/** Where houses stand. `rings`: their outlines in metres. */
+/** Whether a house stands within `r` metres of a place. `rings`: the outlines of the houses, in metres. */
 function built(rings) {
   const map = new Uint8Array(M * M); for (const r of rings) {
     const n = r.length; let y0 = Infinity, y1 = -Infinity; for (let q = 1; q < n; q += 2) { y0 = min(y0, r[q]); y1 = max(y1, r[q]); }
     for (let row = max(0, floor(y0 / FINE)); row < M && row * FINE <= y1; row++) { const y = min(max((row + .5) * FINE, y0 + .01), y1 - .01), cuts = []; for (let q = 0; q < n; q += 2) { const e = (q + 2) % n; if (r[q + 1] > y !== r[e + 1] > y) cuts.push(r[q] + (r[e] - r[q]) * (y - r[q + 1]) / (r[e + 1] - r[q + 1])); } cuts.sort((a, b) => a - b); for (let q = 0; q + 1 < cuts.length; q += 2) for (let x = max(0, floor(cuts[q] / FINE)); x < M && x * FINE <= cuts[q + 1]; x++) map[row * M + x] = 1; }
-  } return (x, y) => { for (const [a, b] of [[0, 0], [1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]) { const p = floor((x + a) / FINE), q = floor((y + b) / FINE); if (p >= 0 && q >= 0 && p < M && q < M && map[q * M + p]) return true; } return false; };
+  } return (x, y, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const p = floor((x + a) / FINE), q = floor((y + b) / FINE); if (p >= 0 && q >= 0 && p < M && q < M && map[q * M + p]) return true; } return false; };
 }
 
 /** Around the five boroughs, in metres on the map (x, y, x, y ...): the county lines of counties.json to about 25 m, and by hand through the water, where nothing grows. */
 const CITY = [2676,20844,7654,18921,7636,19120,7840,19198,7914,19563,8101,19620,8036,19791,8222,19978,8353,19990,8212,19664,8321,19616,8429,19696,8843,19498,8895,19343,9176,19342,9364,18774,9322,18573,9427,18219,10640,17753,10782,17728,10708,17901,14062,16773,16600,15400,15500,12200,14900,10000,14700,7600,15600,6500,16773,5826,16924,5786,20982,2498,21087,1020,20449,-248,19726,-394,18963,-658,18558,-871,18841,-2142,18954,-5598,18793,-6201,18731,-7058,18789,-7652,18886,-7866,19026,-8440,18987,-8640,18607,-8822,18151,-8914,17619,-9229,17620,-9939,17548,-9981,17785,-10471,17744,-10534,17516,-10545,17633,-10299,17541,-10206,17388,-10288,17232,-10526,15424,-11482,15315,-11728,15328,-11865,15411,-12051,15483,-12770,15608,-12777,16049,-13176,16496,-13281,16888,-13144,17276,-13125,17440,-13609,17879,-14141,17870,-14895,17978,-15218,17363,-15224,17086,-15380,16483,-16003,16000,-22000,-20000,-28500,-25400,-26600,-26357,-25652,-25935,-23709,-25132,-22321,-25217,-20489,-24034,-19489,-22682,-19156,-22429,-17046,-21838,-15103,-21331,-13826,-21415,-12049,-21162,-10772,-19852,-10272,-16473,-9717,-13939,-9828,-10982,-8939,-8617,-8329,-7000,-6500,-6332,-2279,-6221,-1325,-5409,3060,-2940,7517,-1114,10761,-239,13449,1370,16902,1705,17622];
 const outside = (x, y) => { let out = true; for (let q = 0, n = CITY.length, p = n - 2; q < n; p = q, q += 2) if (CITY[q + 1] > y !== CITY[p + 1] > y && x < CITY[q] + (CITY[p] - CITY[q]) * (y - CITY[q + 1]) / (CITY[p + 1] - CITY[q + 1])) out = !out; return out; };
+const DOCKS = [[-17500, -7900, -16400, -4400], [-16400, -7900, -15900, -5500]], docks = (x, y) => DOCKS.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);   // the container docks of Newark and Elizabeth, by hand: green containers pass for crowns there
 /** Is any of a square outside the city? To about 200 m. */
 export function suburban(i, j) { for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) if (outside((i + a / 10) * SIDE, (j + b / 10) * SIDE)) return true; return false; }
 
@@ -63,10 +64,10 @@ export async function planted({ from, i, j, rings, land }) {
   for (let b = 0; b < many; b++) for (let a = 0; a < many; a++) {
     const own = luck(a + i * many, b + j * many); let best = LEAST, x = 0, y = 0;   // of four places in each step of the grid the greenest
     for (let q = 0; q < 4; q++) { const u = (a + (q % 2 + luck(a * 4 + q, b + own)) / 2) * GAP, w = (b + ((q >> 1) + luck(b * 4 + q, a + own)) / 2) * GAP, s = u < SIDE && w < SIDE ? at(u, w) : -9; if (s > best) { best = s; x = u; y = w; } }
-    if (best <= LEAST || !ground(x, y) || house(x, y) || !outside(i * SIDE + x, j * SIDE + y)) continue;
+    if (best <= LEAST || !ground(x, y) || house(x, y, 1.7) || !outside(i * SIDE + x, j * SIDE + y) || docks(i * SIDE + x, j * SIDE + y)) continue;
     let near = 0; for (const [u, w] of [[-8, 0], [8, 0], [0, -8], [0, 8], [-6, -6], [6, 6], [-6, 6], [6, -6]]) near += at(max(0, min(SIDE - 1, x + u)), max(0, min(SIDE - 1, y + w))) > LEAST;
     if (near < 1 || near < 3 && own < .5) continue;   // one green pixel alone is often a hedge or a shadow
-    X[n] = x / SIDE * 4096; Y[n] = y / SIDE * 4096; K[n++] = min(12, floor(4.6 + near * .5 + own * 3)) | SORTS[floor(luck(y, x) * SORTS.length)] << 4;
+    X[n] = x / SIDE * 4096; Y[n] = y / SIDE * 4096; K[n++] = min(house(x, y, 4.6) || house(x, y, 3.2) ? 6 : 12, floor(4.6 + near * .5 + own * 3)) | SORTS[floor(luck(y, x) * SORTS.length)] << 4;
   }
   return { n, x: X.slice(0, n), y: Y.slice(0, n), kind: K.slice(0, n) };
 }
