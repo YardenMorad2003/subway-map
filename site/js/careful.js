@@ -2,7 +2,7 @@
 // So while the map is in use, a note says so. It is taken away when the visitor leaves. A note that is still there at the next start means that the phone
 // closed the map, and then the map starts one step lighter: 0 is everything a phone gets, 1 half of the small things and fewer pixels, 2 the plain look.
 // On the website a phone that closed the map twice gets the older, lighter map in phone/ instead, from a line at the top of index.html.
-const KEY = 'subway-map-open', MAKE = 2;   // raise MAKE, here and in index.html, when the map needs less memory than before: then every phone may try step 0 again
+const KEY = 'subway-map-open', MAKE = 3;   // raise MAKE, here and in index.html, when the map needs less memory than before: then every phone may try step 0 again
 
 export class Careful {
   constructor(on) {

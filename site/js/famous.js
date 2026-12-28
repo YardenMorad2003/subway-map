@@ -4,7 +4,7 @@
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
 import { free, lean } from './bytes.js';
-import { bare as goes } from './drawn.js';
+import { bare as goes } from './tiling.js';
 import { FAMOUS } from './famous-list.js';
 import { NAMES, RECT } from './famous-ornament.js';
 import { Helper } from './helper.js';
@@ -83,11 +83,13 @@ export class Famous {
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
-  /** What split() in drawn.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
+  /** What split() in tiling.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
   take(m, i, j, make) {
+    let runs = null;   // [from, to, x, y]: where in the list of triangles a building lies that stands at (x, y)
     for (const p of this.places) for (const [bx, by] of p.bins || []) if (Math.floor(bx / 2000) === i && Math.floor(by / 2000) === j) {
-      const g = m.geometry, spot = g.attributes.spot.array, y = g.attributes.position.array, list = g.index.array, x0 = Math.round(bx - i * 2000), y0 = -Math.round(by - j * 2000), seen = new Set(), low = [], cut = (p.cut ?? 1e4) + .06, boxes = Array.isArray(p.bare);
-      for (let t = 0; t < list.length; t += 3) { const a = list[t], b = list[t + 1], c = list[t + 2]; const mine = Math.abs(spot[a * 2] - x0) < 1.5 && Math.abs(spot[a * 2 + 1] - y0) < 1.5; if (!mine && (!boxes || Math.abs(spot[a * 2] - x0) + Math.abs(spot[a * 2 + 1] - y0) > 3 * p.r)) continue; const bare = p.bare && (mine || boxes) && goes(p, [a, b, c], y, i * 2000, -j * 2000); if (!bare) { if (!mine) continue; const h = [a, b, c].map(k => y[k * 3 + 1]), top = Math.max(...h); if (top > cut || top - Math.min(...h) < .3) continue; } const key = [a, b, c].sort().join(); if (!seen.has(key)) { seen.add(key); low.push(a, b, c); } list[t + 1] = list[t + 2] = a; }
+      const g = m.geometry, spot = g.attributes.spot.array, y = g.attributes.position.array, list = g.index.array, x0 = Math.round(bx - i * 2000), y0 = -Math.round(by - j * 2000), seen = new Set(), low = [], cut = (p.cut ?? 1e4) + .06, boxes = Array.isArray(p.bare), near = 3.01 + (boxes ? 3 * p.r : 0);
+      if (!runs) { runs = []; let r = null; for (let t = 0; t < list.length; t += 3) { const x = spot[list[t] * 2], z = spot[list[t] * 2 + 1]; if (r && r[2] === x && r[3] === z) r[1] = t + 3; else runs.push(r = [t, t + 3, x, z]); } }
+      for (const [from, to, x, z] of runs) if (Math.abs(x - x0) + Math.abs(z - y0) < near) for (let t = from; t < to; t += 3) { const a = list[t], b = list[t + 1], c = list[t + 2]; const mine = Math.abs(spot[a * 2] - x0) < 1.5 && Math.abs(spot[a * 2 + 1] - y0) < 1.5; if (!mine && (!boxes || Math.abs(spot[a * 2] - x0) + Math.abs(spot[a * 2 + 1] - y0) > 3 * p.r)) continue; const bare = p.bare && (mine || boxes) && goes(p, [a, b, c], y, i * 2000, -j * 2000); if (!bare) { if (!mine) continue; const h = [a, b, c].map(k => y[k * 3 + 1]), top = Math.max(...h); if (top > cut || top - Math.min(...h) < .3) continue; } const key = [a, b, c].sort().join(); if (!seen.has(key)) { seen.add(key); low.push(a, b, c); } list[t + 1] = list[t + 2] = a; }
       if (low.length) this.stand(p, make(new Uint32Array(low)));
     }
   }

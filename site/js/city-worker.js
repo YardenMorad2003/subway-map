@@ -3,7 +3,7 @@ import earcut from '../vendor/earcut.js';
 import { bytes, free } from './bytes.js';
 import { STEP, axis, blocks, city, faces, read, readTops, unzip } from './shapes.js';
 import { solids } from './hidden.js';
-import { tiles } from './drawn.js';
+import { tiles } from './tiling.js';
 import { likely as usual } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
