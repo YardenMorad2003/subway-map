@@ -266,8 +266,8 @@ function paving(k) { k.box(0, 1, 0, .035, -.5, .5, WHITE, PAVE, 'yx'); }
 const free = null;
 /** Joined to KINDS in front-shapes.js, where near, far, size and hold are explained. `both`: seen from both sides. `flat`: throws no shadow of its own, because facade.js draws one there or it would not be seen. `parts`: more shapes with their own way to stretch. */
 export const ROWHOUSE = [
-  { name: 'iron stoop', draw: ironStoop, near: 46, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1, .6], long: true, tall: 3, ground: true },
-  { name: 'stone stoop', draw: stoneStoop, near: 46, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1.04, .6], long: true, tall: 3, ground: true },
+  { name: 'iron stoop', draw: ironStoop, near: 38, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1, .6], long: true, tall: 3, ground: true },
+  { name: 'stone stoop', draw: stoneStoop, near: 38, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1.04, .6], long: true, tall: 3, ground: true },
   { name: 'side stoop', draw: sideStoop, near: 46, far: 400, foot: [0, 1.3, 1, .5], mirror: true, tall: 3, ground: true },
   { name: 'door with pediment', draw: pedimentDoor, parts: [[leafs(false), { y: free, z: free }]], near: 44, far: 210, size: [1, HIGH, 1.3], hold: { y: [0, HIGH], z: [-HALF, HALF] }, tall: 3 },
   { name: 'door with beam', draw: beamDoor, parts: [[leafs(false), { y: free, z: free }]], near: 44, far: 210, size: [1, HIGH, 1.3], hold: { y: [0, HIGH], z: [-HALF, HALF] }, tall: 3 },
@@ -284,7 +284,7 @@ export const ROWHOUSE = [
   { name: 'foot of a bay', draw: bayUnder, near: 60, far: 300, size: [1, 1, 3.6], hold: { z: free } },
   { name: 'top of a bay', draw: bayTop, near: 44, far: 420, size: [1, 1, 3.6], hold: { z: free } },
   { name: 'cornice', draw: cornice, flat: true, near: 40, far: 86, size: [1, 1, STEP], hold: { z: [-STEP / 2, 0, STEP / 2] } },
-  { name: 'iron fence', draw: railings, near: 26, far: 170, size: [1, 1, 1.25], hold: { z: Array.from({ length: 21 }, (_, q) => q * .0625 - .625) }, ground: true },
+  { name: 'iron fence', draw: railings, near: 25, far: 170, size: [1, 1, 1.25], hold: { z: Array.from({ length: 21 }, (_, q) => q * .0625 - .625) }, ground: true },
   { name: 'pot', draw: pot, near: 24, far: 78, size: [1, 1, 1], hold: { x: free, y: free, z: free }, foot: [-.2, .2, .2, .5], both: true, ground: true },
   { name: 'flower bed', draw: bed, near: 24, far: 78, size: [1, 1, 1], hold: { x: free, y: free, z: free }, both: true, ground: true },
   { name: 'ivy', draw: ivy, near: 34, far: 240, size: [1, 3, 2], hold: { y: free, z: free }, both: true },
