@@ -17,4 +17,4 @@ mkdir -p "$W/lc"; unzip -q -o -d "$W/lc" "$W/raw/landcover.zip" '*.rde' '*.rrd' 
 python3 "$D/areas.py" "$1" "$2"; python3 "$D/footprints.py"; python3 "$D/facades.py"
 python3 "$D/tiles.py" nyc 17 "$W/t/nyc17" < "$W/l_nyc17.txt"; python3 "$D/tiles.py" usgs 15 "$W/t/us15" < "$W/l_box15.txt"; python3 "$D/tiles.py" usgs 13 "$W/t/us13" < "$W/l_met13.txt"; python3 "$D/tiles.py" usgs 10 "$W/t/us10" < "$W/l_all10.txt"
 python3 "$D/classes.py"; python3 "$D/bake.py" 0 0 999; python3 "$D/bake.py" 1; python3 "$D/bake.py" 0 0 999 edge
-python3 "$D/trees.py" "$1/t"; python3 "$D/index.py" "$1"; python3 "$D/looks.py" "$W" "$1"
+python3 "$D/trees.py" "$1/t"; python3 "$D/kinds.py" "$1"; python3 "$D/index.py" "$1"; python3 "$D/looks.py" "$W" "$1"
