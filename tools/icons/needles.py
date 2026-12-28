@@ -63,7 +63,8 @@ def hearst():
 
 
 def bank_of_america():
-    glass = style('bofa', '565e62', '3f4d55', '4e585d', bay=1.52, floor=4.3, x=(.05, .95), y=(.14, .98), shine=.5, gloss=1, vary=.3); mast = style('bofa mast', 'b4b9bc', kind='solid', shine=.4, night=.8); return modelled('Bank of America Tower', 1087268, lambda z, n, c, lo, hi, a: mast if z > 290 and a < 120 else glass if z > 60 or abs(n[2]) < .6 else None)
+    glass = style('bofa', '565e62', '3f4d55', '4e585d', bay=1.52, floor=4.3, x=(.05, .95), y=(.14, .98), shine=.5, gloss=1, vary=.3); mast = style('bofa mast', 'b4b9bc', kind='solid', shine=.4, night=.8); lattice = style('bofa lattice', 'd0d4d5', '5c666c', 'c2c7c9', bay=3.4, floor=3.4, kind='net', every=5., thick=.14, x=(0, 1), y=(.06, 1), gloss=.1, vary=.1, night=.4)   # the spire is an open frame of white steel
+    return modelled('Bank of America Tower', 1087268, lambda z, n, c, lo, hi, a: (lattice if a > 100 else mast) if z > 290 else glass if z > 60 or abs(n[2]) < .6 else None)
 
 
 def new_york_times():
