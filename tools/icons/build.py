@@ -45,11 +45,11 @@ def roofed(all_):
 
 
 def merged(all_):
-    """Files write down the same wall more than once, and the table of styles may not be longer than a phone's largest picture is high (4,096 rows): equal rows become one."""
-    first, new = {}, []
-    for row in STYLES: new.append(first.setdefault(tuple(row) if row else None, len(first)))
+    """Files write down the same wall more than once, and the table of styles may not be longer than a phone's largest picture is high (4,096 rows): equal rows become one, and those that no wall wears go."""
+    used, first, new = {s for b in all_ for s, _ in b.faces}, {tuple(STYLES[0]): 0}, []
+    for k, row in enumerate(STYLES): new.append(first.setdefault(tuple(row), len(first)) if k in used else 0)
     for b in all_: b.faces = [(new[s], p) for s, p in b.faces]
-    print(len(STYLES), 'styles,', len(first), 'different ones'); STYLES[:] = [list(k) if k else None for k in first]
+    print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
 
 
 PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'boroughs', 'civic', 'uptown']
