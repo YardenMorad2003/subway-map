@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { Network } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { city, read, readSigns, unzip } from '../site/js/shapes.js';
+import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
 const json = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
@@ -68,16 +68,21 @@ test('trains keep their identity through the whole second', () => {
   const keys = t => tt.runs(t).map(r => r.key).sort(); assert.deepEqual(keys(now + .9), keys(now + .1));
 });
 
-test('packed buildings can be read, and well-known towers have their real height', () => {
+test('packed buildings can be read, and well-known towers have their real height', async () => {
   const index = json('index.json'); assert.ok(index.m.length > 200 && index.f.length > 50);
-  const tallest = (folder, side, x, y) => {   // the greatest height whose outline starts within 90 m of a spot
-    const i = Math.floor(x / 2000), j = Math.floor(y / 2000), [, shapes] = json(`${folder}/${Math.floor(i / side)}_${Math.floor(j / side)}.json`)[`${i}_${j}`], b = Buffer.from(shapes, 'base64'); let top = 0;
-    for (let o = 0; o < b.length;) { const h = b.readUInt16LE(o) / 10, n = b.readUInt16LE(o + 2), px = b.readInt16LE(o + 4) / 4 + 1000 + i * 2000, py = b.readInt16LE(o + 6) / 4 + 1000 + j * 2000; if (Math.hypot(px - x, py - y) < 90) top = Math.max(top, h); o += 4 + n * 4; } return top;
+  const tallest = async (folder, side, x, y) => {   // the greatest height whose outline starts within 90 m of a spot
+    const i = Math.floor(x / 2000), j = Math.floor(y / 2000), list = blocks(await unzip(json(`${folder}/${Math.floor(i / side)}_${Math.floor(j / side)}.json`)[`${i}_${j}`]));
+    return Math.max(0, ...list.filter(b => Math.hypot(b[2] / 10 + i * 2000 - x, b[3] / 10 + j * 2000 - y) < 90).map(b => b[0] / 10));
   };
   const at = (lat, lon) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049];
   for (const [name, h, ...spot] of [['425 Park Avenue', 262, 40.76044, -73.97105]])
-    assert.ok(Math.abs(tallest('f', 12, ...at(...spot)) - h) < 3, name);
-  for (const [name, ...spot] of [['MetLife Building', 40.75351, -73.97665], ['Solow Building', 40.76384, -73.97494]]) assert.ok(tallest('f', 12, ...at(...spot)) < 190, `${name} is drawn twice`);
+    assert.ok(Math.abs(await tallest('f', 12, ...at(...spot)) - h) < 3, name);
+  for (const [name, ...spot] of [['MetLife Building', 40.75351, -73.97665], ['Solow Building', 40.76384, -73.97494]]) assert.ok(await tallest('f', 12, ...at(...spot)) < 190, `${name} is drawn twice`);
+});
+
+test('trees can be read, and stand inside their square', async () => {
+  let n = 0; for (const f of fs.readdirSync(new URL('../site/data/t/', import.meta.url))) for (const text of Object.values(json('t/' + f))) { const t = felled(await unzip(text)); n += t.n; assert.ok(t.x.every(v => v >= 0 && v < 4096) && t.y.every(v => v >= 0 && v < 4096), f); }
+  assert.ok(n > 3e6, `${n} trees`);
 });
 
 test('planes land, taxi, park and take off without jumping', () => {

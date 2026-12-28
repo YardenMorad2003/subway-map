@@ -40,6 +40,13 @@ export function ribbon(lines, material) {
   return m;
 }
 
+/** For everything flat on the ground: draw it behind all that is already there. Buildings come first, so the ground they hide costs nothing. */
+export function floored(m) {
+  const back = 'gl_Position.z = gl_Position.w * .999999;'; m.depthTest = true; m.depthWrite = false;
+  if (m.isShaderMaterial) { const end = m.vertexShader.lastIndexOf('}'); m.vertexShader = m.vertexShader.slice(0, end) + ' ' + back + ' }'; }
+  else { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + back); }; }
+  return m;
+}
 export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift = 0, opacity = 1, glow = false } = {}) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: track ? { TRACK: 1 } : {},
@@ -107,7 +114,7 @@ export class Tracks {
       flush();
     }
     this.ground = ribbon(low, ribbonMaterial({ track: true, min: 1900 }));
-    this.ground.material.depthTest = this.ground.material.depthWrite = false; this.ground.renderOrder = -10;
+    floored(this.ground.material); this.ground.renderOrder = -10;
     this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05 })); this.deck.renderOrder = -9.5;   // before the highlighted line
     this.object.add(this.ground, this.deck, this.sides(walls), this.piers = new THREE.Group());
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete;
@@ -148,7 +155,8 @@ export class Tracks {
     if (!route) return;
     const lines = this.net.tracks.filter(t => t.routes.some(r => serves(route, r))).map(t => ({ pts: t.pts, half: 3 }));
     const m = this.lit = ribbon(lines, ribbonMaterial({ color: this.net.routes[route].color, min: 900, lift: .2, glow: true }));
-    m.material.depthTest = false; m.renderOrder = -9; this.object.add(m);
+    m.material.depthWrite = false; m.renderOrder = -9; m.material.vertexShader = m.material.vertexShader.replace(/}\s*$/, ' gl_Position.z -= gl_Position.w * 1e-4; }');   // a little in front of the track it lies on
+    this.object.add(m);
   }
 }
 

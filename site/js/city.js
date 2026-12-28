@@ -1,6 +1,6 @@
 // Land, water, parks, streets and buildings, loaded in squares around the point you are looking at.
 import * as THREE from 'three';
-import { ribbon, ribbonMaterial, shared } from './railway.js';
+import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
 import { FACADE, surfaces } from './facade.js';
 import { STEP, WIDE } from './shapes.js';
@@ -60,11 +60,11 @@ export class City {
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list);
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
-    const flat = color => new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
-    this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30; wet(this.water.material, real, this.wind = this.trees.near.wind);
-    this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); for (const m of [this.landMat, this.parkMat]) photographed(m, real);
+    const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
+    this.water = new THREE.Mesh(new THREE.CircleGeometry(150000, 48).rotateX(-Math.PI / 2), flat('#6f8494')); this.water.renderOrder = -30; wet(this.water.material, real, this.wind = this.trees.near.wind); floored(this.water.material);
+    this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); for (const m of [this.landMat, this.parkMat]) { photographed(m, real); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
-    for (const m of [this.streetMat, this.roadMat, this.countyMat]) m.depthTest = m.depthWrite = false;
+    for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m);
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
     this.wallMat = new THREE.MeshLambertMaterial({ color: '#c4bcb0', flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
@@ -145,7 +145,7 @@ export class City {
   solid({ position, wall, look, spot, index }) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true);
     g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
-    const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; return m;
+    const m = new THREE.Mesh(g, this.wallMat); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
   /** The shape of a part from afar comes first in its list of triangles, tall buildings before low ones, then the full shape. Shadows make do with the first, except right where you look. */

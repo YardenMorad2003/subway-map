@@ -1,6 +1,6 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
-import { STEP, city, read, unzip } from './shapes.js';
+import { STEP, city, blocks, read, unzip } from './shapes.js';
 import { streets } from './street-shapes.js';
 
 function ring(a, from) {
@@ -45,23 +45,8 @@ function buildings(list, ox, oy, known) {
   return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I) };
 }
 
-/** The packed buildings of tools/metro/buildings.py, which describes the format. Positions are from the square's corner. */
-function packed(cell) {
-  const [boxes, shapes] = (cell || ['', '']).map(s => new DataView(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer)), list = [];
-  const n = boxes.byteLength / 8;
-  for (let k = 0; k < n; k++) {
-    const o = k * 8, x = boxes.getUint16(o, true) / 65535 * 2000, y = boxes.getUint16(o + 2, true) / 65535 * 2000, w = boxes.getUint8(o + 4) * .2, d = boxes.getUint8(o + 5) * .2;
-    const turn = boxes.getUint8(o + 6) * Math.PI / 256, h = boxes.getUint8(o + 7) * .25, c = Math.cos(turn), s = Math.sin(turn), b = [h * 10, 0]; let px = 0, py = 0;
-    for (let i = 0; i < 4; i++) { const u = i === 0 || i === 3 ? -w : w, v = i < 2 ? -d : d, qx = (x + u * c - v * s) * 10, qy = (y + u * s + v * c) * 10; b.push(qx - px, qy - py); px = qx; py = qy; }
-    list.push(b);
-  }
-  for (let o = 0; o < shapes.byteLength;) {
-    const h = shapes.getUint16(o, true), n = shapes.getUint16(o + 2, true), b = [h, 0]; let x = 0, y = 0; o += 4;
-    for (let i = 0; i < n; i++, o += 4) { const px = shapes.getInt16(o, true) * 2.5 + 10000, py = shapes.getInt16(o + 2, true) * 2.5 + 10000; b.push(px - x, py - y); x = px; y = py; }
-    list.push(b);
-  }
-  return buildings(list, 0, 0);
-}
+/** All other buildings, as tools/tight.py packs them. */
+const packed = b => buildings(b ? blocks(b) : [], 0, 0);
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
 /** Heights of a landmark's top and of the foot of its spire, the part less than 14 m across, which gets no windows. Bridges are all spire. */
@@ -132,7 +117,7 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
     const move = []; for (const g of kind === 'base' || kind === 'city' ? Object.values(out) : [out]) for (const v of Object.values(g)) if (v.buffer) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }

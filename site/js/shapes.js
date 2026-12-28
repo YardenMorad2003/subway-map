@@ -10,6 +10,27 @@ export async function unzip(text) {
   return new Uint8Array(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 }
 
+/** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
+export function blocks(b) {
+  const list = [], [boxes, shapes, corners] = new Uint32Array(b.slice(0, 12).buffer), { one, two, signed, steps } = columns(b, 12), X = steps(boxes), Y = steps(boxes), wide = one(boxes), deep = one(boxes), step = one(boxes), high = one(boxes); let way = 0;
+  for (let k = 0; k < boxes; k++) {
+    way = way + step[k] & 255; const x = X[k] / 16384 * 2000, y = Y[k] / 16384 * 2000, w = wide[k] * .2, d = deep[k] * .2, turn = way * Math.PI / 256, c = Math.cos(turn), s = Math.sin(turn), b = [high[k] * 2.5, 0]; let px = 0, py = 0;
+    for (let i = 0; i < 4; i++) { const u = i === 0 || i === 3 ? -w : w, v = i < 2 ? -d : d, qx = (x + u * c - v * s) * 10, qy = (y + u * s + v * c) * 10; b.push(qx - px, qy - py); px = qx; py = qy; }
+    list.push(b);
+  }
+  const many = one(shapes), tall = two(shapes), x0 = steps(shapes), y0 = steps(shapes), dx = signed(corners), dy = signed(corners); let at = 0;
+  for (let k = 0; k < shapes; k++) { const b = [tall[k], 0, x0[k] * 2.5 + 10000, y0[k] * 2.5 + 10000]; for (let i = 1; i < many[k]; i++, at++) b.push(dx[at] * 2.5, dy[at] * 2.5); list.push(b); }
+  return list;
+}
+/** Reads the columns of tools/tight.py: numbers of two bytes with all low bytes first, or steps from one number to the next. */
+export function columns(b, at = 0) {
+  const one = n => b.subarray(at, at += n), two = n => { const lo = one(n), hi = one(n), out = new Int32Array(n); for (let i = 0; i < n; i++) out[i] = lo[i] | hi[i] << 8; return out; };
+  const signed = n => { const v = two(n); for (let i = 0; i < n; i++) v[i] = v[i] & 1 ? -(v[i] + 1) / 2 : v[i] / 2; return v; }, steps = n => { const v = signed(n); for (let i = 1; i < n; i++) v[i] += v[i - 1]; return v; };
+  return { one, two, signed, steps };
+}
+/** The trees of a square: places in units of 2000 / 4096 m, and a byte for size and kind. */
+export function felled(b) { const n = b.length / 5, c = columns(b); return { n, x: c.steps(n), y: c.steps(n), kind: c.one(n) }; }
+
 /** The packed numbers, list by list. */
 export function read(bytes) {
   const [B, R, C, S, F, T] = new Uint32Array(bytes.slice(0, 28).buffer); let at = 28;

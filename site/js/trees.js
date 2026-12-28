@@ -1,7 +1,8 @@
-// Trees near the point you are looking at. Data: site/data/t/, made by tools/photo/trees.py and kinds.py.
+// Trees near the point you are looking at. Data: site/data/t/, made by tools/photo/trees.py and kinds.py, packed by tools/tight.py.
 // Far away each tree is one flat card. Near the camera it is a real one, built by trees-near.js out of a trunk, branches and sprays of leaves; the card fades away as the real one comes in.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { felled, unzip } from './shapes.js';
 import { KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH } from './trees-near.js';
 const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
 const FULL = 600;   // metres from the camera up to which every tree is drawn
@@ -54,12 +55,13 @@ export class Trees {
   }
   load(k, i, j, file) {
     const c = { used: 0, parts: [], k, i, j }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => {
-      if (c.dead || !all[k]) return; const b = Uint8Array.from(atob(all[k]), v => v.charCodeAt(0)), n = b.length / 4, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
-      for (let q = 0; q < n; q++) { const o = q * 4; count[where[q] = Math.floor((b[o] | (b[o + 1] & 15) << 8) / side) + WIDE * Math.floor((b[o + 1] >> 4 | b[o + 2] << 4) / side)]++; }
+    p.then(all => all[k] && unzip(all[k])).then(b => {
+      if (c.dead || !b) return; const { n, x, y, kind } = felled(b), side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
+      let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
+      for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
       const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, t: new Float32Array(n * 4) });
-      for (let q = 0; q < n; q++) {   // the first trees of every part are an even sample of it, as in the file
-        const o = q * 4, p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1; p.t[e] = (b[o] | (b[o + 1] & 15) << 8) / 4096 * CELL; p.t[e + 1] = -((b[o + 1] >> 4) | b[o + 2] << 4) / 4096 * CELL; p.t[e + 2] = (1.2 + ((b[o + 3] & 15) + (q * .7548777) % 1 - .5) / 15 * 5.6) * (b[o + 3] & 128 ? -1 : 1); p.t[e + 3] = (b[o + 3] >> 4 & 7) + own * .998;
+      for (let i = 0, q = 0; i < n; i++, q = (q + hop) % n) {
+        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = (1.2 + ((v & 15) + (q * .7548777) % 1 - .5) / 15 * 5.6) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998;
       }
       for (const p of parts) {
         if (!p) continue; const g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal']) g.setAttribute(a, this.card.attributes[a]); g.setIndex(this.card.index); g.setAttribute('tree', new THREE.InstancedBufferAttribute(p.t, 4)); g.instanceCount = 0; g.setDrawRange(0, 6); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.x - i * CELL + PART / 2, 8, j * CELL - p.y - PART / 2), PART * .73);

@@ -2,8 +2,9 @@
 
 The finest photos stay out (the page shows the next level instead), distant photos are saved smaller, trees are thinned, and small building files are joined.
 """
-import base64,collections,json,os,shutil,sys
-import cv2
+import json,os,shutil,sys
+import cv2,numpy as np
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')); import tight
 site,out=sys.argv[1:3]; shutil.rmtree(out,ignore_errors=True); shutil.copytree(site,out,ignore=shutil.ignore_patterns('p','t')); D=out+'/data/'; S=site+'/data/'
 load=lambda f:json.load(open(f)); size=lambda f:os.path.getsize(f)
 def dump(f,v): os.makedirs(os.path.dirname(f),exist_ok=True); json.dump(v,open(f,'w'),separators=(',',':'))
@@ -25,5 +26,7 @@ for i,q in ((1,50),(2,42)):
     for k in photos[i]: cv2.imwrite(f'{D}p/{i}/{k}.webp',cv2.imread(f'{S}p/{i}/{k}.webp'),[cv2.IMWRITE_WEBP_QUALITY,q])
 shutil.copyfile(S+'p/3.webp',D+'p/3.webp'); dump(D+'p/index.json',photos)
 SHARE=float(os.environ.get('TREES','.4'))
-for f in os.listdir(S+'t'): dump(D+'t/'+f,{k:base64.b64encode((b:=base64.b64decode(v))[:int(len(b)//4*SHARE)*4]).decode() for k,v in load(S+'t/'+f).items()})   # the list is shuffled, so any first part is an even sample
+def thin(v):
+    x,y,kind=tight.felled(v); keep=np.arange(len(x))*SHARE%1<SHARE; return tight.trees(x[keep],y[keep],kind[keep])   # an even sample, because neighbours in the list are neighbours on the ground
+for f in os.listdir(S+'t'): dump(D+'t/'+f,{k:thin(v) for k,v in load(S+'t/'+f).items()})
 files=[size(os.path.join(d,f)) for d,_,fs in os.walk(out) for f in fs]; print(len(files),'files',round(sum(files)/2**20,1),'MB; largest',round(max(files)/1e6,1),'MB'); print({k:round(sum(size(os.path.join(d,f)) for d,_,fs in os.walk(D+k) for f in fs)/1e6,1) for k in ('d','m','f','p','t','h')})

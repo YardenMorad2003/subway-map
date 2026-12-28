@@ -2,10 +2,10 @@
 //   node tools/streets/check.mjs [--fix] [CELL ...]      without names: every square of the city (about 3 minutes)
 // --fix moves trees and small things in site/data/t/ and o/ out of the road and out of buildings, and leaves out those with no room near by. Run it once after tools/things/pack.py or a new set of trees.
 // Works on the files in site/data as the page uses them, so it also checks the code that places cars and lamps. Prints how many of each kind are wrong, and the worst places.
-import fs from 'fs'; import zlib from 'zlib'; import { FACE, GUTTER, ROAD, STONE, streets } from '../../site/js/street-shapes.js'; import { city, read } from '../../site/js/shapes.js';
+import fs from 'fs'; import zlib from 'zlib'; import { FACE, GUTTER, ROAD, STONE, streets } from '../../site/js/street-shapes.js'; import { city, felled, read } from '../../site/js/shapes.js';
 const site = new URL('../../site/data/', import.meta.url).pathname, CELL = 2000, PX = .4, N = CELL / PX, json = f => JSON.parse(fs.readFileSync(site + f)), index = json('index.json'), fix = process.argv.includes('--fix'), only = process.argv.slice(2).filter(v => v !== '--fix'), raw = s => new Uint8Array(zlib.inflateRawSync(Buffer.from(s, 'base64')));
 const NAMES = ['lamp', 'signal', 'corner signal', 'hydrant', 'basket', 'shelter', 'kiosk', 'bench', 'mailbox', 'sedan', 'SUV', 'van', 'truck', 'taxi', 'subway stairs', 'newsstand'], LONG = { 9: [2.3, .85], 10: [2.3, .9], 11: [2.8, .95], 12: [3.4, 1.05], 13: [2.3, .85] };
-const files = {}, pack = (dir, k) => { const [i, j] = k.split('_').map(Number), f = `${dir}/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`; if (files[dir]?.f !== f) files[dir] = { f, v: fs.existsSync(site + f) ? json(f) : {} }; return files[dir].v[k]; };
+const files = {}, changed = new Map(), pack = (dir, k) => { const [i, j] = k.split('_').map(Number), n = dir === 't' ? 6 : 3, f = `${dir}/${Math.floor(i / n)}_${Math.floor(j / n)}.json`; if (files[dir]?.f !== f) files[dir] = { f, v: changed.get(f) || (fs.existsSync(site + f) ? json(f) : {}) }; return files[dir].v[k]; };
 /** Fill a triangle, given in metres from the square's corner. */
 function fill(map, v, ax, ay, bx, by, cx, cy) {
   const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) / PX - .5)), y1 = Math.min(N - 1, Math.floor(Math.max(ay, by, cy) / PX - .5));
@@ -16,7 +16,7 @@ function settle(at, x, y, room, far) {
   const open = (x, y) => at(x, y) === 0; for (let r = PX; r <= far; r += PX) for (let k = 0, n = Math.ceil(r * 5); k < n; k++) { const a = k / n * 2 * Math.PI, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (open(px, py) && open(px + room, py) && open(px - room, py) && open(px, py + room) && open(px, py - room)) return [px, py]; }
   return null;
 }
-const changed = new Map(), deflate = b => zlib.deflateRawSync(b, { level: 9 }).toString('base64'), put = (dir, k, text) => { const f = files[dir].f; if (!changed.has(f)) changed.set(f, files[dir].v); files[dir].v[k] = text; }, moved = {};
+const deflate = b => zlib.deflateRawSync(b, { level: 9 }).toString('base64'), put = (dir, k, text) => { const f = files[dir].f; if (!changed.has(f)) changed.set(f, files[dir].v); files[dir].v[k] = text; }, moved = {};
 const total = {}, wrong = {}, worst = {}, count = (k, bad, x, y, how) => { total[k] = (total[k] || 0) + 1; if (bad) { wrong[k] = (wrong[k] || 0) + 1; (worst[k] ||= []).push([how, +x.toFixed(1), +y.toFixed(1)]); } };
 for (const k of only.length ? only : index.g) {
   const [i, j] = k.split('_').map(Number), X = i * CELL, Y = j * CELL, map = new Uint8Array(N * N), s = streets(raw(pack('g', k))), P = s.position, A = s.about, I = s.index;   // 1 road, 2 building
@@ -34,11 +34,11 @@ for (const k of only.length ? only : index.g) {
       if (any) { const out = new Uint8Array(keep.length * 8); keep.forEach((r, q) => r.forEach((v, c) => out[keep.length * c + q] = v)); put('o', k, deflate(out)); }
     }
     const t = pack('t', k); if (t) {
-      const b = Buffer.from(t, 'base64'), keep = []; let any = false; for (let q = 0; q < b.length; q += 4) {
-        const x = (b[q] | (b[q + 1] & 15) << 8) / 4096 * CELL, y = (b[q + 1] >> 4 | b[q + 2] << 4) / 4096 * CELL, r = [...b.subarray(q, q + 4)]; if (at(x, y) < 1) { keep.push(...r); continue; }
-        any = true; const to = settle(at, x, y, .8, 6) || settle(at, x, y, .4, 4); moved[to ? 'tree moved' : 'tree left out'] = (moved[to ? 'tree moved' : 'tree left out'] || 0) + 1; if (!to) continue; const X = Math.min(4095, Math.round(to[0] / CELL * 4096)), Y = Math.min(4095, Math.round(to[1] / CELL * 4096)); r[0] = X & 255; r[1] = X >> 8 | (Y & 15) << 4; r[2] = Y >> 4; keep.push(...r);
+      const { n, x: tx, y: ty, kind } = felled(raw(t)), keep = []; let any = false; for (let q = 0; q < n; q++) {
+        const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL; if (at(x, y) < 1) { keep.push([tx[q], ty[q], kind[q]]); continue; }
+        any = true; const to = settle(at, x, y, .8, 6) || settle(at, x, y, .4, 4); moved[to ? 'tree moved' : 'tree left out'] = (moved[to ? 'tree moved' : 'tree left out'] || 0) + 1; if (to) keep.push([...to.map(v => Math.min(4095, Math.round(v / CELL * 4096))), kind[q]]);
       }
-      if (any) put('t', k, Buffer.from(keep).toString('base64'));
+      if (any) { const m = keep.length, out = new Uint8Array(m * 5), step = c => keep.forEach((r, q) => { const d = r[c] - (q ? keep[q - 1][c] : 0), v = d >= 0 ? 2 * d : -2 * d - 1; out[m * 2 * c + q] = v & 255; out[m * (2 * c + 1) + q] = v >> 8; }); step(0); step(1); keep.forEach((r, q) => out[m * 4 + q] = r[2]); put('t', k, deflate(out)); }
     }
   }
   const o = pack('o', k); if (o) { const b = raw(o), n = b.length / 8, two = (q, c) => (b[n * c + q] | b[n * (c + 1) + q] << 8) / 65536 * CELL; for (let q = 0; q < n; q++) things.push([b[q], two(q, 2), two(q, 4), b[n * 6 + q] / 128 * Math.PI]); }
@@ -50,7 +50,7 @@ for (const k of only.length ? only : index.g) {
   const cars = things.filter(v => LONG[v[0]]), net = new Map(); for (const c of cars) { const key = Math.floor(c[1] / 8) + '_' + Math.floor(c[2] / 8); (net.get(key) || net.set(key, []).get(key)).push(c); }
   for (const c of cars) { let near = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of net.get(Math.floor(c[1] / 8) + a + '_' + (Math.floor(c[2] / 8) + b)) || []) if (e !== c) near = Math.min(near, Math.hypot(e[1] - c[1], e[2] - c[2])); count('car touching another', near < 3.4, X + c[1], Y + c[2], -near); }
   for (let q = 0; q < s.place.length; q += 4) { const [x, y, turn, long] = s.place.slice(q, q + 4), kind = s.sort[q / 4 * 3]; let off = 0, n = 0, in_ = 0; for (let u = -.48; u < .5; u += .08) { const v = at(x + Math.cos(turn) * u * long, y + Math.sin(turn) * u * long); if (v < 0) continue; n++; if (!(v & 1)) off++; if (v & 2) in_++; } if (n) { count('paint off the road, kind ' + kind, off / n > .15, X + x, Y + y, off / n * long); count('paint under a building', in_ / n > .1, X + x, Y + y, in_ / n * long); } }
-  const t = pack('t', k); if (t) { const b = Buffer.from(t, 'base64'); for (let q = 0; q < b.length; q += 4) { const x = (b[q] | (b[q + 1] & 15) << 8) / 4096 * CELL, y = (b[q + 1] >> 4 | b[q + 2] << 4) / 4096 * CELL, v = at(x, y); let deep = v & 1 && v >= 0; if (deep) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!(at(x + u, y + w) & 1)) deep = 0; count('tree in the road', deep, X + x, Y + y, 1); count('tree in a building', v & 2 && v >= 0, X + x, Y + y, 1); } }
+  const t = pack('t', k); if (t) { const { n, x: tx, y: ty } = felled(raw(t)); for (let q = 0; q < n; q++) { const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL, v = at(x, y); let deep = v & 1 && v >= 0; if (deep) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!(at(x + u, y + w) & 1)) deep = 0; count('tree in the road', deep, X + x, Y + y, 1); count('tree in a building', v & 2 && v >= 0, X + x, Y + y, 1); } }
 }
 for (const k of Object.keys(total)) { const l = (worst[k] || []).sort((a, b) => b[0] - a[0]); console.log(`${k}: ${wrong[k] || 0} of ${total[k]}`, l.length ? '  e.g. ' + [0, .1, .5].map(f => l[Math.floor(f * (l.length - 1))]).map(v => `[${v[1]}, ${v[2]}]`).join(' ') : ''); }
 if (fix) { for (const [f, v] of changed) fs.writeFileSync(site + f, JSON.stringify(v)); console.log(changed.size, 'files changed:', moved); }

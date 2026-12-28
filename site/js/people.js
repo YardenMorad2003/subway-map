@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import earcut from '../vendor/earcut.js';
 import { tag, rough } from './homes.js';
-import { ribbon, ribbonMaterial, shared } from './railway.js';
+import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 
 const RAMP = { day: ['#f7e8c0', '#e59a3c', '#8a2f0c'], night: ['#33261a', '#c26a1c', '#ffe3ad'] }, SPLIT = { day: ['#2f6f9f', '#f1ece0', '#c2561a'], night: ['#5fb0e6', '#2b2c30', '#ff9a4d'] };
 const CLOSE = 7000, SIZE = 2048;
@@ -49,7 +49,7 @@ export class People {
     // Flat and drawn after the land but before parks and streets, which stay visible on top.
     const shader = (fog, out) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared }, vertexShader: 'attribute vec4 tint; varying vec4 vT; varying float vD; void main() { vT = tint; vec4 p = modelMatrix * vec4(position, 1.); vD = distance(cameraPosition, p.xyz); gl_Position = projectionMatrix * viewMatrix * p; }',
       fragmentShader: `uniform vec3 uHaze; uniform float uHazeNear, uHazeFar; varying vec4 vT; varying float vD; void main() { if (vT.a < .5) discard; vec3 c = vT.rgb; ${fog ? 'c = mix(c, uHaze, smoothstep(uHazeNear, uHazeFar, vD));' : ''} gl_FragColor = vec4(c, 1.); ${out} }` });
-    const ground = new THREE.Mesh(g, shader(true, '')); ground.renderOrder = -19.5; ground.frustumCulled = false;
+    const ground = new THREE.Mesh(g, floored(shader(true, ''))); ground.renderOrder = -19.5; ground.frustumCulled = false;
     this.edge = ribbonMaterial({ color: '#fff', min: 900, opacity: .55 }); this.edge.depthTest = this.edge.depthWrite = false;
     this.edges = ribbon(this.hoods.flatMap(h => this.lines(h.rings, 1.1)), this.edge); this.edges.renderOrder = -12;
     this.ring = ribbonMaterial({ color: '#17181a', min: 1900, opacity: 1 }); this.ring.depthTest = this.ring.depthWrite = false; this.ring.transparent = true;

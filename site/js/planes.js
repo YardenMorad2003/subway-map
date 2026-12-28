@@ -1,7 +1,7 @@
 // Draws the planes and the ground they use. Where they are comes from flights.js.
 import * as THREE from 'three';
 import { Flights, WEEK, pairs } from './flights.js';
-import { ribbon, ribbonMaterial } from './railway.js';
+import { floored, ribbon, ribbonMaterial } from './railway.js';
 
 const LONG = [34, 42, 66];   // metres nose to tail for small, usual and wide-body planes
 const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
@@ -27,7 +27,7 @@ export class Planes extends Flights {
     const apron = new THREE.Mesh(new THREE.ShapeGeometry(flat).rotateX(-Math.PI / 2), this.paving = new THREE.MeshLambertMaterial({ color: '#a29f98' }));
     this.tar = [['#8d8c88', 2e5], ['#4d5055', 5000], ['#f4f2ec', 1e6]].map(([color, min]) => ribbonMaterial({ color, min }));
     // Flat on the ground, so they are painted in order instead of being compared by depth.
-    [apron, ...[roads, strips, marks].map((v, i) => ribbon(v, this.tar[i]))].forEach((m, i) => { m.material.depthTest = m.material.depthWrite = false; m.renderOrder = -12 + i * .1; box.add(m); }); this.marks = box.children[3];
+    [apron, ...[roads, strips, marks].map((v, i) => ribbon(v, this.tar[i]))].forEach((m, i) => { floored(m.material); m.renderOrder = -12 + i * .1; box.add(m); }); this.marks = box.children[3];
     return box;
   }
   /** One plane of length 1, nose towards +x, built from a tube and flat wings. The tail fin is separate because it carries the airline's colour. */

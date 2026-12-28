@@ -1,9 +1,9 @@
 // The ground from close by: asphalt, curbs, sidewalks, and what is painted on the road. From further away the aerial photo takes over.
 // Shapes: street-shapes.js. Data: site/data/g/ (tools/streets), from the city's own drawings of its roads and sidewalks. Where a line runs between two curbs is worked out; patches, cracks and stains are made up.
 //
-// The road is an opening in the ground through which the curbs of its far side show, so nothing here needs depth: sidewalks first, then roads, their paint, curbs, and ramps last.
+// The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
 import * as THREE from 'three';
-import { shared } from './railway.js';
+import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 
@@ -112,8 +112,8 @@ export class Streets {
     const uGround = this.ground = { value: make(new Uint8Array(16 * LAYERS).fill(128), 4) }; this.pictures = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); };
     const uniforms = { ...real, ...shared, uGround, uNear: this.near = { value: 900 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
     // Over the photo, not see-through in the sense of three.js: these must be drawn before everything that stands on them.
-    const mix = { depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-    this.material = new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix }); this.paint = new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide });
+    const mix = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+    this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
   }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes. */
   update(x, y, h, on, amount, pixel) {
