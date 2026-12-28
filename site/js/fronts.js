@@ -24,6 +24,13 @@ const LOOK = `varying vec4 vTint, vTone; varying vec3 vOwn; varying float vSeed,
   const vec3 PAINT[8] = vec3[8](vec3(.012, .013, .015), vec3(.014, .040, .028), vec3(.016, .032, .075), vec3(.115, .014, .012), vec3(.085, .036, .016), vec3(.045, .062, .066), vec3(.045, .016, .012), vec3(.34, .33, .30));   // doors
   const vec3 PETAL[6] = vec3[6](vec3(.62, .025, .03), vec3(.70, .16, .30), vec3(.78, .74, .68), vec3(.75, .36, .03), vec3(.30, .10, .45), vec3(.72, .50, .06));
   float cloud(vec2 p) { return noise(p) * .55 + noise(p * 2.7 + 5.) * .30 + noise(p * 6.1 + 9.) * .15; }
+  /** Small leaves lying over each other, one to a cell: how light it is there, 0 between them. "w" is a pixel. */
+  float leafy(vec2 p, float w) {
+    vec2 i = floor(p), f = p - i; float top = -1., tone = 0.; for (float y = -1.; y < 2.; y++) for (float x = -1.; x < 2.; x++) {
+      vec2 c = i + vec2(x, y); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453), a = h * 77.; vec2 d = f - vec2(x, y) - fract(h * vec2(57.31, 191.7)), q = vec2(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a)); float s = length(q * vec2(1.05, 2.1 + 1.1 * q.x));
+      if (s < .74 && h > top) { top = h; tone = (.62 + .62 * fract(h * 913.)) * (q.y > 0. ? 1.08 : .88) * (1. - .35 * s) * (1. - .18 * smoothstep(.05, .0, abs(q.y))); } }
+    return mix(tone, .62, smoothstep(.25, .7, w));
+  }
   /** What a pane shows from the street: the sky, and lower down the houses across. */
   vec3 pane(vec3 r) { float up = r.y / max(length(r.xz), .1) * 17. + vHigh, x = atan(r.z, r.x) * 9.; vec3 house = mix(vec3(.13, .065, .045), vec3(.22, .19, .15), step(.5, fract(floor(x / 1.7) * .37))) * mix(1., .35, step(.55, fract(x)) * step(.45, fract(up / 3.3))); return mix(vec3(.01, .013, .02), mix(mix(vec3(.10, .10, .098), house, smoothstep(-1., .5, up)), mix(uHaze, vec3(.24, .38, .58), .55), smoothstep(10., 13., up + 3. * sin(floor(x / 1.7) * 7.))), uDay); }
   vec3 sky(vec3 r) { vec3 up = mix(uHaze, vec3(.24, .38, .58), 1. - exp(-max(r.y, 0.) * 2.4)); return mix(vec3(.02, .024, .034), mix(vec3(.10, .10, .098), up, smoothstep(-.10, .10, r.y)), uDay); }`;
@@ -34,7 +41,7 @@ function placed(m, uniforms) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', own ? '' : 'vec3 objectNormal = turned(vec3(normal.xy, size.z < 0. ? -normal.z : normal.z));')
       .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 own = position + pull * size.xyz; if (size.z < 0.) own.z -= 2. * position.z;   // mirrored
         vec3 transformed = turned(own) + spot.xyz; if (!shown(made)) transformed = spot.xyz; vTint = vec4(tint.rgb, mod(made, ${WHEN}.)); vTone = tone; vOwn = own; vSeed = size.w; vHigh = spot.y + own.y;`);
-    if (own) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vOwn;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vTint.a > ${MADE.BARS}. - .5 && vTint.a < ${MADE.GRATE}. + .5 && fract(vOwn.z / .13) > .4 || abs(vTint.a - ${MADE.IVY}.) < .5 && fract(sin(dot(floor(vOwn.yz * 7.), vec2(12.9898, 78.233))) * 43758.5453) > .62) discard;`); return; }
+    if (own) { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; varying vec3 vOwn;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vTint.a > ${MADE.BARS}. - .5 && vTint.a < ${MADE.GRATE}. + .5 && fract(vOwn.z / .13) > .4 || (abs(vTint.a - ${MADE.IVY}.) < .5 || abs(vTint.a - ${MADE.SPRAY}.) < .5) && fract(sin(dot(floor(vOwn.yz * 7.), vec2(12.9898, 78.233))) * 43758.5453) > .62) discard;`); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')   // mirrored shapes have their faces the wrong way round, but not their normals
       .replace('#include <color_fragment>', `
         int made = int(vTint.a + .5), number = int(vSeed + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), own = pow(vTone.rgb, vec3(2.2)), glow = vec3(0.), ddx = dFdx(vOwn), ddy = dFdy(vOwn); float seed = float(number), shine = 0., mirror = 0., clear = 1., night = 1. - uDay, fine = length(abs(ddx) + abs(ddy)) * .7;   // metres to a pixel
@@ -43,6 +50,7 @@ function placed(m, uniforms) {
           base *= (.86 + .28 * noise(q * 2.3 + vSeed)) * (1. + grain(q, dx, dy, 1.6, own.r > own.b * 1.6 ? 2. : 1.) * 1.1); base *= mix(1., .72 + .28 * smoothstep(.0, .5, vHigh + .25 * noise(q * 5.)), step(abs(way.y), .5)); if (way.y > .7 && vHigh > .1) base *= .90; } }   // stone or paint: its grain, stains, and dirt splashed up from the ground
         else if (made == ${MADE.DOOR}) { base *= PAINT[number % 8] * 1.15; if (fine < .02) base *= .93 + .14 * noise(vec2(vOwn.z * 60., vOwn.y * 4.)); shine = .30; }
         else if (made == ${MADE.LEAVES}) { base *= .62; if (uDay > 0.) base *= 1. + .25 * noise(vOwn.xz * 9. + seed); }
+        else if (made == ${MADE.BUSH} || made == ${MADE.SPRAY}) { vec3 b = abs(way); vec2 q = b.y > max(b.x, b.z) ? vOwn.xz : b.x > b.z ? vOwn.zy : vOwn.xy; float l = leafy(q * 19. + seed * .7 + float(made) * 3.3, fine * 19.); base *= .62 * max(l, .16); if (made == ${MADE.SPRAY}) clear = smoothstep(.02, .25, l) * smoothstep(.12, .45, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))); }   // the close mass of a bush, and the looser leaves over it
         else if (made == ${MADE.BLOOM}) base = base * base * PETAL[(number + int(vOwn.y * 31.) % 2 * (number / 8 % 2)) % 6];
         else if (made == ${MADE.IVY}) { float edge = smoothstep(1.02, .55, abs(vOwn.z / 1.0) + .62 * (vOwn.y / 3.) * .8 + .55 * (cloud(vOwn.zy * 1.6 + seed) - .5)) * smoothstep(3.05, 2.4, vOwn.y + 1.1 * cloud(vOwn.zy * 2.3 + seed)); float leafy = noise(vOwn.zy * 13.) + noise(vOwn.zy * 27. + 4.); clear = smoothstep(.30, .42, edge * (.55 + .45 * leafy)); base *= .45 + .75 * leafy * leafy * .6; }
         else if (made == ${MADE.PAVE}) {
@@ -69,7 +77,7 @@ function placed(m, uniforms) {
         diffuseColor.rgb = base * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
-          if (made == ${MADE.LEAVES} || made == ${MADE.BLOOM}) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.9, 1., .35) * directionalLights[0].color * .09 * max(dot(reflect(normalize(vViewPosition), normal), -directionalLights[0].direction) * .5 + .5, 0.);   // sun through leaves
+          if (made == ${MADE.LEAVES} || made == ${MADE.BLOOM} || made == ${MADE.BUSH} || made == ${MADE.SPRAY}) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.9, 1., .35) * directionalLights[0].color * .09 * max(dot(reflect(normalize(vViewPosition), normal), -directionalLights[0].direction) * .5 + .5, 0.);   // sun through leaves
         #endif`)
       .replace('#include <opaque_fragment>', `
         if (night > 0.) glow += base * vec3(1., .80, .56) * night * (.014 + .17 * max(dot(normal, vec3(viewMatrix[1])), 0.)) * mix(1., .2, smoothstep(1.8, 4.5, vHigh));   // the street's lamps, from above

@@ -4,7 +4,7 @@
 import { Kit } from './thing-shapes.js';
 
 /** What a face is made of; the shader in fronts.js looks at this. TONE and what follows it up to MARK have the colour of their own thing. */
-export const MADE = { MATT: 0, TONE: 1, IRON: 2, CLOTH: 3, METAL: 4, PLY: 5, BAG: 6, LEAF: 7, LAMP: 8, GLASS: 9, RIBS: 10, BARS: 11, GRATE: 12, MARK: 13, DOOR: 14, LEAVES: 15, BLOOM: 16, PAVE: 17, IVY: 18, SASH: 19, BRASS: 20, LANTERN: 21, SLATS: 22 };
+export const MADE = { MATT: 0, TONE: 1, IRON: 2, CLOTH: 3, METAL: 4, PLY: 5, BAG: 6, LEAF: 7, LAMP: 8, GLASS: 9, RIBS: 10, BARS: 11, GRATE: 12, MARK: 13, DOOR: 14, LEAVES: 15, BLOOM: 16, PAVE: 17, IVY: 18, SASH: 19, BRASS: 20, LANTERN: 21, SLATS: 22, BUSH: 23, SPRAY: 24 };
 /** + WHEN * g: only on some, by the bits of the thing's own number: 1 if the first is set, 2 if not, 3 and 4 the second, 5 and 6 the third. */
 export const WHEN = 32, [A, NOT_A, B, NOT_B, C, NOT_C] = [1, 2, 3, 4, 5, 6].map(g => g * WHEN);
 const { cos, sin, PI, max, min, abs, hypot, floor, sqrt } = Math, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
