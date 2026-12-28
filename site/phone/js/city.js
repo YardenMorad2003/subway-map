@@ -107,7 +107,7 @@ export class City {
     this.object.add(this.earth.object, this.water, this.trees.object, this.signs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
-  ask(kind, file, extra) { file = this.index?.joined?.[file] || file; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: (/^[mf]\//.test(file) ? this.own : this.base) + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
+  ask(kind, file, extra) { file = this.index?.joined?.[file] || file; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: (/^([mf]\/|piers)/.test(file) ? this.own : this.base) + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
 
   async start() {
     const mesh = ({ position, index }, mat, order, size = 8000) => {
@@ -130,6 +130,7 @@ export class City {
     const json = f => fetch(this.base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }), unpack = v => { const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) pts.push([(x += v[q]) / 10, (y += v[q + 1]) / 10, 0]); return pts; };
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
+      this.ask('base', 'piers.json').then(b => this.object.add(mesh(b.land, this.landMat, -19.5))),   // without them the trees on the piers seem to stand on the water
       this.ask('base', 'wide.json').then(b => this.object.add(mesh(b.land, this.landMat, -20.2, 40000), mesh(b.parks, this.parkMat, -19.2, 40000))),
       json('roads.json').then(v => flat(v.map(([kind, , ...line]) => ({ pts: unpack(line), half: kind ? 7 : 11 })), this.roadMat, -15.5)),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
