@@ -61,7 +61,7 @@ function placed(m, uniforms) {
         else if (made == ${MADE.LENS}) shine = .8; else if (made == ${MADE.TAIL}) shine = .6; else if (made == ${MADE.EXTRA}) shine = .3;
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
       .replace('#include <opaque_fragment>', `
-        if (night > 0.) glow += base * vec3(1., .66, .34) * .20 * night;   // what the street's lamps give, evenly
+        if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.045 + .15 * max(dot(normal, vec3(viewMatrix[1])), 0.));   // what the street's lamps give, from above
         if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.), open = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.);
           outgoingLight = mix(outgoingLight, sky(r), clamp(shine * (made == ${MADE.GLASS} ? .10 : .06) + shine * .60 * edge, 0., 1.));
           #if NUM_DIR_LIGHTS > 0
@@ -111,7 +111,7 @@ export class Things {
           mid = kind < 1.5 ? (two ? vec3(.2, 5.17 + up, 3.1) : vec3(.2, 5.22 + up, 6.)) : two ? vec3(0., 3.42 + up, .42) : vec3(.42, 3.42 + up, 0.); if (cross_ > 0.) front = vec3(0., 0., 1.); big = max(.62, far * .006); strong = .62; } }
         else if (kind > 13.5 && kind < 14.5) { if (pool) { mid = vec3(-.4, .05, 0.); big = 4.; strong = .16; } else { mid = vec3(-.05, 2.47, part > 1.5 ? 1. : -1.); big = max(.75, far * .005); strong = .4; colour = vec3(.55, 1., .7); } }
         else if (pool) { mid = vec3(kind > 14.5 ? 1.6 : .2, .05, 0.); big = 5.; strong = .26; colour = vec3(1., .84, .62); }
-        vec3 p = at + turned(mid); if (pool) p.xz += position.xy * big; else { vec3 to = normalize(cameraPosition - p); if (kind > .5 && kind < 2.5) strong *= smoothstep(.0, .35, dot(turned(front), to)); vec3 side = normalize(cross(vec3(0., 1., 0.), to)); p += to * .5 + (side * position.x + cross(to, side) * position.y) * big; }
+        vec3 p = at + turned(mid); if (pool) p.xz += position.xy * big; else { vec3 to = normalize(cameraPosition - p); if (kind > .5 && kind < 2.5) strong *= smoothstep(.0, .35, dot(turned(front), to)); if (kind < 2.5) strong *= mix(1., (kind < .5 ? 1.25 : .62) / big, .7); vec3 side = normalize(cross(vec3(0., 1., 0.), to)); p += to * .5 + (side * position.x + cross(to, side) * position.y) * big; }
         vLight = vec4(colour, strong * (1. - uDay) * (1. - smoothstep(uFar * .7, uFar, far))); gl_Position = big * vLight.a > 0. ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.); vLight.a *= pool ? 1. : -1.; }`,
       fragmentShader: `varying vec2 vAt; varying vec4 vLight; void main() { float d = length(vAt); if (d > 1.) discard; float a = vLight.a > 0. ? (1. - smoothstep(0., 1., d)) * (.55 + .45 * (1. - d)) : (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); gl_FragColor = vec4(vLight.rgb * abs(vLight.a) * a, 1.); }` });
   }
@@ -132,9 +132,12 @@ export class Things {
   }
   /** Sort a square's records by patch, so that those near the camera are found at once. */
   fill(c, b) {
-    const n = c.n = b.length >> 3, view = new DataView(b.buffer, b.byteOffset), patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), lights = []; c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);
-    const X = o => view.getUint16(o + 2, true) / 65536 * CELL, Y = o => view.getUint16(o + 4, true) / 65536 * CELL; for (let q = 0; q < n; q++) { patch[q] = Math.floor(X(q * 8) / PATCH) * SIDE + Math.floor(Y(q * 8) / PATCH); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
-    const next = start.slice(); for (let q = 0; q < n; q++) { const o = q * 8, t = next[patch[q]]++, kind = b[o], turn = b[o + 6] / 256 * 2 * Math.PI; c.spot[t * 3] = X(o); c.spot[t * 3 + 1] = -Y(o); c.spot[t * 3 + 2] = turn; c.kind[t] = kind; c.seed[t] = b[o + 1]; if (kind < 3 || kind === 5 || kind > 13) lights.push(X(o), -Y(o), turn, kind * 256 + b[o + 1]); }
+    const n = c.n = b.length >> 3, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), lights = [], two = (q, at) => (b[n * at + q] | b[n * at + n + q] << 8) / 65536 * CELL; c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.seed = new Uint8Array(n);   // the records are stored byte by byte
+    for (let q = 0; q < n; q++) { patch[q] = Math.floor(two(q, 2) / PATCH) * SIDE + Math.floor(two(q, 4) / PATCH); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
+    const next = start.slice(); for (let q = 0; q < n; q++) {
+      const t = next[patch[q]]++, kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[n * 6 + q] / 256 * 2 * Math.PI, seed = c.seed[t] = kind > 8 && kind < 14 ? (b[n * 2 + q] >> 2) * 7 + (b[n * 4 + q] >> 2) * 13 + b[n * 3 + q] * 5 & 255 : b[n + q];
+      c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13) lights.push(x, -y, turn, kind * 256 + seed);
+    }
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
     this.was.x = 1e9; this.changed = true;
   }
