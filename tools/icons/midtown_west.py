@@ -3,12 +3,17 @@
 Shapes: the city's 3-D model of 2014 (modelled), or for newer or finer ones the parts volunteers drew for OpenStreetMap (parted, in parts-midtown_west.json).
 Walls are by hand, from landmark reports, architects' and owners' pages and memory. What is only a guess says so.
 """
+import sys
+from pathlib import Path
+
 import numpy as np
 import shapely
 
+sys.path.insert(1, str(Path(__file__).parent.parent / 'walls'))
 from kit import NAMES, STYLES, Building, Model, circle, dressed, modelled, plain, rect, sliced
 from kit import style as strong
 from parts import parted
+from true import true
 
 GRID, AREA = -29.24, 'midtown_west'
 STONE, GLASS = dict(gloss=.6, vary=.5, deep=.35), dict(gloss=.95, vary=.35)
@@ -29,11 +34,15 @@ def pane(c): return shone(c, lambda m: min(m, .026 + .17 * m))   # glass seen fr
 def post(c): return shone(c, lambda m: m * .5 if m < .4 else .2 + (m - .4) * 1.1)   # metal between the panes; white frames stay white
 
 
+def real(c, kind=1): return ''.join(f'{round(v):02x}' for v in true([[int(c[i:i + 2], 16) for i in (0, 2, 4)]], [kind])[0])   # what a colour named as it looks in full sun really gives back; famous-kit.js does the same with its colours
+
+
 def style(name, wall, glass='20262c', sill=None, twin=False, **k):
     """Adds a wall, in the light and dark it has on a real street. twin: it also stands in detail in site/js/famous-*.js and keeps the colour it has there."""
+    if twin: return strong(name, real(wall), real(glass, 3), sill and real(sill), **k)
     if k.get('kind') == 'solid': return strong(name, wall, glass, sill, **k)
     if k.get('gloss', .7) >= .95: return strong(name, post(wall), pane(glass), sill and post(sill), **k)
-    f = calm if twin else lambda c: soot(calm(c)); return strong(name, f(wall), glass if twin else pane(glass), sill and f(sill), **k)
+    f = lambda c: soot(calm(c)); return strong(name, f(wall), pane(glass), sill and f(sill), **k)
 
 
 def look(name, *a, **k): return name if name in NAMES else style(name, *a, **k)   # walls that several buildings share
@@ -498,7 +507,7 @@ def arch(b, x, y, half, low, spring, look):
 
 def public_library():
     """The New York Public Library, Carrere & Hastings, 1911: white marble; on Fifth Avenue a porch with three great arches between coupled Corinthian columns, five arched windows and columns on either side, and a small temple front at each end; toward Bryant Park tall narrow windows for the book stacks (landmark reports LP-0246 and LP-0880)."""
-    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, kind='solid', night=.15); dark = style('nypl arch', '4a4640', kind='solid', night=.35); roof = style('nypl roof', '8a8a84', kind='solid'); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
+    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '8a8a84', twin=True, kind='solid'); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
     b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); f = 43.4; m = -2.3; held = len(b.faces)
     b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, marble); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
     for k in (-1, 0, 1): arch(b, f + .1, m + 9.6 * k, 2.9, 3.7, 11.6, dark)
