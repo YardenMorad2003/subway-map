@@ -44,11 +44,11 @@ export const FACADE = `
   vec4 surface(vec2 q, int m) { return textureGrad(uSurface, vec3(q / SIZE[m], float(m)), slope.xy / SIZE[m], slope.zw / SIZE[m]); }
   /** What glass and water reflect in a direction. */
   vec3 mirrored(vec3 r) {
-    vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.17, .17, .165), c = mix(low, up, smoothstep(-.12, .06, r.y));
+    vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.10, .10, .097), c = mix(low, up, smoothstep(-.12, .06, r.y));
     if (near > 0.) {   // the houses across the street, 20 m away
       vec2 t = vec2(-facing.z, facing.x); float out_ = max(abs(dot(r, facing)), .1), x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / out_ * 20., y = vWall.y + r.y / out_ * 20., home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
       vec3 wall = mix(vec3(.24, .15, .11), vec3(.42, .38, .31), step(.45, b) * (.5 + .5 * a)) * (.42 + .58 * max(-dot(uSunAt, facing), 0.) + .02 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); wall *= 1. - .62 * inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
-      c = mix(c, mix(mix(vec3(.20, .20, .20), wall, smoothstep(-.4, .1, y)), c, smoothstep(-.3, .3, y - 11. - 22. * a * a)), near * smoothstep(.03, .2, out_));
+      c = mix(c, mix(mix(vec3(.11, .11, .11), wall, smoothstep(-.4, .1, y)), c, smoothstep(-.3, .3, y - 11. - 22. * a * a)), near * smoothstep(.03, .2, out_));
     }
     return mix(vec3(.01, .014, .024), c, uDay);
   }

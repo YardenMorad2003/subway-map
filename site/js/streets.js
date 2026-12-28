@@ -23,7 +23,7 @@ const COMMON = `
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
-    return mix(aired(c * uTone, vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
+    return mix(aired(film(c * uTone), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
@@ -165,7 +165,7 @@ export class Streets {
     this.old().then(all => this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
       for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball); });
-      for (const [layer, from, n, ball] of v.spans) { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -9][layer], ball, [this.small ? 300 : 520, 1e9, this.small ? 150 : 260, 700][layer]); }
+      for (const [layer, from, n, ball] of v.spans) { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, [this.small ? 300 : 520, 1e9, this.small ? 150 : 260, 700][layer]); }
       c.along = v.along; c.ways = v.ways; this.changed = true; this.onalong?.(k, v.along);
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(k); }); return c;
   }
