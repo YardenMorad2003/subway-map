@@ -8,23 +8,31 @@ const LEVELS = [[2.5, 1.25, 250], [5, 2.5, 830], [10, 5, 1700]];   // metres to 
 const OPEN = /\barch\b/i;   // drawn towers one can look through
 export const FINE = 1600, UNIT = 2;   // the raster that lows() reads: steps to a square's side, and metres to a number
 
+/** Where a line at height y crosses an outline, from left to right in CUTS; says how many places there are. */
+export let CUTS = new Float64Array(512);
+export function crossed(X, Y, y) {
+  const m = X.length; let n = 0; if (m > CUTS.length) CUTS = new Float64Array(m * 2);
+  for (let q = 0; q < m; q++) { const e = q + 1 === m ? 0 : q + 1, a = Y[q], b = Y[e]; if (a > y !== b > y) { const x = X[q] + (X[e] - X[q]) * (y - a) / (b - a); let i = n++; while (i && CUTS[i - 1] > x) { CUTS[i] = CUTS[i - 1]; i--; } CUTS[i] = x; } } return n;
+}
 /** Marks a roof on the raster: X, Y in dm from the square's corner, `low` its lowest edge in dm. */
 export function fill(fine, X, Y, low) {
-  const m = X.length, k = CELL * 10 / FINE, h = Math.min(255, Math.floor(low / UNIT / 10)); if (h < 1) return; let y0 = Infinity, y1 = -Infinity; for (const y of Y) { if (y < y0) y0 = y; if (y > y1) y1 = y; } const cuts = [];
+  const k = CELL * 10 / FINE, h = Math.min(255, Math.floor(low / UNIT / 10)); if (h < 1) return; let y0 = Infinity, y1 = -Infinity; for (const y of Y) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
   for (let r = Math.max(0, Math.ceil(y0 / k - .5)); r < FINE && (r + .5) * k <= y1; r++) {
-    const y = (r + .5) * k; cuts.length = 0; for (let q = 0; q < m; q++) { const e = q + 1 === m ? 0 : q + 1; if (Y[q] > y !== Y[e] > y) cuts.push(X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])); } if (cuts.length > 2) cuts.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < cuts.length; i += 2) for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)), at = r * FINE; c < FINE && (c + .5) * k <= cuts[i + 1]; c++) if (fine[at + c] < h) fine[at + c] = h;
+    const n = crossed(X, Y, (r + .5) * k), cuts = CUTS;
+    for (let i = 0; i + 1 < n; i += 2) { const to = cuts[i + 1]; for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)), at = r * FINE; c < FINE && (c + .5) * k <= to; c++) if (fine[at + c] < h) fine[at + c] = h; }
   }
 }
 /** The maps of LEVELS, from a raster. */
 export function lows(fine) {
   const out = []; let from = fine, n = FINE;
   for (let level = 0; level < LEVELS.length; level++) {
-    const h = n >> 1, rows = new Uint8Array(n * h), wide = new Uint8Array(h * h);   // the least of 4 x 4 steps: the 2 x 2 of the new step, and one more on each side
-    for (let y = 0; y < n; y++) for (let x = 1, at = y * n + 1; x < h - 1; x++) { const p = at + x * 2 - 2; rows[y * h + x] = Math.min(from[p], from[p + 1], from[p + 2], from[p + 3]); }
-    for (let y = 1; y < h - 1; y++) for (let x = 1, p = (y * 2 - 1) * h; x < h - 1; x++) wide[y * h + x] = Math.min(rows[p + x], rows[p + h + x], rows[p + 2 * h + x], rows[p + 3 * h + x]);
-    out.push(wide); if (level === LEVELS.length - 1) break;
-    const half = new Uint8Array(h * h); for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const p = y * 2 * n + x * 2; half[y * h + x] = Math.min(from[p], from[p + 1], from[p + n], from[p + n + 1]); } from = half; n = h;
+    const h = n >> 1, half = new Uint8Array(h * h), wide = new Uint8Array(h * h);   // half: the least of the 2 x 2 steps that make a new one; wide: and of one more on each side
+    for (let y = 0, at = 0; y < h; y++) for (let x = 0, p = y * 2 * n; x < h; x++, p += 2, at++) {
+      let v = from[p]; if (!v) continue; let w = from[p + 1]; if (w < v) v = w; w = from[p + n]; if (w < v) v = w; w = from[p + n + 1]; if (w < v) v = w; if (!v) continue; half[at] = v; if (!x || !y || x === h - 1 || y === h - 1) continue;
+      for (let q = p - n - 1; q < p - n + 3; q++) if (from[q] < v) v = from[q]; if (!v) continue; for (let q = p + 2 * n - 1; q < p + 2 * n + 3; q++) if (from[q] < v) v = from[q];
+      if ((w = from[p - 1]) < v) v = w; if ((w = from[p + 2]) < v) v = w; if ((w = from[p + n - 1]) < v) v = w; if ((w = from[p + n + 2]) < v) v = w; wide[at] = v;
+    }
+    out.push(wide); from = half; n = h;
   }
   return out;
 }
@@ -44,12 +52,12 @@ export function solids(list, v) {
   for (const [name, ox, oy, , faces] of list) {
     const edges = [], roofs = [], odd = new Map(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let f = 0; f < faces; f++) {
-      const n = v[from + 1], a = from + 2, X = k => v[a + k % n * 3], Y = k => v[a + k % n * 3 + 1], Z = k => v[a + k % n * 3 + 2]; from = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;
-      for (let k = 0; k < n; k++) { nx += (Y(k) - Y(k + 1)) * (Z(k) + Z(k + 1)); ny += (Z(k) - Z(k + 1)) * (X(k) + X(k + 1)); nz += (X(k) - X(k + 1)) * (Y(k) + Y(k + 1)); low = Math.min(low, Z(k)); top = Math.max(top, Z(k)); }
-      if (Math.abs(nz) > .5 * Math.hypot(nx, ny, nz)) { if (low > 60) roofs.push([Array.from({ length: n }, (_, k) => ox * 10 + X(k) / 2), Array.from({ length: n }, (_, k) => oy * 10 + Y(k) / 2), low / 20]); continue; }
-      if (low < 20 && top > 64) for (let k = 0; k < n; k++) if (Z(k) < 20 && Z(k + 1) < 20 && (X(k) !== X(k + 1) || Y(k) !== Y(k + 1))) {
-        const e = [ox * 10 + X(k) / 2, oy * 10 + Y(k) / 2, ox * 10 + X(k + 1) / 2, oy * 10 + Y(k + 1) / 2]; for (const q of [k, k + 1]) { const id = X(q) * 65536 + Y(q); if (!odd.delete(id)) odd.set(id, q === k ? [e[0], e[1]] : [e[2], e[3]]); } edges.push(e); x0 = Math.min(x0, e[0], e[2]); x1 = Math.max(x1, e[0], e[2]); y0 = Math.min(y0, e[1], e[3]); y1 = Math.max(y1, e[1], e[3]);
-      }
+      const n = v[from + 1], a = from + 2, end = a + n * 3; from = end; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;
+      for (let p = a; p < end; p += 3) { const q = p + 3 < end ? p + 3 : a, z = v[p + 2]; nx += (v[p + 1] - v[q + 1]) * (z + v[q + 2]); ny += (z - v[q + 2]) * (v[p] + v[q]); nz += (v[p] - v[q]) * (v[p + 1] + v[q + 1]); if (z < low) low = z; if (z > top) top = z; }
+      if (Math.abs(nz) > .5 * Math.hypot(nx, ny, nz)) { if (low > 60) { const X = [], Y = []; for (let p = a; p < end; p += 3) { X.push(ox * 10 + v[p] / 2); Y.push(oy * 10 + v[p + 1] / 2); } roofs.push([X, Y, low / 20]); } continue; }
+      if (low < 20 && top > 64) for (let p = a; p < end; p += 3) { const q = p + 3 < end ? p + 3 : a; if (v[p + 2] < 20 && v[q + 2] < 20 && (v[p] !== v[q] || v[p + 1] !== v[q + 1])) {
+        const e = [ox * 10 + v[p] / 2, oy * 10 + v[p + 1] / 2, ox * 10 + v[q] / 2, oy * 10 + v[q + 1] / 2]; for (const k of [p, q]) { const id = v[k] * 65536 + v[k + 1]; if (!odd.delete(id)) odd.set(id, k === p ? [e[0], e[1]] : [e[2], e[3]]); } edges.push(e); x0 = Math.min(x0, e[0], e[2]); x1 = Math.max(x1, e[0], e[2]); y0 = Math.min(y0, e[1], e[3]); y1 = Math.max(y1, e[1], e[3]);
+      } }
     }
     const loose = [...odd.values()]; while (loose.length) { const [x, y] = loose.pop(); let best = -1, near = 40; loose.forEach((q, k) => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < near) { near = d; best = k; } }); if (best < 0) { loose.push(0); break; } edges.push([x, y, ...loose.splice(best, 1)[0]]); }   // a gap of up to 4 m, such as a doorway
     if (loose.length || !roofs.length || !edges.length || OPEN.test(name)) continue;   // its walls don't close
@@ -60,8 +68,9 @@ export function solids(list, v) {
     fine.fill(0); touched.fill(0); const X0 = i * CELL * 10, Y0 = j * CELL * 10, clip = (a, b) => [Math.max(0, Math.floor(a / S)), Math.min(F - 1, Math.ceil(b / S))];
     for (const o of own) {
       const [c0, c1] = clip(o.x0 - X0, o.x1 - X0), [r0, r1] = clip(o.y0 - Y0, o.y1 - Y0), w = c1 - c0 + 1, foot = new Uint8Array(w * (r1 - r0 + 1)), up = new Uint8Array(foot.length).fill(255);
-      const paint = (edges, put) => { let lo = 1e9, hi = -1e9; for (const e of edges) { lo = Math.min(lo, e[1], e[3]); hi = Math.max(hi, e[1], e[3]); } for (let r = Math.max(r0, Math.floor((lo - Y0) / S)); r <= r1 && r * S + Y0 <= hi; r++) { const y = (r + .5) * S + Y0, cuts = []; for (const [ax, ay, bx, by] of edges) if (ay > y !== by > y) cuts.push(ax + (bx - ax) * (y - ay) / (by - ay) - X0); cuts.sort((a, b) => a - b); for (let k = 0; k + 1 < cuts.length; k += 2) for (let c = Math.max(c0, Math.ceil(cuts[k] / S - .5)); c <= c1 && (c + .5) * S <= cuts[k + 1]; c++) put((r - r0) * w + c - c0); } };
-      paint(o.edges, k => { foot[k] = 1; }); for (const [X, Y, low] of o.roofs) { const h = Math.min(254, Math.floor(low / UNIT)); paint(X.map((x, k) => { const e = (k + 1) % X.length; return [x, Y[k], X[e], Y[e]]; }), k => { if (h < up[k]) up[k] = h; }); }
+      const rows = Array.from({ length: r1 - r0 + 1 }, () => []), cross = (ax, ay, bx, by) => { const from = Math.max(r0, Math.floor((Math.min(ay, by) - Y0) / S) - 1), to = Math.min(r1, Math.ceil((Math.max(ay, by) - Y0) / S) + 1); for (let r = from; r <= to; r++) { const y = (r + .5) * S + Y0; if (ay > y !== by > y) rows[r - r0].push(ax + (bx - ax) * (y - ay) / (by - ay) - X0); } };
+      const paint = (list, h) => rows.forEach((cuts, r) => { if (!cuts.length) return; cuts.sort((a, b) => a - b); for (let k = 0; k + 1 < cuts.length; k += 2) for (let c = Math.max(c0, Math.ceil(cuts[k] / S - .5)), at = r * w - c0; c <= c1 && (c + .5) * S <= cuts[k + 1]; c++) if (list === foot || h < list[at + c]) list[at + c] = h; cuts.length = 0; });
+      for (const e of o.edges) cross(e[0], e[1], e[2], e[3]); paint(foot, 1); for (const [X, Y, low] of o.roofs) { for (let k = 0, m = X.length; k < m; k++) { const e = k + 1 === m ? 0 : k + 1; cross(X[k], Y[k], X[e], Y[e]); } paint(up, Math.min(254, Math.floor(low / UNIT))); }
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const k = (r - r0) * w + c - c0; if (foot[k] && up[k] < 255 && fine[r * F + c] < up[k]) { fine[r * F + c] = up[k]; touched[Math.floor(r / W) * N + Math.floor(c / W)] = 1; } }
     }
     const at = [], high = []; for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (touched[y * N + x]) { let h = 255; for (let r = y * W - half; r < y * W + W + half && h; r++) for (let c = x * W - half; c < x * W + W + half; c++) { const q = fine[r * F + c]; if (q < h) h = q; } if (h) { at.push(y * N + x); high.push(h); } }

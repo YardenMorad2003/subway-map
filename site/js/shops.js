@@ -10,6 +10,7 @@ import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
 import { lean } from './bytes.js';
+import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
 /** The pictures in shops.webp, in the order of tools/shops/pack.py. */
@@ -78,11 +79,11 @@ export class Shops {
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
   /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js; `lobby` are the ground floors that tools/icons/ground.py cut off, `names` the buildings. */
-  ground(v, lobby = [], names = []) {
-    this.walls = new Map(); const put = (x, y, tx, ty, long, high, tone, more) => { const i = floor((x + tx * long / 2) / CELL), j = floor((y + ty * long / 2) / CELL), k = i + '_' + j; let l = this.walls.get(k); if (!l) this.walls.set(k, l = []); l.push([x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more]); };
-    for (let q = 0; q < v.length; q += 8) { const [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); put(x, y, tx, ty, long, 9, [r, g, b]); put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]); }
+  async ground(v, lobby = [], names = []) {
+    const walls = new Map(), put = (x, y, tx, ty, long, high, tone, more) => { const i = floor((x + tx * long / 2) / CELL), j = floor((y + ty * long / 2) / CELL), k = i + '_' + j; let l = walls.get(k); if (!l) walls.set(k, l = []); l.push([x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more]); };
+    for (let q = 0; q < v.length; q += 8) { if (q % 32000 === 31992) await breath(); const x = v[q], y = v[q + 1], tx = v[q + 2], ty = v[q + 3], long = v[q + 4], r = v[q + 5], g = v[q + 6], b = v[q + 7]; put(x, y, tx, ty, long, 9, [r, g, b]); put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]); }
     for (let q = 0; q < lobby.length; q += 12) { const [x, y, tx, ty, long, r, g, b, high, bay, what, who] = lobby.subarray(q, q + 12); put(x, y, tx, ty, long, high, [r, g, b], { high, bay, home: what & 1, clear: what & 2, who, number: /(?:^|\()(\d+(?:-\d+)?) [A-Z]/.exec(names[who])?.[1] }); }
-    for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
+    this.walls = walls; for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
   }
   /** Unpack shops.webp: colours, and how far in things are, or what is clear, in alpha. */
   async load() {
