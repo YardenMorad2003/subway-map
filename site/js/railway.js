@@ -299,8 +299,9 @@ export class Trains {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal < 3800 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };
     const sees = (x, y, X, Y, top) => within(planes, x, y, X, Y, top) && !cover?.box(x, y, X, Y, top);
+    const w = this.stood ||= new THREE.Vector3(), jump = w.distanceTo(camera.position) > 100; w.copy(camera.position);   // after a jump all wake up
     for (const t of trains) {
-      if (t.rest > 0) { t.rest--; if (!sees(...t.box)) continue; }
+      if (t.rest > 0) { if (jump || force) t.rest = 0; else { t.rest--; if (!sees(...t.box)) continue; } }
       const p = t.run.pattern; this.place(p, t.d, 1, a);
       const D = Math.hypot(a.x - cx, a.h - cy, -a.y - cz), w = trainScale(D), ls = trackScale(D);
       this.place(p, t.d, ls, a); Object.assign(t.pos, { x: a.x, y: a.h + 4 * w, z: -a.y, tx: a.tx, ty: a.ty, D, deep: rise < .5 && t !== chosen && under(p, t.d) });
