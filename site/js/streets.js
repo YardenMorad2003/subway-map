@@ -61,7 +61,7 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec3 vAbout; unifor
       float s = q.x / 2.1, joint = span(-.007, .007, (s - floor(s + .5)) * 2.1, w), one = rand(vec2(floor(s), floor(q.y / 4.))); c = vec3(.37, .365, .355) * mix(1., grain(${CONCRETE}, vec2(q.x, q.y + vWorld.y) / 1.7), .5) * (.9 + .2 * one) * (1. - .5 * joint);
       if (kind == ${FACE}) { vec3 n = vec3(-d.y, 0., -d.x); float lit = max(dot(n, uSunAt), 0.), up = clamp(vWorld.y / ${SUNK} + 1., 0., 1.); c *= (.46 + .75 * lit) * mix(.55, 1., up); shine = 0.; }
     }
-    if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .28 : kind == ${GUTTER} ? .28 + 2.2 * edge * edge : .75); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
+    if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .4 : kind == ${GUTTER} ? .4 + 2.4 * edge * edge : 1.); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
     gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;

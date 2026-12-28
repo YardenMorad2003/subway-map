@@ -1,6 +1,6 @@
 """Makes site/data/leaves.webp, the sprays of leaves, bare twigs and bark that trees-near.js puts together to trees, and the fallen leaves that litter.js lays on the ground.
 leaves.py SOURCES OUT.webp     SOURCES holds the unpacked 1K-JPG folders of LeafSet010, 014, 017, 019, 024, 025, 030 and Bark001, 002, 009 from ambientcg.com (CC0).
-The picture is four squares wide and three high: honeylocust, maple and plane, oval leaves, oak / needles, ginkgo, rough bark, plane bark / smooth bark, ivy, fallen leaves, bare twigs.
+The picture is four squares wide and three high: honeylocust, maple and plane, oval leaves, oak / needles, ginkgo, ivy, fallen leaves / rough bark, plane bark, smooth bark, bare twigs.
 Bark is in its own colours. All else holds no colours but, written as brightness, blue and red of a picture: how light a leaf is (.5 on average), a number of its own from 0 to 1, and whether it is wood. The map colours it by kind of tree and season with that."""
 import sys, os, numpy as np, cv2
 from PIL import Image
@@ -110,7 +110,9 @@ def small(s, wrap=False):
     c = c * w + np.where(have > 0, fill, .5) * (1 - w)
     if not wrap: a[:6] = a[:, :6] = a[:, -6:] = 0; a[-2:] = 0
     print('cover', round(float((a > .5).mean()), 3)); Y = srgb(np.clip(c[:, :, 0], .1, 2.6) * .214); cb = (np.clip(c[:, :, 1], 0, 1) - .5) * .40; cr = (np.clip(c[:, :, 2], 0, 1) - .5) * .30
-    Y = np.clip(Y, .24, .63); return np.dstack([Y + 1.402 * cr, Y - .344 * cb - .714 * cr, Y + 1.772 * cb, a])
+    Y = np.clip(Y, .24, .63)
+    rim = np.zeros((S, S), bool); rim[:12] = rim[-12:] = rim[:, :12] = rim[:, -12:] = True; rim &= a < .02; cb[rim] = 0; cr[rim] = .02   # plain grey next to the other pictures, or bark would get a green edge from them
+    return np.dstack([Y + 1.402 * cr, Y - .344 * cb - .714 * cr, Y + 1.772 * cb, a])
 
 def bark(name, light, tone=1., deep=.7, tile=1):
     f = f'{SRC}/{name}/{name}_1K-JPG_'; c = lin(cv2.imread(f + 'Color.jpg')[:, :, ::-1] / 255.); o = cv2.imread(f + 'Displacement.jpg', 0)[:, :, None] / 255.; o = np.clip((o - o.min()) / (np.percentile(o, 98) - o.min()), 0, 1)
@@ -133,5 +135,6 @@ if __name__ == '__main__':
     for i in range(17): u = .06 + .92 * i / 16; p, d = at(stem, u); side = 1 if i % 2 else -1; needles.leaf(fir[rng.integers(len(fir))], *p, d + side * (1.05 - .6 * u) * rng.uniform(.8, 1.1), 400 * (1.05 - .5 * u), rng.uniform(.8, 1.1), rng.uniform(.7, 1.15))
     tiles = [small(leafy(fine, 118, 9, (.6, 1.), 1.2)), small(leafy(maple, 92, 8, (.45, 1.), 1.3)), small(leafy(oval, 64, 14, (.4, .95), 1.25)), small(leafy(oak, 92, 10, (.6, 1.1), 1.15)),
              small(needles), small(leafy(fans, 64, 14, (.5, 1.05), 1.4)), bark('Bark001', .15, .7, .5), plane(), bark('Bark002', .15, .45, .5), small(ivy(vine)), small(fallen([(maple, 118), (oval, 72), (oak, 98), (fans, 66)]), True), small(bare())]
+    tiles = [tiles[i] for i in (0, 1, 2, 3, 4, 5, 9, 10, 6, 7, 8, 11)]   # bark away from the green of fallen leaves, which would bleed into it
     im = np.vstack([np.hstack(tiles[i:i + 4]) for i in (0, 4, 8)]); Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(OUT, quality=int(os.environ.get('Q', 66)), alpha_quality=70, method=6, exact=True)
     print(OUT, im.shape, os.path.getsize(OUT) // 1000, 'KB')

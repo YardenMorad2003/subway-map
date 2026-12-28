@@ -27,11 +27,11 @@ const colour = v => v.split(',').map(Number), PALETTE = FALL.map(colour), { max,
 export class Litter {
   constructor(trees) {
     this.trees = trees; this.map = shared.uLitter.value = new THREE.DataTexture(new Uint8Array(SIDE * SIDE * 4), SIDE, SIDE); this.map.minFilter = this.map.magFilter = THREE.LinearFilter; this.map.needsUpdate = true; this.sum = new Float32Array(SIDE * SIDE * 4); this.key = '';
-    const g = new THREE.InstancedBufferGeometry(), own = new Float32Array(MANY * 4); for (let i = 0; i < MANY * 4; i++) own[i] = part(Math.sin(i * 12.9898 + 4.1) * 43758.5453); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, .55, .18, 0, -.55, .18, 0, 0, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([0, 1, 0]).flat(), 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4));
+    const g = new THREE.InstancedBufferGeometry(), own = new Float32Array(MANY * 4); for (let i = 0; i < MANY * 4; i++) own[i] = part(Math.sin(i * 12.9898 + 4.1) * 43758.5453); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, .75, .35, -.1, -.75, .35, -.1, 0, 0, 1.1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(4).fill([0, 1, 0]).flat(), 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('own', new THREE.InstancedBufferAttribute(own, 4));
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uLitter: shared.uLitter, uLitterBox: shared.uLitterBox, uDay: shared.uDay, uWind: trees.near.wind }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 own; uniform sampler2D uLitter; uniform vec4 uLitterBox; uniform float uWind; varying vec3 vLeaf;').replace('#include <begin_vertex>', `
         vec2 eye = cameraPosition.xz - modelMatrix[3].xz, at = own.xy * ${BOX}.; float fast = .7 + .6 * own.w, fallen = uWind * fast + own.z * 47.; at += vec2(.8, .55) * uWind * .25 + .5 * vec2(sin(fallen * 1.7), cos(fallen * 1.3 + own.x * 9.)); at += floor((eye - at) / ${BOX}. + .5) * ${BOX}.;
-        vec4 many = textureLod(uLitter, (at + modelMatrix[3].xz - uLitterBox.xy) * uLitterBox.z, 0.); float a = fallen * 2.1 + own.x * 40., b = fallen * 1.4 + own.y * 40., here = step(own.w, many.a * uLitterBox.w * .9) * smoothstep(1., 2.5, distance(eye, at)); vec3 p = position * (.06 + .05 * own.y) * here;
+        vec4 many = textureLod(uLitter, (at + modelMatrix[3].xz - uLitterBox.xy) * uLitterBox.z, 0.); float a = fallen * 2.1 + own.x * 40., b = fallen * 1.4 + own.y * 40., here = step(own.w, many.a * uLitterBox.w * .9) * smoothstep(1., 2.5, distance(eye, at)); vec3 p = position * (.035 + .035 * own.y) * here;
         p.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.yz; p.xz = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.xz; vec3 transformed = vec3(at.x, 9. - mod(fallen, 9.), at.y) + p; vLeaf = many.rgb * many.rgb * (.8 + .5 * own.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; varying vec3 vLeaf;').replace('#include <color_fragment>', 'diffuseColor.rgb = vLeaf * mix(vec3(.2, .24, .34), vec3(1.), uDay);'); };
     this.object = new THREE.Mesh(g, m); this.object.frustumCulled = false; this.object.visible = false; g.instanceCount = trees.small ? MANY / 2 : MANY;
@@ -49,6 +49,6 @@ export class Litter {
         for (let v = max(Math.ceil(z - r), 0); v <= min(z + r, SIDE - 1); v++) for (let u = max(Math.ceil(x - r), 0); u <= min(x + r, SIDE - 1); u++) { const d = ((u - x) ** 2 + (v - z) ** 2) / (r * r); if (d >= 1) continue; const f = (1 - d) * down, o = (v * SIDE + u) * 4; for (let q = 0; q < 3; q++) sum[o + q] += (a[q] + (b[q] - a[q]) * hue) * f; sum[o + 3] += f; }
       }
     }
-    for (let o = 0; o < sum.length; o += 4) { const f = sum[o + 3]; if (!f) { out[o + 3] = 0; continue; } for (let q = 0; q < 3; q++) out[o + q] = 255 * min(sqrt(sum[o + q] / f * .85), 1); out[o + 3] = 255 * min(f * .9, 1); } map.needsUpdate = true;
+    for (let o = 0; o < sum.length; o += 4) { const f = sum[o + 3]; if (!f) { out[o + 3] = 0; continue; } for (let q = 0; q < 3; q++) out[o + q] = 255 * min(sqrt(sum[o + q] / f * .85), 1); out[o + 3] = 255 * min(f * 1.2, 1); } map.needsUpdate = true;
   }
 }
