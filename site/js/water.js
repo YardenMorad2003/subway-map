@@ -62,7 +62,7 @@ const SHADE = `if (uReal > 0.) {
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.026, .058, .066), vec3(.036, .066, .060), mud); deep = mix(deep, vec3(.064, .088, .062), shoal * .45); deep *= .90 + .22 * gust;
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
       vec3 above = mirror(v, r, fuzz, far); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
-      vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
+      vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
       c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(3.));
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, c, uReal);
@@ -103,7 +103,7 @@ export class Water extends THREE.Mesh {
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${WATER}`).replace('#include <color_fragment>', SHADE);
+      s.fragmentShader = '#define FILMED\n' + s.fragmentShader.replace('#include <common>', `#include <common>\n${WATER}`).replace('#include <color_fragment>', SHADE);
     }; floored(m); m.customProgramCacheKey = () => 'water';
     this.walls = plainWalls(false); this.hulls = plainWalls(true); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.shoreKey = '');
