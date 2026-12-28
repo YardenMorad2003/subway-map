@@ -107,6 +107,8 @@ export class Bridges {
       out.visible = false; if (g.traffic) v.traffic = g.traffic; v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
     }).catch(e => { this.waiting--; v[k] = null; console.warn('A bridge did not load', e); });
   }
+  /** The plain shapes near enough to show in the water's mirror (water.js). */
+  mirrored() { return this.object.visible ? this.items.filter(v => v.plain?.mesh && v.d < (v.always ? 8000 : 1500)).map(v => v.plain.mesh) : []; }
   drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
   /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
   update(camera, pixel, high, cars, time, D) {

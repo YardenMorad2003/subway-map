@@ -3,15 +3,26 @@
 // Each stretch of road is a row of a small table of places in a picture; every car has a row, a start and a speed, and the shader finds where it is, so a frame costs no JavaScript.
 import * as THREE from 'three';
 import { shared } from './railway.js';
-import { MADE, shape } from './thing-shapes.js';
+import { carShape } from './car-shapes.js';
+import { carMaterial } from './car-paint.js';
 
-const CLOSE = 170, ROOM = 420;   // metres: nearer than this a car has its real shape, with wheels and windows; how many of each kind may
+const CLOSE = 170, FINE = 45, ROOM = [300, 28], MODELS = ['sedan', 'cross', 'van', 'box', 'taxi'];   // metres: nearer than this a car has its shape from car-shapes.js, first the rough one, then the plain one; how many of each model may
 const STEPS = 64, ROWS = 512, { max, min, hypot, floor } = Math, chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - floor(v); };
-const PAINT = ['#d9dadb', '#e8e8e6', '#1a1b1d', '#24262a', '#5c6166', '#8d9296', '#23344f', '#6d1f22', '#2d3b36', '#e0a80c', '#c9c4b8'];
+const CAB = '#e0a80c', PAINT = ['#d9dadb', '#e8e8e6', '#1a1b1d', '#24262a', '#5c6166', '#8d9296', '#23344f', '#6d1f22', '#2d3b36', CAB, '#c9c4b8'];
 
 const PLACE = `#include <common>\nattribute vec4 ride, look; uniform highp sampler2D uPath; uniform float uTime; varying vec3 vPaint; vec3 ahead; mat3 turned;
         vec3 place(float s) { float k = clamp(s, 0., 1.) * ${STEPS - 1}., i = min(floor(k), ${STEPS - 2}.); int r = int(ride.x + .5); return mix(texelFetch(uPath, ivec2(int(i), r), 0).xyz, texelFetch(uPath, ivec2(int(i) + 1, r), 0).xyz, k - i); }`;
 const WHERE = `float whole = texelFetch(uPath, ivec2(0, int(ride.x + .5)), 0).w, s = fract(ride.y + uTime * ride.w / whole); vec3 here = place(s), a0 = place(s - 6. / whole), a1 = place(s + 6. / whole); ahead = normalize(a1 - a0); vec3 rightward = normalize(vec3(-ahead.z, 0., ahead.x)); turned = mat3(ahead, cross(rightward, ahead), rightward); float near = distance(here, cameraPosition);`, GONE = 'smoothstep(0., 8. / whole, s) * smoothstep(0., 8. / whole, 1. - s)';
+
+/** For carMaterial(): where a car of the real shapes is, how it leans and how far its wheels have turned. The last number of its tone is 1 more if there is a plain shape for nearby, too. */
+const lies = shown => ({ own: `attribute vec4 ride; attribute vec2 spin; uniform highp sampler2D uPath; uniform float uTime; vec4 spot; float rise, lean, shown, gone;
+    vec3 place(float s) { float k = clamp(s, 0., 1.) * ${STEPS - 1}., i = min(floor(k), ${STEPS - 2}.); int r = int(ride.x + .5); return mix(texelFetch(uPath, ivec2(int(i), r), 0).xyz, texelFetch(uPath, ivec2(int(i) + 1, r), 0).xyz, k - i); }
+    vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin; p.xy = spin + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
+    vec3 spun(vec3 v) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); v.xy = vec2(v.x * c - v.y * n, v.x * n + v.y * c); } return v; }`,
+  go: `{ float whole = texelFetch(uPath, ivec2(0, int(ride.x + .5)), 0).w, s = fract(ride.y + uTime * ride.w / whole); vec3 here = place(s), way = place(s + 6. / whole) - place(s - 6. / whole); vec2 on = normalize(way.xz); here.xz += vec2(-on.y, on.x) * ride.z; float near = distance(here, cameraPosition);
+    spot = vec4(here.xz, atan(-on.y, on.x), 0.); rise = here.y; lean = way.y / length(way.xz); gone = s * whole; shown = step(.5, ${GONE} * (${shown} ? 1. : 0.)); }`,
+  more: 'vMore = vec4(mod(floor(tone.w), 256.), 0., 1., 0.); vBrake = vec2(0., 1.); vTone.a = 1.;' });
+const ROUGH = lies(`near < ${CLOSE}. && (near > ${FINE}. || fract(tone.w) < .3)`), NEARBY = lies(`near < ${FINE}.`);
 
 /** A plain car, van and truck of a few faces, one metre long, wide and high each, stretched to size by the shader. */
 function body() {
@@ -34,27 +45,24 @@ export class Flow {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay, uReal; uniform vec3 uHaze; varying float vPart; varying vec3 vPaint, vSize;').replace('#include <color_fragment>', `int part = int(vPart + .5); vec3 base = pow(vPaint, vec3(2.2)), glow = vec3(0.); float night = 1. - uDay;
           if (part == 1) base = vSize.z > 1.5 && vSize.x < .30 ? base * .96 : mix(vec3(.022, .026, .03), uHaze, .16 * uDay); else if (part == 3) base = vec3(.012); else if (part == 4) { base = mix(base, vec3(.35), .3); glow = vec3(1.9, 1.75, 1.45) * night; } else if (part == 5) { base = mix(base, vec3(.30, .015, .012), .6); glow = vec3(1.1, .04, .03) * night; } else base *= mix(.75, 1.05, vSize.y);
           diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay);`).replace('#include <opaque_fragment>', 'outgoingLight += glow;\n#include <opaque_fragment>'); };
-    const real = new THREE.MeshLambertMaterial(); real.onBeforeCompile = s => { Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uPath: { value: this.map }, uTime: this.time });
-      s.vertexShader = s.vertexShader.replace('#include <common>', PLACE + '\nattribute vec4 tint; varying vec4 vTint;').replace('#include <beginnormal_vertex>', WHERE + ' vec3 objectNormal = turned * normalize(normal);')
-        .replace('#include <begin_vertex>', `float gone = ${GONE} * (near < ${CLOSE}. ? 1. : 0.); vec3 transformed = here + turned * (position * step(.5, gone)) + rightward * ride.z; vTint = vec4(tint.rgb, tint.a * 255.); vPaint = look.rgb;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDay; uniform vec3 uHaze; varying vec4 vTint; varying vec3 vPaint;').replace('#include <color_fragment>', `int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float night = 1. - uDay;
-          if (made == ${MADE.PAINT}) base *= pow(vPaint, vec3(2.2)); else if (made == ${MADE.GLASS}) base = mix(vec3(.02, .024, .028), uHaze, .10 * uDay); else if (made == ${MADE.LENS}) glow = vec3(1.9, 1.75, 1.45) * night; else if (made == ${MADE.TAIL}) glow = vec3(1.1, .04, .03) * night;
-          diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay);`).replace('#include <opaque_fragment>', 'outgoingLight += glow;\n#include <opaque_fragment>'); };
-    this.near = [9, 10, 11, 12].map(kind => { const v = shape(kind, false), g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tint']) g.setAttribute(k, v[k]); g.attributes.tint.normalized = true; g.setIndex(v.index); for (const k of ['ride', 'look']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM * 4), 4)); g.instanceCount = 0; const q = new THREE.Mesh(g, real); q.frustumCulled = false; q.renderOrder = -37; this.object.add(q); return g; });
+    const real = [0, 1].map(form => { const q = carMaterial(new THREE.MeshLambertMaterial(), { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uPath: { value: this.map }, uTime: this.time }, form ? NEARBY : ROUGH), looks = q.onBeforeCompile; q.customProgramCacheKey = () => 'car on a bridge' + form;
+      q.onBeforeCompile = s => { looks(s); s.vertexShader = s.vertexShader.replaceAll('vec3(spot.x, 0., spot.y)', 'vec3(spot.x, rise, spot.y)').replace('vec3 transformed = turned(own)', 'vec3 transformed = shown * turned(own + vec3(0., own.x * lean, 0.))'); }; return q; });
+    this.near = (small ? [0] : [0, 1]).map(form => MODELS.map(name => { const v = carShape(name, 2 - form), g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'shade', 'tint', 'art', 'spin']) g.setAttribute(k, v[k]); g.setIndex(v.index); for (const k of ['ride', 'tone']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM[form] * 4), 4)); g.instanceCount = 0; const q = new THREE.Mesh(g, real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -37; this.object.add(q); return q; }));
     const mesh = this.mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -37; this.object.add(mesh); this.object.visible = false;
   }
   /** New places for the cars when other roads have come near. */
   fill(items, p) {
     const roads = []; for (const v of items) if (v.traffic && v.d < 2600) for (const r of v.traffic) { const m = floor(r.path.length / 6) * 3, d = hypot(v.x + r.path[m] - p.x, v.y + r.path[m + 1] + p.z); let long = 0; for (let i = 3; i < r.path.length; i += 3) long += hypot(r.path[i] - r.path[i - 3], r.path[i + 1] - r.path[i - 2]); if (long > 45 && d < 2600) { let by = 1e9; for (let i = 0; i < r.path.length; i += 6) by = min(by, hypot(v.x + r.path[i] - p.x, v.y + r.path[i + 1] + p.z, r.path[i + 2] - p.y)); roads.push([d, r, v, long, by]); } }
-    roads.sort((a, b) => a[0] - b[0]); let n = 0, row = 0; const close = [0, 0, 0, 0]; for (const [, r, v, long, by] of roads) {
+    roads.sort((a, b) => a[0] - b[0]); let n = 0, row = 0; const close = [0, 1].map(() => MODELS.map(() => 0)); for (const [, r, v, long, by] of roads) {
       if (row > ROWS - 3 || n > this.most - 60) break; const q = r.path, N = q.length / 3, cum = [0]; for (let i = 1; i < N; i++) cum.push(cum[i - 1] + hypot(q[i * 3] - q[i * 3 - 3], q[i * 3 + 1] - q[i * 3 - 2]));
       for (const way of r.way ? [r.way] : [1, -1]) {
         for (let k = 0, i = 0; k < STEPS; k++) { const s = long * k / (STEPS - 1); while (i < N - 2 && cum[i + 1] < s) i++; const t = max(0, min(1, (s - cum[i]) / (cum[i + 1] - cum[i] || 1))), at = (row * STEPS + (way > 0 ? k : STEPS - 1 - k)) * 4, o = c => q[i * 3 + c] + (q[i * 3 + 3 + c] - q[i * 3 + c]) * t; this.data[at] = v.x + o(0); this.data[at + 1] = o(2) + .04; this.data[at + 2] = -(v.y + o(1)); this.data[at + 3] = long; }
-        const lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = 34 + 22 * chance(row * 3.7 + l), many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, tint = new THREE.Color(kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)]).convertLinearToSRGB(); this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, 15.5 - 1.5 * l); const real = by < CLOSE + 340 && close[kind] < ROOM; this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1)); if (real) { const g = this.near[kind].attributes, c = close[kind]++; for (const [to, from] of [[g.ride, this.a], [g.look, this.c]]) to.array.set(from.array.subarray(n * 4, n * 4 + 4), c * 4); } n++; } }
+        const lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = 34 + 22 * chance(row * 3.7 + l), many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, paint = kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)], tint = new THREE.Color(paint).convertLinearToSRGB(), model = paint === CAB ? 4 : kind; this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, 15.5 - 1.5 * l); const real = by < CLOSE + 340 && close[0][model] < ROOM[0], fine = real && this.near[1] && by < FINE + 310 && close[1][model] < ROOM[1]; this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1));
+          for (const form of real ? fine ? [0, 1] : [0] : []) { const g = this.near[form][model].geometry.attributes, c = close[form][model]++; g.ride.array.set(this.a.array.subarray(n * 4, n * 4 + 4), c * 4); g.tone.setXYZW(c, tint.r, tint.g, tint.b, floor(chance(n * 5.3) * 255) + (fine ? .5 : .1)); } n++; } }
         row++;
       }
     }
-    this.near.forEach((g, k) => { g.instanceCount = close[k]; g.attributes.ride.needsUpdate = g.attributes.look.needsUpdate = true; }); this.shape.instanceCount = n; this.map.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true;
+    this.near.forEach((own, form) => own.forEach((m, k) => { const g = m.geometry; g.instanceCount = close[form][k]; m.visible = close[form][k] > 0; g.attributes.ride.needsUpdate = g.attributes.tone.needsUpdate = true; })); this.shape.instanceCount = n; this.map.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true;
   }
   update(items, p, on, time) { this.object.visible = on && this.shape.instanceCount > 0; this.time.value = time % 3600; if (!on) return; const key = items.reduce((a, v, i) => a + (v.traffic && v.d < 2600 ? 1 + i * 1000 : 0), 0); if (key !== this.key || !this.at || p.distanceToSquared(this.at) > 90000) { this.key = key; (this.at ||= new THREE.Vector3()).copy(p); this.fill(items, p); this.object.visible = this.shape.instanceCount > 0; } }
 }

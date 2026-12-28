@@ -1,6 +1,8 @@
 """Pack estimated home prices into small files, one box of the map each, read by site/js/homes.js."""
 import base64, collections, json, os, re, struct, zlib
 
+import numpy as np
+
 CELL, MOST = 2000, 1_200_000        # metres along a square; characters in a file (one artifact may hold 512 files and 256 MB in all)
 ROW = '<HHHBBHBBHHHHHH'             # 24 bytes a lot; the last two are the street's place in the square's list
 clip = lambda v, top: max(0, min(top, int(round(v or 0))))
@@ -62,8 +64,14 @@ def split(texts, files):
 
 
 def small(rows):
-    """All first bytes, then all second bytes and so on, which halves the size once compressed."""
-    return base64.b64encode(zlib.compress(b''.join(rows[k::24] for k in range(24)), 9)).decode()
+    """Sorted along the streets, so that neighbours follow each other and only small steps have to be stored; then column by column, low bytes first. This takes half the space of the rows.
+
+    Steps of the street's place, the house number, x and y (in units of 2000 / 4096 m), twice the step or, if it goes down, twice minus one; then homes, kind, year, price, low, high, foot, sold, month and count."""
+    r = np.frombuffer(rows, np.uint8).reshape(-1, 24).T.astype(np.int64); word = lambda k: r[k] | r[k + 1] << 8; x, y = (np.minimum((word(k) * 4096 + 32767) // 65535, 4095) for k in (0, 2)); number, street = word(20), word(22)
+    o = np.lexsort((y, x, number, number & 1, street)); two = lambda v: (v & 255).astype(np.uint8).tobytes() + (v >> 8 & 255).astype(np.uint8).tobytes()
+    def steps(v): d = np.diff(v[o], prepend=0); d = (d + 32768 & 65535) - 32768; return two(np.where(d >= 0, 2 * d, -2 * d - 1))
+    whole = b''.join(map(steps, (street, number, x, y))) + b''.join(r[k][o].astype(np.uint8).tobytes() for k in (*range(4, 8), *range(8, 20)))
+    z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); return base64.b64encode(z.compress(whole) + z.flush()).decode()
 
 
 def write(squares, folder):

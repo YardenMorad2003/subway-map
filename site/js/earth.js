@@ -5,19 +5,21 @@
 // and memory never grows. A small table per level says which piece is in each slot, and how far it has faded in.
 import * as THREE from 'three';
 import { sky } from './sky.js';
+import { ABOVE } from './above.js';
 
 const PIECE = 512, WHOLE = { x: -125000, z: -162000, size: 320000 };
-const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 3600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
+const LEVELS = [{ size: 250, below: 750, zoom: 18, fine: true }, { size: 500, below: 5600, zoom: 16 }, { size: 2000, below: 26000, zoom: 14 }, { size: 8000, below: 150000 }];   // metres to a piece; shown when nearer than; live tiles outside the city
 
 /** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. */
 export const PHOTO = `
   uniform sampler2D uP0, uP1, uP2, uP3, uP4; uniform highp sampler2D uS0, uS1, uS2, uS3; uniform vec4 uSlots; uniform float uReal, uMute, uDay;
+  ${ABOVE}
   void level(inout vec3 c, sampler2D tiles, highp sampler2D slots, float n, float size, float skip, vec2 w, vec2 dx, vec2 dy, float px) {
     if (px > skip) return; vec2 q = floor(w / size); vec4 e = texelFetch(slots, ivec2(mod(q, n)), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
     float k = 1. / (size * n); c = mix(c, textureGrad(tiles, w * k, dx * k, dy * k).rgb, e.z * (1. - smoothstep(skip * .6, skip, px)));
   }
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {
-    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}.; vec3 c = textureGrad(uP4, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
+    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(); dx *= crisp; dy *= crisp; vec3 c = textureGrad(uP4, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     level(c, uP3, uS3, uSlots.w, 8000., 400., w, dx, dy, px); level(c, uP2, uS2, uSlots.z, 2000., 100., w, dx, dy, px);
     level(c, uP1, uS1, uSlots.y, 500., 26., w, dx, dy, px); level(c, uP0, uS0, uSlots.x, 250., 2.5, w, dx, dy, px);
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);

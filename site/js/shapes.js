@@ -1,5 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
+import { bytes } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { FINE, fill, lows } from './hidden.js';
 
@@ -8,8 +9,7 @@ export const THING = 3;   // the mark of what stands on a roof, in the place of 
 const METAL = [150, 150, 146], WOOD = [104, 80, 60], STEEL = [70, 68, 66];
 
 export async function unzip(text) {
-  const zipped = Uint8Array.from(atob(text), c => c.charCodeAt(0));
-  return new Uint8Array(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 }
 
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
@@ -173,6 +173,15 @@ function mark(high, X, Y, top) {
   }
 }
 
+/** What `front` is for a wall on a street that has windows but no door. */
+const NO_DOOR = 160;
+/** A house whose front has several faces, as with a bay, has its door in one of them: a wide one, rather set back than pushed out. Marks the others. */
+function oneDoor(parts) {
+  const all = []; for (const [X, Y, feet, , front] of parts) for (let q = 0, m = X.length; q < m; q++) if (front[q] && !feet[q]) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); if (l) all.push({ front, q, l, nx: dy / l, ny: -dx / l, x: (X[e] + X[q]) / 2, y: (Y[e] + Y[q]) / 2 }); }
+  if (all.length < 2) return; const sides = []; for (const w of all.sort((a, b) => b.l - a.l)) { const g = sides.find(g => g[0].nx * w.nx + g[0].ny * w.ny > .5); if (g) g.push(w); else sides.push([w]); }
+  for (const g of sides) { const out = w => w.x * g[0].nx + w.y * g[0].ny, most = Math.max(...g.map(out)), good = w => (w.l < 17 ? -9 : 0) + Math.min(12, most - out(w)) * .12 + Math.min(60, w.l) * .06; let best = g[0]; for (const w of g) if (good(w) > good(best)) best = w; for (const w of g) if (w !== best || g[0].l < 17) w.front[w.q] = 2; }
+}
+
 /** Builds one square in nine parts, so that those out of view can be skipped. `side` is the square's side in metres, `palette` that of looks.json. */
 export function city(d, palette, side) {
   const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
@@ -189,12 +198,13 @@ export function city(d, palette, side) {
       for (let q = 0; q < m; q++) if (front[q]) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); if (l > 15) streets.push([dx / l, dy / l]); }
       parts.push([X, Y, feet, ring, front]);
     }
+    if (shops === 128 && (face[3] === 16 || face[3] === 80)) oneDoor(parts);
     pile.brush.axis = axis(parts[0][0], parts[0][1]) * 255;
     for (let i = 0; i < parts.length; i++) {
       const [X, Y, feet, ring, front] = parts[i], m = X.length, at = first + i, brush = pile.brush; mark(high, X, Y, d.top[at]); let area = 0; for (let q = 0; q < m; q++) area += X[q] * Y[(q + 1) % m] - X[(q + 1) % m] * Y[q];
       // Walls that look onto a street have their own colour; so do those further up that look the same way, unless they are narrow, as in light courts.
       const turn = q => {
-        let flag = 0; if (q >= 0 && front[q]) flag = shops; else if (q >= 0 && streets.length) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); let near = 0; for (const [a, b] of streets) { const v = a * dx + b * dy; if (feet[q] > 0 && l > 50 && v > .94 * l) flag = 64; near = Math.max(near, Math.abs(v)); } if (!flag && near < .4 * l) flag = 32; }
+        let flag = 0; if (q >= 0 && front[q]) flag = front[q] > 1 ? NO_DOOR : shops; else if (q >= 0 && streets.length) { const e = (q + 1) % m, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy); let near = 0; for (const [a, b] of streets) { const v = a * dx + b * dy; if (feet[q] > 0 && l > 50 && v > .94 * l) flag = 64; near = Math.max(near, Math.abs(v)); } if (!flag && near < .4 * l) flag = 32; }
         brush.rgb = flag > 32 ? face : wall; return brush.front = flag;
       };
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : d.top[at] > 130 || area > 50000 ? pile.far : pile.small;   // porches and sheds don't show from afar, and houses of less than 250 square metres only up to some distance
