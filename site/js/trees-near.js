@@ -7,6 +7,7 @@
 // Autumn: shared.uFall goes from 0, summer, to 1. Each kind has its own colours, and each tree its own time to turn and to lose leaves.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { inTurn } from './unpack.js';
 
 export const NEEDLE = 6, IVY = 9, LITTER = 10;
 const AIRY = 0, PLANE = 1, EGG = 2, NARROW = 3, VASE = 4, ROUND = 5, SMALL = 7, ROUGH = 6, PATCHY = 7, SMOOTH = 8, BARE = 11, SHEETS = 12;   // honeylocust; London plane; pear and linden; ginkgo; zelkova and elm; oak and maple; needle trees; cherry
@@ -151,8 +152,9 @@ export class NearTrees {
   }
   /** The pictures: a dozen layers, each with its own smaller copies. */
   async load() {
-    const side = this.small ? 256 : 512, own = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: side, resizeHeight: side, resizeQuality: 'high' }, r = await fetch(this.trees.base + 'leaves.webp'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const file = await r.blob(), tiles = await Promise.all([0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7, 11].map(i => createImageBitmap(file, i % 4 * 512, Math.floor(i / 4) * 512, 512, 512, own))), gl = this.renderer.getContext(), T = gl.TEXTURE_2D_ARRAY, t = gl.createTexture(), state = this.renderer.state;
+    const side = this.small ? 256 : 512, own = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: side, resizeHeight: side, resizeQuality: 'high' };
+    const tiles = [], gl = this.renderer.getContext(), T = gl.TEXTURE_2D_ARRAY, t = gl.createTexture(), state = this.renderer.state;
+    await inTurn(this.trees.base + 'leaves.webp', async file => { const whole = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); for (const i of [0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7, 11]) tiles.push(await createImageBitmap(whole, i % 4 * 512, Math.floor(i / 4) * 512, 512, 512, own)); whole.close(); });
     state.bindTexture(T, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texStorage3D(T, side === 512 ? 10 : 9, gl.RGBA8, side, side, SHEETS); tiles.forEach((im, i) => { gl.texSubImage3D(T, 0, 0, 0, i, side, side, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); }); gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const more = gl.getExtension('EXT_texture_filter_anisotropic'); if (more) gl.texParameterf(T, more.TEXTURE_MAX_ANISOTROPY_EXT, this.small ? 2 : 4); state.unbindTexture(); this.sheet.value.sourceTexture = t; shared.uLeaves.value = this.sheet.value;

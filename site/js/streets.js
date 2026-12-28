@@ -7,6 +7,7 @@ import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { FALLEN } from './litter.js';
+import { handOver, opened } from './unpack.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 
@@ -128,11 +129,11 @@ function signs() {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
 
-async function pictures(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); const image = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = SIDE; const g = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(SIDE * SIDE * LAYERS);
+const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
+  const out = new Uint8Array(SIDE * SIDE * LAYERS);
   for (let l = 0; l < LAYERS; l++) { g.drawImage(image, 0, -l * SIDE); const p = g.getImageData(0, 0, SIDE, SIDE).data; for (let i = 0, o = l * SIDE * SIDE; i < SIDE * SIDE; i++) out[o + i] = p[i * 4]; await new Promise(ok => setTimeout(ok)); }
-  image.close(); return out;
-}
+  return out;
+});
 
 const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3), CORNERS = new THREE.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1);
 /** The part of pave.json for one square, in metres from its corner. */
@@ -145,8 +146,8 @@ export class Streets {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param sky an object whose `sun` is a direction */
   constructor(base, small, ask, real, sky) {
     this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.changed = false; const up = new THREE.Vector3(0, 1, 0);
-    const make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 4 : 8; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
-    const uGround = this.ground = { value: make(new Uint8Array(16 * LAYERS).fill(128), 4) }; this.pictures = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); };
+    const make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 4 : 8; t.unpackAlignment = 1; return handOver(t); }, flat = () => make(new Uint8Array(16 * LAYERS).fill(128), 4);
+    const uGround = this.ground = { value: flat() }, load = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); }; this.pictures = load; this.again = () => { uGround.value = flat(); this.pictures = load; };
     const uniforms = { ...real, ...shared, uGround, uNear: this.near = { value: 900 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
     // Over the photo, not see-through in the sense of three.js: these must be drawn before everything that stands on them.
     const mix = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
