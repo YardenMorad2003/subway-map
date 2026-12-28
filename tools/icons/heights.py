@@ -4,6 +4,7 @@ heights.json holds for such a building pairs [height as drawn, height in the sca
 build.py calls it last, after what rims.py and tops.py put on the roofs, because those are measured from the heights as drawn. For the same reason TOPS=0, with which scan_tops.py wants its buildings, leaves the heights alone too.
 
 usage: python3 tools/icons/heights.py lower wallst village midrise      measures the buildings of these files anew; needs scan_tops.py with what that needs, and tall-models.pkl as build.py does. About 6 minutes for 600
+       python3 tools/icons/heights.py tops lower wallst village midrise    looks for the machine floors of all buildings that move and of those in DRAWN, writes machines-lower.json for tops.py; after the other one. A minute
 A pair is written only where most of a roof agrees with it, and a building only if it fits the scan clearly better afterwards. Buildings younger than the scan are left as they are.
 """
 import importlib
@@ -21,10 +22,13 @@ HAND = {'33 Beekman Street': [[117.3, 105]], '99 Washington Street': [[149, 140]
 # drawn from the scan already, or changed since 2017
 LEAVE = {'111 Murray Street', '44 Union Square (Tammany Hall)', '25 Water Street', 'Battery Maritime Building', 'Paulson Center', 'W Union Square (Guardian Life)', 'Stuyvesant High School'}
 
+DRAWN = ('One Police Plaza', 'New York County Courthouse', 'Daniel Patrick Moynihan Courthouse', '225 Broadway (Transportation Building)', '101 Warren Street', "Hugh O'Neill Building", '280 Broadway (Sun Building)', 'B. Altman', 'Cammeyer', 'Hotel Indigo', 'Murry Bergtraum', 'Seward Park Campus',
+         'The Standard East Village', 'Jefferson Market Library', "O'Toole", 'One Jackson Square', '160 Leroy', '200 Rector Place')   # by hand from the scan, with what stands on their roofs
+
 
 def moved(pairs, z):
     """Where the height z goes."""
-    low = min(10, .45 * pairs[0][0]); a = [0, low, *(p[0] for p in pairs)]; b = [0, low, *(p[1] for p in pairs)]; return np.where(z > a[-1], z + b[-1] - a[-1], np.interp(z, a, b))
+    low = min(10, .45 * pairs[0][0], .9 * pairs[0][1]); a = [0, low, *(p[0] for p in pairs)]; b = [0, low, *(p[1] for p in pairs)]; return np.where(z > a[-1], z + b[-1] - a[-1], np.interp(z, a, b))
 
 
 def settled(all_):
@@ -74,8 +78,22 @@ def measure(b, threads):
     fits = lambda z: (np.minimum(np.abs(L - z), 15)[core].mean(), (np.abs(L - z) < 1.5)[core].mean()); (far, share), (far_, share_) = fits(D), fits(moved(pairs, D)); return pairs if far_ < .75 * far or far_ < far and share_ > share + .2 else None
 
 
+def machines(all_):
+    """What stands on the roofs of those that move, and of those drawn anew: scan_tops.py finds nothing on a roof that is not where it was drawn. Heights are written as tops.py wants them, before settled() moves them along."""
+    import scan_tops as S
+    from concurrent.futures import ThreadPoolExecutor
+    held = json.load(open(FILE)); threads = ThreadPoolExecutor(16); all_ = [b for b in all_ if b.name in held or any(b.name.startswith(n) for n in DRAWN)]
+    def one(b):
+        pairs = held.get(b.name); f = [np.c_[p[:, :2], moved(pairs, p[:, 2])] if pairs else p for _, p in b.faces]; r = S.tops(threads, f, (b.x, b.y), 9306) or {}; high = lambda q: q[5] - q[4]; boxes = [q for q in r.get('boxes', ()) if S.large(q) and high(q) < 25 and (min(q[2:4]) > 6 or high(q) < 12) and (min(q[2:4]) > 4.5 or high(q) < 6) and not (b.name.startswith('101 Warren') and q[4] < 20)]   # taller and thinner ones are the next building's edge, and on 101 Warren Street stand pines
+        if pairs: z = np.arange(0, 420, .05); to = moved(pairs, z); boxes = [[*q[:4], *(round(float(np.interp(v, to, z)), 2) for v in q[4:6]), q[6]] for q in boxes]
+        print(f"{b.name[:44]:44s} fits {r.get('share', 0):.0%} of the roof,", len(boxes), 'boxes', '' if 'boxes' in r else '(not as drawn)', flush=True); return b.name, dict(at=[b.x, b.y], turn=r.get('turn', 0), boxes=boxes)
+    with ThreadPoolExecutor(5) as work: out = dict(work.map(one, all_))
+    json.dump(dict(sorted(out.items())), open(HERE + '/machines-lower.json', 'w'), separators=(',', ':'), ensure_ascii=False); print(len(out), 'buildings,', sum(len(v['boxes']) for v in out.values()), 'boxes')
+
+
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
+    if sys.argv[1] == 'tops': machines([b for m in sys.argv[2:] for b in importlib.import_module(m).buildings()]); sys.exit()
     old = json.load(open(FILE)) if os.path.exists(FILE) else {}; all_ = [b for m in sys.argv[1:] for b in importlib.import_module(m).buildings()]; threads = ThreadPoolExecutor(16)
     with ThreadPoolExecutor(6) as work: found = dict(zip([b.name for b in all_], work.map(lambda b: None if b.name in HAND or b.name in LEAVE else measure(b, threads), all_)))
     old = {k: v for k, v in old.items() if k not in found}; old.update({k: v for k, v in found.items() if v}); old.update(HAND); json.dump(dict(sorted(old.items())), open(FILE, 'w'), separators=(',', ':'), ensure_ascii=False)
