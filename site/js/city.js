@@ -14,6 +14,7 @@ import { Streets } from './streets.js';
 import { groundShade } from './light.js';
 import { Life } from './life.js';
 import { Fronts } from './fronts.js';
+import { Shops } from './shops.js';
 import { CornerSigns } from './corner-signs.js';
 import { Lawns, NEAR, TELL } from './lawns.js';
 const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show
@@ -22,7 +23,7 @@ const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
+    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${near.code}`)
       .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = photo(vSpot, dFdx(vSpot), dFdy(vSpot)); ${near.use} diffuseColor.rgb = mix(diffuseColor.rgb, found * uTone, uReal); }`);
@@ -31,7 +32,7 @@ function photographed(m, real, kind, lawns) {
 /** Water that ripples and mirrors the sky. */
 function wet(m, real, wind) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
@@ -67,6 +68,7 @@ export class City {
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
     this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra));
+    this.shops = new Shops(this.base, small, this.signs, this.fronts);
     this.corners = new CornerSigns(this.base, small, renderer);
     this.worker = new Worker(new URL('./city-worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => { const j = this.jobs.get(data.id); this.jobs.delete(data.id); data.error ? j.no(new Error(data.error)) : j.ok(data.out); };
@@ -120,7 +122,7 @@ export class City {
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = [];
     this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), ...extra }); }); }
@@ -189,6 +191,7 @@ export class City {
   update(x, y, reach, D) {
     if (!this.have) return; this.at = null; this.updateNear(x, y, reach); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
+    this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const m of this.near.children) if (m.userData.show) { const { center, radius } = m.geometry.boundingSphere, gap = Math.hypot(center.x + m.position.x - x, center.z + m.position.z + y) - radius; m.userData.near = D < 2000 && gap < 350 + D * .35; m.userData.shade = D < 900 && gap < 150 ? 'full' : D < 1800 ? 'far' : 'tall'; m.userData.show(m.userData.near); }
   }
   updateNear(x, y, reach) {
@@ -232,11 +235,11 @@ export class City {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
     const { high } = this.at; return Math.max(high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0, this.towers.get(Math.floor(x / STEP) * 1e5 + Math.floor(y / STEP)) || 0);
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground? */
-  hidden(from, x, y) {
-    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? */
+  hidden(from, x, y, foot = 0) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
     for (let d = STEP * 2; d < far; d += STEP) {
-      const h = d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
+      const h = foot + d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
     }
     return false;
   }

@@ -59,12 +59,7 @@ class Pile {
 
 const NEAR = `attribute vec2 spot; uniform float uNear; varying float vShown;`, GONE = `{ float gap = distance(cameraPosition.xz, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); vShown = 1. - smoothstep(uNear * .87, uNear, gap); if (gap > uNear) gl_Position = vec4(2., 2., 2., 1.); }`;
 const COVER = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // fades by covering part of a pixel's samples, as in fronts.js
-const MIRROR = `uniform vec3 uHaze, uSkyTop;
-  /** What glass shows of the street behind one: sky, the houses across, the road. p: where on the wall, in metres. */
-  vec3 street(vec3 r, vec2 p, float seed) {
-    vec3 up = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.4)); float away = max(abs(r.z), .12), x = p.x + r.x / away * 19. + seed * 90., y = p.y + r.y / away * 19., n = floor(x / 8.), h = fract(sin(n * 91.7 + seed * 40.) * 437.5); vec3 wall = mix(vec3(.20, .11, .08), vec3(.36, .32, .26), h) * (.5 + .02 * clamp(y, 0., 25.));
-    vec2 g = fract(vec2(x / 2.6, y / 3.3)); wall *= 1. - .55 * smoothstep(.28, .34, g.x) * smoothstep(.72, .66, g.x) * smoothstep(.25, .3, g.y) * smoothstep(.82, .76, g.y) * step(4., y); vec3 low = mix(vec3(.13, .13, .13), wall, smoothstep(-.6, .3, y)); return mix(low, up, smoothstep(-.5, .5, y - 13. - 16. * h * h));
-  }`;
+const MIRROR = `uniform vec3 uHaze, uSkyTop; vec3 reflected(vec3 r, float rough);`;
 
 export class Shops {
   /** `fronts` and `signs` are those of City. */
@@ -103,7 +98,7 @@ export class Shops {
           base *= mix(.74, 1., smoothstep(0., 1.4, vHigh)); vec3 own = base; diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vShown;`)
         .replace('#include <opaque_fragment>', `
           float night = 1. - uDay; if (night > 0.) outgoingLight += own * vec3(1., .72, .42) * night * (.16 + .10 * smoothstep(3.5, .5, vHigh));   // lamps, and light from the windows
-          if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.); outgoingLight = mix(outgoingLight, mix(mix(vec3(.13), uHaze, smoothstep(-.1, .25, r.y)), uSkyTop, smoothstep(.2, .9, r.y)) * mix(.08, .85, uDay), clamp(shine * (.12 + .6 * edge), 0., 1.)); }
+          if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.); outgoingLight = mix(outgoingLight, reflected(r, .5), clamp(shine * (.12 + .6 * edge), 0., 1.)); }
           outgoingLight += glow;
           #include <opaque_fragment>`);
     }; return m;
@@ -137,9 +132,9 @@ export class Shops {
           vec4 room = look(from, go, layer, gx, gy, close); vec3 seen = room.rgb * mix(1., .72, room.a / 5. * uDay); float item = 0.; vec3 thing = vec3(0.);
           if (show > 0. && from.z < .1 && hard < 1.) { vec3 h = from + go * (.40 / d.z); if (h.x > .02 && h.x < ROOM.x - .02 && h.y > 0. && h.y < ROOM.y) { vec4 t = textureGrad(uRooms, vec3(onto(h), show), gx, gy); item = smoothstep(.35, .65, t.a); thing = t.rgb; } }
           float lit = mix(late < .30 ? .05 : 1., 1., uDay); vec3 inside = seen * mix(1.18, .42, uDay) * lit; inside = mix(inside, thing * mix(.85 * max(lit, .12), .36, uDay), item); inside = mix(inside, solid_ * mix(.35, .45, uDay), hard) * dim; pane = 1. - hard;
-          vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); vec3 mirror = street(vec3(bent.xy, -bent.z) , vAt, seed) * mix(.07, 1., uDay); float gleam = (.10 + .75 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
+          vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); float gleam = (.10 + .75 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
           diffuseColor.rgb = mix(vec3(.03), thing * .55, item * uDay) + solid_ * hard * .5 * uDay; diffuseColor.a = vShown;`)
-        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight + inside, mirror, gleam);\n#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'vec3 out_ = normalize((vec4(normal, 0.) * viewMatrix).xyz), across = vec3(out_.z, 0., -out_.x), mirror = reflected(normalize(across * bent.x + vec3(0., bent.y, 0.) + out_ * d.z), .06); outgoingLight = mix(outgoingLight + inside, mirror, gleam);\n#include <opaque_fragment>');
     }; return m;
   }
   /** At night: light from the windows on the sidewalk. */

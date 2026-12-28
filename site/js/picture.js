@@ -1,0 +1,21 @@
+// How the realistic look is developed, as a camera would: a film's curve of tones, the exposure, light scattered in the lens, slightly darker corners.
+//
+// All of it happens inside the shaders of what is drawn, never in an extra pass over the screen. So it costs next to nothing, and lines, labels and layers, which do not call film(), keep their exact colours.
+import { MathUtils } from 'three';
+
+const vec = (...v) => ({ value: new Float32Array(v) }), { smoothstep } = MathUtils;
+/** uFilm: exposure, how far the look is switched on, how much darker the corners are, light scattered in the lens when the sun is in view. uFrame: one over the size of the picture in pixels. */
+export const camera = { uFilm: vec(1, 0, 0, 0), uFrame: vec(1, 1) };
+
+/** Shader code: film(colour) turns light into what a film shows of it. Middle greys stay as they are, shade gets deeper but not black, bright places lose detail slowly. To be called once, on the finished colour of a surface, before the air is put in front of it. */
+export const FILM = `uniform vec4 uFilm; uniform vec2 uFrame;
+  vec3 film(vec3 c) {
+    if (uFilm.y <= 0.) return c; vec2 q = gl_FragCoord.xy * uFrame - .5; vec3 x = max(c, 0.) * uFilm.x * (1. - uFilm.z * smoothstep(.12, .62, dot(q, q)));
+    return mix(c, x * (1.076 * x + .0353) / (x * (x + .667) + .0699), uFilm.y); }`;
+
+let glare = 0;
+/** Before each frame. `amount`: how far the realistic look is switched on; `D`: how far away the camera is; `day` 1 to 0; `up` how high the sun stands; `seen`: is the sun in view of the camera; `dt` seconds since the last frame. */
+export function develop(amount, D, day, up, seen, dt, canvas) {
+  const street = 1 - smoothstep(D, 60, 420), low = 1 - smoothstep(up, .02, .30); glare += ((seen ? 1 : 0) - glare) * Math.min(1, dt * 3);
+  camera.uFilm.value.set([1.02 + .30 * street * day + .22 * low * day * street + .10 * (1 - day), amount, .24 * street, glare * street * day]); camera.uFrame.value.set([1 / canvas.width, 1 / canvas.height]);
+}
