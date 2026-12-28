@@ -12,7 +12,7 @@ import zlib
 
 import numpy as np
 
-MADE = dict(matt=0, stone=1, bronze=2, gold=3, metal=4, water=5, spray=6, redglass=7, lamp=8, flag=9, leaf=10, rock=11, wood=12, glass=13, neon=14, blocks=15)
+MADE = dict(matt=0, stone=1, bronze=2, gold=3, metal=4, water=5, spray=6, redglass=7, lamp=8, flag=9, leaf=10, rock=11, wood=12, glass=13, neon=14, blocks=15, sign=16)
 TONES, _index = [], {}
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
