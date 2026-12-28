@@ -416,7 +416,7 @@ def armory():
 def park_120():
     """The former Philip Morris headquarters: grey granite over an open arcade. That the upright piers face 42nd Street and the level bands Park Avenue is from memory, not checked."""
     b = Building('120 Park Avenue', -2388.4, 2435.5, GRID); c = '7c7a70'; tall_ = wall('120 park', c, '263235', None, bay=2.6, floor=3.75, x=(.26, .74), y=(.12, .97), gloss=.9, vary=.3, deep=.6); level = wall('120 park side', c, '263235', None, LINES, bay=1.6, floor=3.75, y=(.42, .9)); stone = solid('120 park stone', c); lobby = wall('120 park lobby', '343d3b', '344143', None, GLASS, bay=3, floor=15, night=.2); side = lambda a: tall_ if 45 < a < 135 or 225 < a < 315 else level
-    b.prism(block(-16, 11, -24, 24.5), 0, 15, lobby, False); b.prism(block(-16, 16, -31, 31), 15, 100, side, None, stone); b.prism(block(-16, 1, -15, 15), 100, 110, stone)
+    b.prism(block(-16, 11, -24, 24.5), 0, 15, lobby, False); b.prism(block(-16, 16, -31, 31), 15, 110, side, None, stone); b.prism(block(-16, 1, -15, 15), 110, 124, stone)
     for x in (-15.2, -7.8, -.4, 7, 15.2): [b.box(x, y, 1.5, 1.5, 0, 15, stone, False) for y in (-30.2, 30.2)]
     for y in (-23.6, -14, -4.6, 4.8, 14.2, 23.8): b.box(15.1, y, 1.6, 1.2, 0, 15, stone, False)
     return b
@@ -564,9 +564,48 @@ def sided(b):
         n = n if out[0] else -n; ray = shapely.LineString([mid + n * .4, mid + n * 95]); beyond = ray.difference(ground); beyond = max(shapely.get_parts(beyond), key=lambda g: g.distance(shapely.Point(mid + n * 95)) * -1) if not beyond.is_empty else ray; first = np.array(beyond.coords[0]); near = shapely.LineString([first, first + n * 27])
         if len(streets().query(near, predicate='intersects')) or z.max() > 75 and np.hypot(*(first - mid)) > 3: continue
         if (s, luck) not in SIDES:
-            r = STYLES[s]; w = np.round(np.array(r[8:11]) * .25 + brick * .75, 3).tolist(); SIDES[s, luck] = len(STYLES); STYLES.append([round(r[0] * 1.9, 2) if r[0] < 3 else r[0], r[1], 0, 0, .36, .64, .3, .74, *w, 0, *w, 0, *r[16:]])
+            r = STYLES[s]; w = np.round(np.array(r[8:11]) * .25 + brick * .75, 3).tolist(); SIDES[s, luck] = len(STYLES); thin = (2., 3.3, 2.6, 4.4, 2.2)[luck]; STYLES.append([round(max(r[0], 2.) * thin, 2), r[1], 0, 0, .5 - .32 / thin, .5 + .32 / thin, .3, .72, *w, 0, *w, 0, *r[16:]])
         b.faces[k] = (SIDES[s, luck], p)
     return b
+
+
+def rolex():
+    """665 Fifth Avenue, David Chipperfield, 2025: glass boxes one on the other, each smaller. The outline and the height are from OpenStreetMap; where the steps are is a guess."""
+    b = Building('665 Fifth Avenue (Rolex Building)', -2163., 3341., GRID); low = 0
+    for high, east, north in ((32, 19, 13.4), (56, 19, 9), (80, 15, 9), (104, 15, 5), (128, 11, 5)): b.prism(block(-19, east, -12.3, north), low, high, 'east blue glass'); low = high
+    return b
+
+
+def ledged(b):
+    """What breaks up a tall wall from the air. Offices after 1945: a dark band of louvres where the machines stand, below the roof and, above 150 m, halfway up. Before that: a light course of stone above the foot and under the top floor.
+    That there are such floors is usual; at which height they lie here is made up."""
+    top = max(p[:, 2].max() for _, p in b.faces); by = {}
+    for s, p in b.faces:
+        z = p[:, 2]
+        if s and np.ptp(z) > 8: by[s] = by.get(s, 0) + np.ptp(z) * np.hypot(*np.ptp(p[:, :2], 0))
+    if top < 55 or not by or b.name in PLAIN: return b
+    main = max(by, key=by.get); row = STYLES[main]; floor, start = row[1], row[22]; at = lambda z: start + round((z - start) / floor) * floor; wall_ = np.array(row[8:11]); old_ = main in OLD
+    if row[2] == 3 or floor > 8: return b
+    if old_:
+        c = np.round(np.minimum(wall_ * 1.12 + .05, .46), 3).tolist(); look = band_('course', c); cuts = [(at(18) - .2, at(18) + .7), (at(top - floor * 1.3) - .3, at(top - floor * 1.3) + .6)]
+    elif floor >= 3.5 and top > 85:
+        c = np.round(wall_ * .5 + .012, 3).tolist(); look = band_('louvres', c); cuts = [(at(top - 2 * floor), at(top - .25 * floor) - .4)] + ([(at(top * .5), at(top * .5) + 2 * floor)] if top > 150 else [])
+    else: return b
+    out = []
+    for s, p in b.faces:
+        z = p[:, 2]
+        if s != main or np.ptp(z) < 8: out.append((s, p)); continue
+        parts = [p]
+        for h in (h for c in cuts for h in c): parts = [q for r in parts for q in (sliced(r, h) if r[:, 2].min() < h - .1 and r[:, 2].max() > h + .1 else [r])]
+        out += [(look if any(lo - .15 < q[:, 2].mean() < hi + .15 and q[:, 2].min() > lo - .2 and q[:, 2].max() < hi + .2 for lo, hi in cuts) else s, q) for q in parts]
+    b.faces = out; return b
+
+
+def band_(kind, c):
+    """The number of a plain course, or of louvres with fine upright lines, in a colour."""
+    if (kind, *c) not in SIDES:
+        SIDES[kind, *c] = len(STYLES); STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, *c, 0, *c, 0, *c, 0, 0, 0, 0, 0] if kind == 'course' else [1.4, .6, 1, 0, .04, .96, .3, .8, *c, .1, *c, 0, *np.round(np.array(c) * .45, 3).tolist(), .1, .1, 0, 0, 0])
+    return SIDES[kind, *c]
 
 
 def raised(name, bin_, look, *tiers):
@@ -586,45 +625,53 @@ def third():
     for name, colour in dict(white='aca693', lime='a39a85', buff='94836a', rose='85684f').items(): w(f'{name} loft', colour, '1d2225', None, LOFT)
     w('ward', '9d937f', '232a2f', None, BRICK, floor=3.9, bay=2.9, x=(.22, .78)); w('ward red', '74493b', '1f2529', None, BRICK, floor=3.9, bay=2.7); w('store', '9b8f79', '1c2023', None, BRICK, bay=4.6, floor=5.1, x=(.3, .7), y=(.34, .74)); w('altman', 'a89f8c', '1e2327', None, STONE, bay=4.6, floor=5.2, x=(.26, .74), y=(.2, .78)); w('steel', '7f8789', '27333a', '596366', GLASS, bay=1.5, y=(.36, .97), shine=.3)
     w('blue glass', '51656f', '2d4552', '3c515d', GLASS, shine=.4); w('green glass', '52675f', '2d4640', '3f554d', GLASS, shine=.35); w('ink', '27282b', '1b2024', '222326', DARK, x=(.06, .94)); w('bronze', '3f342b', '221d19', '372d25', DARK); w('pink granite', '80695f', '23292d', None, LINES, y=(.4, .9), shine=.12); w('grey granite', '77746e', '252d32', None, bay=1.6, floor=3.8, x=(.18, .82), y=(.24, .86), gloss=.8, vary=.4, deep=.2, shine=.1); w('terra', '64503f', '243038', '4b3d32', GLASS, bay=2.8, floor=3.2, y=(.1, .95))
-    new = """steel: 1035473 350 Park Avenue; 1036195 730 Third Avenue; 1037986 757 Third Avenue (Harcourt Brace Building); 1037596 733 Third Avenue; 1036149 630 Third Avenue; 1037568 711 Third Avenue; 1035775 555 Madison Avenue
-blue glass: 1035403 380 Madison Avenue; 1040753 650 Madison Avenue; 1037549 675 Third Avenue; 1087267 130 East 59th Street; 1087939 421 East 26th Street; 1038658 800 Second Avenue; 1087297 522 First Avenue; 1087747 The Veneto (250 East 53rd Street); 1087513 310 East 53rd Street; 1087902 161 East 23rd Street; 1088542 414 Park Avenue South; 1038040 The Alexander (250 East 49th Street); 1087632 222 East 41st Street
+    new = """steel: 1035473 350 Park Avenue; 1036195 730 Third Avenue; 1037986 757 Third Avenue (Harcourt Brace Building); 1037596 733 Third Avenue; 1036149 630 Third Avenue; 1037568 711 Third Avenue; 1035775 555 Madison Avenue; 1088713 325 Lexington Avenue; 1040115 404 East 51st Street; 1040116 400 East 51st Street (Grand Beekman); 1076275 Nigeria House (828 Second Avenue); 1035312 5 East 40th Street; 1035731 45 East 53rd Street; 1035710 Austrian Cultural Forum
+blue glass: 1035403 380 Madison Avenue; 1040753 650 Madison Avenue; 1037549 675 Third Avenue; 1087267 130 East 59th Street; 1087939 421 East 26th Street; 1038658 800 Second Avenue; 1087297 522 First Avenue; 1087747 The Veneto (250 East 53rd Street); 1087513 310 East 53rd Street; 1087902 161 East 23rd Street; 1088542 414 Park Avenue South; 1038040 The Alexander (250 East 49th Street); 1087632 222 East 41st Street; 1087770 39 East 29th Street; 1087269 Place 57 (207 East 57th Street); 1081175 205 East 45th Street; 1087103 205 East 59th Street; 1091658 447 Lexington Avenue; 1080795 49 East 33rd Street; 1080794 45 East 33rd Street; 1090523 517 Lexington Avenue; 1045285 1133 York Avenue
 green glass: 1035751 400 Park Avenue; 1035752 410 Park Avenue; 1036145 360 Lexington Avenue; 1086068 360 Madison Avenue; 1035357 340 Madison Avenue
-ink: 1036186 237 Park Avenue; 1037165 110 East 59th Street; 1038464 845 Third Avenue; 1035347 5 East 42nd Street (Emigrant Savings Bank); 1036462 850 Third Avenue; 1035365 529 Fifth Avenue; 1038650 300 East 42nd Street; 1036067 460 Park Avenue; 1036076 600 Madison Avenue
+ink: 1036186 237 Park Avenue; 1037165 110 East 59th Street; 1038464 845 Third Avenue; 1035347 5 East 42nd Street (Emigrant Savings Bank); 1036462 850 Third Avenue; 1035365 529 Fifth Avenue; 1038650 300 East 42nd Street; 1036067 460 Park Avenue; 1036076 600 Madison Avenue; 1040762 645 Madison Avenue; 1088581 16 East 46th Street; 1035758 545 Madison Avenue
 bronze: 1035772 430 Park Avenue; 1035401 555 Fifth Avenue; 1038623 979 Third Avenue (D&D Building); 1087101 Park Avenue Place (60 East 55th Street); 1038917 309 East 48th Street
-pink granite: 1035360 335 Madison Avenue; 1036466 600 Lexington Avenue; 1035734 527 Madison Avenue; 1036451 560 Lexington Avenue
-grey granite: 1035402 565 Fifth Avenue; 1076267 40 East 52nd Street; 1040766 55 East 59th Street; 1038670 Three United Nations Plaza (UNICEF House); 1017603 445 Fifth Avenue; 1040808 660 Madison Avenue
-white bands: 1035470 488 Madison Avenue (Look Building); 1017230 260 Madison Avenue; 1017231 261 Madison Avenue; 1037545 200 East 42nd Street; 1035789 575 Madison Avenue; 1035471 477 Madison Avenue; 1016889 63 Madison Avenue; 1081164 445 Park Avenue; 1041900 505 Park Avenue; 1036147 355 Lexington Avenue; 1081154 3 East 54th Street
+pink granite: 1035360 335 Madison Avenue; 1036466 600 Lexington Avenue; 1035734 527 Madison Avenue; 1036451 560 Lexington Avenue; 1035742 693 Fifth Avenue; 1084824 235 East 43rd Street (Mission of India)
+grey granite: 1035402 565 Fifth Avenue; 1076267 40 East 52nd Street; 1040766 55 East 59th Street; 1038670 Three United Nations Plaza (UNICEF House); 1017603 445 Fifth Avenue; 1040808 660 Madison Avenue; 1016884 241 Fifth Avenue
+white bands: 1035470 488 Madison Avenue (Look Building); 1017230 260 Madison Avenue; 1017231 261 Madison Avenue; 1037545 200 East 42nd Street; 1035789 575 Madison Avenue; 1035471 477 Madison Avenue; 1016889 63 Madison Avenue; 1081164 445 Park Avenue; 1041900 505 Park Avenue; 1036147 355 Lexington Avenue; 1081154 3 East 54th Street; 1040754 635 Madison Avenue; 1041920 770 Lexington Avenue; 1035408 579 Fifth Avenue
 white1 homes: 1041902 Plaza Tower (118 East 60th Street); 1018513 120 East 34th Street; 1038590 200 East 57th Street; 1038905 Embassy House (301 East 47th Street); 1040765 785 Fifth Avenue; 1020569 Gramercy East (301 East 22nd Street); 1018474 140 East 33rd Street
-white2 homes: 1038645 The Hamilton (305 East 40th Street); 1020599 New York Towers (305 East 24th Street); 1038916 301 East 48th Street; 1076272 220 East 58th Street; 1019633 Quaker Ridge (201 East 21st Street); 1078315 800 Fifth Avenue; 1040162 411 East 53rd Street
+white2 homes: 1038645 The Hamilton (305 East 40th Street); 1020599 New York Towers (305 East 24th Street); 1038916 301 East 48th Street; 1076272 220 East 58th Street; 1019633 Quaker Ridge (201 East 21st Street); 1078315 800 Fifth Avenue; 1040162 411 East 53rd Street; 1038778 The Belmont (320 East 46th Street); 1040554 417 East 57th Street; 1076276 333 East 45th Street; 1089027 206 East 52nd Street; 1018204 The Ascot (407 Park Avenue South); 1036193 153 East 45th Street; 1018953 Carlton Regency (137 East 36th Street)
 white3 homes: 1040160 60 Sutton Place South; 1040721 45 Sutton Place South (Cannon Point); 1040722 25 Sutton Place South (Cannon Point); 1040353 50 Sutton Place South; 1040747 35 Sutton Place; 1071989 345 East 56th Street; 1017127 The Monterey (30 Park Avenue); 1078258 Sutton House (415 East 52nd Street)
-tan homes: 1039975 The Bristol (300 East 56th Street); 1022051 The Churchill (300 East 40th Street); 1078833 Phipps Plaza (444 Second Avenue); 1019864 Victoria House (200 East 27th Street); 1039660 351 East 51st Street; 1039846 Connaught Tower (300 East 54th Street); 1016304 Madison Green (5 East 22nd Street)
-sand homes: 1019855 Parc East (240 East 27th Street); 1068310 Gramercy Place (280 Park Avenue South); 1089507 The Milan (300 East 55th Street); 1087675 225 East 34th Street; 1088117 The Anthem (222 East 34th Street); 1043780 200 East 62nd Street
-red homes: 1078756 Windsor Court (150 East 32nd Street); 1022057 Rivergate (401 East 34th Street); 1020078 200 East 33rd Street; 1084709 301 East 23rd Street; 1038646 2 Tudor City Place; 1019888 Chesapeake House (201 East 28th Street)
-rust homes: 1021923 New York Tower (330 East 39th Street); 1018263 Biltmore Plaza (155 East 29th Street); 1037574 279 East 44th Street; 1087933 220 East 38th Street; 1039984 333 East 56th Street; 1020613 485 First Avenue
-brown homes: 1078843 300 East 34th Street; 1019099 Murray Hill Mews (160 East 38th Street); 1022060 Manhattan Place (630 First Avenue); 1038634 1105 Second Avenue; 1037175 The Marlborough House (245 East 40th Street); 1040031 The Landmark (300 East 59th Street); 1038575 The Brevard (245 East 54th Street); 1036233 The Cosmopolitan (141 East 48th Street); 1040156 River Court (429 East 52nd Street); 1037604 236 East 47th Street
-dark homes: 1040158 River Tower (420 East 54th Street); 1039972 New York Catholic Center (1011 First Avenue); 1081685 300 East 39th Street
+tan homes: 1039975 The Bristol (300 East 56th Street); 1022051 The Churchill (300 East 40th Street); 1078833 Phipps Plaza (444 Second Avenue); 1019864 Victoria House (200 East 27th Street); 1039660 351 East 51st Street; 1039846 Connaught Tower (300 East 54th Street); 1016304 Madison Green (5 East 22nd Street); 1044249 The Palladin (300 East 62nd Street); 1037573 245 East 44th Street; 1040561 420 East 58th Street; 1082731 480 Second Avenue; 1082735 510 Second Avenue; 1020607 334 East 26th Street; 1020611 340 East 28th Street; 1018071 50 Lexington Avenue; 1020361 222 East 39th Street; 1083072 The Bentley (159 East 30th Street)
+sand homes: 1019855 Parc East (240 East 27th Street); 1068310 Gramercy Place (280 Park Avenue South); 1089507 The Milan (300 East 55th Street); 1087675 225 East 34th Street; 1088117 The Anthem (222 East 34th Street); 1043780 200 East 62nd Street; 1016750 The Stanford (45 East 25th Street); 1037599 211 East 46th Street; 1038254 Sterling Plaza (255 East 49th Street); 1069254 157 East 32nd Street; 1088559 300 East 23rd Street
+red homes: 1078756 Windsor Court (150 East 32nd Street); 1022057 Rivergate (401 East 34th Street); 1020078 200 East 33rd Street; 1084709 301 East 23rd Street; 1038646 2 Tudor City Place; 1019888 Chesapeake House (201 East 28th Street); 1037840 Octavia (216 East 47th Street); 1085779 150 East 57th Street; 1018022 290 Third Avenue; 1038674 International Plaza (303 East 43rd Street); 1078763 107 East 34th Street
+rust homes: 1021923 New York Tower (330 East 39th Street); 1018263 Biltmore Plaza (155 East 29th Street); 1037574 279 East 44th Street; 1087933 220 East 38th Street; 1039984 333 East 56th Street; 1020613 485 First Avenue; 1040356 Saint James Tower (415 East 54th Street); 1017120 1 East 35th Street; 1017135 Morgan Court (211 Madison Avenue); 1021933 The Whitney (311 East 38th Street); 1038595 212 East 57th Street; 1087734 360 East 57th Street; 1039489 309 East 49th Street; 1046251 500 East 62nd Street
+brown homes: 1078843 300 East 34th Street; 1019099 Murray Hill Mews (160 East 38th Street); 1022060 Manhattan Place (630 First Avenue); 1038634 1105 Second Avenue; 1037175 The Marlborough House (245 East 40th Street); 1040031 The Landmark (300 East 59th Street); 1038575 The Brevard (245 East 54th Street); 1036233 The Cosmopolitan (141 East 48th Street); 1040156 River Court (429 East 52nd Street); 1037604 236 East 47th Street; 1018507 Murray Hill Marquis (150 East 34th Street); 1036454 The Kimberly (145 East 50th Street); 1076281 The Revere (400 East 54th Street); 1018978 285 Lexington Avenue; 1078830 319 East 24th Street; 1018110 Manhattan Promenade (344 Third Avenue)
+dark homes: 1040158 River Tower (420 East 54th Street); 1039972 New York Catholic Center (1011 First Avenue); 1081685 300 East 39th Street; 1036510 127 East 55th Street; 1036493 Park 55 (110 East 55th Street)
 ward: 1081691 Veterans Affairs Hospital (423 East 23rd Street); 1085588 Tisch Hospital (401 East 30th Street); 1085695 560 First Avenue; 1085694 Rusk Institute (550 First Avenue); 1081694 530 First Avenue; 1020610 455 First Avenue; 1020338 240 East 38th Street
 ward red: 1069579 Hunter College Brookdale Campus (425 East 25th Street); 1086515 Bellevue Hospital, the old wards (462 First Avenue); 1087298 Bellevue Psychiatric Hospital (400 East 30th Street); 1021925 333 East 38th Street"""
-    old = """buff brick: 1036224 Hotel InterContinental Barclay (111 East 48th Street), 13; 1035405 250 Park Avenue (Postum Building), 16; 1036217 The Buchanan (155 East 47th Street), 11; 1040079 One Beekman Place, 9; 1036083 480 Park Avenue, 12; 1036150 370 Lexington Avenue, 12; 1016896 245 Fifth Avenue, 15; 1016287 304 Park Avenue South, 10; 1018131 88 Lexington Avenue, 11
-straw brick: 1035318 285 Madison Avenue, 14; 1035474 485 Madison Avenue, 12; 1040756 502 Park Avenue (Delmonico's), 12; 1016921 261 Fifth Avenue, 14; 1017092 180 Madison Avenue, 12; 1078260 405 East 54th Street, 6; 1017220 Madison Towers (22 East 38th Street), 9; 1040723 1 Sutton Place South, 9; 1037556 210 East 44th Street, 9
-grey brick: 1038770 Turtle Bay Towers (310 East 46th Street), 9; 1038761 Allied Arts Building (304 East 45th Street), 9; 1035374 Yale Club (50 Vanderbilt Avenue), 17; 1017084 Vanderbilt Hotel (4 Park Avenue), 14; 1036867 Lombardy Hotel (111 East 56th Street), 11; 1018015 17 Lexington Avenue (Baruch College), 10; 1017588 270 Madison Avenue, 13; 1035322 292 Madison Avenue, 13
-rose brick: 1038579 228 East 56th Street, 8; 1019731 235 East 22nd Street, 5; 1017989 60 Gramercy Park North, 6; 1037589 235 East 45th Street, 6; 1037578 228 East 45th Street, 8; 1037579 222 East 45th Street, 8; 1040466 1026 First Avenue, 5
-red brick: 1036146 Lexington Tower (369 Lexington Avenue), 9; 1018107 151 East 25th Street (Baruch College), 9
-brown brick: 1036441 541 Lexington Avenue, 13; 1037550 Bartholomew Building (205 East 42nd Street), 10
-white loft: 1018063 315 Park Avenue South, 12; 1017224 417 Fifth Avenue, 12; 1016748 360 Park Avenue South, 12; 1016939 105 Madison Avenue, 12; 1018159 381 Park Avenue South, 9
-lime loft: 1016951 295 Fifth Avenue (Textile Building), 13; 1035377 350 Madison Avenue, 14; 1035768 711 Fifth Avenue, 16; 1035328 475 Fifth Avenue, 14; 1035336 315 Madison Avenue, 12; 1035448 609 Fifth Avenue, 10; 1035330 485 Fifth Avenue, 12; 1088749 One Madison Avenue, 12; 1017602 455 Fifth Avenue (Library branch), 9
+    old = """buff brick: 1036224 Hotel InterContinental Barclay (111 East 48th Street), 13; 1035405 250 Park Avenue (Postum Building), 16; 1036217 The Buchanan (155 East 47th Street), 11; 1040079 One Beekman Place, 9; 1036083 480 Park Avenue, 12; 1036150 370 Lexington Avenue, 12; 1016896 245 Fifth Avenue, 15; 1016287 304 Park Avenue South, 10; 1018131 88 Lexington Avenue, 11; 1017105 10 Park Avenue, 9; 1017012 152 Madison Avenue, 12; 1017589 271 Madison Avenue, 12; 1037553 Crystal Building (250 East 43rd Street), 9; 1039990 322 East 57th Street, 9; 1035369 7 East 44th Street, 11; 1036174 441 Lexington Avenue, 10; 1040470 2 Sutton Place South, 8; 1040140 The Campanile (450 East 52nd Street), 7
+straw brick: 1035318 285 Madison Avenue, 14; 1035474 485 Madison Avenue, 12; 1040756 502 Park Avenue (Delmonico's), 12; 1016921 261 Fifth Avenue, 14; 1017092 180 Madison Avenue, 12; 1078260 405 East 54th Street, 6; 1017220 Madison Towers (22 East 38th Street), 9; 1040723 1 Sutton Place South, 9; 1037556 210 East 44th Street, 9; 1035714 509 Madison Avenue, 11; 1035316 286 Madison Avenue, 13; 1035788 32 East 57th Street, 11
+grey brick: 1038770 Turtle Bay Towers (310 East 46th Street), 9; 1038761 Allied Arts Building (304 East 45th Street), 9; 1035374 Yale Club (50 Vanderbilt Avenue), 17; 1017084 Vanderbilt Hotel (4 Park Avenue), 14; 1036867 Lombardy Hotel (111 East 56th Street), 11; 1018015 17 Lexington Avenue (Baruch College), 10; 1017588 270 Madison Avenue, 13; 1035322 292 Madison Avenue, 13; 1035757 543 Madison Avenue, 8; 1040801 654 Madison Avenue, 12; 1035375 52 Vanderbilt Avenue, 14; 1018238 425 Park Avenue South, 10; 1036052 5 East 57th Street, 11; 1036888 136 East 57th Street, 11; 1017126 20 Park Avenue, 7
+rose brick: 1038579 228 East 56th Street, 8; 1019731 235 East 22nd Street, 5; 1017989 60 Gramercy Park North, 6; 1037589 235 East 45th Street, 6; 1037578 228 East 45th Street, 8; 1037579 222 East 45th Street, 8; 1040466 1026 First Avenue, 5; 1035422 18 East 48th Street, 11; 1081151 500 Madison Avenue, 12; 1017598 274 Madison Avenue, 11; 1035379 6 East 45th Street, 10
+red brick: 1036146 Lexington Tower (369 Lexington Avenue), 9; 1018107 151 East 25th Street (Baruch College), 9; 1019118 108 East 38th Street, 8; 1018236 419 Park Avenue South, 10; 1019481 Allerton House (145 East 39th Street), 8
+brown brick: 1036441 541 Lexington Avenue, 13; 1037550 Bartholomew Building (205 East 42nd Street), 10; 1016890 386 Park Avenue South, 11; 1035443 425 Madison Avenue, 11; 1018470 114 East 32nd Street, 10; 1035326 12 East 41st Street, 10
+white loft: 1018063 315 Park Avenue South, 12; 1017224 417 Fifth Avenue, 12; 1016748 360 Park Avenue South, 12; 1016939 105 Madison Avenue, 12; 1018159 381 Park Avenue South, 9; 1035420 400 Madison Avenue, 13; 1035324 18 East 41st Street, 10; 1035353 511 Fifth Avenue, 14
+lime loft: 1016951 295 Fifth Avenue (Textile Building), 13; 1035377 350 Madison Avenue, 14; 1035768 711 Fifth Avenue, 16; 1035328 475 Fifth Avenue, 14; 1035336 315 Madison Avenue, 12; 1035448 609 Fifth Avenue, 10; 1035330 485 Fifth Avenue, 12; 1088749 One Madison Avenue, 12; 1017602 455 Fifth Avenue (Library branch), 9; 1035342 501 Fifth Avenue, 14; 1016981 303 Fifth Avenue, 12; 1081143 9 East 40th Street, 10; 1035737 685 Fifth Avenue, 13; 1080789 Schwarzenbach Building (470 Park Avenue South), 11; 1036049 1 East 57th Street, 13
 buff loft: 1018473 New York Design Center (200 Lexington Avenue), 9; 1017077 16 East 34th Street, 12; 1016877 15 East 26th Street (Madison Square Building), 14; 1016876 11 East 26th Street, 12; 1016894 The Prince George (14 East 28th Street), 10; 1017089 Madison Belmont Building (181 Madison Avenue), 13; 1080785 136 Madison Avenue, 11; 1018102 345 Park Avenue South, 9; 1016900 79 Madison Avenue, 11
-rose loft: 1087263 The Brunswick Building (225 Fifth Avenue), 10; 1018203 401 Park Avenue South, 9; 1018162 387 Park Avenue South, 9; 1018032 120 East 23rd Street, 9; 1019951 224 East 31st Street, 5; 1017114 193 Madison Avenue, 9
+rose loft: 1087263 The Brunswick Building (225 Fifth Avenue), 10; 1018203 401 Park Avenue South, 9; 1018162 387 Park Avenue South, 9; 1018032 120 East 23rd Street, 9; 1019951 224 East 31st Street, 5; 1017114 193 Madison Avenue, 9; 1016934 432 Park Avenue South, 11
 store: 1041904 Bloomingdale's, 7
 altman: 1017097 B. Altman Building (365 Fifth Avenue), 11"""
     out = []
     for line in new.split('\n'):
         look, rest = line.split(': ', 1); out += [tower(name, int(bin_), 'east ' + look) for bin_, name in (v.split(' ', 1) for v in rest.split('; '))]
     out += [raised('160 Madison Avenue', 1017014, 'east blue glass', (8, 0), (126, 9), (137, 13)), raised('435 East 30th Street', 1090955, 'east blue glass', (95, 0)), raised('The Halcyon (305 East 51st Street)', 1089775, 'east blue glass', (32, 0), (110, 2.5)), raised('433 First Avenue', 1090494, 'east blue glass', (51, 0)),
-            raised('12 East 48th Street', 1090691, 'east ink', (22, 0), (115, 2)), raised('121 East 22nd Street', 1018013, 'east ink', (44, 0), (62, 9)), raised('126 East 57th Street', 1091817, 'east terra', (20, 0), (105, 2)), raised('Monogram New York (135 East 47th Street)', 1090706, 'east terra', (20, 0), (133, 2.5))]
+            raised('12 East 48th Street', 1090691, 'east ink', (22, 0), (115, 2)), raised('121 East 22nd Street', 1018013, 'east ink', (44, 0), (62, 9)), raised('126 East 57th Street', 1091817, 'east terra', (20, 0), (105, 2)), raised('Monogram New York (135 East 47th Street)', 1090706, 'east terra', (20, 0), (133, 2.5)),
+            raised('232 East 54th Street', 1038564, 'east tan homes', (14, 0), (118, 2.5)), raised('209 East 49th Street', 1088785, 'east ink', (116, 0)), raised('200 East 34th Street', 1091631, 'east sand homes', (22, 0), (107, 2)), raised('The Sutton (959 First Avenue)', 1090147, 'east sand homes', (18, 0), (102, 2)), raised('Arlo NoMad (11 East 31st Street)', 1088871, 'east blue glass', (92, 0)),
+            raised('23 East 39th Street', 1017592, 'east steel', (76, 0)), raised('1022 Third Avenue', 1091872, 'east sand homes', (12, 0), (109, 2)), raised('145 East 47th Street', 1089688, 'east ink', (73, 0)), raised('16 East 39th Street', 1089811, 'east steel', (15, 0), (73, 2)), raised('591 Third Avenue', 1090414, 'east rust homes', (15, 0), (73, 2))]
     for line in old.split('\n'):
         look, rest = line.split(': ', 1); out += [sided(tower(name, int(bin_), 'east ' + look, (int(foot), lime))) for v in rest.split('; ') for bin_, name, foot in [(*v.rsplit(', ', 1)[0].split(' ', 1), v.rsplit(', ', 1)[1])]]
     return out
 
 
-def buildings(): return offices() + [sided(b) for b in old()] + homes() + special() + second() + third()
+PLAIN, OLD = {'Citigroup Center', 'Summit (222 East 44th Street)', '665 Fifth Avenue (Rolex Building)'}, set()
+
+
+def buildings():
+    before = old(); late = offices() + homes() + special() + second() + third() + [rolex()]
+    OLD.update(s for b in before for s, p in b.faces if s and np.ptp(p[:, 2]) > 8); OLD.update(NAMES[f'east {k}'] for k in ('buff brick', 'straw brick', 'grey brick', 'rose brick', 'red brick', 'brown brick', 'white loft', 'lime loft', 'buff loft', 'rose loft'))
+    return [ledged(b) for b in [sided(b) for b in before] + late]
