@@ -58,8 +58,8 @@ function buildings(list, ox, oy, known, tiled = false) {
   });
   const out = { position: P.done(), wall: W.done(), look: L.done(), spot: A.done() }; if (!tiled) return { ...out, index: I.done() };
   // In 3 x 3 tiles, as Pile.done() in shapes.js; there is no fuller shape for close by.
-  const count = (from, to) => parts.slice(from, to).reduce((n, l) => n + l.length, 0), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(count(0, 27)), tiles = new Float32Array(9 * 13); let at = 0;
-  for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 13); parts.forEach((l, q) => { const t = q % 9 * 13; l = l.done(); index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = out.position[v * 3], y = -out.position[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], out.position[v * 3 + 1]); } });
+  const count = (from, to) => parts.slice(from, to).reduce((n, l) => n + l.length, 0), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(count(0, 27)), tiles = new Float32Array(9 * 14); let at = 0;
+  for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 14); parts.forEach((l, q) => { const t = q % 9 * 14; l = l.done(); index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = out.position[v * 3], y = -out.position[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], out.position[v * 3 + 1]); } });
   return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles };
 }
 

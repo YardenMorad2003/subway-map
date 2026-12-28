@@ -12,10 +12,10 @@ export const ROOF = `
   vec4 stuff(vec2 q, float size, int layer, vec2 dx, vec2 dy) { return textureGrad(uSurface, vec3(q / size, float(layer)), dx / size, dy / size); }
 
   vec3 roof(vec3 dx, vec3 dy, vec3 fn, bool steep) {
-    float px = max(length(dx.xz), length(dy.xz)), close = 1. - smoothstep(.13, .40, px); vec3 raw = vec3(0.); if (close < 1.) { raw = photo(vWall.xz, dx.xz, dy.xz); if (steep) raw = mix(raw, vPaint, .7); if (close <= 0.) return raw; }
-    float turn = vAxis * 1.5707963, w = max(px * .8, .002), own = vSeed, own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3), low = abs(fn.y); vec2 t = vec2(cos(turn), -sin(turn)), n = vec2(-t.y, t.x), q = vec2(dot(vBy.xz, t), dot(vBy.xz, n)), gx = vec2(dot(dx.xz, t), dot(dx.xz, n)), gy = vec2(dot(dy.xz, t), dot(dy.xz, n)); vec3 c; vec2 tip = vec2(0.);
+    float px = max(length(dx.xz), length(dy.xz)), close = vWall.y < 1. ? 0. : 1. - smoothstep(.13, .40, px); vec3 raw = vec3(0.); if (close < 1.) { raw = photo(vWall.xz, dx.xz, dy.xz); if (steep) raw = mix(raw, vPaint, .7); if (close <= 0.) return raw; }
+    float turn = vAxis * 1.5707963, w = max(px * .8, .002), own = vSeed, own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3), low = abs(fn.y); vec2 t = vec2(cos(turn), -sin(turn)), n = vec2(-t.y, t.x), q = vec2(dot(vBy.xz, t), dot(vBy.xz, n)), gx = vec2(dot(dx.xz, t), dot(dx.xz, n)), gy = vec2(dot(dy.xz, t), dot(dy.xz, n)); vec3 c; vec2 tip = vec2(0.); float blur = low > .985 ? 5. : 3.2; vec3 wide = photo(vWall.xz, vec2(blur, 0.), vec2(0., blur));
     if (low > .985) {
-      vec3 wide = photo(vWall.xz, vec2(5., 0.), vec2(0., 5.)); float tone = grey(wide); bool office = vKind > 1.5 && vKind < 4.5 || vKind > 7.5;
+      float tone = grey(wide); bool office = vKind > 1.5 && vKind < 4.5 || vKind > 7.5;
       // Sheets a metre wide, laid side by side, of uneven length. Each has the photo's colour at its middle.
       if (own2 > .5) { q = q.yx; gx = gx.yx; gy = gy.yx; } float broad = tone > .30 ? 1.9 : .98, row = floor(q.y / broad), long_ = 6.5 + 5. * hash(vec3(row, own * 91., 1.)), s = q.x / long_ + hash(vec3(row, own * 57., 2.)), col = floor(s), one = hash(vec3(row, col, own * 33.)); vec2 mid = vec2((.5 - fract(s)) * long_, (row + .5) * broad - q.y) * .72; if (own2 > .5) mid = mid.yx;
       vec3 sheet = photo(vWall.xz + t * mid.x + n * mid.y, vec2(1.1, 0.), vec2(0., 1.1)); c = wide * clamp(pow(max(sheet, .003) / max(wide, .003), vec3(.46)), .5, 1.8); c.g = mix(c.g, min(c.g, (c.r + c.b) * .515), step(wide.g, wide.r * 1.16) * .7);
@@ -46,7 +46,7 @@ export const ROOF = `
     } else {
       // Down the slope runs along one of the building's two directions: taking that, not the measured slope, keeps the courses still.
       bool first = abs(dot(fn.xz, t)) > abs(dot(fn.xz, n)); vec2 p = first ? q.yx : q; float down = first ? dot(fn.xz, t) : dot(fn.xz, n); if (fn.y < 0.) down = -down; if (down < 0.) p.y = -p.y; vec2 px2 = first ? vec2(gx.y, gy.y) : vec2(gx.x, gy.x), py2 = first ? vec2(gx.x, gy.x) : vec2(gx.y, gy.y); float wx = max(length(px2), .002), wy = max(length(py2), .002);
-      vec3 wide = photo(vWall.xz, vec2(3.2, 0.), vec2(0., 3.2)); if (steep) wide = mix(wide, vPaint, .7); float tone = grey(wide); bool copper = wide.g > wide.r * 1.13 && wide.g > wide.b * 1.02 && vKind != 5. && tone > .1; if (!copper) wide.g = mix(wide.g, min(wide.g, (wide.r + wide.b) * .515), .7); bool metal = !copper && (vKind == 6. || vKind == 3. || vKind == 8.) ; c = wide * (.90 + .20 * puff(p / 4.3 + own * 30.));
+      if (steep) wide = mix(wide, vPaint, .7); float tone = grey(wide); bool copper = wide.g > wide.r * 1.13 && wide.g > wide.b * 1.02 && vKind != 5. && tone > .1; if (!copper) wide.g = mix(wide.g, min(wide.g, (wide.r + wide.b) * .515), .7); bool metal = !copper && (vKind == 6. || vKind == 3. || vKind == 8.) ; c = wide * (.90 + .20 * puff(p / 4.3 + own * 30.));
       vec4 grit = stuff(p, .7, 6, vec2(wx, 0.), vec2(0., wy));
       if (copper || metal) {   // standing seams
         float r = p.x / .46, x = (fract(r) - .5) * .46, one = hash(vec3(floor(r), own * 7., 1.)), e = .23 - abs(x); c *= (.93 + .14 * one) * (1. + (stuff(p, 3.1, 7, vec2(wx, 0.), vec2(0., wy)).r - .5) * .55); c *= 1. - .5 * seam(e, .014, wx); tip.x = -sign(x) * smoothstep(.05, 0., e) * 1.6 * clamp(.05 / wx, 0., 1.);
