@@ -23,12 +23,18 @@ export class Tiled {
       for (let i = 0; i < all.length; i += 3) { const v = all[i] * 3, x = p[v], z = p[v + 2]; if (Math.max(x1, x) - Math.min(x0, x) > size || Math.max(z1, z) - Math.min(z0, z) > size) close(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } close(all.length);
     } else {
       for (let i = 0; i < all.length; i += 3) { const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = spread(Math.floor((p[a] + p[b] + p[c]) / 3 / size) + 2048) | spread(Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size) + 2048) << 1; let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(all[i], all[i + 1], all[i + 2]); }
-      let at = 0; const sorted = new Uint32Array(all.length); for (const k of [...lists.keys()].sort((a, b) => a - b)) { const l = lists.get(k); sorted.set(l, at); this.tiles.push({ box: boxOf(p, l), start: at, count: l.length }); at += l.length; } g.setIndex(new THREE.BufferAttribute(sorted, 1));
+      let at = 0; const sorted = new Uint32Array(all.length); for (const k of [...lists.keys()].sort((a, b) => a - b)) { const l = lists.get(k); sorted.set(l, at); this.tiles.push({ key: k, box: boxOf(p, l), start: at, count: l.length }); at += l.length; } g.setIndex(new THREE.BufferAttribute(sorted, 1));
     }
     this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
   }
   /** Draw the tiles for which `sees(box)` is true. */
   pick(sees) {
     const { used, all } = this; used.length = 0; let last = null; for (const t of this.tiles) { if (!sees(t.box)) continue; if (last && last.start + last.count === t.start) { last.count += t.count; continue; } last = all[used.length]; last.start = t.start; last.count = t.count; used.push(last); } this.mesh.geometry.groups = used;
+  }
+  /** The same triangles in blocks of 8 by 8 tiles, as meshes of their own that share the buffers: for a picture that needs one place only (lawns.js). */
+  parts() {
+    const all = new THREE.Group(), { position } = this.mesh.geometry.attributes, wide = new THREE.Box3(); let last = null;
+    const close = () => { if (!last) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setIndex(this.mesh.geometry.index); g.setDrawRange(last.start, last.count); g.boundingSphere = wide.getBoundingSphere(new THREE.Sphere()); all.add(new THREE.Mesh(g, this.one)); };
+    for (const t of this.tiles) { if (last?.key !== t.key >> 6) { close(); last = { key: t.key >> 6, start: t.start, count: 0 }; wide.makeEmpty(); } last.count += t.count; wide.expandByPoint(new THREE.Vector3(t.box[0], t.box[4], -t.box[1])).expandByPoint(new THREE.Vector3(t.box[2], 0, -t.box[3])); } close(); return all;
   }
 }
