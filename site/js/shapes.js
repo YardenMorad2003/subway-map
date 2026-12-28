@@ -7,7 +7,7 @@ import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
 export const THING = 3;   // the mark of what stands on a roof, in the place of how far along its wall a corner is
-const METAL = [150, 150, 146], WOOD = [104, 80, 60], STEEL = [70, 68, 66];
+const METAL = [150, 150, 146], WOOD = [98, 84, 71], STEEL = [70, 68, 66];
 
 export async function unzip(text) {
   return new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
@@ -44,6 +44,15 @@ export function read(bytes) {
 }
 
 /** One square's signs, as packed by tools/signs/pack.py, in metres from its corner. */
+/** What stands on the hand-drawn buildings of a square, from tops.json (tools/shapes/on_roofs.py): [x, y, height of the roof, half width, half depth, angle, height, colour], in 0.1 m but for the heights. */
+export function readTops(bytes) {
+  const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); let at = 4; const one = () => bytes.subarray(at, at += n), two = () => { const lo = one(), hi = one(); return i => lo[i] | hi[i] << 8; };
+  const up = two(), x = two(), y = two(), w = one(), d = one(), turn = one(), h = one(), r = one(), g = one(), b = one(); return Array.from(w, (_, i) => [x(i), y(i), up(i) / 10, w[i] * 2, d[i] * 2, turn[i] * Math.PI / 256, h[i] / 10, [r[i], g[i], b[i]]]);
+}
+/** The number of a thing's roof when it stands on another thing: the last one before it that doesn't. */
+export const STACKED = 255;
+/** Small things are left to roof-things.js, which draws them close to the camera: from further away nobody can tell. */
+const slight = (w, d, h) => d > 0 && w * d < (h > 1.4 ? 80 : 160);
 export function readSigns(bytes) {
   const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); let at = 4; const one = () => bytes.subarray(at, at += n), two = () => { const lo = one(), hi = one(); return Array.from(lo, (v, i) => (v | hi[i] << 8) / 10); };
   const x = two(), y = two(), z = one(), turn = one(), w = one(), size = one(), colour = one(), long = one(), text = new TextDecoder(), out = [];
@@ -152,11 +161,13 @@ function level(pile, small, away, ring, X, Y, feet, top, rim, turn) {
   if (n === m) for (const t of cut) away.push(crest(t)); else { const part = []; for (const q of few) part.push(X[q], Y[q]); for (const t of earcut(part)) away.push(crest(few[t])); }
 }
 
+/** The colour of a lift or stair house on a building of colour [r, g, b]: of the same kind, but nobody cleans it, and much of it is coated. */
+export const plain = ([r, g, b]) => { const l = r * .3 + g * .59 + b * .11; return [r, g, b].map(v => (v + (l - v) * .45) * .84); };
 /** What stands on a roof: a box, or a wooden water tank on legs. */
 function thing(pile, x, y, up, w, d, turn, h) {
   const to = pile.close, b = pile.brush, own = b.rgb, c = Math.cos(turn), s = Math.sin(turn), paint = rgb => { b.rgb = [...rgb, PLAIN * 16 + THING]; }, { x: bx, y: by } = b; b.x = Math.round(x / 10); b.y = Math.round(-y / 10);   // roof-things.js draws it instead from close by, and finds it by this place
   if (d) {
-    paint(h > 2.1 && w * d > 200 ? own.slice(0, 3).map(v => v * .94) : METAL); const at = [];
+    paint(h > 2.1 && w * d > 200 ? plain(own) : METAL); const at = [];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = x + (w * i * c - d * j * s), py = y + (w * i * s + d * j * c); at.push(pile.corner(px, py, up, 0), pile.corner(px, py, up + h, 1)); }
     for (let i = 0; i < 4; i++) { const a = at[i * 2], e = at[(i * 2 + 2) % 8]; to.push(a, e, a + 1, a + 1, e, e + 1); } to.push(at[1], at[3], at[5], at[1], at[5], at[7]);
   } else {
@@ -186,8 +197,8 @@ function oneDoor(parts) {
   for (const g of sides) { const out = w => w.x * g[0].nx + w.y * g[0].ny, most = Math.max(...g.map(out)), good = w => (w.l < 17 ? -9 : 0) + Math.min(12, most - out(w)) * .12 + Math.min(60, w.l) * .06; let best = g[0]; for (const w of g) if (good(w) > good(best)) best = w; for (const w of g) if (w !== best || g[0].l < 17) w.front[w.q] = 2; }
 }
 
-/** Builds one square in nine parts, so that those out of view can be skipped. `side` is the square's side in metres, `palette` that of looks.json. */
-export function city(d, palette, side) {
+/** Builds one square in nine parts, so that those out of view can be skipped. `more`: from readTops(). `side` is the square's side in metres, `palette` that of looks.json. */
+export function city(d, palette, side, more = []) {
   const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [];   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, own = v - Math.floor(v), k = .97 + own * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
@@ -218,7 +229,8 @@ export function city(d, palette, side) {
       for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(lowest(P, X[q], Y[q]), lowest(P, X[e], Y[e]), lowest(P, (X[q] + X[e]) / 2, (Y[q] + Y[e]) / 2)) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
       if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
     }
-    for (let e = t + d.many[b]; t < e; t++) thing(pile, bx + d.tx[t], by + d.ty[t], d.top[first + d.on[t]] / 10, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, d.h[t] / 10);
+    let deck = 0; for (let e = t + d.many[b]; t < e; t++) { const h = d.h[t] / 10, on = d.on[t], up = on === STACKED ? deck : d.top[first + on] / 10; if (on !== STACKED) deck = up + h; if (!slight(d.w[t] * 2, d.d[t] * 2, h)) thing(pile, bx + d.tx[t], by + d.ty[t], up, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h); }
   }
+  for (const [x, y, up, w, dd, turn, h, rgb] of more) if (!slight(w, dd, h)) { const pile = piles[third(x) + third(y) * 3], v = Math.sin(x * 1.29898 + y * 7.8233) * 43758.5453; pile.open(ninth(x) % 3 + ninth(y) % 3 * 3); pile.brush = { rgb: [...rgb, 16], front: 0, axis: turn / Math.PI * 2 % 1 * 255, seed: (v - Math.floor(v)) * 255, style: 0, x: 0, y: 0 }; thing(pile, x, y, up, w, dd, turn, h); }
   const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls); } return parts;
 }
