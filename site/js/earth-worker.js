@@ -52,12 +52,15 @@ async function sharper(list, url, sx, sy, side) {
 /** On computers: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted, most where ours is lighter, and loses its blue, white roofs keep their detail,
  *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, ours shows. */
 const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_${year}/MapServer/tile`;
+/** West of the Hudson: the state's photo of 2020, taken in winter; its green comes from the federal one. */
+const JERSEY = 'https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile';
+const part = async (url, sx, sy, side) => { two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); return two.getImageData(0, 0, SIDE, SIDE).data; };
 const LIFT = Float32Array.from({ length: 280 }, (_, l) => l < 110 ? l + 52 * (1 - l / 110) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
-async function best(list, url, sx, sy, side, over) {
-  two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); const ours = two.getImageData(0, 0, SIDE, SIDE).data, im = await mosaic(list), v = im.data;
+async function best(list, ours, over, tone = [1.054, 1.061, .99, .5, 89]) {
+  const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
-    const R = v[k] * 1.054, G = v[k + 1] * 1.061, B = v[k + 2] * .99, L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < 89 ? 1 - .5 * (1 - L / 89) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
+    const R = v[k] * tone[0], G = v[k + 1] * tone[1], B = v[k + 2] * tone[2], L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < tone[4] ? 1 - tone[3] * (1 - L / tone[4]) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
     const leaf = ramp(1.05, 1.18, g / Math.max(r, b, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { const e = to / Math.max(M, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
@@ -84,17 +87,17 @@ const cut = (image, x, y, tight) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, fine, gain, list, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, site, fine, gain, list, under, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = !url ? await outside(list, gain) : await (fine ? sharper : best)(list, url, sx, sy, side, over); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+      let piece; if (live) { const im = fine ? await sharper(list, url, sx, sy, side) : under ? await best(list, (await outside(under, gain)).data, null, [1.12, 1.05, 1.06, .95, 130]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
-      postMessage({ id, piece, live: !!live }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
-    } catch (e) { postMessage({ id, error: String(e), live: !!live }); }
+      postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
+    } catch (e) { postMessage({ id, error: String(e), site }); }
   }
   open?.image.close(); open = null; busy = false;
 }
 onmessage = async ({ data: j }) => {
-  try { [j.list, , j.over] = await Promise.all([j.live && tiles(!j.url ? TILES : j.fine ? FINE : CITY(2016), j.live, j.url && !j.fine), j.url && file(j.url), j.url && j.live && !j.fine && newer(j.url.replace(/0\/[^/]*$/, ''), j.live)]); } catch (e) { return postMessage({ id: j.id, error: String(e), live: !!j.live }); }
+  try { [j.list, , j.over, j.under] = await Promise.all([j.live && tiles(j.under ? JERSEY : !j.url ? TILES : j.fine ? FINE : CITY(2016), j.live, j.under || j.url && !j.fine), j.url && file(j.url), j.url && j.live && !j.fine && newer(j.url.replace(/0\/[^/]*$/, ''), j.live), j.under && tiles(TILES, [...j.live.slice(0, 3), j.under])]); } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
   queue.push(j); work();
 };
