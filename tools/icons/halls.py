@@ -76,14 +76,8 @@ def brooklyn_tower():
 
 
 def liberty():
-    fort, stone = style('liberty fort', '9d9484', kind='solid'), style('liberty pedestal', 'b9ab92', '6d6455', bay=5, floor=9, x=(.3, .7), y=(.2, .75), gloss=.05, deep=.8, night=.7); skin, robe, gold = style('liberty', '86ab99', kind='solid', shine=.03, night=.22), style('liberty robe', '8bb09e', '6c9181', '86ab99', bay=.95, floor=60, x=(.3, .62), y=(0, 1), gloss=0, vary=0, deep=.25, night=.22), style('liberty flame', 'f3c04a', kind='solid', shine=.4, night=1.)
-    b = drawn('Statue of Liberty', lambda z, n, c, lo, hi, a: False if hi > 47.4 or lo > 46 else None if z < 14 and n[2] > .9 else fort if hi < 25 else stone, turn=32.7); x, y = b.R @ (4.1, -.65); e = lambda z, r, ry, dx=0, dy=0: (z, circle(x + dx, y + dy, r, 18, ry=ry))   # she looks south-east, to the harbour's mouth; the figure is modelled by hand at its true height
-    b.loft([e(47, 5.6, 5.), e(48.5, 5.2, 4.6), e(56, 4.7, 4.1), e(62, 4.3, 3.7), e(66, 4.5, 3.6), e(70, 4.4, 3.2), e(72.6, 3.5, 2.5), e(74, 1.7, 1.6)], robe, skin); b.loft([e(74, 1.3, 1.3), e(75.6, 1.2, 1.3)], skin); ball(b, x, y - .1, 77.8, 1.75, skin, ry=1.95, rz=2.5)
-    b.loft([e(78.6, 2.05, 2.2), e(80, 2.3, 2.45)], skin, skin)
-    for k in range(7): t = np.radians(-90 + (k - 3) * 25); u = np.array([np.cos(t), np.sin(t)]); b.beam((x + 2 * u[0], y + 2 * u[1], 79.8), (x + 4.6 * u[0], y + 4.6 * u[1], 82.2 + .8 * np.cos((k - 3) * .4)), (.42, .3), skin)
-    arm = lambda z, r, dx, dy: (z, circle(x + dx, y + dy, r, 10)); b.loft([arm(69, 1.9, -3.2, -.2), arm(73, 1.75, -4., -.5), arm(78, 1.35, -4.7, -.9), arm(84, .95, -5., -1.1), arm(86.5, .8, -5., -1.1)], robe, skin); b.loft([arm(85.5, .45, -5, -1.1), arm(88.2, .8, -5, -1.1), arm(88.3, 1.75, -5, -1.1), arm(89, 1.75, -5, -1.1), arm(89.1, .8, -5, -1.1)], skin, skin); b.loft([arm(89, .8, -5, -1.1), arm(90.3, 1.25, -5, -1.1), arm(91.6, .85, -5.1, -1.1), arm(93, .1, -5.2, -1.1)], gold)
-    b.beam((x + 4, y - .2, 70.5), (x + 4.7, y - 1.6, 65.2), 2.2, robe); b.beam((x + 4.7, y - 1.6, 65.4), (x + 3.4, y - 4., 66), 1.6, skin)
-    t = np.array([(x + 2.9, y - 4.5), (x + 6.6, y - 2.7), (x + 6.3, y - 2.1), (x + 2.6, y - 3.9)]); b.loft([(64.6, t), (71.6, t - (0, -.7))], skin, skin); return b
+    fort, stone = style('liberty fort', '9d9484', kind='solid'), style('liberty pedestal', 'b9ab92', '6d6455', bay=5, floor=9, x=(.3, .7), y=(.2, .75), gloss=.05, deep=.8, night=.7)
+    return drawn('Statue of Liberty', lambda z, n, c, lo, hi, a: False if hi > 47.4 or lo > 46 else None if z < 14 and n[2] > .9 else fort if hi < 25 else stone, turn=32.7)   # the pedestal and the fort only: the figure stands in tools/places/rides.py
 
 
 def buildings(): return [f() for f in (grand_central, guggenheim, garden, barclays, st_patricks, court_square, brooklyn_tower, liberty)]

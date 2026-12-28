@@ -1,6 +1,6 @@
 // node --test test/   (uses feeds captured from the MTA on 22 December 2026)
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
-import assert from 'node:assert/strict'; import fs from 'node:fs';
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
 import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, felled, read, readSigns, unzip } from '../site/js/shapes.js';
@@ -182,7 +182,7 @@ test('famous buildings are sound shapes with walls of their own, and stand nowhe
     assert.ok(Math.abs(top - high) < .2, `${name} ${top}`);
   }
   assert.equal(at, v.length);
-  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 93], ['Flatiron Building', 93]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
+  for (const [name, h] of [['Solow Building', 207], ['Empire State Building', 443], ['Chrysler Building', 319], ['One World Trade Center', 541], ['MetLife Building', 246], ['56 Leonard Street', 250], ['Steinway Tower', 435], ['Statue of Liberty', 47], ['Flatiron Building', 93]]) assert.ok(Math.abs(names.get(name)[3] - h) < 9, `${name} ${names.get(name)[3]}`);
   const old = json('landmarks.json'); for (const m of old) for (const [name, x, y] of list) assert.ok(Math.hypot(m.x / 10 - x, m.y / 10 - y) > 12, `${name} is drawn twice`);
 });
 
@@ -254,4 +254,14 @@ test('trains are underground where the subway runs in a tunnel, and in the open 
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };
   for (const [route, name, deep] of [['R', '23 St', true], ['Q', 'Canal St', true], ['7', 'Court Sq', false], ['1', '125 St', false], ['F', 'Smith-9 Sts', false], ['MN1', 'Grand Central', true], ['LI10', 'Woodside', false]]) assert.equal(under(...way(route, name)), deep, `${route} at ${name}`);
   const [q, canal] = way('Q', 'Canal St'), [, dekalb] = way('Q', 'DeKalb Av'); assert.equal(under(q, (canal + dekalb) / 2), false, 'the Manhattan Bridge');
+});
+
+test('the squares have whole shapes, and everything stands somewhere in the area', () => {
+  const d = json('squares.json'), size = zlib.inflateRawSync(Buffer.from(d.data, 'base64')).length; assert.equal(size, d.parts.reduce((a, [, ...v]) => a + v.reduce((a, [, n, faces]) => a + n * 8 + faces * 6, 0), 0));
+  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && v[i][2] <= v[i - 1][2], name); }
+  for (const p of d.put) { assert.ok(p.length === 7 && p.every(Number.isFinite) && d.parts[p[0]] && p[5] > 0 && p[6] >= 0 && p[6] < 256); assert.ok(Math.abs(p[1]) < 30000 && Math.abs(p[2]) < 30000, d.parts[p[0]][0]); }
+  for (const s of d.screens) assert.ok(s[5] > s[4] && Math.hypot(s[2] - s[0], s[3] - s[1]) > .5 && Math.hypot(s[0] + 2990, s[1] - 3100) < 500, String(s));
+  // The Statue of Liberty stands on her pedestal, which is one of the famous buildings (47 m), and holds her torch 93 m up.
+  const raw = zlib.inflateRawSync(Buffer.from(d.data, 'base64')); let at = 0; for (const [name, ...v] of d.parts) { if (name === 'liberty') { const [step, n] = v[0]; let z = 0, top = 0; for (let i = 0; i < n; i++) { const q = raw[at + n * 4 + i] | raw[at + n * 5 + i] << 8; z += q & 1 ? -(q + 1) / 2 : q / 2; top = Math.max(top, z); } const p = d.put.find(p => d.parts[p[0]][0] === name); assert.ok(Math.abs(p[3] + top * step * p[5] - 93) < 1.5, String(p[3] + top * step)); } for (const [, n, faces] of v) at += n * 8 + faces * 6; }
+  for (const name of ['washington arch', 'unisphere', 'liberty', 'wonder wheel', 'red steps', 'bull']) assert.ok(d.put.some(p => d.parts[p[0]][0] === name), name);
 });
