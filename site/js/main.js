@@ -275,7 +275,7 @@ function frame(ms, force) {
   move(now, dt);
   S.walker?.step(calm ? 0 : dt);
   const t = S.selected, lead = t || S.plane || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
-  trains.update(S.list, camera, S.only);
+  trains.real = city.earth.on && city.earth.amount > .5 && !city.earth.quiet && !city.earth.hush; trains.update(S.list, camera, S.only);
   if (planes?.object.visible) { planes.update(S.hour * 3600, camera, D, S.night, S.plane); if (S.plane && !S.plane.pos.on) { const a = S.plane.about; act.clear(); toast(a.arriving ? `The plane from ${a.city} is done for now.` : `The plane to ${a.city} has left the map.`); } }
   if (keys.held.size) S.fly = null;
   if (S.fly) stepFly(dt);
@@ -337,7 +337,7 @@ function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted()); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height);
+  if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height);
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.streetMat.visible = city.roadMat.visible = !real; if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 : .5;
@@ -542,8 +542,8 @@ async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   net = new Network(a); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  tracks = new Tracks(net); trains = new Trains(net); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
-  scene.add(city.object, tracks.object, trains.mesh); 
+  tracks = new Tracks(net, small); trains = new Trains(net, small); city = new City('data/', small, renderer); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
+  scene.add(city.object, tracks.object, trains.object);
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;
     if (S.selected) act.clear(); S.panel = 0; aim();
@@ -551,10 +551,10 @@ async function start() {
   $('clock').onclick = () => week.on ? week.close() : week.open(clockNow()); SIDE.addEventListener('change', resize); step(.8);
   get('data/stations.json').then(v => { sheet.riders = new Riders(v, net); S.panel = 0; return get('data/loads.json'); }).then(v => { sheet.riders.loads(v); S.panel = 0; return c && get('data/rail_riders.json'); }).then(v => { if (v) sheet.riders.rail(v); S.panel = 0; }).catch(e => console.warn('Rider figures did not load', e));
   input(); resize(); flights();
-  await Promise.all([city.start().catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
+  await Promise.all([city.start().then(() => tracks.start('data/', city.roads)).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 3500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(frame); else frame(performance.now(), true);
   if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
