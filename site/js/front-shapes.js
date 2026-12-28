@@ -3,51 +3,12 @@
 // Metres. x points out of the wall, y up, z along the wall. A shape is built at a common size and stretched to fit its house: `hold` names the places, for each direction, that parts keep
 // their distance to, so that a longer awning gets no thicker poles. Without `hold` a direction isn't stretched at all; what is drawn in loose() stretches evenly.
 import * as THREE from 'three';
-import { Kit } from './thing-shapes.js';
+import { A, B, C, Kit, MADE, NOT_A, NOT_B, NOT_C, WHEN, ball, bar, tube } from './front-kit.js';
+import { ROWHOUSE } from './rowhouse-shapes.js';
 
-/** What a face is made of; the shader in fronts.js looks at this. TONE and what follows it have the colour of their own thing. */
-export const MADE = { MATT: 0, TONE: 1, IRON: 2, CLOTH: 3, METAL: 4, PLY: 5, BAG: 6, LEAF: 7, LAMP: 8, GLASS: 9, RIBS: 10, BARS: 11, GRATE: 12, MARK: 13 }, WHEN = 16;   // + WHEN * g: only on some, by the bits of the thing's own number: 1 if the first is set, 2 if not, 3 and 4 the second, 5 and 6 the third
-const { MATT, TONE, IRON, CLOTH, METAL, PLY, BAG, LEAF, LAMP, GLASS, RIBS, BARS, GRATE, MARK } = MADE, [A, NOT_A, B, NOT_B, C, NOT_C] = [1, 2, 3, 4, 5, 6].map(g => g * WHEN), { cos, sin, PI, max, min, abs, hypot } = Math, WHITE = '#ffffff', DARK = '#17181a';
+export { MADE, WHEN };
+const { MATT, TONE, IRON, CLOTH, METAL, PLY, BAG, LEAF, LAMP, RIBS, BARS, GRATE, MARK } = MADE, { cos, sin, PI, max, abs } = Math, WHITE = '#ffffff';
 
-/** A straight bar between two places, square or flat. */
-function bar(k, a, b, wide, colour, made, thick = wide, sides = '') {
-  const d = b.map((v, i) => v - a[i]), l = hypot(...d), t = d.map(v => v / l), s = abs(t[1]) > .95 ? [0, 0, 1] : (h => [t[2] / h, 0, -t[0] / h])(hypot(t[0], t[2])), u = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], at = (p, i, j) => p.map((v, q) => v + s[q] * i * wide / 2 + u[q] * j * thick / 2), core = a.map((v, i) => (v + b[i]) / 2);
-  const f = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let i = 0; i < 4; i++) { const p = f[i], q = f[(i + 1) % 4]; k.face([at(a, ...p), at(a, ...q), at(b, ...q), at(b, ...p)], colour, made, core); } if (sides.includes('a')) k.face(f.map(p => at(a, ...p)), colour, made, core); if (sides.includes('b')) k.face(f.map(p => at(b, ...p)), colour, made, core);
-}
-/** A round pipe along a path; `r` is one radius, or one for each point. */
-function tube(k, path, r, n, colour, made, lid) {
-  const rings = path.map((p, i) => { const a = path[max(0, i - 1)], b = path[min(path.length - 1, i + 1)], l = hypot(b[0] - a[0], b[2] - a[2]) || 1, s = [(b[2] - a[2]) / l, 0, (a[0] - b[0]) / l], R = r[i] ?? r; return Array.from({ length: n }, (_, q) => { const w = q / n * 2 * PI; return [p[0] + s[0] * R * cos(w), p[1] + R * sin(w), p[2] + s[2] * R * cos(w)]; }); });
-  for (let i = 1; i < rings.length; i++) for (let q = 0; q < n; q++) { const e = (q + 1) % n; k.face([rings[i - 1][q], rings[i - 1][e], rings[i][e], rings[i][q]], colour, made, path[i].map((v, d) => (v + path[i - 1][d]) / 2)); } if (lid) k.face(rings.at(-1), colour, made, path[0]);
-}
-const ball = (k, x, y, z, r, n, colour, made, flat = 1) => k.turned(x, z, Array.from({ length: n + 1 }, (_, i) => { const a = (i / n - .5) * PI; return [max(.002, r * cos(a)), y + r * flat * sin(a)]; }), n * 2, colour, made);
-
-const UP = 2.2, STEPS = 11, LAND = .95;   // the parlour floor of facade.js
-/** Steps up to the parlour floor between two low walls, with an iron railing or a heavy one of stone. */
-function stoop(k, fine) {
-  const D = 3.7, rise = UP / STEPS, n = fine ? STEPS : 4, W = .74, O = .95, y = i => UP * i / n, x = i => D - (D - LAND) * i / (n - 1);
-  for (let i = 0; i < n; i++) { const a = x(i), b = i === n - 1 ? 0 : x(i + 1), h = y(i + 1); k.face([[a, y(i), W], [a, y(i), -W], [a, h, -W], [a, h, W]], fine ? '#c9c9c9' : '#b5b5b5', TONE); k.face([[b, h, W], [a + (fine ? .025 : 0), h, W], [a + (fine ? .025 : 0), h, -W], [b, h, -W]], WHITE, TONE); if (fine) k.face([[a + .025, h - .045, W], [a + .025, h - .045, -W], [a + .025, h, -W], [a + .025, h, W]], '#efefef', TONE); }
-  const line = x => x < LAND ? UP : UP * (D - x) / (D - LAND) + rise * .5;
-  k.both(() => {
-    const top = (lift, out = 0) => [[0, UP + lift], [LAND, UP + lift], [D + out, rise * .6 + lift]], side = (z, lift, to, colour, made) => { const t = top(lift, to); k.face([[0, 0, z], [D + to, 0, z], [D + to, t[2][1], z], [LAND, t[1][1], z], [0, t[0][1], z]], colour, made, [1, .5, 0]); };
-    for (const [when, lift] of [[A, .16], [NOT_A, .72]]) {   // the walls beside the steps
-      side(O, lift, .05, '#dedede', TONE + when); const t = top(lift, .05), i = z => t.map(([x, y]) => [x, y, z]), a = i(W), b = i(O + .03); for (let q = 0; q < 2; q++) { k.face([a[q], a[q + 1], b[q + 1], b[q]], WHITE, TONE + when, [1.5, -9, .85]); k.face([[a[q][0], a[q][1] - lift - .3, W], a[q], a[q + 1], [a[q + 1][0], a[q + 1][1] - lift - .1, W]], '#d2d2d2', TONE + when, [1.5, 1, 3]); } k.face([[D + .05, 0, W], [D + .05, 0, O], b[2], a[2]], '#e6e6e6', TONE + when, [0, .3, .85]);
-    }
-    // Under the landing the door to the low floor.
-    k.face([[.12, .05, O + .012], [.80, .05, O + .012], [.80, 1.75, O + .012], [.12, 1.75, O + .012]], '#0d0d0e', MATT, [.5, 1, 0]); if (fine) for (let q = 0; q < 5; q++) k.box(.18 + q * .135, .20 + q * .135, .05, 1.75, O + .012, O + .035, '#060606', IRON, 'zyY');
-    const post = (x, base, tall, r, when, made, colour) => { k.box(x - r, x + r, base, base + tall, .845 - r, .845 + r, colour, made + when, 'y'); if (fine) { k.box(x - r - .03, x + r + .03, base + tall, base + tall + .05, .845 - r - .03, .845 + r + .03, colour, made + when); if (made === TONE) ball(k, x, base + tall + .16, .845, .12, 4, colour, made + when); } };
-    post(D - .08, 0, 1.35, .13, NOT_A, TONE, '#f2f2f2'); post(D - .02, 0, 1.22, .05, A, MATT, '#0e0f10');
-    const rail = [[.02, UP + 1.02], [LAND, UP + 1.02], [D - .02, rise + 1.0]]; for (let q = 0; q < 2; q++) { bar(k, [rail[q][0], rail[q][1], .845], [rail[q + 1][0], rail[q + 1][1], .845], .055, '#101112', IRON + A, .04); if (fine) bar(k, [rail[q][0], rail[q][1] - .82, .845], [rail[q + 1][0], rail[q + 1][1] - .82, .845], .03, '#101112', IRON + A); }
-    if (fine) for (let x = .08; x < D - .1; x += .165) { const h = x < LAND ? UP : UP - (UP - rise) * (x - LAND) / (D - LAND); k.box(x - .010, x + .010, h + .14, h + 1.02, .835, .855, '#101112', IRON + A, 'yY'); } else k.face([[0, UP + .16, .845], [LAND, UP + .16, .845], [D, rise + .16, .845], [D, rise + 1, .845], [LAND, UP + 1, .845], [0, UP + 1, .845]], '#101112', BARS + A, [1, 1, 0]);
-  });
-}
-/** The same climb along the wall, where the sidewalk is narrow. */
-function side(k, fine) {
-  const D = 1.25, L = 3.9, n = fine ? STEPS : 5, run = (L - .95) / (n - 1), up = i => UP * i / n, z = i => i === n - 1 ? .95 : L - (i + 1) * run; k.box(0, D, 0, UP, -.95, .95, '#dedede', TONE, 'xy');
-  for (let i = 0; i < n - 1; i++) k.box(0, D, 0, up(i + 1), L - (i + 1) * run, L - i * run, i % 2 ? '#e8e8e8' : '#d8d8d8', TONE, 'xyz');
-  const rail = [[.95, UP], [L - .1, UP / n]], X = D - .06; bar(k, [X, UP + 1, -.93], [X, UP + 1, .95], .05, '#101112', IRON); bar(k, [X, UP + 1, .95], [X, UP / n + 1, L - .1], .05, '#101112', IRON); bar(k, [0, UP + 1, -.92], [X, UP + 1, -.92], .05, '#101112', IRON); k.box(X - .04, X + .04, 0, 1.3, L - .14, L - .06, '#101112', IRON, 'y');
-  if (fine) { for (let q = -.88; q < L - .2; q += .165) { const h = q < .95 ? UP : UP - (UP - UP / n) * (q - .95) / (L - 1.05); k.box(X - .01, X + .01, h, h + 1, q - .01, q + .01, '#101112', IRON, 'yY'); } for (let x = .1; x < D - .1; x += .165) k.box(x - .01, x + .01, UP, UP + 1, -.93, -.91, '#101112', IRON, 'yY'); }
-  else { k.sheet([[X, UP, -.93], [X, UP, .95], [X, UP + 1, .95], [X, UP + 1, -.93]], '#101112', BARS); k.sheet([[X, UP, .95], [X, UP / n, L - .1], [X, UP / n + 1, L - .1], [X, UP + 1, .95]], '#101112', BARS); }
-}
 function step(k, fine) {
   k.box(0, .82, 0, .15, -.75, .75, '#ececec', TONE, 'xy'); k.box(0, .46, .15, .30, -.75, .75, WHITE, TONE, 'xy');
   if (fine) for (const z of [-.70, .70]) { k.box(.76, .80, .15, 1.05, z - .02, z + .02, '#141516', IRON + A, 'y'); bar(k, [0, 1.18, z], [.80, 1.05, z], .04, '#141516', IRON + A); for (let x = .15; x < .75; x += .15) k.box(x - .008, x + .008, .3, 1.14, z - .008, z + .008, '#141516', IRON + A, 'yY'); }
@@ -56,12 +17,6 @@ function step(k, fine) {
 function hood(k, fine) {
   k.box(0, .42, .20, .30, -.98, .98, WHITE, TONE, 'x'); k.box(0, .34, .08, .20, -.90, .90, '#dcdcdc', TONE, 'xY'); if (!fine) return; k.box(0, .47, .30, .335, -1.03, 1.03, '#f4f4f4', TONE, 'x');
   for (const z of [-.80, .80]) k.loft([[[0, -.42], [.07, -.42]], [[0, -.2], [.15, -.2]], [[0, .08], [.30, .08]]].map(([a, b]) => [[a[0], a[1], z - .08], [b[0], b[1], z - .08], [b[0], b[1], z + .08], [a[0], a[1], z + .08]]), '#e4e4e4', TONE, 'a', false, [.05, 0, z]);
-}
-function fence(k, fine) {   // 1.25 m of it
-  const L = .625, T = [IRON, WHITE], rail = y => k.box(-.018, .018, y, y + .035, -L, L, T[1], T[0], 'zZ'); k.box(-.09, .09, 0, .13, -L, L, '#8f8b84', MATT, 'zZy');
-  if (!fine) { k.sheet([[0, .13, L], [0, .13, -L], [0, 1.12, -L], [0, 1.12, L]], WHITE, BARS); rail(.98); return; }
-  rail(.24); rail(.95); k.box(-.026, .026, 0, 1.20, -L - .026, -L + .026, T[1], T[0] + A, 'y'); ball(k, 0, 1.24, -L, .045, 3, T[1], T[0] + A);
-  for (let q = 1; q < 10; q++) { const z = -L + q * L / 5; k.box(-.009, .009, .13, 1.08, z - .009, z + .009, T[1], T[0], 'yY'); k.loft([[[-.02, 1.07, z], [0, 1.07, z + .02], [.02, 1.07, z], [0, 1.07, z - .02]], [[0, 1.17, z], [0, 1.17, z], [0, 1.17, z], [0, 1.17, z]]], T[1], T[0], '', false, [0, 1.1, z]); }
 }
 function awning(k, fine) {   // 5 m wide, a metre out
   const Z = 2.5, O = 1.05, H = -.58, V = -.80, cloth = (p, c = WHITE) => { k.face(p, c, CLOTH, [0, -1.2, 0]); k.face([...p].reverse(), '#8a8a8a', CLOTH, [0, 9, 0]); };
@@ -138,13 +93,10 @@ function table(k, fine) {   // two chairs at a small round table
   for (const s of [-1, 1]) k.put(0, 0, s * .56, s > 0 ? PI / 2 : -PI / 2, () => { k.box(-.19, .19, .43, .46, -.19, .19, WHITE, TONE); k.box(-.21, -.18, .60, .84, -.18, .18, WHITE, TONE); for (const z of [-.17, .17]) { k.box(-.20, -.175, 0, .84, z - .012, z + .012, '#cfcfcf', TONE, 'y'); k.box(.165, .19, 0, .44, z - .012, z + .012, '#cfcfcf', TONE, 'yY'); } });
 }
 
-/** By their number in front-places.js. near, far: metres to which the detailed and the cheap shape are drawn; size, hold: see above; foot: the dark spot under it, from x to x and half its width along the wall, and how dark; mirror: drawn both ways round. */
+/** By their number in front-places.js. near, far: metres to which the detailed and the cheap shape are drawn; size, hold: see above; both: seen from both sides; foot: the dark spot under it, from x to x and half its width along the wall, and how dark; mirror: drawn both ways round. */
 export const KINDS = [
-  { name: 'stoop', draw: stoop, near: 62, far: 430, size: [3.7, 1, 1], hold: { x: null }, foot: [0, 1, .98, .6], long: true, tall: 3 },
-  { name: 'side stoop', draw: side, near: 60, far: 400, size: [1.25, 1, 1], foot: [0, 1.25, 1, .6], mirror: true, tall: 3 },
   { name: 'step', draw: step, near: 38, far: 190 },
   { name: 'hood', draw: hood, near: 40, far: 230, size: [1, 1, 1], hold: { x: null }, tall: 1 },
-  { name: 'fence', draw: fence, near: 36, far: 170, size: [1, 1, 1.25], hold: { z: Array.from({ length: 11 }, (_, q) => q * .125 - .625) } }, // each bar keeps its width
   { name: 'awning', draw: awning, near: 60, far: 430, size: [1, 1, 5], hold: { z: null }, cast: true },
   { name: 'canopy', draw: canopy, near: 75, far: 430, size: [4, 1, 1], hold: { x: [0, 4] }, tall: 3 },
   { name: 'shed', draw: shed, near: 80, far: 620, size: [4, 1, 2.44], hold: { x: [0, 2, 4], z: [-1.22, 0, 1.22] }, foot: [0, 1, 1.22, .5], long: true, tall: 4 },
@@ -159,14 +111,15 @@ export const KINDS = [
   { name: 'bin', draw: bin, near: 34, far: 180, foot: [-.3, .3, .28, .5] },
   { name: 'cellar doors', draw: hatch, near: 0, far: 75 },
   { name: 'table', draw: table, near: 36, far: 170, foot: [-.4, .4, .8, .35] },
+  ...ROWHOUSE,
 ];
 
-/** The detailed or cheap shape of a kind: corners with, besides their place, how far each moves when the thing is stretched (`pull`). */
+/** The detailed or cheap shape of a kind: corners with, besides their place, how far each moves when the thing is stretched (`pull`). `plain` are the same corners before that, for Corners in front-kit.js. */
 export function shape(q, fine) {
-  const { draw, loose, size = [1, 1, 1], hold = {} } = KINDS[q], make = (draw, all) => {
-    const k = new Kit(); draw(k, fine); const s = k.done(40), p = s.position.array, pull = new Float32Array(p.length);
-    for (let i = 0; i < p.length; i += 3) for (let d = 0; d < 3; d++) { const h = all ? 'xyz'[d] in hold ? null : undefined : hold['xyz'[d]]; if (h === undefined) continue; const at = h ? h.reduce((a, b) => abs(b - p[i + d]) < abs(a - p[i + d]) ? b : a) : p[i + d]; pull[i + d] = at / size[d]; p[i + d] -= at; }
-    return { p, pull, n: s.normal.array, t: s.tint.array, i: s.index.array };
-  }, parts = [make(draw, false), ...loose ? [make(loose, true)] : []], join = key => { const a = parts.map(v => v[key]), out = new a[0].constructor(a.reduce((n, v) => n + v.length, 0)); let at = 0; for (const v of a) { out.set(v, at); at += v.length; } return out; }, index = []; let from = 0; for (const v of parts) { for (const i of v.i) index.push(i + from); from += v.p.length / 3; }
-  return { position: new THREE.BufferAttribute(join('p'), 3), pull: new THREE.BufferAttribute(join('pull'), 3), normal: new THREE.BufferAttribute(join('n'), 3, true), tint: new THREE.BufferAttribute(join('t'), 4, true), index: new THREE.BufferAttribute(new Uint16Array(index), 1) };
+  const { draw, loose, parts: more = [], size = [1, 1, 1], hold = {} } = KINDS[q], even = Object.fromEntries(Object.keys(hold).map(d => [d, null])), make = (draw, hold) => {
+    const k = new Kit(); draw(k, fine); const s = k.done(40), p = s.position.array, whole = p.slice(), pull = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i += 3) for (let d = 0; d < 3; d++) { const h = hold['xyz'[d]]; if (h === undefined) continue; const at = h ? h.reduce((a, b) => abs(b - p[i + d]) < abs(a - p[i + d]) ? b : a) : p[i + d]; pull[i + d] = at / size[d]; p[i + d] -= at; }
+    return { p, whole, pull, n: s.normal.array, t: s.tint.array, i: s.index.array };
+  }, parts = [make(draw, hold), ...loose ? [make(loose, even)] : [], ...more.map(([draw, hold]) => make(draw, hold))], join = key => { const a = parts.map(v => v[key]), out = new a[0].constructor(a.reduce((n, v) => n + v.length, 0)); let at = 0; for (const v of a) { out.set(v, at); at += v.length; } return out; }, index = []; let from = 0; for (const v of parts) { for (const i of v.i) index.push(i + from); from += v.p.length / 3; }
+  const n = join('n'), t = join('t'); return { position: new THREE.BufferAttribute(join('p'), 3), pull: new THREE.BufferAttribute(join('pull'), 3), normal: new THREE.BufferAttribute(n, 3, true), tint: new THREE.BufferAttribute(t, 4, true), index: new THREE.BufferAttribute(new Uint16Array(index), 1), plain: { p: join('whole'), n, t, i: index } };
 }
