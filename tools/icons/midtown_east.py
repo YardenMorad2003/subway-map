@@ -37,7 +37,7 @@ def tower(name, bin_, main, foot=None, top=None, crown=None, roof=None, cuts=())
 
 
 def offices():
-    """Glass, steel and stone after 1945."""
+    """Glass, steel and stone after 1945. Closest to a guess: the colours of 600, 605, 777 and 800 Third Avenue, 330 Madison, 505 Fifth and the Alexandria towers."""
     w = wall; white = w('280 park', 'dad6cc', '2a3036', None, bay=1.75, floor=3.7, x=(.2, .8), y=(.22, .86), gloss=.7, vary=.4, deep=.55); granite = w('450 lex', 'b8a89b', '46555c', '9f9187', bay=1.6, floor=3.9, x=(.18, .82), y=(.26, .92), gloss=.85, vary=.4, deep=.2)
     return [
         tower('919 Third Avenue', 1038577, w('919 third', '232427', '2b3137', '1f2022', DARK, bay=1.45)),
@@ -50,7 +50,7 @@ def offices():
         tower('Swiss Bank Tower', 1082746, w('swiss', 'd9ceb8', '3b434a', 'b3aa97', STONE, floor=3.9, bay=2.9)),
         tower('300 Madison Avenue', 1085972, w('300 madison', '9fb4b9', '547989', '8aa5ad', GLASS, floor=4.1, y=(.2, .98))),
         tower('280 Park Avenue West', 1035440, white), tower('280 Park Avenue', 1035441, white),
-        tower('3 Park Avenue', 1087537, w('3 park', '8c5c49', '2a2a2b', '70493b', bay=1.7, floor=3.75, x=(.32, .8), y=(.24, .94), gloss=.7, vary=.4, deep=.5), top=(153, w('3 park top', '8c5c49', '5b5049', None, bay=1.7, floor=16, x=(.3, .7), y=(.06, .92), gloss=.2, deep=.5, night=.27))),
+        tower('3 Park Avenue', 1087537, w('3 park', '805b4c', '2a2a2b', '66483e', bay=1.7, floor=3.75, x=(.32, .8), y=(.24, .94), gloss=.7, vary=.4, deep=.5), top=(153, w('3 park top', '805b4c', '5b5049', None, bay=1.7, floor=16, x=(.3, .7), y=(.06, .92), gloss=.2, deep=.5, night=.27))),
         tower('800 Third Avenue', 1036446, w('800 third', '4a4a4b', '2c3135', '3d3d3f', DARK)),
         tower('605 Third Avenue', 1082153, w('605 third', '3a3e42', '23292e', '30343a', DARK, x=(.08, .92), y=(.34, .97))),
         tower('330 Madison Avenue', 1035348, w('330 madison', '8da5b0', '52707f', '7f98a4', GLASS)),
@@ -67,7 +67,7 @@ def offices():
         tower('777 Third Avenue', 1038000, w('777 third', 'a7aeb0', '404c53', '8e9698', GLASS, x=(.1, .9), y=(.34, .97), shine=.25)),
         tower('320 Park Avenue', 1035464, w('320 park', 'cbc3b3', '4b6b69', '718885', bay=1.6, floor=3.8, x=(.14, .86), y=(.2, .96), gloss=.9, vary=.3), top=(127, w('320 park top', '7f9d95', '6d8f88', None, bay=1.6, floor=3, x=(.06, .94), y=(.08, .92), shine=.3, gloss=.9, night=.23))),
         tower('535 Madison Avenue', 1035747, w('535 madison', '87918f', '4d625f', None, LINES, y=(.36, .97), shine=.25, gloss=.95)),
-        tower('767 Third Avenue', 1037996, w('767 third', '6f4c42', '2c2b2b', None, LINES, y=(.4, .94))),
+        tower('767 Third Avenue', 1037996, w('767 third', '664b43', '2c2b2b', None, LINES, y=(.4, .94))),
         tower('510 Madison Avenue', 1088582, w('510 madison', '82949d', '4e6673', '6f838e', GLASS, floor=4.)),
         tower('909 Third Avenue', 1038570, w('909 third', 'e3dfd5', '20262b', None, bay=2.45, floor=3.9, x=(.17, .83), y=(.17, .83), gloss=.7, vary=.3, deep=1.1), (31, w('909 third foot', 'd8d4ca', '2a2f33', None, bay=9.8, floor=10.3, x=(.12, .88), y=(.62, .9), gloss=.5, deep=1.))),
         tower('450 Park Avenue', 1035780, w('450 park', '242427', '2b3036', '1f1f21', DARK, x=(.12, .92), shine=.3)),
@@ -79,40 +79,39 @@ def offices():
         tower('717 Fifth Avenue (Corning Glass Building)', 1035776, w('corning', '6f8d84', '48716a', '5d7f77', GLASS, y=(.3, .98), shine=.45)),
         tower('Heron Tower', 1035753, w('heron', '9c9892', '39434a', '827e79', STONE, bay=2.4, floor=3.8, every=3, thick=.2), (26, w('heron foot', '7e7a75', '2f363b', None, bay=4.8, floor=8, x=(.16, .84), y=(.1, .9), gloss=.6, deep=.5))),
         tower('871 United Nations Plaza (German House)', 1038921, w('german house', 'b3a99c', '6a8794', 'a0978b', bay=1.7, floor=3.8, x=(.14, .86), y=(.2, .94), gloss=.95, vary=.3, shine=.1)),
-        tower('Grand Hyatt New York', 1035383, w('hyatt', '5d6d76', '5f727d', '54646d', GLASS, floor=3., y=(.08, .99), shine=.95, gloss=1., vary=.1)),
+        tower('Grand Hyatt New York', 1035383, w('hyatt', '8a969b', '64757e', '78868d', GLASS, floor=3., x=(.05, .95), y=(.1, .96), shine=.6, gloss=1., vary=.12)),
         tower('Colgate-Palmolive Building', 1081146, w('colgate', '919d97', '465c59', '6f807a', GLASS, y=(.4, .97), shine=.25)),
         tower('99 Park Avenue', 1019460, w('99 park', '8f9797', '3c464b', None, bay=1.75, floor=3.7, x=(.2, .8), y=(.34, .84), shine=.3, gloss=.7, vary=.5)),
         tower('505 Fifth Avenue', 1035344, w('505 fifth', 'a3b7be', '5f7b89', '8fa6af', GLASS, floor=4.1)),
         tower('489 Fifth Avenue', 1076266, w('489 fifth', '302b28', '2f3336', '2a2623', DARK, shine=.25)),
         tower('461 Fifth Avenue', 1071438, w('461 fifth', 'd0c9bb', '3f4c54', 'bdb6a8', bay=1.6, floor=3.8, x=(.16, .84), y=(.26, .84), gloss=.85, vary=.4, deep=.15)),
         tower('Alexandria Center East Tower', 1091695, w('alexandria', '8fa3ae', '58717f', '7b909c', GLASS, floor=4.3)), tower('Alexandria Center West Tower', 1091697, 'east alexandria'),
-        tower('Newman Vertical Campus', 1086514, w('baruch', '976b57', '39434a', None, bay=3., floor=4.2, x=(.18, .82), y=(.3, .8), gloss=.7, vary=.5, deep=.15), crown=solid('baruch roof', 'a9afb3', shine=.35)),
+        tower('Newman Vertical Campus', 1086514, w('baruch', '8b695a', '39434a', None, bay=3., floor=4.2, x=(.18, .82), y=(.3, .8), gloss=.7, vary=.5, deep=.15), crown=solid('baruch roof', 'a9afb3', shine=.35)),
     ]
 
 
 def old():
-    """Brick and stone before 1945."""
-    w = wall; tudor = w('tudor', '8a6253', '32363a', None, BRICK, bay=2.35, floor=2.85); base = w('tudor foot', 'cfc2a9', '32363a', None, BRICK, floor=4.2, y=(.2, .78)); crown = w('tudor top', 'b59c84', '32363a', '9c826d', BRICK, floor=3.4, y=(.2, .8), night=.05); slate = solid('slate', '55585a'); lime = w('lime foot', 'd8cdb8', '2e3236', None, STONE, bay=3.2, floor=5., y=(.18, .8))
+    """Brick and stone before 1945. Closest to a guess: where the stone foot of each one ends, and the browns of 521 and 535 Fifth, 200 Madison and 125 Park."""
+    w = wall; tudor = w('tudor', '7f6055', '32363a', None, BRICK, bay=2.35, floor=2.85); base = w('tudor foot', 'cfc2a9', '32363a', None, BRICK, floor=4.2, y=(.2, .78)); crown = w('tudor top', 'aa9784', '32363a', '927e6e', BRICK, floor=3.4, y=(.2, .8), night=.05); slate = solid('slate', '55585a'); lime = w('lime foot', 'd8cdb8', '2e3236', None, STONE, bay=3.2, floor=5., y=(.18, .8))
     return [
-        tower('295 Madison Avenue (Lefcourt Colonial)', 1035321, w('lefcourt', 'a89277', '2b2d30', '88755f', STONE, bay=2.1), crown=solid('lefcourt top', 'cab99e', night=.07)),
+        tower('295 Madison Avenue (Lefcourt Colonial)', 1035321, w('lefcourt', '9e8d78', '2b2d30', '88755f', STONE, bay=2.1), crown=solid('lefcourt top', 'cab99e', night=.07)),
         tower('515 Madison Avenue (DuMont Building)', 1035728, w('dumont', 'b3a18a', '2f3336', '988772', STONE, bay=2.2, every=3, thick=.2), (15, lime)),
         tower('444 Madison Avenue (Newsweek Building)', 1035454, w('newsweek', 'b9ac96', '2f3336', '988974', STONE, bay=2., every=3, thick=.18)),
         tower('275 Madison Avenue (Johns-Manville Building)', 1017597, w('manville', 'cfcabe', '2d3135', '55504b', STONE, bay=2.2, x=(.27, .73), y=(.3, .88)), (14, w('black foot', '1f1f21', '2f353a', None, STONE, bay=4.4, floor=7, x=(.16, .84), y=(.06, .9), shine=.35))),
-        tower('Daily News Building', 1037546, w('daily news', 'e8e4d9', '2a2d31', '6b4034', bay=1.95, floor=3.65, x=(.27, .73), y=(.32, .9), gloss=.6, vary=.6, deep=.35)),
-        tower('Ritz Tower', 1036903, w('ritz', 'bfab91', '2f3337', None, BRICK, bay=2.6, floor=3.3), (30, lime)),
+        tower('Daily News Building', 1037546, w('daily news', 'e8e4d9', '2a2d31', '614037', bay=1.95, floor=3.65, x=(.27, .73), y=(.32, .9), gloss=.6, vary=.6, deep=.35)),
+        tower('Ritz Tower', 1036903, w('ritz', 'b4a591', '2f3337', None, BRICK, bay=2.6, floor=3.3), (30, lime)),
         tower('708 Third Avenue (Daily Commerce Building)', 1036177, w('708 third', 'b8aa94', '2d3034', '867762', STONE, bay=2.)),
         tower('Metropolitan Life North Building', 1088910, w('metlife north', 'dfd7c6', '30353a', 'bdb39f', STONE, bay=2.5, floor=4.05, x=(.3, .7)), (17, w('metlife north foot', 'dfd7c6', '272c30', None, STONE, bay=6.4, floor=17, x=(.28, .72), y=(.1, .82), deep=1.1, night=.09))),
-        tower('Shelton Hotel', 1036232, w('shelton', 'ad9b80', '2d3033', None, BRICK, bay=2.3, floor=3.2), (14, lime), crown=solid('shelton roof', '7f695a')),
+        tower('Shelton Hotel', 1036232, w('shelton', 'a39580', '2d3033', None, BRICK, bay=2.3, floor=3.2), (14, lime), crown=solid('shelton roof', '7f695a')),
         tower('Graybar Building', 1035385, w('graybar', 'b0a38c', '2e3235', '978974', STONE), (20, lime)),
         tower('River House', 1040155, w('river house', 'b4a48f', '2e3236', None, BRICK, bay=2.8, floor=3.2), (12, lime)),
         tower('200 Madison Avenue', 1017122, w('200 madison', 'bdae97', '2f3337', None, STONE, bay=2.5), (24, lime)),
-        tower('125 Park Avenue (Pershing Square Building)', 1036151, w('125 park', 'a08b72', '2e3134', None, STONE, bay=2.7), (22, lime)),
+        tower('125 Park Avenue (Pershing Square Building)', 1036151, w('125 park', '968673', '2e3134', None, STONE, bay=2.7), (22, lime)),
         tower('Woodstock Tower', 1038656, tudor, (9, base), (88, crown), slate), tower('Windsor Tower', 1038647, tudor, (9, base), (74, crown), slate), tower('Tudor Tower', 1038655, tudor, (9, base), (71, crown), slate), tower('Prospect Tower', 1038660, tudor, (9, base), (69, crown), slate), tower('Hotel Tudor', 1038651, tudor, (9, base), crown=slate),
-        tower('Lexington Hotel', 1036219, w('lexington', 'a4886f', '2f3235', None, BRICK), (12, lime), crown=solid('lexington roof', '6f8577')),
-        tower('Beekman Tower', 1040076, w('beekman', '92705a', '2c2e31', '7a5946', BRICK, bay=2.1, x=(.32, .68), y=(.22, .86), deep=.4), top=(76, w('beekman top', '9c7f67', '2c2e31', '81634d', bay=2.1, floor=8, x=(.3, .7), y=(.08, .86), gloss=.4, deep=.6, night=.16))),
-        tower('110 East 42nd Street (Bowery Savings Bank)', 1083181, w('bowery', 'c6b799', '2e3236', None, STONE, bay=2.9)),
+        tower('Lexington Hotel', 1036219, w('lexington', '998471', '2f3235', None, BRICK), (12, lime), crown=solid('lexington roof', '6f8577')),
+        tower('Beekman Tower', 1040076, w('beekman', '876d5c', '2c2e31', '705749', BRICK, bay=2.1, x=(.32, .68), y=(.22, .86), deep=.4), top=(76, w('beekman top', '917b69', '2c2e31', '776050', bay=2.1, floor=8, x=(.3, .7), y=(.08, .86), gloss=.4, deep=.6, night=.16))),
         tower('1 Park Avenue', 1018472, w('1 park', 'd3c6ab', '30353a', None, STONE, bay=2.6)),
-        tower('The Benjamin', 1036452, w('benjamin', 'ae987d', '2f3235', None, BRICK), (13, lime)),
+        tower('The Benjamin', 1036452, w('benjamin', 'a4937e', '2f3235', None, BRICK), (13, lime)),
         tower('St. Regis', 1035762, w('st regis', 'dad1bc', '30353a', None, STONE, bay=2.7, floor=3.7, x=(.3, .7)), crown=w('st regis roof', '748078', '2f3437', None, bay=3.4, floor=4., x=(.34, .66), y=(.2, .75), gloss=.3)),
         tower('521 Fifth Avenue', 1035355, w('521 fifth', 'b5a48b', '2e3235', '9a8a73', STONE)), tower('535 Fifth Avenue', 1035366, w('535 fifth', 'b9ab94', '2e3235', None, STONE, bay=2.5)),
         tower('745 Fifth Avenue (Squibb Building)', 1036079, w('squibb', 'e0dbcf', '2f3438', 'c0bbb0', STONE, bay=2.2), (11, w('black foot', '1f1f21', '2f353a', None, STONE, bay=4.4, floor=7, x=(.16, .84), y=(.06, .9), shine=.35))),
@@ -120,20 +119,20 @@ def old():
 
 
 def homes():
-    """Apartment towers after 1945."""
-    w = wall; waterside = w('waterside', '8f6f5c', '32373b', None, HOMES, floor=2.8, x=(.2, .8)); kips = w('kips bay', 'c6baa1', '30363b', None, bay=1.75, floor=2.85, x=(.13, .87), y=(.14, .9), gloss=.7, vary=.9, deep=.7)
+    """Apartment towers after 1945. The window sizes are a guess for all of them, and the colours for the Galleria, the Sovereign, the Excelsior, Plaza 400 and the Horizon."""
+    w = wall; waterside = w('waterside', '856c5e', '32373b', None, HOMES, floor=2.8, x=(.2, .8)); kips = w('kips bay', 'c6baa1', '30363b', None, bay=1.75, floor=2.85, x=(.13, .87), y=(.14, .9), gloss=.7, vary=.9, deep=.7)
     return [
-        tower('Sky House', 1087726, w('sky house', '70493e', '3f4a51', None, HOMES, bay=2.9, floor=3.1, x=(.18, .82), y=(.2, .88))),
+        tower('Sky House', 1087726, w('sky house', '664840', '3f4a51', None, HOMES, bay=2.9, floor=3.1, x=(.18, .82), y=(.2, .88))),
         tower('100 United Nations Plaza', 1039205, w('100 un', '948a80', '3b454c', '877d74', HOMES, bay=3.4)),
         tower('The Galleria', 1036926, w('galleria', '9b9083', '39393a', '857b70', bay=3.2, floor=3.05, x=(.12, .88), y=(.2, .9), gloss=.8, vary=.5, deep=.35)),
         tower('The Sovereign', 1040637, w('sovereign', 'c0b6a5', '3a4146', None, HOMES)),
         tower('The Excelsior', 1039997, w('excelsior', 'dcd6c8', '3a4248', None, HOMES)),
-        tower('Dag Hammarskjold Tower', 1037607, w('dag tower', '805d51', '363b3f', None, HOMES, bay=2.9)),
+        tower('Dag Hammarskjold Tower', 1037607, w('dag tower', '765b52', '363b3f', None, HOMES, bay=2.9)),
         tower('Plaza 400', 1040460, w('plaza 400', 'd6cec0', '3a4248', None, HOMES)),
         tower('The Horizon', 1076168, w('horizon', 'ab947f', '39424a', None, HOMES, bay=2.8)),
         tower('10 Waterside Plaza', 1083706, waterside), tower('20 Waterside Plaza', 1083709, waterside), tower('30 Waterside Plaza', 1083710, waterside), tower('40 Waterside Plaza', 1083712, waterside),
         tower('325 Fifth Avenue', 1087309, w('325 fifth', '97a8b0', '58707e', '8597a0', GLASS, floor=3.15, shine=.3)),
-        tower('425 Fifth Avenue', 1085975, w('425 fifth', 'e3dcc9', '46555f', 'd2b878', bay=2.7, floor=3.15, x=(.22, .78), y=(.26, .9), gloss=.75, vary=.5, deep=.2)),
+        tower('425 Fifth Avenue', 1085975, w('425 fifth', 'e3dcc9', '46555f', 'c5b17f', bay=2.7, floor=3.15, x=(.22, .78), y=(.26, .9), gloss=.75, vary=.5, deep=.2)),
         tower('400 Park Avenue South', 1089699, w('400 pas', '94a8b2', '5a7483', '8399a4', GLASS, bay=1.4, floor=3.3, y=(.1, .98), shine=.5)),
         tower('50 United Nations Plaza', 1089803, w('50 un', 'aab6b9', '58737f', None, LINES, floor=3.6, y=(.24, .98), shine=.45, gloss=1.)),
         tower('Kips Bay Towers South', 1083120, kips), tower('Kips Bay Towers North', 1083119, kips),
@@ -365,6 +364,61 @@ def palace():
     brown = wall('villard', '725a4d', '2c2d2f', '645045', bay=3.1, floor=5.2, x=(.32, .68), y=(.22, .74), gloss=.6, vary=.6, deep=.35); slab = wall('palace', '574c43', '2f3133', '4a4139', DARK, bay=1.55, floor=3.05, x=(.2, .84), y=(.18, .96)); return modelled('New York Palace (Villard Houses)', 1035462, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else brown if hi < 28 and c[0] < 1 else slab)
 
 
+def bowery():
+    """The Bowery Savings Bank, 110 East 42nd Street, with its great arch (8 m wide, 14 m high) in the middle of the front."""
+    b = tower('110 East 42nd Street (Bowery Savings Bank)', 1083181, wall('bowery', 'bbb099', '2e3236', None, STONE, bay=2.9), (17.5, solid('bowery foot', 'c6bba4'))); ring, dark = solid('bowery arch', 'a5987f'), wall('bowery door', '6a5a42', '39393a', None, bay=1.6, floor=2.2, x=(.1, .9), y=(.08, .92), gloss=.9, night=.12)
+    for x, w, h in ((-.5, 4.1, 14), (-11.4, 1.7, 7.5), (10.4, 1.7, 7.5)):
+        for k, out, look in ((1.25, .1, ring), (1, .2, dark)): b.face([(x + w * k, 29.9 + out, 0), *[(x + w * k * np.cos(t), 29.9 + out, h - w + w * k * np.sin(t)) for t in np.linspace(0, np.pi, 11)], (x - w * k, 29.9 + out, 0)], look)
+    return b
+
+
+def synagogue():
+    """Central Synagogue: banded sandstone, a gable with a rose window toward Lexington Avenue between two eight-sided towers with green copper globes. The outline is OpenStreetMap's, the heights of the parts are estimates below the known 37 m of the towers."""
+    b = Building('Central Synagogue', -1737.4, 3285.1, GRID); stone = wall('synagogue', '8f7a68', '3a3533', '6a564a', bay=4.3, floor=9.5, x=(.34, .66), y=(.2, .78), gloss=.5, deep=.5, every=1, thick=0.); plain_ = solid('synagogue stone', '8f7a68'); copper = solid('synagogue copper', '7fa08f', shine=.05); slate = solid('slate', '55585a'); rose = solid('synagogue rose', '39485c', shine=.3, night=.2)
+    def gable(x0, x1, w, low, eaves, top, look): b.wall((x0, -w), (x1, -w), low, eaves, look); b.wall((x1, w), (x0, w), low, eaves, look); [b.face([(x, s * w, low), (x, -s * w, low), (x, -s * w, eaves), (x, 0, top), (x, s * w, eaves)], look) for x, s in ((x1, -1), (x0, 1))]; b.face([(x0, -w, eaves), (x1, -w, eaves), (x1, 0, top), (x0, 0, top)], slate); b.face([(x1, w, eaves), (x0, w, eaves), (x0, 0, top), (x1, 0, top)], slate)
+    b.prism(block(-20, 14, -13, 13), 0, 11.5, stone); gable(-20, 15, 8, 11.5, 18, 22.5, stone); gable(15, 20.6, 8.2, 0, 18.5, 25, stone); b.prism(block(14, 20, -14.5, 14.5), 0, 14, stone)
+    b.face([(20.75, 2.9 * np.cos(t), 14.5 + 2.9 * np.sin(t)) for t in np.arange(12) * np.pi / 6], rose)
+    for s in (-1, 1): y = 11.2 * s; b.prism(circle(18, y, 3.3, 8, 22.5), 0, 27, stone, plain_); b.prism(circle(18, y, 2.5, 8, 22.5), 27, 30, plain_); b.loft([(30 + h, circle(18, y, r, 10)) for h, r in ((0, 1.7), (.8, 2.9), (2., 3.1), (3.4, 2.2), (4.6, .8), (7, .05))], copper, copper)
+    return b
+
+
+def chrysler_east():
+    """666 Third Avenue in Johnson's dark-blue glass, and his three slanting glass trylons (17, 21 and 22 m) beside it on 42nd Street. How the trylons lean is an estimate."""
+    blue = wall('chrysler east', '3c4a5a', '2c3b4c', '34414f', GLASS, bay=1.55, floor=3.9, shine=.4); a = tower('666 Third Avenue (Chrysler East)', 1036161, blue)
+    b = Building('Chrysler Trylons', -2103.6, 2362.2, GRID); pane = wall('trylons', '8b949a', '5f707b', None, bay=1.3, floor=1.3, x=(.07, .93), y=(.07, .93), shine=.4, gloss=1., vary=.2, night=.14); shop = wall('trylon shops', '6f7579', '4a5a63', None, GLASS, bay=2.6, floor=5, night=.2); b.prism([(-15, -2), (9, -2), (9, 15), (-15, 15)], 0, 11, shop); b.prism([(-8, -13), (14.8, -13), (14.8, -2), (-8, -2)], 0, 7.5, shop)
+    for foot, tip in (([(-14.8, -14.8), (-3, -14.8), (-9, 2)], (-12.5, -9.5, 21)), ([(-4.5, -14.8), (7.5, -14.8), (1.5, 4)], (2.5, -4, 22.3)), ([(5.5, -14.8), (15, -14.8), (14, 0)], (13.2, -11, 17.4))):
+        for i in range(3): b.face([(*foot[i], 0), (*foot[(i + 1) % 3], 0), tip], pane)
+    return [a, b]
+
+
+def armory():
+    """69th Regiment Armory: the brick headquarters on Lexington Avenue and the great vault of the drill hall behind it, its ribs showing outside. Sizes from OpenStreetMap."""
+    b = Building('69th Regiment Armory', -2892.4, 1262.7, GRID); brick = wall('armory', '82685c', '30343a', '6f574c', bay=4.2, floor=6.2, x=(.3, .7), y=(.2, .76), gloss=.6, vary=.5, deep=.6); rib = solid('armory rib', '82685c'); vault = solid('armory vault', '6d7275', shine=.12); sky = wall('armory light', '6d7275', '56656c', None, bay=1.6, floor=3.4, x=(.08, .92), y=(.1, .9), shine=.1)
+    arc = lambda r: [(r * np.cos(t), 5 + r * np.sin(t)) for t in np.linspace(0, np.pi, 13)]
+    def shell(x0, x1, r, look):
+        for (y, z), (v, w) in zip(arc(r), arc(r)[1:]): b.face([(x1, y, z), (x1, v, w), (x0, v, w), (x0, y, z)], look)
+    shell(-41.5, 21, 28.3, vault); b.face([(-41.5, y, z) for y, z in [(28.3, 0), *arc(28.3), (-28.3, 0)]], brick); b.prism(block(-41.5, 21, -29.4, 29.4), 0, 6, brick)
+    for x in (-41.6, -30, -18, -6, 6, 17.5):
+        shell(x, x + 3, 29.4, rib)
+        for e, turned in ((x, 1), (x + 3, -1)):
+            for (p, q), (g, h) in zip(zip(arc(28.2), arc(29.4)), zip(arc(28.2)[1:], arc(29.4)[1:])): b.face([(e, *p), (e, *q), (e, *h), (e, *g)][::turned], rib)
+    b.prism(block(-40, 20, -9, 9), 31, 35, sky, vault); b.prism(block(21, 51, -29.5, 29.5), 0, 30, brick); return b
+
+
+def park_120():
+    """The former Philip Morris headquarters: grey granite over an open arcade. That the upright piers face 42nd Street and the level bands Park Avenue is from memory, not checked."""
+    b = Building('120 Park Avenue', -2388.4, 2435.5, GRID); c = '8f8c80'; tall_ = wall('120 park', c, '3b4a4c', None, bay=2.6, floor=3.75, x=(.26, .74), y=(.12, .97), gloss=.9, vary=.3, deep=.6); level = wall('120 park side', c, '3b4a4c', None, LINES, bay=1.6, floor=3.75, y=(.42, .9)); stone = solid('120 park stone', c); lobby = wall('120 park lobby', '4c5654', '55686a', None, GLASS, bay=3, floor=15, night=.2); side = lambda a: tall_ if 45 < a < 135 or 225 < a < 315 else level
+    b.prism(block(-16, 11, -24, 24.5), 0, 15, lobby, False); b.prism(block(-16, 16, -31, 31), 15, 100, side, None, stone); b.prism(block(-16, 1, -15, 15), 100, 110, stone)
+    for x in (-15.2, -7.8, -.4, 7, 15.2): [b.box(x, y, 1.5, 1.5, 0, 15, stone, False) for y in (-30.2, 30.2)]
+    for y in (-23.6, -14, -4.6, 4.8, 14.2, 23.8): b.box(15.1, y, 1.6, 1.2, 0, 15, stone, False)
+    return b
+
+
+def kimmel():
+    """NYU Langone's Kimmel Pavilion on First Avenue, in glass. Blocks from OpenStreetMap."""
+    glass = wall('kimmel', '9aacb3', '5b7683', '82969e', GLASS, bay=1.5, floor=4.6); return parted('Kimmel Pavilion', lambda z, n, c, lo, hi, a, tag, roof: glass if roof or abs(n[2]) < .5 else None, AREA)
+
+
 def rest():
     """The city's shape with walls that change from bottom to top."""
     w = wall; lime = w('lime foot', 'd8cdb8', '2e3236', None, STONE, bay=3.2, floor=5., y=(.18, .8)); w('roosevelt trim', 'd2c6ae', '2e3235', None, BRICK, bay=1.2, floor=2.2, x=(.3, .7), y=(.3, .7))
@@ -389,7 +443,7 @@ def st_bartholomew():
     b.loft([(37 + 6.2 * np.sin(t), circle(x, y, r * np.cos(t) + .02, 16)) for t in np.linspace(0, 1.4, 5)], tile, tile); b.prism(circle(x, y, 1.1, 8), 43, 45.2, drum, tile); return b
 
 
-def special(): return [park_425(), ibm(), *un_plaza(), lexington_425(), *copper(), turkish_house(), madison_house(), centrale(), sutton(), square_park(), selene(), east_57th_252(), rose_hill(), one_madison(), first_685(), east_31st_30(), park_500(), fuller(), french(), sherry(), lvmh(), east_57th_135(), corinthian(), us_mission(), two_park(), ford(), palace(), un_assembly(), st_bartholomew(), *rest()]
+def special(): return [park_425(), ibm(), *un_plaza(), lexington_425(), *copper(), turkish_house(), madison_house(), centrale(), sutton(), square_park(), selene(), east_57th_252(), rose_hill(), one_madison(), first_685(), east_31st_30(), park_500(), fuller(), french(), sherry(), lvmh(), east_57th_135(), corinthian(), us_mission(), two_park(), ford(), palace(), un_assembly(), st_bartholomew(), bowery(), synagogue(), *chrysler_east(), armory(), park_120(), kimmel(), *rest()]
 
 
 def buildings(): return offices() + old() + homes() + special()
