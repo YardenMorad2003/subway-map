@@ -1,0 +1,134 @@
+// One light for everything: the colours of sun, shade and air at each hour, haze between the houses, and sharp shadows close by.
+//
+// The shader code goes into three.js's own building blocks, so every material that the sun lights, or that fades into the haze, takes it by itself.
+// Materials written from scratch use AIR and the values in `light`, which railway.js hands on in `shared`. In the plain look all of this is switched off.
+import * as THREE from 'three';
+import { FILM, camera } from './picture.js';
+
+const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
+/** Kept as it is when three.js copies a material's values: one texture for all. */
+export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
+/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, and how much light the street lamps give. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
+
+/** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
+export const AIR = `${FILM}
+  uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec2 uAirFrom;
+  float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
+  vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)) + uAirSun.rgb * (s * uFilm.w * .22); }`;
+/** Shader code. openAt(place): how much of the sky one sees from there, 1 in the open, less between houses and under trees.
+ *  reflected(direction, rough): what a shiny thing mirrors: the sky with its clouds, the houses along this very street and the dark road, taken from one small picture of everything around the camera. rough: 0 a mirror, car paint or glass, to 1 satin. Direction in the map's axes, pointing away from the thing; the result is light, like outgoingLight, before film(). Without the sun's own spot of light. One read of a texture.
+ *  Every Lambert material has both. Code placed in '#include <common>' comes before them and has to announce them first: `vec3 reflected(vec3 r, float rough);`. */
+export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
+  float openAt(vec3 w) {
+    vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
+    vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))) * (1. - .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.)))), k); }
+  vec3 reflected(vec3 r, float rough) {
+    if (uAround.x <= 0.) return mix(vec3(.10), uAir.rgb, smoothstep(-.1, .1, r.y)); vec2 p = r.xz / (abs(r.x) + abs(r.y) + abs(r.z)); if (r.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
+    vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }`;
+
+{
+  const C = THREE.ShaderChunk, put = (name, from, to) => { if (!C[name].includes(from)) throw new Error(`three.js has changed: ${name}`); C[name] = C[name].replace(from, to); };
+  C.fog_pars_vertex += '\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n#endif'; C.fog_vertex += '\n#ifdef USE_FOG\n\tvAirAt = mvPosition.xyz;\n#endif';
+  C.fog_pars_fragment += `\n#ifdef USE_FOG\n\tvarying vec3 vAirAt;\n${AIR}\n#endif`;
+  // Far off everything fades into the sky as it is in that direction, or a line would show at the horizon when the sun is low. The fog is mixed in screen colours.
+  put('fog_fragment', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `if (fogFactor > 0.) {
+      vec3 far = vAirAt * mat3(viewMatrix); float s = max(dot(normalize(far), uSunWay), 0.); s *= s; s *= s; gl_FragColor.rgb = mix(gl_FragColor.rgb, pow(pow(fogColor, vec3(2.2)) + uAirSun.rgb * s * s * uAirSun.w, vec3(1. / 2.2)), fogFactor); }`);
+  // Things in the light of the sun, and the ground, water and streets, which say FILMED, go through the film. Layers drawn with plain materials do not.
+  C.opaque_fragment = `#ifdef USE_FOG
+      #if defined( LAMBERT ) || defined( FILMED )
+        outgoingLight = film(outgoingLight);
+      #endif
+      outgoingLight = aired(outgoingLight, vAirAt * mat3(viewMatrix));
+    #endif\n` + C.opaque_fragment;
+  C.lights_lambert_pars_fragment += `\n#ifdef USE_FOG\n${OPEN}\n#endif`;
+  // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
+  C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
+      if (uOpenBox.w > 0.) irradiance *= openAt(cameraPosition + (geometryNormal * 1.4 - vViewPosition) * mat3(viewMatrix));
+      if (uFilm.y > 0.) { vec3 face = geometryNormal * mat3(viewMatrix); float foot = exp(-1.7 * max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) + .1, 0.)); irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * foot * (1. - .7 * max(face.y, 0.)));
+        if (uAirFrom.y > 0.) irradiance += vec3(4.6, 2.75, 1.05) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(cameraPosition.y - dot(vViewPosition, vec3(viewMatrix[1])) - 3., 0.) / 5.); }   // what the street lamps throw on the lower floors
+    #endif\n` + C.lights_fragment_end;
+  // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
+  put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
+  put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
+      vec3 sharp = shadowCoord.xyz * uClose[0].xyz + uClose[1].xyz; vec2 rim = abs(sharp.xy - .5); bool close = max(rim.x, rim.y) < .43 + .06 * interleavedGradientNoise(gl_FragCoord.xy);
+      shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
+  put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
+  put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
+  put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+}
+
+// How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
+const HOURS = [
+  [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
+  [-.07, '#6a789c', '#223a72', '#93a8da', .50, '#a9b8dc', 1.75, '#807c80', '#5a3426'],
+  [.00, '#d2a68c', '#3a5288', '#ff9c58', 3.60, '#c8c2d4', 1.75, '#a89080', '#a85420'],
+  [.10, '#e4ccaa', '#4470b0', '#ffc98a', 5.80, '#d9d2d8', 1.66, '#bda284', '#8a5a24'],
+  [.32, '#cbdae6', '#3468b0', '#ffe4bc', 5.60, '#d2ddf2', 1.62, '#bda88c', '#54422a'],
+  [1.0, '#c8dae8', '#2c62ae', '#ffecd0', 4.90, '#d8e3f5', 1.70, '#bfac92', '#2c2618'],
+].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
+/** The colours when the sun stands `up` high. */
+export function mood(up) {
+  let i = 0; while (i < HOURS.length - 2 && HOURS[i + 1][0] < up) i++; const a = HOURS[i], b = HOURS[i + 1], t = THREE.MathUtils.smoothstep(up, a[0], b[0]), v = a.map((c, k) => typeof c === 'number' ? c + (b[k] - c) * t : c.clone().lerp(b[k], t));
+  return { air: v[1], top: v[2], sun: v[3], strong: v[4], sky: v[5], soft: v[6], ground: v[7], glow: v[8] };
+}
+/** What reaches open, level ground: from the sun, and from the sky. */
+function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.sky.clone().multiplyScalar(m.soft)]; }
+
+/** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
+export function setLight(m, way, day, amount, D) {
+  const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.085, .105, .16];
+  const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + (v * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
+  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (4200 + D * 20) * (1 + .7 * street)]); light.uAirFrom.value.set([1700 - 1590 * street, amount * (1 - day)]);   // down in the streets the haze begins close by, and builds up along an avenue
+  light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
+  return { sun, sky };
+}
+
+/** The shadow lying on the ground, which has its light painted in already: takes away the sun where something stands in its way, and part of the sky's light between houses. It is drawn straight after the streets, so that lines and layers above them keep their colours. */
+export function groundShade() {
+  const m = new THREE.ShadowMaterial({ opacity: .3, transparent: false, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), own = m.own = { uSunPart: vec(.5, .5, .5), uAmount: { value: 0 } };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
+      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.32 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .48); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+      gl_FragColor = vec4(k, 1.);\n`);
+  };
+  return m;
+}
+
+const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
+export class TwoShadows {
+  constructor(sun, side) {
+    const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
+    this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
+    this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const f = this.maps[this.due[i]].frustum; this.before?.(f); return f; }; s.updateMatrices = () => this.settle();
+    this.deep = 4990; s.normalBias = .3; s.radius = 1.4;
+  }
+  /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
+  aim(way, camera, target, D) {
+    this.way = way; this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
+  }
+  /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
+  next(both, high, city) {
+    if (this.goal > this.deep || this.goal < this.deep * .75 && this.deep > 4990) { this.deep = this.goal > 4990 ? this.goal * 1.15 : 4990; both = true; }
+    if (both || !this.maps.every(m => m.place)) this.due = [0, 1];
+    else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01; }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
+    else this.due = [this.turn++ % 3 === 2 ? 0 : 1];
+    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city }; } this.shadow.needsUpdate = true;
+  }
+  settle() {
+    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both
+    for (const k of this.due) {   // in steps of whole pixels, or edges would crawl as the view moves
+      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = Math.round(m.at.dot(ax) / step) * step, y = Math.round(m.at.dot(ay) / step) * step, z = m.at.dot(az) + DEEP * .44;
+      c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
+      s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
+    }
+    s.map.scissorTest = one; const b = this.maps[this.due[0]].box; if (one) s.map.scissor.set(b.x * side, 0, side, side);   // or drawing one would wipe the other
+    const [x, y, z, h] = this.wide.place, [u, v, w, n] = this.close.place, k = h / n; light.uClose.value.set([k, k, 1, 0, .5 - .5 * k + (x - u) / (2 * n), .5 - .5 * k + (y - v) / (2 * n), (w - z) / DEEP, -Math.max(.10, n / side * 6) / DEEP]); s.bias = -Math.max(.6, h / side * 7) / DEEP;
+  }
+}

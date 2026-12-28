@@ -1,0 +1,63 @@
+// Works out where cars, bikes and people can go on one square's streets: lanes between the curbs, stop lines, crosswalks and how wide the sidewalks are. Runs in city-worker.js, for life.js.
+// It reads back from the packed lines (tools/streets/pack.py) what tools/streets/lines.py knew about each street: a left and a right curb of the same stretch, and the paint between them.
+import { BIKE, BUS, DASH, DOUBLE, GREEN, LADDER, LINES, PLAZA, RED, SOLID, STOP, WALK, ZEBRA } from './street-shapes.js';
+
+const CELL = 2000, NET = 25, { abs, cos, sin, min, max, hypot, floor } = Math;
+export const [CAR, COACH, CYCLE] = [0, 1, 2];   // who a lane is for: everyone, buses, bikes
+const turnBy = (a, b) => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
+
+/** Which square metres are sidewalk or plaza. */
+function paved({ position: P, about: A, index: I }) {
+  const on = new Uint8Array(CELL * CELL);
+  for (let t = 0; t < I.length; t += 3) {
+    const kind = A[I[t] * 4]; if (kind !== WALK && kind !== PLAZA) continue; const [ax, ay, bx, by, cx, cy] = [0, 1, 2].flatMap(k => [P[I[t + k] * 3] - .5, -P[I[t + k] * 3 + 2] - .5]), size = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (abs(size) < 1e-6) continue;
+    for (let y = max(0, Math.ceil(min(ay, by, cy))), Y = min(CELL - 1, max(ay, by, cy)); y <= Y; y++) for (let x = max(0, Math.ceil(min(ax, bx, cx))), X = min(CELL - 1, max(ax, bx, cx)); x <= X; x++) {
+      const u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / size, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / size; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) on[y * CELL + x] = 1;
+    }
+  }
+  return (x, y) => x >= 0 && y >= 0 && x < CELL && y < CELL ? on[floor(y) * CELL + floor(x)] : 0;
+}
+
+/** Streets from one crossing to the next, each {p, wide, room, lanes, halt, zebra}: the middle of the road as x, y, x, y ... from the square's corner; metres from curb to curb; metres of sidewalk to the left and right;
+ *  lanes as [metres to the left of the middle, 1 or -1 for along or against the line, who it is for]; whether traffic arriving at the start and at the end has a stop line; and the crosswalk there as [x, y, angle, length, depth]. */
+export function ways(marks, curbs, ground) {
+  const net = new Map(), key = (x, y) => floor(x / NET) * 1000 + floor(y / NET), put = (x, y, v) => { const k = key(x, y); let l = net.get(k); if (!l) net.set(k, l = []); l.push(v); };
+  const near = function* (x, y) { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yield* net.get(key(x + i * NET, y + j * NET)) || []; };
+  const lines = [], rights = []; for (let i = 0; i < marks.length; i += 7) { const m = { kind: marks[i], x: marks[i + 1], y: marks[i + 2], a: marks[i + 3], l: marks[i + 4], w: marks[i + 5] }; lines.push(m); put(m.x, m.y, m); }
+  for (let i = 0; i < curbs.length; i += 5) { const c = { curb: true, x: curbs[i], y: curbs[i + 1], a: curbs[i + 2], l: curbs[i + 3], f: curbs[i + 4] }; if (c.f & 4) put(c.x, c.y, c); else rights.push(c); }
+  const pieces = [];
+  for (const r of rights) {
+    const u = cos(r.a), v = sin(r.a); let best = null, gap = 1e9;   // the left curb of the same stretch
+    for (const o of [0, 20]) for (const c of near(r.x - v * o, r.y + u * o)) { if (!c.curb || abs(turnBy(c.a, r.a)) > .08 || abs(c.l - r.l) > .6 + r.l * .12) continue; const dx = c.x - r.x, dy = c.y - r.y, off = dy * u - dx * v; if (abs(dx * u + dy * v) < 1.6 && off > 3.5 && off < 36 && off < gap) { best = c; gap = off; } }
+    if (!best) continue; const x = (r.x + best.x) / 2, y = (r.y + best.y) / 2, half = gap / 2, inside = new Set(); for (const o of [-13, 0, 13]) for (const m of near(x - v * o, y + u * o)) if (!m.curb && m.l > 0) { const dx = m.x - x, dy = m.y - y, off = dy * u - dx * v, s = dx * u + dy * v; if (abs(off) < half && (m.kind === BIKE || m.kind === BUS ? abs(s) < r.l / 2 : abs(turnBy(m.a, r.a)) < .08 && abs(s) < 1.6 && abs(m.l - r.l) < .6 + r.l * .12)) { m.off = off; inside.add(m); } }
+    pieces.push({ x0: x - u * r.l / 2, y0: y - v * r.l / 2, x1: x + u * r.l / 2, y1: y + v * r.l / 2, a: r.a, l: r.l, wide: gap, from: r.f >> 5 & 1, to: r.f >> 6 & 1, lanes: between([...inside].map(m => ({ ...m })), half, best.f, r.f, r.a) });
+  }
+  // Join the stretches of a bent street.
+  const starts = new Map(), at = (x, y) => Math.round(x / 3) * 1000 + Math.round(y / 3); for (const p of pieces) if (!p.from) { const k = at(p.x0, p.y0); if (!starts.has(k)) starts.set(k, []); starts.get(k).push(p); }
+  const on = paved(ground), out = [], used = new Set(), follow = p => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of starts.get(at(p.x1, p.y1) + i * 1000 + j) || []) if (!used.has(n) && hypot(n.x0 - p.x1, n.y0 - p.y1) < 1.6 && abs(turnBy(n.a, p.a)) < .9) return n; };
+  pieces.sort((a, b) => b.from - a.from);
+  for (const first of pieces) {
+    if (used.has(first)) continue; const chain = [first]; used.add(first); for (let p = first, n; !p.to && (n = follow(p)); p = n) { used.add(n); chain.push(n); }
+    const main = chain.reduce((a, b) => b.l > a.l ? b : a), p = [first.x0, first.y0]; for (const c of chain) p.push(c.x1, c.y1); const long = chain.reduce((s, c) => s + c.l, 0); if (long < 6 || !main.lanes.length) continue;
+    const ends = [[p[0], p[1], first.a + Math.PI], [p.at(-2), p.at(-1), chain.at(-1).a]], half = main.wide / 2, halt = [], zebra = [];
+    ends.forEach(([x, y, a], e) => {   // what lies at this end, seen by someone arriving there
+      const u = cos(a), v = sin(a); halt[e] = 0; zebra[e] = null; let best = 9;
+      for (const m of near(x + u * 3, y + v * 3)) { if (m.curb) continue; const dx = m.x - x, dy = m.y - y, s = dx * u + dy * v, off = dy * u - dx * v; if (abs(cos(m.a - a)) > .5) continue;
+        if (m.kind === STOP) { if (abs(s) < 3 && abs(off) < half) halt[e] = 1; } else if ((m.kind === ZEBRA || m.kind === LINES || m.kind === LADDER) && s > 0 && s < best && abs(off) < 5) { best = s; zebra[e] = [m.x, m.y, m.a, m.l, m.w]; } }
+    });
+    const room = [1, -1].map(side => { const got = []; for (const c of chain) { const u = cos(c.a), v = sin(c.a); for (let s = 3; s < c.l - 2; s += 5) { let d = .7; for (; d < 9 && on(c.x0 + u * s - v * side * (c.wide / 2 + d), c.y0 + v * s + u * side * (c.wide / 2 + d)); d += .5); got.push(d - .2); } } got.sort((a, b) => a - b); return got[floor(got.length * .25)] || 0; });
+    out.push({ p, wide: main.wide, room, lanes: main.lanes, halt, zebra, long });
+  }
+  return out;
+}
+
+/** The lanes between two curbs, from the paint there. */
+function between(paint, half, fl, fr, way) {
+  const of = kind => paint.filter(m => m.kind === kind).map(m => m.off).sort((a, b) => a - b), solid = of(SOLID), red = of(RED), dash = of(DASH), double = of(DOUBLE), green = of(GREEN), out = [];
+  const edge = (side, f) => { const own = solid.filter(o => o * side > half * .25).map(abs), bus = red.filter(o => o * side > 0).map(abs), parked = f & 1 || f & 16 ? 2.4 : 0; if (bus.length) return max(...bus) + 1.65; let e = half - parked; if (own.length) { const line = min(...own); e = min(e, f & 16 ? line - 2.4 : line); } return e; };
+  const hi = edge(1, fl), lo = -edge(-1, fr); if (hi - lo < 2.2) return out; const ahead = f => f & 8 ? 1 : -1, one = ahead(fl) === ahead(fr);
+  const lay = (a, b, dir) => { const cuts = [a, ...dash.filter(d => d > a + 1.6 && d < b - 1.6), b]; for (let i = 1; i < cuts.length; i++) { let l = cuts[i - 1], h = cuts[i]; if (cuts.length > 2) { if (i === 1) l = max(l, h - 3.6); if (i === cuts.length - 1) h = min(h, l + 3.6); } const m = (l + h) / 2; out.push([m, dir, red.some(r => abs(r - m) < 1.6) ? COACH : CAR]); } };
+  if (one) lay(lo, hi, ahead(fl)); else { const mid = double.length ? double[floor(double.length / 2)] : (lo + hi) / 2; lay(lo, mid, 1); lay(mid, hi, -1); }
+  const bikes = paint.filter(m => m.kind === BIKE && (green.some(g => abs(g - m.off) < .6) || solid.some(s => abs(abs(s - m.off) - .8) < .4))); for (const m of bikes) { const dir = cos(m.a - way) > 0 ? 1 : -1; if (!out.some(l => l[2] === CYCLE && l[1] === dir && abs(l[0] - m.off) < 1)) out.push([m.off, dir, CYCLE]); }
+  return out;
+}

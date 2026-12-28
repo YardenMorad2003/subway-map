@@ -1,0 +1,125 @@
+// Builds the shapes of one square's streets: roads a little lower than the sidewalks, curbs, painted lines, ramps and parked cars. Runs in city-worker.js.
+// The data, site/data/g/, comes from tools/streets/pack.py, which describes it. Drawn by streets.js.
+import earcut from '../../vendor/earcut.js';
+import { ways } from './life-ways.js';
+import { DOOR, GRILLE, LID, wear } from './road-wear.js';
+
+export const SUNK = .15, CURB = .16;   // metres: how far the road lies below the sidewalk, how wide the curb stone is
+export const [ROAD, WALK, PLAZA, FACE, STONE, GUTTER, SETT] = [0, 1, 2, 3, 4, 5, 6];   // kinds of surface
+export const [SOLID, DASH, DOUBLE, ZEBRA, LINES, STOP, GREEN, BIKE, RED, HATCH, BUS, ARROW, LADDER, RAMP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];   // kinds of paint
+const CELL = 2000, TILE = 500, UNIT = 10, NET = 25, [LAMP, SEDAN, SUV, VAN, TRUCK, TAXI] = [0, 9, 10, 11, 12, 13];
+const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
+const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner */
+export function streets(b, pave = {}) {
+  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave), { marks, curbs } = lines(b.slice(8 + ground)), roads = ways(marks, curbs, out);
+  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0]))), { along: new Float32Array(kerbs(curbs, edges)), ways: roads });
+}
+
+/** Whether a place lies in one of the outlines. */
+function among(list = []) {
+  const boxes = list.map(r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; });
+  return (x, y) => list.some((r, k) => { const [a, b, c, d] = boxes[k]; if (x < a || x > c || y < b || y > d) return false; let in_ = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) in_ = !in_; return in_; });
+}
+/** Which way a surface runs, 256 for half a turn, by its longest edges. */
+function runs(r) { let s = 0, c = 0; for (let i = 0, n = r.length; i < n; i += 2) { const x = r[(i + 2) % n] - r[i], y = r[(i + 3) % n] - r[i + 1], a = Math.atan2(y, x) * 2, l = x * x + y * y; s += Math.sin(a) * l; c += Math.cos(a) * l; } return Math.round((Math.atan2(s, c) / 2 / Math.PI + 1) * 256) & 255; }
+
+function surfaces(b, edges, pave) {
+  let at = 0; const number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, signed = () => { const v = number(); return v & 1 ? -(v + 1) / 2 : v / 2; };   // the sign is the last bit
+  const P = [], A = [], I = [], tiles = [], old = among(pave.old);
+  for (let t = 0; t < 16; t++) {
+    const ox = t % 4 * TILE, oy = Math.floor(t / 4) * TILE, lists = [[], [], []], from = P.length / 3, corner = (x, h, y, kind, way, more = 0, aged = 0) => { P.push(x + ox, h, -(y + oy)); A.push(kind, way, more, aged); return P.length / 3 - 1; };
+    for (let n = signed(); n > 0; n--) {
+      const kind = signed(), way = signed(), rings = [], flat = [], holes = []; for (let r = signed(); r > 0; r--) { const ring = []; let x = 0, y = 0; for (let c = signed(); c > 0; c--) { x += signed(); y += signed(); ring.push(x / UNIT, y / UNIT); } rings.push(ring); }
+      const q = P.length / 3, r0 = rings[0] || [0, 0]; let mx = 0, my = 0; for (let i = 0; i < r0.length; i += 2) { mx += r0[i]; my += r0[i + 1]; } const aged = kind !== ROAD && old(mx * 2 / r0.length + ox, my * 2 / r0.length + oy) ? 255 : 0; rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < r.length; i += 2) { flat.push(r[i], r[i + 1]); corner(r[i], 0, r[i + 1], kind, way, 0, aged); } });
+      const list = lists[kind === ROAD ? 1 : 0]; for (const i of earcut(flat, holes)) list.push(q + i); if (kind !== ROAD) continue;
+      rings.forEach((r, k) => {   // the road is to the left of each edge
+        if ((area(r) > 0) === k > 0) { const back = []; for (let i = r.length - 2; i >= 0; i -= 2) back.push(r[i], r[i + 1]); r = back; } const m = r.length / 2, X = i => r[(i + m) % m * 2], Y = i => r[(i + m) % m * 2 + 1], cut = i => X(i) === X(i + 1) && (X(i) === 0 || X(i) === TILE) || Y(i) === Y(i + 1) && (Y(i) === 0 || Y(i) === TILE);
+        const side = i => { const x = X(i + 1) - X(i), y = Y(i + 1) - Y(i), l = Math.hypot(x, y) || 1; return [y / l, -x / l]; }, miter = (i, a) => { const p = cut(i - 1) ? a : side(i - 1), n = cut(i) ? a : side(i), x = p[0] + n[0], y = p[1] + n[1], l = Math.max(.7, (x * x + y * y) / 2); return [x / l, y / l]; };
+        for (let i = 0; i < m; i++) {
+          if (cut(i)) continue; const s = side(i), u = miter(i, s), v = miter(i + 1, s), x = X(i), y = Y(i), x2 = X(i + 1), y2 = Y(i + 1), way2 = Math.round(Math.atan2(y2 - y, x2 - x) / Math.PI * 128 + 256) & 255, granite = old((x + x2) / 2 + ox, (y + y2) / 2 + oy) ? 255 : 0; let a = corner(x, -SUNK, y, FACE, way2, 0, granite), c = corner(x2, -SUNK, y2, FACE, way2, 0, granite), d = corner(x2, 0, y2, FACE, way2, 0, granite), e = corner(x, 0, y, FACE, way2, 0, granite); lists[2].push(a, e, c, c, e, d);
+          a = corner(x, 0, y, STONE, way2, 0, granite); c = corner(x2, 0, y2, STONE, way2, 0, granite); d = corner(x2 + v[0] * CURB, 0, y2 + v[1] * CURB, STONE, way2, 0, granite); e = corner(x + u[0] * CURB, 0, y + u[1] * CURB, STONE, way2, 0, granite); lists[2].push(a, d, c, a, e, d);
+          a = corner(x, -SUNK, y, GUTTER, way2, 255); c = corner(x2, -SUNK, y2, GUTTER, way2, 255); d = corner(x2 - v[0] * .7, -SUNK, y2 - v[1] * .7, GUTTER, way2); e = corner(x - u[0] * .7, -SUNK, y - u[1] * .7, GUTTER, way2); lists[1].push(a, c, d, a, d, e);
+          const steps = Math.ceil(Math.hypot(x2 - x, y2 - y) / 12); let last = -1; for (let f = 0; f <= steps; f++) { const k = Math.floor((x + (x2 - x) * f / steps + ox) / NET) * 1000 + Math.floor((y + (y2 - y) * f / steps + oy) / NET); if (k === last) continue; last = k; let l = edges.get(k); if (!l) edges.set(k, l = []); l.push(x + ox, y + oy, x2 + ox, y2 + oy); }
+        }
+      });
+    }
+    for (const rings of pave.setts || []) {   // stone blocks lie on the road, each piece in the tile of its first corner
+      if (Math.min(3, Math.floor(rings[0][0] / TILE)) !== t % 4 || Math.min(3, Math.floor(rings[0][1] / TILE)) !== Math.floor(t / 4)) continue; const q = P.length / 3, way = runs(rings[0]), flat = [], holes = []; rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < r.length; i += 2) { flat.push(r[i], r[i + 1]); corner(r[i] - ox, 0, r[i + 1] - oy, SETT, way); } }); for (const i of earcut(flat, holes)) lists[1].push(q + i);
+    }
+    if (P.length / 3 === from) continue; const parts = lists.map(l => { const start = I.length; for (const i of l) I.push(i); return [start, l.length]; }); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = from * 3; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 2]); y1 = Math.max(y1, P[i + 2]); }
+    tiles.push({ parts, ball: [(x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2] });
+  }
+  return { position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles };
+}
+
+/** Undo the bundles of pack.py: marks as kind, x, y, angle, length, width and start of the dashes; curbs as x, y, angle, length and flags. x and y are the middle. */
+function lines(b) {
+  const [bundles, all, sorts] = new Uint32Array(b.buffer, 0, 3), marks = [], curbs = []; let at = 12; const one = n => { at += n; return b.subarray(at - n, at); }, two = n => { const lo = one(n), hi = one(n); return i => lo[i] | hi[i] << 8; };
+  const sort = one(sorts * 2), dx = two(bundles), y = two(bundles), turn = two(bundles), long = two(bundles), phase = one(bundles), many = one(bundles), which = one(all), off = two(all);
+  for (let i = 0, k = 0, x = 0; i < bundles; i++) {
+    x += dx(i); const a = turn(i) / 65536 * 2 * Math.PI, X = x / 65536 * CELL, Y = y(i) / 65536 * CELL, l = long(i) / 100;
+    for (const end = k + many[i]; k < end; k++) { const o = (off(k) - 32768) / 100, px = X - Math.sin(a) * o, py = Y + Math.cos(a) * o, kind = sort[which[k] * 2], wide = sort[which[k] * 2 + 1]; if (kind === 64) curbs.push(px, py, a, l, wide); else marks.push(kind, px, py, a, l, wide / 20, phase[i] / 256 * 12); }
+  }
+  return { marks, curbs };
+}
+
+/** Everything flat that is a rectangle, by tile and in the order of drawing: wear of the road, painted lines, patches and lids over them, and ramps. Each is four numbers for its place (x, y, angle, length) and four for its sort (kind, width, start of the pattern, one more). */
+function paint(marks, edges, ways, curbs, stone) {
+  const lists = Array.from({ length: 64 }, () => [[], []]), put = (layer, kind, x, y, turn, long, wide, start, more = 0) => { const [p, s] = lists[(Math.max(0, Math.min(3, Math.floor(y / TILE))) * 4 + Math.max(0, Math.min(3, Math.floor(x / TILE)))) * 4 + layer]; p.push(x, y, turn, long); s.push(kind, wide, start, more); };
+  const off = (x, y) => within(edges, x, y) < -.1;   // null, where no curb is near, counts as road
+  wear(ways, curbs, (over, ...v) => { const walk = v[0] === LID ? v[7] >= 3 : v[0] === DOOR || v[0] === GRILLE; if (off(v[1], v[2]) === walk) put(over ? 2 : 0, ...v); }, stone);
+  for (let i = 0; i < marks.length; i += 7) {
+    const [kind, x, y, turn, long, wide, start] = marks.slice(i, i + 7); if (kind !== ZEBRA && kind !== LINES && kind !== LADDER && off(x, y)) continue; put(1, kind, x, y, turn, long, wide, start, chance(x, y));
+    if (kind !== ZEBRA && kind !== LINES && kind !== LADDER) continue;
+    for (const end of [0, Math.PI]) {   // a ramp down to the road where people step off the curb
+      const ux = Math.cos(turn + end), uy = Math.sin(turn + end), px = x + ux * (long / 2 - 2.5), py = y + uy * (long / 2 - 2.5); let best = 7, way = 0; const seen = new Set();
+      for (const f of [0, 5]) for (const e of [edges.get(Math.floor((px + ux * f) / NET) * 1000 + Math.floor((py + uy * f) / NET))]) {
+        if (!e || seen.has(e)) continue; seen.add(e); for (let q = 0; q < e.length; q += 4) { const ex = e[q + 2] - e[q], ey = e[q + 3] - e[q + 1], over = ux * ey - uy * ex; if (Math.abs(over) < 1e-6) continue; const wx = e[q] - px, wy = e[q + 1] - py, s = (wx * ey - wy * ex) / over, t = (wx * uy - wy * ux) / over; if (s > 0 && s < best && t >= -.02 && t <= 1.02) { best = s; way = Math.atan2(-ex, ey); } }
+      }
+      if (best < 7 && Math.cos(way - turn - end) > .6) put(3, RAMP, px + ux * best, py + uy * best, way, 1.35, Math.min(wide * .62, 2.4), chance(x, y) * 12);
+    }
+  }
+  const all = lists.reduce((n, l) => n + l[0].length, 0), place = new Float32Array(all), sort = new Float32Array(all), spans = []; let at = 0;
+  lists.forEach(([p, s], k) => {
+    if (!p.length) return; place.set(p, at); sort.set(s, at); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < p.length; i += 4) { const h = p[i + 3] / 2; x0 = Math.min(x0, p[i] - h); x1 = Math.max(x1, p[i] + h); y0 = Math.min(y0, p[i + 1] - h); y1 = Math.max(y1, p[i + 1] + h); }
+    spans.push([k % 4, at, p.length, [(x0 + x1) / 2, -(y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 12]]); at += p.length;
+  });
+  return { place, sort, spans };
+}
+
+/** How far a place is inside the road, negative outside; null where no curb is near. The road is to the left of every edge. */
+function within(edges, x, y) {
+  let best = 1e9, sign = 0; const i = Math.floor(x / NET), j = Math.floor(y / NET);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+    const e = edges.get(a * 1000 + b); if (!e) continue; for (let q = 0; q < e.length; q += 4) {
+      const ex = e[q + 2] - e[q], ey = e[q + 3] - e[q + 1], px = x - e[q], py = y - e[q + 1], t = Math.max(0, Math.min(1, (px * ex + py * ey) / (ex * ex + ey * ey))), dx = px - ex * t, dy = py - ey * t, d = dx * dx + dy * dy, side = ex * py - ey * px;
+      if (d < best - 1e-6) { best = d; sign = side; } else if (d < best + 1e-6 && Math.abs(side) > Math.abs(sign)) sign = side;   // at a corner two edges are equally near
+    }
+  }
+  return best > 1e8 ? null : Math.sqrt(best) * (sign < 0 ? -1 : 1);
+}
+
+/** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there is made up. */
+function kerbs(curbs, edges) {
+  const O = [], taken = new Map(), key = (x, y) => Math.floor(x / 6) * 1000 + Math.floor(y / 6);
+  /** Room for a car: all of it on the road, and no other car there. */
+  const free = (x, y, ux, uy, long) => {
+    for (const s of [-1, 1]) for (const w of [-.8, .8]) { const d = within(edges, x + ux * s * long - uy * w, y + uy * s * long + ux * w); if (d === null || d < -.12) return false; }
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py] of taken.get(key(x + a * 6, y + b * 6)) || []) if (Math.hypot(px - x, py - y) < 5.1) return false;
+    const k = key(x, y); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, y]); return true;
+  };
+  for (let i = 0; i < curbs.length; i += 5) {
+    const [mx, my, turn, long, flags] = curbs.slice(i, i + 5), ends = flags >> 5, ux = Math.cos(turn), uy = Math.sin(turn), x = mx - ux * long / 2, y = my - uy * long / 2, out = flags & 4 ? 1 : -1, nx = -uy * out, ny = ux * out, seed = chance(x, y);   // (nx, ny) points away from the road
+    if (flags & 1) {
+      const busy = .58 + .34 * chance(y, x), in_ = flags & 16 ? 3.6 : 1.12, face = turn + (flags & 8 ? 0 : Math.PI); let at = ends & 1 ? 5.5 + seed * 2 : 2.8;
+      for (let k = 0; at < long - (ends & 2 ? 7 : 2.2); k++) {
+        const r = chance(x + k * 3.7, y - k), kind = r < .40 ? SEDAN : r < .83 ? SUV : r < .92 ? VAN : r < .955 ? TRUCK : TAXI, need = kind === TRUCK ? 8.4 : kind === VAN ? 6.9 : 5.9; if (chance(y + k * 1.9, x + k) > busy) { at += 5.7; continue; }
+        const s = at + need / 2 - .4, gap = in_ + (chance(k, x) - .5) * .16; const cx = x + ux * s - nx * gap, cy = y + uy * s - ny * gap; if (s + need / 2 < long && free(cx, cy, ux, uy, need / 2 - .7)) O.push(kind, cx, cy, face + (chance(k, y) - .5) * .035, 0); at += need + chance(k + x, y) * .5;
+      }
+    }
+    if (flags & 2 && long > 16) { const every = 38, first = (flags & 4 ? .25 : .75) * every; for (let s = long < every ? long * (flags & 4 ? .3 : .7) : first; s < long - 3; s += every) for (const out of [.55, 1.2]) { const lx = x + ux * s + nx * out, ly = y + uy * s + ny * out; if (within(edges, lx, ly) < -.3) { O.push(LAMP, lx, ly, Math.atan2(-ny, -nx), 0); break; } } }
+  }
+  return O;
+}

@@ -1,0 +1,86 @@
+// The shapes of people, and of people on bikes. life.js draws them; cars and buses are in car-shapes.js.
+// Metres. x points ahead, y up, z to the right. A person stands 1.75 m tall with the arms down, and the shader in life.js bends the limbs, each corner by the part of the body it belongs to.
+import * as THREE from 'three';
+import { Kit } from './thing-shapes.js';
+import { bike } from './bike-shapes.js';
+
+const { sin, cos, PI, max, min, hypot } = Math;
+/** What a corner of a body follows. On a bike the legs are drawn from the hip to the pedal, so their corners say how far along the bone they are instead of a height. */
+export const PART = { TRUNK: 0, LEG: 1, ARM: 2, HEAD: 3, SKIRT: 4, THIGH: 5, SHIN: 6, WHEEL: 7, CRANK: 8, FOOT: 9 };
+/** What it is coloured with. */
+export const CLOTH = { TOP: 0, LOW: 1, SKIN: 2, HAIR: 3, SHOE: 4, BAG: 5, DARK: 6, SLEEVE: 7, CALF: 8, LIGHT: 9, TAIL: 10 };
+/** What only some people have: bits of a number each person carries. The first eight can also be asked for by a corner, which vanishes on everyone else. */
+export const HAS = { LONG: 0, HAT: 1, PACK: 2, BAG: 3, COAT: 4, SKIRT: 5, PHONE: 6, SHORT: 7 };
+const { TRUNK, LEG, ARM, HEAD, SKIRT, THIGH, SHIN, WHEEL, CRANK, FOOT } = PART, { TOP, LOW, SKIN, HAIR, SHOE, BAG, DARK, SLEEVE, CALF, LIGHT, TAIL } = CLOTH;
+
+/** Collects round and flat parts into one geometry: `limb` is the part, the colour, what one must have (0 nothing, else 1 + a HAS), and the side (0 left, 255 right). */
+class Body {
+  constructor() { this.P = []; this.N = []; this.L = []; this.I = []; }
+  /** A skin over rings of [height, x, z, half depth, half width]; `fat` squares the outline off, `colour` may depend on the height. */
+  tube(rings, n, part, colour, { has = 0, side = .5, fat = 0, lids = '', keep } = {}) {
+    const from = this.P.length / 3, pts = rings.map(([y, x, z, a, b]) => Array.from({ length: n }, (_, i) => { const t = (i + .5) / n * 2 * PI, k = 1 + fat * .28 * sin(2 * t) ** 2; return [x + cos(t) * a * k, y, z + sin(t) * b * k]; })), g = new THREE.BufferGeometry(), P = pts.flat(2), I = [];
+    for (let r = 1; r < rings.length; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, q = [(r - 1) * n + i, (r - 1) * n + j, r * n + j, r * n + i]; if (keep && !keep(pts[r][i], pts[r - 1][j])) continue; I.push(q[0], q[2], q[1], q[0], q[3], q[2]); }
+    for (const [l, r] of [['a', 0], ['b', rings.length - 1]]) if (lids.includes(l)) for (let i = 1; i < n - 1; i++) I.push(...(l === 'a' ? [r * n, r * n + i, r * n + i + 1] : [r * n, r * n + i + 1, r * n + i]));
+    if (rings[0][0] > rings.at(-1)[0]) for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(P, g.attributes.normal.array, I, part, colour, has, side); return from;
+  }
+  /** Flat faces with hard edges, in the form a Kit makes them. */
+  hard(part, colour, draw, { has = 0, side = .5 } = {}) { const k = new Kit(); draw(k); const g = k.done(30); this.add([...g.position.array], [...g.normal.array].map(v => v / 127), [...g.index.array], part, colour, has, side); }
+  add(P, N, I, part, colour, has, side) { const from = this.P.length / 3; for (let i = 0; i < P.length; i += 3) { this.P.push(P[i], P[i + 1], P[i + 2]); this.N.push(N[i], N[i + 1], N[i + 2]); this.L.push(part, typeof colour === 'function' ? colour(P[i + 1], P[i], P[i + 2]) : colour, has, Math.round(side * 255)); } for (const i of I) this.I.push(from + i); }
+  done() { return { position: new THREE.Float32BufferAttribute(this.P, 3), normal: new THREE.BufferAttribute(new Int8Array(this.N.map(v => Math.round(max(-1, min(1, v)) * 127))), 3, true), limb: new THREE.BufferAttribute(new Uint8Array(this.L), 4), index: new THREE.BufferAttribute(new Uint16Array(this.I), 1) }; }
+}
+const only = k => k + 1;
+
+/** Trunk, head and arms, alike on foot and on a bike. */
+function upper(b, fine, arms = true) {
+  const n = fine ? 12 : 5;
+  b.tube(fine ? [[.865, 0, 0, .128, .182], [.95, -.004, 0, .126, .176], [1.04, 0, 0, .114, .157], [1.14, .004, 0, .108, .146], [1.26, .008, 0, .120, .160], [1.35, .004, 0, .118, .170], [1.42, -.004, 0, .102, .168], [1.468, -.012, 0, .080, .122], [1.505, -.012, 0, .060, .072]] : [[.88, 0, 0, .125, .175], [1.12, 0, 0, .115, .155], [1.38, 0, 0, .120, .190], [1.50, -.01, 0, .065, .085]], n, TRUNK, TOP, { fat: .35, lids: fine ? 'b' : 'ab' });
+  if (fine) b.tube([[1.47, -.012, 0, .054, .054], [1.56, .004, 0, .050, .049]], 8, HEAD, SKIN);
+  const c = 1.645, ball = (grow, x, rows, from, to) => Array.from({ length: rows + 1 }, (_, i) => { const t = from + (to - from) * i / rows, y = -cos(t), r = max(.02, sin(t)), jaw = y < 0 ? 1 + y * .16 : 1; return [c + y * (.122 + grow), x + (y < 0 ? .012 * -y : 0), 0, r * (.098 + grow) * jaw, r * (.077 + grow) * jaw]; });
+  b.tube(ball(0, 0, fine ? 8 : 3, .25, PI - .1), fine ? 12 : 5, HEAD, fine ? SKIN : (y, x) => y > 1.70 || x < -.03 ? HAIR : SKIN, { lids: fine ? 'b' : 'ab' });
+  if (fine) { b.hard(HEAD, SKIN, k => { const p = [[.092, 1.665, 0], [.094, 1.620, .016], [.094, 1.620, -.016], [.120, 1.622, 0]]; k.face([p[0], p[1], p[3]], '#fff', 0, [0, 1.63, 0]); k.face([p[0], p[2], p[3]], '#fff', 0, [0, 1.63, 0]); k.face([p[1], p[2], p[3]], '#fff', 0, [0, 1.7, 0]); }); for (const s of [-1, 1]) b.tube([[1.612, -.004, s * .077, .010, .006], [1.640, -.006, s * .083, .020, .009], [1.665, -.010, s * .081, .016, .008]], 5, HEAD, SKIN, { lids: 'ab' });
+    // Hair: a cap that leaves the face free, and for some a length of it down the back.
+    b.tube(ball(.014, -.012, 7, PI * .30, PI), 14, HEAD, HAIR, { lids: 'b', keep: p => p[1] > 1.715 || p[0] < .012 + (p[1] - 1.66) * .25 });
+    b.tube([[1.745, -.030, 0, .088, .088], [1.64, -.045, 0, .085, .100], [1.54, -.060, 0, .070, .098], [1.44, -.082, 0, .050, .090], [1.38, -.090, 0, .030, .070]], 10, HEAD, HAIR, { has: only(HAS.LONG), lids: 'b', keep: p => p[0] < .005 });
+    b.tube([[1.685, -.004, 0, .118, .098], [1.73, -.006, 0, .116, .097], [1.785, -.012, 0, .086, .072], [1.805, -.014, 0, .03, .025]], 12, HEAD, BAG, { has: only(HAS.HAT), lids: 'b' }); b.hard(HEAD, BAG, k => { const r = q => [q === 0 ? .085 : q === 4 ? .085 : .19 - .05 * Math.abs(q - 2) ** 1.5 * .5, 1.700, (q - 2) * .040]; for (let q = 0; q < 4; q++) k.sheet([[.07, 1.712, (q - 2) * .040], r(q), r(q + 1), [.07, 1.712, (q - 1) * .040]], '#fff', 0); }, { has: only(HAS.HAT) });
+  }
+  if (arms) for (const s of [-1, 1]) {
+    const side = (s + 1) / 2, z = s * .205; b.tube(fine ? [[1.452, -.008, s * .140, .040, .030], [1.428, -.008, s * .168, .050, .038], [1.38, -.008, s * .184, .052, .041], [1.30, -.007, s * .191, .048, .040], [1.20, -.006, s * .196, .043, .038], [1.11, -.004, s * .200, .040, .037], [.99, 0, s * .204, .036, .034], [.865, .004, s * .204, .030, .029]] : [[1.44, 0, s * .17, .055, .05], [1.11, 0, z + s * .01, .045, .042], [.80, .01, z + s * .01, .032, .028]], fine ? 8 : 4, ARM, y => y < (fine ? 1.17 : .9) ? fine ? SLEEVE : SKIN : TOP, { side, lids: 'ab' });
+    if (fine) b.tube([[.875, .006, z + s * .010, .024, .021], [.83, .012, z + s * .010, .038, .017], [.77, .018, z + s * .008, .034, .015], [.715, .022, z + s * .002, .018, .010]], 7, ARM, SKIN, { side, lids: 'ab' });
+  }
+}
+
+export function person(fine) {
+  const b = new Body(); upper(b, fine); const n = fine ? 9 : 4;
+  for (const s of [-1, 1]) {
+    const side = (s + 1) / 2, z = s * .088; b.tube(fine ? [[.93, 0, z * .95, .104, .076], [.84, 0, z, .096, .080], [.70, .004, z, .082, .074], [.56, .008, z, .068, .062], [.49, .010, z, .064, .058], [.40, -.004, z, .064, .056], [.28, -.008, z, .058, .052], [.16, -.004, z, .052, .048], [.075, -.002, z, .054, .050]] : [[.92, 0, z, .105, .085], [.50, .005, z, .066, .060], [.06, 0, z, .055, .050]], n, LEG, y => y < .5 ? CALF : LOW, { side, lids: 'a' });
+    if (fine) { b.tube([[0, .030, z, .118, .042], [.028, .030, z, .130, .046], [.050, .020, z, .118, .043], [.085, -.020, z, .068, .040], [.115, -.022, z, .050, .038]], 10, LEG, (y, x) => y < .02 ? DARK : SHOE, { side, lids: 'ab' }); } else b.tube([[0, .04, z, .13, .05], [.08, -.01, z, .07, .045]], 4, LEG, SHOE, { side, lids: 'ab' });
+  }
+  // The lower part of a coat, a skirt, and bags.
+  const m = fine ? 14 : 6; b.tube(fine ? [[1.08, 0, 0, .118, .160], [.94, 0, 0, .138, .186], [.78, 0, 0, .150, .196], [.60, 0, 0, .160, .206]] : [[1.05, 0, 0, .125, .17], [.60, 0, 0, .165, .21]], m, SKIRT, TOP, { has: only(HAS.COAT), fat: .2 });
+  b.tube(fine ? [[1.03, 0, 0, .118, .160], [.92, 0, 0, .136, .184], [.74, 0, 0, .152, .200], [.54, 0, 0, .178, .222]] : [[1.02, 0, 0, .125, .17], [.54, 0, 0, .178, .225]], m, SKIRT, LOW, { has: only(HAS.SKIRT), fat: .1 });
+  if (fine) {
+    b.tube([[1.02, -.185, 0, .062, .135], [1.06, -.195, 0, .085, .150], [1.24, -.195, 0, .088, .150], [1.38, -.180, 0, .070, .135], [1.44, -.165, 0, .035, .09]], 10, TRUNK, BAG, { has: only(HAS.PACK), fat: .8, lids: 'ab' });
+    for (const s of [-1, 1]) b.hard(TRUNK, BAG, k => { const p = [[-.10, 1.45], [-.01, 1.487], [.085, 1.42], [.128, 1.28], [.105, 1.14]]; for (let i = 1; i < p.length; i++) k.sheet([[...p[i - 1], s * .080], [...p[i], s * .092], [...p[i], s * .128], [...p[i - 1], s * .116]], '#fff', 0); }, { has: only(HAS.PACK) });
+    b.hard(TRUNK, BAG, k => { k.box(-.15, .13, .72, .96, .235, .325, '#fff', 0); k.sheet([[-.10, .96, .28], [-.02, 1.475, .135], [.02, 1.475, .135], [.09, .96, .28], [.07, .96, .28], [0, 1.45, .14], [-.08, .96, .28]], '#fff', 0); }, { has: only(HAS.BAG) });
+    b.hard(ARM, DARK, k => k.box(.035, .044, .70, .84, .175, .245, '#fff', 0), { has: only(HAS.PHONE), side: 1 });
+  } else { b.tube([[1.03, -.19, 0, .08, .14], [1.42, -.18, 0, .07, .13]], 4, TRUNK, BAG, { has: only(HAS.PACK), lids: 'ab' }); b.tube([[.72, 0, .28, .13, .05], [.96, 0, .28, .12, .04]], 4, TRUNK, BAG, { has: only(HAS.BAG), lids: 'ab' }); }
+  return b.done();
+}
+
+/** Where things are on a bike: hubs, the middle of the pedals and the hip of the one who rides. */
+export const RIDE = { back: [-.50, .335], front: [.54, .335], crank: [-.06, .29], hip: [-.24, .97], arm: .165, r: .335 };
+export function cyclist(fine) {
+  const b = new Body(), lean = .42, { back, front, crank, hip } = RIDE, bent = ([x, y, z]) => { const dy = y - .93; return [hip[0] + x * cos(lean) + dy * sin(lean), hip[1] + dy * cos(lean) - x * sin(lean), z]; };
+  // The body leans over the bars; the head stays upright.
+  const start = b.P.length; upper(b, fine, false); const neck = bent([0, 1.5, 0]); for (let i = start; i < b.P.length; i += 3) { const p = b.P.slice(i, i + 3), k = b.L[i / 3 * 4] === HEAD; const q = k ? [neck[0] + p[0] + .035, neck[1] + p[1] - 1.5, p[2]] : bent(p); for (let d = 0; d < 3; d++) b.P[i + d] = q[d]; if (!k) { const [x, y] = b.N.slice(i, i + 2); b.N[i] = x * cos(lean) + y * sin(lean); b.N[i + 1] = y * cos(lean) - x * sin(lean); } b.L[i / 3 * 4] = TRUNK; }
+  const pipe = (pts, r, colour, part = TRUNK, sides = fine ? 6 : 3, o = {}) => b.hard(part, colour, k => k.pipe(pts, r, sides, '#fff', 0, 'ab'), o), sh = bent([0, 1.42, 0]);
+  for (const s of [-1, 1]) {
+    const side = (s + 1) / 2, elbow = [sh[0] + .20, sh[1] - .20, s * .27], hand = [.40, 1.045, s * .25]; pipe([[sh[0], sh[1], s * .17], [(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225]], [.056, .048], TOP); pipe([[(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225], elbow, hand], [.048, .042, .030], SLEEVE); if (fine) pipe([[.36, 1.05, s * .25], [.43, 1.04, s * .25]], .034, SKIN);
+    // Bones: x is ahead of the bone, y runs from 0 at its top to 1 at its foot, z across.
+    const n = fine ? 8 : 4, z = s * .095; b.tube([[0, 0, z, .088, .076], [.5, 0, z, .074, .066], [1, 0, z, .058, .054]], n, THIGH, LOW, { side, lids: 'ab' }); b.tube([[0, 0, z, .058, .054], [.35, -.006, z, .058, .050], [1, 0, z, .040, .036]], n, SHIN, CALF, { side, lids: 'ab' });
+    b.hard(FOOT, SHOE, k => k.loft([[[-.09, -.03, z + .032], [.15, -.03, z + .034], [.15, -.03, z - .034], [-.09, -.03, z - .032]], [[-.09, 0, z + .032], [.15, -.008, z + .030], [.15, -.008, z - .030], [-.09, 0, z - .032]], [[-.08, .045, z + .028], [.02, .035, z + .028], [.02, .035, z - .028], [-.08, .045, z - .028]]], '#fff', 0, 'ab'), { side });
+  }
+  bike(b, fine, RIDE, PART, CLOTH, only(HAS.PACK));
+  return b.done();
+}
