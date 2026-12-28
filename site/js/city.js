@@ -35,7 +35,7 @@ import { KINDS as THINGS } from './thing-shapes.js';
 import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
 import { apart, free, lean, once } from './bytes.js';
-const T = 14, CELL = 2000, AFAR = 30000, LATER = { 'bridges.json': 700, 'tall_nj.json': 800, 'piers.json': 900, 'tall_metro.json': 5200, 'wide.json': 5200 };   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js. LATER: files for the whole map that can wait as long as a square so far away; others come first
+const NOTHING = [{ start: 0, count: 0, materialIndex: 1 }], T = 14, CELL = 2000, AFAR = 30000, LATER = { 'bridges.json': 700, 'tall_nj.json': 800, 'piers.json': 900, 'tall_metro.json': 5200, 'wide.json': 5200 };   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js. LATER: files for the whole map that can wait as long as a square so far away; others come first
 
 /** Lay the aerial photo over a flat surface. */
 function photographed(m, real, kind, lawns) {
@@ -251,7 +251,8 @@ ${ROOF}
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
     }
-    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain, sees); } for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
+    let spared = !this.small;   // on phones, one of those out of sight goes to the graphics card with each picture, so that its lists are not kept here
+    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain, sees); else if (!spared && m.geometry.index.array) { spared = m.visible = true; m.geometry.groups = NOTHING; } } for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
   }
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows. */
   dress(m, plain, sees, k = 1, dull = this.afar(m.userData.box)) {
