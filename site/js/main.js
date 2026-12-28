@@ -80,8 +80,11 @@ function shine(D, ms, dt) {
   sun.intensity = a.strong + (b.strong - a.strong) * k;
   S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
   const got = setLight(b, S.sun, S.day, k, D), sky_ = got.sky.multiplyScalar(above), pale = sky_.r * .3 + sky_.g * .59 + sky_.b * .11, all = got.sun.clone().add(sky_.lerp(new THREE.Color(pale, pale, pale), .4)), own = city.shadow.material.own, u = city.earth.sky.material.uniforms; own.uSunPart.value.set([got.sun.r / all.r, got.sun.g / all.g, got.sun.b / all.b]); own.uAmount.value = k; u.uSunTint.value.copy(b.sun).multiplyScalar(.10 + .90 * S.day); u.uSkyTint.value.copy(b.sky).multiplyScalar(.07 + .93 * S.day);
-  if (ms > (S.dazzle?.due || 0)) { const p = camera.position, w = S.sun, far = 700 / Math.hypot(w.x, w.z); S.dazzle = { due: ms + 200, on: !city.hidden({ x: p.x + w.x * far, y: p.y + w.y * far, z: p.z + w.z * far }, p.x, -p.z, p.y) }; }   // is the sun in view?
-  develop(k, D, S.day, S.up, S.dazzle.on, dt, renderer.domElement);
+  if (ms > (S.lit?.due || 0) || dt > 1) {   // is the sun in view, and how much of the street ahead does it reach?
+    const p = camera.position, t = controls.target, w = S.sun, far = 700 / Math.hypot(w.x, w.z), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, dark = (x, z, y = 1) => city.hidden({ x: x + w.x * far, y: y + w.y * far, z: z + w.z * far }, x, -z, y); let n = 0;
+    if (D < 420) for (let i = 0; i < 6; i++) { const d = l * .6 + 8 + i * 9; if (dark(p.x + dx / l * d, p.z + dz / l * d)) n++; } S.lit = { due: ms + 200, seen: D < 420 && !dark(p.x, p.z, p.y), shaded: n / 6 + (D < 200 ? .55 * openSky.leafy(city, p.x + dx / l * 20, p.z + dz / l * 20) : 0) };
+  }
+  develop(k, D, S.day, S.up, S.lit.seen, S.lit.shaded, dt, renderer.domElement);
 }
 
 // --- moving the camera -----------------------------------------------------------
@@ -307,12 +310,12 @@ function frame(ms, force) {
   if (close) {
     shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z);
   } sun.position.copy(S.sun).multiplyScalar(2200);
-  if (D > 170) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
+  if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z); }   // a wall in the way, down in the streets
   tracks.sink(city.earth.amount * (1 - THREE.MathUtils.smoothstep(D, 700, 1500)), city.lanes.object.visible, D);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
-  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
+  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid);
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; const v = camera.position.clone().sub(controls.target), lean = D < 7500 ? .3 : 0;   // the more the view leans, the more of it lies ahead
     city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);
@@ -320,7 +323,7 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   if (force || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0) shadows.next(force);   // shadows are costly, and nobody sees them lag a frame
-  const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.lit !== S.night) { S.lit = S.night; legend(); } }
+  const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
@@ -359,7 +362,7 @@ const painted = () => schools?.on ? 'schools' : people?.on ? people.homes ? 'hom
 const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => kind === 'schools' ? schools : people;
 /** Show or hide the colours of one such layer. */
 function paint(kind, on) {
-  const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.lit = null; S.panel = 0; S.still = performance.now();
+  const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.keyed = null; S.panel = 0; S.still = performance.now();
   top(kind, on); if (!on) { if (S.area || S.home || S.district || S.school) act.clear(); return; } legend();
   if (dist() < 9000 && kind === 'people' && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
 }

@@ -71,7 +71,7 @@ export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('pr
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); found = mix(found, lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen), k); } }` });
 export const TELL = { YARD, GREEN, DECK };
 
-const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray) { return mix(aired(c * uTone, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); }`;
+const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;
 const flatVertex = 'attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 const flatFragment = `${PHOTO} ${SURFACE} ${FINISH} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
   void main() {
@@ -179,7 +179,7 @@ const PLANTED = `uniform sampler2D uPlan; uniform vec3 uPlanAt; attribute vec2 p
   int ground(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; if (min(u.x, u.y) < 0. || max(u.x, u.y) > 1.) return 0; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5); }`;
 const shaded = { vertex: '\n#include <common>\n#include <shadowmap_pars_vertex>\n', world: 'vec3 transformedNormal = normalize(mat3(viewMatrix) * vec3(0., 1., 0.)); vec4 worldPosition = vec4(at, 1.);\n#include <shadowmap_vertex>\n', fragment: '\n#include <common>\n#include <packing>\n#include <bsdfs>\n#include <lights_pars_begin>\n#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>\n' + `${FINISH} ${SKYLIGHT} uniform vec3 uSunPart; uniform float uAmount;
   /** The light on level ground, the same as groundShade() in light.js gives the lawn around. */
-  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.88)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .65), uAmount); }` };
+  vec3 light(float sun) { vec3 k = pow((1. - uSunPart) * openAt(vWorld) + uSunPart * sun, vec3(.71 + .13 * uFilm.x)); return mix(vec3(1. - uDark * (1. - sun)), mix(k, vec3(dot(k, vec3(.3, .59, .11))), .30), uAmount); }` };
 
 /** Blades of grass: four to a tuft. They take their colour from lawn(), so they melt into the ground. */
 function blades(step, side) {
@@ -196,7 +196,7 @@ const bladeVertex = `${PHOTO} ${NOISE} ${PLANTED} attribute vec4 blade; uniform 
     if (tall > .004) { float thick = 1. + far * .16; at.xz += vec2(blade.x, blade.z) * thick; float sway = .25 * sin(uWind * 1.6 + map.x * .35 + map.y * .21); at.y += blade.y * tall; at.xz += (vec2(blade.w, blade.w * fract(own * 9.)) + sway) * tall * blade.y; } vWorld = at; gl_Position = tall > .004 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world}
   }`;
 const bladeFragment = `uniform float uDay, uDark; varying vec3 vColour, vWorld; varying float vUp; ${shaded.fragment}
-  void main() { vec3 c = vColour * mix(.55, 1.75, vUp) * light(getShadowMask()); gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+  void main() { gl_FragColor = vec4(finish(vColour * mix(.55, 1.75, vUp), vWorld - cameraPosition, light(getShadowMask())), 1.);
     #include <colorspace_fragment>
   }`;
 
@@ -209,8 +209,8 @@ function stones(side) {
 const stoneVertex = `${NOISE} ${PLANTED} attribute vec3 foot; uniform float uLawn, uReach; varying vec3 vN, vOwn; varying float vSeed; ${shaded.vertex}
   void main() { float c = .8727, s = .4883; vec2 mid = patch_ + foot.xy; float far = distance(vec3(mid.x, 0., mid.y), cameraPosition), up = far < uReach && ground(mid) == ${GRAVES + 1} ? uLawn * (1. - smoothstep(uReach * .8, uReach, far)) : 0.; vec3 at = vec3(mid.x, 0., mid.y) + vec3(position.x, position.y * up, position.z); vN = normal; vOwn = position; vSeed = foot.z; vWorld = at; gl_Position = up > .01 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world} }`;
 const stoneFragment = `precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uDay, uDark; uniform vec3 uSunAt; varying vec3 vWorld, vN, vOwn; varying float vSeed; ${shaded.fragment}
-  void main() { vec3 c = vSeed < .45 ? vec3(.40, .39, .37) : vSeed < .70 ? vec3(.25, .245, .24) : vSeed < .84 ? vec3(.34, .24, .21) : vec3(.10, .10, .105); c *= .5 + texture(uGround, vec3((vOwn.xy + vOwn.zy) * .8 + vSeed * 9., 1.)).r; float sunny = max(dot(vN, uSunAt), 0.) * getShadowMask(); c *= (.50 + .75 * sunny) * mix(1., openAt(vWorld), .7 * uAmount); c *= mix(.6, 1., smoothstep(0., .25, vOwn.y));
-    gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+  void main() { vec3 c = vSeed < .45 ? vec3(.40, .39, .37) : vSeed < .70 ? vec3(.25, .245, .24) : vSeed < .84 ? vec3(.34, .24, .21) : vec3(.10, .10, .105); c *= .5 + texture(uGround, vec3((vOwn.xy + vOwn.zy) * .8 + vSeed * 9., 1.)).r; float sunny = max(dot(vN, uSunAt), 0.) * getShadowMask(); c *= 1.25 * mix(.6, 1., smoothstep(0., .25, vOwn.y));
+    gl_FragColor = vec4(finish(c, vWorld - cameraPosition, light(min(1., 1.2 * sunny))), 1.);
     #include <colorspace_fragment>
   }`;
 
@@ -224,8 +224,8 @@ const shrubVertex = `${PHOTO} ${NOISE} ${PLANTED} attribute vec3 foot, leaf; uni
   void main() { vec2 mid = patch_ + foot.xy; float far = distance(vec3(mid.x, 0., mid.y), cameraPosition), up = 0.; vec3 seen = vec3(0.); if (far < uReach && foot.z < .25 + .7 * cloudy(mid / 9.) && ground(mid) == ${OPEN} && ground(mid + .8) == ${OPEN} && ground(mid - .8) == ${OPEN}) { seen = photo(mid, vec2(1.3, 0.), vec2(0., 1.3)); up = step(.42, greenness(seen)) * uLawn * (1. - smoothstep(uReach * .75, uReach, far + foot.z * uReach * .2)); }
     vec3 at = vec3(mid.x, 0., mid.y) + position * up; at.xz += vec2(.04, .03) * position.y * sin(uWind * 1.7 + mid.x); vN = normal; vLeaf = leaf; vUp = position.y; vWorld = at; vColour = mix(vec3(.085, .135, .038), vec3(.145, .175, .060), foot.z) * (.8 + .5 * fract(foot.z * 17.)); gl_Position = up > .01 ? projectionMatrix * viewMatrix * vec4(at, 1.) : vec4(2., 2., 2., 1.); ${shaded.world} }`;
 const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArray uLeaves; uniform float uDay, uDark; uniform vec3 uSunAt; varying vec3 vWorld, vN, vLeaf, vColour; varying float vUp; ${shaded.fragment}
-  void main() { vec4 t = texture(uLeaves, vLeaf, -.5); if (t.a < .42) discard; float sunny = max(dot(normalize(vN), uSunAt), 0.) * getShadowMask(); vec3 c = vColour * t.rgb / vec3(.13, .23, .055) * mix(.40, 1.1, smoothstep(0., .8, vUp)) * (.55 + .85 * sunny) * mix(1., openAt(vWorld), .7 * uAmount);
-    gl_FragColor = vec4(finish(c, vWorld - cameraPosition), 1.);
+  void main() { vec4 t = texture(uLeaves, vLeaf, -.5); if (t.a < .42) discard; float sunny = max(dot(normalize(vN), uSunAt), 0.) * getShadowMask(); vec3 c = vColour * t.rgb / vec3(.13, .23, .055) * mix(.40, 1.1, smoothstep(0., .8, vUp)) * 1.4;
+    gl_FragColor = vec4(finish(c, vWorld - cameraPosition, light(min(1., 1.2 * sunny))), 1.);
     #include <colorspace_fragment>
   }`;
 
