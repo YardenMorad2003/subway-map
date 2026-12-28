@@ -32,7 +32,7 @@ export class OpenSky {
       }`);
     this.blur = pass(from(this.rough), `void main() {   // places inside houses count for nothing, so that walls find the light of the street in front of them
         vec4 sum = vec4(0.); float all = 0., tall = 0.; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec4 t = texture2D(uFrom, vUv + vec2(i, j) / ${n}.); float w = (step(.01, t.r) + .002) * (i * i + j * j > 7 ? .4 : 1.); sum += vec4(t.rgb, t.a * t.b) * w; tall += t.b * w; all += w; }
-        float o = sum.r / all; gl_FragColor = vec4(mix(.50, 1., pow(o, .85)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
+        float o = sum.r / all; gl_FragColor = vec4(mix(.42, 1., pow(o, .85)), sum.g / all, sum.b / all, sum.a / max(tall, .0001));   // walls hand light on to each other, so it never gets quite dark
       }`);
     // Everything around the camera. Which house stands where is right, its colour and windows are not known here.
     this.around = null; this.make = sky => pass({ ...from(this.high), ...sky, uEye: { value: new THREE.Vector4() }, uBox: { value: new THREE.Vector2() } }, `${SKY} ${AROUND} uniform vec4 uEye; uniform vec2 uBox;
@@ -82,6 +82,13 @@ export class OpenSky {
       p.crown.matrixWorld.makeTranslation(p.mesh.position.x, 0, p.mesh.position.z); crowns.push(p.crown);
     }
     this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
+  }
+  /** How thickly the trees stand around a place in the map's axes, 0 to 1: about a dozen within 28 metres close the roof of leaves over a street. */
+  leafy(city, x, z) {
+    let n = 0; if (city.trees.object.visible) for (const c of city.trees.cells.values()) for (const p of c.parts) {
+      const u = x - p.mesh.position.x, v = z - p.mesh.position.z, a = p.mesh.geometry.attributes.tree.array; if (!p.mesh.visible || Math.abs(p.x + 250 - x) > 540 || Math.abs(p.y + 250 + z) > 540) continue; for (let i = 0; i < p.n * 4; i += 4) if ((a[i] - u) ** 2 + (a[i + 1] - v) ** 2 < 784) n++;
+    }
+    return Math.min(1, n / 12);
   }
   ready() { const { n, side } = this; light.uOpen.value.sourceTexture = this.renderer.properties.get(this.done.texture).__webglTexture; light.uAround.value.set([n / (n + side), side / n, .5 * (1 - 4 / side)], 1); }
 }
