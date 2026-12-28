@@ -264,9 +264,10 @@ test('trains are underground where the subway runs in a tunnel, and in the open 
 
 test('the squares have whole shapes, and everything stands somewhere in the area', () => {
   const d = json('squares.json'), size = zlib.inflateRawSync(Buffer.from(d.data, 'base64')).length; assert.equal(size, d.parts.reduce((a, [, ...v]) => a + v.reduce((a, [, n, faces]) => a + n * 8 + faces * 6, 0), 0));
-  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && v[i][2] <= v[i - 1][2], name); }
+  for (const [name, ...v] of d.parts) { assert.ok(v.length && v.every(([step, n, faces]) => step > 0 && n > 2 && n < 65536 && faces > 0), name); for (let i = 1; i < v.length; i++) assert.ok(v[i][3] > v[i - 1][3] && (v[i][2] <= v[i - 1][2] || name === 'bryant lawn'), name); }   // the lawn is only for the view from above
   for (const p of d.put) { assert.ok(p.length === 7 && p.every(Number.isFinite) && d.parts[p[0]] && p[5] > 0 && p[6] >= 0 && p[6] < 256); assert.ok(Math.abs(p[1]) < 30000 && Math.abs(p[2]) < 30000, d.parts[p[0]][0]); }
   for (const s of d.screens) assert.ok(s[5] > s[4] && Math.hypot(s[2] - s[0], s[3] - s[1]) > .5 && Math.hypot(s[0] + 2990, s[1] - 3100) < 500, String(s));
+  for (const b of d.boards) assert.ok(b[5] > b[4] && Math.hypot(b[2] - b[0], b[3] - b[1]) > 1 && (b[6] === 0 || b[6] === 2) && (b.length === 8 || b.length === 11 && b[10] <= b[4]), String(b));
   // The Statue of Liberty stands on her pedestal, which is one of the famous buildings (47 m), and holds her torch 93 m up.
   const raw = zlib.inflateRawSync(Buffer.from(d.data, 'base64')); let at = 0; for (const [name, ...v] of d.parts) { if (name === 'liberty') { const [step, n] = v[0]; let z = 0, top = 0; for (let i = 0; i < n; i++) { const q = raw[at + n * 4 + i] | raw[at + n * 5 + i] << 8; z += q & 1 ? -(q + 1) / 2 : q / 2; top = Math.max(top, z); } const p = d.put.find(p => d.parts[p[0]][0] === name); assert.ok(Math.abs(p[3] + top * step * p[5] - 93) < 1.5, String(p[3] + top * step)); } for (const [, n, faces] of v) at += n * 8 + faces * 6; }
   for (const name of ['washington arch', 'unisphere', 'liberty', 'wonder wheel', 'red steps', 'bull']) assert.ok(d.put.some(p => d.parts[p[0]][0] === name), name);
