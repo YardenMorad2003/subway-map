@@ -64,8 +64,8 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
 const HOURS = [
   [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
   [-.07, '#6a789c', '#223a72', '#93a8da', .50, '#a9b8dc', 1.75, '#807c80', '#5a3426'],
-  [.00, '#d2a68c', '#3a5288', '#ff9c58', 3.60, '#bcc5de', 1.75, '#a89080', '#a85420'],
-  [.10, '#e4ccaa', '#4470b0', '#ffc98a', 5.80, '#cbd3e6', 1.66, '#bda284', '#8a5a24'],
+  [.00, '#d2a68c', '#3a5288', '#ff9c58', 3.60, '#c8c2d4', 1.75, '#a89080', '#a85420'],
+  [.10, '#e4ccaa', '#4470b0', '#ffc98a', 5.80, '#d9d2d8', 1.66, '#bda284', '#8a5a24'],
   [.32, '#cbdae6', '#3468b0', '#ffe4bc', 5.60, '#d2ddf2', 1.62, '#bda88c', '#54422a'],
   [1.0, '#c8dae8', '#2c62ae', '#ffecd0', 4.90, '#d8e3f5', 1.70, '#bfac92', '#2c2618'],
 ].map(([up, ...v]) => [up, ...v.map(c => typeof c === 'string' ? new THREE.Color(c) : c)]);
@@ -92,7 +92,7 @@ export function groundShade() {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.32 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .30); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+      if (uAmount > 0.) { vec3 real = pow((1. - uSunPart) * openAt(vGround) + uSunPart * sun, vec3(.32 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .48); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;
