@@ -2,6 +2,7 @@
 import earcut from '../vendor/earcut.js';
 import { bytes } from './bytes.js';
 import { STEP, axis, blocks, city, read, unzip } from './shapes.js';
+import { likely as usual } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
 import { keep, places } from './front-places.js';
@@ -31,8 +32,8 @@ function likely(x, y, h, floor) {
   const a = scatter(x, y), b = scatter(y, x), kind = h < 13 ? floor < 420 ? HOUSE : floor < 900 && a < .6 ? BRICK : WORKS : h < 32 ? a < .55 ? BRICK : a < .8 ? SLAB : PANEL : a < .4 ? GLASS : a < .75 ? SLAB : BRICK, of = kinds[kind];
   return of ? of[Math.floor(b * of.length)] : 0;
 }
-/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, and a number that differs per building. */
-const paint = (W, L, at, axis, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, 0); };
+/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style. */
+const paint = (W, L, at, axis, foot, seed, way = 0, style = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, style * 6); };
 
 function buildings(list, ox, oy, known, tiled = false) {
   const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length;
@@ -40,17 +41,17 @@ function buildings(list, ox, oy, known, tiled = false) {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) I = parts[(h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3];
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)));
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r))), style = usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
     const gable = n === 4 && looks.palette[at]?.[3] === HOUSE && h > 4.5 && h < 13, top = gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
     for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
-      P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone, 0, seed, way); paint(W, L, at, tone, 255, seed, way);
+      P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone, 0, seed, way, style); paint(W, L, at, tone, 255, seed, way, style);
       const a = q + i * 2, c = q + ((i + 1) % n) * 2; I.push(a, c, a + 1, a + 1, c, c + 1);
     }
     if (gable) {   // a pitched roof, its ridge along the longer side
       const c = i => [r[i * 2 % 8] - ox, r[i * 2 % 8 + 1] - oy], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), s = len(c(0), c(1)) > len(c(1), c(2)) ? 1 : 0, mid = i => { const a = c(i), b = c(i + 1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, v = i => q + ((i % 4) * 2) + 1, e = q + 8;
-      for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed, 4); }
+      for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed, 4, style); }
       I.push(v(s), v(s + 1), e, v(s + 2), v(s + 3), e + 1, v(s + 1), v(s + 2), e + 1, v(s + 1), e + 1, e, v(s + 3), v(s), e, v(s + 3), e, e + 1); return;
     }
     for (const t of earcut(r)) I.push(q + t * 2 + 1);
@@ -75,7 +76,7 @@ function spire(v) {
 function models(list, known) {
   const P = [], W = [], L = [], A = [], I = [], own = known && bytes(known); let n = 0;
   for (const { x, y, v, i } of list) {
-    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, 172, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
+    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v), style = usual(looks.palette[at]?.[3] ?? 0, top / 10, scatter(x, y)); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, 172, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5, 0, style); }
     for (const t of i) I.push(q + t);
   }
   return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I), high: tops(P, I) };

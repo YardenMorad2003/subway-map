@@ -16,10 +16,18 @@ export const WINDOWS = `
     return c;
   }
   /** The paint of a building's window frames. */
-  vec3 framePaint(int k) {
-    float f = fract(vSeed * 13.7);
-    if (k == 3 || k == 8) return f < .5 ? vec3(.30, .31, .32) : vec3(.06, .055, .05); if (k == 6) return f < .6 ? vec3(.08, .11, .10) : vec3(.27, .24, .19); if (k == 4) return f < .55 ? vec3(.44, .45, .45) : f < .75 ? vec3(.06, .05, .045) : vec3(.66, .66, .64); if (k == 5) return vec3(.74);
-    return f < .34 ? vec3(.70, .69, .65) : f < .48 ? vec3(.56, .51, .41) : f < .72 ? vec3(.030, .029, .028) : f < .80 ? vec3(.03, .07, .05) : f < .90 ? vec3(.11, .06, .04) : vec3(.29, .30, .29);
+  vec3 framePaint() {
+    float f = fract(vSeed * 13.7), a = fract(vSeed * 97.3);
+    if (sE.x < .5) return f < .34 ? vec3(.70, .69, .65) : f < .48 ? vec3(.56, .51, .41) : f < .72 ? vec3(.030, .029, .028) : f < .80 ? vec3(.03, .07, .05) : f < .90 ? vec3(.11, .06, .04) : vec3(.29, .30, .29);
+    if (sE.x < 1.5) return a < .55 ? vec3(.030, .029, .028) : a < .8 ? vec3(.055, .036, .028) : vec3(.026, .050, .040); if (sE.x < 2.5) return vec3(.74, .74, .72); if (sE.x < 3.5) return a < .6 ? vec3(.44, .45, .45) : vec3(.30, .31, .32); if (sE.x < 4.5) return vec3(.060, .050, .043) * (.7 + .6 * a);
+    if (sE.x < 5.5) return a < .5 ? vec3(.08, .13, .11) : a < .75 ? vec3(.15, .055, .035) : vec3(.27, .25, .20); return a < .4 ? vec3(.70, .69, .65) : a < .7 ? vec3(.56, .51, .41) : vec3(.030, .055, .042);
+  }
+  /** How a window of this size is divided: units side by side, or a wide one between two narrow ones (split: how wide those are), whether two sashes slide in each, and the panes in each sash. */
+  void sashes(vec2 size, out float units, out float split, out bool two, out vec2 parts) {
+    float s = sA.w; split = 0.; parts = vec2(1.); two = s < 3.5 || s > 8.5 && s < 10.5; units = size.x > 2.35 ? 3. : size.x > 1.6 ? 2. : 1.;
+    if (s < .5) return; if (s < 1.5) parts.x = 2.; else if (s < 2.5) parts = vec2(3., 2.); else if (s < 3.5) parts = vec2(4., 1.); else if (s < 4.5) { units = max(1., floor(size.x / .62 + .5)); parts = vec2(2., max(2., floor(size.y / .42 + .5))); } else if (s < 5.5) { units = max(1., floor(size.x / 1.7 + .3)); parts = max(vec2(2.), floor(size / vec2(units, 1.) / vec2(.5, .42) + .5)); }
+    else if (s < 6.5) units = size.x > 2.5 ? 3. : 2.; else if (s < 7.5) split = .21; else if (s < 8.5) units = max(1., floor(size.x / 1.35 + .5)); else if (s < 9.5) parts = vec2(3., 3.); else if (s < 10.5) parts.y = 2.; else if (s < 11.5) split = .24; else units = size.x > 2.4 ? 2. : 1.;
+    if (units > 1.5 && s > .5 && s < 2.5) parts.x = 2.; if (split > 0.) units = 1.;
   }
   /** How far a blind is drawn down in a window, 0 to 1. The same number near and far, so that nothing changes as one comes closer. */
   float drawn(vec2 id, float face) { float b = hash(vec3(id, face + 23.)); return b < .40 ? 0. : b < .86 ? .10 + .62 * fract(b * 9.) : 1.; }
@@ -27,12 +35,11 @@ export const WINDOWS = `
 
   /** A window: frame, sashes, blinds or curtains, and the room behind. u is a place on it, from 0 to size; "top" is its height right here, less under an arch. */
   vec3 window(int k, vec2 u, vec2 size, float top, vec2 w, vec2 slip, vec2 id, float face) {
-    float a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)), on = step(.70, hash(vec3(id + .5, face))), own = fract(vSeed * 41.9), px = max(w.x, w.y); vec3 paint = framePaint(k);
+    float a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)), on = step(.70, hash(vec3(id + .5, face))), px = max(w.x, w.y); vec3 paint = framePaint();
     // Units side by side with a post between them, sashes above each other, bars across and up in each.
-    float X = u.x / size.x, l = 0., r = 1.; if (k != 6) { if (size.x > 2.3) { l = X < .27 ? 0. : X < .73 ? .27 : .73; r = l < .1 ? .27 : l < .5 ? .73 : 1.; } else if (size.x > 1.55) { l = .5 * step(.5, X); r = l + .5; } }
-    bool two = k != 4 && k != 6 && k != 8; vec2 parts = k == 6 ? max(vec2(2.), floor(size / vec2(.5, .42) + .5)) : k == 0 || k == 1 || k == 5 ? own < .45 ? vec2(1.) : own < .72 ? vec2(2., 1.) : vec2(3., 2.) : vec2(1.); if (r - l < .99) parts.x = min(parts.x, 2.);
-    float meet = size.y * (k == 2 && own > .6 ? .70 : .5); bool low = two && u.y < meet; vec2 q = u + slip * (low ? .045 : 0.), lo = vec2(l * size.x, two && !low ? meet - .02 : 0.), hi = vec2(r * size.x, low ? meet + .02 : top), rim = k == 6 ? vec2(.035) : k == 4 || k == 8 ? vec2(.05) : vec2(.075, .06);
-    vec2 e = min(q - lo, hi - q), e2 = min(q + slip * .04 - lo, hi - q - slip * .04), g = (hi - lo) / parts, d = abs(fract((q - lo) / g + .5) - .5) * g; float thin = k == 6 ? .013 : .010;
+    float X = u.x / size.x, l = 0., r = 1., units, split; bool two, steel = sA.w > 4.5 && sA.w < 5.5; vec2 parts; sashes(size, units, split, two, parts); if (split > 0.) { l = X < split ? 0. : X < 1. - split ? split : 1. - split; r = l <= 0. ? split : l < .5 ? 1. - split : 1.; two = sA.w < 7.5 && (l <= 0. || r >= 1.); } else { l = clamp(floor(X * units), 0., units - 1.) / units; r = l + 1. / units; }
+    float meet = size.y * (sA.w < .5 && fract(vSeed * 41.9) > .8 ? .64 : .5); bool low = two && u.y < meet; if (low && sA.w > 2.5 && sA.w < 3.5) parts = vec2(1.); vec2 q = u + slip * (low ? .045 : 0.), lo = vec2(l * size.x, two && !low ? meet - .02 : 0.), hi = vec2(r * size.x, low ? meet + .02 : top), rim = steel || sA.w > 3.5 && sA.w < 4.5 ? vec2(.032) : two ? vec2(.075, .06) : vec2(.05);
+    vec2 e = min(q - lo, hi - q), e2 = min(q + slip * .04 - lo, hi - q - slip * .04), g = (hi - lo) / parts, d = abs(fract((q - lo) / g + .5) - .5) * g; float thin = steel ? .013 : .010;
     float edge = 1. - smoothstep(rim.x - w.x, rim.x + w.x, e.x) * smoothstep(rim.y - w.y, rim.y + w.y, e.y), side = 1. - smoothstep(rim.x - w.x, rim.x + w.x, e2.x) * smoothstep(rim.y - w.y, rim.y + w.y, e2.y);
     vec2 bar2 = (1. - smoothstep(vec2(thin) - w, vec2(thin) + w, d)) * min(vec2(1.), thin * 1.6 / w) * step(1.5, parts); float bars = max(bar2.x, bar2.y), frame = max(edge, bars);
     vec2 pane = floor((q - lo) / g) + (low ? 7. : 0.) + floor(l * 9.); vec3 c; float level;
@@ -41,7 +48,7 @@ export const WINDOWS = `
     if (px < .07) { vec4 room_ = room(h, size, slip, vec3(id, face), k == 6 ? 7. : 4., .8); c = room_.rgb; level = room_.w; } else { c = vec3(.45, .40, .33); level = .5; }
     vec3 shade_ = blindPaint(id, face), lace = a < .24 ? vec3(.76, .75, .71) : a < .30 ? vec3(.40, .33, .22) : vec3(.22, .10, .08); float slats = step(.45, fract(b * 57.));
     c = mix(c, lace * (.80 + .20 * sin(h.x * 46. + 3. * sin(h.x * 11.)) * (1. - smoothstep(.01, .04, w.x))), curtain); c = mix(c, shade_ * (1. - .22 * slats * step(.6, fract(h.y / .05)) * (1. - smoothstep(.008, .022, w.y))) * (1. - .35 * line(h.y - size.y * (1. - part) - .015, .015, w.y) * min(1., .02 / w.y)), cloth); level = mix(mix(level, .42, curtain), .48, cloth);
-    light(c, on * level * 1.5 * (1. - frame), fract(a * 7. + b), k == 2 && vTop > 0. && vWall.y > 25. || k == 8);
+    light(c, on * level * 1.5 * (1. - frame), fract(a * 7. + b), k == 2 && vTop > 0. && vWall.y > 25. || k == 8 && sF.z < 1.);
     c *= mix(.025 + .06 * a, mix(.46, .60, fract(a * 5.)), max(curtain * .8, cloth)) * (1. - .45 * smoothstep(.40, 0., top - u.y) - .25 * smoothstep(.12, 0., u.x)); if (low) c *= 1. - .45 * inside(meet - .12, meet + .02, u.y, w.y + .02);   // the upper sash shades the lower one
     vec3 wood = paint * (.66 + .34 * smoothstep(.0, .06, min(e.x, e.y))) * (1. - .25 * step(edge, bars) * step(edge, .5)); c = mix(c, paint * .42, side * (1. - frame)); c = mix(c, wood, frame);
     warp = (vec3(hash(vec3(id + pane * .37, face + 1.)), hash(vec3(id + pane * .53, face + 2.)), hash(vec3(id - pane * .71, face + 4.))) - .5) * (k == 6 ? .030 : .045) + vec3(sin(u.y * 5.1 + a * 40.), sin(u.x * 6.3 + b * 40.), sin(u.y * 4.3 + b * 40.)) * (k == 4 || k == 8 ? .0015 : .003); shine = .80 * (1. - frame) * (1. - side); return c;

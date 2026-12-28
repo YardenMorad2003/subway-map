@@ -5,7 +5,7 @@ usage: python3 tools/shapes/pack.py OLD site/data      after roofs.py and everyt
 OLD is a copy of the whole site/data made before the first run: its m/ and f/ still hold simple boxes in the city, which are left out here, and its b/ is no longer used.
 Writes site/data/d/{X}_{Y}.json, each 3 x 3 squares of 2 km: {"i_j": bytes, deflated, in base64}. The bytes, for B buildings, R roofs, C corners,
 S sloping roofs, F feet and T things on roofs. Numbers of two bytes are stored as all their low bytes, then all their high bytes; "zigzag" is 0, -1, 1, -2, ...
-  header       7 x uint32: B, R, C, S, F, T, 0
+  header       7 x uint32: B, R, C, S, F, T, 0 (not 0 once tools/windows/put.py has added each building's style at the end)
   buildings    [B] roofs   [B] wall, an entry of the palette in looks.json   [B] the same for walls that look onto a street   [B] things on it
                [B] 1 if it is a small one, seen only from nearby, + 2 if there are shops in it
   roofs        [R] corners, 2 bytes   [R] height, 2 bytes, 0.1 m   [R] flat: 8 x parapet in 0.1 m; sloping: kind + 8 x (step + 2)
