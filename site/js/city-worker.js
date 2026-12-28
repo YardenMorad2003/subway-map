@@ -1,6 +1,7 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
-import { STEP, city, blocks, read, unzip } from './shapes.js';
+import { STEP, axis, blocks, city, read, unzip } from './shapes.js';
+import { tops as roofs } from './roof-shapes.js';
 import { streets } from './street-shapes.js';
 
 function ring(a, from) {
@@ -19,20 +20,20 @@ function likely(x, y, h, floor) {
   const a = scatter(x, y), b = scatter(y, x), kind = h < 13 ? floor < 420 ? HOUSE : floor < 900 && a < .6 ? BRICK : WORKS : h < 32 ? a < .55 ? BRICK : a < .8 ? SLAB : PANEL : a < .4 ? GLASS : a < .75 ? SLAB : BRICK, of = kinds[kind];
   return of ? of[Math.floor(b * of.length)] : 0;
 }
-/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the plain look's shade, foot (0) or top (1) of the wall, and a number that differs per building. */
-const paint = (W, L, at, tone, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(tone, foot, seed * 255, 0); };
+/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, and a number that differs per building. */
+const paint = (W, L, at, axis, foot, seed, way = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, 0); };
 
 function buildings(list, ox, oy, known) {
   const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)), sure = own?.length === list.length;
   list.forEach((b, k) => {
     const h = b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
-    const q = P.length / 3, tone = 205 + (Math.abs(Math.round(r[0] * 7 + r[1] * 13)) % 9) * 5, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)));
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)));
     const gable = n === 4 && looks.palette[at]?.[3] === HOUSE && h > 4.5 && h < 13, top = gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
     for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
-      P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone * .72, 0, seed, way); paint(W, L, at, tone, 255, seed, way);
+      P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone, 0, seed, way); paint(W, L, at, tone, 255, seed, way);
       const a = q + i * 2, c = q + ((i + 1) % n) * 2; I.push(a, c, a + 1, a + 1, c, c + 1);
     }
     if (gable) {   // a pitched roof, its ridge along the longer side
@@ -58,7 +59,7 @@ function spire(v) {
 function models(list, known) {
   const P = [], W = [], L = [], A = [], I = [], own = known && Uint8Array.from(atob(known), c => c.charCodeAt(0)); let n = 0;
   for (const { x, y, v, i } of list) {
-    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, v[k + 2] < 50 ? 190 : 236, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
+    const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, 172, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5); }
     for (const t of i) I.push(q + t);
   }
   return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I), high: tops(P, I) };
@@ -117,7 +118,7 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
   try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const file = await load(url), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
+    const out = kind === 'base' ? { land: polygons(raw.land), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? icons(raw, await unzip(raw.data)) : kind === 'packed' ? packed(raw && await unzip(raw)) : kind === 'streets' ? streets(await unzip(raw)) : kind === 'city' ? city(read(await unzip(raw)), looks.palette, 2000) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000) : buildings(raw, ox, oy, known);
     const move = []; for (const g of kind === 'base' || kind === 'city' ? Object.values(out) : [out]) for (const v of Object.values(g)) if (v.buffer) move.push(v.buffer);
     postMessage({ id, out }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }
