@@ -22,7 +22,7 @@ const CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close });
+    s.uniforms.uTone = shared.uTone; s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${near.code}`)
       .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = photo(vSpot, dFdx(vSpot), dFdy(vSpot)); ${near.use} diffuseColor.rgb = mix(diffuseColor.rgb, found * uTone, uReal); }`);
@@ -31,7 +31,7 @@ function photographed(m, real, kind, lawns) {
 /** Water that ripples and mirrors the sky. */
 function wet(m, real, wind) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind });
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uReal: real.uReal, uWind: wind }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uDay, uReal, uWind; uniform vec3 uHaze, uSkyTop; varying vec3 vSpot;
@@ -232,11 +232,11 @@ export class City {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
     const { high } = this.at; return Math.max(high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0, this.towers.get(Math.floor(x / STEP) * 1e5 + Math.floor(y / STEP)) || 0);
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground? */
-  hidden(from, x, y) {
-    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = from.y / Math.max(far, 1); dx /= far; dy /= far;
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? */
+  hidden(from, x, y, foot = 0) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
     for (let d = STEP * 2; d < far; d += STEP) {
-      const h = d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
+      const h = foot + d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
     }
     return false;
   }

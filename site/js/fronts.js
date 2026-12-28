@@ -17,7 +17,7 @@ const LOOK = `varying vec4 vTint, vTone; varying vec3 vOwn; varying float vSeed,
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   /** Thin bars at every "every" metres, "wide" wide: how much of a pixel of size w they cover. */
   float bars(float x, float every, float wide, float w) { float f = abs(fract(x / every) - .5) * every, h = wide * .5; w = max(w * .5, .001); return mix(1. - smoothstep(h - w, h + w, f), wide / every, smoothstep(every * .3, every * .8, w)); }
-  vec3 sky(vec3 r) { vec3 up = mix(uHaze, vec3(.24, .38, .58), 1. - exp(-max(r.y, 0.) * 2.4)); return mix(vec3(.02, .024, .034), mix(vec3(.10, .10, .098), up, smoothstep(-.10, .10, r.y)), uDay); }`;
+  vec3 reflected(vec3 r, float rough); vec3 sky(vec3 r) { return reflected(r, 0.); }`;
 
 function placed(m, uniforms) {
   m.onBeforeCompile = s => {

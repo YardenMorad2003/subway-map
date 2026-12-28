@@ -47,7 +47,7 @@ function car(b, s, lod) {
   const swell = (x, y) => { let d = 0; for (const a of s.axles) { const e = hypot(x - a, y - r) - arch; d += (s.flare ?? .016) * Math.exp(-((e / .055) ** 2)) + (s.haunch ?? .012) * Math.exp(-((e / .26) ** 2)); } return d; };
   const at = (u, t) => {   // t from 0 at the lower edge to 1 at the shoulder, and on to 2 in the middle of the bonnet or boot
     const [ox, oz] = plan.at(u), [wx, wz] = plan.way(u), nx = wz * (wx || wz ? 1 : 0), n = [wz, -wx], k = n[1] < 0 ? -1 : 1, ax = n[0] * k, az = n[1] * k, S = az * az, E = ax * ax, inn = q => S * side(q) + E * (ax > 0 ? front(q) : back(q)), put = d => [ox - ax * d, max(0, oz - az * d)];
-    const [px, pz] = put(inn(1)), yt = deck(px, pz); if (t <= 1) { const yb = low(ox), y = yb + (yt - yb) * t, d = inn(t) - S * swell(ox, y), [x, z] = put(d); return [x, y, z, .42 + .58 * smooth(.02, .46, y - yb + .05), L - plan.run(u)]; }
+    const [px, pz] = put(inn(1)), yt = deck(px, pz); if (t <= 1) { const yb = low(ox), y = yb + (yt - yb) * t, d = inn(t) - S * swell(ox, y), [x, z] = put(d); return [x, y, z, .55 + .45 * smooth(.02, .40, y - yb + .05), L - plan.run(u)]; }
     const f = t - 1, cx = max(x0 + .45, min(x1 - .45, px)), x = px + (cx - px) * f, z = pz * (1 - f); return [x, deck(x, z), z, 1, L - plan.run(u)];
   };
   // The net: closer where the skin bends more.

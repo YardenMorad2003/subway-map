@@ -1,7 +1,7 @@
 // How cars, vans, trucks and buses look: paint that mirrors the street, glass with seats behind it, lamps, wheels and number plates. Their shapes are in car-shapes.js.
 //
-// A car mostly shows what is around it. So the paint looks up a made-up street in the direction it mirrors: sky above, a line of houses on both sides, open air ahead and behind, dark asphalt below. How high the houses
-// stand comes from open-sky.js. What is behind the windows is worked out in the shader too, so the glass is an ordinary solid surface and nothing needs sorting.
+// A car mostly shows what is around it, so paint, glass and lamps mirror the sky and the houses of the street it is in (reflected() in light.js). What is behind the windows is worked out in the shader too: the glass is an
+// ordinary solid surface and nothing needs sorting.
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { ART, OF, WORDS } from './car-shapes.js';
@@ -60,11 +60,11 @@ let sheet; export function art() {
   if (sheet) return sheet; const c = document.createElement('canvas'); c.width = c.height = SIDE; draw(c); sheet = new THREE.CanvasTexture(c); sheet.flipY = false; sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 8; sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping; return sheet;
 }
 
-const HEAD = `varying vec4 vTint, vTone, vMore; varying vec3 vOwn, vRay, vFace, vSun; varying vec2 vArt, vBrake; uniform float uDay;`;
-const VERTEX = moving => `attribute vec4 tint, tone; attribute vec2 art; ${HEAD} uniform vec3 uSunWay; ${moving ? '' : 'attribute vec4 spot;'}
+const HEAD = `varying vec4 vTint, vTone, vMore; varying vec3 vOwn, vRay, vFace; varying vec2 vArt, vBrake, vHead; uniform float uDay;`;
+const VERTEX = moving => `attribute vec4 tint, tone; attribute vec2 art; ${HEAD} ${moving ? '' : 'attribute vec4 spot;'}
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   vec3 back(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c - p.z * s, p.y, p.z * c + p.x * s); }`;
-const LOOK = `${HEAD} uniform sampler2D uArt; uniform vec3 uHaze, uSkyTop;
+const LOOK = `${HEAD} uniform sampler2D uArt;
   float cloud(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1., 0.), vec2(12.99, 78.23)), dot(i + vec2(0., 1.), vec2(12.99, 78.23)), dot(i + 1., vec2(12.99, 78.23)))) * 43758.55); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   /** The amber sign of a bus: a letter for the borough and two digits, in dots. Routes are made up. */
   vec3 dots(vec3 p, vec3 way, float route, float fine) {
@@ -72,27 +72,23 @@ const LOOK = `${HEAD} uniform sampler2D uArt; uniform vec3 uHaze, uSkyTop;
     if (i.x < 0. || i.x > 10. || i.y < 0. || i.y > 4.) return vec3(.0); float at = floor(i.x / 4.); int x = int(i.x - at * 4.), y = int(i.y); if (x > 2) return vec3(0.); float n = mod(route, 128.); int d = at < .5 ? route > 127.5 ? 10 : 11 : at < 1.5 ? int(floor(n / 10.)) % 10 : int(mod(n, 10.));
     int glyph = d == 0 ? 31599 : d == 1 ? 11415 : d == 2 ? 29671 : d == 3 ? 29647 : d == 4 ? 23497 : d == 5 ? 31183 : d == 6 ? 31215 : d == 7 ? 29257 : d == 8 ? 31727 : d == 9 ? 31695 : d == 10 ? 24429 : 27566;
     float on = float(glyph >> (y * 3 + 2 - x) & 1); vec2 f = fract(g) - .5; return vec3(1., .52, .06) * on * mix(1. - smoothstep(.30, .48, length(f)), .62, clamp(fine / cell * 1.4, 0., 1.)); }
-  /** What lies in a direction, for someone who stands in a street that runs along x. \`open\` is how much of the sky shows. */
-  vec3 street(vec3 r, float open, float rough) {
-    float flat_ = max(length(r.xz), .001), up = r.y / flat_, across = abs(r.z) / flat_, high = mix(2.6, .22, open) * smoothstep(.10, .75, across) + .05, soft = .10 + rough + high * .12;
-    vec3 top = mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 2.0)) * 1.12; float s = max(dot(r, vSun), 0.); top += vec3(1., .90, .72) * .35 * pow(s, 24.) * uDay;
-    float lit = step(0., -r.z * vSun.z) * .75 + .25; float along = r.x / max(abs(r.z), .05); vec3 wall = mix(vec3(.17, .155, .145), vec3(.34, .29, .24), cloud(vec2(along * 1.7 + step(0., r.z) * 31., 3.))) * mix(.55, 1.15, lit); wall *= .80 + .20 * smoothstep(.35, .65, fract(up * 2.6 + .2));
-    vec3 below = mix(vec3(.105, .103, .10), vec3(.055), smoothstep(-.15, -1.6, up)); vec3 day = mix(below, mix(wall, top, smoothstep(high - soft, high + soft, up)), smoothstep(-.07 - rough, .05 + rough, up));
-    vec3 dark = mix(vec3(.010, .010, .012), mix(vec3(.050, .038, .026), uHaze * .5 + vec3(.004, .006, .012), smoothstep(high - soft, high + soft, up)), smoothstep(-.06, .10, up)) + vec3(.42, .27, .13) * pow(max(1. - abs(up - .55) * 3.4, 0.), 3.) * smoothstep(.75, 1., sin(along * 2.4 + 1.));
-    return mix(dark, day, uDay); }
+  vec3 reflected(vec3 r, float rough); uniform vec3 uSunWay;
+  /** From the car's own axes to those of the map, and back. */
+  vec3 outward(vec3 v) { return vec3(v.x * vHead.x + v.z * vHead.y, v.y, v.z * vHead.x - v.x * vHead.y); }
+  vec3 inward(vec3 v) { return vec3(v.x * vHead.x - v.z * vHead.y, v.y, v.z * vHead.x + v.x * vHead.y); }
   float slab(vec2 p, vec2 mid, vec2 half_, float r, float w) { vec2 q = abs(p - mid) - half_ + r; return 1. - smoothstep(-w, w, length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r); }
   /** What one sees through a window: seats, the wheel, perhaps a driver, and daylight from the windows opposite. */
-  vec3 within(vec3 p, vec3 d, vec3 size, vec2 ends, float open, float driver, float seed) {
+  vec3 within(vec3 p, vec3 d, vec3 size, vec2 ends, float driver, float seed) {
     float seat = size.x * 10. - 5., belt = size.y * 4., roof = size.z * 4., wide = max(abs(p.z), .58) - .03, w = .012; vec3 lining = mix(vec3(.030, .030, .032), vec3(.12, .105, .085), step(.72, fract(seed * .137))), cloth = lining * .85;
     float tz = d.z == 0. ? 1e4 : (sign(d.z) * wide - p.z) / d.z, dash = ends.x * 10. - 5., rear = ends.y * 10. - 5., tx = d.x == 0. ? 1e4 : ((d.x > 0. ? dash + .15 : rear) - p.x) / d.x, ty = d.y == 0. ? 1e4 : ((d.y > 0. ? roof : belt - .38) - p.y) / d.y, t = min(max(tz, 0.), min(max(tx, 0.), max(ty, 0.))); vec3 q = p + d * t, c;
-    vec3 out_ = street(d, open, .2) * .55; float edge = .03; if (ty <= t) c = d.y > 0. ? lining * 1.3 : vec3(.010); else { float up = smoothstep(belt - .02, belt + .03, q.y) * (1. - smoothstep(roof - .10, roof - .05, q.y)); if (tz <= t) up *= 1. - slab(q.xy, vec2(seat + .02, belt + .2), vec2(.05, .5), .01, w); c = mix(lining * .5, out_, up); }
+    vec3 out_ = reflected(outward(d), .25) * .55; if (ty <= t) c = d.y > 0. ? lining * 1.3 : vec3(.010); else { float up = smoothstep(belt - .02, belt + .03, q.y) * (1. - smoothstep(roof - .10, roof - .05, q.y)); if (tz <= t) up *= 1. - slab(q.xy, vec2(seat + .02, belt + .2), vec2(.05, .5), .01, w); c = mix(lining * .5, out_, up); }
     // Seats stand across the car: the backs of the front ones, and those behind.
     if (abs(d.x) > .001) for (int k = 1; k >= 0; k--) {
       float at = seat - float(k) * .92; if (at < rear + .25) continue; float s = (at - p.x) / d.x; if (s <= 0. || s > t) continue; vec2 m = vec2(abs(p.z + d.z * s), p.y + d.y * s); float has = max(slab(m, vec2(.37, belt - .20), vec2(.23, .33), .09, w), slab(m, vec2(.37, belt + .235), vec2(.125, .085), .05, w)); c = mix(c, cloth * (k == 0 ? 1. : .8) * (d.x > 0. ? .8 : 1.5) * smoothstep(belt - .5, belt + .35, m.y), has);
     }
     { float at = seat + .52, s = (at - p.x) / (abs(d.x) < .001 ? .001 : d.x); if (s > 0. && s < t) { vec2 m = vec2(p.z + d.z * s + .37, p.y + d.y * s - belt + .06); float ring = abs(length(m * vec2(1., 1.12)) - .175); c = mix(c, vec3(.018), 1. - smoothstep(.012, .012 + w, ring)); } }
     if (p.x > seat + .3 && d.y < 0.) { float s = (belt + .01 - p.y) / d.y; vec3 m = p + d * s; if (s > 0. && s < t + .4 && m.x > dash - .30) c = mix(lining * .9, vec3(.022), .6); }
-    if (driver > .5) { vec3 o = p - vec3(seat + .13, belt + .235, -.37); float b = dot(o * vec3(1., .8, 1.), d), h = dot(o * vec3(1., .8, 1.), o * vec3(1., .8, 1.)) - .0121, D = b * b - h; if (D > 0. && -b > 0.) c = mix(vec3(.30, .19, .13), vec3(.10, .06, .04), step(.5, fract(seed * .31))) * (.35 + .4 * open); o = p - vec3(seat + .13, belt - .16, -.37); vec3 e = vec3(1. / .16, 1. / .24, 1. / .25), oo = o * e, dd = d * e; float A = dot(dd, dd), B = dot(oo, dd), C = dot(oo, oo) - 1.; if (B * B - A * C > 0. && B < 0. && D <= 0.) c = .10 * (.4 + .6 * cos(6.283 * (fract(seed * .173) + vec3(0., .33, .67)))) + .02; }
+    if (driver > .5) { vec3 o = p - vec3(seat + .13, belt + .235, -.37); float b = dot(o * vec3(1., .8, 1.), d), h = dot(o * vec3(1., .8, 1.), o * vec3(1., .8, 1.)) - .0121, D = b * b - h; if (D > 0. && -b > 0.) c = mix(vec3(.30, .19, .13), vec3(.10, .06, .04), step(.5, fract(seed * .31))) * .55; o = p - vec3(seat + .13, belt - .16, -.37); vec3 e = vec3(1. / .16, 1. / .24, 1. / .25), oo = o * e, dd = d * e; float A = dot(dd, dd), B = dot(oo, dd), C = dot(oo, oo) - 1.; if (B * B - A * C > 0. && B < 0. && D <= 0.) c = .10 * (.4 + .6 * cos(6.283 * (fract(seed * .173) + vec3(0., .33, .67)))) + .02; }
     return c * mix(.25, 1., uDay); }`;
 
 /** Gives a Lambert material the looks of a car. A moving one gets its place from life.js through `place`: code that sets \`spot\`, and `own`: what it needs before. */
@@ -102,14 +98,14 @@ export function carMaterial(m, uniforms, place) {
     Object.assign(s.uniforms, uniforms, { uArt: { value: m.isMeshDepthMaterial ? null : art() } }); const cast = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${place ? place.own : ''}${VERTEX(!!place)}`).replace('#include <beginnormal_vertex>', cast ? '' : `${place ? place.go : ''} vFace = ${place ? 'spun(normal)' : 'normal'}; vec3 objectNormal = turned(vFace);`)
       .replace('#include <begin_vertex>', `${place && cast ? place.go : ''} vec3 own = ${place ? 'rolled(position)' : 'position'}; ${cast ? 'own *= vec3(.985, .975, .95);' : ''} vec3 transformed = turned(own) + vec3(spot.x, 0., spot.y);
-        ${cast ? '' : `vTint = vec4(tint.rgb, tint.a * 255.); vTone = tone; vArt = art; vOwn = own; vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); vRay = own - back(eye); vSun = back(uSunWay); ${place ? place.more : 'vMore = vec4(spot.w, 0., 0., 0.); vBrake = vec2(0.);'}`}`).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n');
+        ${cast ? '' : `vTint = vec4(tint.rgb, tint.a * 255.); vTone = tone; vArt = art; vOwn = own; vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); vRay = own - back(eye); vHead = vec2(cos(spot.z), sin(spot.z)); ${place ? place.more : 'vMore = vec4(spot.w, 0., 0., 0.); vBrake = vec2(0.);'}`}`).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n');
     if (!cast) s.vertexShader = s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vMore.y = shadeOf;').replace('void main() {', 'attribute float shade;\nvoid main() { float shadeOf = shade;'); if (cast) return;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
         int made = int(vTint.a + .5); float seed = floor(vMore.x + .5), night = 1. - uDay, light = vMore.y, fine = length(fwidth(vOwn)); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), seen = vec3(0.); float shine = 0., mirror = .04, rough = 0.;
-        vec3 ray = normalize(vRay), face = normalize(vFace); { float d = dot(face, ray); if (d > -.02) face = normalize(face - ray * (d + .02)); } float edge = pow(1. - max(-dot(face, ray), 0.), 5.), open = openAt(cameraPosition - vViewPosition * mat3(viewMatrix) + vec3(0., 1.6, 0.));
+        vec3 ray = normalize(vRay), face = normalize(vFace); { float d = dot(face, ray); if (d > -.02) face = normalize(face - ray * (d + .02)); } float edge = pow(1. - max(-dot(face, ray), 0.), 5.);
         if (made == ${OF.PAINT} || made == ${OF.TONED}) { if (made == ${OF.TONED}) base = texture2D(uArt, vArt).rgb; vec3 tone = pow(vTone.rgb, vec3(2.2)); float pale = dot(tone, vec3(.33)); base *= tone; base *= mix(1.12, .72, sqrt(1. - max(-dot(face, ray), 0.)) * (1. - pale)); shine = 1.; mirror = .05 + .05 * (1. - pale); }
         else if (made == ${OF.METAL}) { shine = 1.; mirror = .34; rough = .12; }
-        else if (made == ${OF.GLASS}) { seen = within(vOwn, ray, vTint.rgb, vArt, open, vMore.z, seed); base = vec3(.004); shine = 1.; mirror = .085; }
+        else if (made == ${OF.GLASS}) { seen = within(vOwn, ray, vTint.rgb, vArt, vMore.z, seed); base = vec3(.004); shine = 1.; mirror = .085; }
         else if (made == ${OF.WHEEL}) { vec2 a = vArt; if (a.x < .25) { float k = fract(seed * .381); a.x += k < .45 ? 0. : k < .72 ? .75 : k < .9 ? .25 : .5; } vec4 t = texture2D(uArt, a); base = t.rgb; float pale = smoothstep(.12, .45, t.g); shine = pale; mirror = .22 * pale; rough = .2; }
         else if (made == ${OF.PLATE}) { float k = mod(seed, 28.) + 4.; if (vTint.r < .5) k = mod(seed, 4.); base = texture2D(uArt, vArt + vec2(mod(k, 8.) * .125, floor(k / 8.) * .0625)).rgb; shine = .3; }
         else if (made >= ${OF.PRINT} && made <= ${OF.TAIL}) { base = texture2D(uArt, vArt).rgb * base; shine = made == ${OF.PRINT} ? .45 : 1.; mirror = made == ${OF.PRINT} ? .04 : .07;
@@ -124,7 +120,7 @@ export function carMaterial(m, uniforms, place) {
       .replace('#include <opaque_fragment>', `
         if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.045 + .15 * max(vFace.y, 0.));   // what the street's lamps give, from above
         { vec3 r = reflect(ray, face); float some = clamp((mirror + (1. - mirror) * edge * .92) * shine, 0., 1.) * mix(.30, 1., light), sunny = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .003), 0., 1.);
-          outgoingLight = mix(outgoingLight + seen, street(r, open, rough), some); float hit = max(dot(r, vSun), 0.);
+          outgoingLight = mix(outgoingLight + seen, reflected(outward(r), rough), some); float hit = max(dot(r, inward(uSunWay)), 0.);
           outgoingLight += shine * sunny * uDay * vec3(1., .94, .84) * (3.2 * pow(hit, 700.) + (made == ${OF.GLASS} ? 0. : .16 * pow(hit, 22.))); }
         outgoingLight += glow;
         #include <opaque_fragment>`);
