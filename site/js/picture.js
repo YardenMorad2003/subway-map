@@ -10,11 +10,11 @@ export const camera = { uFilm: vec(1, 0, 0, 0), uFrame: vec(1, 1, 0) };
 /** Shader code: film(colour) turns light into what a film shows of it. Middle greys stay as they are, shade gets deeper but not black, bright places lose detail slowly without turning pale, colours in the shade are a little calmer. To be called once, on the finished colour of a surface, before the air is put in front of it. */
 export const FILM = `uniform vec4 uFilm; uniform vec3 uFrame;
   vec3 film(vec3 c) {
-    if (uFilm.y <= 0.) return c; vec2 q = gl_FragCoord.xy * uFrame.xy - .5; float most = max(c.r, max(c.g, c.b)); vec3 x = max(mix(c, vec3(dot(c, vec3(.3, .59, .11))), .12 - .12 * smoothstep(.2, .9, most)), 0.) * uFilm.x * mix(vec3(1.), vec3(1.022, .984, 1.004), uFrame.z) * (1. - uFilm.z * smoothstep(.12, .62, dot(q, q)));
+    if (uFilm.y <= 0.) return c; vec2 q = gl_FragCoord.xy * uFrame.xy - .5; float most = max(c.r, max(c.g, c.b)); vec3 x = max(mix(c, vec3(dot(c, vec3(.3, .59, .11))), .12 - .12 * smoothstep(.2, .9, most)), 0.) * uFilm.x * mix(vec3(1.), vec3(1.0, .985, 1.05), uFrame.z) * (1. - uFilm.z * smoothstep(.12, .62, dot(q, q)));
     x = x * (1.076 * x + .0353) / (x * (x + .667) + .0699);
     float top = max(x.r, max(x.g, x.b)), full = (top - min(x.r, min(x.g, x.b))) / max(top, .001);   // 0 for grey, 1 for a pure colour: those get no fuller, or brick would glow
     x = max(mix(vec3(dot(x, vec3(.3, .59, .11))), x, 1.14 + uFrame.z * (.26 - .42 * full)), 0.);
-    if (uFrame.z > 0.) x = mix(x, mix(.17 * pow(x / .17, vec3(1.2)), 1. - .83 * pow(max(1. - x, 0.) / .83, vec3(1.2)), step(.17, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
+    if (uFrame.z > 0.) x = mix(x, mix(.17 * pow(x / .17, vec3(1.1)), 1. - .83 * pow(max(1. - x, 0.) / .83, vec3(1.2)), step(.17, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
     return mix(c, x, uFilm.y); }`;
 
 let glare = 0, dim = 0;
