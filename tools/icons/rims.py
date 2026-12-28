@@ -72,7 +72,7 @@ def rim(b, known, solid):
         if s and np.ptp(z) > 6: walls[s] = walls.get(s, 0) + np.ptp(z) * np.hypot(*np.ptp(p[:, :2], 0))
     if not walls: return 0
     row = STYLES[max(walls, key=walls.get)]; wall = np.array(row[8:11]); wall = wall if row[2] == 3 or (row[5] - row[4]) * (row[7] - row[6]) < .55 else (wall + np.array(row[12:15])) / 2
-    side, cap, dark = solid(wall * .92, .1 if row[11] > .2 else 0.), solid(np.minimum(wall * 1.15 + .07, .5), 0.), solid(np.minimum(wall * .3, .08) + .015, 0.); put = lambda s, f: b.faces.append((s, np.c_[np.asarray(f, float)[:, :2] @ b.R, np.asarray(f, float)[:, 2]]))
+    side, cap, dark = solid(wall * .92, .1 if row[11] > .2 else 0.), solid(np.minimum((wall + wall @ (.3, .6, .1)) * .575 + .07, .5), 0.), solid((min(float(wall @ (.3, .6, .1)) * .3, .08) + .015) * np.array((1.08, 1., .92)), 0.); put = lambda s, f: b.faces.append((s, np.c_[np.asarray(f, float)[:, :2] @ b.R, np.asarray(f, float)[:, 2]]))
     # Walls that already stand round a roof higher than it: a parapet of their own.
     stand = [(np.c_[p[:, :2] @ b.R.T, p[:, 2]]) for s, p in b.faces if np.ptp(p[:, 2]) > .3 and np.hypot(*np.ptp(p[:, :2], 0)) > .5]; lines = np.array([shapely.LineString([q[q[:, :2] @ w == (q[:, :2] @ w).min()][0][:2], q[q[:, :2] @ w == (q[:, :2] @ w).max()][0][:2]]) for q in stand for w in [np.array([1., .013])]]); tops = np.array([q[:, 2].max() for q in stand]); tree = shapely.STRtree(lines)
     for z, g, photo in sorted(roofs, key=lambda r: -r[1].area):
@@ -97,7 +97,7 @@ def famous():
 def rimmed(all_):
     f = f'{HERE}/rims.json'; known = json.load(open(f)) if os.path.exists(f) else {}; skip, styles, n, done = famous(), {}, 0, 0
     def solid(colour, shine):
-        c = [round(max(.03, round(float(v) / .05) * .05), 2) if v > .08 else round(float(v), 2) for v in colour]; k = (*c, shine)
+        c = [round((round(float(v) ** (1 / 2.2) * 16) / 16) ** 2.2, 3) for v in colour]; k = (*c, shine)
         if k not in styles: styles[k] = len(STYLES); STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, *c, shine, *c, 0, *c, 0, 0, 0, 0, 0])
         return styles[k]
     for b in all_:   # b.tops: its own file has seen to its roofs (uptown.py)
