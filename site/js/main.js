@@ -558,7 +558,8 @@ async function start() {
   $('clock').onclick = () => week.on ? week.close() : week.open(clockNow()); SIDE.addEventListener('change', resize); step(.8);
   get('data/stations.json').then(v => { sheet.riders = new Riders(v, net); S.panel = 0; return get('data/loads.json'); }).then(v => { sheet.riders.loads(v); S.panel = 0; return c && get('data/rail_riders.json'); }).then(v => { if (v) sheet.riders.rail(v); S.panel = 0; }).catch(e => console.warn('Rider figures did not load', e));
   input(); resize(); flights();
-  await Promise.all([land.then(() => tracks.start('data/', city.roads)).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
+  const rails = land.then(() => tracks.start('data/', city.roads)); rails.catch(() => {});   // elevated lines as they are built, which the first picture is too far away for
+  await Promise.all([(params.has('still') ? rails : land).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
   window.subway = { openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
