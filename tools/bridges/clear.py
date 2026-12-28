@@ -59,10 +59,10 @@ def decks(site):
 
 def pierced(b, cell, over):
     """A square of d/: houses under a deck that the scan made as high as the deck, and small ones it cuts through. Not the bus station that does stand on the road to the George Washington Bridge."""
-    tree, high = over; B, R, C = np.frombuffer(b, '<u4', 3).tolist(); roofs = np.frombuffer(b, np.uint8, B, 28).copy(); at = 28 + 5 * B; n = two(b, at, R); top = two(b, at + 2 * R, R); X = at + 5 * R; Y = X + 2 * C; dx, dy = signed(b, X, C), signed(b, Y, C); r = c = x = y = done = 0
+    tree, high = over; B, R, C = np.frombuffer(b, '<u4', 3).tolist(); roofs = np.frombuffer(b, np.uint8, B, 28).copy(); at = 28 + 5 * B; n = two(b, at, R); top = two(b, at + 2 * R, R); b8 = np.frombuffer(b, np.uint8, R, at + 4 * R).copy(); X = at + 5 * R; Y = X + 2 * C; dx, dy = signed(b, X, C), signed(b, Y, C); r = c = x = y = done = 0   # b8: the kinds of roof; a sloping one can't be drawn on a single point
     for k in range(B):
         x += dx[c]; y += dy[c]; e = r + int(roofs[k]); end = c + int(n[r:e].sum()); m = int(n[r]); p = np.c_[np.r_[0, np.cumsum(dx[c + 1:c + m])] + x, np.r_[0, np.cumsum(dy[c + 1:c + m])] + y] / 10 + np.array(cell) * 2000
-        if m > 2 and np.ptp(p[:, 0]) > 0 and len(hit := [q for q in tree.query(shapely.box(*p.min(0), *p.max(0)), predicate='intersects') if high[q] > 4]):
+        if m > 2 and np.ptp(p[:, 0]) > 0 and not (b8[r:e] & 7).any() and len(hit := [q for q in tree.query(shapely.box(*p.min(0), *p.max(0)), predicate='intersects') if high[q] > 4]):
             p = shapely.make_valid(shapely.Polygon(p)); on = [p.intersection(tree.geometries[q]).area for q in hit]; d = high[hit[int(np.argmax(on))]]; much = sum(on) / max(p.area, 1); h = top[r:e].max() / 10
             if (much > .85 and h > d - 1.5 and p.distance(shapely.Point(150, 11890)) > 60) or (much > .2 and h > d + 2 and p.area < 250 and h < d + 14):
                 for i in range(c + 1, end): nought(b, X, C, i); nought(b, Y, C, i)
