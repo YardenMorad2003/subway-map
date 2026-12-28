@@ -43,16 +43,16 @@ async function sharper(list, url, sx, sy, side) {
   free(a); free(b); return im;
 }
 
-/** On computers: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted and loses its blue, white roofs keep their detail,
+/** On computers: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted, most where ours is lighter, and loses its blue, white roofs keep their detail,
  *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, ours shows. */
 const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_${year}/MapServer/tile`;
-const LIFT = Float32Array.from({ length: 256 }, (_, l) => l < 89 ? l + 41 * (1 - l / 89) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
+const LIFT = Float32Array.from({ length: 280 }, (_, l) => l < 110 ? l + 52 * (1 - l / 110) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
 async function best(list, url, sx, sy, side, over) {
   two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); const ours = two.getImageData(0, 0, SIDE, SIDE).data, im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
-    const R = v[k] * 1.054, G = v[k + 1] * 1.061, B = v[k + 2] * .99, L = .3 * R + .59 * G + .11 * B, to = LIFT[L | 0], keep = L < 89 ? 1 - .5 * (1 - L / 89) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
-    const leaf = ramp(1.05, 1.18, g / Math.max(r, b, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { const e = to / Math.max(.3 * r + .59 * g + .11 * b, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
+    const R = v[k] * 1.054, G = v[k + 1] * 1.061, B = v[k + 2] * .99, L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < 89 ? 1 - .5 * (1 - L / 89) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
+    const leaf = ramp(1.05, 1.18, g / Math.max(r, b, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { const e = to / Math.max(M, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
   free(ours); if (!over?.length) return im;
