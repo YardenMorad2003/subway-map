@@ -9,6 +9,7 @@ import uptown_bronx
 import uptown_halls
 import uptown_old
 from kit import NAMES, Building, circle, rect, sliced
+from parapets import finish
 from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, drop, dull, look, lot, solid, start, tower, walls
 
 # ---- towers newer than the city's model, or not the way it shows them ----
@@ -248,7 +249,10 @@ HEAVY = {'220 Riverside Boulevard', '180 Riverside Boulevard', '77 West 66th Str
 HUGE = {'Milstein Hospital Building': dict(tol=1.6, small=40, gap=5), '3333 Broadway (Riverside Park Community), main tower': dict(tol=1.2, small=30, gap=4)}
 
 
+BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
+
+
 def buildings():
     out = [f() for f in MORE] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings()
     for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
-    return [b for b in out if b.faces]
+    return finish([b for b in out if b.faces], 'uptown', BARE)
