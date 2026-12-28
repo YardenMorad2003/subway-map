@@ -28,7 +28,7 @@ def west_66():
 
 def amsterdam_200():
     from parts import parted
-    pier = look('ams', wall='b9b2a6', glass='3c464c', sill='7b756b', bay=2.0, floor=3.75, x=(.06, .94), y=(.16, .92), every=3, thick=.2, shine=.12, gloss=.8, deep=.3); top = look('ams top', wall='c3c0ba', glass='60676d', sill='60676d', bay=2.0, floor=1.9, x=(.05, .95), y=(.2, .9), every=3, thick=.22, gloss=.3, shine=.2, deep=.5, night=.12); dark = look('ams slot', wall='46505a', glass='333d47', sill='3c464f', bay=2, floor=3.7, x=(.04, .96), y=(.05, .95), shine=.4, gloss=.9)
+    pier = look('ams', wall='b9b2a6', glass='3c464c', sill='7b756b', bay=2.0, floor=3.75, x=(.06, .94), y=(.16, .92), every=3, thick=.2, shine=.12, gloss=.8, deep=.3); top = look('ams top', wall='c3c0ba', glass='60676d', sill='60676d', bay=2.0, floor=1.9, x=(.05, .95), y=(.2, .9), every=3, thick=.22, gloss=.3, shine=.2, deep=.5, night=.02); dark = look('ams slot', wall='46505a', glass='333d47', sill='3c464f', bay=2, floor=3.7, x=(.04, .96), y=(.05, .95), shine=.4, gloss=.9)
     b = parted('200 Amsterdam Avenue', lambda z, n, c, lo, hi, a, tag, roof: None if n[2] > .6 else dark if hi < 13 else pier, 'uptown')
     out = []
     for s, p in b.faces:   # the last 32 m are a ribbed screen
@@ -38,7 +38,7 @@ def amsterdam_200():
 
 
 def park_520():
-    b = start('520 Park Avenue', 1090526); c = 'cbc0ab'; w = look('520', wall=c, glass='3c464d', sill='a39a88', bay=3.05, floor=4.2, x=(.18, .82), y=(.2, .86), deep=.3, gloss=.7); base = look('520 base', wall=c, glass='3c464d', bay=4.4, floor=5.5, x=(.32, .68), y=(.18, .74), deep=.4); s = solid(c, 0, .15); loggia = look('520 crown', wall=c, glass='3a4046', bay=4.4, floor=15, x=(.2, .8), y=(.05, .84), gloss=.5, deep=1.2, night=.3)
+    b = start('520 Park Avenue', 1090526); c = 'cbc0ab'; w = look('520', wall=c, glass='3c464d', sill='a39a88', bay=3.05, floor=4.2, x=(.18, .82), y=(.2, .86), deep=.3, gloss=.7); base = look('520 base', wall=c, glass='3c464d', bay=4.4, floor=5.5, x=(.32, .68), y=(.18, .74), deep=.4); s = solid(c, 0, .03); loggia = look('520 crown', wall=c, glass='3a4046', bay=4.4, floor=15, x=(.2, .8), y=(.05, .84), gloss=.5, deep=1.2, night=.05)
     b.prism(box(-9.1, -10.5, 9.1, 10.3), 0, 22, base); b.prism(box(-8.6, -9.8, 8.6, 9.6), 22, 190, w); b.prism(box(-7.4, -9, 7.4, 6.6), 190, 208, w); b.prism(box(-7.4, 6.6, 5, 9), 190, 198, w); b.prism(box(-6.2, -7.4, 6.2, 5.2), 208, 226, loggia, s)
     for x in (-6.2, 6.2):
         for y in (-7.4, 5.2): b.box(x, y, 2.6, 2.6, 190, 231, s, s); b.box(x, y, 1.6, 1.6, 231, 236.5, s, s)
@@ -55,7 +55,7 @@ def e59_200():
 
 
 def e77_255():
-    b = start('255 East 77th Street'); (_, w), = walls(b.name)[0]; c = dull('d6cdbf'); s = solid(c, 0, .1); dark = solid('30373c', .4, .25)
+    b = start('255 East 77th Street'); (_, w), = walls(b.name)[0]; c = dull('d6cdbf'); s = solid(c, 0, .02); dark = solid('30373c', .4, .04)
     b.prism(b.lot, 0, 24, w); b.prism(box(-12.5, -19.4, 15.5, 14), 24, 46, w)
     for x0, y0, x1, y1, lo, hi in ((-9.5, -18.6, 15, 9.5, 46, 101), (-8, -17.4, 13.8, 8, 101, 110), (-6.4, -16, 12.4, 6.6, 110, 119), (-4.6, -14.4, 10.8, 5, 119, 127), (-2.8, -12.8, 9.2, 3.2, 127, 134), (-.6, -10.4, 7, 1, 134, 141), (1.2, -8.6, 5.2, -.8, 141, 146.9)): b.prism(box(x0, y0, x1, y1), lo, hi, w if hi < 135 else s)
     arches(b, (15.5, -19.4), (15.5, 14), 5, 37, 3.4, 7.5, dark); arches(b, (-12.5, -19.4), (15.5, -19.4), 4, 37, 3.4, 7.5, dark); arches(b, (15.5, 14), (-12.5, 14), 4, 37, 3.4, 7.5, dark); arches(b, (16, -19.4), (16, 19.5), 6, 12, 3.4, 7.5, dark)
@@ -63,7 +63,7 @@ def e77_255():
 
 
 def the_74():
-    b = start('The 74'); (_, base), (_, w) = walls(b.name)[0]; s = solid(dull('d3d0c9'), .05, .1); b.prism(b.lot, 0, 20, base); b.prism(box(-14.2, -20, 16.5, -3), 20, 35, base); body = box(-16.5, -19.5, 17.3, -1.5); b.prism(body, 35, 119.5, w, floor=s)
+    b = start('The 74'); (_, base), (_, w) = walls(b.name)[0]; s = solid(dull('d3d0c9'), .05, .02); b.prism(b.lot, 0, 20, base); b.prism(box(-14.2, -20, 16.5, -3), 20, 35, base); body = box(-16.5, -19.5, 17.3, -1.5); b.prism(body, 35, 119.5, w, floor=s)
     for (ax, ay), (bx, by) in zip(body, np.roll(body, -1, 0)):   # piers that run past the roof and are cut on a slant
         n = round(np.hypot(bx - ax, by - ay) / 3.3)
         for i in range(n): t = i / n; x, y = ax + (bx - ax) * t, ay + (by - ay) * t; b.box(x, y, .7, .7, 35, 123.5 + 5 * (x + 16.5) / 34, s, s)
@@ -72,7 +72,7 @@ def the_74():
 
 def e88_180():
     """DDG's grey brick tower with its tall loggia arches, and the lift shaft that stands above it."""
-    b = start('180 East 88th Street'); (_, w), = walls(b.name)[0]; c = dull('aba196'); s = solid(c, 0, .05); dark = solid('343a3e', .3, .35); gold = solid('b08d4f', .4, .4); low = look('e88 low', wall=c, glass='3b434a', bay=3.6, floor=4.4, x=(.26, .74), y=(.2, .8), deep=.35)
+    b = start('180 East 88th Street'); (_, w), = walls(b.name)[0]; c = dull('aba196'); s = solid(c, 0, .01); dark = solid('343a3e', .3, .06); gold = solid('b08d4f', .4, .07); low = look('e88 low', wall=c, glass='3b434a', bay=3.6, floor=4.4, x=(.26, .74), y=(.2, .8), deep=.35)
     b.prism(b.lot, 0, 30, low); t = box(-6, -17.6, 16.2, 4.6); b.prism(t, 30, 139, w, s); b.prism(box(-3, .5, 7, 9.5), 30, 143, s, s); b.prism(box(-2.5, -4.5, 6.5, 8.5), 139, 160, s, s); b.face([(1.4, -4.6, 143), (2.8, -4.6, 143), (2.8, -4.6, 157), (1.4, -4.6, 157)], gold)
     for z, h in ((45, 10.5), (127.5, 10)):
         for p, q in ((t[0], t[1]), (t[1], t[2]), (t[3], t[0])): arches(b, p, q, 4, z, 4.5, h, dark, 1.9)
@@ -90,7 +90,7 @@ def e63_504():
 
 
 def beckford():
-    b = start('Beckford Tower'); t = walls(b.name)[0]; w, st = t[0][1], t[-1][1]; c = dull('d6ccb8'); s = solid(c, 0, .2); dark = solid('343b40', .3, .4); base = look('beck base', wall=c, glass='39434a', bay=3.3, floor=4.4, x=(.28, .72), y=(.18, .8), deep=.3)
+    b = start('Beckford Tower'); t = walls(b.name)[0]; w, st = t[0][1], t[-1][1]; c = dull('d6ccb8'); s = solid(c, 0, .04); dark = solid('343b40', .3, .07); base = look('beck base', wall=c, glass='39434a', bay=3.3, floor=4.4, x=(.28, .72), y=(.18, .8), deep=.3)
     b.prism(b.lot, 0, 13, base); b.prism(box(-15, -19, 15, 19), 13, 32, w); b.prism(box(-11.5, -15.5, 12.5, 13), 32, 92, w); b.prism(box(-10.4, -14.4, 11.4, 12), 92, 101, st, s); b.prism(box(-8, -11.6, 9, 9.2), 101, 108, s, s); b.prism(box(-3.5, -6.5, 4.5, 4.3), 108, 118.3, s, s)
     arches(b, (-10.4, -14.4), (11.4, -14.4), 5, 93.5, 2.5, 6, dark); arches(b, (11.4, -14.4), (11.4, 12), 6, 93.5, 2.5, 6, dark); arches(b, (11.4, 12), (-10.4, 12), 5, 93.5, 2.5, 6, dark); arches(b, (-10.4, 12), (-10.4, -14.4), 6, 93.5, 2.5, 6, dark)
     for p, q in (((-3.5, -6.5), (4.5, -6.5)), ((4.5, -6.5), (4.5, 4.3)), ((4.5, 4.3), (-3.5, 4.3)), ((-3.5, 4.3), (-3.5, -6.5))): arches(b, p, q, 2, 109.5, 2.4, 6.5, dark)
@@ -188,12 +188,12 @@ MORE = [west_66, amsterdam_200, park_520, waterline_1, waterline_2]
 
 # ---- what else makes a tower recognizable; which side the balconies are on is partly a guess ----
 
-def zuckerman(b): c = solid('b9663f', 0, .3); b.prism(box(-21.3, -27, -19.2, 28.8), 0, 113.8, c, c)
+def zuckerman(b): c = solid('b9663f', 0, .05); b.prism(box(-21.3, -27, -19.2, 28.8), 0, 113.8, c, c)
 
 
 def chatham(b):
     """A brick drum between stone corners with a curved gable on every side."""
-    brick, stone, dark = solid(dull('995b46')), solid('cbbfa9', 0, .3), solid('3f474c', .3, .5); x0, y0, x1, y1 = -6.6, -4.4, 6.6, 9.4; mx, my = 0, 2.5; b.prism(box(x0, y0, x1, y1), 108, 120, brick, stone)
+    brick, stone, dark = solid(dull('995b46')), solid('cbbfa9', 0, .05), solid('3f474c', .3, .09); x0, y0, x1, y1 = -6.6, -4.4, 6.6, 9.4; mx, my = 0, 2.5; b.prism(box(x0, y0, x1, y1), 108, 120, brick, stone)
     for x in (x0, x1):
         for y in (y0, y1): b.box(x, y, 2.6, 2.6, 108, 123, stone, stone)
     t = np.linspace(0, np.pi, 9)
@@ -202,7 +202,7 @@ def chatham(b):
 
 
 def grand_sutton(b):
-    roof = solid('8a6455', .1, .15); b.prism(box(-12, -5, 12, 5), 108, 111, roof, None); b.loft([(111, box(-12.6, -5.6, 12.6, 5.6)), (121.5, box(-8, -1.6, 8, 1.6))], roof, roof); [b.box(x, y, 2, 2, 108, 119, roof, roof) for x in (-10.8, 10.8) for y in (-4, 4)]; bay(b, 'w', .5, 6, 1.4, 14, 104, balconies('4e484b', '272a2d', 3., .3), z=60)
+    roof = solid('8a6455', .1, .03); b.prism(box(-12, -5, 12, 5), 108, 111, roof, None); b.loft([(111, box(-12.6, -5.6, 12.6, 5.6)), (121.5, box(-8, -1.6, 8, 1.6))], roof, roof); [b.box(x, y, 2, 2, 108, 119, roof, roof) for x in (-10.8, 10.8) for y in (-4, 4)]; bay(b, 'w', .5, 6, 1.4, 14, 104, balconies('4e484b', '272a2d', 3., .3), z=60)
 
 
 def element(b):
@@ -216,13 +216,13 @@ def stacks(edge, floor, low, high, where, wide=4., deep=1.4, dark='33383a'):
 
 
 def rio(b):
-    glass = look('rio corner', wall='6b5a50', glass='3c4a54', bay=1.8, floor=2.95, x=(.05, .95), y=(.16, .94), gloss=.9, shine=.1); white = solid('d5d3cc', 0, .4)
+    glass = look('rio corner', wall='6b5a50', glass='3c4a54', bay=1.8, floor=2.95, x=(.05, .95), y=(.16, .94), gloss=.9, shine=.1); white = solid('d5d3cc', 0, .07)
     for x in (-10, 12):
         for y in (-11, 12): b.prism(circle(x * .93, y * .93, 3.3, 8, 22.5), 45, 112, glass, None, floor=white)
     b.prism(circle(1, .5, 8.5, 20), 114.5, 116.5, white, white, floor=white); stacks('c0ae95', 2.95, 14, 108, [(w, a) for w in 'nsew' for a in (.36, .64)], 3.2, 1.3)(b)
 
 
-def royale(b): cap = solid('d6d5cf', 0, .3); b.prism(circle(-.5, -10, 7.4, 8, 22.5), 124, 134, cap, cap); stacks('b9b2a6', 3., 12, 118, [('e', .3)], 5, 1.5)(b)
+def royale(b): cap = solid('d6d5cf', 0, .05); b.prism(circle(-.5, -10, 7.4, 8, 22.5), 124, 134, cap, cap); stacks('b9b2a6', 3., 12, 118, [('e', .3)], 5, 1.5)(b)
 
 
 def america(b): b.prism(circle(9.2, -7.4, 5.4, 14), 10, 100, balconies('77655c', '2f3437', 2.95, .34), None)
