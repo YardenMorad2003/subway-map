@@ -2,6 +2,8 @@
 
 Shapes: the city's 3-D model of 2014 (modelled), or for newer or finer ones the parts volunteers drew for OpenStreetMap (parted, in parts-midtown_west.json).
 Walls are by hand, from landmark reports, architects' and owners' pages and memory. What is only a guess says so.
+The tables at the top hold the towers one by one; LOFTS, further down, the many loft towers, hotels and flats between them, each with a tone and a plan of windows (TONES, PLANS) that fit its year, use and colour, not how each one really looks.
+Colours are the share of light a wall really gives back, soot included. site/js/above.js and light.js do the rest.
 """
 import sys
 from pathlib import Path
@@ -77,7 +79,7 @@ def slatted(name, tone, dark, step, open_=.6, **k):
 def louvres(wall):
     """The dark slats in front of machine floors and cooling towers, in the tone of the building."""
     tone = ''.join(f'{round(255 * (int(max(v, .02) * .55 * 40 + .5) / 40) ** (1 / 2.2)):02x}' for v in wall); name = f'louvres {tone}'
-    return name if name in NAMES else slatted(name, tone, .3, .75, .7)
+    return name if name in NAMES else slatted(name, tone, .42, .75, .7)
 
 
 def blind(wall):
@@ -362,7 +364,7 @@ def seven_bryant():
 
 def starrett_lehigh():
     """Cory & Cory with Matsui, 1931: miles of ribbon windows between bands of brown brick and pale concrete, bent around the corners; a taller brick tower in the middle (landmark report LP-1295)."""
-    band = strong('starrett', '86705d', '20282a', '7a7468', kind='bands', bay=1.5, floor=3.85, x=(.04, .96), y=(.40, .95), gloss=.7, vary=1., deep=.2); core = strong('starrett core', '855a45', '232b2d', bay=5.2, floor=3.85, x=(.12, .88), y=(.36, .9), gloss=.6, vary=1., deep=.25)
+    band = strong('starrett', '715c4b', '1b2224', '5f5951', kind='bands', bay=1.5, floor=3.85, x=(.04, .96), y=(.40, .95), gloss=.7, vary=1., deep=.2); core = strong('starrett core', '7c513f', '1f2628', bay=5.2, floor=3.85, x=(.12, .88), y=(.36, .9), gloss=.6, vary=1., deep=.25)
     return parted('Starrett-Lehigh Building', lambda z, n, c, lo, hi, a, tag, slope: False if a < 3 else None if up(n) or slope else core if -13 < c[0] < 27.5 and abs(c[1]) < 23.3 else band, AREA, change=lambda l: [q for q in same(l) if q[0].area > 60])
 
 
@@ -660,7 +662,7 @@ def one_high_line():
 
 # ---- the lofts, hotels, housing and warehouses between the towers ----
 
-TONES = dict(sand='b3a78f', buff='a4977f', tan='968672', brown='766353', greybrown='837a6d', grey='a19d94', red='7d5a4e', orange='9a7058', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='8e6a5a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
+TONES = dict(sand='b3a78f', buff='a4977f', tan='968672', brown='766353', greybrown='837a6d', grey='a19d94', red='7d5a4e', orange='9a7058', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
 PLANS = dict(   # how the windows sit in the wall. sill: how light the wall between two floors is against the piers
     loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.27, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.86),   # Garment District, 1920s: three windows between piers
     store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.2, .84), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.9),   # stores and lofts before 1915: wide panes
