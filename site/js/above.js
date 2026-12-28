@@ -11,15 +11,15 @@ export const ABOVE = `
   /** More or less contrast around a middle brightness, and more or less colour. */
   vec3 graded(vec3 c, float middle, float steep, float colour) { float l = max(dot(c, vec3(.3, .59, .11)), .002); return max(mix(vec3(l), c, colour), 0.) * pow(l / middle, steep - 1.); }
   /** The photos blur the edges between roofs, so each gets a little of one even tone of its own (made up; most of what one sees is still the photo). */
-  vec3 roofAbove(vec3 c, float own) { float tone = fract(own * 37.7); c = mix(c, (tone < .45 ? vec3(.44, .43, .42) : tone < .8 ? vec3(.30, .30, .30) : vec3(.15, .15, .16)) * (.9 + .2 * fract(own * 91.3)), .30 * above()); return mix(c, min(graded(c, .30, 1.30, .76) * vec3(1.20, 1.19, 1.19), vec3(.84)), above()); }
+  vec3 roofAbove(vec3 c, float own) { float tone = fract(own * 37.7); c = mix(c, (tone < .45 ? vec3(.44, .43, .42) : tone < .8 ? vec3(.30, .30, .30) : vec3(.15, .15, .16)) * (.9 + .2 * fract(own * 91.3)), .30 * above()); return mix(c, min(graded(c, .30, 1.18, .86) * vec3(1.31, 1.24, 1.13), vec3(.88)), above()); }
   /** Woods and lawns are drab in the photos, which were taken in flat light; here they get the green of the trees that stand on them closer by. */
   vec3 groundAbove(vec3 c) { float l = dot(c, vec3(.3, .59, .11)), leaf = smoothstep(1.03, 1.30, c.g / max(max(c.r, c.b), .004)); return mix(c, mix(graded(c, .30, 1.22, .90) * vec3(.84, .87, .92), l * vec3(1.02, 1.42, .46), leaf * .7), above()); }
   /** What is left of the sky's light in the shade, bluer and darker between the houses than in the open. */
-  vec3 shadeAbove() { return mix(vec3(1.), vec3(.76, .80, .90), above() * uDay); }`;
+  vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.10, 1.36), above() * uDay); }`;
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
 export const WALLS_ABOVE = `
   /** Glass keeps its colour, brick and stone lose some. */
-  vec3 wallAbove(vec3 c, float own, bool glass) { return mix(c, graded(c, .42, glass ? 1.10 : 1.20, glass ? 1.05 : .74) * vec3(.94, .96, 1.) * (.90 + .20 * own) * mix(.80, 1., smoothstep(0., 45., vWall.y)), above()); }`;
+  vec3 wallAbove(vec3 c, float own, bool glass) { return mix(c, graded(c, .42, glass ? 1.04 : 1.08, glass ? 1.05 : .84) * vec3(1.03, 1., .96) * (.90 + .20 * own) * mix(.80, 1., smoothstep(0., 45., vWall.y)), above()); }`;
 
 /** In the aerial photos streets are a smear of cars, trees and their shade. From higher up than streets.js draws them, they get an even coat of asphalt, thin enough for the photo to show through. `m` is the material of the plain look's streets. */
 export function asphalt(m) {

@@ -75,7 +75,7 @@ export const FACADE = `
     return vec4(c, .55 / (1. + .16 * d) + 1.4 * glare);
   }
   /** Sets how a lit window shines: its lamp, seen on "c". Bulbs are warm, strip lights and screens are not. */
-  void light(vec3 c, float strength, float a, bool work) { lampTone = (a < .5 ? vec3(1., .69, .36) : a < .8 ? vec3(1., .80, .54) : a < .95 ? vec3(1., .92, .78) : vec3(.62, .78, 1.)); if (work) lampTone = mix(lampTone, vec3(1., .93, .78), .6); lampTone *= .16 + 1.25 * c; lamp = strength; }
+  void light(vec3 c, float strength, float a, bool work) { lampTone = (a < .5 ? vec3(1., .54, .17) : a < .8 ? vec3(1., .68, .33) : a < .95 ? vec3(1., .87, .66) : vec3(.62, .78, 1.)); if (work) lampTone = mix(lampTone, vec3(1., .93, .78), .6); lampTone *= .16 + 1.25 * c; lamp = strength; }
 
   ${MASONRY}
   ${WINDOWS}
@@ -283,7 +283,7 @@ export const FACADE = `
       if (threes(k) && n > 2.5) c *= 1. - .17 * sharp * (1. - pane) * smoothstep(.62, .62 + wide.x, abs((fract(g.x / 3. + .5) - .5) * 3. * cell.x)) * step(2., vWall.y);   // the panels between its piers
       if (k == 4 && vSeed > .45) c *= 1. - .22 * inside(.0, .10, f.y, w) * sharp;                             // balcony and floor edges
       if (base > 0.) { float bay = (run.y > 0. ? run.x : at.x) / unit - nr, glassy = inside(.06, .94, bay, .02) * inside(.5, foot - 1.3, vWall.y, .1), sign = inside(foot - 1.2, foot - .2, vWall.y, .08), s = 1. - smoothstep(.12, .5, wide.x / unit); c = mix(c, mix(mix(wall * .7, vec3(.05, .055, .06), glassy), tone, sign), s); shine = mix(shine, glassy * .4, s); lamp = glassy * .42 * s * step(.30, hash(vec3(nr, face, 13.))); lampOn = 1.; }
-      else { lamp = pane * (k == 3 ? max(step(.84, hash(vec3(key + .5, face))), step(.93, area)) : step(.70, hash(vec3(floor(g) + .5, face)))) * .8; lampOn = sharp; }
+      else if (uDay < 1.) { vec2 id = k == 3 ? key : floor(g); float a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)); light(vec3(.62), pane * (k == 3 ? max(step(.84, hash(vec3(id + .5, face))), step(.93, area)) : step(.70, hash(vec3(id + .5, face)))) * (.30 + .75 * fract(b * 5.)), fract(a * 7. + b), k == 3); lampOn = sharp; }   // no two lamps alike, in the same colours as from close by, see window()
       if (k != 3 && k != 8 && k != 5) c = mix(c, trim, .75 * (1. - smoothstep(.75, .85 + wide.y, below)) * step(5., high)) * (1. - .38 * inside(.80, 1.25, below, .05 + wide.y * .5) * step(5., high));            // cornice, and the shade under it
     }
     if (close > 0.) {
@@ -297,7 +297,8 @@ export const FACADE = `
     vec2 g = at / vec2(3.4, 3.7), f = fract(g), aa = wide / vec2(3.4, 3.7); float sharp = 1. - smoothstep(.35, .9, max(aa.x, aa.y)), pane = step(.22, f.x) * step(f.x, .78) * step(.28, f.y) * step(f.y, .8) * step(3., vWall.y);
     float on = step(.70, hash(vec3(floor(g) + .5, face)));
     // Far off, single windows blur together, so light patches of them instead, always a little larger than a pixel, some brighter than others.
-    float l = max(log2(max(aa.x, aa.y) * 1.6), 0.), l0 = floor(l), k = l - l0; vec2 G0 = floor(g / exp2(l0)), G1 = floor(g / exp2(l0 + 1.)); float h0 = hash(vec3(G0 + 7.5, face + l0)), h1 = hash(vec3(G1 + 7.5, face + l0 + 1.)), busy = .5 + .9 * hash(vec3(floor(g / vec2(9., 5.)), face + 3.));
-    float patchOn = mix(smoothstep(.62, .98, h0), smoothstep(.62, .98, h1), k) * busy * .85 / (1. + .22 * l) * step(3., vWall.y); if (sharp < .5) lampTone = mix(vec3(1., .66, .34), vec3(1., .88, .70), step(.55, fract(h0 * 41.))); float own = lampOn * uReal;
-    glow = mix(mix(.012 + patchOn, on * pane, sharp * (1. - own)), lamp, own) * (1. - uDay);
+    float l = max(log2(max(aa.x, aa.y) * 1.6), 0.), l0 = floor(l), k = l - l0; vec2 G0 = floor(g / exp2(l0)), G1 = floor(g / exp2(l0 + 1.)); float h0 = hash(vec3(G0 + 7.5, face + l0)), h1 = hash(vec3(G1 + 7.5, face + l0 + 1.)), busy = (.5 + .9 * hash(vec3(floor(g / vec2(9., 5.)), face + 3.))) * mix(1., .45 + .85 * fract(vSeed * 29.), uReal);
+    float patchOn = mix(smoothstep(.62, .98, h0), smoothstep(.62, .98, h1), k) * busy * .85 / (1. + .22 * l) * step(3., vWall.y); if (sharp < .5) lampTone = mix(mix(vec3(1., .66, .34), vec3(1., .88, .70), step(.55, fract(h0 * 41.))), mix(vec3(1., .56, .22), vec3(1., .84, .60), .75 * step(.6, fract(vSeed * 17.)) + .25 * fract(h0 * 41.)), uReal);   // homes warm, offices whiter, some houses busier than others: from afar that tells them apart
+    float own = lampOn * uReal;
+    glow = mix(mix(.012 + patchOn, on * pane, sharp * (1. - own)), lamp, own) * min((1. + .5 * uReal) * (1. - uDay), 1.);
   }`;

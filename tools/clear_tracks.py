@@ -57,8 +57,7 @@ if __name__ == '__main__':
     if marks:
         slim = lambda m: {'name': m['name'], 'x': m['x'], 'y': m['y'], 'h': m['h'], 'v': m['v'], 'i': m['i']}
         write('landmarks.json', [slim(m) for m in marks])
-        b = json.load(open(sky + '/bridges.json'))
         well_known = [m for m in marks if m['name'] in FAMOUS]
         write('landmark-names.json', [[FAMOUS[m['name']], round(m['x'] / 10), round(m['y'] / 10), m['h']] for m in well_known])
-        write('bridges.json', [slim(m) for m in (b['bridges'] if isinstance(b, dict) else b)]); shutil.copyfile(sky + '/tall_nj.json', os.path.join(dst, 'tall_nj.json'))
+        shutil.copyfile(sky + '/tall_nj.json', os.path.join(dst, 'tall_nj.json'))
     print('kept', sum(len(k) for _, k, _ in done), 'left out', sum(c for *_, c in done), 'files', len(packs))

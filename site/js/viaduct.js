@@ -21,6 +21,9 @@ export function build(routes, x, y, h) {
 export const paint = routes => PAINT[routes[0][0]] || '#8f9385';
 /** Where the columns stand, off the middle of the line. */
 export const footing = half => half > 6 ? 7.2 : 3.4;
+/** Where a great bridge carries the tracks, so that no columns stand below them: the Manhattan, Williamsburg and Hell Gate bridges, as in tools/bridges/great.py. Middle, direction, how far to either side along and across. */
+const CARRIED = [[-3418, -2558, .391, -.92, 445, 22], [-1870, -1824, .929, -.371, 423, 22], [2365, 5835, .713, -.701, 180, 22]];
+export const carried = (x, y) => CARRIED.some(([a, b, u, v, long, wide]) => abs((x - a) * u + (y - b) * v) < long && abs((y - b) * u - (x - a) * v) < wide);
 
 /** A line cut out of the map, which can be walked along: s in metres from its start, `off` metres to the right. */
 export class Way {
@@ -103,7 +106,7 @@ function line(f, c, s0, s1, fine, shift) {
       f.color(steel, STEEL, dark); for (const t of tracks) for (const r of [-.72, .72]) { f.run(t + r - .015, t + r + .015, -.95, -.26, s0, s1, 10); f.run(t + r - .14, t + r + .14, -.99, -.95, s0, s1); f.run(t + r - .14, t + r + .14, -.29, -.25, s0, s1, 11); }
       for (let k = ceil(s0 / 5); k * 5 < s1 - 5; k++) for (const t of tracks) f.bar(f.spot(k * 5, t - .72 * (k % 2 ? 1 : -1), -.9), f.spot(k * 5 + 5, t + .72 * (k % 2 ? 1 : -1), -.9), .10, .08);
     }
-    for (const s of frames) { const w = way.at(s), h = w[2]; if (h < 3.6) continue; const len = hypot(w[3], w[4]), rx = w[3] / len, rz = -w[4] / len, along = [-rz, 0, rx], bare = h > 36;   // on the great bridges the bridge carries the tracks
+    for (const s of frames) { const w = way.at(s), h = w[2]; if (h < 3.6) continue; const len = hypot(w[3], w[4]), rx = w[3] / len, rz = -w[4] / len, along = [-rz, 0, rx], bare = h > 36 || carried(w[0], w[1]);   // on the great bridges the bridge carries the tracks
       f.color(steel, STEEL, .93); if (fine) { f.bar(f.spot(0, -edge + .2, -.70, w), f.spot(0, edge - .2, -.70, w), .03, 1.0, along); for (const u of [-.22, -1.20]) f.bar(f.spot(0, -edge + .2, u, w), f.spot(0, edge - .2, u, w), .36, .05, along); } else f.bar(f.spot(0, -edge + .2, -.72, w), f.spot(0, edge - .2, -.72, w), .34, 1.02, along);
       if (bare) continue; f.color(steel, STEEL);
       for (const q of [-1, 1]) {

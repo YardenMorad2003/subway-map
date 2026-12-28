@@ -18,9 +18,12 @@ import { groundShade } from './light.js';
 import { Water } from './water.js';
 import { AFLOAT, Boats } from './boats.js';
 import { LIVE, Life } from './life.js';
+import { CARS } from './cars.js';
 import { Fronts } from './fronts.js';
 import { Shops } from './shops.js';
 import { CornerSigns } from './corner-signs.js';
+import { Bridges } from './bridges.js';
+import { Places } from './places.js';
 import { Hidden } from './hidden.js';
 import { Tiled, boxOf, gap, within } from './cull.js';
 import { Lawns, NEAR, TELL } from './lawns.js';
@@ -58,15 +61,15 @@ export class City {
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = new Map(); this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small);
-    const near = this.walls = surfaces(this.base, this.trees.near.wind); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near);
+    const near = this.walls = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
     this.shops = new Shops(this.base, small, this.signs, this.fronts);
-    this.corners = new CornerSigns(this.base, small, renderer);
+    this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small);
     this.workers = Array.from({ length: small || !(navigator.hardwareConcurrency > 3) ? 1 : 2 }, () => new Helper(new URL('./city-worker.js', import.meta.url), small, ({ data }) => { this.inbox.push(data); this.hand(); this.late ||= setTimeout(() => this.take(), 50); })); this.queue = []; this.inbox = []; this.focus = { x: 0, y: 0, ex: 0, ey: 0 };
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
-    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.lawns.paved = this.fronts.paved; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
+    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.life.moves.lawns = this.lawns; this.lawns.paved = this.fronts.paved; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat);
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
@@ -107,12 +110,12 @@ export class City {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal; reflectedLight.indirectDiffuse *= shadeAbove();')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
-          outgoingLight += (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
+          outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + (vKind == ${OWN}. ? vec3(1., .80, .54) : lampTone) * glow * .9;\n#include <opaque_fragment>`);
     };
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
-    this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.spans = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
-    this.bridgeMat = new THREE.MeshLambertMaterial({ color: '#a8a59f', flatShading: true, side: THREE.DoubleSide });
-    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.streets, this.tall, this.mid, this.near, this.icons, this.spans, this.shadow);
+    this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
+    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.trees.object, this.things.object, this.life.object, this.corners.object, this.places.object, this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
@@ -144,7 +147,7 @@ export class City {
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.styles) this.styles.uStyle.value = table(g.styles); stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {});
-    this.ask('models', 'bridges.json').then(g => { const m = this.solid(g); m.material = this.bridgeMat; for (const t of tiles(m.geometry, 1500)) { const part = m.clone(); part.geometry = t; this.spans.add(this.boxed(part)); } }).catch(() => {});
+    this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e)); this.around(mesh, stand);
     this.ask('buildings', 'tall.json').then(g => this.tall.add(this.solid(g))).catch(() => {});
@@ -209,13 +212,13 @@ export class City {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat);   // small houses cover less than two pixels there
     }
-    for (const group of [this.icons, this.spans]) for (const m of group.children) m.visible = m.userData.on && sees(m.userData.box); for (const t of this.flats) t.pick(sees);
+    for (const m of this.icons.children) m.visible = m.userData.on && sees(m.userData.box); for (const t of this.flats) t.pick(sees);
   }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
     const { D } = this.look, high = Math.min(1, this.scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high);
     for (const m of this.near.children) { const u = m.userData; m.visible = u.on && sees(u.box); const list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (m.visible) this.pick(u, list, D, true, sees, D < 900 ? 150 : -1, D < 1800 ? 'far' : 'tall'); }
-    for (const group of [this.icons, this.spans]) for (const m of group.children) m.visible = sees(m.userData.box);
+    for (const m of this.icons.children) m.visible = sees(m.userData.box);
   }
   /** Write the triangles to draw of one part into `list`: tiles nearer than `full` to the place looked at in their full shape, the others as `rest` says: 'far', 'big' without small houses, or 'tall' ones only. */
   pick(u, list, D, fine, sees, full, rest, squat) {
@@ -233,7 +236,7 @@ export class City {
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
       this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall');   // low houses hardly show from further away
     }
-    for (const group of [this.icons, this.spans]) for (const m of group.children) m.visible = sees(m.userData.box);
+    for (const m of this.icons.children) m.visible = sees(m.userData.box);
   }
   whole() { for (const m of this.near.children) { m.visible = m.userData.on; m.geometry.groups = m.userData.whole; } for (const m of this.icons.children) m.visible = true; }
 
@@ -301,12 +304,12 @@ export class City {
   apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
   /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
   async warm(renderer, camera, scene, sun) {
-    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
-    for (const [part, kinds] of parts) for (const q of kinds) { await rest(); part.kind(q); }
+    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()].filter(q => THINGS[q].draw)], [this.life, LIVE], [this.things.cars.fleet, CARS], [this.life.cars, CARS], [this.fronts, [...FRONTS.keys()]], ...this.lawns.small ? [] : [[this.lawns, [...Array(LAWNS).keys()]]]];
+    for (const [part, kinds] of parts) for (const q of kinds) { await rest(); await part.kind(q); }
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
-  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
+  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
@@ -326,5 +329,5 @@ export class City {
     this.wallMat.alphaToCoverage = solid < 1; this.roofs.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
-  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = Math.max(v, .001); }
+  set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }
 }

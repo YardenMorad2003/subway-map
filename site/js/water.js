@@ -105,7 +105,7 @@ export class Water extends THREE.Mesh {
       Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRel; varying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xyz; vRel = vSpot.xz - modelMatrix[3].xz;');
       s.fragmentShader = '#define FILMED\n' + s.fragmentShader.replace('#include <common>', `#include <common>\n${WATER}`).replace('#include <color_fragment>', SHADE);
     }; floored(m); m.customProgramCacheKey = () => 'water';
-    this.walls = plainWalls(''); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
+    this.walls = plainWalls(''); this.decks = plainWalls('const vec4 paint = vec4(1.); vec3 afloat(vec3 p, vec3 n) { return p; }'); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.eye = new THREE.PerspectiveCamera(); this.eye.matrixAutoUpdate = this.eye.matrixWorldAutoUpdate = false;
     renderer.domElement.addEventListener('webglcontextrestored', () => this.shoreKey = '');
   }
   /** Boats show in the mirror too. `afloat`: how they lie, see boats.js. */
@@ -160,11 +160,11 @@ export class Water extends THREE.Mesh {
     e.projectionMatrix.copy(camera.projectionMatrix); e.projectionMatrix.elements[0] /= -1.25; e.projectionMatrix.elements[5] /= 1.25; e.projectionMatrixInverse.copy(e.projectionMatrix).invert(); e.matrixWorld.multiplyMatrices(flip, camera.matrixWorld); e.matrixWorldInverse.multiplyMatrices(camera.matrixWorldInverse, flip); e.near = camera.near; e.far = camera.far;
     // Turned left to right as well, so that the front sides of things stay in front.
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
-    for (const m of [this.walls, this.hulls]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
+    for (const m of [this.walls, this.hulls, this.decks]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
     c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D);
     c.object.updateMatrixWorld(); this.apart(r => {
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); r.render(sky_, e);
-      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons, c.spans].filter(o => o.visible); r.render(s, e);
+      s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(); r.render(s, e);
       if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); r.render(s, e); } s.children = []; s.overrideMaterial = null;
     });
   }

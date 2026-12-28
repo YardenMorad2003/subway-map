@@ -3,16 +3,16 @@
 // Everyone is invented and none of it is a measurement; the layers People, Bikes and Cars (walk.js) show the estimates that were fitted to counts. Streets, lanes, stop lines, crosswalks and
 // sidewalks are the real ones of life-ways.js, and the signals are those things.js draws, so that cars stop when a light is red. The model takes a step twice a second and says where everybody will be;
 // the graphics card moves them smoothly in between, so that a frame costs nothing extra here.
-import { CAR, COACH, CYCLE as BIKES } from './life-ways.js';
-import { HAS } from './life-shapes.js';
+import { CAR, COACH, CYCLE as BIKES, SQUARE } from './life-ways.js';
+import { someone } from './person-looks.js';
 import { make } from './cars.js';
 import { MODELS } from './car-shapes.js';
 
 const { abs, cos, sin, min, max, hypot, floor, atan2, PI, sqrt, random } = Math, CELL = 2000, GRID = 60;
 export const STEP = .5, TURN = 66, AHEAD = 1;   // seconds: from one step to the next; from green to green, as in things.js; how far the model runs before the picture
-export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE] = [9, 10, 11, 12, 13, 20, 21];
+export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE, MOPED] = [9, 10, 11, 12, 13, 20, 21, 22];
 //                    length  wheel base  back axle to middle  front axle to bumper   pull (m/s2); for all but bikes only the last counts, the others are those of the model (car-shapes.js)
-const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36, .97, 1.8], [VAN]: [5.72, 3.57, 1.62, .91, 1.5], [TRUCK]: [7.24, 4.67, 2.05, .95, 1.1], [TAXI]: [4.76, 2.82, 1.40, .96, 2.1], [BUS]: [12.2, 6.30, 2.75, 2.57, 1.0], [BIKE]: [1.75, 1.04, .50, .33, 1.0] };
+const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36, .97, 1.8], [VAN]: [5.72, 3.57, 1.62, .91, 1.5], [TRUCK]: [7.24, 4.67, 2.05, .95, 1.1], [TAXI]: [4.76, 2.82, 1.40, .96, 2.1], [BUS]: [12.2, 6.30, 2.75, 2.57, 1.0], [BIKE]: [1.75, 1.04, .50, .33, 1.0], [MOPED]: [1.88, 1.28, .62, .28, 2.0] };
 const near2 = (a, b) => { let d = (a - b) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }, line = (at, h) => { for (let i = 1; i < at.length; i++) if (h <= at[i][0]) { const [a, u] = at[i - 1], [b, v] = at[i]; return u + (v - u) * (h - a) / (b - a); } return at.at(-1)[1]; };
 // How busy it is: by the hour, and by place, from 0 to 1. Rough guesses, nothing more.
 const DRIVE = [[0, .42], [2, .24], [4, .2], [6, .55], [8, 1], [18, 1], [20, .8], [22, .62], [24, .42]], STROLL = [[0, .20], [2, .07], [5, .05], [7, .45], [8.5, .95], [12, 1], [14, .95], [17.5, 1.1], [20, .75], [22, .42], [24, .20]];
@@ -36,8 +36,8 @@ const flip = p => { const out = []; for (let i = p.length - 2; i >= 0; i -= 2) o
 export class Moves {
   /** @param streets,things what streets.js and things.js have loaded: their `cells` */
   constructor(streets, things, small) {
-    this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
-    this.far = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 260] : [360, 850];   // metres from the camera that cars and people reach; how many there may be
+    this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
+    this.far = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1;   // metres from the camera that cars and people reach; how many there may be
   }
 
   // --- the streets ---
@@ -96,17 +96,25 @@ export class Moves {
   /** One step. (x, y) is where the camera is, `reach` how much of the usual distance to fill, `hour` the hour of the day. */
   step(x, y, up, hour) {
     const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; const fresh = this.learn(); if (!this.blocks.length) return;
-    const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30; this.reach = reach; this.walk = walk;
+    const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = (up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30) * (jump ? 1 : this.close); this.reach = reach; this.walk = walk;
     if (jump || fresh || !this.swept || this.clock - this.swept > 1) {   // which streets are close
-      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); }
-      for (const b of all.sort((a, c) => hypot(a.x - x, a.y - y) - hypot(c.x - x, c.y - y))) { if (!this.active.has(b)) this.fill(b, true); else this.fill(b, false); } this.active = now;
+      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); } if (walk) this.shareOut(all, x, y, fresh);
+      for (const b of all.sort((a, c) => hypot(a.x - x, a.y - y) - hypot(c.x - x, c.y - y))) { if (!this.active.has(b)) this.fill(b, true); else this.fill(b, false); } this.active = now; this.settle(x, y, jump);
     }
     this.drive(); if (this.crossing.size > 200) this.crossing.clear(); this.stroll();
     // Let go of those who are far away.
     this.cars = this.cars.filter(v => { const far = hypot(v.x - x, v.y - y) > reach + 60 || v.lost > 3; if (far) this.leave(v); return !far; }); for (const p of this.folk) p.gone = hypot(p.x - x, p.y - y) > walk + 45; this.folk = this.folk.filter(p => !(p.with || p).gone);
     if (first && !this.warming) { this.warming = true; const now = this.clock; for (let i = 60; i > 0; i--) { this.clock = now - i * STEP; this.step(x, y, up, hour); } this.clock = now; this.warming = false; }   // so that cars have already queued at the lights
   }
-  empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); }
+  empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); this.set.clear(); }
+  /** How many walk on one side of a street at this hour. */
+  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
+  /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
+  shareOut(all, x, y, fresh) {
+    const stroll = line(STROLL, this.hour), full = this.walk / this.close, most = this.most[1] * .8, sum = r => { let n = 0; for (const b of all) { let part = 0; for (let k = 0; k < 6; k++) { b.path.at((k + .5) / 6 * b.path.len, A); if (hypot(A.x - x, A.y - y) < r) part++; } if (part) n += part / 6 * (this.wanted(b, 1, stroll) + this.wanted(b, -1, stroll)); } return n; }, want = sum(full);
+    this.close = min(1, max(.7, sqrt(most / max(want, 1)))); this.walk = full * this.close; this.share = min(1, most / max(this.close < 1 ? sum(this.walk) : want, 1)); if (!fresh || this.folk.length < most * .9) return;
+    for (const b of all) for (const side of [1, -1]) { const here = this.folk.filter(p => p.b === b && p.side === side && !p.with && p.mode !== 'still'); for (let n = here.length - Math.ceil(this.wanted(b, side, stroll) * this.share); n > 0; n--) here[n - 1].spare = true; } this.folk = this.folk.filter(p => !(p.with || p).spare);
+  }
   /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come. */
   fill(b, all) {
     const [x, y] = this.at, h = this.hour, drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
@@ -116,16 +124,16 @@ export class Moves {
       for (; n > 0 && this.cars.length < this.most[0]; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); }
     }
     if (this.walk && hypot(b.x - x, b.y - y) - b.r < this.walk) for (const side of [1, -1]) {
-      const room = b.room[side > 0 ? 0 : 1]; if (room < 1.7) continue; const want = b.path.len * (.007 + .165 * b.busy ** 1.4) * (b.main ? 1.45 : .55) * min(1.4, room / 4.5) * stroll, have = all ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
-      let n = floor(want + random()) - have; if (!all) n = min(n, 3); for (; n > 0 && this.folk.length < this.most[1]; n--) { const s = random() * b.path.len; this.curb(b, side).at(s, A); const d = hypot(A.x - x, A.y - y); if (d < this.walk && (all || d > this.walk - 28)) this.enter(b, side, s); }
+      const want = this.wanted(b, side, stroll) * this.share; if (!want) continue; const have = all ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
+      let n = floor(want + random()) - have; if (!all) n = min(n, 3); for (; n > 0 && this.folk.length < this.most[1] * .8; n--) { const s = random() * b.path.len; this.curb(b, side).at(s, A); const d = hypot(A.x - x, A.y - y); if (d < this.walk && (all || d > this.walk - 28)) this.enter(b, side, s); }
     }
   }
-  pick(b) { const r = random(); if (b.main && r < (b.town ? .045 : .03)) return BUS; const q = random(); return b.town ? q < .30 ? TAXI : q < .50 ? SEDAN : q < .83 ? SUV : q < .93 ? VAN : TRUCK : q < .015 ? TAXI : q < .42 ? SEDAN : q < .86 ? SUV : q < .95 ? VAN : TRUCK; }
+  pick(b) { const r = random(); if (b.main && r < (b.town ? .045 : .03)) return BUS; if (r > (b.town ? .955 : .975)) return MOPED; const q = random(); return b.town ? q < .30 ? TAXI : q < .50 ? SEDAN : q < .83 ? SUV : q < .93 ? VAN : TRUCK : q < .015 ? TAXI : q < .42 ? SEDAN : q < .86 ? SUV : q < .95 ? VAN : TRUCK; }
 
   // --- cars, buses and bikes ---
   start(kind, l, s, b) {
-    let [long, base, back, front, pull] = BUILD[kind]; const seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
-    const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = this.dress(true); }
+    let [long, base, back, front, pull] = BUILD[kind]; let seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed, false, this.small); const h = this.hour; while (car?.name === 'school' && !(h > 6.5 && h < 9 || h > 13.5 && h < 16.5)) car = make(kind, seed = floor(random() * 256), false, this.small); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
+    const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null, sign: 0, slip: 0, tail: 0, room: 1.5 + random() * 1.3 }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = someone(this.month, this.hour, 'ride'); }
     v.route = 1 + floor(random() * 126); v.town = b.town; l.list.push(v); l.list.sort((a, c) => c.s - a.s); this.cars.push(v); this.choose(v); this.place(v); v.h = [v.now, v.now, v.now, v.now].map(q => [...q]);
   }
   leave(v) { const i = v.l.list.indexOf(v); if (i >= 0) v.l.list.splice(i, 1); this.crossing.delete(v); for (const l of [v.l, ...v.trail]) if (l.last === v) l.last = null; }
@@ -138,27 +146,43 @@ export class Moves {
   }
   /** Where it is now: the back axle follows the front one along the way it came. */
   place(v) {
-    const on = (s, to) => { let l = v.l, k = 0; while (s < 0 && v.trail[k]) { l = v.trail[k++]; s += l.len; } return l.at(s, to); }; on(v.s - v.front, A); on(v.s - v.front - v.base, B); const dx = A.x - B.x, dy = A.y - B.y, d = hypot(dx, dy) || 1, turn = atan2(dy, dx); v.x = B.x + dx / d * v.back; v.y = B.y + dy / d * v.back;
+    const on = (s, to) => { let l = v.l, k = 0; while (s < 0 && v.trail[k]) { l = v.trail[k++]; s += l.len; } return l.at(s, to); }; on(v.s - v.front, A); on(v.s - v.front - v.base, B); if (v.slip || v.tail) { A.x -= A.uy * v.slip; A.y += A.ux * v.slip; B.x -= B.uy * v.tail; B.y += B.ux * v.tail; } const dx = A.x - B.x, dy = A.y - B.y, d = hypot(dx, dy) || 1, turn = atan2(dy, dx); v.x = B.x + dx / d * v.back; v.y = B.y + dy / d * v.back;
     v.turn = v.turn === undefined ? turn : v.turn + near2(turn, v.turn); v.now = [v.x, v.y, v.turn, v.d];
   }
   drive() {
     for (let half = 0; half < 2; half++) for (const v of this.cars) this.go(v, STEP / 2);
+    for (const v of this.cars) if (v.car) { const l = v.l, way = l.curve ? l.way : v.next && l.len - v.s < 34 ? v.next.way : 0; v.sign = v.halt && v.halt.at - v.s < 25 ? 3 : v.swing > this.clock ? v.sway : way; if (v.swing && v.swing < this.clock) v.swing = 0; }
     for (const v of this.cars) { v.was = v.brake; v.brake = v.pushed < -.9 || v.v < .15 && v.kind !== BIKE ? 1 : 0; this.place(v); v.h.shift(); v.h.push(v.now); if (!v.next && v.l.len - v.s < 6) v.lost += STEP; else if (v.v > .3) v.idle = 0; else { v.idle = (v.idle || 0) + STEP; if (v.idle > 75 && (v.l.curve || v.idle > 150)) v.lost += STEP; } }   // whoever is stuck for good fades away
+  }
+  /** The lanes beside this one that run the same way: [to the left, to the right], or none. */
+  beside(l) { if (l.next) return l.next; const own = l.b.lanes.map(([off, dir, sort], i) => [off * dir, dir, sort, i]).filter(q => q[1] === l.dir && q[2] !== BIKES), near = s => own.filter(q => (q[0] - l.off) * s > .5).sort((a, c) => (a[0] - c[0]) * s)[0]; return l.next = [1, -1].map(s => { const q = near(s); return q && abs(q[0] - l.off) < 5 ? this.lane(l.b, q[3]) : null; }); }
+  /** Taxis and vans now and then stop beside the parked cars with all blinkers on, where others can get past: only at the edge of a street with a second lane. Decided when they turn into it. */
+  pause(v) {
+    const l = v.l, far = max(26, v.long + 14), share = v.kind === TAXI ? .07 : v.kind === VAN || v.kind === TRUCK ? .10 : 0; if (random() > share || v.car.name === 'school' || l.len < far + 20) return; const [left, right] = this.beside(l); if (!left === !right || l.list.some(o => o.halt)) return;
+    v.halt = { at: far + random() * (l.len - 18 - far), for: v.kind === TAXI ? 9 + random() * 14 : 35 + random() * 60, side: (left ? -1 : 1) * .55 };
+  }
+  /** Go round whoever has stopped ahead, if there is room in the next lane. */
+  pass(v) {
+    const l = v.l; for (const [k, m] of this.beside(l).entries()) {
+      if (!m || m.b !== l.b) continue; l.at(v.s, A); const [s, off] = m.find(A.x, A.y); if (s < v.long + 7 || m.len - s < 14 || m.list.some(o => o.halt && o.s > s - 5 && o.s < s + 45 || o.s - o.long < s + 8 + v.v * .8 && o.s > s - v.long - 3 - max(0, o.v - v.v * .6) * 2.2)) continue;
+      l.list.splice(l.list.indexOf(v), 1); v.l = m; v.left = l; v.shift = v.s - s; l.leaver = v; v.s = s; v.slip = v.tail = off; m.list.push(v); m.list.sort((a, c) => c.s - a.s); v.sway = k ? 2 : 1; v.swing = this.clock + 3; this.choose(v); return true;
+    } return false;
   }
   go(v, dt) {
     const l = v.l, i = l.list.indexOf(v), left = l.len - v.s; let gap = 1e3, speed = 0, stop = 1e3;   // `gap` to the one in front, who goes at `speed`; `stop`: metres to where it must halt
-    if (i > 0) { const o = l.list[i - 1]; gap = o.s - o.long - v.s; speed = o.v; }
+    let least = v.kind === BIKE ? .8 : v.room; if (i > 0) { const o = l.list[i - 1]; gap = o.s - o.long - v.s; speed = o.v; if (o.halt && o.v < 4 && v.kind !== BIKE) { if (gap < 34 && gap > 6 && v.s > v.long + 7 && !v.halt && this.pass(v)) return this.go(v, dt); least = 9; } }
     else { const o = l.last; if (o && o !== v && o.trail.includes(l)) { const over = o.trail[0] === l ? o.s : o.s + o.trail[0].len; if (over < o.long) { gap = left + over - o.long; speed = o.v; } } let n = v.next, more = left; for (let k = 0; n && k < 2 && more < 45; k++) { const o = n.list.at(-1); if (o) { const g = more + o.s - o.long; if (g < gap) { gap = g; speed = o.v; } break; } more += n.len; n = n.into; } }
-    let top = l.fast * v.bold; if (v.next && v.next.fast < top) top = min(top, sqrt(v.next.fast ** 2 + 3.2 * max(0, left))); if (!v.next) stop = left;
+    const g = l.leaver; if (g) { if (g.left !== l || abs(g.tail) < .9 || !g.l.list.includes(g)) l.leaver = null; else if (g !== v && g.s + g.shift > v.s) { const to = max(.3, g.s + g.shift - g.long - v.s); if (to < gap) { gap = to; speed = g.v; } } }   // who is changing lanes is still in the way here
+    let top = l.fast * v.bold; if (v.next && v.next.fast < top) top = min(top, sqrt(v.next.fast ** 2 + 3.2 * max(0, left))); if (!v.next) stop = left; if (v.halt) { stop = v.halt.at - v.s; if (v.v < .1 && stop < 1) { v.halt.for -= dt; if (v.halt.for < 0) v.halt = null; } }
     if (!l.curve && v.next && left < max(14, v.v * v.v / 3 + 6)) { if (!this.clear(v, left, dt)) stop = left - .2; }
     else if (l.curve && l.way) { const o = l.into, e = o.dir > 0 ? 0 : 1, at = l.len - 6.4 - v.s; if (at > 0 && o.b.walkers[e]) stop = at; }   // people on the crosswalk it turns into
     if (l.curve) for (const o of this.crossing) {   // others on the same crossing: follow who goes to the same lane, and stop short of who is in the way
       if (o === v || o.l === l || !o.l.curve || abs(o.x - v.x) + abs(o.y - v.y) > 45) continue; if (o.l.into === l.into) { const g = left - (o.l.len - o.s) - o.long; if (o.l.len - o.s < left && g < gap && (g > -1 || o.l.from !== l.from)) { gap = max(g, .3); speed = o.v; } continue; }
       if (o.l.from === l.from) continue; const mine = this.meets(o.l, l), theirs = this.meets(l, o.l); if (mine > v.s + .5 && theirs < o.s + 1.5 && theirs > o.s - o.long - 1.5) stop = min(stop, max(0, mine - 2.4 - v.s));
     }
-    const want = (g, to, least) => { const s = least + max(0, v.v * 1.05 + v.v * (v.v - to) / (2 * sqrt(v.pull * 2.4))); return (s / max(g, .15)) ** 2; }; let a = v.pull * (1 - (v.v / top) ** 4 - max(gap < 900 ? want(gap, speed, v.kind === BIKE ? .8 : 1.9) : 0, stop < 900 ? want(stop + .6, 0, .6) : 0)); a = max(-6.5, min(v.pull, a)); v.pushed = v.pushed === undefined ? a : v.pushed * .4 + a * .6;
-    let go = max(0, min(v.v + a * dt, 16)); const step = max(0, min((v.v + go) / 2 * dt, min(gap - .35, stop + .3))); if (step < (v.v + go) / 2 * dt - .02) go = min(go, step / dt); v.v = go; v.s += step; v.d += step;
-    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; this.choose(v); }
+    const want = (g, to, least) => { const s = least + max(0, v.v * 1.05 + v.v * (v.v - to) / (2 * sqrt(v.pull * 2.4))); return (s / max(g, .15)) ** 2; }; let a = v.pull * (1 - (v.v / top) ** 4 - max(gap < 900 ? want(gap, speed, least) : 0, stop < 900 ? want(stop + .6, 0, .6) : 0)); a = max(-6.5, min(v.pull, a)); v.pushed = v.pushed === undefined ? a : v.pushed * .4 + a * .6;
+    let go = max(0, min(v.v + a * dt, 16)); const step = max(0, min((v.v + go) / 2 * dt, min(gap - .35, stop + .3))); if (step < (v.v + go) / 2 * dt - .02) go = min(go, step / dt); v.v = go; v.s += step; v.d += step; const aside = v.halt ? v.halt.side : 0; if (v.slip !== aside || v.tail !== v.slip) { const d = aside - v.slip; v.slip += Math.sign(d) * min(abs(d), step * min(.40, .06 + abs(d) * .4)); v.tail += (v.slip - v.tail) * min(1, step / v.base); if (abs(v.tail - v.slip) < .004) v.tail = v.slip; }
+    if (v.s >= l.len && v.next) { l.list.splice(l.list.indexOf(v), 1); l.last = v; v.s -= l.len; v.trail.unshift(l); v.trail.length = min(3, v.trail.length); v.l = v.next; v.l.list.push(v); if (v.l.curve) this.crossing.add(v); else this.crossing.delete(v); v.wait = v.held = 0; v.halt = v.left = null; this.choose(v); if (v.car && !v.l.curve) this.pause(v); }
   }
   /** May it cross the stop line, `left` metres ahead? */
   clear(v, left, dt) {
@@ -180,19 +204,55 @@ export class Moves {
     const own = b.clutter[side]; if (own) return own; const i = floor(b.x / CELL), j = floor(b.y / CELL), c = this.things.cells.get(i + '_' + j); if (!c?.start) return []; const out = b.clutter[side] = [], path = this.curb(b, side), room = b.room[side > 0 ? 0 : 1];
     const lo = v => max(0, floor(v / 100)), hi = v => min(19, floor(v / 100)), X = b.x - i * CELL, Y = b.y - j * CELL, r = b.r + 25; for (let u = lo(X - r); u <= hi(X + r); u++) for (let v = lo(Y - r); v <= hi(Y + r); v++) for (let k = c.start[u * 20 + v]; k < c.start[u * 20 + v + 1]; k++) {
       const size = { 0: [.3, .3], 3: [.4, .4], 4: [.45, .45], 5: [2.5, 1.1], 6: [.6, .5], 7: [1.2, .5], 8: [.4, .4], 14: [2.7, 1.2], 15: [2.5, 1.3], 16: [.3, .3], 17: [.3, .3], 18: [.4, 2.3], 20: [.4, .5], 21: [.7, .6], 22: [.9, .7], 23: [.3, .3], 24: [.3, .3], 25: [.4, .4], 26: [1, .6], 27: [1.2, .8], 28: [1.5, .9], 29: [.6, .5], 34: [.7, .6], 35: [.3, .3], 36: [1.1, .6] }[c.kind[k]]; if (!size) continue; let x = i * CELL + c.spot[k * 3], y = j * CELL - c.spot[k * 3 + 1]; if (c.kind[k] === 14) { x -= cos(c.spot[k * 3 + 2]) * 2.3; y -= sin(c.spot[k * 3 + 2]) * 2.3; }
-      const [s, off] = path.find(x, y), lat = off * side; if (lat > 0 && lat < room + .5 && s > 0 && s < path.len) out.push([s - size[0], s + size[0], lat + size[1]]); } return out;
-  }
-  dress(bike) {
-    const r = random, cold = this.month < 3 || this.month > 9, warm = this.month > 4 && this.month < 9, one = l => l[floor(r() * l.length)], dark = ['#1b1c20', '#262b33', '#2d313b', '#3a3d45', '#26324a', '#4a4640'], any = ['#7c2f2c', '#3d5470', '#5b6b4a', '#8a7558', '#b8a888', '#6d7076', '#c9c4b8', '#e7e4dc', '#9a4f35', '#47687a', '#c79a3c', '#69405a', '#2f5a4c', '#a9b7c4', '#d9d6cf'];
-    const skirt = !bike && r() < (cold ? .10 : .20), short = r() < (warm ? .72 : cold ? .02 : .25), coat = !bike && !short && r() < (cold ? .52 : .14), long = r() < .42 || skirt && r() < .7, has = (long ? 1 << HAS.LONG : 0) | (r() < (bike ? .6 : cold ? .30 : .16) ? 1 << HAS.HAT : 0) | (r() < (bike ? .32 : .24) ? 1 << HAS.PACK : 0) | (!bike && r() < .22 ? 1 << HAS.BAG : 0) | (coat ? 1 << HAS.COAT : 0) | (skirt ? 1 << HAS.SKIRT : 0) | (!bike && r() < .15 ? 1 << HAS.PHONE : 0) | (short ? 1 << HAS.SHORT : 0);
-    return { has, top: r() < (coat ? .46 : .24) ? one(dark) : one(any), low: r() < .42 ? one(['#1d2533', '#25344d', '#33465f', '#50647c', '#2b3a55']) : r() < .7 ? one(dark) : one(['#8b7a5c', '#a89a7d', '#5c5a52', '#6d6f72', '#c2bcae', '#4d4436']), skin: one(['#f0cdb4', '#e6b896', '#d9a580', '#c68c64', '#a86f49', '#865534', '#63402a', '#4a2f20']), hair: one(['#17130f', '#1d1713', '#2c1e15', '#3d2a1c', '#5a3d25', '#7d5a35', '#a68453', '#8d8a85', '#c9c6c0', '#6a2f1b']), bag: r() < .55 ? one(dark) : one(['#6b4a2e', '#8a5a34', '#7c2f2c', '#2f4a6b', '#4c5a3c', '#c4b594', '#b5452e']), tall: .90 + r() * .17, seed: floor(r() * 256), broad: .94 + r() * .16 };
+      const [s, off] = path.find(x, y), lat = off * side; if (lat > 0 && lat < room + .5 && s > 0 && s < path.len) { out.push([s - size[0], s + size[0], lat + size[1]]); if (c.kind[k] === 14) out.gates = (out.gates || 0) + 1; } } return out;
   }
   /** The nearest and furthest from the curb that people walk. */
   band(b, side) { const room = b.room[side > 0 ? 0 : 1]; return room > 4.2 ? [2.0, min(room - .7, 7)] : [min(1.5, room * .5), max(room - .55, room * .55)]; }
   enter(b, side, s) {
-    const [lo, hi] = this.band(b, side), idle = random() < .07, pal = random() < .24, dir = random() < .5 ? 1 : -1, right = dir * side < 0 ? 0 : 1, p = { b, side, dir, s, own: lo + (hi - lo) * min(1, random() * .72 + .28 * (right ? 0 : 1)), v: 1.3, pace: 1.12 + random() * .5, legs: [], d: random() * 20, look: this.dress(), nudge: 0, up: 0, mode: idle ? 'idle' : 'walk', lost: 0 };
-    p.lat = p.own; if (idle) { p.pace = p.v = 0; p.lat = p.own = random() < .7 ? hi + .15 : lo; p.face = random() < .7 ? 0 : random() * 6.3; } this.folk.push(p); this.stand(p); p.h = [0, 0, 0, 0].map(() => [...p.now]); p.ups = [0, 0, 0, 0];
-    if (pal && this.folk.length < this.most[1]) { const o = { with: p, look: this.dress(), b, side, d: p.d + random(), lost: 0, gap: (random() < .5 ? -1 : 1) * (.58 + random() * .12), up: 0, mode: p.mode, turn: p.turn }; this.folk.push(o); this.follow(o); o.h = [0, 0, 0, 0].map(() => [...o.now]); o.ups = [0, 0, 0, 0]; }
+    const [lo, hi] = this.band(b, side), day = this.hour > 7 && this.hour < 21, r = random(); if (r < .05 + .05 * b.busy) return this.rest(b, side, s, lo, hi); const dir = random() < .5 ? 1 : -1, right = dir * side < 0 ? 0 : 1, wide = hi - lo > 1.6;
+    const look = someone(this.month, this.hour, 'walk', wide), p = { b, side, dir, s, own: lo + (hi - lo) * min(1, random() * .72 + .28 * (right ? 0 : 1)), v: look.pace, pace: look.pace, legs: [], d: random() * 20, look, nudge: 0, up: 0, mode: 'walk', lost: 0 };
+    p.lat = p.own; this.folk.push(p); this.stand(p); this.begin(p); if (!wide || ['push', 'lead', 'brisk'].includes(look.walk) || this.folk.length > this.most[1] - 2) return;
+    // Some walk in pairs or threes, some with a child.
+    const child = day && random() < .05, many = child || random() < .25 ? hi - lo > 2.4 && random() < .14 ? 2 : 1 : 0, first = random() < .5 ? -1 : 1; if (child) p.pace = min(p.pace, 1.12);
+    for (let i = 0; i < many; i++) { const o = { with: p, look: someone(this.month, this.hour, child && !i ? 'child' : 'pair'), b, side, d: p.d + random(), lost: 0, gap: (i ? -first : first) * (child && !i ? .50 : .62 + random() * .12), back: (random() - .5) * .3, up: 0, mode: p.mode, turn: p.turn }; this.folk.push(o); this.follow(o); this.begin(o); }
+  }
+  begin(p) { p.h = [0, 0, 0, 0].map(() => [...p.now]); p.ups = [0, 0, 0, 0].map(() => p.up); }
+  /** Someone who stays where they are; `up` above the ground. */
+  stay(x, y, turn, look, up = 0, b = null, side = 0) { if (this.folk.length >= this.most[1]) return null; const p = { x, y, turn, look, up, b, side, ux: cos(turn), uy: sin(turn), v: 0, moved: 0, d: random() * 20, lost: 0, mode: 'still', now: [x, y, turn, 0] }; this.begin(p); this.folk.push(p); return p; }
+  /** A few who stand together and talk, round (x, y). */
+  circle(x, y, many, b, side) { const r = many < 3 ? .46 : .30 + many * .13, from = random() * 6.3; for (let i = 0; i < many; i++) { const a = from + (i + (random() - .5) * .25) / many * 2 * PI, q = r * (.92 + random() * .2); this.stay(x + cos(a) * q, y + sin(a) * q, a + PI + (random() - .5) * .5, someone(this.month, this.hour, 'talk'), 0, b, side); } }
+  /** Someone at the wall or the curb, mostly with a phone, or a group. */
+  rest(b, side, s, lo, hi) {
+    const path = this.curb(b, side), wall = random() < .68, group = hi - lo > 2.2 && random() < .42; s = max(3, min(path.len - 3, s)); let lat = group ? wall ? hi - .35 : lo - .25 : wall ? hi + .18 : lo - .7; if (!wall && lat < .75) lat = .75; for (const [a, c, out] of this.round(b, side)) if (s > a - .8 && s < c + .8 && lat < out + .5) lat = out + .55; if (lat > hi + .4) return;
+    path.at(s, A); const x = A.x - A.uy * side * lat, y = A.y + A.ux * side * lat, out = atan2(-A.ux * side, A.uy * side); if (group) this.circle(x, y, 2 + floor(random() ** 2 * 3), b, side); else this.stay(x, y, out + (random() < .75 ? (random() - .5) * .8 : (random() - .5) * 4), someone(this.month, this.hour, 'stand'), 0, b, side);
+  }
+  /** Is this the sidewalk of a street close by, clear of what stands there? */
+  open(x, y) { for (const b of this.active) { if (hypot(b.x - x, b.y - y) > b.r + 14) continue; for (const side of [1, -1]) { const path = this.curb(b, side), [s, off] = path.find(x, y), lat = off * side; if (s > .5 && s < path.len - .5 && lat > .6 && lat < b.room[side > 0 ? 0 : 1] - .2) return !this.round(b, side).some(([a, c, out]) => s > a - .3 && s < c + .3 && lat < out + .2); } } return false; }
+  /** People on benches and stoops, round the subway stairs and in the squares without cars: patch by patch of 100 m, once each as it comes near. */
+  settle(x, y, all) {
+    const reach = this.walk + 20, stroll = line(STROLL, this.hour), cold = this.month < 3 || this.month > 9 ? .42 : 1, dark = this.hour > 21 || this.hour < 7 ? .4 : 1; if (this.walk <= 0) return;
+    for (const key of this.set) { const [, u, v] = key.split(' '); if (hypot(u * 100 + 50 - x, v * 100 + 50 - y) > reach + 150) this.set.delete(key); }
+    for (let u = floor((x - reach) / 100); u <= floor((x + reach) / 100); u++) for (let v = floor((y - reach) / 100); v <= floor((y + reach) / 100); v++) {
+      const cx = u * 100 + 50, cy = v * 100 + 50, i = floor(cx / CELL), j = floor(cy / CELL), at = (u - i * 20) * 20 + v - j * 20, hot = busy(cx, cy), X = i * CELL, Y = j * CELL; if (hypot(cx - x, cy - y) > reach + 70) continue;
+      const once = (name, cell) => { const key = name + ' ' + u + ' ' + v; if (!cell || this.set.has(key)) return false; this.set.add(key); return true; }, sit = (px, py, turn, up) => { const look = someone(this.month, this.hour, 'sit'); this.stay(px, py, turn, look, up - .46 * look.tall).seat = up - .46 * look.tall; }, full = () => this.folk.length > this.most[1] - 8;
+      const benches = (c, kind, share) => { for (let k = c.start[at]; k < c.start[at + 1] && !full(); k++) if (c.kind[k] === kind) { const px = X + c.spot[k * 3], py = Y - c.spot[k * 3 + 1], a = c.spot[k * 3 + 2]; for (const z of [-.66, 0, .66]) if (random() < share) { const w = z + (random() - .5) * .16; sit(px + sin(a) * w + cos(a) * .02, py - cos(a) * w + sin(a) * .02, a, .455); } } };
+      const c = this.things.cells.get(i + '_' + j), l = this.lawns?.cells.get(i + '_' + j), f = this.fronts?.cells.get(i + '_' + j), g = this.streets.cells.get(i + '_' + j);
+      if (once('bench', c?.start)) { benches(c, 7, stroll * cold * dark * (.10 + .55 * hot)); for (let k = c.start[at]; k < c.start[at + 1] && !full(); k++) if (c.kind[k] === 14) { const px = X + c.spot[k * 3], py = Y - c.spot[k * 3 + 1]; for (let n = floor(random() + stroll * (1 + 6 * hot)); n > 0; n--) { const a = random() * 6.3, r = 2.6 + random() * 2.6, qx = px + cos(a) * r, qy = py + sin(a) * r; if (this.open(qx, qy)) random() < .25 ? this.circle(qx, qy, 2) : this.stay(qx, qy, a + (random() - .5) * 2.5, someone(this.month, this.hour, 'stand')); } } }
+      if (once('park', l?.start)) benches(l, 0, stroll * cold * dark * (.08 + .5 * hot));
+      if (once('stoop', f?.start && f.rows)) for (let k = f.start[at * 2]; k < f.start[at * 2 + 2] && !full(); k++) { const o = k * 10, r = f.rows; const tall = r[o] === 0 ? r[o + 6] : r[o] === 16 || r[o] === 17 ? 2.2 : 0; if (!tall || random() > .16 * stroll * cold * cold * dark * (.5 + hot)) continue; const deep = r[o + 5], a = r[o + 4], step = random() < .6 ? 1 : 2, run = (deep - .95) / 10, out = deep - run * (step + .75), z = (random() - .5) * .7, high = tall * (step + 1) / 11; for (const q of random() < .3 ? [-.33, .33] : [z]) sit(X + r[o + 1] + cos(a) * out + sin(a) * q, Y + r[o + 2] + sin(a) * out - cos(a) * q, a, high); }
+      if (once('square', g?.ways)) {
+        const cells = g.plaza ||= new Set(g.ways.plaza), own = []; const u0 = (u - i * 20) * 100, v0 = (v - j * 20) * 100; for (let a = Math.ceil(u0 / 3); a < (u0 + 100) / 3; a++) for (let b = Math.ceil(v0 / 3); b < (v0 + 100) / 3; b++) if (cells.has(a * SQUARE + b)) own.push([X + a * 3 + 1.5, Y + b * 3 + 1.5]);
+        const free = ([px, py]) => { if (!c?.start) return true; for (let k = c.start[at]; k < c.start[at + 1]; k++) if (hypot(X + c.spot[k * 3] - px, Y - c.spot[k * 3 + 1] - py) < 1.3) return false; return true; }, places = own.filter(free); if (!places.length) continue; const want = places.length * 9 * stroll * (.004 + .045 * hot ** 1.3);
+        for (let n = floor(want * .5 * cold + random()); n > 0 && !full(); n--) { const [px, py] = places[floor(random() * places.length)]; if (random() < .5) this.circle(px, py, 2 + floor(random() ** 2 * 3)); else this.stay(px, py, random() * 6.3, someone(this.month, this.hour, 'stand')); }
+        for (let n = floor(want * .8 + random()); n > 0 && !full(); n--) { const [px, py] = places[floor(random() * places.length)], look = someone(this.month, this.hour), p = { look, b: null, side: 0, x: px, y: py, v: look.pace, pace: look.pace, d: random() * 20, nudge: 0, up: 0, lost: 0, legs: [], square: [cells, X, Y] }; this.wander(p); if (p.mode === 'still') continue; p.s = random() * p.long * .8; this.stand(p); this.begin(p); this.folk.push(p); }
+      }
+    }
+  }
+  /** Cross a square: on to another place of it that can be reached in a straight line. */
+  wander(p) {
+    const [cells, X, Y] = p.square, on = (x, y) => cells.has(floor((x - X) / 3) * SQUARE + floor((y - Y) / 3)); let to = null; p.turn ??= random() * 6.3;
+    for (let k = 0; k < 14 && !to; k++) { const a = p.turn + (random() - .5) * (k < 6 ? 1 : 6.3), far = 8 + random() * 26; let ok = true; for (let q = 1.5; q <= far && ok; q += 1.5) ok = on(p.x + cos(a) * q, p.y + sin(a) * q); if (ok) to = [p.x + cos(a) * far, p.y + sin(a) * far]; }
+    if (!to) { p.mode = 'still'; p.v = p.moved = 0; p.now = [p.x, p.y, p.turn, p.d]; return; } p.leg = [p.x, p.y, ...to, 0]; p.long = hypot(to[0] - p.x, to[1] - p.y); p.s = 0; p.nudge = 0; p.mode = 'leg'; p.goal = ['wander'];
   }
   /** Work out where someone is from how far they have come. */
   stand(p) {
@@ -200,7 +260,7 @@ export class Moves {
     else { const path = this.curb(p.b, p.side); path.at(p.s, A); ux = A.ux * (p.dir || 1); uy = A.uy * (p.dir || 1); p.x = A.x - A.uy * p.side * p.lat; p.y = A.y + A.ux * p.side * p.lat; if (p.mode === 'idle') { const a = atan2(-A.ux * p.side, A.uy * p.side) + p.face; ux = cos(a); uy = sin(a); } }
     const turn = p.v > .12 || p.mode === 'idle' || p.turn === undefined || p.gate ? atan2(uy, ux) : p.turn; p.ux = ux; p.uy = uy; p.turn = p.turn === undefined ? turn : p.turn + max(-1.1, min(1.1, near2(turn, p.turn))); p.now = [p.x, p.y, p.turn, p.d];
   }
-  follow(o) { const p = o.with, idle = p.mode === 'idle', a = p.turn; o.x = p.x - sin(a) * o.gap + (idle ? cos(a) * .35 : 0); o.y = p.y + cos(a) * o.gap + (idle ? sin(a) * .35 : 0); o.up = p.up; const turn = idle ? atan2(p.y - o.y, p.x - o.x) : a; o.turn += near2(turn, o.turn); o.d += p.moved || 0; o.b = p.b; o.side = p.side; o.now = [o.x, o.y, o.turn, o.d]; }
+  follow(o) { const p = o.with, idle = p.mode === 'idle', a = p.turn, on = idle ? .35 : o.back; o.x = p.x - sin(a) * o.gap + cos(a) * on; o.y = p.y + cos(a) * o.gap + sin(a) * on; o.up = p.up; const turn = idle ? atan2(p.y - o.y, p.x - o.x) : a; o.turn += near2(turn, o.turn); o.d += p.moved || 0; o.b = p.b; o.side = p.side; o.now = [o.x, o.y, o.turn, o.d]; }
   /** The corner that one end of a sidewalk shares with that of the next street, without crossing a road: [end, side], or null. */
   corner(q, side) {
     const k = q.e * 2 + (side > 0 ? 1 : 0), b = q.b; if (b.corner[k] !== undefined) return b.corner[k]; const spot = (o, s) => { const l = this.curb(o.b, s); l.at(o.e ? l.len : 0, B); return [B.x - B.uy * s * 2.4, B.y + B.ux * s * 2.4, -B.uy * s, B.ux * s]; }, [x, y, nx, ny] = spot(q, side); let best = 26, got = null, on = 44, go = null;
@@ -227,7 +287,7 @@ export class Moves {
   stroll() {
     const net = new Map(), key = (x, y) => floor(x / 1.6) * 100003 + floor(y / 1.6); for (const p of this.folk) { const k = key(p.x, p.y), l = net.get(k); if (l) l.push(p); else net.set(k, [p]); } for (const b of this.active) b.walkers[0] = b.walkers[1] = 0;
     for (const p of this.folk) {
-      if (p.with || p.mode === 'idle') continue; let pace = p.pace, push = 0;
+      if (p.with || p.mode === 'idle' || p.mode === 'still') continue; let pace = p.pace, push = 0;
       if (p.gate) { if (this.walkable(p.gate, p.long, p.pace)) p.gate = null; else pace = 0; }
       if (pace) for (const f of [.7, 1.9]) for (const o of net.get(key(p.x + p.ux * f, p.y + p.uy * f)) || []) { if (o === p || o.with === p) continue; const dx = o.x - p.x, dy = o.y - p.y, s = dx * p.ux + dy * p.uy, t = dy * p.ux - dx * p.uy; if (s > 0 && s < 2.6 && abs(t) < .72) { push += (t > 0 || t === 0 && p.d > o.d ? -1 : 1) * (.72 - abs(t)) * .8; if (s < .9 && (o.ux || 0) * p.ux + (o.uy || 0) * p.uy > .3) pace = min(pace, (o.v || 0) * .9); } }
       push = max(-.45, min(.45, push)); p.v += max(-1.4, min(.8, pace - p.v)); const step = p.v * STEP; p.moved = step; p.s += step * (p.mode === 'walk' ? p.dir : 1); p.d += step;
@@ -235,12 +295,13 @@ export class Moves {
         const [lo, hi] = this.band(p.b, p.side); let want = p.own; for (const [a, c, out] of this.round(p.b, p.side)) if (p.s > a - 2.2 && p.s < c + 2.2 && want < out + .35) want = min(hi + .1, out + .35); p.lat = max(lo - .3, min(hi + .2, p.lat + max(-.4, min(.4, want - p.lat)) + push * p.dir * p.side));
         const len = this.curb(p.b, p.side).len; if (p.dir > 0 ? p.s > len - .4 : p.s < .4) { p.s = max(0, min(len, p.s)); this.stand(p); p.legs = []; this.plan(p, p.b.end[p.dir > 0 ? 1 : 0], p.side, 'walk'); this.next(p); }
       } else { p.nudge = p.nudge * .85 + push; if (p.leg[4]) { const [, q] = p.goal; if (p.goal[0] === 'cross' && !p.gate && p.s > .3 && p.s < p.long - 1.1) q.b.walkers[q.e]++; } if (p.s >= p.long) { this.stand(p); this.next(p); } }
-      this.stand(p);
+      if (p.mode !== 'still') this.stand(p);
     }
-    for (const p of this.folk) { if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
   }
   /** On to the next stretch of the plan. */
   next(p) {
+    if (p.square) return this.wander(p);
     if (p.lost) { p.mode = 'idle'; p.v = p.moved = 0; p.face = 0; p.s = max(0, min(p.s, this.curb(p.b, p.side).len)); return; }
     if (!p.legs.length) {
       const [what, q, side] = p.goal; if (what === 'walk') { p.mode = 'walk'; const l = this.curb(p.b, p.side); p.s = q ? l.len - .5 : .5; p.lat = p.own; return; }

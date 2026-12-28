@@ -1,0 +1,153 @@
+// Bridges and raised highways: loads site/data/bridges.json, has bridge-shapes.js build them in the worker, and draws them.
+//
+// The towers, cables, decks and trusses of the great bridges are always there, plain ones from far away and detailed ones close by; other raised decks come in squares of 1000 m around the camera.
+// Phones first get site/data/bridges-far.json, one light shape for each great bridge, and all of the rest only near the ground.
+// Thin bars never get thinner than about a pixel: they fade instead, so nothing flickers. Traffic on the decks is invented, and moves in the shader alone.
+import * as THREE from 'three';
+import { shared } from './railway.js';
+import { MADE, TILE } from './bridge-shapes.js';
+import { Flow } from './bridge-traffic.js';
+
+const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
+
+const PARS = `uniform float uDay, uReal; uniform vec3 uHaze; uniform sampler2D uSigns; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;
+  float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
+  /** How much of a pixel, w wide, lies between a and b. */
+  float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
+  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
+  float bars(float x, float p, float w, float a) { float d = abs(mod(x, p) - p * .5), k = smoothstep(.25, .6, a / p); return mix(1. - smoothstep(w * .5 - a * .5, w * .5 + a * .5, d), w / p, k); }
+  /** Lane lines: x along, y across. look: number of lanes + width / 100, 100 more where traffic runs both ways. Returns white in x, yellow in y. */
+  vec2 painted(vec2 q, float look, vec2 fw) {
+    bool both = look > 99.; look = both ? look - 100. : look; float n = floor(look + .0001), wide = fract(look) * 100., y = q.y; if (n < .5) return vec2(0.);
+    float lane = min(3.65, (wide - 1.) / n), e0 = (wide - lane * n) * .5, w = max(fw.y, .02), white = span(e0 - .08, e0 + .08, y, w) * (both ? 1. : 0.) + span(wide - e0 - .08, wide - e0 + .08, y, w), yellow = both ? 0. : span(e0 - .08, e0 + .08, y, w);
+    float k = floor((y - e0) / lane + .5); if (k > .5 && k < n - .5) { float at = e0 + k * lane, dash = span(0., 3., mod(q.x, 12.), max(fw.x, .05)); dash = mix(dash, .25, smoothstep(4., 9., fw.x)); if (both && abs(k - floor(n * .5 + .1)) < .5) yellow += span(at - .19, at - .07, y, w) + span(at + .07, at + .19, y, w); else white += dash * span(at - .075, at + .075, y, w); }
+    return vec2(white, yellow); }`;
+
+export function bridgeMaterial(uReal, uPixel, uSigns, small) {
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, fat; attribute vec3 at; uniform float uPixel; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vec3 off = fat.xyz / 2048.; float thick = length(off); vThin = 1.;
+        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .30); } }
+        vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n if (abs(tint.a * 255. - ${MARKS}.) < .5) { vec4 near = projectionMatrix * (mvPosition + vec4(0., 0., min(.9 + .012 * -mvPosition.z, -mvPosition.z * .3), 0.)); gl_Position.z = near.z / near.w * gl_Position.w; }`);   // lane lines lie on the deck, however roughly its surface was cut into triangles
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <color_fragment>', `
+      int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = max(fwidth(q), 1e-4); float a = max(fw.x, fw.y), solid = vThin, night = 1. - uDay, shine = 0.; vec3 up = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float pixel = length(fwidth(vPlace));
+      vec3 lampLight = vec3(1., .70, .40); float seen = distance(vPlace, cameraPosition);
+      if (made == ${STEEL} || made == ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .84 + .26 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
+        if (pixel < .03 && vAt.z > .3 && made == ${STEEL}) { vec2 r = vec2(mod(q.x, .20) - .10, min(q.y, vAt.z - q.y) - .06); base *= 1. - .35 * (1. - smoothstep(.014, .026, length(r))) * (1. - smoothstep(.012, .03, pixel)); } glow = base * lampLight * night * .11; }
+      else if (made == ${CONCRETE}) { float grime = pixel < 2. ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.30, .30)) : .5, streak = pixel < .4 ? cloud(vec2((vPlace.x + vPlace.z) * 1.4, vPlace.y * .16)) : .5; base *= .84 + .26 * grime; base *= 1. - .34 * smoothstep(.55, .95, streak); base *= 1. - .30 * span(-.02, .02, mod(q.x + 3., 6.) - 3., max(fw.x, .01)) * step(fw.x, .3); if (vAt.z < 1.) base *= mix(.72, 1., smoothstep(0., .35, q.y)); }
+      else if (made == ${STONE}) {   // courses of cut stone
+        float hC = .74, row = floor(q.y / hC), long_ = 1.7, x = q.x + .5 * long_ * mod(row, 2.), col = floor(x / long_), one = chance(vec2(col, row)); float joint = max(span(-.02, .02, mod(q.y + hC * .5, hC) - hC * .5, max(fw.y, .01)), span(-.02, .02, mod(x + long_ * .5, long_) - long_ * .5, max(fw.x, .01))), near = 1. - smoothstep(.25, .8, a);
+        float big = cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.06, .05)), run = pixel < 1.5 ? cloud(vec2((vPlace.x + vPlace.z) * .8, vPlace.y * .06)) : .5; base *= .80 + .34 * big; base *= 1. - .30 * smoothstep(.5, .95, run); base *= mix(1., .82 + .34 * one, near); base *= 1. - .45 * joint * near; base *= mix(1., .86 + .28 * cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * 9.), 1. - smoothstep(.03, .12, pixel)); glow = base * vec3(1., .80, .55) * night * .42 * smoothstep(-.7, .3, 1. - abs(up.y)); }
+      else if (made == ${ROAD} || made == ${MARKS}) {
+        vec2 lines = painted(q, vAt.z, fw), g = vPlace.xz; float wear = pixel < .5 ? smoothstep(.30, .62, cloud(g * 1.7) * .5 + cloud(g * .33) * .5) : .85; lines *= mix(.55, 1., wear);
+        if (made == ${MARKS}) { solid = max(lines.x, lines.y); if (solid < .02 || up.y < -.0 && cameraPosition.y < vPlace.y) discard; base = lines.y > lines.x ? vec3(.62, .40, .05) : vec3(.62); glow = base * lampLight * night * .35; }
+        else { float w1 = cloud(g / 37.), w2 = cloud(g / 9.), fine = pixel < .06 ? chance(floor(g * 55.)) : .5; base = vec3(.142, .142, .145) * mix(.80, 1.20, w1 * .6 + w2 * .4) * mix(.80, 1.20, fine); if (vAt.z > .5) { float look = vAt.z > 99. ? vAt.z - 100. : vAt.z, n = floor(look), wide = fract(look) * 100., lane = min(3.65, (wide - 1.) / n), e0 = (wide - lane * n) * .5, t = fract((q.y - e0) / lane); base *= 1. - .16 * smoothstep(.16, .0, abs(abs(t - .5) - .26)) ; base = mix(base, vec3(.62), lines.x); base = mix(base, vec3(.62, .40, .05), lines.y);
+            base *= 1. - .5 * span(-.12, .12, mod(q.x + 20., 40.) - 20., max(fw.x, .05)); }
+          if (up.y < -.5) base *= .8; glow = base * lampLight * night * (.55 + .45 * cos(q.x * 6.2832 / 42.)); } }
+      else if (made == ${WOOD}) { float n = floor(q.x / .15); base *= mix(1., .72 + .5 * chance(vec2(n, floor(q.y / 1.6))), 1. - smoothstep(.05, .2, fw.x)); base *= 1. - .6 * span(-.008, .008, mod(q.x + .075, .15) - .075, max(fw.x, .004)) * (1. - smoothstep(.03, .1, fw.x)); base = mix(base, vec3(.55), span(1.55, 1.67, q.y, max(fw.y, .02)) * .8); glow = base * lampLight * night * .6; }
+      else if (made == ${PATH}) { base *= .86 + .24 * cloud(vPlace.xz * .8); base *= 1. - .3 * span(-.02, .02, mod(q.x + 1.5, 3.) - 1.5, max(fw.x, .01)) * step(fw.x, .3); glow = base * lampLight * night * .5; }
+      else if (made == ${GREEN}) { float c = cloud(vPlace.xz * .35) * .6 + cloud(vPlace.xz * 1.9) * .4, walk = smoothstep(.40, .46, c); base = mix(vec3(.30, .28, .25), mix(vec3(.055, .085, .025), vec3(.16, .17, .06), cloud(vPlace.xz * 2.7)), walk); glow = base * lampLight * night * .4; }
+      else if (made == ${TRACK}) { float t = abs(mod(q.y + 2., 4.) - 2.), tie = bars(q.x, .6, .25, fw.x); base = vec3(.105, .098, .09) * (.75 + .5 * cloud(vPlace.xz * 3.)); base = mix(base, vec3(.16, .13, .10), tie * (1. - smoothstep(1.28, 1.28 + fw.y, t))); base = mix(base, vec3(.33, .31, .29), (1. - smoothstep(.04, .04 + fw.y, abs(t - .75))) * min(1., .1 / max(fw.y, .1) + .1)); }
+      else if (made == ${RAILING}) { float bar = max(bars(q.x, .16, .03, fw.x), bars(q.x, 2.4, .09, fw.x)); bar = max(bar, max(span(vAt.z - .10, vAt.z, q.y, max(fw.y, .02)), span(.08, .13, q.y, max(fw.y, .02)))); if (vAt.z < .5) bar = max(bars(q.x, 2.4, .10, fw.x), span(vAt.z - .12, vAt.z, q.y, max(fw.y, .02))); solid = bar; glow = base * lampLight * night * .3; }
+      else if (made == ${FENCE}) { float d1 = bars(q.x + q.y, .09, .012, fw.x + fw.y), d2 = bars(q.x - q.y, .09, .012, fw.x + fw.y); solid = max(max(d1, d2), max(bars(q.x, 2.4, .08, fw.x), max(span(vAt.z - .08, vAt.z, q.y, max(fw.y, .02)), span(1.05, 1.12, q.y, max(fw.y, .02))))); }
+      else if (made == ${TRUSS}) {   // from afar: chords, posts and diagonals on one sheet; x counts panels, z is how thick a chord is beside the height
+        float t = vAt.z, k = abs(fract(q.x) * 2. - 1.), side = min(q.y, 1. - q.y), chord = 1. - smoothstep(t * .9, t * .9 + fw.y, side), fd = fw.x * 2. + fw.y, dia = 1. - smoothstep(t * .55, t * .55 + fd, abs(1. - k - q.y) * .75), post = 1. - smoothstep(.028, .028 + fw.x, min(fract(q.x), 1. - fract(q.x))); solid = mix(max(chord, max(dia, post)), .46 + .4 * chord, smoothstep(.35, .8, fd)); glow = base * lampLight * night * .15; }
+      else if (made == ${LACE}) { vec2 p = vec2(fract(q.x / 1.6), fract(q.y / 1.6)); float d = min(abs(p.x - p.y), abs(1. - p.x - p.y)), e = min(p.x, 1. - p.x), f = max(fw.x, fw.y) / 1.6; float lace = max(1. - smoothstep(.09, .09 + f, d), 1. - smoothstep(.13, .13 + f, e)); solid = mix(max(lace, .0), .72, smoothstep(.2, .7, f)); base *= .9 + .2 * cloud(vPlace.xy * .3); }
+      else if (made == ${LAMP}) glow = mix(vec3(.45), vec3(2.2, 1.75, 1.15), night);
+      else if (made == ${BEACON}) glow = vec3(1.6, .10, .06) * mix(.4, 1.2, night);
+      else if (made == ${UNDER}) { base *= 1.25 + .5 * cloud(vPlace.xz * .25); if (vAt.z > 0.) { base *= 1. - .45 * bars(q.y, 2.9, 1.6, fw.y); base *= 1. - .3 * bars(q.x, 6., .5, fw.x); } glow = base * lampLight * night * .05; }
+      else if (made == ${SIGN}) { float k = floor(vAt.z + .5), c = mod(k, 8.), r = floor(k / 8.); vec3 t = texture2D(uSigns, (vec2(c, r) + vec2(clamp(q.x, .01, .99), clamp(1. - q.y, .01, .99))) * vec2(.125, 1. / 16.)).rgb; base = t * .85; glow = t * night * .55; }
+      if (up.y < -.5 && made != ${UNDER}) base *= 2.6;   // light from the ground, so that the girders show against the deck above them
+      if (solid < .03) discard; vec3 plain = vec3(.40, .385, .355); if (made == ${ROAD}) plain = vec3(.33, .32, .30); if (made == ${LAMP} || made == ${BEACON}) glow *= uReal * .6 + .4; base = mix(plain, base, uReal);
+      base *= mix(vec3(.17, .20, .28), vec3(1.), uDay); glow *= uReal; diffuseColor.rgb = base; diffuseColor.a = solid;`)
+      .replace('#include <opaque_fragment>', `outgoingLight += glow;\n#include <opaque_fragment>`);
+  };
+  return m;
+}
+
+/** Lamps, the strings of lights on the cables (white and blue) and the red lights on the towers, as points that keep a least size. */
+function lightMaterial(uReal) {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay, uHazeFar: shared.uHazeFar, uReal, uHigh: { value: 800 } },
+    vertexShader: `attribute float sort; uniform float uHigh; varying vec3 vC; varying float vK; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, size = (sort < 1.5 ? 1.7 : sort < 2.5 ? .9 : 1.6) * uHigh * projectionMatrix[1][1] / max(d, 1.) * .5, least = uHigh / 360.; gl_PointSize = max(size, least); vK = clamp(size / least, sort < 1.5 ? .38 : .72, 1.) * (1. - smoothstep(9000., 22000., d)); vC = sort < 1.5 ? vec3(1., .66, .34) : sort < 2.5 ? vec3(.72, .84, 1.) : vec3(1., .12, .08); }`,
+    fragmentShader: `uniform float uDay, uReal; varying vec3 vC; varying float vK; void main() { float d = length(gl_PointCoord - .5) * 2., g = exp(-d * d * 5.) - .007; if (g <= 0.) discard; gl_FragColor = vec4(vC * g * vK * (1. - uDay) * (.35 + .65 * uReal), 1.);\n#include <colorspace_fragment>\n }` });
+}
+
+/** What the exit signs say, in our own lettering: "278" beside a number of the city's street plan. */
+function board(signs) {
+  if (typeof document === 'undefined') return null; const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1536 }), g = c.getContext('2d'); g.fillStyle = '#0f5b38'; g.fillRect(0, 0, 1024, 1536); g.textAlign = 'center'; g.textBaseline = 'middle';
+  signs.forEach((t, k) => { if (!t || k > 127) return; const x = k % 8 * 128, y = floor(k / 8) * 96, [n, road] = t.split('|'); g.fillStyle = '#0f5b38'; g.fillRect(x, y, 128, 96); g.strokeStyle = '#e9ece8'; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, 120, 88); g.fillStyle = '#eef0ec'; g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif'; g.fillText('EXIT', x + 64, y + 26); g.font = 'bold 42px "Helvetica Neue", Arial, sans-serif'; g.fillText(n, x + 64, y + 63, 110); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+}
+
+const FINE = 420, GREAT = 700, SEEN = 7000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
+export class Bridges {
+  /** @param ask has the worker build something; @param uReal how far the realistic look has faded in */
+  constructor(small, ask, uReal) {
+    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.items = []; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
+  }
+  /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
+  async start() {
+    if (!this.small) return this.wake(); const p = await this.ask('bridges', 'bridges-far.json', { what: { far: 1 } }); this.great = p.great;
+    this.afar = p.shapes.map((g, k) => { const m = this.solid(g); m.castShadow = m.receiveShadow = false; m.position.set(p.great[k].x, 0, -p.great[k].y); m.updateMatrixWorld(); this.object.add(m); return m; }); this.changed = true;
+  }
+  async wake() {
+    this.woken = true; const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
+    p.great.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); });
+    for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
+    this.ready = true; this.was = null;
+  }
+  away(v, x, y, h) {
+    let d; if (v.box) d = hypot(max(v.x - x, 0, x - v.x - TILE), max(v.y - y, 0, y - v.y - TILE)); else { const dx = x - v.x, dy = y - v.y, s = max(v.s0, min(v.s1, dx * v.u[0] + dy * v.u[1])); d = hypot(dx - v.u[0] * s, dy - v.u[1] * s); }
+    return hypot(d, max(0, h - v.top));
+  }
+  /** A mesh of something the worker built. A phone keeps no copy of it in the page once the graphics card has it. */
+  solid(g) {
+    const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingSphere();
+    if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) a.onUpload(function () { this.array = null; });
+    const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; return m;
+  }
+  make(v, fine) {
+    const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
+    this.ask('bridges', 'bridges.json', { what: v.build(fine) }).then(g => {
+      this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
+      const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
+      if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }
+      out.visible = false; if (g.traffic) v.traffic = g.traffic; v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
+    }).catch(e => { this.waiting--; v[k] = null; console.warn('A bridge did not load', e); });
+  }
+  /** The plain shapes near enough to show in the water's mirror (water.js). */
+  mirrored() { return this.object.visible && !this.small ? this.items.filter(v => v.plain?.mesh && v.d < (v.always ? 8000 : 1500)).map(v => v.plain.mesh) : []; }
+  /** Where to stand on a great bridge near a place of the map, or null: { b, k, x, y, h, az }, on its k-th ledge. With `reach` also from that many metres beside the bridge, and where land lies below, as long as the place is on the deck. */
+  ledge(x, y, reach) {
+    let best = null, close = 1e9; for (const b of this.great || []) {
+      const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v, o = (y - b.y) * u - (x - b.x) * v; const off = Math.abs(o); if (off >= close || off > b.half + (reach ?? 4) || !(s > b.wet[0] && s < b.wet[1] || reach >= 0 && off < b.half && s > b.s[0] + 4 && s < b.s[1] - 4)) continue;
+      let k = 0, least = 1e9; b.paths.forEach(([a, c], i) => { const d = Math.abs(o - (a + c) / 2); if (d < least) { least = d; k = i; } }); best = { b, k, az: Math.atan2(-u, v) }; close = off; [best.x, best.y, best.h] = this.keep(best, x, y);
+    } return best;
+  }
+  /** The place on a ledge that is nearest to (x, y), and its height. */
+  keep({ b, k }, x, y) {
+    const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, [a, c, up] = b.paths[k], s = max(b.s[0] + 4, min(b.s[1] - 4, (x - b.x) * u + (y - b.y) * v)), o = max(a, min(c, (y - b.y) * u - (x - b.x) * v)), n = b.high.length - 1, t = max(0, min(n, (s - b.s[0]) / 20)), i = min(n - 1, floor(t));
+    return [b.x + u * s - v * o, b.y + v * s + u * o, b.high[i] + (b.high[i + 1] - b.high[i]) * (t - i) + up];
+  }
+  drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
+  /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
+  update(camera, pixel, high, cars, time, D) {
+    this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6, p = camera.position;
+    if (this.small && this.low !== p.y < (this.low ? 1500 : 700)) { this.low = !this.low; this.was = null; if (this.low && !this.woken) this.wake().catch(e => console.warn('Bridges did not load', e)); }
+    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.items, p, cars && this.low, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); }
+    if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
+    let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
+    for (const v of this.items) {
+      const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]), fine = show && d < v.near;
+      if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; }
+      const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
+    }
+    todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
+    this.flow.update(this.items, p, cars && this.low, time);
+  }
+}

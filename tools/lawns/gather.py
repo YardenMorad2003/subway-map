@@ -6,6 +6,7 @@ Measured, by the city or OpenStreetMap: courts, fields, diamonds, tracks, pools,
 Worked out: where a court's hoops, nets and walls stand, where home plate is, which way a bench looks.
 Made up, by rule: fences round playgrounds and small parks without a mapped one, benches and lamps along park paths that have none, and all play equipment.
 """
+import json
 import os
 import pickle
 import sys
@@ -16,7 +17,7 @@ import shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from read import Layer, base, benches, city, overture, streets
 
-GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRACK, COURT, RUBBER, ROCK, POOL, PAVED, LOT = range(18)   # kinds of ground, in the order they are drawn, but for LOT, which comes after ROUGH
+GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRACK, COURT, RUBBER, ROCK, POOL, PAVED, LOT, PARKLAND = range(19)   # kinds of ground, in the order they are drawn, but for LOT, which comes after ROUGH, and PARKLAND, which comes first
 BENCH, LAMP, CLIMBER, SWINGS, SPRING, SEESAW, HOOP, TENNIS_NET, VOLLEY_NET, WALL, GOAL, BACKSTOP, TABLE = range(13)                 # things
 MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD = range(8)                                                              # fences
 FULL, HALF, TENNIS, HANDBALL, VOLLEY, SOCCER, FOOTBALL, DIAMOND = range(8)                                                       # painted lines
@@ -61,6 +62,7 @@ def main(work, site):
     green = Layer(np.concatenate([parks.g, main_parks, kind(use, 'park', 'cemetery', 'garden', 'golf_course').g]), [None] * (len(parks.g) + len(main_parks) + len(kind(use, 'park', 'cemetery', 'garden', 'golf_course').g)))
 
     # --- ground
+    rest = shapely.STRtree(main_parks); lay(PARKLAND, np.array([shapely.difference(g, shapely.union_all(main_parks[rest.query(g, 'intersects')])) for g in parks.g], object), 3, 300)   # the parks that the map's own list lacks
     lay(GRAVES, kind(use, 'cemetery', 'grave_yard').g, 2.5, 300); lay(WOODS, kind(land, 'wood', 'forest').g, 12, 6000); lay(ROUGH, np.concatenate([kind(land, 'scrub', 'heath', 'grassland', 'shrubbery').g, kind(use, 'meadow', 'rough').g]), 9, 1800)
     lay(GRASS, kind(use, 'grass', 'village_green', 'fairway', 'green', 'tee').g, 2., 1100); lay(GARDEN, kind(use, 'garden', 'flowerbed').g, 1., 60); lay(SAND, np.concatenate([kind(land, 'sand', 'beach').g, kind(use, 'bunker').g]), 1., 40); lay(EARTH, kind(use, 'dog_park').g, .6); lay(ROCK, kind(land, 'bare_rock', 'rock').g, .9, 8)
     soft = sport.where(lambda p: p.get('featurestatus') == 'Active'); syn = soft.where(lambda p: 'Synthetic' in (p.get('surface_type') or '')); natural = soft.where(lambda p: p.get('surface_type') == 'Natural' and p['primary_sport'] in ('SFB', 'BSB', 'SCR', 'FTB', 'CRK'))
@@ -210,6 +212,11 @@ def main(work, site):
     nets = shapely.union_all(shapely.buffer(np.array([g for g, c in rect if c == '491060'], object), 3.4, join_style='mitre')); known = Layer([x for _, x in fences], []); fence(MESH, shapely.get_exterior_ring(polygons(shapely.simplify(nets, .8))), 2.5)
     squares = Layer(shapely.points([m[1:3] for m in marks if m[0] in (FULL, TENNIS, HANDBALL, VOLLEY)]), []); known_ = squares.near(shapely.centroid([g for _, g in ground]), .4)   # the page lays these courts itself, from their painted lines
     ground = [(k, g) for (k, g), q in zip(ground, known_) if not (q and k == COURT and shapely.area(g) > .93 * shapely.area(shapely.oriented_envelope(g)))]
+    gone = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../places/gone.json')   # where fountains, arches and statues stand
+    if os.path.exists(gone):
+        spots = json.load(open(gone))['trees']; taken = Layer(np.array([shapely.Point(x, y).buffer(max(a, b) + .8, quad_segs=3) for x, y, a, b, _ in spots], object), [None] * len(spots)); hit = taken.near(shapely.points([t[1:3] for t in things]), .5); things = [t for t, q in zip(things, hit) if not q or t[0] not in (BENCH, LAMP, TABLE)]
+        fences = [(k, q) for k, g in fences for q in (lines(shapely.difference(g, shapely.union_all(taken.g[taken.tree.query(g, 'intersects')]))) if len(taken.tree.query(g, 'intersects')) else [g])]
+        ground = [(k, g) for k, g in ground if k != POOL or not taken.near([shapely.centroid(g)], 0)[0]]; road = Layer(np.concatenate([road.g, taken.g]), list(road.p) + [1] * len(spots))
     ground = clear(ground, road)
     pickle.dump({'ground': [(k, g.wkb) for k, g in ground], 'things': things, 'fences': [(k, g.wkb) for k, g in fences if g.length > .4], 'marks': marks, 'paths': [(k, w, g.wkb) for k, w, g in paths], 'piers': shapely.to_wkb(piers), 'shore': [(k, g.simplify(8 if k == 1 else .9).wkb) for k, g in joined if k < 2]}, open(work + '/lawns.pkl', 'wb'))
     count = lambda l: dict(sorted({k: sum(1 for x in l if x[0] == k) for k in {x[0] for x in l}}.items())); print('ground', count(ground)); print('things', count(things)); print('fences km', {k: round(sum(g.length for q, g in fences if q == k) / 1000) for k in range(8)}); print('marks', count(marks)); print('paths', count(paths), 'piers', len(piers), 'shore', count(joined))

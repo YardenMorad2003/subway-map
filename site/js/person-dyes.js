@@ -1,0 +1,2 @@
+/** The colours of shoes, bags, scarves, hats and shirts, by number. */
+export const DYES = ['#17181a', '#22262e', '#2c3340', '#1f2c47', '#34465f', '#5b6d80', '#8e9296', '#b9b9b5', '#e8e6e0', '#d9cdb4', '#b08d5f', '#8a5a34', '#5a3a26', '#3c2a20', '#6b1f26', '#9b2f2a', '#c24a35', '#c98a2e', '#dcc05a', '#4f5a3a', '#2f4a3a', '#5f7f6a', '#7f9db8', '#a9c0d6', '#6a4a6a', '#b77f8c', '#e0b9b4', '#4a4a4d', '#70665a', '#f2f0ec', '#101010', '#31476b'];

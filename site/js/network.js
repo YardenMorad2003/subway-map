@@ -28,7 +28,7 @@ function straighten(raw) {
 
 export class Network {
   constructor(raw) {
-    const n = straighten(raw), was = raw.nodes;
+    const n = straighten(raw), was = raw.nodes, pair = new Set(raw.pair);   // pair: corners on bridges with only two tracks to a line
     this.routes = raw.routes;
     this.node = i => [n[i * 3] / 10, n[i * 3 + 1] / 10, n[i * 3 + 2] / 10];
     this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
@@ -40,7 +40,8 @@ export class Network {
         pts.set(this.node(k), i * 3);
         if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]), old[i] = old[i - 1] + Math.hypot(was[k * 3] - was[ids[i - 1] * 3], was[k * 3 + 1] - was[ids[i - 1] * 3 + 1]) / 10;
       });
-      return { name, pts, cum, old, length: cum[cum.length - 1] };
+      const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
+      return { name, pts, cum, old, narrow, length: cum[cum.length - 1] };
     });
     this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(this.node) }));
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
@@ -108,6 +109,10 @@ export function at(shape, d, out) {
 
 /** How far right of the centre line a train on this pattern runs at distance d. */
 export function laneAt(p, d) {
+  const own = laneOf(p, d), only = p.shape.narrow; if (!only) return own;
+  const t = Math.max(0, 1 - Math.max(only[0] - d, d - only[1], 0) / 110); return own + (Math.sign(own) * Math.min(2, Math.abs(own)) - own) * t * t * (3 - 2 * t);
+}
+function laneOf(p, d) {
   const n = p.lanes.length; let i = 0;
   while (i < n - 1 && d > p.pos[i + 1]) i++;
   const B = 110, here = p.lanes[i];

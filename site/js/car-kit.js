@@ -3,11 +3,10 @@
 // A skin is a function that gives a place for two numbers. It is laid out as a net of flat pieces whose corners know the true direction of the surface, so light runs smoothly over it however few pieces there are.
 // Then shapes are cut into the skin as on a drawing seen from the side, the front or above: a window, a lamp, the hole for a wheel. Thin lines, such as the gaps round doors, are laid on top.
 //
-// Metres. x points to the front, y up, z to the right. Only the right half is built; done() adds its mirror image.
-import * as THREE from 'three';
+// Metres. x points to the front, y up, z to the right. Only the right half is built; done() adds its mirror image. Nothing here needs three.js, so that car-worker.js can do the work.
 
 const { cos, sin, PI, max, min, hypot, abs, sqrt } = Math;
-/** What a corner is, as places in its list of numbers: where, which way it faces, how much light reaches it (0 to 1), metres round the body, place in the painted sheet, and the wheel it belongs to (0 none, else 1 + its number). */
+/** What a corner is, as places in its list of numbers: where, which way it faces, how much light reaches it (0 to 1), metres round the body, place in the painted sheet, and the wheel it belongs to (0 none, else 1 + its number; below 0 for what is steered with a wheel but does not roll). */
 const [NX, NY, NZ, SHADE, ROUND, U, V, WHEEL] = [3, 4, 5, 6, 7, 8, 9, 10];
 /** The ways to look at a body when cutting it. ROUNDABOUT unrolls the skin: metres along its outline from the middle of the front (or, for the back, from the middle of the back), and the height. */
 export const SIDE = v => [v[0], v[1]], FRONT = v => [v[2], v[1]], TOP = v => [v[0], v[2]], ROUNDABOUT = v => [v[ROUND], v[1]];
@@ -118,13 +117,13 @@ export class Body {
     let last = null; run.forEach((v, i) => { if (!v) { last = null; return; } const a = run[i - 1] || v, b = run[i + 1] || v, t = unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = unit(v[NX], v[NY], v[NZ]), s = unit(t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]), at = d => { const w = [...v]; for (let k = 0; k < 3; k++) w[k] += n[k] * lift + s[k] * d * wide / 2; w[SHADE] = shade; return w; }, now = [at(-1), at(1)]; if (last) this.face([last[0], last[1], now[1], now[0]], of, c, 'line'); last = now; });
   }
 
-  /** Both halves as one geometry: position, normal, shade (how much light gets there), tint (colour, and what it is made of), art (place in the painted sheet), spin (the wheel's middle, see `hubs`). */
+  /** Both halves as plain lists of numbers for each corner. place; face: direction and how much light gets there; tint: colour and what it is made of; art: place in the painted sheet; spin: the wheel's middle, see `hubs`. */
   done(hubs = []) {
     const P = [], N = [], T = [], A = [], S = [], I = [], seen = new Map(), put = (v, m, c, of) => {
-      const z = m * v[2], key = `${Math.round(v[0] * 4e3)},${Math.round(v[1] * 4e3)},${Math.round(z * 4e3)},${Math.round(v[NX] * 60)},${Math.round(v[NY] * 60)},${Math.round(m * v[NZ] * 60)},${c},${of},${Math.round(v[U] * 2e3)},${Math.round(v[V] * 2e3)},${Math.round(v[SHADE] * 40)}`; let id = seen.get(key); if (id !== undefined) return id; seen.set(key, id = P.length / 3);
-      P.push(v[0], v[1], z); const n = unit(v[NX], v[NY], m * v[NZ]), h = v[WHEEL] ? hubs[v[WHEEL] - 1] : [0, 0]; N.push(...n.map(q => Math.round(q * 127)), Math.round(max(0, min(1, v[SHADE])) * 127)); T.push(...rgb(c), of); A.push(Math.round(v[U] * 65535), Math.round(v[V] * 65535)); S.push(h[0], h[1]); return id;
+      const z = m * v[2], key = `${Math.round(v[0] * 4e3)},${Math.round(v[1] * 4e3)},${Math.round(z * 4e3)},${Math.round(v[NX] * 60)},${Math.round(v[NY] * 60)},${Math.round(m * v[NZ] * 60)},${c},${of},${Math.round(v[U] * 2e3)},${Math.round(v[V] * 2e3)},${Math.round(v[SHADE] * 40)},${v[WHEEL]}`; let id = seen.get(key); if (id !== undefined) return id; seen.set(key, id = P.length / 3);
+      P.push(v[0], v[1], z); const n = unit(v[NX], v[NY], m * v[NZ]), h = v[WHEEL] ? hubs[abs(v[WHEEL]) - 1] : [0, 0, 0]; N.push(...n.map(q => Math.round(q * 127)), Math.round(max(0, min(1, v[SHADE])) * 127)); T.push(...rgb(c), of); A.push(Math.round(v[U] * 65535), Math.round(v[V] * 65535)); S.push(h[0], v[WHEEL] < 0 ? 0 : h[1], h[2]); return id;
     };
     for (const [list, sides] of [[this.list, [1, -1]], [this.alone, [1]]]) for (const f of list) for (const m of sides) { const q = f.v.map(v => put(v, m, f.c, f.of)); for (let i = 1; i < q.length - 1; i++) { const t = m > 0 ? [q[0], q[i], q[i + 1]] : [q[0], q[i + 1], q[i]]; if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) I.push(...t); } }
-    const both = new THREE.InterleavedBuffer(new Int8Array(N), 4); return { position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.InterleavedBufferAttribute(both, 3, 0, true), shade: new THREE.InterleavedBufferAttribute(both, 1, 3, true), tint: new THREE.BufferAttribute(new Uint8Array(T), 4, true), art: new THREE.BufferAttribute(new Uint16Array(A), 2, true), spin: new THREE.Float32BufferAttribute(S, 2), index: new THREE.BufferAttribute(P.length > 196605 ? new Uint32Array(I) : new Uint16Array(I), 1) };
+    return { place: new Float32Array(P), face: new Int8Array(N), tint: new Uint8Array(T), art: new Uint16Array(A), spin: new Float32Array(S), index: P.length > 196605 ? new Uint32Array(I) : new Uint16Array(I) };
   }
 }
