@@ -6,8 +6,8 @@ colours, the width of a bay and the share of glass are close, not measured. What
 import numpy as np
 import shapely
 
-from kit import NAMES, STYLES, Building, Model, ccw, circle, dressed, modelled, place, rect, style
-from parts import blocks_of, parted
+from kit import NAMES, Building, modelled, style
+from parts import parted
 
 GRID = -29.24
 
@@ -15,7 +15,7 @@ GRID = -29.24
 def seen(hex_):
     """The colour to paint so that it looks like hex_ on the map: the map's warm sun makes browns orange and greens greener, so strong colours are given a little weaker."""
     v = np.array([int(hex_[i:i + 2], 16) for i in (0, 2, 4)], float); luma = v @ (.3, .59, .11); k = np.clip(((v.max() - v.min()) / max(v.max(), 1) - .12) / .3, 0, 1)
-    return '%02x%02x%02x' % tuple(int(round(min(255, max(0, q)))) for q in (v + (luma - v) * .34 * k) * (1 - .1 * k))
+    return '%02x%02x%02x' % tuple(int(round(min(255, max(0, q)))) for q in (v + (luma - v) * (.42 + .1 * (v[0] > 1.35 * v[2])) * k) * (1 - .12 * k))
 
 
 def S(wall, glass='363b3f', sill=None, bay=2.6, floor=3.7, x=(.28, .72), y=(.22, .8), **more):
@@ -50,7 +50,7 @@ def city(name, bin_, tiers, slope=None, roof=None, turn=GRID, least=0., steep=.6
 
 def towers():
     """Tall ones that need no more than their own walls."""
-    lime, cream, gold = 'cfc5b1', 'ddd3bd', style('lower gold', 'c9a75e', kind='solid', shine=.35, night=.6); out = []; add = out.append
+    out = []; add = out.append
     # new glass and stone of the Financial District
     add(osm('30 Park Place', [(28, stone('cfc4ae', '333a40', bay=4.2, floor=5, x=(.22, .78), y=(.15, .85))), (232, stone('dad0bc', '434e56', bay=3.2, floor=3.45, x=(.2, .8), y=(.18, .86), every=4, thick=.14)), (400, stone('dcd3c0', '56646d', bay=3.2, floor=3.45, x=(.12, .88), y=(.1, .9), night=.12))]))
     add(osm('125 Greenwich Street', glazed('aebfc7', '7d99a8', '94aab5', floor=3.15, y=(.1, 1), shine=.55, vary=.18), change=rounded(3.2)))
@@ -182,4 +182,70 @@ def notes(b):
     b.faces += more; return b
 
 
-def buildings(): return towers()
+def others():
+    """The next tall ones, and a few lower ones everybody passes. Colours marked in OpenStreetMap guided those without a published description."""
+    out = []; add = out.append
+    add(city('26 Broadway (Standard Oil Building)', 1000811, [(23, stone('cfc5ae', bay=4.4, floor=11, x=(.22, .78), y=(.06, .8), deep=.7)), (118, stone('d6ccb4', bay=2.5, floor=3.9)), (400, stone('d8ceb6', bay=3.2, floor=8, x=(.26, .74), y=(.1, .82), deep=.7))], slope=solid('d3c9b2')))
+    add(city('90 Church Street (Federal Office Building)', 1001230, [(12, stone('b9b2a4', bay=3.6, floor=6, x=(.24, .76), y=(.16, .84), deep=.5)), (400, stone('d3cbba', '3a4145', 'bdb5a4', bay=3.1, floor=4.05, x=(.26, .74), y=(.2, .9), deep=.4))]))
+    add(city('59 Maiden Lane (Home Insurance)', 1079043, S('bfc2bf', '30383d', '6f7675', bay=1.55, floor=3.9, x=(.24, .8), y=(.32, .96), gloss=.8, vary=.3, deep=.3)))
+    add(city('100 Wall Street', 1000875, glazed('626e75', '36434c', '49545b', bay=1.5, floor=3.8, x=(.08, .92), y=(.34, .96), shine=.25, vary=.35)))
+    add(city('7 Hanover Square', 1000855, [(27, stone('c8bba6', bay=2.35, floor=4.4, x=(.2, .8), y=(.2, .86), gloss=.7)), (400, stone('9a5c48', '39444a', bay=2.35, floor=3.9, x=(.2, .8), y=(.28, .84), gloss=.7, deep=.15))]))
+    add(biplane(city('77 Water Street', 1000863, S('8f9594', '2b3439', bay=1.5, floor=3.95, kind='bands', x=(.03, .97), y=(.4, .96), shine=.2, gloss=.9, vary=.25))))
+    add(osm('Bellevue Hospital', stone('bfb5a3', '3a4246', bay=3.2, floor=3.95, x=(.14, .86), y=(.4, .8), deep=.6)))
+    add(osm('Liberty Luxe', stone('a87c63', '48555c', bay=2.8, floor=3.1, x=(.16, .84), y=(.24, .86), deep=.15), {'#84938c': glazed('a9b5b2', '62787a', floor=3.1)}))
+    add(city('Liberty Green', 1087848, stone('a87c63', '48555c', bay=2.8, floor=3.1, x=(.14, .86), y=(.22, .88), deep=.15)))
+    add(osm('Riverhouse', stone('b08478', '51616a', bay=2.8, floor=3.2, x=(.1, .9), y=(.16, .92), deep=.15)))
+    add(osm('Hilary Gardens', S('c6b293', '434b50', bay=3.4, floor=2.75, x=(.12, .88), y=(.34, .88), gloss=.6, deep=.4)))
+    add(city('11 Wall Street', 1078982, [(16, stone('dcd6c8', bay=3.6, floor=7.4, x=(.22, .78), y=(.1, .84))), (400, stone('e2dccd', bay=2.5, floor=3.8))]))
+    add(city('111 Wall Street', 1000868, glazed('9aa8ae', '566a75', '7d8d95', bay=1.5, floor=4, x=(.05, .95), y=(.2, .98), shine=.45, vary=.35)))
+    add(osm('33 Park Row', [(20, S('46403c', '53626a', '8a6248', bay=2.8, floor=5, x=(.06, .94), y=(.14, .94), gloss=.95, vary=.5)), (400, S('46403c', '4d5c64', '946a4c', bay=2.8, floor=3.7, x=(.06, .66), y=(.12, .96), gloss=.95, vary=.4, deep=.5))]))
+    add(osm('Greenwich West', stone('bfae93', '414b50', '8d7a62', bay=2.7, floor=3.25, x=(.12, .88), y=(.2, .86), vary=.35), change=rounded(3)))
+    add(osm('200 Chambers Street', glazed('9fb0ab', '5e7577', '84958f', floor=3.15, x=(.05, .95), y=(.18, .96), shine=.35, vary=.4)))
+    for n in (200, 400, 600): add(osm(f'Gateway Plaza {n}', S('d2c4a2', '3f474b', 'b7a684', bay=3, floor=2.65, x=(.14, .86), y=(.34, .86), gloss=.55, deep=.25)))
+    add(city('95 Wall Street', 1000864, glazed('403d3a', '2b3034', '35322f', floor=3.6, x=(.08, .92), y=(.3, .96), shine=.25, vary=.35)))
+    add(city('100 William Street', 1001116, S('4b514f', '23292d', bay=1.6, floor=3.95, kind='bands', x=(.02, .98), y=(.46, .9), gloss=.85, vary=.25, deep=.4)))
+    add(osm('25 Water Street', S('bfc0bd', '3f4a50', bay=3.1, floor=4.15, x=(.2, .8), y=(.2, .86), gloss=.7, deep=.2), {'new': glazed('a3b0b6', '5f747f', floor=3.2)}, change=topped))
+    add(osm('Park Towers', S('d3c6aa', '444c50', bay=3, floor=2.75, x=(.16, .84), y=(.32, .86), gloss=.6, vary=.6)))
+    add(osm('90 Broad Street', [(16, stone('bdb4a2', bay=3.6, floor=5.2)), (400, stone('c3baa8', bay=2.4, floor=3.7))]))
+    add(bowery360())
+    add(osm('99 Wall Street', stone('ded5bd', bay=2.4, floor=3.6)))
+    add(city('Broad Exchange Building (25 Broad Street)', 1000824, [(16, stone('cdc4b2', bay=4, floor=7, x=(.24, .76), y=(.08, .84), deep=.5)), (72, stone('c0b19b', bay=2.5, floor=3.9)), (400, stone('d0c5b0', bay=2.5, floor=3.9, every=2, thick=.2))]))
+    add(city('257 Park Avenue South', 1017947, [(16, stone('cfc4ad', bay=4.4, floor=7, x=(.16, .84), y=(.08, .84))), (400, stone('b89d7c', '383d40', '9b8263', bay=2.4, floor=4.1, x=(.16, .84), y=(.24, .84), every=4, thick=.14))]))
+    add(city('150 Broadway (Westinghouse Building)', 1001087, [(16, stone('d0c6b0', bay=3.8, floor=6)), (400, stone('c3b290', bay=2.4, floor=3.7))]))
+    add(osm('100 Maiden Lane', [(14, stone('cdc5b2', bay=3.8, floor=6)), (400, stone('dfd8c4', bay=2.4, floor=3.6))]))
+    add(osm('150 William Street', [(16, stone('cdc4b0', bay=4, floor=6.4)), (400, stone('d3cab5', bay=2.6, floor=3.7))], {'#7b7c76': solid('7b7c76')}, slope=solid('8a8f88')))
+    add(osm('1 Whitehall Street', stone('b0a798', '3b4347', bay=1.7, floor=3.6, x=(.12, .88), y=(.36, .88), deep=.2)))
+    add(city('100 Church Street', 1001409, S('c3c6c1', '323a3f', bay=1.6, floor=3.7, kind='bands', x=(.05, .95), y=(.38, .9), gloss=.7, vary=.4)))
+    add(osm('570 Broome', S('b3b2ad', '46525a', '8f8f8b', bay=4.6, floor=9.7, x=(.09, .91), y=(.04, .95), shine=.1, gloss=.95, deep=.7)))
+    add(osm('Zero Irving', glazed('a7b1b5', '5d737e', '8b979c', bay=1.6, floor=4.1, y=(.16, .98), shine=.4, vary=.4)))
+    add(city('80 Eighth Avenue', 1013711, stone('bda882', bay=2.4, floor=3.75)))
+    add(city('The Solaire', 1086174, [(14, stone('b9a58f', '46525a', bay=2.8, floor=3.6, x=(.14, .86), y=(.2, .88))), (77.5, stone('a8705a', '4a5a64', bay=2.8, floor=3, x=(.16, .84), y=(.24, .86), deep=.15)), (400, solid('39486a', shine=.3))]))
+    add(city('15 Maiden Lane', 1001097, stone('cfc4a6', bay=2.4, floor=3.7), slope=solid('8d9a8c')))
+    add(osm('The Caledonia', stone('a9775b', '47545b', bay=2.8, floor=3.05, x=(.16, .84), y=(.24, .86), deep=.15), {'#b1afa2': glazed('a9b1ae', '667a80', floor=3.05), '#bebfaf': glazed('b9bfb8', '788a8c', floor=3.3)}, least=.5))
+    add(city('180 Water Street', 1001134, glazed('2a2d30', '343f46', '232629', bay=1.6, floor=3.5, x=(.07, .93), y=(.2, .97), shine=.35, vary=.4)))
+    add(osm('80 John Street', stone('c0b494', bay=2.4, floor=3.6)))
+    return out
+
+
+def bowery360():
+    """Straight up from the outline of the lot; its real steps to the north and east are left out, because their size isn't known."""
+    b = Building('360 Bowery', -3545.6, -326.5, -32.2); b.prism([(19.4, -10.3), (11.9, 12.8), (-19.1, 12.8), (-19.5, -12.7), (-11.8, -12.8), (-11.6, -6.7)], 0, 97.5, S('4c4d4f', '4a565d', 'c49b8a', bay=1.6, floor=4.3, x=(.09, .91), y=(.28, .98), gloss=.95, vary=.35, deep=.5)); return b
+
+
+def topped(blocks):
+    """25 Water Street's ten new storeys of glass; 3.2 m each and 2 m in from the edge are a guess."""
+    b = max(blocks, key=lambda q: q[0].area); return [*blocks, (shapely.buffer(b[0], -2, join_style='mitre'), b[2], b[2] + 32, b[2] + 32, *b[4:7], 'new', *b[8:])]
+
+
+def biplane(b):
+    """The steel copy of a biplane of the First World War on the roof, with a short green runway. It is there; which way it points and its exact place are a guess."""
+    green, steel = solid('6f7f5c'), solid('c3c7c9', shine=.4); c, s = np.cos(.73), np.sin(.73)
+    def at(u, v): return -11 + u * c - v * s, 6 + u * s + v * c
+    def slab(u0, u1, v0, v1, z0, z1, look): b.prism([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], z0, z1, look, look)
+    slab(-11, 11, -2.6, 2.6, 107, 107.15, green)
+    slab(-3, 3, -.45, .45, 108.2, 109.1, steel); slab(1.2, 2.7, -4.2, 4.2, 108.1, 108.2, steel); slab(1.4, 2.9, -4.2, 4.2, 109.7, 109.8, steel); slab(-3.2, -2.3, -1.4, 1.4, 108.8, 108.9, steel); slab(-3.3, -2.6, -.06, .06, 108.9, 109.9, steel)
+    for v in (-3, 3): slab(1.9, 2.1, v - .05, v + .05, 108.2, 109.7, steel)
+    slab(1.6, 2.3, -.9, -.7, 107.15, 108.2, steel); slab(1.6, 2.3, .7, .9, 107.15, 108.2, steel); return b
+
+
+def buildings(): return towers() + others()
