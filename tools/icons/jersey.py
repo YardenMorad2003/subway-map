@@ -1,8 +1,8 @@
-"""Hoboken, Newport, Exchange Place, Journal Square and The Beacon: what still stood there as plain blocks and shows from the air.
+"""Hoboken, Newport, Exchange Place, Journal Square, The Beacon and the cliff up to Fort Lee: what still stood there as plain blocks and shows from the air.
 
 jersey.json has for each building its steps: [height, outlines]. Along the water (east of about Jersey Avenue) they were read out of the laser scan of 2014, which also shows machine floors, courts and set-backs; the outlines are OpenStreetMap's and Overture's.
 Later buildings and those further inland are in no free scan: their height is OpenStreetMap's or 3.1 m for each floor, and the steps of 55 Hudson Street, the Journal Square Urby and The Beacon are guesses after photographs. Four more towers (Vantage's second, 351 Marin Boulevard, Bisby, Sip Avenue) stood there as wide as their lot; how thick the tower on the podium is follows from their number of flats.
-Colours and windows were read off photographs by eye. GUESS lists those drawn without one, by what is usual for their age and kind.
+Colours and windows were read off photographs by eye, never measured; the ground floors are made up.
 """
 import json
 import os
@@ -122,4 +122,15 @@ def steps():
     return built('The Beacon, Criterion', (4.6, W('c2ad88', '39403f', bay=3.2, floor=4.4, x=(.2, .8), deep=.4)), old, change=change)
 
 
-def buildings(): return hoboken() + newport() + exchange_place() + journal_square()
+def palisades():
+    """The towers on the cliff from Weehawken to Fort Lee. Their walls were read off the state's aerial photo of 2020, which shows them aslant, and off photographs; bays are guesses."""
+    slab = lambda wall, glass='3d4549', **k: W(wall, glass, **{**dict(bay=3.7, floor=2.85, x=(.12, .88), y=(.32, .88), gloss=.6, deep=.6), **k}); foot = W('aaa394', '333a3e', bay=4, floor=4.8, x=(.12, .88), y=(.1, .82), deep=.5); out = []
+    white, tan, long_ = slab('dcd8cd', x=(.14, .62)), slab('c8b592'), bands('d3d0c6', '394349', floor=2.9, bay=3.6, y=(.34, .95), gloss=.7, deep=.7)
+    out += [built(f'Horizon House {k}', (4.8, foot), white) for k in range(1, 6)] + [built(f'Mediterranean Towers {k}', (4.8, foot), slab('c9c8c1')) for k in ('South', 'North')] + [built(f'The Colony {k}', (4.8, foot), long_) for k in ('north', 'south')]
+    out += [built('Atrium Palace', (4.8, foot), slab('bfae92', bay=6.4, x=(.08, .58))), built('Palisade Avenue apartments', (4.8, foot), slab('8b8377')), built('Cliffside Park apartments', (4.8, foot), slab('cfc3a9', bay=5, x=(.1, .9))), built('The Palisades', (4.8, foot), slab('dccdbb', bay=4.4)), built('The Palisades, lower wing', (4.8, foot), slab('dccdbb', bay=4.4))]
+    out += [built('Parker Imperial', (4.8, foot), slab('c2a784', bay=3.4, x=(.2, .8))), built('The Versailles', (4.8, foot), slab('d2c3a4', bay=3.6, x=(.16, .72))), built('Tower West', (4.8, foot), bands('b9bab5', '3d474f', floor=2.9, bay=1.8, y=(.26, .94), gloss=.9, deep=.5)), built('Riviera Towers', (4.8, foot), bands('b58f6c', '3d4448', floor=2.8, bay=3.8, y=(.38, .95), gloss=.6, deep=.9))]
+    out += [built('River Road apartments', (9, foot), W('d2c6ab', '3b4448', bay=3.6, floor=3.1, x=(.18, .82), y=(.22, .84), deep=.4)), built('Overlook Terrace', (4.8, foot), brick('9a4f3d', '3f484c', floor=2.85, bay=3.6, x=(.16, .84), y=(.3, .84))), built('Excel on the Hudson', (4.8, foot), slab('c3ab8b', bay=3.4, x=(.2, .8)))]
+    out.append(built('Stonehenge', (4.8, foot), bands('8a7a68', '33393c', floor=2.85, bay=3., y=(.36, .95), gloss=.6, deep=.9))); return out
+
+
+def buildings(): return palisades() + hoboken() + newport() + exchange_place() + journal_square()
