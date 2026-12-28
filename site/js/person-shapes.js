@@ -73,7 +73,7 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
   #else
     attribute vec4 look4; attribute vec2 paint; uniform vec3 uDyes[${DYES.length}];
   #endif
-  uniform highp sampler2D uBones; uniform float uNow; varying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; vec3 P, M; vec4 stand;
+  uniform highp sampler2D uBones; uniform float uNow, uHead; varying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; vec3 P, M; vec4 stand;
   const vec2 CELL_ = vec2(${(1 / wide).toFixed(8)}, ${(1 / high).toFixed(8)});
   /** Where two bones are at one moment, mixed. */
   void pose(float row, vec2 b, float k, out vec4 x, out vec4 y, out vec4 z) {
@@ -88,11 +88,9 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
       if (b.x > 19.5) { b -= 20.; size = .62 + .5 * fract(seed * .29); walk_ = vec2(look3.x * 65280. + look3.y * 255. + fract(stand.w / (${TROT} * size)) * ${WALK}., look3.z * 65280. + look3.w * 255. + fract(uNow / ${PERIOD}. + seed * .3) * ${STAND}.); off = vec2(${DOG_BY}); }
       else P += texelFetch(uBones, ivec2(int(b.x + .5) * 3, int(clip.w + .5)), 0).xyz * share + texelFetch(uBones, ivec2(int(b.y + .5) * 3, int(clip.w + .5)), 0).xyz * (1. - share);
     #else
-      #ifdef HEAD
+      if (uHead > .5) {
         float turn_ = ((abs(b.x - 4.) < .5 ? share : 0.) + (abs(b.y - 4.) < .5 ? 1. - share : 0.)) * abs(clip.w) * sin(uNow * .23 + seed) * sin(uNow * .11 + seed * 2.), ct = cos(turn_), st = sin(turn_); P.xz = vec2(P.x * ct + P.z * st, P.z * ct - P.x * st); M.xz = vec2(M.x * ct + M.z * st, M.z * ct - M.x * st);
-      #else
-        P.xz *= broad;
-      #endif
+      } else P.xz *= broad;
     #endif
     vec4 x, y, z; if (goes > .01) { pose(walk_.x, b, share, x, y, z); if (goes < .99) { vec4 x1, y1, z1; pose(walk_.y, b, share, x1, y1, z1); x = mix(x1, x, goes); y = mix(y1, y, goes); z = mix(z1, z, goes); } } else pose(walk_.y, b, share, x, y, z);
     vec4 q = vec4(P, 1.); P = vec3(dot(x, q), dot(y, q), dot(z, q)) * size; P.xz += off; P *= tall; M = vec3(dot(x.xyz, M), dot(y.xyz, M), dot(z.xyz, M)); vSpot = vec4(paint, kind, look3.a);
@@ -109,11 +107,11 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
     float c = cos(stand.z), s = sin(stand.z); P = vec3(P.x * c + P.z * s + stand.x, P.y + dot(vec4(1., 4., 1., 0.), high) / 6. * (1. - uPart) + dot(vec4(0., 1., 4., 1.), high) / 6. * uPart, P.z * c - P.x * s + stand.y); M = vec3(M.x * c + M.z * s, M.y, M.z * c - M.x * s);
   }`;
 
-/** Cloth, skin and hair in the light of the streets. `level`: how close; `what`: HEAD, THING or neither. */
+/** Cloth, skin and hair in the light of the streets. `level`: how close; `what`: HEAD, THING or neither. Heads and bodies share a program. */
 function clothed(m, uniforms, code, level, what) {
-  const own = m.isMeshDepthMaterial; m.defines = { ...m.defines, ...(level === NEAR && !what.includes('THING') ? { PICTURED: 1 } : {}), ...(level === FAR ? { FARAWAY: 1 } : {}), ...(what ? { [what]: 1 } : {}) }; m.customProgramCacheKey = () => 'people' + level + what + m.type;
+  const own = m.isMeshDepthMaterial; m.defines = { ...m.defines, ...(level === NEAR && !what.includes('THING') ? { PICTURED: 1 } : {}), ...(level === FAR ? { FARAWAY: 1 } : {}), ...(what === 'THING' ? { THING: 1 } : {}) }; m.customProgramCacheKey = () => 'people' + level + (what === 'THING') + m.type;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${own ? 'uniform vec3 uSunWay;' : ''}${code}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', own ? 'body(); vec3 transformed = P + uSunWay * mix(.45, -.10, smoothstep(.15, .9, P.y));' : 'vec3 transformed = P; vSpot.w *= smoothstep(.45, 1.3, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'); if (own) return;   // the shadow shape is coarser than the one that is seen, so it stands a little behind it, or it would throw stains on it
+    Object.assign(s.uniforms, uniforms, { uHead: { value: +(what === 'HEAD') } }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${own ? 'uniform vec3 uSunWay;' : ''}${code}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', own ? 'body(); vec3 transformed = P + uSunWay * mix(.45, -.10, smoothstep(.15, .9, P.y));' : 'vec3 transformed = P; vSpot.w *= smoothstep(.45, 1.3, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'); if (own) return;   // the shadow shape is coarser than the one that is seen, so it stands a little behind it, or it would throw stains on it
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; uniform float uDay; uniform sampler2D uPicture;`)
       .replace('#include <color_fragment>', `vec3 base = vCloth;
         #ifdef PICTURED

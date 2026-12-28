@@ -48,7 +48,7 @@ export const HOLE = 'uniform float uSolid, uGlassTo, uHole; void window_() { if 
 export class Signs {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.letters = new Letters(small ? 1024 : 2048); this.near = { value: 0 }; this.glass = { uSolid: { value: 1 }, uGlassTo: { value: 0 }, uHole: { value: 0 } };
-    this.board = this.material({ side: THREE.DoubleSide }); this.ink = this.material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    this.board = this.material({ side: THREE.DoubleSide }); this.ink = this.material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   // in two passes three.js would prepare it anew for each picture
   }
   /** Boards and letters take the light of the street; at night some shine. */
   material(more) {
