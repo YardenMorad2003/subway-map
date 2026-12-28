@@ -61,7 +61,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120]) {
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
     const R = v[k] * tone[0], G = v[k + 1] * tone[1], B = v[k + 2] * tone[2], L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < tone[4] ? 1 - tone[3] * (1 - L / tone[4]) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
-    let e = Math.max(x, z, 1); if (y > e) y = e + (y - e) * ramp(1.05, 1.16, y / e); e = Math.min(y, z); if (e > x) x = e - (e - x) * ramp(1.12, 1.35, e / Math.max(x, 1));   // asphalt has a breath of green or teal in this photo, plants have more of it
+    let e = Math.max(x, z, 1) * 1.015; if (y > e) y = e + (y - e) * ramp(1.05, 1.16, y / e); e = Math.min(y, z); if (e > x) x = e - (e - x) * ramp(1.12, 1.35, e / Math.max(x, 1));   // asphalt has a breath of green or teal in this photo, plants have more of it
     const leaf = ramp(1.06, 1.14, g / Math.max(r, b * 1.04, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { e = to / Math.max(M, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
