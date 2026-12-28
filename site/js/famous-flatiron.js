@@ -32,7 +32,7 @@ export function flatiron(m) {
   // Second and third floor: wide openings between piers of deep-cut blocks.
   for (const [z0, z1] of [[8.2, 10.95], [12.45, 15.]]) for (const [w, l] of [...long.map(([w, n]) => [w, bays(w, n).map(u => [u, 3.5])]), [prow, small], [se, one(se)], [sw, one(sw)]]) w.openings(0, w.L, z0 - (z0 < 9 ? .1 : .05), z1, holes(l, z0, z1), base, sash, { deep: .62, count: w === prow || w === se || w === sw ? 1 : 2, side: base });
   for (const w of walls) w.panel(0, w.L, 10.95, 12.4, smooth, { d: 0 }); ring(12.18, PROFILE.sill(.26, .16), ledge); ring(11., PROFILE.band(.14, .07), ledge, { lid: false });
-  carved(15.02, 15.95, 'guilloche', clay, { motif: .8 }); ring(14.98, PROFILE.band(.08, .09), ledge); ring(15.92, PROFILE.cornice(.82, .62), ledge, { orn: { 3: 'leaf_dart' } }); if (m.fine > 1) for (const w of walls) w.dentils(0, w.L, 15.98, 16.12, .2, .16, .32, ledge);
+  carved(15.02, 15.95, 'guilloche', clay, { motif: .8 }); ring(14.98, PROFILE.band(.08, .09), ledge); ring(15.92, PROFILE.cornice(.82, .62), ledge, { orn: { 3: 'leaf_dart' } }); if (m.fine > 1) for (const w of walls) w.dentils(0, w.L, 15.98, 16.12, .2, .2, .42, ledge);
 
   // Fourth floor: carved piers, cartouches between the pairs of windows, and a frieze of pointed loops.
   for (const [w, l] of all(1.35, 1.95)) {
@@ -68,7 +68,7 @@ export function flatiron(m) {
   }
   ring(80.4, [[0, 0], [.12, .03], [.12, .3], [.18, .34], [.18, .62], [.24, .68]], ledge, { lid: false }); carved(81.05, 81.55, 'guilloche', clay, { d: .14, motif: .5 }); ring(81.5, PROFILE.sill(.24, .3), ledge);
   for (const [w, l] of all(1.15, 1.95)) { w.openings(0, w.L, 81.7, 83.6, holes(l, 81.85, 83.35), terra, sash, { deep: .4 }); }
-  ring(83.5, [[0, 0], [.16, .04], [.16, .3], [.34, .4], [.34, .8], [.5, .9]], ledge, { orn: { 1: 'leaf_dart' }, lid: false }); if (m.fine) for (const w of walls) { if (m.fine > 1) w.dentils(0, w.L, 83.92, 84.26, .52, .26, .5, ledge); m.solid(() => w.row(0, w.L, 1.34, u => w.bracket(u, 85.1, .5, .82, 1.75, clay))); }
+  ring(83.5, [[0, 0], [.16, .04], [.16, .3], [.34, .4], [.34, .8], [.5, .9]], ledge, { orn: { 1: 'leaf_dart' }, lid: false }); if (m.fine) for (const w of walls) { if (m.fine > 1) w.dentils(0, w.L, 83.92, 84.26, .52, .28, .56, ledge); m.solid(() => w.row(0, w.L, 1.34, u => w.bracket(u, 85.1, .5, .82, 1.75, clay))); }
   for (const w of walls) w.panel(0, w.L, 84.3, 85.1, clay, { d: .34, orn: 'coffer', open: .6 }); m.solid(() => ring(85.08, [[.34, 0], [1.95, 0], [1.95, .28], [2.05, .34], [2.12, .62], [2.35, .95], [2.4, 1.1], [2.4, 1.2], [1.2, 1.5], [.3, 1.6], [.3, 2.12], [0, 2.12]], ledge, { orn: { 4: 'anthemion' } }));
   if (m.fine > 1) for (const w of walls) w.row(0, w.L, 1.6, u => w.block(u - .2, u + .2, 86.2, 86.75, 2.2, clay, { d0: 2., shade: false }));
 

@@ -646,7 +646,7 @@ def main(site):
           "// The picture holds three planes on top of each other: 128 + 127 nx, 128 + 127 ny (y up), openness to the sky (255 = open, 0 = a hole in tracery, balusters and grille).",
           "// name: [x, y, width, height, repeats side by side in that width]. 0 repeats = a single panel. The strips 1024 wide tile over the whole width, the narrower ones with repeats tile over their own width.",
           "export const ORNAMENT = {", *rows, "};", "", "// The row of V-cut capitals: letter: [x, width]. The widths hold the space between two letters, so words are set by adding them up. The capitals reach from 1.6 to 28.6 pixels down the row; below that are only the tail of the Q and the comma.",
-          f"export const LETTERS_AT = [{ly[2] + PAD}, {LETTER_ROW - 2 * PAD}];", "export const LETTERS = {", "  " + ", ".join(f"{('%r' % c) if c != chr(39) else chr(34) + c + chr(34)}: [{a}, {b}]" for c, (a, b) in at.items()), "};", ""]
+          f"export const LETTERS_AT = [{ly[2] + PAD}, {LETTER_ROW - 2 * PAD}];", "export const LETTERS = {", "  " + ", ".join(f"{('%r' % c) if c != chr(39) else chr(34) + c + chr(34)}: [{a}, {b}]" for c, (a, b) in at.items()), "};", "", "export const NAMES = [null, ...Object.keys(ORNAMENT), 'letters'], RECT = { ...ORNAMENT, letters: [0, LETTERS_AT[0], 1024, LETTERS_AT[1], 0] };   // ornament by number; 0 is none", ""]
     open(os.path.join(site, 'js/famous-ornament.js'), 'w').write('\n'.join(js)); print(os.path.getsize(out), 'bytes')
 
 if __name__ == '__main__': main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../site'))
