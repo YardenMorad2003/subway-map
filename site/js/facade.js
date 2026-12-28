@@ -6,24 +6,25 @@
 import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
 import { WINDOWS } from './windows.js';
+import { handOver, opened } from './unpack.js';
 
 const SIDE = 512, LAYERS = 9;
 /** What the shader needs besides the wall itself: the materials in data/walls.webp (tools/walls/surfaces.py), and where the sun is. `sky` is an object whose `sun` is a direction. */
 export function surfaces(base, sky) {
-  const flat = new Uint8Array(LAYERS * 4).map((_, i) => i % 4 === 3 ? 200 : 128), make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const uSurface = { value: make(flat, 1) }, up = new THREE.Vector3(0, 1, 0); read(base + 'walls.webp').then(v => { uSurface.value.dispose(); uSurface.value = make(v, SIDE); }).catch(() => {});   // until then, and without it, walls are smooth
-  return { uSurface, uSunAt: { get value() { return sky.sun || up; } } };
+  const flat = new Uint8Array(LAYERS * 4).map((_, i) => i % 4 === 3 ? 200 : 128), make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; return handOver(t); };
+  const uSurface = { value: make(flat.slice(), 1) }, up = new THREE.Vector3(0, 1, 0), load = () => read(base + 'walls.webp').then(v => { uSurface.value.dispose(); uSurface.value = make(v, SIDE); }).catch(() => {}); load();   // until then, and without it, walls are smooth
+  return { uSurface, uSunAt: { get value() { return sky.sun || up; } }, again() { uSurface.value = make(flat.slice(), 1); load(); } };
 }
 /** Each material's grain in red, the slope of its relief in green and blue, its height in alpha. */
-async function read(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); const image = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = SIDE * 2; c.height = SIDE; const g = c.getContext('2d', { willReadFrequently: true }), out = new Uint8Array(SIDE * SIDE * 4 * LAYERS), last = SIDE - 1;
+const read = url => opened(url, SIDE * 2, SIDE, async (image, g) => {
+  const out = new Uint8Array(SIDE * SIDE * 4 * LAYERS), last = SIDE - 1;
   for (let l = 0; l < LAYERS; l++) {
     g.drawImage(image, 0, -l * SIDE); const p = g.getImageData(0, 0, SIDE * 2, SIDE).data, high = (x, y) => p[((y & last) * SIDE * 2 + SIDE + (x & last)) * 4]; let at = l * SIDE * SIDE * 4;
     for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { out[at++] = p[(y * SIDE * 2 + x) * 4]; out[at++] = 128 - (high(x + 1, y) - high(x - 1, y)) * .5; out[at++] = 128 - (high(x, y + 1) - high(x, y - 1)) * .5; out[at++] = high(x, y); }
     await new Promise(ok => setTimeout(ok));   // a little at a time, so that the map keeps moving
   }
-  image.close(); return out;
-}
+  return out;
+});
 
 /** Shader code. Needs vPaint, vKind, vSeed, vFront (0 not on a street, 1 high up over one, 2 on a street, 2.5 the same without a door, 4 with shops, .5 a side wall between neighbours), vWall, vTop, vWay (1 where a wall starts to 7 where it ends, 0 if unknown), uDay, uHaze, hash(), glow and shine. */
 export const FACADE = `

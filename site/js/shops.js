@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
+import { handOver, opened } from './unpack.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
 /** The pictures in shops.webp, in the order of tools/shops/pack.py. */
@@ -66,17 +67,17 @@ export class Shops {
   /** `fronts` and `signs` are those of City. */
   constructor(base, small, signs, fronts) {
     this.base = base; this.small = small; this.signs = signs; this.fronts = fronts; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.far = small ? 62 : 105; this.near = signs.near; fronts.shops = this.near; this.faces = 0; fronts.onshops = (k, rows) => { const [i, j] = k.split('_').map(Number); for (const p of this.cells.get(k)?.patches?.values() || []) if (p.meshes) this.drop(p); this.cells.set(k, { i, j, rows, patches: null }); };
-    const t = this.rooms = { value: null }, flat = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length); flat.needsUpdate = true; t.value = flat; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
+    const t = this.rooms = { value: null }, flat = () => handOver(new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length)); t.value = flat(); this.again = () => { t.value = flat(); this.loading = null; }; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
   /** Unpack shops.webp: colours, and how far in things are, or what is clear, in alpha. */
   async load() {
-    const r = await fetch(this.base + 'shops.webp'); if (!r.ok) throw new Error('HTTP ' + r.status); const image = await createImageBitmap(await r.blob()), n = LAYERS.length, W = this.small ? WIDE / 2 : WIDE, H = this.small ? HIGH / 2 : HIGH, c = document.createElement('canvas'), out = new Uint8Array(W * H * 4 * n); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }), top = ((n + 1) >> 1) * HIGH;
-    for (let l = 0; l < n; l++) {
+    const n = LAYERS.length, W = this.small ? WIDE / 2 : WIDE, H = this.small ? HIGH / 2 : HIGH, out = new Uint8Array(W * H * 4 * n), top = ((n + 1) >> 1) * HIGH;
+    await opened(this.base + 'shops.webp', W, H, async (image, g) => { for (let l = 0; l < n; l++) {
       g.drawImage(image, l % 2 * WIDE, (l >> 1) * HIGH, WIDE, HIGH, 0, 0, W, H); const v = g.getImageData(0, 0, W, H).data; g.drawImage(image, l % 4 * 256, top + (l >> 2) * 152, 256, 152, 0, 0, W, H); const a = g.getImageData(0, 0, W, H).data; for (let i = 0; i < v.length; i += 4) v[i + 3] = a[i + 1]; out.set(v, l * v.length); await new Promise(ok => setTimeout(ok));   // a little at a time, so that the map keeps moving
-    }
-    image.close(); const t = new THREE.DataArrayTexture(out, W, H, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = this.small ? 1 : 4; t.needsUpdate = true; this.rooms.value.dispose(); this.rooms.value = t; this.changed = true;
+    } });
+    const t = new THREE.DataArrayTexture(out, W, H, n); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = this.small ? 1 : 4; this.rooms.value.dispose(); this.rooms.value = handOver(t); this.changed = true;
   }
 
   // ---- What things are made of
