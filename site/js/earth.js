@@ -26,9 +26,10 @@ export const PHOTO = `
     if (px > skip || left < .004) return; vec2 q = floor(w / size); vec4 e = texelFetch(uSlots, ivec2(mod(q, n)) + ivec2(0, row), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
     float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part;
   }
-  vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read
+  const bool CRISP = ${!SMALL}; float crisply = 0.;   // CRISP: are there photos finer than half a metre to a pixel? crisply: how much of the last colour came from them
+  vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
     float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
-    ${LEVELS.map((l, i) => `level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);`).join('\n    ')}
+    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}`).join('\n    ')}
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
   }`;
@@ -37,21 +38,23 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), BALL = new THREE.S
 
 export class Earth {
   constructor(base, small, renderer, wind) {
-    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0; this.live = true;
-    this.heard = 0; this.lost = 0;
+    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
+    this.lost = 0; this.pause = 0;
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
     this.levels = LEVELS.map((l, i) => { const v = { ...l, i, row: ROWS[i], texture: new THREE.ExternalTexture(), held: new Map(), sheets: new Set() }; this.uniforms['uP' + i] = { value: v.texture }; return v; });
     this.whole = new THREE.ExternalTexture(); this.uniforms['uP' + LAST] = { value: this.whole };
     this.object = new THREE.Group(); this.object.add(this.sky = sky(wind));
   }
+  /** May other sites be asked now? */
+  get live() { return performance.now() > this.pause; }
   get waiting() { return this.jobs.size + this.done.length; }
 
   /** Load the coarse picture of everything; the rest follows as you move. */
   async start() {
     if (this.started) return this.started;
     this.workers = Array.from({ length: this.small ? 1 : 2 }, () => new Helper(new URL('./earth-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => {
-      const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.live) { if (!data.error) this.heard++; else if (!this.heard && ++this.lost > 2) this.live = false; }   // where other sites are out of reach, our own files do
+      const j = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.live) { if (!data.error) this.lost = 0; else if (this.live && ++this.lost > 3) this.pause = performance.now() + Math.min(16, 2 ** (this.lost - 4)) * 6e4; }   // where other sites are out of reach or refuse, our own files do; asked again after one minute, then two, four ...
       if (data.error) j?.no(new Error(data.error)); else j ? j.ok(data.piece) : data.piece.close?.();
     }));
     return this.started = (async () => {
@@ -95,14 +98,17 @@ export class Earth {
     }
     list.sort((a, b) => a[0] - b[0]); for (const [, l, i, j, slot] of list.slice(0, most - this.jobs.size)) this.load(l, i, j, slot);
   }
-  load(l, i, j, slot) {
+  load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if ((l.live || l.fine) && own && this.live) what = { ...own, live: [west, north, l.size, l.live || l.fine], fine: !!l.fine };
+    if ((l.live || l.fine) && own && this.live && !alone) what = { ...own, live: [west, north, l.size, l.live || l.fine], fine: !!l.fine };
     else if (side === PIECE && own) what = own;
     else if (l.zoom && this.live) what = { live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
-    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => { if (l.held.get(slot) === mine) setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), what.live && !(own && side === PIECE) ? 6e4 : 4000); });
+    this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {
+      if (l.held.get(slot) !== mine) return; const again = ms => setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), ms);
+      if (!what.live) again(4000); else if (own && side === PIECE) this.load(l, i, j, slot, true); else again(6e4);   // our own photo instead, if there is one of that size
+    });
   }
   mark(l, slot, m, fade) { const { data, width } = this.table.image; data.set([m.i, m.j, fade, 0], (slot % l.n + (l.row + Math.floor(slot / l.n)) * width) * 4); this.table.needsUpdate = true; }
 

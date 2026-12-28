@@ -22,7 +22,7 @@ const CURVE = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** .92)
 /** The web map tiles for a piece, still packed, each with where it goes in the piece. `some`: where there is none, leave it out. */
 function tiles(from, [west, north, size, z], some) {
   const a = col(west, z), b = col(west + size, z), c = row(north, z), d = row(north - size, z), kx = SIDE / (b - a), ky = SIDE / (d - c), jobs = [];
-  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) jobs.push(fetch(`${from}/${z}/${j}/${i}`, { referrerPolicy: 'no-referrer' }).then(async r => { if (!r.ok) { if (some && r.status === 404) return null; throw new Error('HTTP ' + r.status); } return [await r.blob(), (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; }));
+  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) jobs.push(fetch(`${from}/${z}/${j}/${i}`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(async r => { if (!r.ok) { if (some && r.status === 404) return null; throw new Error('HTTP ' + r.status); } if (/json|text/.test(r.headers.get('content-type'))) throw new Error('no picture'); return [await r.blob(), (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; }));
   return Promise.all(jobs);
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
@@ -45,17 +45,30 @@ async function sharper(list, url, sx, sy, side) {
 
 /** On computers: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted and loses its blue, white roofs keep their detail,
  *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, ours shows. */
-const BEST = 'https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2016/MapServer/tile';
+const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_${year}/MapServer/tile`;
 const LIFT = Float32Array.from({ length: 256 }, (_, l) => l < 89 ? l + 41 * (1 - l / 89) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
-async function best(list, url, sx, sy, side) {
+async function best(list, url, sx, sy, side, over) {
   two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); const ours = two.getImageData(0, 0, SIDE, SIDE).data, im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
-    const R = v[k] * .985, G = v[k + 1] * 1.015, B = v[k + 2], L = .3 * R + .59 * G + .11 * B, to = LIFT[L | 0], keep = L < 89 ? 1 - .5 * (1 - L / 89) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
+    const R = v[k] * 1.054, G = v[k + 1] * 1.061, B = v[k + 2] * .99, L = .3 * R + .59 * G + .11 * B, to = LIFT[L | 0], keep = L < 89 ? 1 - .5 * (1 - L / 89) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
     const leaf = ramp(1.05, 1.18, g / Math.max(r, b, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { const e = to / Math.max(.3 * r + .59 * g + .11 * b, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
-  free(ours); return im;
+  free(ours); if (!over?.length) return im;
+  const kept = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
+  for (const { year, list, shapes } of over) {
+    const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) { w[k] = w[k] * a + b; w[k + 1] = w[k + 1] * c + d; w[k + 2] = w[k + 2] * e + f; }
+    two.putImageData(kept, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); kept.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
+  }
+  return kept;
+}
+/** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. */
+const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1] }; let fresh = null;
+async function newer(root, [west, north, size, z]) {
+  const all = await (fresh ||= fetch(root + 'new.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
+  for (const [year, ...q] of all[i + '_' + j] || []) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
+  return Promise.all(Object.entries(by).map(async ([year, shapes]) => ({ year, shapes, list: await tiles(CITY('20' + year), [west, north, size, z], true) })));
 }
 
 /** A piece of an open picture, packed for the graphics card. */
@@ -65,9 +78,9 @@ const cut = (image, x, y, tight) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, fine, gain, list, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, fine, gain, list, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = !url ? await outside(list, gain) : await (fine ? sharper : best)(list, url, sx, sy, side); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+      let piece; if (live) { const im = !url ? await outside(list, gain) : await (fine ? sharper : best)(list, url, sx, sy, side, over); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, live: !!live }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
@@ -76,6 +89,6 @@ async function work() {
   open?.image.close(); open = null; busy = false;
 }
 onmessage = async ({ data: j }) => {
-  try { [j.list] = await Promise.all([j.live && tiles(!j.url ? TILES : j.fine ? FINE : BEST, j.live, j.url && !j.fine), j.url && file(j.url)]); } catch (e) { return postMessage({ id: j.id, error: String(e), live: !!j.live }); }
+  try { [j.list, , j.over] = await Promise.all([j.live && tiles(!j.url ? TILES : j.fine ? FINE : CITY(2016), j.live, j.url && !j.fine), j.url && file(j.url), j.url && j.live && !j.fine && newer(j.url.replace(/0\/[^/]*$/, ''), j.live)]); } catch (e) { return postMessage({ id: j.id, error: String(e), live: !!j.live }); }
   queue.push(j); work();
 };
