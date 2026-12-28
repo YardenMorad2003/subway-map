@@ -17,7 +17,9 @@ def real(colour, glass=False, shine=0.):
     """Photographs show walls in the full sun, which makes them paler than they are. This takes a colour read off one to what the wall gives back of the light: red brick .15 to .2, buff brick
     .3 to .35, limestone and concrete .3 to .45, white brick .55; metal and glass panels .2 to .35; panes .03 to .12, because what one sees in them is the sky, which the map adds by itself."""
     v = [(int(colour[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]; l = .3 * v[0] + .59 * v[1] + .11 * v[2]; knee, slope = (.035, .34) if glass else (.13, .52) if shine >= .15 else (.2, .7)
-    k = (knee + (l - knee) * slope) / l if l > knee else 1.; return ''.join(f'{round(min(q * k, 1.) ** (1 / 2.2) * 255):02x}' for q in v)
+    k = (knee + (l - knee) * slope) / l if l > knee else 1.
+    if not glass and shine < .15: v = [l + (q - l) * .74 for q in v]   # and they show brick more orange than it is
+    return ''.join(f'{round(min(q * k, 1.) ** (1 / 2.2) * 255):02x}' for q in v)
 
 
 def look(name, **q):
@@ -65,7 +67,7 @@ def dull(colour, by=None):
 
 def walls(name):
     """The styles of a row of uptown-walls.json, (up to this height, style) from the ground up, and the heights where they change."""
-    row = ROWS[name]; own = {k: v for k, v in row.items() if k not in ('bin', 'name', 'base', 'top')}; tiers = []
+    row = ROWS[name]; own = {k: v for k, v in row.items() if k not in ('bin', 'name', 'base', 'top', 'bal')}; tiers = []
 
     def make(part, q): return look(name + part, **{k: dull(v) if k in ('wall', 'sill') and q.get('shine', 0) < .15 else v for k, v in q.items()})
     if 'base' in row: q = {**{k: v for k, v in own.items() if k != 'sill'}, **row['base']}; tiers.append((q.pop('to'), make(' base', q)))
@@ -74,9 +76,57 @@ def walls(name):
     return tiers, [z for z, _ in tiers[:-1]]
 
 
+def across(outline):
+    """The turn of a building, from the longest walls of its outline; within 45 degrees of Manhattan's."""
+    p = np.array(outline.exterior.coords); d = np.diff(p, axis=0); a = np.degrees(np.arctan2(d[:, 1], d[:, 0])); l = np.hypot(*d.T); m = np.degrees(np.angle((l * np.exp(4j * np.radians(a))).sum())) / 4
+    return GRID + (m - GRID + 45) % 90 - 45
+
+
+def shoulder(b):
+    """Height of the main roof: the highest one that is not just a machine room's (a box of up to 16 m on less than two fifths of the roof below). And whether there is such a box on it."""
+    roofs = []
+    for p in own(b):
+        if np.ptp(p[:, 2]) < .5: q = p[:, :2]; r = np.roll(q, -1, 0); roofs.append((p[:, 2].mean(), abs((q[:, 0] * r[:, 1] - q[:, 1] * r[:, 0]).sum() / 2)))
+    if not roofs: return max(p[:, 2].max() for _, p in b.faces), False
+    roofs.sort(reverse=True); top, best = roofs[0][0], None
+    for z, _ in roofs:
+        if top - z > 16: break
+        level = sum(q for h, q in roofs if abs(h - z) < 1.3); above = sum(q for h, q in roofs if h > z + 1.3)
+        if above and level > 1.5 * above and top - z > 2 and (best is None or level > best[1]): best = z, level
+    return (best[0], True) if best else (top, False)
+
+
+def hung(b, sides, n, wide, deep, rail, kind, low, floor=3.):
+    """Stacks of balconies, n on each of the sides ('nesw' of the building), from height `low` to near the top of the wall behind them. Column "bal" of uptown-walls.json."""
+    w = balconies(dull(rail), '33383a' if kind != 'glass' else '3a4448', floor, dict(bars=.24, glass=.34).get(kind, .4)); lid = solid(dull(rail)); high = shoulder(b)[0]
+    for way in sides:
+        i = 1 if way in 'ew' else 0; spans = {}
+        for top in (high - 3, high * .85, high * .7, high * .5):   # the span of the walls at that height
+            t = [p[:, i] for p in own(b) if p[:, 2].min() <= top - 1 <= p[:, 2].max() and np.ptp(p[:, 2]) > 1]
+            if t: t = np.concatenate(t); spans[top] = np.ptp(t)
+        for top, size in spans.items():
+            if size < .6 * max(spans.values()): continue
+            k = max(1, min(n, int(size * .8 / wide)))
+            for j in range(k):
+                try: bay(b, way, (j + .5) / k, wide, deep, low, top, w, lid, z=top - 1)
+                except ValueError: pass   # a gap in the front just there
+            break
+
+
+LIVED_IN = {'The Carlyle', '101 Central Park West', 'Beacon Hotel', '230 Riverside Drive', 'The Park Laurel (15 West 63rd Street)', 'The Oliver Cromwell (12 West 72nd Street)', 'George Washington High School (549 Audubon Avenue)', 'Presbyterian Building (Columbia-Presbyterian)', '733 Park Avenue',
+            'The Sherry-Netherland', 'The Pierre', 'The Barbizon', 'The Chatsworth', '55 Central Park West', 'The BankNote (1201 Lafayette Avenue)', 'Trafalgar House, 188 East 70th Street', 'Interchurch Center', 'The Langham', 'The Kenilworth', 'Hotel des Artistes', '241 Central Park West',
+            '279 Central Park West', '295 Central Park West', '336 Central Park West', '444 Central Park West', 'Hunter College North Building, 695 Park Avenue', 'New York Hospital, 540 East 68th Street wing', 'Memorial Hospital (MSK), 1275 York Avenue'}   # small tops with windows in them
+
+
 def tower(name, extra=None, least=.6, simple=None):
     """The city's own shape with the walls of its row; extra(building) adds to it. `simple`: arguments for simpler()."""
-    tiers, cuts = walls(name); faces, _, c = Model.read(ROWS[name]['bin']); b = dressed(name, simpler(faces, **simple) if simple else faces, c, plain(*tiers), cuts=cuts, least=least)
+    row = ROWS[name]; tiers, cuts = walls(name); faces, g, c = Model.read(row['bin']); turn = GRID
+    if 'bal' in row: turn = across(max(shapely.get_parts(g), key=lambda q: q.area))
+    b = dressed(name, simpler(faces, turn=turn, **simple) if simple else faces, c, plain(*tiers), turn, cuts=cuts, least=least)
+    if 'top' not in row and row['floor'] < 4.5 and name not in LIVED_IN:   # machine rooms have no windows
+        z, box_ = shoulder(b); blind = NAMES[solid(dull(row['wall']), row.get('shine', 0.))]
+        if box_: b.faces = [(blind if p[:, 2].min() > z - .7 and np.ptp(p[:, 2]) > .5 else s, p) for s, p in b.faces]
+    if 'bal' in row: hung(b, *row['bal'], row['floor'])
     if extra: extra(b)
     return b
 
