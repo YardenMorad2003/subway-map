@@ -134,7 +134,7 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
       #ifdef PICTURED
         vCloth = pow(c0, vec3(2.2)); vCloth1 = pow(c1, vec3(2.2)); vCloth2 = pow(c2, vec3(2.2));
       #else
-        vCloth = pow(paint.y < .25 ? c0 : paint.y < .75 ? c1 : c2, vec3(2.2)) * paint.x;
+        vCloth = (pow(paint.y < .25 ? c0 : paint.y < .75 ? c1 : c2, vec3(2.2)) + .013) * paint.x;
       #endif
     #endif
     float c = cos(stand.z), s = sin(stand.z); P = vec3(P.x * c + P.z * s + stand.x, P.y + dot(vec4(1., 4., 1., 0.), high) / 6. * (1. - uPart) + dot(vec4(0., 1., 4., 1.), high) / 6. * uPart, P.z * c - P.x * s + stand.y); M = vec3(M.x * c + M.z * s, M.y, M.z * c - M.x * s);
@@ -144,11 +144,11 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
 function clothed(m, uniforms, code, level, what) {
   const own = m.isMeshDepthMaterial; m.defines = { ...m.defines, ...(level === NEAR && !what.includes('THING') ? { PICTURED: 1 } : {}), ...(level === FAR ? { FARAWAY: 1 } : {}), ...(what ? { [what]: 1 } : {}) }; m.customProgramCacheKey = () => 'people' + level + what + m.type;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${own ? 'uniform vec3 uSunWay;' : ''}${code}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', own ? 'body(); vec3 transformed = P - uSunWay * .10;' : 'vec3 transformed = P; vSpot.w *= smoothstep(.45, 1.3, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'); if (own) return;   // the shadow shape is coarser than the one that is seen, so it stands a little behind it, or it would throw stains on it
+    Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${own ? 'uniform vec3 uSunWay;' : ''}${code}`).replace('#include <beginnormal_vertex>', own ? '' : 'body(); vec3 objectNormal = M;').replace('#include <begin_vertex>', own ? 'body(); vec3 transformed = P + uSunWay * mix(.45, -.10, smoothstep(.15, .9, P.y));' : 'vec3 transformed = P; vSpot.w *= smoothstep(.45, 1.3, distance(cameraPosition.xz, modelMatrix[3].xz + stand.xy));'); if (own) return;   // the shadow shape is coarser than the one that is seen, so it stands a little behind it, or it would throw stains on it
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; uniform float uDay; uniform sampler2D uPicture;`)
       .replace('#include <color_fragment>', `vec3 base = vCloth;
         #ifdef PICTURED
-          vec2 seen = texture2D(uPicture, vSpot.xy).rg; base = mix(mix(vCloth, vCloth1, smoothstep(.15, .35, seen.g)), vCloth2, smoothstep(.65, .85, seen.g)) * (seen.r * 2.); if (vSpot.z > 4.5 && seen.r > .78 && seen.g > .3 && seen.g < .7) base = vec3(.42) * seen.r;   // the white of the eyes
+          vec2 seen = texture2D(uPicture, vSpot.xy).rg; base = (mix(mix(vCloth, vCloth1, smoothstep(.15, .35, seen.g)), vCloth2, smoothstep(.65, .85, seen.g)) + .013) * (seen.r * 2.); if (vSpot.z > 4.5 && seen.r > .78 && seen.g > .3 && seen.g < .7) base = vec3(.42) * seen.r;   // the white of the eyes
         #endif
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = vSpot.w;`)
       .replace('#include <opaque_fragment>', `float night = 1. - uDay; if (night > 0.) outgoingLight += base * vec3(1., .66, .34) * night * (.055 + .16 * max(dot(normal, vec3(viewMatrix[1])), 0.));

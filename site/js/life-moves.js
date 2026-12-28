@@ -108,7 +108,7 @@ export class Moves {
   }
   empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); this.set.clear(); }
   /** How many walk on one side of a street at this hour. */
-  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .5) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
+  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
   /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
   shareOut(all, x, y, fresh) {
     const stroll = line(STROLL, this.hour), full = this.walk / this.close, most = this.most[1] * .8, sum = r => { let n = 0; for (const b of all) { let part = 0; for (let k = 0; k < 6; k++) { b.path.at((k + .5) / 6 * b.path.len, A); if (hypot(A.x - x, A.y - y) < r) part++; } if (part) n += part / 6 * (this.wanted(b, 1, stroll) + this.wanted(b, -1, stroll)); } return n; }, want = sum(full);
