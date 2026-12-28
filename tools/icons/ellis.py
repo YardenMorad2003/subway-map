@@ -1,4 +1,4 @@
-"""Ellis Island: the great hall of 1900 with its four towers, the kitchens, power house, water tower and ferry house, and the hospital under its tiled roofs.
+"""Ellis Island: the great hall of 1900 with its four towers, the kitchens, power house, water tower and ferry house, and the hospital under its tiled roofs; and the old railroad terminal on the shore opposite.
 
 Outlines, heights and the slope of every roof are read from the laser scans of 2014 and 2017 (see scan_tops.py), in axes along the hall: u runs south-east, v north-east, metres. Colours, windows and ornament follow
 descriptions by the National Park Service and photographs; how the windows are divided is a guess on all houses but the hall.
@@ -92,9 +92,46 @@ def hospital():
     b.loft([(0, circle(-149.5, -296.4, 1.3, 8)), (23.1, circle(-149.5, -296.4, .95, 8))], L['stone'], L['dark']); return b
 
 
+def terminal():
+    """The Central Railroad of New Jersey's terminal in Liberty State Park, 1889, across the water from the island: brick under steep slate roofs, dormers, a clock in the gable toward the river and a slender lantern above it.
+    Here u runs up the river and v away from it; walls and roofs come from the scan of 2014, windows and ornament from photographs."""
+    red = tone(.23, .085, .05); glass = tone(.035, .05, .05); S = lambda n, **k: kit.style('jersey central ' + n, red, glass, tone(.25, .1, .06), kind='strips', gloss=.6, vary=.5, **k); L = looks_kept(); copper, dark, brick = L['copper'], L['dark'], kit.style('jersey central brick', red, kind='solid')
+    front, low, slate, face = S('front', bay=4.4, floor=5.25, x=(.27, .73), y=(.2, .82), deep=.4), S('low', bay=5, floor=8.4, x=(.2, .8), y=(.12, .72), deep=.4), kit.style('slate', tone(.105, .12, .125), kind='solid'), kit.style('clock face', tone(.6, .6, .56), kind='solid')
+    b = Building('Central Railroad of New Jersey Terminal', -7198, -2529, 81.36); f = lambda u0, v0, u1, v1, z0, z1, look, roof=None: b.prism([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], z0, z1, look, roof); m = 3.5
+
+    def steep(u0, v0, u1, v1, eave, r0, r1, v, top):   # a roof whose ridge runs from r0 to r1 along u at v
+        a, c, d, e, p, q = (u0, v0, eave), (u1, v0, eave), (u1, v1, eave), (u0, v1, eave), (r0, v, top), (r1, v, top); [b.face(k, slate) for k in ((a, c, q, p), (d, e, p, q), (c, d, q), (e, a, p))]
+
+    def dormer(u, w, foot, eave, top, v, slope):   # a gable on the roof toward the river; slope: how far the roof runs back for each metre up
+        back = lambda z: v + (z - foot) * slope; b.face([(u - w, v, foot), (u + w, v, foot), (u + w, v, eave), (u, v, top), (u - w, v, eave)], slate); b.face([(u - w * .6, v - .1, foot + .5), (u + w * .6, v - .1, foot + .5), (u + w * .6, v - .1, eave), (u - w * .6, v - .1, eave)], glazed)
+        for k in (-1, 1): e, r = (u + k * (w + .3), v - .3, eave - .3), (u, v - .3, top); q = [e, (u + k * (w + .3), back(eave), eave - .3), (u, back(top), top), r]; b.face(q if k > 0 else q[::-1], slate); q = [(u + k * w, v, foot), (u + k * w, back(eave), eave), (u + k * w, v, eave)]; b.face(q if k > 0 else q[::-1], slate)
+
+    glazed = L['glass']; f(-29.6, -32.6, 36.6, -20.5, 0, 10.5, front, slate); steep(-24, -33.1, 31, -20, 10.4, -23.9, 30.9, -26.3, 17.2)
+    for u in (-24.9, 31.9):   # the two ends, higher and with a roof of their own
+        a, c, r = u - 5.2, u + 5.2, 20.3; q = [(a, -33.1, 10.4), (c, -33.1, 10.4), (c, -20, 10.4), (a, -20, 10.4)]; p = [(u - .4, -28.6, r), (u + .4, -28.6, r), (u + .4, -24.4, r), (u - .4, -24.4, r)]; [b.face([q[i], q[(i + 1) % 4], p[(i + 1) % 4], p[i]], slate) for i in range(4)]; b.box(u, -26.5, 1.4, 5, r - .5, r + .4, copper); dormer(u, 1.7, 11, 14.4, 17.4, -32.2, .45)
+    for u in (-17.6, -13.2, -8.8, 15.8, 20.2, 24.6): dormer(u, 1.35, 11.2, 14, 16.5, -32.1, .92)
+    f(-6.5, -33.2, 13.5, -20, 0, 15.8, front, slate); steep(-7, -33.7, 14, -19.5, 15.7, -.8, 7.8, -26.3, 27.6); f(-.6, -33.8, 7.6, -27, 0, 23, brick, slate)
+    for q in (((-.6, -33.8, 23), (7.6, -33.8, 23), (m, -33.8, 27.8)),): b.face(q, brick)
+    b.face([(7.9, -33.8, 22.8), (7.9, -26.3, 22.8), (m, -26.3, 27.9), (m, -33.8, 27.9)], slate); b.face([(-.9, -26.3, 22.8), (-.9, -33.8, 22.8), (m, -33.8, 27.9), (m, -26.3, 27.9)], slate)
+    for r, k, o in ((2.4, dark, .1), (2.15, face, .2)): b.face([(m + r * np.cos(t), -33.8 - o, 20.4 + r * np.sin(t)) for t in np.arange(16) / 8 * np.pi], k)
+    for t, l in ((150, 1.1), (30, 1.7)): c, s = np.cos(np.radians(t)), np.sin(np.radians(t)); b.face([(m + x * c - y * s, -34.1, 20.4 + x * s + y * c) for x, y in ((0, -.13), (l, -.13), (l, .13), (0, .13))], dark)
+    for u in (.4, 6.6): b.box(u, -33.4, .9, .9, 22.5, 25.4, brick)
+    for u in (1.2, m, 5.8): b.face([(u - .8, -33.95, 11.6), (u + .8, -33.95, 11.6), (u + .8, -33.95, 15.2), (u - .8, -33.95, 15.2)], glazed)
+    arch(b, m, -33.8, 5.4, 0, 6.4, glazed)
+    o = lambda z, r, n=8: (z, circle(m, -26.2, r, n, 22.5)); b.loft([o(26.5, 2.3), o(29.9, 2.3)], slate, False); b.loft([o(29.9, 2.7), o(30.5, 2.7)], copper, copper); b.loft([o(30.5, 1.8), o(33.2, 1.8)], dark, False)
+    for u, v in circle(m, -26.2, 2.25, 8, 22.5): b.beam((u, v, 30.4), (u, v, 33.2), .5, copper)
+    b.loft([o(33.2, 2.7), o(33.9, 2.6), o(34.3, 1.7)], copper, False); b.loft([o(34.3, 1.65), o(36.6, 1.05), o(39.2, .8)], slate, False); b.loft([o(39.2, 1.05), o(39.7, 1.05), o(39.75, .6), o(41.2, .6), o(41.25, 1.), o(41.8, .8), o(42.6, .05)], copper, False)
+    # the waiting room behind, a high roof with louvred dormers between two flat ones, and the concourse across its end
+    f(-17, -20.6, 23.6, 7.5, 0, 10.2, brick, False); b.face([(-17, -20.6, 10.1), (-5.5, -20.6, 12.3), (-5.5, 7.5, 12.3), (-17, 7.5, 10.1)], None); b.face([(12.5, -20.6, 12.3), (23.6, -20.6, 10.1), (23.6, 7.5, 10.1), (12.5, 7.5, 12.3)], None)
+    b.face([(-5.6, -26, 12.2), (m, -26, 22), (m, 7.9, 22), (-5.6, 7.9, 12.2)][::-1], slate); b.face([(12.6, -26, 12.2), (12.6, 7.9, 12.2), (m, 7.9, 22), (m, -26, 22)], slate); b.face([(12.5, 7.5, 12.2), (-5.5, 7.5, 12.2), (m, 7.5, 21.9)], brick); b.face([(23.6, 7.5, 10.1), (-17, 7.5, 10.1), (-5.5, 7.5, 12.3), (12.5, 7.5, 12.3)], brick)
+    for v in (-15.5, -9.2, -2.9, 3.4): b.box(m, v, 13.2, 2.6, 14, 19.4, dark, slate)
+    f(-30, -20.5, -17, 8, 0, 6.7, low); f(23.6, -20.5, 36.5, 8, 0, 7.6, low); f(-62, 9, 52, 26, 0, 9.2, low, False); b.face([(-62, 9, 9.2), (52, 9, 9.2), (52, 16.4, 11.2), (-62, 16.4, 11.2)], None); b.face([(-62, 16.4, 11.2), (52, 16.4, 11.2), (52, 26, 9.2), (-62, 26, 9.2)], None)
+    b.face([(-62, 26, 9.2), (-62, 9, 9.2), (-62, 16.4, 11.2)], brick); b.face([(52, 9, 9.2), (52, 26, 9.2), (52, 16.4, 11.2)], brick); return b
+
+
 def centred(b):
     """All three were drawn from one point; each goes on record with the middle of its own."""
     v = np.concatenate([p for _, p in b.faces])[:, :2]; m = np.round((v.min(0) + v.max(0)) / 2, 1); b.x, b.y = round(b.x + m[0], 1), round(b.y + m[1], 1); b.faces = [(s, p - (*m, 0)) for s, p in b.faces]; return b
 
 
-def buildings(): return [centred(b) for b in (hall(), works(), hospital())]
+def buildings(): return [centred(b) for b in (hall(), works(), hospital())] + [terminal()]
