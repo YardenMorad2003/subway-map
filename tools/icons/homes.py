@@ -9,7 +9,7 @@ def twin(name, bin_, wall, trim, slope, top, glass='30363b', base=9.):
 
 
 def dakota():
-    c = 'c3ab80'; wall = style('dakota', c, '2b2d2e', bay=3.4, floor=4.6, x=(.3, .7), y=(.16, .78), gloss=.5, deep=.35); roof = style('dakota roof', '55595a', kind='solid', night=.1); return modelled('The Dakota', 1028637, plain(wall, slope=roof))
+    c = 'b8ab95'; wall = style('dakota', c, '2b2d2e', bay=3.4, floor=4.6, x=(.3, .7), y=(.16, .78), gloss=.5, deep=.35); roof = style('dakota roof', '55595a', kind='solid', night=.1); return modelled('The Dakota', 1028637, plain(wall, slope=roof))
 
 
 def buildings():
