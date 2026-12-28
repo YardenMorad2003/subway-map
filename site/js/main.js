@@ -305,7 +305,7 @@ function frame(ms, force) {
     } else if (!S.follow) { const d = ((street.ground + 2.1) * (1 - THREE.MathUtils.smoothstep(D, 25, 140)) - controls.target.y) * (force ? 1 : .1); if (Math.abs(d) > .001) { controls.target.y += d; camera.position.y += d; } }   // down in the street, look at what is at eye level
     controls.maxPolarAngle = 1.535 - .175 * THREE.MathUtils.smoothstep(D, 60, 260) + 1.1 * (1 - THREE.MathUtils.smoothstep(D, 22, LOW));   // close to the ground the view may be level, and in the street it may go up the walls
     if (fingers.active) { if (fingers.step(S.follow) && S.ride) { S.ride = false; S.panel = 0; } } else controls.update();
-    const low = keys.low = street.on, by = keys.step(dt); if (street.step(dt, !S.follow)) S.still = ms; if (low !== street.on) S.panel = 0;
+    const low = keys.low = street.on, by = keys.step(dt); if (street.step(dt, !S.follow)) S.still = ms; if (low !== street.on) { S.panel = 0; aside(street.on); }
     if (by) { S.still = ms; if (by.moved && S.follow) { S.follow = S.ride = false; S.panel = 0; } else if (by.turned && S.ride) { S.ride = false; S.panel = 0; } }
   }
   if (camera.position.y < 1.7) camera.position.y = 1.7;
@@ -374,8 +374,8 @@ const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => k
 /** Show or hide the colours of one such layer. */
 function paint(kind, on) {
   const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.keyed = null; S.panel = 0; S.still = performance.now();
-  top(kind, on); if (!on) { if (S.area || S.home || S.district || S.school) act.clear(); return; } legend();
-  if (dist() < 9000 && kind === 'people' && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
+  top(kind, on); if (!on) { if (S.area || S.home || S.district || S.school) act.clear(); const f = S.from; S.from = null; if (f && Math.abs(dist() - 15000) < 2500 && Math.hypot(controls.target.x - f.x, controls.target.z + f.y) < 3000) fly(() => f, 1500); return; } legend();   // back to where the layer lifted the view from
+  if (dist() < 9000 && kind === 'people' && !S.back && !S.selected && !S.group && !S.street && !S.dock) { const p = controls.target; S.from = { x: p.x, y: -p.z, D: dist(), az: controls.getAzimuthalAngle(), polar: controls.getPolarAngle() }; fly(() => ({ x: p.x, y: -p.z, D: 15000, az: 0, polar: .5 }), 1500); }
 }
 /** Show or hide the company circles. */
 function business(on) { firms.object.visible = on; $('firms-scale').hidden = !on; S.panel = 0; S.still = performance.now(); top('firms', on); if (!on && S.site) act.clear(); if (on) key(); }
@@ -478,6 +478,12 @@ function colours(kind, on) {
   paint(kind, on);
 }
 
+/** Someone who stands in the street sees the street: the list of layers folds away, and layers that are on wait until the visitor is back up. */
+function aside(on) {
+  document.documentElement.classList.toggle('low', on); if (on) { S.waiting = Object.keys(LAYERS).filter(k => $(k).getAttribute('aria-pressed') === 'true'); for (const k of S.waiting) layer(k, false); return; }
+  const list = S.waiting || []; S.waiting = null; S.back = true; for (const k of list) layer(k, true); S.back = false;
+}
+
 /** Drag the bottom panel by its title: down closes it, up shows more. */
 function swipe(s) {
   let from = null, by = 0;
@@ -517,7 +523,7 @@ function input() {
     const p = controls.target, az = controls.getAzimuthalAngle(); if (S.follow) { S.follow = S.ride = false; }
     if (street.on) return fly(() => ({ x: p.x, y: -p.z, D: 700, polar: .95 }), 1500);
     const g = street.goal(p.x, -p.z, az); if (!g) return toast('There is no street near here. Move the map over some streets first.');
-    act.clear(); fly(() => g, 2600); if (!S.walked) { S.walked = true; toast(touch ? 'Drag up or down to walk, left or right to look around.' : 'Drag up or down to walk, left or right to look around, or use the arrow keys.'); }
+    act.clear(); fly(() => g, 2600); if (!S.walked) { S.walked = true; toast(touch ? 'Drag up or down to walk, left or right to look around. Slide two fingers to look up.' : 'Drag up or down to walk, left or right to look around, or use the arrow keys. Hold the right button to look up.'); }
   };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');

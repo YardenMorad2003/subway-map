@@ -156,7 +156,8 @@ export class NearTrees {
   /** The pictures: a dozen layers, each with its own smaller copies. Phones get a file of half the size. */
   async load() {
     const { visit } = this, side = this.small ? 256 : 512, own = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, tiles = [];
-    await inTurn(`${this.trees.base}leaves${this.small ? '-small' : ''}.webp`, async file => { const all = await createImageBitmap(file, own); for (const i of [0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7, 11]) tiles.push(await createImageBitmap(all, i % 4 * side, Math.floor(i / 4) * side, side, side, own)); all.close(); }); if (visit !== this.visit) return tiles.forEach(im => im.close());   // let go of in the meantime
+    await inTurn(`${this.trees.base}leaves${this.small ? '-small' : ''}.webp`, async file => { const all = await createImageBitmap(file, own); for (const i of [0, 1, 2, 3, 4, 5, 8, 9, 10, 6, 7, 11]) tiles.push(await createImageBitmap(all, i % 4 * side, Math.floor(i / 4) * side, side, side, own)); all.close(); });
+    if (visit !== this.visit) return tiles.forEach(im => im.close());   // let go of in the meantime
     const gl = this.renderer.getContext(), T = gl.TEXTURE_2D_ARRAY, t = gl.createTexture(), state = this.renderer.state;
     state.bindTexture(T, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texStorage3D(T, side === 512 ? 10 : 9, gl.RGBA8, side, side, SHEETS); tiles.forEach((im, i) => { gl.texSubImage3D(T, 0, 0, 0, i, side, side, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); }); gl.generateMipmap(T);
