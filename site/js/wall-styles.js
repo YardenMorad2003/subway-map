@@ -13,7 +13,7 @@ export const [BARE, FLAT, LEDGE, KEY, SOLDIERS, BOARDS, SHUTTERS, HOOD, FRAMED, 
 const [COPING, BRACKETS, STONE, PARAPET, WOODEN, EDGE] = Array.from({ length: 6 }, (_, i) => i);
 const BASE = 1, TOP = 2, SILLS = 4, SLABS = 8;                         // courses of stone: over the lowest floors, under the top one, at every sill; the edge of every floor
 const [OLD, DARK, WHITE, METAL, BRONZE, GREEN, CREAM] = [0, 1, 2, 3, 4, 5, 6];   // paint of the frames; OLD is a mix
-const [USUAL, SAME, PALE, BROWN, BLACK] = [0, 1, 2, 3, 4];                         // what sills, lintels and courses are made of
+const [USUAL, SAME, PALE, BROWN] = [0, 1, 2, 3];                                // what sills, lintels and courses are made of
 export const LOW = .14, ROUND = 1, POINTED = 2;                        // arches: a low one, by so many metres; a half circle; a pointed one
 export const [ALL, UPPERMOST, PARLOUR, EDGES] = [0, 1, 2, 3];                      // which floors have them: all; the top one; the first and the top one; the top one and the last of the stone base
 
@@ -105,7 +105,7 @@ export function likely(kind, high, own) {
   const of = { 0: high < 20 ? [0, 2, 5, 8, 12] : [2, 4, 5, 7, 10], 1: [2, 3, 6, 7, 8, 9], 2: high > 60 ? [4, 6, 7] : [0, 3, 8], 3: high < 60 ? [3, 4, 2] : [0, 1, 2, 3, 4], 4: high > 24 ? [0, 1, 2, 6] : [3, 0, 5], 5: [0, 1, 2, 3, 3, 4, 5, 6], 6: [0, 1, 2, 3], 7: [0, 1, 2], 8: [0, 1, 2] }[kind]; return of ? of[Math.floor(own * of.length * .999)] : 0;
 }
 
-const { floor, abs, min } = Math, fract = v => v - floor(v);
+const { floor, min } = Math, fract = v => v - floor(v);
 /** One of two or three choices, see either(); `a` is the building's own number for it. */
 export const choice = (v, a) => { const b = floor(fract(v) * 16 + .001), c = floor(fract(v * 16) * 16 + .01); return c > 0 && a > .72 ? c - 1 : b > 0 && a > .45 ? b - 1 : floor(v); };
 /** What style() in facade.js finds for a wall on a street. */
