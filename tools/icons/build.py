@@ -17,6 +17,7 @@ import shapely
 
 from ground import floors
 from kit import STYLES, save
+from tops import dress
 from where import clear
 
 
@@ -43,10 +44,10 @@ def roofed(all_):
         if n > 400: print(f'{b.name}: {n:.0f} square metres of roof had windows')
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'boroughs', 'civic', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'boroughs', 'civic', 'ellis', 'estates', 'industry', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); base = floors(all_); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); base = floors(all_); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)
