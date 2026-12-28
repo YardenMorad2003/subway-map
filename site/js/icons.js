@@ -15,7 +15,7 @@ export const STYLED = `
   vec3 styled(int id, float fit, vec2 at, vec2 wide, float face, vec3 fn) {
     #define S(k) texelFetch(uStyle, ivec2(k, id), 0)
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);
-    float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.09, .15, px), grain = hash(vec3(floor(at / vec2(1.4, .7)), face)) - .5, foot = mix(.72, 1., smoothstep(0., 14., vWall.y));
+    float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.075, .12, px), grain = hash(vec3(floor(at / vec2(1.4, .7)), face)) - .5, foot = mix(.72, 1., smoothstep(0., 14., vWall.y));
     if (close > 0.) {   // from close by, the materials of facade.js: brick if it is red, else blocks of light or dark stone; not on metal
       near = close * smoothstep(.003, .009, px); if (wall.a < .3) { vec3 skinned = skin(wall.rgb, wall.g < wall.r * .55 ? 0 : wall.g > .3 ? 1 : 6, at, wide, face, .010); bend = close * vec3(-fn.z * tilt.x, tilt.y, fn.x * tilt.x); wall.rgb = mix(wall.rgb, skinned * (1. + .2 * (surface(at + face, 7).r - .5)), close); }
     }
