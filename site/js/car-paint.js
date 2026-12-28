@@ -76,9 +76,10 @@ function draw(c) {
     for (let i = 0; i < 3; i++) tag(w * (.05 + i * .32 + next(10) / 100), i % 2 ? h * .97 : h * .16, 26 + next(14), ['#17181a', '#1f3f9a', '#a32230'][(i + k) % 3], (next(20) - 10) / 60);
   }));
 }
-let sheet; export function art(small) {
-  if (sheet) return sheet; const c = document.createElement('canvas'), k = small ? .75 : 1; c.width = WIDE * k; c.height = HIGH * k; draw(c); sheet = new THREE.CanvasTexture(c); sheet.premultiplyAlpha = true; sheet.flipY = false; sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 8; sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping; return sheet;
-}
+/** The sheet, for all materials at once. `ready()` paints it if need be, half as large on phones, where nothing of it stays outside the graphics card; `drop()` gives it back. */
+export const art = { value: null, drop() { this.value?.dispose(); this.value = null; }, ready(small) {
+  if (this.value) return; const c = document.createElement('canvas'), k = small ? .5 : 1; c.width = WIDE * k; c.height = HIGH * k; draw(c); const sheet = this.value = new THREE.CanvasTexture(c); if (small) sheet.onUpdate = () => { c.width = c.height = 0; }; sheet.premultiplyAlpha = true; sheet.flipY = false; sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 8; sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping;
+} };
 
 const HEAD = `varying vec4 vTint, vTone, vMore; varying vec3 vOwn, vRay, vFace; varying vec2 vArt, vBrake, vHead; uniform float uDay;`;
 const VERTEX = moving => `attribute vec4 tint, tone; attribute vec2 art; ${HEAD} ${moving ? '' : 'attribute vec4 spot; attribute vec3 spin; float steer;'}
@@ -120,15 +121,17 @@ const LOOK = `${HEAD} uniform sampler2D uArt;
     }
     { float at = seat + .52, s = (at - p.x) / (abs(d.x) < .001 ? .001 : d.x); if (s > 0. && s < t) { vec2 m = vec2(p.z + d.z * s + .37, p.y + d.y * s - belt + .06); float ring = abs(length(m * vec2(1., 1.12)) - .175); c = mix(c, vec3(.018), 1. - smoothstep(.012, .012 + w, ring)); } }
     if (p.x > seat + .3 && d.y < 0.) { float s = (belt + .01 - p.y) / d.y; vec3 m = p + d * s; if (s > 0. && s < t + .4 && m.x > dash - .30) c = mix(lining * .9, vec3(.022), .6); }
-    if (driver > .5 && hides < .5) { vec3 o = p - vec3(seat + .13, belt + .235, -.37); float b = dot(o * vec3(1., .8, 1.), d), h = dot(o * vec3(1., .8, 1.), o * vec3(1., .8, 1.)) - .0121, D = b * b - h; if (D > 0. && -b > 0.) c = mix(vec3(.30, .19, .13), vec3(.10, .06, .04), step(.5, fract(seed * .31))) * .55; o = p - vec3(seat + .13, belt - .16, -.37); vec3 e = vec3(1. / .16, 1. / .24, 1. / .25), oo = o * e, dd = d * e; float A = dot(dd, dd), B = dot(oo, dd), C = dot(oo, oo) - 1.; if (B * B - A * C > 0. && B < 0. && D <= 0.) c = .10 * (.4 + .6 * cos(6.283 * (fract(seed * .173) + vec3(0., .33, .67)))) + .02; }
+    if (driver > .5 && hides < .5) {   // an egg for the head, with hair and a face in shade, and a larger one for the shoulders
+      vec3 o = p - vec3(seat + .13, belt + .235, -.37), e = d; o.y *= .8; e.y *= .8; float A = dot(e, e), B = dot(o, e), D = B * B - A * (dot(o, o) - .0121), pick = fract(seed * .31); if (D > 0. && B < 0.) { vec3 n = (o - e * (B + sqrt(D)) / A) / .11; c = (n.y > .42 || n.x < .1 && n.y > -.45 ? mix(vec3(.016, .012, .010), vec3(.09, .07, .055), step(.78, fract(seed * .57))) : mix(vec3(.21, .135, .10), vec3(.06, .036, .026), pick) * (.75 + .35 * n.x)) * (.70 + .35 * n.y); }
+      else { vec3 r = vec3(.15, .25, .25); o = (p - vec3(seat + .12, belt - .17, -.37)) / r; e = d / r; A = dot(e, e); B = dot(o, e); D = B * B - A * (dot(o, o) - 1.); if (D > 0. && B < 0.) { vec3 n = o - e * (B + sqrt(D)) / A; c = mix(vec3(.035), .05 + .035 * cos(6.283 * (fract(seed * .173) + vec3(0., .33, .67))), .6) * (.45 + .55 * n.y); } } }
     return c * mix(.25, 1., uDay); }`;
 
 const STILL = 'steer = step(.55, fract(spot.w * .73)) * (fract(spot.w * .37) - .5) * .8;';   // some have parked with their wheels turned
 /** Gives a Lambert material the looks of a car. A moving one gets its place from life.js through `place`: code that sets \`spot\`, and `own`: what it needs before. */
-export function carMaterial(m, uniforms, place, small) {
+export function carMaterial(m, uniforms, place) {
   m.customProgramCacheKey = () => 'car' + (place ? 1 : 0) + m.type;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, { uArt: { value: m.isMeshDepthMaterial ? null : art(small) } }); const cast = m.isMeshDepthMaterial;
+    Object.assign(s.uniforms, uniforms, m.isMeshDepthMaterial ? {} : { uArt: art }); const cast = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${place ? place.own : ''}${VERTEX(!!place)}`).replace('#include <beginnormal_vertex>', cast ? '' : `${place ? place.go : STILL} vFace = steered(${place ? 'spun(normal)' : 'normal'}, 0.); vec3 objectNormal = turned(vFace);`)
       .replace('#include <begin_vertex>', `${cast ? place ? place.go : STILL : ''} vec3 own = steered(${place ? 'rolled(position)' : 'position'}, 1.); ${cast ? 'own *= vec3(.985, .975, .95);' : ''} vec3 transformed = turned(own) + vec3(spot.x, 0., spot.y);
         ${cast ? '' : `vTint = vec4(tint.rgb, tint.a * 255.); vTone = tone; vArt = art; vOwn = own; vec3 eye = cameraPosition - modelMatrix[3].xyz - vec3(spot.x, 0., spot.y); vRay = own - back(eye); vHead = vec2(cos(spot.z), sin(spot.z)); ${place ? place.more : 'vMore = vec4(spot.w, 0., 0., 0.); vBrake = vec2(0.);'}`}`).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n');

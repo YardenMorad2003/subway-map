@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { SUNK } from './street-shapes.js';
 import { CLOTH, HAS, PART, RIDE, cyclist, person } from './life-shapes.js';
-import { Fleet, UNDER } from './cars.js';
+import { Fleet, UNDER, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
 /** People and riders, for City.warm(); cars.js makes the cars. */
@@ -88,7 +88,7 @@ function dressed(m, uniforms, rider) {
 export class Life {
   /** @param streets,things see life-moves.js */
   constructor(streets, things, small) {
-    this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uPart: this.part }; const lambert = () => new THREE.MeshLambertMaterial({ ...mixing }), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.cloth = [0, 1].map(r => [dressed(lambert(), this.uniforms, r), dressed(depth(), this.uniforms, r)]); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
   }
@@ -132,7 +132,7 @@ export class Life {
 
   /** Before each frame: move the clock, and now and then the model. `on` while the realistic look shows and no layer colours the streets; `hour` is the hour of the day shown. */
   update(camera, on, hour) {
-    const p = camera.position; this.object.visible = on && p.y < this.moves.far; if (!this.object.visible) { this.moves.at = null; return; }
+    const p = camera.position; if (this.small && p.y > 1500 && this.cars.models.length + this.parked.fleet.models.length) letGo(this.cars, this.parked.fleet); this.object.visible = on && p.y < this.moves.far; if (!this.object.visible) { this.moves.at = null; return; }
     const now = Date.now() / 1000; let due = this.moves.at ? (now - this.ticked) / STEP : 1; this.now.value = this.still ? 0 : now % 3600;
     if (due > 8) { this.ticked = now - STEP; due = 1; }   // after a pause everyone goes on from where they were
     const { at } = this.moves; if (due >= 1 && !(this.still && at && this.moves.cars.length && Math.hypot(at[0] - p.x, at[1] + p.z) < 261)) { for (let k = 0; k < Math.floor(due); k++) { this.ticked = this.moves.at ? this.ticked + STEP : now; this.moves.clock = this.ticked + AHEAD; this.moves.step(p.x, -p.z, p.y, hour % 24); } this.was.x = 1e9; }
@@ -147,12 +147,12 @@ export class Life {
     const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups || SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
     const show = (q, v, reach, close, foot, low) => {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04)) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kind(q);
-      if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 5 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
+      if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
       if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } }
       if (dark && !(v.look && q === 0)) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
-    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 14 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); for (const v of this.moves.folk) show(0, v, near, 26 * this.fit * (this.small ? .6 : 1), FOOT, v.up);
+    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); for (const v of this.moves.folk) show(0, v, near, 26 * this.fit * (this.small ? .6 : 1), FOOT, v.up);
     let faces = 0; for (const k of this.kinds.values()) { k.far.all = k.far.n; faces += k.near.n * k.near.faces + k.far.n * k.far.faces; } for (let i = 0; i < late.length; i += 3) { const m = late[i], n = m.n; m.n = m.all; add(m, late[i + 1], late[i + 2], 255); m.all = m.n; m.n = n; }
     faces += this.cars.end(ox, oz); if (this.cars.missing) w.x = 1e9; this.faces = faces; if (faces > this.budget) { this.fit = Math.max(.25, this.fit * .85); w.x = 1e9; } else if (faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05);
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far])]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
