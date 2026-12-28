@@ -77,8 +77,8 @@ def pack(cell):
 
 
 def outside(entry, i, j, city):
-    """One square of m/ or f/ without the city's buildings."""
-    b, s = (base64.b64decode(v) for v in entry); r = np.frombuffer(b, [('x', '<u2'), ('y', '<u2'), ('rest', 'V4')]); r = r[~shapely.contains_xy(city, (i + r['x'] / 65535) * CELL, (j + r['y'] / 65535) * CELL)]; v, o, keep = np.frombuffer(s, '<u2'), 0, []
+    """One square of m/ or f/ without the city's buildings and the famous ones of tools/icons."""
+    here = MARKS[shapely.intersects(MARKS, shapely.box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL))]; city = shapely.union_all([city, *here]) if len(here) else city; shapely.prepare(city); b, s = (base64.b64decode(v) for v in entry); r = np.frombuffer(b, [('x', '<u2'), ('y', '<u2'), ('rest', 'V4')]); r = r[~shapely.contains_xy(city, (i + r['x'] / 65535) * CELL, (j + r['y'] / 65535) * CELL)]; v, o, keep = np.frombuffer(s, '<u2'), 0, []
     while o < len(v):
         n = int(v[o + 1]); c = v[o + 2:o + 2 + 2 * n].astype(np.int16).reshape(-1, 2) / 4 + (i * CELL + CELL / 2, j * CELL + CELL / 2)
         if not shapely.contains_xy(city, *c.mean(0)): keep.append(v[o:o + 2 + 2 * n])
