@@ -17,13 +17,13 @@ export class Trees {
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute(Array(8).fill([0, 1, 0]).flat(), 3)); this.card.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const own = (s, more, eye, rest) => {
       Object.assign(s.uniforms, { uSize: this.size, uFar: this.near.far, uKind: KINDS.uniform, uDay: shared.uDay, uFall: shared.uFall, uPictures: this.near.pictures }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tree; uniform float uSize, uFall; uniform vec2 uFar; ${more} ${KINDS.shape}`).replace('#include <begin_vertex>', `
-        int sort = int(tree.w); float own = fract(tree.w), grown = modelMatrix[1][1], big = abs(tree.z) * .88 * uSize * grown; vec3 wide = big * uKind[sort].xyx, mid = vec3(tree.x, middle(sort, big), tree.y), toward = ${eye};
+        int sort = int(tree.w) & 7; float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, grown = modelMatrix[1][1], big = abs(tree.z) * .88 * uSize * grown; vec3 wide = big * uKind[sort].xyx, mid = vec3(tree.x, middle(sort, big), tree.y), toward = ${eye};
         vec3 out1 = normalize(toward / wide), right = abs(out1.y) > .999 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), out1)), up = cross(out1, right), transformed; ${rest}
-        transformed.y /= grown;`); };   // how much a thinned square's trees grow comes as the height of its mesh
+        transformed.y = (transformed.y + lift) / grown;`); };   // how much a thinned square's trees grow comes as the height of its mesh
     const seen = 'varying vec2 vPic; varying vec3 vPick, vTint, vTint2, vRight, vUp, vOut; varying float vFade, vWood, vLamp, vLost;';
     this.material = new THREE.MeshLambertMaterial({ color: '#fff', side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // the canvas itself stays solid, as with the walls
     this.material.onBeforeCompile = s => {
-      own(s, seen, 'cameraPosition - modelMatrix[3].xyz - mid', `
+      own(s, seen, 'cameraPosition - modelMatrix[3].xyz - mid - vec3(0., lift, 0.)', `
         vec2 at = vec2(position.x * ${PICTURE.side}, position.y > 0. ? ${PICTURE.side} : -max(${PICTURE.side}, mid.y / wide.y * up.y + .04)); float flip = fract(own * 7.) < .5 ? 1. : -1., high = clamp((asin(out1.y) - ${LOOKS[0]}) / ${LOOKS[1] - LOOKS[0]}, 0., 1.999);
         vFade = smoothstep(-6., 0., length(toward) - swap(uFar, own)); transformed = vFade > 0. ? mid + (right * at.x + up * at.y) * wide : mid; vPic = vec2(at.x * flip * ${PICTURE.x} + .5, (at.y - ${PICTURE.low}) * ${PICTURE.y}); vWood = up.y > .55 ? at.y / up.y : 0.;
         vPick = vec3(float(sort * 6) + step(.5, fract(own * 13.)) * 3. + floor(high), 0., smoothstep(.2, .8, fract(high))); vPick.y = vPick.x + 1.; vec2 season = autumn(sort, own, uFall); vTint = dress(sort, own, .2, season.x); vTint2 = dress(sort, own, .8, season.x); vLost = season.y; vLamp = lamp(tree.z, own, transformed.y); mat3 v = mat3(viewMatrix); vRight = v * right * flip; vUp = v * up; vOut = v * out1;`);
@@ -63,13 +63,13 @@ export class Trees {
   release() { this.low = false; this.grown = this.loaded = 0; for (const [k, c] of this.cells) this.drop(k, c); this.packs.clear(); this.near.release(); this.litter.release(); }
   load(k, i, j, file) {
     const c = { used: 0, parts: [], k, i, j }; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
-    this.waiting++; p.then(all => all[k] && unzip(all[k])).then(b => {
-      if (c.dead || !b) return; const { n, x, y, kind } = felled(b), side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
+    this.waiting++; p.then(all => Promise.all([all[k] && unzip(all[k]), this.raised?.cell === k && this.raised.ground()])).then(([b, high]) => {
+      if (c.dead || !b) return; const { n, x, y, kind } = felled(b), i0 = i * CELL, j0 = -j * CELL, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
       const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, t: new Float32Array(n * 4) });
       for (let i = 0, q = 0; i < n; i++, q = (q + hop) % n) {
-        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = (1.2 + ((v & 15) + (q * .7548777) % 1 - .5) / 15 * 5.6) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998;
+        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = (1.2 + ((v & 15) + (q * .7548777) % 1 - .5) / 15 * 5.6) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998; if (high) p.t[e + 3] += 8 * Math.round(high(i0 + p.t[e], j0 + p.t[e + 1]) * 10);   // on a hill of Little Island: tenths of a metre, in eights
       }
       for (const p of parts) {
         if (!p) continue; const g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal']) g.setAttribute(a, this.card.attributes[a]); g.setIndex(this.card.index); g.setAttribute('tree', new THREE.InstancedBufferAttribute(p.t, 4)); g.instanceCount = 0; g.setDrawRange(0, 6); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.x - i * CELL + PART / 2, 8, j * CELL - p.y - PART / 2), PART * .73);

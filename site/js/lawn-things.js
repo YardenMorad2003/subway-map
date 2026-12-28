@@ -7,7 +7,7 @@ import { IVY, LITTER } from './trees-near.js';
 import { BACKSTOP, BASKET, BENCH, BOARDS, BOULDER, BUSH, CLIMBER, FERN, FLOWERS, FOUNTAIN, GOAL, GUARD, HEDGE, HOOP, HOOPS, IRON, KINDS, LAMP, LOW_MESH, MESH, REEDS, SEESAW, SPRING, STONE, SWINGS, TABLE, TENNIS_NET, VOLLEY_NET, WALL } from './lawn-shapes.js';
 
 /** What a face is made of; the shader in lawns.js looks at this. */
-export const OF = { MATT: 0, PAINT: 1, METAL: 2, LINKS: 3, PICKETS: 4, LEAVES: 5, WOOD: 6, MASONRY: 7, NET: 8, LIGHT: 9, PETALS: 10, CONCRETE: 11, REED: 12, PAINT2: 13, ROCK: 14, BODY: 15, PLANKS: 16, SOIL: 17 };
+export const OF = { MATT: 0, PAINT: 1, METAL: 2, LINKS: 3, PICKETS: 4, LEAVES: 5, WOOD: 6, MASONRY: 7, NET: 8, LIGHT: 9, PETALS: 10, CONCRETE: 11, REED: 12, PAINT2: 13, ROCK: 14, BODY: 15, PLANKS: 16, SOIL: 17, TURF: 18, SLAB: 19 };
 const { MATT, PAINT, METAL, LINKS, PICKETS, LEAVES, WOOD, MASONRY, NET, LIGHT, PETALS, CONCRETE, REED, PAINT2, ROCK, BODY } = OF, { cos, sin, PI, max, min, hypot, abs, floor } = Math;
 const STEEL = '#8d9395', BLACK = '#17191a', TIMBER = '#8a6a48', chance = n => { const v = sin(n * 127.1 + 3.7) * 43758.5453; return v - floor(v); };
 
