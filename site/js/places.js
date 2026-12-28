@@ -8,7 +8,7 @@ import { unzip } from './shapes.js';
 import { Screens } from './screens.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
-const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15 };   // as in tools/places/kit.py
+const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16 };   // as in tools/places/kit.py
 
 const PLACE = `attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
@@ -55,6 +55,7 @@ function placed(m, uniforms) {
         } else if (made == ${MADE.REDGLASS}) { float run = grain(vec3(P.x * .8, P.y * 9., P.z * 3.), 1., fine); glow = base * mix(.55, .20, uDay) * (.75 + .5 * run); shine = .6; }
         else if (made == ${MADE.LAMP}) { glow = base * mix(1.9, .10, uDay); base = base * .4 + .3; }
         else if (made == ${MADE.NEON}) { float chase = .55 + .45 * sin(vOwn.x * 1.3 + vOwn.y * 1.7 + vOwn.z * 1.3 - uNow * 4. + vMore.y); glow = base * mix(1.6, .42, uDay) * chase; }
+        else if (made == ${MADE.SIGN}) glow = base * mix(1.5, .10, uDay);
         else if (made == ${MADE.FLAG}) { base = stars(vRaw.xy, length(fwidth(vRaw.xy)) * .7) * (.9 + .2 * out_.y); glow = base * .22 * uDay; }
         else if (made == ${MADE.GLASS}) shine = 1.;
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vMore.z;`)
@@ -95,7 +96,7 @@ export class Places {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;
     this.parts = d.parts.map(([name, ...versions]) => ({ name, far: versions.at(-1)[3], list: [], versions: versions.map(v => { const from = at; at += v[1] * 8 + v[2] * 6; return { from, about: v, far: v[3], faces: v[2], n: 0 }; }) })); this.bytes = bytes; this.tones = tones;
     for (const [part, x, y, z, turn, scale, seed] of d.put) this.parts[part].list.push({ x, y, z, turn: turn * Math.PI / 180, scale, seed });
-    if (d.screens?.length) { this.screens = new Screens(d.screens, this.small); this.object.add(this.screens.object); }
+    if (d.screens?.length) { this.screens = new Screens(d.screens, d.boards, this.small); this.object.add(this.screens.object); }
   }
   /** A version is unpacked when it is first needed. */
   mesh(p, v) {

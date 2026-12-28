@@ -1,0 +1,51 @@
+// Writes site/data/v/: where cars park and drive in each square, for the cars seen from the air (site/js/far-cars.js). It takes both from what is drawn close by, so that a row of cars stays the same when one comes down.
+//   node tools/life/far.mjs            all squares, about two minutes; run it again after site/data/g/ or o/ has changed. The packed form is described in site/js/far-cars-data.js.
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { register } from 'node:module';
+const root = new URL('../../site/', import.meta.url); register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: '${root}vendor/three.module.js', shortCircuit: true } : n(s, c); }`));
+const { streets } = await import(root + 'js/street-shapes.js'), { unzip } = await import(root + 'js/shapes.js'), { Things } = await import(root + 'js/things.js'), { make } = await import(root + 'js/cars.js'), { Moves, busy, island } = await import(root + 'js/life-moves.js'), { paved } = await import(root + 'js/life-ways.js'), D = await import(root + 'js/far-cars-data.js');
+const { CELL, SLOT, TINTS, MANY, MAIN, COACH, TOWN, FIRST, LAST, ON, CAR, SUV, VAN, BOX, BUS } = D, FILES = 6, { hypot, abs, min, max, round, floor, atan2, PI } = Math, read = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : {};
+const SHAPE = { sedan: CAR, hatch: CAR, taxisedan: CAR, cross: SUV, large: SUV, minivan: SUV, police: SUV, taxi: SUV, taxivan: SUV, pickup: SUV, van: VAN, oldvan: VAN, steps: VAN, box: BOX, garbage: BOX, school: BUS, bus: BUS };
+const rgb = TINTS.map(t => [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16))), looks = new Map(), look = (kind, seed) => { const k = kind * 256 + seed; let v = looks.get(k); if (v === undefined) { const m = make(kind, seed, true); let best = 1e9, to = 0; rgb.forEach((c, i) => { const d = hypot(c[0] - m.rgb[0], c[1] - m.rgb[1], c[2] - m.rgb[2]); if (d < best) { best = d; to = i; } }); looks.set(k, v = SHAPE[m.name] * MANY + to); } return v; };
+const none = { unlight() {}, was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null };
+
+const squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
+  const g = read(new URL('data/g/' + f, root)), o = read(new URL('data/o/' + f, root)); for (const k of Object.keys(g)) {
+    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k])), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
+    const here = new Map(); for (let q = 0; q < c.n; q++) if (c.kind[q] > 8 && c.kind[q] < 14) here.set(c.spot[q * 3] + ' ' + -c.spot[q * 3 + 1], q);
+    // Cars come curb by curb. A row ends where the next car is not straight ahead.
+    const rows = []; let row = null, last = null; for (let q = 0; q < v.along.length; q += 5) {
+      const t = here.get(v.along[q + 1] + ' ' + v.along[q + 2]); if (t === undefined || v.along[q] < 9) continue; const x = v.along[q + 1], y = v.along[q + 2], one = { x, y, turn: v.along[q + 3], look: look(c.kind[t], c.seed[t]) };
+      if (last) { const dx = x - last.x, dy = y - last.y, d = hypot(dx, dy), u = Math.cos(last.turn), w = Math.sin(last.turn); if (d > 25 || abs(dy * u - dx * w) > .1 + d * .03 || abs(Math.sin(one.turn - last.turn)) > .06 || row.length > 254) row = null; } if (!row) rows.push(row = []); row.push(one); last = one;
+    }
+    const what = paved(v), road = new Uint8Array(CELL / 2 * CELL / 2 / 8); for (let x = 0; x < CELL / 2; x++) for (let y = 0; y < CELL / 2; y++) if (what(x * 2 + 1, y * 2 + 1) & 4) { const n = x * CELL / 2 + y; road[n >> 3] |= 1 << (n & 7); }
+    squares.set(k, { rows, ways: v.ways, runs: [], road });
+  }
+}
+
+// Lanes, joined across the crossings, so that cars drive on from block to block and from square to square.
+const moves = new Moves({ cells: new Map([...squares].map(([k, s]) => [k, { ways: s.ways }])) }, { cells: new Map() }, false); moves.learn();
+const lanes = []; for (const b of moves.blocks) b.lanes.forEach(([, , sort], i) => { if (sort === 2) return; const l = moves.lane(b, i), p = l.p, n = p.length; if (l.len > 6) lanes.push({ p, coach: sort === 1, main: b.main, two: b.lanes.filter(q => q[2] !== 2 && q[1] === b.lanes[i][1]).length > 1, len: l.len, a0: atan2(p[3] - p[1], p[2] - p[0]), a1: atan2(p[n - 1] - p[n - 3], p[n - 2] - p[n - 4]), next: null, before: null }); });
+// Where the lanes of a block are not known, those before and behind it are joined if all between them is road.
+const REACH = 330, road = (x, y) => { const i = floor(x / CELL), j = floor(y / CELL), s = squares.get(i + '_' + j), n = floor((x - i * CELL) / 2) * CELL / 2 + floor((y - j * CELL) / 2); return s ? s.road[n >> 3] >> (n & 7) & 1 : 0; }, open = (x0, y0, x1, y1) => { const n = Math.ceil(hypot(x1 - x0, y1 - y0) / 4); let good = 0; for (let k = 0; k <= n; k++) good += road(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); return good > n * .93; };
+const net = new Map(), key = (x, y) => floor(x / REACH) * 100000 + floor(y / REACH), pairs = []; for (const l of lanes) { const k = key(l.p[0], l.p[1]); if (!net.has(k)) net.set(k, []); net.get(k).push(l); }
+for (const l of lanes) { const x = l.p.at(-2), y = l.p.at(-1), u = Math.cos(l.a1), v = Math.sin(l.a1); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of net.get(key(x + i * REACH, y + j * REACH)) || []) { const dx = o.p[0] - x, dy = o.p[1] - y, on = dx * u + dy * v, off = abs(dy * u - dx * v), bend = abs(atan2(Math.sin(o.a0 - l.a1), Math.cos(o.a0 - l.a1))); if (o !== l && l.coach === o.coach && on > -1.5 && (on < 75 ? off < 1.6 + on * .06 && bend < .3 : on < REACH && off < 3.2 && bend < .12 && open(x, y, o.p[0], o.p[1]))) pairs.push([on + off * 9 + bend * 40, l, o]); } }
+pairs.sort((a, b) => a[0] - b[0]); for (const [, a, b] of pairs) if (!a.next && !b.before) { a.next = b; b.before = a; }
+/** Leaves out the points that hardly bend a line. */
+const plain = p => { const keep = new Set([0, p.length - 1]), go = (a, b) => { const [ax, ay] = p[a], [bx, by] = p[b], l = hypot(bx - ax, by - ay) || 1; let far = .6, at = 0; for (let i = a + 1; i < b; i++) { const d = abs((p[i][0] - ax) * (by - ay) - (p[i][1] - ay) * (bx - ax)) / l; if (d > far) { far = d; at = i; } } if (at) { keep.add(at); go(a, at); go(at, b); } }; go(0, p.length - 1); return p.filter((_, i) => keep.has(i)); };
+const done = new Set(); let chains = 0, metres = 0; const chain = first => {
+  const p = [], all = []; for (let l = first; l && !done.has(l); l = l.next) { done.add(l); all.push(l); for (let i = 0; i < l.p.length; i += 2) p.push([l.p[i], l.p[i + 1]]); } const long = all.reduce((s, l) => s + l.len, 0); if (long < 45) return; chains++; metres += long;
+  const most = of => all.reduce((s, l) => s + (l[of] ? l.len : -l.len), 0) > 0, main = most('main') || long > 700 && most('two'), coach = first.coach, slot = SLOT[coach ? 2 : +main], line = plain(p); let last = null, from = (Math.sin(p[0][0] * 1.7 + p[0][1] * 2.3) * .5 + .5) * 3000;
+  for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], l = hypot(bx - ax, by - ay), n = Math.ceil(l / 480); for (let k = 0; k < n; k++) {
+    const at = t => [ax + (bx - ax) * t, ay + (by - ay) * t], [x0, y0] = at(k / n), [x1, y1] = at((k + 1) / n), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, q = busy(mx, my), i_ = floor(mx / CELL), j_ = floor(my / CELL), s = squares.get(i_ + '_' + j_), per = coach ? .003 : main ? .012 + .030 * q : .005 + .018 * q;   // cars to a metre of lane at the busiest hour: a guess, more than life-moves.js puts there, because from the air a street looks emptier
+    const goes = s && last === s; last = null; if (s && l > .3) { last = s; s.runs.push([x0, y0, x1, y1].map((v, c) => round((v - (c % 2 ? j_ : i_) * CELL + 1000) * 16)).concat(round(from * 2) % 65536, (goes ? ON : 0) | (main ? MAIN : 0) | (coach ? COACH : 0) | (island(mx, my) ? TOWN : 0) | (i === 1 && !k ? FIRST : 0) | (i === line.length - 1 && k === n - 1 ? LAST : 0), round(min(1, per * slot) * 255))); } from += l / n; } }
+}; for (const l of lanes) if (!l.before) chain(l); for (const l of lanes) if (!done.has(l)) chain(l);
+
+const files = new Map(); let cars = 0, runs = 0; for (const [k, s] of squares) {
+  const [i, j] = k.split('_').map(Number), columns = [], one = a => columns.push(Uint8Array.from(a)), two = a => { one(a.map(v => v & 255)); one(a.map(v => v >> 8 & 255)); }, R = s.rows.map(r => { const a = r.at(-1), b = r[0], flat = r.length < 2, way = flat ? b.turn : atan2(a.y - b.y, a.x - b.x); return { r, way: round((way / 2 / PI + 2) * 4096) & 4095 }; });
+  two(R.map(q => min(65535, max(0, round(q.r[0].x * 16))))); two(R.map(q => min(65535, max(0, round(q.r[0].y * 16))))); two(R.map(q => q.way)); one(R.map(q => q.r.length));
+  const gaps = [], look = []; for (const { r, way } of R) { const u = Math.cos(way / 4096 * 2 * PI), v = Math.sin(way / 4096 * 2 * PI); let at = 0; for (const c of r) { const s = (c.x - r[0].x) * u + (c.y - r[0].y) * v, g = min(255, max(0, round(s * 5 - at))); at += g; gaps.push(g); look.push(c.look + (Math.cos(c.turn) * u + Math.sin(c.turn) * v < 0 ? 128 : 0)); } } one(gaps); one(look);
+  const starts = s.runs.filter(r => !(r[5] & ON)); one(s.runs.map(r => r[5])); one(s.runs.map(r => r[6])); two(s.runs.map(r => r[2])); two(s.runs.map(r => r[3])); for (const c of [0, 1, 4]) two(starts.map(r => r[c])); cars += gaps.length; runs += s.runs.length;
+  const b = Buffer.concat([Buffer.from(new Uint32Array([R.length, gaps.length, s.runs.length, starts.length]).buffer), ...columns.map(c => Buffer.from(c))]), f = `${floor(i / FILES)}_${floor(j / FILES)}`; if (!files.has(f)) files.set(f, {}); files.get(f)[k] = zlib.deflateRawSync(b, { level: 9 }).toString('base64');
+}
+fs.rmSync(new URL('data/v/', root), { recursive: true, force: true }); fs.mkdirSync(new URL('data/v/', root)); let size = 0; for (const [f, v] of files) { const t = JSON.stringify(v); size += t.length; fs.writeFileSync(new URL(`data/v/${f}.json`, root), t); }
+console.log(`${squares.size} squares in ${files.size} files, ${(size / 1024).toFixed(0)} KB: ${cars} parked cars, ${chains} lanes of ${(metres / 1000).toFixed(0)} km in ${runs} stretches`);
