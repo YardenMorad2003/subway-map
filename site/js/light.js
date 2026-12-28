@@ -88,7 +88,7 @@ function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.
 export function setLight(m, way, day, amount, D) {
   const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.092, .104, .140];
   const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + ((v + (bright - v) * .3) * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
-  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (street * 5000 + (1 - street) * (8000 + D * 22))]); light.uAirFrom.value.set([2600 - 2320 * street, amount * (1 - day), amount * THREE.MathUtils.smoothstep(D, 60, 320)]);   // down in the streets the haze begins sooner, and builds up along an avenue
+  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (street * 5000 + (1 - street) * (8000 + D * 22))]); light.uAirFrom.value.set([2600 - 2320 * street, amount * (1 - day), amount * THREE.MathUtils.smoothstep(D, 60, 320) * (1 - .45 * THREE.MathUtils.smoothstep(D, 700, 2400))]);   // down in the streets the haze begins sooner, and builds up along an avenue
   light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
   return { sun, sky };
 }

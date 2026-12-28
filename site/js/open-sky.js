@@ -44,9 +44,9 @@ export class OpenSky {
         vec3 ground = mix(vec3(.012, .014, .020), vec3(.105, .105, .105), uDay);
         if (hit > 0.) {
           float y = uEye.y + slope * hit; vec2 w = uEye.xz + flat_ * hit; float house = rnd(floor(w / 14.)), stripe = rnd(vec2(floor(y / 3.4), floor(dot(w, vec2(.7, .72)) / 2.6))), lit = max(dot(-flat_, uSunWay.xz), 0.) * smoothstep(6., 26., y);
-          vec3 wall = house < .45 ? vec3(.30, .19, .14) : house < .8 ? vec3(.48, .42, .33) : vec3(.34, .34, .34); float pane = step(.5, fract(y / 3.4)) * step(.5, fract(dot(w, vec2(.7, .72)) / 2.6)) * step(.6, y);
-          c = wall * (uSkyTint * .42 + uSunTint * lit * 1.35) * (1. - .55 * pane) + (1. - uDay) * pane * step(.66, stripe) * vec3(.80, .56, .30); c = mix(c, uHaze, (1. - exp(-hit / 1500.)) * uDay);
-          c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * .42, max(uEye.w - 1., 0.) * uDay);   // from high up, glass shows the lower, shaded part of the streets, not the sunny walls at the height of the eye
+          vec3 wall = house < .45 ? vec3(.30, .19, .14) : house < .8 ? vec3(.48, .42, .33) : vec3(.34, .34, .34); float pane = step(.5, fract(y / 3.4)) * step(.5, fract(dot(w, vec2(.7, .72)) / 2.6)) * step(.6, y), up = max(uEye.w - 1., 0.); pane = mix(pane, .25, up);
+          c = wall * (uSkyTint * .42 + uSunTint * lit * 1.35) * (1. - .55 * pane) + (1. - uDay) * pane * mix(step(.66, stripe), .34, up) * vec3(.80, .56, .30); c = mix(c, uHaze, (1. - exp(-hit / 1500.)) * uDay);
+          c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.25, .42, uDay), up);   // from high up, glass shows the lower, dark part of the streets, not the sunny walls or one lit window at the height of the eye
         } else if (d.y < 0.) c = mix(ground, uHaze, smoothstep(-.05, 0., d.y) * (uEye.w > 0. ? .4 : .7)); else c = skyAt(d);
         gl_FragColor = vec4(sqrt(clamp(c * .5, 0., 1.)), 1.);
       }`);
