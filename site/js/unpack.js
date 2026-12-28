@@ -10,5 +10,5 @@ export const opened = (url, width, height, work) => inTurn(url, async file => {
   const image = await createImageBitmap(file), c = document.createElement('canvas'); c.width = width; c.height = height;
   try { return await work(image, c.getContext('2d', { willReadFrequently: true })); } finally { image.close(); c.width = c.height = 0; }
 });
-/** A stack of pictures for the graphics card. Once it is there, its numbers are forgotten here; after a lost context it has to be made anew. */
+/** A stack of pictures for the graphics card. Once it is there, its numbers are forgotten here. */
 export const handOver = t => { t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; };
