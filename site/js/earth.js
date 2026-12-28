@@ -1,6 +1,6 @@
 // The realistic look: aerial photos on the ground and roofs, real wall colours, sky and water.
 //
-// The photos come in levels, from 12 centimetres (on computers; 49 on phones) to 78 metres to a pixel. Each but the last
+// The photos come in levels, from 12 centimetres (on computers; 24 on phones) to 78 metres to a pixel. Each but the last
 // is one texture that wraps around: a piece of the city always lands in the same slot, so moving only replaces what has gone out of sight,
 // and memory never grows. A small table says which piece is in each slot, and how far it has faded in.
 import * as THREE from 'three';
@@ -11,11 +11,11 @@ import { small as SMALL } from './small.js';
 import { free } from './bytes.js';
 
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
-/** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. from: which of our own sheets, 2 to 32 km wide, has the place.
- *  live: the city's own photo at this zoom of the web map, and New Jersey's; zoom: the federal photo outside the city; fine: our own photo with fine detail from the live one, for phones. */
+/** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. to: how far the square of pieces is moved from the place looked at towards the camera, as roofs near it need the sharpest photo. from: which of our own sheets, 2 to 32 km wide, has the place.
+ *  live: the city's own photo at this zoom of the web map, and New Jersey's; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 26 MB on the graphics chip. */
 const LEVELS = SMALL
-  ? [{ size: 250, n: 4, below: 750, skip: 2.5, from: 0, fine: 18 }, { size: 500, n: 5, below: 5600, skip: 26, from: 0, zoom: 16 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
-  : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 26, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 7, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 400, from: 2 }];
+  ? [{ size: 125, n: 6, below: 800, skip: .85, from: 0, live: 19, to: .3 }, { size: 250, n: 5, below: 1500, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 5, below: 5600, skip: 26, from: 0, zoom: 16 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
+  : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20, to: .45 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 26, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 7, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 400, from: 2 }];
 const ROWS = LEVELS.map((l, i) => LEVELS.slice(0, i).reduce((t, v) => t + v.n, 0)), LAST = LEVELS.length, float = v => Number.isInteger(v) ? v + '.' : String(v);
 
 /** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. */
@@ -26,7 +26,7 @@ export const PHOTO = `
     if (px > skip || left < .004) return; vec2 q = floor(w / size); vec4 e = texelFetch(uSlots, ivec2(mod(q, n)) + ivec2(0, row), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
     float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part;
   }
-  const bool CRISP = ${!SMALL}; float crisply = 0.;   // CRISP: are there photos finer than half a metre to a pixel? crisply: how much of the last colour came from them
+  float crisply = 0.;   // how much of the last colour came from photos finer than half a metre to a pixel
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
     float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
     ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}`).join('\n    ')}
@@ -59,9 +59,11 @@ export class Earth {
     }));
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) fetch(this.base + 'p/tall.json').then(r => r.json()).then(v => { this.tall = v; }, () => {}); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
+      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
+  /** How high the roofs are, for top(). Phones ask when the camera first comes down. */
+  heights() { this.high ||= fetch(this.base + 'p/tall.json').then(r => r.json()).then(v => { this.tall = v; this.tops.clear(); }, () => {}); }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { return this.light.gain[this.state(x, z)]; }
   /** 5 is New Jersey, 0 wherever there is no state (tools/photo/index.py). */
@@ -94,8 +96,8 @@ export class Earth {
     const most = this.small ? 12 : 28; if (!this.ready || !this.on || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
     const per = 2 * Math.tan(camera.fov * Math.PI / 360) / this.gl.drawingBufferHeight; SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of this.levels) {
-      const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue;   // near the street, streets.js and roof.js draw what no photo shows
-      const h = (l.n - 1) / 2, to = l.live === 20 ? .45 : 0, mx = x + (e.x - x) * to, mz = z + (e.z - z) * to, cx = Math.round(mx / l.size - .5), cz = Math.round(mz / l.size - .5), far = Math.max(D * 1.5, l.size);
+      const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue; if (near) this.heights();   // near the street, streets.js and roof.js draw what no photo shows
+      const h = (l.n - 1) / 2, to = l.to || 0, mx = x + (e.x - x) * to, mz = z + (e.z - z) * to, cx = Math.round(mx / l.size - .5), cz = Math.round(mz / l.size - .5), far = Math.max(D * 1.5, l.size);
       for (let i = Math.ceil(cx - h); i <= cx + h; i++) for (let j = Math.ceil(cz - h); j <= cz + h; j++) {
         const slot = ((i % l.n) + l.n) % l.n + (((j % l.n) + l.n) % l.n) * l.n, at = l.held.get(slot); if (at && at.i === i && at.j === j) { at.used = now; continue; }
         const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - mx, Z - mz); if (d >= far + l.size) continue;
@@ -108,7 +110,7 @@ export class Earth {
   load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if ((l.live || l.fine) && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live || l.fine], fine: !!l.fine };
+    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live] };
     else if (side === PIECE && own) what = own;
     else if (l.live && west < -5000 && this.state(west, -north) % 5 === 0 && this.open('nj') && this.open('usgs') && !alone) { if (l.live < 20) what = { site: 'nj', live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
-import { Helper } from './helper.js';
+import { Helper, breath } from './helper.js';
 import { ABOVE, WALLS_ABOVE, asphalt, split, WET } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
@@ -155,7 +155,7 @@ ${ROOF}
     };
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
-    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal);
+    this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal, this.base);
     this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, ...(this.grounds ? [this.grounds.object] : []), this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
@@ -198,7 +198,7 @@ ${ROOF}
     this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e));
     this.ask('buildings', 'tall.json').then(g => { const m = this.solid(g); lean(m.geometry); this.tall.add(m); }).catch(() => {});
     const b = await base;
-    const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
+    const land = mesh(b.land, this.landMat, -20); await breath(); const parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); this.shore.add(this.lawns.rims); }).catch(e => console.warn("The piers did not load", e));
     this.around(mesh, stand);
   }
@@ -208,7 +208,7 @@ ${ROOF}
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
       this.ask('base', 'wide.json').then(b => { const land = mesh(b.land, this.landMat, -20.2, 10000); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19.2, 10000)); }),
-      json('roads.json').then(async v => { await this.spans; flat(v.flatMap(([kind, , ...line]) => this.bridges.ashore(unpack(line)).map(pts => ({ pts, half: kind ? 7 : 11 }))), this.roadMat, -15.5); }),
+      json('roads.json').then(async v => { await this.spans; const all = []; for (let i = 0; i < v.length; i++) { const [kind, , ...line] = v[i]; for (const pts of this.bridges.ashore(unpack(line))) all.push({ pts, half: kind ? 7 : 11 }); if (i % 400 === 399) await breath(); } await breath(); flat(all, this.roadMat, -15.5); }),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),
       json('towns.json').then(v => this.towns = v.map(([name, x, y, people]) => ({ name, x: x / 10, y: y / 10, people })).sort((a, b) => b.people - a.people)),
       this.ask('buildings', 'tall_metro.json').then(g => stand(g, 20000)),
@@ -333,7 +333,7 @@ ${ROOF}
       await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, land = this.base + (f => this.index.joined?.[f] || f)(Math.abs(i + .5) < 22.5 && j > -23 && j < 19 ? 'base.json' : 'wide.json');
       const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
       return own ? await from(own) : null;
-    } catch { return null; }
+    } catch (e) { console.warn('No trees for a square outside the city', e); return null; }
   }
   update(x, y, reach, D, camera) {
     this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);

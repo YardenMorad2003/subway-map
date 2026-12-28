@@ -9,3 +9,5 @@ export class Helper {
   }
   end() { clearTimeout(this.idle); this.real?.terminate(); this.real = null; this.busy = 0; }
 }
+/** Lets the page draw and answer before the next piece of work. */
+export const breath = () => new Promise(ok => setTimeout(ok));

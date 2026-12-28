@@ -4,7 +4,6 @@
 // All of it comes in slowly between 120 and 450 metres of height, and depends on the height alone, so that nothing changes across a picture.
 import * as THREE from 'three';
 import { AIR } from './light.js';
-import { small } from './small.js';
 
 /** Shader code. above() is 0 near the street and 1 high up, in the realistic look only. Needs uReal and uDay. */
 export const ABOVE = `
@@ -12,11 +11,10 @@ export const ABOVE = `
   /** More or less contrast around a middle brightness, and more or less colour. */
   vec3 graded(vec3 c, float middle, float steep, float colour) { float l = max(dot(c, vec3(.3, .59, .11)), .002); return max(mix(vec3(l), c, colour), 0.) * pow(l / middle, steep - 1.); }
   float shown = 0.;   // how much of a roof is a sharp photo, see roof.js
-  ${small ? `/** The photos blur the edges between roofs, so each gets a little of one even tone of its own (made up; most of what one sees is still the photo). */
-  vec3 roofAbove(vec3 c, float own) { float tone = fract(own * 37.7); c = mix(c, (tone < .45 ? vec3(.44, .43, .42) : tone < .8 ? vec3(.30, .30, .30) : vec3(.15, .15, .16)) * (.9 + .2 * fract(own * 91.3)), .30 * above()); return mix(c, min(graded(c, .30, 1.18, .86) * vec3(1.02, .97, .90), vec3(.62)), above()); }` : `/** The photos show each roof as it is; here only a little more contrast, and white ones a little darker, or the sun would wash out what is on them. Dark ones lose the blue of the sky, which the light adds again. */
-  vec3 roofAbove(vec3 c, float own) { vec3 d = graded(c, .34, 1.16, .92) * vec3(1.05, 1., .94); float l = dot(d, vec3(.3, .59, .11)), dark = 1. - smoothstep(.04, .20, l); d = mix(d, vec3(1.06, 1., .92) * l, dark * smoothstep(.9, 1.1, d.b / max(d.r, .001))) + .014 * dark; return mix(c, d / (1. + .62 * d), max(above(), shown)); }`}
-  /** Woods and lawns are drab in the photos, which were taken in flat light; here they get the green of the trees that stand on them closer by. Dark lawns are bluish in the photos of spring. */
-  vec3 groundAbove(vec3 c) { float l = dot(c, vec3(.3, .59, .11)), blue = 1. - smoothstep(.10, .22, l), leaf = smoothstep(1.03, 1.30, c.g / max(max(c.r * mix(1., 1.06, blue), c.b * mix(1., .76, blue)), .004)); return mix(c, mix(graded(c, .30, 1.22, .90) * vec3(.84, .87, .92), l * vec3(1.02, 1.42, .46), leaf * .7), above()); }
+  /** The photos show each roof as it is; here only a little more contrast, and white ones a little darker, or the sun would wash out what is on them. Dark ones lose the blue of the sky, which the light adds again. */
+  vec3 roofAbove(vec3 c, float own) { vec3 d = graded(c, .34, 1.16, .92) * vec3(1.05, 1., .94); float l = dot(d, vec3(.3, .59, .11)), dark = 1. - smoothstep(.04, .20, l); d = mix(d, vec3(1.06, 1., .92) * l, dark * smoothstep(.9, 1.1, d.b / max(d.r, .001))) + .026 * dark; return mix(c, d / (1. + .62 * d), max(above(), shown)); }
+  /** Woods and lawns are drab in the photos, which were taken in flat light; here they get the green of the trees that stand on them closer by. Asphalt and gravel, which are a little green in the photos too, turn grey instead. Dark lawns are bluish in the photos of spring. */
+  vec3 groundAbove(vec3 c) { float blue = 1. - smoothstep(.10, .22, dot(c, vec3(.3, .59, .11))), most = max(max(c.r * mix(1., 1.06, blue), c.b * mix(1., .76, blue)), .004), leaf = smoothstep(1.08, 1.30, c.g / most); c.g = min(c.g, mix(most, c.g, max(leaf, 1. - above()))); float l = dot(c, vec3(.3, .59, .11)); return mix(c, mix(graded(c, .30, 1.22, .90) * vec3(.84, .87, .92), l * vec3(1.02, 1.42, .46), leaf * .7) + .018 * (1. - smoothstep(.03, .14, l)), above()); }
   /** What is left of the sky's light in the shade, bluer and darker between the houses than in the open. */
   vec3 shadeAbove() { return mix(vec3(1.), vec3(1.02, 1.0, 1.0), above() * uDay); }`;
 /** The same for walls. Needs ABOVE and vWall, the place in metres. */
