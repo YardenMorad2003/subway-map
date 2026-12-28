@@ -109,7 +109,7 @@ const RING = 8, RINGS = 40;   // metres; trees are put in rings around the camer
 export class NearTrees {
   constructor(trees, renderer) {
     this.trees = trees; this.renderer = renderer; this.small = trees.small; this.object = new THREE.Group(); this.far = { value: new THREE.Vector2(-2, -1) };   // where the flat cards begin to show, and are all there
-    this.reach = this.small ? 130 : 250; this.whole = this.small ? 34 : 72; this.most = this.small ? 50000 : 88000; this.out = 0; this.full = { value: this.whole }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
+    this.reach = this.small ? 130 : 250; this.whole = this.small ? 34 : 72; this.most = this.small ? 50000 : 76000; this.out = 0; this.full = { value: this.whole }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
     this.at = new THREE.Vector3(1e9, 0, 0); this.turn = new THREE.Quaternion(); this.view = new THREE.Matrix4(); this.frustum = new THREE.Frustum(); this.found = new Float32Array(4096 * 6); this.lists = []; this.about = {};
     renderer?.domElement.addEventListener('webglcontextrestored', () => { this.asked = this.ready = false; this.sheet.value.sourceTexture = null; });
   }
@@ -174,8 +174,8 @@ export class NearTrees {
     renderer.setRenderTarget(was); renderer.setClearAlpha(clear); mat.dispose();
   }
   start() { if (!this.asked) { this.asked = true; this.load().catch(e => { console.warn('Leaves did not load', e); setTimeout(() => this.asked = false, 20000); }); } }
-  /** Make room for n trees in a list. */
-  fit(l, n) { if (n > l.room) { l.room = Math.ceil(n * 1.5) + 8; const a = l.data = new THREE.InstancedBufferAttribute(new Float32Array(l.room * 4), 4); a.setUsage(THREE.DynamicDrawUsage); l.mesh.geometry.setAttribute('tree', a); } l.n = 0; }
+  /** Make room for n trees in a list. three.js remembers how many the first one held, and must forget it. */
+  fit(l, n) { if (n > l.room) { l.room = Math.ceil(n * 1.5) + 8; const a = l.data = new THREE.InstancedBufferAttribute(new Float32Array(l.room * 4), 4); a.setUsage(THREE.DynamicDrawUsage); l.mesh.geometry.setAttribute('tree', a); l.mesh.geometry._maxInstanceCount = undefined; } l.n = 0; }
 
   /** Pick the trees in view near the camera, again only after it has moved or turned a little. */
   update(camera, dt) {
@@ -185,7 +185,9 @@ export class NearTrees {
     if (!this.stale && lens === this.lens && far === this.last && p.distanceToSquared(this.at) < 9 && this.turn.dot(camera.quaternion) ** 2 > .9998) return;
     this.stale = false; this.lens = lens; this.last = far; this.at.copy(p); this.turn.copy(camera.quaternion); this.pick(far, low);
     // Too many of them: come a little closer next time.
-    let sum = 0, r = 0; for (; r < RINGS && sum <= this.most; r++) sum += this.rings[r] * ((r + 1) * RING < this.full.value + 8 ? this.cost[0] : this.cost[1]); const most = r < RINGS ? max(r - 1, 6) * RING : 1e9; if (most < (this.goal ?? 1e9) || most > (this.goal ?? 0) + 24) this.goal = most;
+    let sum = 0, r = 0; for (; r < RINGS && sum <= this.most; r++) sum += this.rings[r] * ((r + 1) * RING < this.full.value + 8 ? this.cost[0] : this.cost[1]); const now = this.goal ?? 1e9, fits = this.reach * slow;
+    if (sum > this.most) this.goal = min(now, max(r - 1, 6) * RING);
+    else if (now < fits && far >= now) { const next = far * Math.sqrt(this.most / max(sum, 1)); if (next > now + 24) this.goal = next < fits ? next - 12 : 1e9; }   // room for more: as much further as the trees so far suggest
   }
   pick(far, on) {
     const { trees, frustum, rings = this.rings = new Float32Array(RINGS + 1), lists } = this, p = this.at, X = Math.round(p.x / 64) * 64, Z = Math.round(p.z / 64) * 64, limit = far + 5, full = this.full.value + 4; let n = 0; rings.fill(0);
