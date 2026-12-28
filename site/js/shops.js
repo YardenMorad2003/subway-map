@@ -77,6 +77,11 @@ export class Shops {
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
+  /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js. */
+  ground(v) {
+    this.walls = new Map(); for (let q = 0; q < v.length; q += 8) { const [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); for (const [X, Y, s] of [[x, y, 1], [x + tx * long, y + ty * long, -1]]) { const i = floor((x + tx * long / 2) / CELL), j = floor((y + ty * long / 2) / CELL), k = i + '_' + j; let l = this.walls.get(k); if (!l) this.walls.set(k, l = []); l.push([X - i * CELL, Y - j * CELL, tx * s, ty * s, long, 4.6, 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, r, g, b, 3.5, 0, 0, 0]); } }
+    for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
+  }
   /** Unpack shops.webp: colours, and how far in things are, or what is clear, in alpha. */
   async load() {
     const n = LAYERS.length, W = this.small ? WIDE / 2 : WIDE, H = this.small ? HIGH / 2 : HIGH, out = new Uint8Array(W * H * 4 * n), top = ((n + 1) >> 1) * HIGH;
@@ -158,13 +163,14 @@ export class Shops {
   // ---- Where shops are
   /** Divide the walls of a square among its shops: those with a name around their sign, others in between. */
   sort(c, names) {
-    const near = new Map(), key = (x, y) => floor(x / 20) + '_' + floor(y / 20), patches = c.patches = new Map(), used = new Set(); for (const s of names) if (s.size < 2 && s.z < 5.5 && !this.signs.colours[s.colour]?.[0].equals(this.signs.colours[s.colour][1])) { const k = key(s.x, s.y); let l = near.get(k); if (!l) near.set(k, l = []); l.push(s); }
+    const near = new Map(), key = (x, y) => floor(x / 20) * 1e5 + floor(y / 20), patches = c.patches = new Map(), used = new Set(); for (const s of names) if (s.size < 2 && s.z < 5.5 && !this.signs.colours[s.colour]?.[0].equals(this.signs.colours[s.colour][1])) { const k = key(s.x, s.y); let l = near.get(k); if (!l) near.set(k, l = []); l.push(s); }
     const put = (x, y, v) => { const k = floor(x / PATCH) + '_' + floor(y / PATCH); let p = patches.get(k); if (!p) patches.set(k, p = { x: (floor(x / PATCH) + .5) * PATCH, y: (floor(y / PATCH) + .5) * PATCH, shops: [], signs: [] }); (v.text ? p.signs : p.shops).push(v); }, ox = c.i * CELL, oy = c.j * CELL;
-    for (let q = 0; q < c.rows.length; q += SHOP) {
-      const [x, y, tx, ty, long, foot, high, face, seed, kind, r, g, b, C, shed, free, tables] = c.rows.subarray(q, q + SHOP), X = x + ox, Y = y + oy, nx = -ty, ny = tx, mine = []; if (long < 1.5) continue;
-      for (let a = floor((min(X, X + tx * long) - 1.5) / 20); a <= floor((max(X, X + tx * long) + 1.5) / 20); a++) for (let e = floor((min(Y, Y + ty * long) - 1.5) / 20); e <= floor((max(Y, Y + ty * long) + 1.5) / 20); e++) for (const s of near.get(a + '_' + e) || []) { const dx = s.x - X, dy = s.y - Y, t = dx * tx + dy * ty; if (!used.has(s) && abs(dx * nx + dy * ny) < 1.3 && t > .2 && t < long - .2 && cos(s.turn) * nx + sin(s.turn) * ny > .8) { used.add(s); mine.push([t, s]); } }
+    const own = this.walls?.get(c.i + '_' + c.j) || [], many = c.rows.length / SHOP;   // walls of the buildings in icons.json, each taken once from either side: they have shops only where a name hangs, and the name says which side is out
+    for (let q = 0; q < many + own.length; q++) {
+      const only = q >= many, [x, y, tx, ty, long, foot, high, face, seed, kind, r, g, b, C, shed, free, tables] = only ? own[q - many] : c.rows.subarray(q * SHOP, q * SHOP + SHOP), X = x + ox, Y = y + oy, nx = -ty, ny = tx, mine = []; if (long < 1.5) continue;
+      for (let a = floor((min(X, X + tx * long) - 1.5) / 20); a <= floor((max(X, X + tx * long) + 1.5) / 20); a++) for (let e = floor((min(Y, Y + ty * long) - 1.5) / 20); e <= floor((max(Y, Y + ty * long) + 1.5) / 20); e++) for (const s of near.get(a * 1e5 + e) || []) { const dx = s.x - X, dy = s.y - Y, t = dx * tx + dy * ty; if (!used.has(s) && abs(dx * nx + dy * ny) < 1.3 && t > .2 && t < long - .2 && cos(s.turn) * nx + sin(s.turn) * ny > .8) { used.add(s); mine.push([t, s]); } }
       mine.sort((a, b) => a[0] - b[0]); const parts = [], units = max(1, floor(long / 5.6 + .5)), unit = long / units, wall = { X, Y, tx, ty, nx, ny, foot, high, face, seed, kind, tone: [r, g, b], C, shed, free, tables, units, unit }; let from = 0;
-      const fill = (a, b) => { const gap = b - a; if (gap < .02) return; if (gap < .9 && parts.length) { parts.at(-1)[1] = b; return; } if (gap < 2.3) { parts.push([a, b, null, high > 6.5 && gap < 1.9 ? 'door' : 'shop']); return; } const n = max(1, Math.round(gap / 5.4)); for (let i = 0; i < n; i++) parts.push([a + gap * i / n, a + gap * (i + 1) / n, null, 'shop']); };
+      const fill = (a, b) => { const gap = b - a; if (gap < .02 || only) return; if (gap < .9 && parts.length) { parts.at(-1)[1] = b; return; } if (gap < 2.3) { parts.push([a, b, null, high > 6.5 && gap < 1.9 ? 'door' : 'shop']); return; } const n = max(1, Math.round(gap / 5.4)); for (let i = 0; i < n; i++) parts.push([a + gap * i / n, a + gap * (i + 1) / n, null, 'shop']); };
       mine.forEach(([t, s], i) => { const half = min(4.4, max(1.7, s.w / 2 + .3)), lo = max(i ? (mine[i - 1][0] + t) / 2 : 0, t - half, from), hi = min(i < mine.length - 1 ? (mine[i + 1][0] + t) / 2 : long, t + half); const a = lo - from < .9 ? from : lo, b = i === mine.length - 1 && long - hi < .9 ? long : hi; fill(from, a); parts.push([a, b, s, 'shop']); from = b; }); fill(from, long);
       const seen = {}; for (const [a, b, sign, what] of parts) { const mid = (a + b) / 2, nr = min(units - 1, floor(mid / unit)), n = nr + (seen[nr] = (seen[nr] ?? -1) + 1) * .37; put(X + tx * mid, Y + ty * mid, { wall, a, b, sign, what, nr, n }); }
     }

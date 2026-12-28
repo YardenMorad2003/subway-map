@@ -16,3 +16,15 @@ export const free = list => { const b = list?.buffer; if (b?.transfer && !b.deta
 export const once = a => a.onUpload(function () { free(this.array); this.array = null; });
 /** The same for all lists of a geometry, once it is known how large it is, which three.js would ask too late. */
 export const lean = g => { if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [g.index, ...Object.values(g.attributes)]) if (a) once(a); return g; };
+
+/** Sorts triangles into walls, those that stand upright, and roofs: close by they are drawn by different programs, see city.js. p: the places of all corners. */
+export function apart(p, ...lists) {
+  const all = lists.reduce((n, l) => n + l.length, 0), upright = new Uint8Array(all / 3); let n = 0, t = 0;
+  for (const l of lists) for (let i = 0; i < l.length; i += 3, t++) {
+    const a = l[i] * 3, b = l[i + 1] * 3, c = l[i + 2] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], u = p[c] - p[a], v = p[c + 1] - p[a + 1], w = p[c + 2] - p[a + 2], nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
+    if (ny * ny <= .25 * (nx * nx + ny * ny + nz * nz)) { upright[t] = 1; n += 3; }
+  }
+  const walls = new Uint32Array(n), roofs = new Uint32Array(all - n); let q = 0, r = 0; t = 0;   // counted first, so that no list has to grow
+  for (const l of lists) for (let i = 0; i < l.length; i += 3) if (upright[t++]) for (let k = 0; k < 3; k++) walls[q++] = l[i + k]; else for (let k = 0; k < 3; k++) roofs[r++] = l[i + k];
+  return [walls, roofs];
+}
