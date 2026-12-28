@@ -446,4 +446,92 @@ def st_bartholomew():
 def special(): return [park_425(), ibm(), *un_plaza(), lexington_425(), *copper(), turkish_house(), madison_house(), centrale(), sutton(), square_park(), selene(), east_57th_252(), rose_hill(), one_madison(), first_685(), east_31st_30(), park_500(), fuller(), french(), sherry(), lvmh(), east_57th_135(), corinthian(), us_mission(), two_park(), ford(), palace(), un_assembly(), st_bartholomew(), bowery(), synagogue(), *chrysler_east(), armory(), park_120(), kimmel(), *rest()]
 
 
-def buildings(): return offices() + old() + homes() + special()
+# ---------------------------------------------------------------- the second batch: towers from 520 Park Avenue down to about 120 m
+
+def park_520():
+    """Stern's limestone tower of 2018: a three-storey base on 60th Street, the shaft set back from it with a bay window up three of its sides, a copper-roofed pavilion on the terrace of the 48th floor and four chimneys round the top. Outline and full height from OpenStreetMap; the heights of the steps, the bays and the crown are estimates."""
+    b = Building('520 Park Avenue', -1689., 3782.5, GRID); lime = wall('520 park', 'd2c9b7', '3a4248', None, HOMES, bay=2.9, floor=3.7, x=(.27, .73), y=(.2, .84), deep=.35); bay = wall('520 park bays', 'cdc4b2', '45525a', 'c2b8a4', HOMES, bay=1.55, floor=3.7, x=(.1, .9), y=(.16, .88)); stone = solid('520 park stone', 'd2c9b7'); copper = solid('520 park copper', '7f9a8b'); foot = 'east lime foot'; crown = wall('520 park crown', 'd2c9b7', '3a4248', None, bay=2.6, floor=11, x=(.24, .76), y=(.1, .86), gloss=.6, deep=.7, night=.14)
+    notched = lambda x, y0, y1, c: [(-x + c, y0), (x - c, y0), (x - c, y0 + c), (x, y0 + c), (x, y1 - c), (x - c, y1 - c), (x - c, y1), (-x + c, y1), (-x + c, y1 - c), (-x, y1 - c), (-x, y0 + c), (-x + c, y0 + c)]
+    b.prism(block(-9, 9, -16, 16), 0, 15.5, foot); b.prism(notched(9, -11.4, 11.4, 1.2), 15.5, 166, lime); b.prism(notched(8.2, -10.4, 10.4, 1.4), 166, 200, lime); b.prism(notched(6.6, -6, 8.6, 1.), 200, 224, crown)
+    b.prism(block(-3.4, 3.4, -12.7, -11.4), 22, 158, bay); b.prism(block(-3.4, 3.4, 11.4, 12.7), 22, 158, bay); b.prism(block(9, 10.2, -4, 4), 22, 158, bay)
+    b.prism(block(-3.2, 3.2, -10.2, -6), 200, 206.5, crown); b.loft([(206.5, block(-3.6, 3.6, -10.5, -6)), (211, block(-1.4, 1.4, -8.6, -6))], copper, copper)
+    for x, y, top in ((-5.6, -5, 233), (5.6, -5, 237.7), (-5.6, 7.6, 235), (5.6, 7.6, 233)): b.box(x, y, 2.3, 2.6, 200, top, stone)
+    b.prism(block(-4.6, 4.6, -4, 6.6), 224, 229.5, stone, copper); [b.face([(-3.4 * k, y, 224), (3.4 * k, y, 224), (3.4 * k, y, 229), (0, y, 232.5), (-3.4 * k, y, 229)], stone) for y, k in ((-6.05, 1), (8.65, -1))]; return b
+
+
+def park_515():
+    """Beige brick with limestone below each step."""
+    lime = wall('515 park lime', 'd2c9b7', '343b40', None, bay=2.5, floor=7.4, x=(.26, .74), y=(.08, .9), gloss=.6, deep=.5, night=.09); return trimmed(tower('515 Park Avenue', 1041908, 'east 535 fifth', (14, 'east lime foot'), (147, lime)), 'east 535 fifth', 'east 515 park lime', 7.4, 6)
+
+
+def trump_palace():
+    """200 East 69th Street: amber brick that steps in on all sides, with corner windows and a pale top. The city's shape, a little simpler."""
+    amber = wall('trump palace', 'a08a6a', '3b4247', 'b3a081', HOMES, bay=2.9, floor=3.05, x=(.14, .86), y=(.24, .88)); pale = wall('trump palace top', 'c3b99f', '3b4247', None, bay=2.9, floor=5, x=(.24, .76), y=(.12, .86), gloss=.6, deep=.4, night=.12)
+    return tiers('Trump Palace', 1043902, [(0, 8.8), (8.8, 24.7), (24.7, 110), (110, 148), (148, 174.5), (174.5, 179), (179, 186.8), (186.8, 190.7)], [amber] * 4 + [amber, pale, pale, pale], .5)
+
+
+def fifth_277():
+    """277 Fifth Avenue: indigo concrete piers and glass in upright stripes, open loggias cut into the corners, and no crown. Outline and height from OpenStreetMap; which floors have the loggias is a guess."""
+    b = Building('277 Fifth Avenue', -3058.6, 1733.9, GRID); skin = wall('277 fifth', '434c5e', '6c808e', None, bay=2.9, floor=3.5, x=(.24, .86), y=(.05, .97), gloss=1., vary=.4, deep=.35); foot = solid('277 fifth foot', '4a4a4c'); o = block(-12, 11, -12, 8); void = wall('277 fifth loggia', '30363f', '56656f', None, GLASS, bay=2.9, floor=3.5, night=.1)
+    b.prism(block(-15, 15, -10, 12), 0, 16, foot); low = 16
+    for z, (x, y) in ((58, (-12, -12)), (94, (11, -12)), (130, (-12, 8)), (166, (11, 8))):
+        cut = shapely.Polygon(o) - shapely.box(x - 5, y - 4, x + 5, y + 4); b.prism(o, low, z, skin, void); b.prism(np.array(cut.exterior.coords)[:-1], z, z + 10.5, skin, False); low = z + 10.5
+    b.prism(o, low, 201, skin); return b
+
+
+def lexington_750():
+    """International Plaza by Jahn: a drum of cobalt glass between slanting wings, stepping up to a small round top, on a blue-green base. Shape simplified from the city's."""
+    b = Building('750 Lexington Avenue (International Plaza)', -1544.3, 3629.8, GRID); blue = wall('750 lex', '4c6885', '34567a', '5f7a94', GLASS, bay=1.55, floor=3.9, y=(.3, .98), shine=.45); wing = wall('750 lex wing', '70848f', '466070', None, LINES, floor=3.9, y=(.36, .94), shine=.2, gloss=1.); foot = wall('750 lex foot', '596d78', '3e5663', '4b5f6a', GLASS, bay=3, floor=4.2, x=(.1, .9), y=(.16, .92), shine=.2)
+    b.prism(block(-16.1, 16.1, -21, 20.5), 0, 38.7, foot); b.prism(block(.7, 7.2, 20.5, 28.5), 0, 15, foot); b.prism(block(-16, -6.8, -28.6, -21), 0, 11, foot); b.prism([(-16.2, 20.4), (-16.1, -7.5), (-12.4, -11.3), (-12.2, -21), (11.3, -21), (11.2, 20.5)], 38.7, 50.5, foot)
+    b.prism([(-16.1, 6.6), (-2.9, 20.4), (1.8, 20.4), (11.2, 11.5), (11.3, -12.1), (2.3, -21), (-2.8, -21), (-16.1, -7.5)], 50.5, 105, wing); b.prism(circle(-.8, -.2, 13.6, 24), 50.5, 117.9, blue)
+    b.prism(circle(-.8, -.2, 10.8, 20), 117.9, 124, blue); b.loft([(124, circle(-.8, -.3, 9.4, 20)), (127, circle(-.8, -.3, 7.9, 20)), (140.6, circle(-.8, -.3, 7.9, 20))], blue); return b
+
+
+def east_59th_200():
+    """35 floors of glass, each with a terrace running all the way round. Outline from OpenStreetMap; how deep the terraces are is an estimate."""
+    b = Building('200 East 59th Street', -1382.8, 3472.1, GRID); skin = wall('200 e 59', 'd3d4d1', '4f606a', None, LINES, bay=1.6, floor=4.1, y=(.12, .9), gloss=1., vary=.4, deep=1.4); col = solid('200 e 59 columns', 'd3d4d1'); b.prism(block(-15.4, 15.4, -9.4, 9.4), 0, 143.5, skin); b.prism(block(-9, 9, -5, 5), 143.5, 149, skin)
+    for x in (-15.4, -5.2, 5.2, 15.4): [b.wall((x - .5 * s, y * 1.045), (x + .5 * s, y * 1.045), 0, 143.5, col) for y, s in ((-9.4, 1), (9.4, -1))]
+    return b
+
+
+def summit():
+    """222 East 44th Street: a glass tower turned away from the street grid. Blocks from OpenStreetMap."""
+    b = Building('Summit (222 East 44th Street)', -1917.3, 2365., GRID); glass = 'east 325 fifth'; foot = 'east kimmel'; b.prism(block(-23, 23, -26, 7), 0, 6, foot); b.prism([(-23, -28), (6, -28), (3, -23), (-14, 5), (-14, 7), (-23, 7)], 6, 18, foot); b.prism(block(14, 23, -24, -1), 0, 12, foot)
+    b.prism([(-14, 28), (-14, 5), (3, -23), (4.5, -24), (14, -24), (14, -1), (-3, 26), (-5, 28)], 0, 161, glass, False); b.prism([(-14, 28), (-14, 5), (4.5, -24), (14, -24), (14, -1), (-5, 28)], 161, 167, glass); b.prism([(-8, 10), (-5, 3), (5, -5), (8, -3), (-2, 13)], 167, 169.5, solid('slate', '55585a')); return b
+
+
+def plain_shapes():
+    """Towers newer than the city's model, as plain prisms in OpenStreetMap's outlines. The walls are the closest style already here; of 172 Madison (dark frames round mirror glass) and the Dylan (glass on all sides) there are descriptions, of the others none."""
+    w = wall; onyx = w('onyx', '2d2f32', '5b717d', '27292b', GLASS, bay=3.3, floor=3.5, x=(.07, .93), y=(.1, .93), shine=.35); grey = 'east grey homes'; slate = 'east slate glass'; out = []
+    for name, x, y, blocks in (
+        ('172 Madison Avenue', -2834.9, 1929.3, [(block(-11, 11, -13, 12.5), 0, 127.7, onyx)]),
+        ('The Dylan (309 Fifth Avenue)', -2981.9, 1856.8, [([(-17, 8), (-15.8, 1), (-17.6, -8), (12, -8), (10.5, 8)], 0, 137.5, 'east 400 pas'), (block(-23, -16, -8, 8), 0, 6, slate)]),
+        ('219 East 44th Street (EVEN Hotel)', -1888.7, 2425., [(block(-11, 11, -15, 15), 0, 126.2, slate)]),
+        ('VU New York (368 Third Avenue)', -2688.1, 1248.1, [([(-16, -7.5), (16, -7.5), (16.5, 8), (-16.5, 8)], 0, 126.7, grey)]),
+        ('The Murray (509 Third Avenue)', -2327.7, 1754., [(block(-23, 23, -15, 0), 0, 26, grey), (block(4, 23, 0, 15), 0, 5, grey), (block(8, 21, -12, 0), 26, 71.4, grey), ([(-20, -3), (-15, -3), (-15, -6), (-5, -6), (-5, -9), (8, -9), (8, 0), (5, 0), (5, 8), (-20, 8)], 0, 114, grey), (block(-14, -2, 0, 8), 114, 121, grey)])):
+        b = Building(name, x, y, GRID); [b.prism(o, low, high, look) for o, low, high, look in blocks]; out.append(b)
+    return out
+
+
+def second():
+    """The city's shape. The walls come from descriptions for the Grolier Building (bronze glass in a wide aluminium grid) and 825 Third (renewed about 2021 with clear glass and metal panels), and from the colours volunteers noted for most of the others.
+    No more than the closest style already here: Tower 31, Metropolis, 418 East 59th, 580 Fifth, 501 Madison, 485 Lexington, 875 Third, and 750 Third, which is being turned into homes like the Pfizer Building.
+    14 East 47th is a low house of 1913 that the city's list of heights gives the 140 m of its neighbour, 575 Fifth; the city's model has it at 20 m."""
+    w = wall; slate = w('slate glass', '6b7a80', '4d6470', '5c6a70', GLASS, bay=1.55, floor=3.9, y=(.3, .97), shine=.3); buff = w('buff homes', 'b7a288', '39424a', None, HOMES, bay=2.7); rose = w('rose homes', '937a6b', '363d42', None, HOMES, bay=2.8, x=(.18, .82)); grey = w('grey homes', 'aeaba3', '3c464d', None, HOMES, bay=3., floor=3.1); cream = 'east excelsior'; black = 'east 919 third'; stone = 'east 521 fifth'
+    return [
+        tower('Paramount Tower', 1087340, rose), tower('Anagram NoMad (10 East 29th Street)', 1087326, buff), tower('622 Third Avenue (Grand Central Plaza)', 1089024, slate), tower('Metropolis (150 East 44th Street)', 1087190, buff),
+        modelled('825 Third Avenue', 1081185, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 125 park' if c[1] > .5 and -6 < c[0] < 18 else slate),
+        modelled('Highpoint (250 East 40th Street)', 1076162, plain((131, rose), (143.5, cream), (999, rose)), cuts=[131]), tower('575 Fifth Avenue', 1035407, 'east 437 madison'), tower('The Capri', 1038578, buff),
+        modelled('The Mondrian', 1038562, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 520 madison' if lo > 123 else slate if c[1] > 1 and hi > 60 else grey, cuts=[124]),
+        modelled('150 East 52nd Street', 1036463, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 767 third' if c[1] < -4.5 else black),
+        tower('Tower 31', 1087290, buff), tower('The Savoy', 1043547, slate, top=(118, grey)), tower('580 Fifth Avenue', 1034484, stone), tower('747 Third Avenue', 1081179, 'east 641 lex'), tower('750 Third Avenue', 1036207, 'east 99 park'),
+        tower('Tower 56', 1081163, 'east park ave tower'), tower('The Vanderbilt (235 East 40th Street)', 1037178, 'east horizon'),
+        tower('575 Lexington Avenue (Grolier Building)', 1036461, w('grolier', '6d665c', '443a30', None, GLASS, bay=3.1, floor=3.75, x=(.05, .95), y=(.07, .95), shine=.3)), tower('One Sutton Place North', 1087436, 'east 805 third'),
+        modelled('950 Third Avenue', 1036882, lambda z, n, c, lo, hi, a: None if abs(n[2]) > .5 else 'east 437 madison' if hi > 119 and c[0] < -4 else black),
+        tower('The Westin New York Grand Central', 1037547, 'east 605 third'), tower('420 Fifth Avenue', 1081017, 'east 450 lex'), tower('Pfizer Building', 1037552, 'east 600 third'), tower('49 East 34th Street', 1017101, rose), tower('The Future', 1077352, cream),
+        tower('475 Park Avenue South', 1018471, 'east 535 madison'), tower('The Aurora', 1018967, 'east plaza 400'), tower('866 Third Avenue', 1036469, black), tower('418 East 59th Street', 1072003, buff),
+        tower('875 Third Avenue', 1038517, 'east 805 third'), tower('501 Madison Avenue', 1035711, stone), tower('485 Lexington Avenue', 1036206, 'east 99 park'), tower('14 East 47th Street', 1035406, stone),
+        park_520(), park_515(), trump_palace(), fifth_277(), lexington_750(), east_59th_200(), summit(), *plain_shapes()]
+
+
+def buildings(): return offices() + old() + homes() + special() + second()

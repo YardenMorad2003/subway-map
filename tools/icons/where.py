@@ -23,11 +23,11 @@ def outlines(site):
     return np.array(out)
 
 
-def onto(site, x, y, z, nx, ny, reach=4.):
+def onto(site, x, y, z, nx, ny, reach=4., around=2):
     """Signs were placed on the simpler shapes. Moves those next to a famous building straight in or out, onto its wall at that height."""
     x, y = np.array(x, float), np.array(y, float); at = shapely.STRtree(shapely.points(x, y)); moved = 0
     for shape, l in zip(outlines(site), faces(site)):
-        for k in at.query(shapely.buffer(shape, 2), predicate='contains'):
+        for k in at.query(shapely.buffer(shape, around), predicate='contains'):
             best = None
             for p in l:
                 if p[:, 2].min() > z[k] or p[:, 2].max() < z[k] or np.ptp(p[:, 2]) < .5: continue
