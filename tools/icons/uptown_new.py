@@ -270,12 +270,13 @@ def delmonico(b):
 
 CROWNS = {'The Empire, 188 East 78th Street': empire, '30 East 85th Street': e85_30, 'The Siena, 188 East 76th Street': siena, 'Trump Park Avenue (former Hotel Delmonico), 502 Park Avenue': delmonico}
 
-YOUNG = {*NEW, *STEPPED, '50 West 66th Street', '200 Amsterdam Avenue', '520 Park Avenue', 'One Waterline Square', 'Two Waterline Square', 'Three Waterline Square', '200 East 59th Street', '255 East 77th Street', 'The 74', '180 East 88th Street', 'Beckford Tower', '1520 First Avenue', 'The Leyton (1059 Third Avenue)',
-         '15 West 96th Street', 'One West End', 'The Park Loggia', 'Third at Bankside, 2401 Third Avenue', '600 West 125th Street (3191 Broadway), Columbia'} - {'Fordham Law School and McKeon Hall (150 West 62nd Street)', '949 Park Avenue', 'Trevor Day School, 312 East 95th Street'}
+YOUNG = {   # the city's photos on the roof (2016, 2022 or 2024, see tools/photo/newer.py) show an older house or a building site here
+    '50 West 66th Street', 'One Waterline Square', 'Two Waterline Square', 'One West End', '1520 First Avenue', 'The Leyton (1059 Third Avenue)', 'Victoria Tower (233 West 125th Street)', 'La Central tower (Brook Avenue)', 'The Arches (224 East 135th Street)', 'Parker West (214 West 72nd Street)', 'Riverwalk Point, 480 Main Street',
+    'Linden78 (230 West 78th Street)', 'North Cove (375 West 207th Street)', '1440 Amsterdam Avenue', 'Radio Hotel and Tower (2420 Amsterdam Avenue)', '255 East 77th Street', '288 East 88th Street', 'Maison 78 (1487 First Avenue)', 'The Remi, 1026 Third Avenue', '200 East 75th Street'}
 
 
 def fresh(b):
-    """The city's photo of 2016, which lies on all roofs close by, shows the building site or the old houses of these: they get roofs of their own, pale membrane on top, paving on the terraces below."""
+    """Roofs of their own for those: pale membrane on top, paving on the terraces below."""
     if b.name not in YOUNG: return b
     top = max(p[:, 2].max() for _, p in b.faces); pale, stone, n = NAMES[solid('c9c7c1')], NAMES[solid('a39d92')], len(b.name) % 3
     b.faces = [((stone if p[:, 2].mean() < top * .4 or n == 2 else pale) if s == 0 and np.ptp(p[:, 2]) < .05 else s, p) for s, p in b.faces]; return b
