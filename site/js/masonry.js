@@ -43,7 +43,7 @@ export const MASONRY = `
     vec2 w = max(wide * .6, .002); float px = max(wide.x * .5, wide.y); vec4 s = surface(at, m); vec3 c = wall; vec2 rough = (s.gb - .5) * 2.;
     if (m == 0) {   // bricks; in many walls every sixth row shows their short ends
       float row = floor(at.y / .067), along = at.x / .21 - .5 * mod(row, 2.), ends = step(.5, fract(vSeed * 3.3)) * step(mod(row, 6.), .5), id = floor(along * (1. + ends)), a = hash(vec3(id, row, face)), fine = 1. - smoothstep(.018, .045, px), age = fract(vSeed * 5.7); vec3 joint = age > .8 ? wall * .50 : age < .25 ? wall * .85 : mix(wall, vec3(.42, .39, .34), .6), brick = max((wall - .17 * joint) / .83, wall * .6);
-      float burnt = step(.90, a); brick *= 1. + fine * ((a - .5) * .36 - .38 * burnt) + (s.r - .5) * 1.0; brick = mix(brick, brick * vec3(1.12, .95, .84), (fract(a * 17.) - .5) * 1.6 * fine);
+      float burnt = step(.90, a), even = 1. - .6 * smoothstep(.14, .40, dot(wall, vec3(.3, .59, .11))); brick *= 1. + fine * even * ((a - .5) * .36 - .38 * burnt) + (s.r - .5) * 1.0; brick = mix(brick, brick * vec3(1.12, .95, .84), (fract(a * 17.) - .5) * 1.6 * fine * even);   // pale bricks differ less than red ones
       float split = ends * line(fract(along) - .5, .022, w.x / .21) * fine; c = mix(brick, joint * (.75 + .5 * s.r), max(smoothstep(.62, .22, s.a), split)); tilt += rough * .85;
       float cluster = hash(vec3(floor(at.x / .84 - .5 * mod(floor(at.y / .268), 2.)), floor(at.y / .268), face + 9.)) - .5; c *= 1. + cluster * .13 * smoothstep(.014, .04, px) * (1. - smoothstep(.10, .25, px));   // from where single bricks can't be told apart, uneven patches still can
     } else if (m == 8) { c *= (1. + (s.r - .5) * 1.1) * (.62 + .62 * s.a); tilt += rough * 1.5;   // blocks left rough
