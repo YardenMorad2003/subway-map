@@ -13,7 +13,7 @@ from clay import Clay, rot, smooth, tidy
 from kit import Mesh, Solid, fewer, part, put, tone, unit
 
 # Buildings of site/data/d whose first corner lies within so many metres of these places are left out: the shapes here stand in for them.
-GONE = [(-2914.2, -17435.8, 3.), (-2322.4, -17218.5, 3.), (8882.1, 1567.2, 3.), (8913.4, 1550.6, 3.)]
+GONE = [(-2914.2, -17435.8, 3.), (-2322.4, -17218.5, 3.), (8882.7, 1548.3, 3.), (8906.3, 1579.0, 3.)]
 HERE = os.path.dirname(os.path.abspath(__file__)); sin, cos, pi = np.sin, np.cos, np.pi; V = lambda *v: np.array(v, float)
 
 
