@@ -41,7 +41,7 @@ def clock(b, m, way, z, r, face, dark, n=16, out=.25):
 
 def refinery():
     """Domino's refinery of 1884: a shell of brick with arched windows around a new glass house with a round roof. The chimney stands where volunteers mapped it."""
-    b = Building('Domino Sugar Refinery', -1462, -1730, -19.7); red = W('8f4d3b', '3b464c', bay=3.35, floor=4.5, x=(.32, .7), y=(.2, .8), gloss=.7, vary=.7, deep=.5); plain = bare('8a4a39'); glass = W('9db4b6', '6f9aa3', '8aa7ab', bay=2.2, floor=3.4, x=(.05, .95), y=(.06, .94), gloss=1, shine=.4, vary=.3, night=.15)
+    b = Building('Domino Sugar Refinery', -1462, -1730, -19.7); red = W('8f4d3b', '3b464c', bay=3.35, floor=4.5, x=(.32, .7), y=(.2, .8), gloss=.7, vary=.7, deep=.5); plain = bare('8a4a39'); glass = W('9db4b6', '6f9aa3', '8aa7ab', bay=2.2, floor=3.4, x=(.05, .95), y=(.06, .94), gloss=1, shine=.4, vary=.3, night=.05)
     low = turned(b, [(-33.5, -28.9), (8.3, -43.9), (34.1, 28.1), (-7.7, 43.0)]); b.prism(low, 0, 5.5, W('a89c90', '55646c', bay=4, floor=5.5, x=(.12, .88), y=(.08, .82), gloss=.9)); T = 46.5
     b.prism([(1, -33.8), (17.9, -33.8), (17.9, 33.8), (1, 33.8)], 0, 40, red); o = [(1, 33.8), (-18.1, 33.8), (-18.1, 7.4), (-18.1, -33.8), (1, -33.8)]; [b.wall(p, q, 0, T, red) for p, q in zip(o, o[1:])]; b.flat([o[0], o[1], o[3], o[4]], T, None)   # the river side in two pieces: the yellow sign finds its place beside the chimney
     ribs(b, plain, 6.7, .55, 1.5, high=T - 2); b.prism(rect(-8.6, 0, 19.6, 68.2), T - 2.6, T + .5, plain, plain); a = np.linspace(np.pi, 0, 9); v = np.c_[np.cos(a) * 14.2, T + 3 + np.sin(a) * 9.1]   # the vault is 30 feet high (Architectural Record, 2023); where it starts is read from pictures
@@ -63,7 +63,7 @@ def museum():
     wall = W(STONE, '4d5350', 'd2c7b0', bay=6.6, floor=17, x=(.4, .6), y=(.2, .62), gloss=.5, vary=.3, deep=.5); stone = bare(STONE); base = W('d3c8b1', '4a504e', bay=6.6, floor=9, x=(.4, .6), y=(.25, .7), gloss=.4, deep=.4)
     b = tower('Brooklyn Museum', (9, base), wall, change=levels, roof=None); m = np.array([-1.5, 26.9]); ribs(b, stone, 6.6, .45, 1.3, low=9, high=34, least=40)
     lathe(b, *m, [(33, 11.4), (40.5, 11.4), (40.6, 10.6), (44, 10.4), (44.2, 9.3), (46.6, 8.4), (49, 6.4), (50.6, 3.8), (51.1, .4)], stone, 20, stone); l, r = np.array([17.6, 44.6]), np.array([-9.2, 51.9]); d = (r - l) / np.hypot(*(r - l)); n = np.array([d[1], -d[0]])   # the porch faces Eastern Parkway
-    p, q = l + n * 3.2, r + n * 3.2; b.prism([p + n * .9 - d * .6, q + n * .9 + d * .6, r, l], 6, 9, stone, stone); posts(b, p, q, 6, .95, 9, 25.5, stone, 8); b.prism([p + n * 1.2 - d, q + n * 1.2 + d, r + d - n, l - d - n], 25.5, 29, stone, stone, stone); gable(b, p + n * 1.2 - d, q + n * 1.2 + d, 6.5, 29, 35, stone); c = (l + r) / 2 + n * 2; a = np.degrees(np.arctan2(*n[::-1])); g = W('dfe5e4', '9fb6ba', bay=2.4, floor=3, x=(.05, .95), y=(.05, .95), shine=.5, gloss=1, night=.3)
+    p, q = l + n * 3.2, r + n * 3.2; b.prism([p + n * .9 - d * .6, q + n * .9 + d * .6, r, l], 6, 9, stone, stone); posts(b, p, q, 6, .95, 9, 25.5, stone, 8); b.prism([p + n * 1.2 - d, q + n * 1.2 + d, r + d - n, l - d - n], 25.5, 29, stone, stone, stone); gable(b, p + n * 1.2 - d, q + n * 1.2 + d, 6.5, 29, 35, stone); c = (l + r) / 2 + n * 2; a = np.degrees(np.arctan2(*n[::-1])); g = W('dfe5e4', '9fb6ba', bay=2.4, floor=3, x=(.05, .95), y=(.05, .95), shine=.5, gloss=1, night=.08)
     for r0, z0, r1, z1 in ((27, 4.2, 21.5, 6.2), (20.5, 7, 14, 9.2)):
         t = np.radians(a + np.linspace(-90, 90, 13)); o, i = (np.c_[c[0] + np.cos(t) * k, c[1] + np.sin(t) * k] for k in (r0, r1))
         for k in range(12): b.face([(*o[k], z0), (*o[k + 1], z0), (*i[k + 1], z1), (*i[k], z1)], g); b.wall(o[k], o[k + 1], z0 - (4.2 if r0 > 25 else .8), z0, g)
@@ -76,7 +76,7 @@ def library():
     g = shapely.Polygon(p); arc = np.array(p[4:12]); m = np.array([-62., 55.]); front = shapely.intersection(g, shapely.buffer(shapely.LineString(arc), 13, cap_style='flat')); wings = shapely.intersection(g, shapely.union(shapely.Polygon([(-25, 30.4), (60, 24), (60, 60), (-25, 60)]), shapely.Polygon([(-50, 14), (-32, 23), (25, -70), (5, -80)])))
     wall, tall, stone = W('e2d9c4', '4c5351', 'd6ccb6', bay=4.6, floor=5.2, x=(.36, .64), y=(.2, .86), gloss=.6, deep=.35), W('e6deca', '4a504e', 'dfd6c1', bay=5.2, floor=20, x=(.42, .58), y=(.3, .78), gloss=.6, deep=.5), bare('e2d9c4'); b = Building('Central Library at Grand Army Plaza', -1530, -6414)
     for f, tag, _ in stacked([block(g, 0, 13.5), block(largest_of(wings), 0, 16.5), block(largest_of(front), 0, 20.5, 'front')]): b.face(f, None if tag is None else tall if tag == 'front' else wall)
-    e = (arc[3] + arc[4]) / 2; o = m - e; o /= np.hypot(*o); s = np.array([-o[1], o[0]]); q = lambda u, f: e + s * u + o * f; gold = W('2a221a', 'c79a4a', '2a221a', bay=1.5, floor=2.9, x=(.16, .84), y=(.1, .9), gloss=.35, vary=.9, night=.35); leaf = bare('c9a357', .25, .3)
+    e = (arc[3] + arc[4]) / 2; o = m - e; o /= np.hypot(*o); s = np.array([-o[1], o[0]]); q = lambda u, f: e + s * u + o * f; gold = W('2a221a', 'c79a4a', '2a221a', bay=1.5, floor=2.9, x=(.16, .84), y=(.1, .9), gloss=.35, vary=.9, night=.1); leaf = bare('c9a357', .25, .08)
     for x in (-1, 1): b.prism([q(x * 7.4, -2), q(x * 7.4, 1.6), q(x * 5.2, 1.6), q(x * 5.2, -2)][::-x], 0, 18.6, stone, stone); b.prism(circle(*q(x * 4.1, 1.1), .75, 8), 0, 15.6, leaf, leaf)
     b.prism([q(-7.4, 1.6), q(7.4, 1.6), q(7.4, -2), q(-7.4, -2)][::-1], 15.6, 18.6, stone, stone, stone); b.wall(q(5.2, .55)[:], q(-5.2, .55)[:], 0, 15.6, gold); b.wall(q(-5.2, .5), q(5.2, .5), 0, 15.6, gold); return b
 
@@ -103,9 +103,9 @@ def kings():
     side = brick('b39a7f', '3a3f41', bay=5.5, floor=6.5, x=(.42, .58), y=(.3, .7)); b = tower('Kings Theatre', side); clay = bare('e0d2b4'); s = np.array([-.05, -1.]); o = np.array([-1., .05]); e = np.array([-44.2, -8.2]) + o * .4; q = lambda u, f=0.: e + s * u + o * f; w = 7.6
     top = [(u, 17 + 4.2 * (1 - (u / w) ** 2)) for u in np.linspace(-w, w, 9)]; b.face([(*q(-w), 0), (*q(w), 0), *[(*q(u), z) for u, z in top[::-1]]], clay); b.face([(*q(w, -1), 0), (*q(-w, -1), 0), *[(*q(u, -1), z) for u, z in top]], clay)
     for (u, z), (v, y) in zip(top, top[1:]): b.face([(*q(u), z), (*q(v), y), (*q(v, -1), y), (*q(u, -1), z)], clay)
-    t = np.linspace(0, np.pi, 9); b.face([(*q(-4.6, .15), 6), (*q(4.6, .15), 6), *[(*q(4.6 * np.cos(a), .15), 11.5 + 4.6 * np.sin(a)) for a in t]], W('3b4a55', '5b6d74', '6b5a3e', bay=1.6, floor=2.2, x=(.1, .9), y=(.08, .92), gloss=.9, night=.5))
+    t = np.linspace(0, np.pi, 9); b.face([(*q(-4.6, .15), 6), (*q(4.6, .15), 6), *[(*q(4.6 * np.cos(a), .15), 11.5 + 4.6 * np.sin(a)) for a in t]], W('3b4a55', '5b6d74', '6b5a3e', bay=1.6, floor=2.2, x=(.1, .9), y=(.08, .92), gloss=.9, night=.12))
     for x in (-1, 1): b.prism([q(x * 7.4, .7), q(x * 5.4, .7), q(x * 5.4), q(x * 7.4)][::x], 5, 17.4, clay, clay)
-    doors = W('b98f55', '39404a', bay=1.8, floor=3.6, x=(.08, .92), y=(.04, .94), gloss=.9, night=.8); b.wall(q(-5.4, .12), q(5.4, .12), 0, 3.6, doors); lamp = bare('f2dfae', .1, 1.); red = bare('9c2b26', .1, .5); b.prism([q(-7, 4), q(7, 4), q(7, .2), q(-7, .2)], 4.2, 5.8, lamp, red, lamp); b.prism([q(-6.2, 2.9), q(-5.5, 2.9), q(-5.5, .6), q(-6.2, .6)], 7.5, 19.5, red, red, red); return b
+    doors = W('b98f55', '39404a', bay=1.8, floor=3.6, x=(.08, .92), y=(.04, .94), gloss=.9, night=.25); b.wall(q(-5.4, .12), q(5.4, .12), 0, 3.6, doors); lamp = bare('f2dfae', .1, 1.); red = bare('9c2b26', .1, .08); b.prism([q(-7, 4), q(7, 4), q(7, .2), q(-7, .2)], 4.2, 5.8, lamp, red, lamp); b.prism([q(-6.2, 2.9), q(-5.5, 2.9), q(-5.5, .6), q(-6.2, .6)], 7.5, 19.5, red, red, red); return b
 
 
 def borough_hall():
@@ -121,8 +121,8 @@ def posts_round(b, m, r, n, w, low, high, look):
 
 
 def eggs():
-    """The eight steel eggs that digest the city's sludge at Newtown Creek, with glass walks between their tops. Lit blue at night."""
-    steel, walk = bare('b9c4cc', .55, .35), W('9fb0b8', '7f9aa6', bay=2.5, floor=3.4, x=(.06, .94), y=(.1, .9), shine=.4, night=.5); out = []
+    """The eight steel eggs that digest the city's sludge at Newtown Creek, with glass walks between their tops."""
+    steel, walk = bare('b9c4cc', .55, .06), W('9fb0b8', '7f9aa6', bay=2.5, floor=3.4, x=(.06, .94), y=(.1, .9), shine=.4, night=.1); out = []
     for name, c in (('north', [(490, 424), (451, 419), (494, 395), (454, 390)]), ('south', [(504, 308), (466, 304), (463, 333), (500, 337)])):
         c = np.array(c, float); m = c.mean(0); b = Building(f'Newtown Creek digester eggs ({name})', *m); c = kit.ccw((c - m)[np.argsort(np.arctan2(*(c - m).T))])
         for p in c: lathe(b, *p, [(0, 7.2), (5, 10.2), (12, 12.3), (20, 11.7), (27, 9.1), (33, 5.6), (37.3, 2.8)], steel, 12, steel)
@@ -148,7 +148,7 @@ def citi_field():
     """Citi Field: brick arches like old Ebbets Field's, the round entrance hall toward the subway, two tiers of green seats, a pale roof over the upper one, and light towers. Outline and field are the city's; tiers and roof are by eye."""
     out = [(-93.6, 106.7), (-83.6, 110.5), (-79.3, 99.8), (-54.3, 109.7), (-46, 119.2), (28.3, 148.6), (29.3, 146.9), (41.6, 151.8), (36.4, 166.1), (67.3, 178.1), (64.3, 186.6), (88, 195.9), (91.1, 189.1), (108, 195.8), (172.7, 28.8), (145.9, 17.6), (156.1, 10.2), (17.7, -112), (9.8, -115.8), (-2.6, -115.9), (-13.5, -110.1), (-19.8, -100.8), (-74, 37.8), (-67.9, 40.8)]
     hole = [(-16.7, 93.7), (-30.2, 78.1), (-11.2, 46.6), (-10.7, 25.9), (1.5, -6.8), (5.9, -12.6), (18.2, -20.5), (29, -22.1), (35.3, -21.1), (44.4, -16.8), (70.1, 6.1), (80.6, 25.3), (110.7, 43.7), (98.6, 76.3), (101.8, 83.8), (91.1, 111.2), (79.8, 103.6), (75, 107.8), (44.6, 115.1)]
-    b = Building('Citi Field', 8760, 2960); G, H = shapely.Polygon(out), shapely.Polygon(hole); arches = W('9a5a47', '4b423d', bay=9.2, floor=13.6, x=(.14, .86), y=(.03, .84), gloss=.3, deep=1.2); upper = W('9a5a47', '46525a', 'c9bda6', bay=4.6, floor=5.2, x=(.18, .82), y=(.22, .8), gloss=.8, deep=.4); seats, fence, steel, pale = W('2f5b46', '25493a', bay=9, floor=1.2, x=(.06, .97), y=(.3, .95), kind='bands', gloss=.1, vary=.2), W('27503d', '55707a', bay=4, floor=4, x=(.05, .95), y=(.35, .9), gloss=.9, night=.4), bare('454c50', .1), bare('c9cdcc', .1)
+    b = Building('Citi Field', 8760, 2960); G, H = shapely.Polygon(out), shapely.Polygon(hole); arches = W('9a5a47', '4b423d', bay=9.2, floor=13.6, x=(.14, .86), y=(.03, .84), gloss=.3, deep=1.2); upper = W('9a5a47', '46525a', 'c9bda6', bay=4.6, floor=5.2, x=(.18, .82), y=(.22, .8), gloss=.8, deep=.4); seats, fence, steel, pale = W('2f5b46', '25493a', bay=9, floor=1.2, x=(.06, .97), y=(.3, .95), kind='bands', gloss=.1, vary=.2), W('27503d', '55707a', bay=4, floor=4, x=(.05, .95), y=(.35, .9), gloss=.9, night=.08), bare('454c50', .1), bare('c9cdcc', .1)
     stand = shapely.intersection(G, shapely.Polygon([(-60, 60), (-120, 60), (-60, -160), (220, 20), (120, 62), (95, 40), (60, 0), (30, -14), (6, -4), (-5, 30), (-20, 60)]))   # home plate's side, where the seats rise in two tiers
     ring = lambda d: shapely.simplify(shapely.intersection(shapely.buffer(H, d, join_style='round', quad_segs=3), shapely.buffer(G, -1)), .8); a, c, e = ring(15), ring(12), ring(38); triangles(a, H, 1.2, 9.5, b, seats)
     for p, q in zip(hole, hole[1:] + hole[:1]): b.wall(q, p, 0, 1.3, fence)
@@ -183,7 +183,7 @@ def armstrong():
 def twa():
     """Eero Saarinen's terminal of 1962 for TWA, a bird about to fly: four thin shells of concrete that meet in the middle and stand on four posts. The outline and the seams are measured on the photo from above, how high the edges sweep up is by eye."""
     p = np.array([(30, 31), (25.4, 37.2), (23, 39.3), (7.8, 49.5), (-5.6, 63.1), (-10.1, 67), (-19.5, 73), (-30, 77.2), (-43.6, 78.6), (-50.1, 76.5), (-41.2, 65.8), (-34.7, 56.3), (-27.7, 43.7), (-21.5, 28), (-18, 21), (-20.5, 15.7), (-25.3, 7.7), (-27.5, 2.7), (-21.7, -4.8), (-15.1, -11.8), (-16.9, -20.5), (-20.2, -37.3), (-25, -51.6), (-31.5, -65.7), (-36.7, -72.8), (-28.5, -74.9), (-18.3, -71.6), (3.8, -66.9), (15.3, -62.2), (25.7, -53.9), (34.4, -43.9), (31, -30), (30, -20), (35.8, -11), (37.7, -5.1), (39.9, 6.3), (39.6, 10.4), (35.7, 21)])
-    b = Building('TWA Flight Center', 14552, -9355); white, under, glass = bare('e9e7e1', .05), bare('cfcdc6'), W('5b6467', '4a5a62', bay=2.2, floor=3.2, x=(.05, .95), y=(.04, .96), gloss=1, shine=.2, night=.45); J = np.array([13.4, 6.4]); feet = {2: 5.6, 14: 5.6, 19: 5.6, 32: 5.6}; k = sorted(feet); rise = {(2, 14): 9.4, (14, 19): 5.2, (19, 32): 9.4, (32, 2): 7.2}; n = len(p); z = np.zeros(n)
+    b = Building('TWA Flight Center', 14552, -9355); white, under, glass = bare('e9e7e1', .05), bare('cfcdc6'), W('5b6467', '4a5a62', bay=2.2, floor=3.2, x=(.05, .95), y=(.04, .96), gloss=1, shine=.2, night=.12); J = np.array([13.4, 6.4]); feet = {2: 5.6, 14: 5.6, 19: 5.6, 32: 5.6}; k = sorted(feet); rise = {(2, 14): 9.4, (14, 19): 5.2, (19, 32): 9.4, (32, 2): 7.2}; n = len(p); z = np.zeros(n)
     for i, j in zip(k, k[1:] + k[:1]):
         run = [(i + t) % n for t in range((j - i) % n + 1)]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[run], axis=0).T))]; s /= s[-1]
         for t, u in zip(run, s): z[t] = 5.6 + rise[(i, j)] * np.sin(np.pi * u) ** (.8 if rise[(i, j)] > 6 else 1)
@@ -198,7 +198,7 @@ def twa():
 
 def hotel(name, ring):
     """The TWA Hotel's two wings: black glass on a curve behind the old terminal. Outlines and height are the city's."""
-    b = Building(name, 14552, -9355); b.prism(ring, 0, 23.8, W('3a4146', '2f3d47', '343b40', bay=1.6, floor=3.3, x=(.04, .96), y=(.05, .95), gloss=1, shine=.25, night=.05)); return b
+    b = Building(name, 14552, -9355); b.prism(ring, 0, 23.8, W('3a4146', '2f3d47', '343b40', bay=1.6, floor=3.3, x=(.04, .96), y=(.05, .95), gloss=1, shine=.25, night=.02)); return b
 
 
 def tower_queens_plaza():
@@ -211,7 +211,7 @@ def tower_queens_plaza():
 
 def hunters_library():
     """Steven Holl's library at Hunters Point: a slim box of silvery concrete with great carved windows. The place is traced from above; the cuts are by eye."""
-    b = Building('Hunters Point Library', -678, 1704); wall, glass = bare('b9bdbd', .2), bare('6f8a96', .5, .7); w, d, h = 8., 24., 24.7; b.prism(rect(0, 0, 2 * w, 2 * d), 0, h, wall, None)
+    b = Building('Hunters Point Library', -678, 1704); wall, glass = bare('b9bdbd', .2), bare('6f8a96', .5, .4); w, d, h = 8., 24., 24.7; b.prism(rect(0, 0, 2 * w, 2 * d), 0, h, wall, None)
     west = [[(-20, 9), (-20, 17), (-6, 22), (4, 21), (4, 17), (-9, 15)], [(8, 4), (8, 12), (13, 19), (19, 21), (19, 14), (14, 9)], [(-14, 2), (-14, 6), (2, 11), (2, 5)]]; east = [[(-18, 5), (-18, 11), (-4, 20), (0, 18), (-8, 9)], [(5, 8), (5, 20), (15, 20), (18, 13)]]; south = [[(-5, 3), (-5, 12), (1, 19), (5, 20), (5, 9)]]
     for l, at in ((west, lambda u, z: (-w - .08, -u, z)), (east, lambda u, z: (w + .08, u, z)), (south, lambda u, z: (u, -d - .08, z)), (south, lambda u, z: (-u, d + .08, z))):
         for c in l: b.face([at(u, z) for u, z in c][::-1], glass)
@@ -220,13 +220,13 @@ def hunters_library():
 
 def science():
     """The Hall of Science of 1964: the Great Hall is one wavy wall of concrete, 30 metres high, set with blue glass."""
-    hall = shapely.buffer(max(blocks_of('Hall of Science', 'boroughs')[0], key=lambda q: q[3])[0], .8); wave = W('8d8f8c', '2f55a0', '8d8f8c', bay=1.5, floor=1.25, x=(.3, .7), y=(.2, .8), gloss=.8, vary=1.4, night=.35); white = W('d9dad6', '6b7d86', bay=4, floor=5, x=(.1, .9), y=(.3, .8), gloss=.9); return tower('New York Hall of Science', (15, white), wave, key='Hall of Science', side=lambda d, z, c: wave if hall.contains(shapely.Point(c[:2])) else None, change=lambda l: [(shapely.simplify(q[0], .9 if q[3] < 20 else .45), *q[1:]) for q in l if q[0].area > 100])
+    hall = shapely.buffer(max(blocks_of('Hall of Science', 'boroughs')[0], key=lambda q: q[3])[0], .8); wave = W('8d8f8c', '2f55a0', '8d8f8c', bay=1.5, floor=1.25, x=(.3, .7), y=(.2, .8), gloss=.8, vary=1.4, night=.06); white = W('d9dad6', '6b7d86', bay=4, floor=5, x=(.1, .9), y=(.3, .8), gloss=.9); return tower('New York Hall of Science', (15, white), wave, key='Hall of Science', side=lambda d, z, c: wave if hall.contains(shapely.Point(c[:2])) else None, change=lambda l: [(shapely.simplify(q[0], .9 if q[3] < 20 else .45), *q[1:]) for q in l if q[0].area > 100])
 
 
 
 def terrace():
     """Terrace on the Park, the heliport of the 1964 World's Fair: a square hall high up on four legs, in the shape of a T from every side. Outline and height are the city's; legs and the hall's underside are by eye."""
-    b = Building('Terrace on the Park', 8386, 1610.7, -22.4); pale, dark = bare('d5d3cb'), W('cfcdc4', '4d5a62', bay=3.2, floor=5, x=(.08, .92), y=(.16, .84), gloss=.95, shine=.1, night=.35); b.prism(rect(0, 0, 57, 57), 30.6, 32, pale, False, pale); b.prism(rect(0, 0, 56, 56), 32, 37.2, dark); b.prism(rect(0, 0, 57, 57), 36.6, 37.9, pale); b.loft([(23, rect(0, 0, 24, 24)), (30.6, rect(0, 0, 50, 50))], pale)
+    b = Building('Terrace on the Park', 8386, 1610.7, -22.4); pale, dark = bare('d5d3cb'), W('cfcdc4', '4d5a62', bay=3.2, floor=5, x=(.08, .92), y=(.16, .84), gloss=.95, shine=.1, night=.07); b.prism(rect(0, 0, 57, 57), 30.6, 32, pale, False, pale); b.prism(rect(0, 0, 56, 56), 32, 37.2, dark); b.prism(rect(0, 0, 57, 57), 36.6, 37.9, pale); b.loft([(23, rect(0, 0, 24, 24)), (30.6, rect(0, 0, 50, 50))], pale)
     for x in (-11, 11):
         for y in (-11, 11): b.prism(rect(x, y, 6, 6), 0, 26, pale, False)
     b.prism(rect(0, 0, 12, 12), 0, 26, W('b9b7ae', '5a676e', bay=3, floor=4), False); b.prism(rect(0, 0, 38, 38), 0, 5, panes('b3b5b1', '56656d', floor=5, bay=3)); b.prism(rect(-4, 0, 26, 18), 37.2, 42.5, bare('bdbbb2')); return b
@@ -234,7 +234,7 @@ def terrace():
 
 def marine():
     """The Marine Air Terminal of 1940 at LaGuardia: a drum on a drum, with a frieze of golden flying fish."""
-    wall = W('d9c4a4', '46505a', 'cdb795', bay=3.6, floor=7.4, x=(.3, .72), y=(.12, .78), gloss=.6, deep=.4); trim, fish, roof = bare('8a6a4a'), W('2f6f7e', 'd9a441', '2f6f7e', bay=2.4, floor=1.6, x=(.14, .8), y=(.25, .75), gloss=.2, vary=.4, night=.2), bare('a86f5f'); b = Building('Marine Air Terminal', 5424, 4838); g = [(18.8, 8.1), (27.2, 19.3), (14.2, 29.1), (5.8, 18), (-3, 18.6), (-11.2, 15.7), (-22.2, 24), (-32, 10.9), (-21.1, 2.6), (-21.6, -6.4), (-19, -14), (-12.8, -20.8), (-8.8, -23.1), (-4.3, -24.6), (-3.6, -29.4), (10.7, -27.4), (10, -22.6), (12.3, -21.4), (17.2, -16.7), (21.2, -8.5), (21.3, 1.9)]
+    wall = W('d9c4a4', '46505a', 'cdb795', bay=3.6, floor=7.4, x=(.3, .72), y=(.12, .78), gloss=.6, deep=.4); trim, fish, roof = bare('8a6a4a'), W('2f6f7e', 'd9a441', '2f6f7e', bay=2.4, floor=1.6, x=(.14, .8), y=(.25, .75), gloss=.2, vary=.4, night=.03), bare('a86f5f'); b = Building('Marine Air Terminal', 5424, 4838); g = [(18.8, 8.1), (27.2, 19.3), (14.2, 29.1), (5.8, 18), (-3, 18.6), (-11.2, 15.7), (-22.2, 24), (-32, 10.9), (-21.1, 2.6), (-21.6, -6.4), (-19, -14), (-12.8, -20.8), (-8.8, -23.1), (-4.3, -24.6), (-3.6, -29.4), (10.7, -27.4), (10, -22.6), (12.3, -21.4), (17.2, -16.7), (21.2, -8.5), (21.3, 1.9)]
     b.prism(g, 0, 7.4, wall, False); b.prism(g, 7.4, 9., fish, roof); lathe(b, 0, -3, [(9, 14.2), (13, 14.2)], W('d9c4a4', '46505a', bay=3, floor=4, x=(.2, .8), y=(.2, .8), gloss=.7), 20, roof); lathe(b, 0, -3, [(12.6, 14.7), (13.8, 14.7)], trim, 20, roof); lathe(b, 0, -3, [(13.8, 5), (15, 5)], trim, 12, bare('7f9aa0', .2)); return b
 
 
@@ -260,7 +260,7 @@ def brooklyn_tech():
 
 def lga_tower():
     """LaGuardia's control tower of 2010: a round shaft that opens into a wide deck with the glass cab on top. Outlines and heights are the city's, the shaft's curve is by eye."""
-    b = Building('LaGuardia control tower', 6450, 4814.8); pale, dark, deck = W('cfd3d3', '7d8f98', bay=3, floor=5, x=(.36, .64), y=(.2, .8), gloss=.8), W('8d999d', '3e5562', bay=1.6, floor=4, x=(.05, .95), y=(.05, .95), gloss=1, night=.3), bare('c9cdcd'); lathe(b, 0, 0, [(0, 7.6), (34, 6.6), (46, 7.4), (52, 9.8), (57, 13), (59.9, 13)], pale, 18, bare('b9bfc0')); lathe(b, 0, 0, [(59.9, 6.2), (65.7, 7.4)], dark, 14, deck); lathe(b, 0, 0, [(65.7, 4.2), (68.2, 4)], deck, 10, deck); b.beam((0, 0, 68), (0, 0, 74), .5, bare('e2e4e4'))
+    b = Building('LaGuardia control tower', 6450, 4814.8); pale, dark, deck = W('cfd3d3', '7d8f98', bay=3, floor=5, x=(.36, .64), y=(.2, .8), gloss=.8), W('8d999d', '3e5562', bay=1.6, floor=4, x=(.05, .95), y=(.05, .95), gloss=1, night=.07), bare('c9cdcd'); lathe(b, 0, 0, [(0, 7.6), (34, 6.6), (46, 7.4), (52, 9.8), (57, 13), (59.9, 13)], pale, 18, bare('b9bfc0')); lathe(b, 0, 0, [(59.9, 6.2), (65.7, 7.4)], dark, 14, deck); lathe(b, 0, 0, [(65.7, 4.2), (68.2, 4)], deck, 10, deck); b.beam((0, 0, 68), (0, 0, 74), .5, bare('e2e4e4'))
     b.prism([(3.5, 9), (14.5, 5), (30, 20.7), (36.6, 27.4), (34.3, 29.8), (25.4, 39.4)], 0, 9.6, panes('b4babb', '5d6f78', floor=4.8, bay=2.4)); return b
 
 
