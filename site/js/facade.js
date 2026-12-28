@@ -46,9 +46,9 @@ export const FACADE = `
   vec3 mirrored(vec3 r) {
     vec3 up = mix(uHaze, vec3(.17, .36, .66), 1. - exp(-max(r.y, 0.) * 2.4)), low = vec3(.17, .17, .165), c = mix(low, up, smoothstep(-.12, .06, r.y));
     if (near > 0.) {   // the houses across the street, 20 m away
-      vec2 t = vec2(-facing.z, facing.x); float out_ = max(abs(dot(r, facing)), .1), x = dot(vWall.xz, t) + dot(r.xz, t) / out_ * 20., y = vWall.y + r.y / out_ * 20., home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
-      vec3 wall = mix(vec3(.30, .20, .15), vec3(.50, .46, .38), step(.45, b) * (.5 + .5 * a)) * (.55 + .45 * max(-dot(uSunAt, facing), 0.) + .02 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); wall *= 1. - .62 * inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
-      c = mix(c, mix(mix(vec3(.20, .20, .20), wall, smoothstep(-.4, .1, y)), up, smoothstep(-.3, .3, y - 11. - 22. * a * a)), near * smoothstep(.03, .2, out_));
+      vec2 t = vec2(-facing.z, facing.x); float out_ = max(abs(dot(r, facing)), .1), x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / out_ * 20., y = vWall.y + r.y / out_ * 20., home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));
+      vec3 wall = mix(vec3(.24, .15, .11), vec3(.42, .38, .31), step(.45, b) * (.5 + .5 * a)) * (.42 + .58 * max(-dot(uSunAt, facing), 0.) + .02 * clamp(y, 0., 20.)); vec2 g = fract(vec2(x / 2.6, y / 3.4)); wall *= 1. - .62 * inside(.3, .7, g.x, .06) * inside(.25, .8, g.y, .05) * step(.8, y);
+      c = mix(c, mix(mix(vec3(.20, .20, .20), wall, smoothstep(-.4, .1, y)), c, smoothstep(-.3, .3, y - 11. - 22. * a * a)), near * smoothstep(.03, .2, out_));
     }
     return mix(vec3(.01, .014, .024), c, uDay);
   }
@@ -77,7 +77,7 @@ export const FACADE = `
       brick *= 1. + fine * ((a - .5) * .34 - .34 * step(.93, a)) + (s.r - .5) * .9; brick = mix(brick, brick * vec3(1.06, .97, .90), (fract(a * 17.) - .5) * fine);
       c = mix(brick, joint * (.75 + .5 * s.r), smoothstep(.62, .22, s.a)); tilt += rough * .75;
     } else {
-      c *= 1. + (s.r - .5) * (m == 5 ? .5 : .8); tilt += rough * (m == 5 ? .35 : .9);
+      c *= 1. + (s.r - .5) * (m == 5 ? .5 : m == 1 ? .55 : .8); tilt += rough * (m == 5 ? .35 : .9);
       if (cut > 0.) {   // blocks in courses, their joints a little open
         vec2 size = m == 2 ? vec2(1.05, .52) : vec2(1.22, .61); float row = floor(at.y / size.y), x = at.x / size.x + .5 * mod(row, 2.), id = floor(x); vec2 d = (.5 - abs(vec2(fract(x), fract(at.y / size.y)) - .5)) * size; float a = hash(vec3(id, row, face + 2.)), fade = 1. - smoothstep(.15, .5, wide.y);
         c *= 1. + (a - .5) * .13 * fade; vec2 j = 1. - smoothstep(cut * .5 - w, cut * .5 + w, d); j *= min(vec2(1.), cut / max(wide, .001)); c *= 1. - .5 * max(j.x, j.y);
@@ -95,27 +95,29 @@ export const FACADE = `
     return vec4(c, .55 / (1. + .16 * d) + 1.4 * glare);
   }
   /** Sets how a lit window shines: its lamp, seen on "c". Bulbs are warm, strip lights and screens are not. */
-  void light(vec3 c, float strength, float a, bool work) { lampTone = (a < .5 ? vec3(1., .69, .36) : a < .8 ? vec3(1., .80, .54) : a < .95 ? vec3(1., .92, .78) : vec3(.62, .78, 1.)); if (work) lampTone = mix(lampTone, vec3(1., .93, .78), .6); lampTone *= .35 + c; lamp = strength; }
+  void light(vec3 c, float strength, float a, bool work) { lampTone = (a < .5 ? vec3(1., .69, .36) : a < .8 ? vec3(1., .80, .54) : a < .95 ? vec3(1., .92, .78) : vec3(.62, .78, 1.)); if (work) lampTone = mix(lampTone, vec3(1., .93, .78), .6); lampTone *= .16 + 1.25 * c; lamp = strength; }
 
-  /** A window: frame, sashes, blinds or curtains, and the room behind. u is a place on it, from 0 to size. */
-  vec3 window(int k, vec2 u, vec2 size, vec2 w, vec2 slip, vec2 id, float face) {
+  /** A window: frame, sashes, blinds or curtains, and the room behind. u is a place on it, from 0 to size; "top" is its height right here, less under an arch. */
+  vec3 window(int k, vec2 u, vec2 size, float top, vec2 w, vec2 slip, vec2 id, float face) {
     float own = fract(vSeed * 13.7), a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)), on = step(.70, hash(vec3(id + .5, face)));
     //                        panes across and up                 half a bar, frame (m)
     vec4 S = k == 0 ? vec4(own > .62 ? 2. : 1., 2., own > .62 ? .07 : .025, .055) : k == 1 ? vec4(1., 2., .025, .06) : k == 2 ? vec4(own > .6 ? 2. : 1., own > .3 ? 2. : 3., .022, .06) : k == 4 ? vec4(own < .5 ? 3. : 2., 1., .03, .05) : k == 5 ? vec4(1., 2., .022, .06) : k == 6 ? vec4(max(2., floor(size.x / .52 + .5)), max(2., floor(size.y / .42 + .5)), .017, .045) : k == 7 ? vec4(size.x > 1.5 ? 2. : 1., 2., .035, .08) : vec4(2., 1., .025, .045);
     vec3 paint = k == 6 ? vec3(.10, .13, .12) : k == 5 ? vec3(.80) : own < .34 ? vec3(.055, .05, .045) : own < .72 ? vec3(.66, .65, .61) : own < .86 ? vec3(.22, .19, .15) : vec3(.08, .13, .11); if (k == 8 || k == 4 && own < .7) paint = vec3(.40, .41, .42);
-    vec2 cut = size / S.xy, e = abs(fract(u / cut + .5) - .5) * cut; float edge = 1. - inside(S.w, size.x - S.w, u.x, w.x) * inside(S.w, size.y - S.w, u.y, w.y), bars = max(1. - smoothstep(S.z - w.x, S.z + w.x, e.x), 1. - smoothstep(S.z - w.y, S.z + w.y, e.y)); bars *= min(1., S.z * 2.5 / max(w.x, w.y)); float frame = max(edge, bars);
+    vec2 cut = size / S.xy, e = abs(fract(u / cut + .5) - .5) * cut; float edge = 1. - inside(S.w, size.x - S.w, u.x, w.x) * inside(S.w, top - S.w, u.y, w.y), bars = max(1. - smoothstep(S.z - w.x, S.z + w.x, e.x), 1. - smoothstep(S.z - w.y, S.z + w.y, e.y)); bars *= min(1., S.z * 2.5 / max(w.x, w.y)); float frame = max(edge, bars);
     vec2 pane = floor(u / cut); vec3 c; float level;
     // Behind the glass: a blind drawn part of the way, curtains, or neither.
     float blind = b < .38 ? 0. : b < .92 ? .12 + .55 * fract(b * 9.) : 1., drawn = k == 6 ? 0. : smoothstep(-w.y, w.y, u.y - size.y * (1. - blind)), curtain = k == 6 || a > .42 ? 0. : 1. - inside(size.x * (.10 + .3 * fract(a * 31.)), size.x * (.90 - .3 * fract(a * 47.)), u.x + .03 * sin(u.y * 3.), w.x + .01);
     if (w.x < .05) { vec4 r = room(u, size, slip, vec3(id, face), k == 6 ? 7. : 4., .8); c = r.rgb; level = r.w; } else { c = vec3(.45, .40, .33); level = .5; }
     c = mix(c, vec3(.66, .62, .54) * (.86 + .14 * sin(u.x * 42.) * (1. - smoothstep(.01, .04, w.x))), curtain); c = mix(c, vec3(.74, .71, .63) * (1. - .10 * step(.5, fract(u.y / .05)) * (1. - smoothstep(.006, .02, w.y))), drawn); level = mix(mix(level, .42, curtain), .48, drawn);
     light(c, on * level * 1.5 * (1. - frame), fract(a * 7. + b), k == 2 && vTop > 0. && vWall.y > 25. || k == 8);
-    float seen = mix(.12 + .10 * a, .52, max(curtain * .9, drawn)); seen *= 1. - .35 * smoothstep(.35, 0., size.y - u.y); c *= seen; if (S.y > 1.5 && S.y < 2.5) c *= 1. - .4 * inside(cut.y - .13, cut.y, u.y, w.y);   // the upper sash shades the lower one
-    warp = (vec3(hash(vec3(id + pane * .37, face + 1.)), hash(vec3(id + pane * .53, face + 2.)), hash(vec3(id - pane * .71, face + 4.))) - .5) * .035; shine = .62 * (1. - frame); return mix(c, paint, frame);
+    float seen = mix(.04 + .07 * a, .30 + .14 * fract(a * 5.), max(curtain * .85, drawn)); seen *= 1. - .35 * smoothstep(.35, 0., size.y - u.y); c *= seen; if (S.y > 1.5 && S.y < 2.5) c *= 1. - .4 * inside(cut.y - .13, cut.y, u.y, w.y);   // the upper sash shades the lower one
+    warp = (vec3(hash(vec3(id + pane * .37, face + 1.)), hash(vec3(id + pane * .53, face + 2.)), hash(vec3(id - pane * .71, face + 4.))) - .5) * .035; shine = .54 * (1. - frame); return mix(c, paint, frame);
   }
   /** Rolling shutters. */
   vec3 shutter(vec2 u, vec2 w, float a) { float f = u.y / .085, fine = 1. - smoothstep(.02, .06, w.y); tilt.y += cos(f * 6.2832) * .8 * fine; vec4 s = surface(u, 7); return mix(vec3(.36, .37, .37), vec3(.24, .27, .30), step(.6, a)) * (.8 + .5 * s.r) * (1. - .3 * fine * step(.85, fract(f))); }
   const vec3 CLOTH[8] = vec3[8](vec3(.03, .10, .06), vec3(.20, .02, .03), vec3(.02, .035, .10), vec3(.025, .025, .028), vec3(.36, .03, .02), vec3(.03, .12, .09), vec3(.16, .07, .03), vec3(.30, .28, .24));
+
+  const vec3 GOODS[8] = vec3[8](vec3(.62, .55, .42), vec3(.05, .07, .14), vec3(.42, .08, .05), vec3(.52, .33, .08), vec3(.09, .18, .10), vec3(.74, .72, .66), vec3(.07, .065, .06), vec3(.36, .20, .11));
 
   /** A shop. q: metres from its left edge and up, wide_: its width, top: where the opening ends and the sign begins. */
   vec3 shopFront(vec3 c, vec3 tone, vec2 q, float wide_, float id, vec2 w, vec2 slip, vec2 ray, float top, float face) {
@@ -135,15 +137,15 @@ export const FACADE = `
         else {
           // Goods stand right behind the glass, shelves with more along the walls further in.
           r = room(vec2(p.x - L, p.y), vec2(R - L, top - .2), slip, vec3(id, face, 5.), 4.5, 0.); vec2 in_ = p + slip * .4; float col = .34 + .5 * fract(b * 7.), n = floor(in_.x / col), g = hash(vec3(n, id, face + 31.)), x = (in_.x / col - n - .5) * col, tall = .25 + 1.05 * g * (.4 + .6 * step(.3, b)), y = in_.y - sill - .05;
-          vec3 hue = .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + hash(vec3(n, id, face + 37.)))); hue = mix(vec3(dot(hue, vec3(.33))), hue, b < .5 ? .55 : .22) * (.45 + .75 * fract(g * 13.));
+          vec3 hue = GOODS[int(hash(vec3(n, id, face + 37.)) * 7.99)] * (.8 + .4 * fract(g * 13.)) * (.55 + .6 * smoothstep(-.1, 1.4, y));
           float body = b < .45 ? line(x, col * .40, w.x) * inside(0., tall, y, w.y) : max(line(x, col * .30 * (1. - .35 * smoothstep(tall * .5, tall * .8, y)), w.x) * inside(0., tall * .8, y, w.y), 1. - smoothstep(.085 - w.x, .085 + w.x, length(vec2(x, y - tall * .92))));
-          vec2 back = p + slip * 2.6, sh = vec2(back.x / .22, back.y / .46), si = floor(sh), sf = fract(sh); float has = hash(vec3(si, face + id)); vec3 goods = .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + has * 3.)); goods = mix(vec3(.4), goods, .5) * (.4 + .6 * has); vec3 shelves = mix(r.rgb * .8, goods, inside(.08, .92, sf.x, w.x * 4.) * inside(.08, .35 + .5 * has, sf.y, w.y * 2.)) ; shelves *= 1. - .5 * inside(0., .07, sf.y, w.y * 2.);
+          vec2 back = p + slip * 2.6, sh = vec2(back.x / .22, back.y / .46), si = floor(sh), sf = fract(sh); float has = hash(vec3(si, face + id)); vec3 goods = GOODS[int(fract(has * 23.) * 7.99)]; vec3 shelves = mix(r.rgb * .8, goods, inside(.06, .94, sf.x, w.x * 4.) * inside(.08, .40 + .45 * has, sf.y, w.y * 2.)) * (.55 + .45 * smoothstep(1., .55, sf.y)) ; shelves *= 1. - .5 * inside(0., .07, sf.y, w.y * 2.);
           vec3 in3 = back.y > .1 && back.y < 2.4 && b < .75 ? mix(shelves, r.rgb, smoothstep(.10, .3, max(w.x, w.y) * 4.)) : r.rgb; in3 = mix(in3, hue, body * (door ? 0. : 1.)); in3 = mix(in3, vec3(.45, .38, .30), door ? 0. : inside(sill - .1, sill + .05, in_.y, w.y)); bright = mix(max(r.w, .5), .95, body);
           float rim = door ? max(1. - inside(dx + .07, dx + dw - .07, p.x, w.x), max(line(p.y - 2.2, .05, w.y), max(line(p.y - .12, .14, w.y), line(p.y - 1.02, .025, w.y)))) : max(max(1. - inside(L + .05, R - .05, h.x, w.x), line(abs(fract((h.x - L) / pw + .5) - .5) * pw, .025, w.x)), max(line(h.y - sill, .035, w.y), max(line(h.y - top + .03, .06, w.y), top > 2.9 ? line(h.y - 2.6, .03, w.y) : 0.)));
           float poster = door || a > .55 ? 0. : inside(.25, .75, h.x - L - floor(a * 9.) * .3, w.x) * inside(sill + .5, sill + 1.2, h.y, w.y); in3 = mix(in3, mix(vec3(.75, .72, .62), hue * 1.2, step(.3, a)) , poster);
-          float low = door ? 0. : 1. - smoothstep(sill - w.y, sill + w.y, h.y); s = in3 * (.20 + .30 * bright); gloss = .55 * (1. - rim) * (1. - low) * (1. - .7 * poster); s = mix(s, metal, rim); s = mix(s, mix(metal, tone, step(.5, fract(e * 9.))) * (.75 + .25 * inside(.06, .94, fract((h.x - L) / pw), .02)), low);
+          float low = door ? 0. : 1. - smoothstep(sill - w.y, sill + w.y, h.y); s = in3 * vec3(1.12, .97, .76) * (.16 + .46 * bright); gloss = .34 * (1. - rim) * (1. - low) * (1. - .7 * poster); s = mix(s, metal, rim); s = mix(s, mix(metal, tone, step(.5, fract(e * 9.))) * (.75 + .25 * inside(.06, .94, fract((h.x - L) / pw), .02)), low);
           if (door && gap < .5) { s = mix(metal, r.rgb * .3, .6 * step(sill, p.y)); gloss = .35; }
-          bright *= (1. - rim) * (1. - low); light(in3, bright * (d < .30 ? 0. : 1.15), fract(e * 5. + a), b > .7);
+          bright *= (1. - rim) * (1. - low); light(in3, bright * (d < .30 ? 0. : 1.15), fract(e * 5. + a) * .94, b > .7);
         }
       }
       // The sides of the opening, and the shadow of its upper edge.
@@ -168,16 +170,16 @@ export const FACADE = `
   }
 
   /** The wall from close by. n: how many windows fit between its ends, 0 if unknown. */
-  vec3 closeUp(int k, vec2 at, vec2 wide, vec2 run, vec2 g, vec2 cell, vec4 p, float n, bool holes, float last, float face, vec3 fn, float high, float foot, vec3 wall, vec3 trim, vec3 board, float unit) {
+  vec3 closeUp(int k, vec2 at, vec2 wide, vec2 run, vec2 g, vec2 cell, vec4 p, float n, float start, bool holes, float last, float face, vec3 fn, float high, float foot, vec3 wall, vec3 trim, vec3 board, float unit) {
     vec3 v = normalize(vWall - cameraPosition); vec2 t = vec2(-fn.z, fn.x), w = max(wide * .6, .002), turn, spot; float sun = dot(uSunAt, fn); vec2 slip = vec2(dot(v.xz, t), v.y) / max(abs(dot(v, fn)), .14), ray = clamp(vec2(dot(uSunAt.xz, t), uSunAt.y) / max(sun, .1), -4., 4.);
     float below = high - at.y, own = vSeed, own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3), fine = 1. - smoothstep(.03, .07, max(wide.x * .4, wide.y)); bool street = vFront > 1.5, over = vFront > .9, shops = vFront > 3.5; tilt = vec2(0.); veil = 0.; lamp = 0.;
     float warmth = vPaint.g / max(vPaint.r, .001), bright = dot(vPaint, vec3(.3, .59, .11));
     int m = k == 0 ? 0 : k == 1 ? (bright > .3 ? (own2 < .5 ? 1 : 0) : warmth > .33 && bright < .2 ? 2 : warmth < .6 ? 0 : 4) : k == 2 ? (bright < .42 ? 6 : 1) : k == 4 ? (warmth < .64 || bright > .5 ? 0 : 3) : k == 5 ? (warmth < .6 ? 0 : 7) : k == 6 ? (warmth < .5 || own2 < .3 ? 0 : own2 < .65 ? 3 : 4) : 5;
     vec3 c = wall; bool base = k == 2 && street && at.y < cell.y + .1 && !shops;
     if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * fine * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
-    else if (k == 3) c = wall; else c = skin(wall, m, at, wide, face, m == 1 || m == 6 ? (base ? .045 : k == 1 ? 0. : .008) : m == 2 && own3 > .4 ? .006 : 0.);
+    else if (k == 3) c = wall; else c = skin(wall, m, at, wide, face, m == 1 || m == 6 ? (base ? .045 : k == 1 ? .005 : .010) : m == 2 && own3 > .4 ? .006 : 0.);
     if (k == 8 && m == 5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .008, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .008, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .55 * max(d.x, d.y); }
-    float dirt = surface(at + face * 3.1, 7).r - .5; c *= 1. + dirt * (k == 3 || k == 8 ? .10 : .34) * (1. - .5 * uDay * 0.);
+    float dirt = surface(at + face * 3.1, 7).r - .5; c *= 1. + dirt * (k == 3 || k == 8 ? .10 : k == 7 || m == 3 || m == 1 ? .20 : .32);
     vec3 plain = c;
 
     vec2 id = floor(g), q = (g - id) * cell, lo = p.xz * cell, hi = p.yw * cell; float D = DEEP[k], arch = 0.; int what = holes && at.y > foot && id.y < last ? 1 : 0;   // 0 nothing 1 a window 2 a house door 3 a lobby 4 a low window with bars 5 a gate
@@ -210,8 +212,8 @@ export const FACADE = `
     }
 
     if (k == 3) {   // a curtain wall: thin posts, a panel in front of each floor slab, glass, and offices with strip lights
-      bool hall = street && at.y < 5.; float who = hash(vec3(id, face + vSeed * 91.)), area = hash(vec3(floor(g / vec2(4., 3.)), face)), y = hall ? at.y : q.y, slab = hall ? line(at.y - 4.85, .28, w.y) : 1. - smoothstep(lo.y - w.y, lo.y + w.y, y), post = jut(vec2(q.x < cell.x * .5 ? q.x : q.x - cell.x, 0.), vec2(slip.x, 0.), vec2(-.035, -9.), vec2(.035, 9.), .10, w, turn, spot), rail = max(line(y - (hall ? 2.7 : lo.y), .03, w.y), hall ? line(y - .06, .08, w.y) : line(y, .02, w.y)); post *= min(1., .16 / wide.x); rail *= min(1., .08 / wide.y);
-      vec3 tint = clamp(vPaint * 1.25, 0., 1.), pan = vPaint * (.34 + .46 * (.25 + .35 * who + .3 * area)); float drop = who < .4 ? .15 + .7 * fract(who * 17.) : 0., on = hall ? 1. : max(step(.70, hash(vec3(id + .5, face))), step(.74, area));
+      bool hall = street && at.y < 5.; vec2 key = id + vec2(start, 0.); float who = hash(vec3(key, face + vSeed * 91.)), area = hash(vec3(floor(key / vec2(4., 3.)), face)), y = hall ? at.y : q.y, slab = hall ? line(at.y - 4.85, .28, w.y) : 1. - smoothstep(lo.y - w.y, lo.y + w.y, y), post = jut(vec2(q.x < cell.x * .5 ? q.x : q.x - cell.x, 0.), vec2(slip.x, 0.), vec2(-.035, -9.), vec2(.035, 9.), .10, w, turn, spot), rail = max(line(y - (hall ? 2.7 : lo.y), .03, w.y), hall ? line(y - .06, .08, w.y) : line(y, .02, w.y)); post *= min(1., .16 / wide.x); rail *= min(1., .08 / wide.y);
+      vec3 tint = clamp(vPaint * 1.25, 0., 1.), pan = vPaint * (.34 + .46 * (.25 + .35 * who + .3 * area)); float drop = who < .4 ? .15 + .7 * fract(who * 17.) : 0., on = hall ? 1. : max(step(.84, hash(vec3(key + .5, face))), step(.93, area));
       vec2 u = vec2(q.x, hall ? at.y : q.y - lo.y); vec2 far = u + slip * .1; float d = (slip.y > 0. ? (hall ? 4.6 : hi.y - lo.y + .25) - u.y : u.y + (hall ? 0. : .5)) / max(abs(slip.y), .02), deep = min(d, hall ? 9. : 8.); vec2 h = at + slip * deep; vec3 in_ = deep < d ? vec3(.55, .54, .50) * (.8 + .2 * step(.5, fract(h.x / 5.))) : slip.y > 0. ? vec3(.62) : vec3(.24, .23, .22); float strips = slip.y > 0. && deep >= d ? line(fract(deep / 2.4) - .5, .06, .02) * step(.2, fract(h.x / 1.5)) : 0.;
       float blind = hall ? 0. : smoothstep(-w.y, w.y, u.y - (hi.y - lo.y) * (1. - drop)); in_ = mix(in_, vec3(.7), blind); light(in_, on * (1. - slab) * (mix(.50 / (1. + .06 * deep) + strips, .5, blind)), .85, true); lampTone = mix(lampTone, lampTone * tint * 1.6, .35);
       c = mix(pan, in_ * tint * .30, hall ? .7 : .30 + .3 * blind); c = mix(c, vPaint * .52 * (1. + dirt * .2), slab); c = mix(c, vPaint * .55 + .03, max(rail, post)); tilt = mix(vec2(0.), turn, post); shine = mix(.85, .45, slab) * (1. - .8 * max(rail, post)); lamp *= 1. - max(rail, post); warp = (vec3(who, area, fract(who * 13.)) - .5) * .03; bend = vec3(t.x * tilt.x, tilt.y, t.y * tilt.x); return c;
@@ -221,7 +223,7 @@ export const FACADE = `
       vec2 mid = (lo + hi) * .5, half_ = (hi - lo) * .5; float over_ = arch > 0. ? arch * (1. - sqrt(max(0., 1. - pow(clamp((q.x - mid.x) / half_.x, -1., 1.), 2.)))) : 0., open = inside(lo.x, hi.x, q.x, w.x) * inside(lo.y, hi.y - over_, q.y, w.y); vec2 h = q + slip * D; bool door = what == 2 || what == 3 || what == 5;
       if (open < 1.) {   // what frames the opening
         if (!door && k != 8) {
-          vec2 a = vec2(lo.x - .07, lo.y - .13), b = vec2(hi.x + .07, lo.y); if (k == 4) { a.x = lo.x; b.x = hi.x; } float s = jut(q, slip, a, b, sillDepth, w, turn, spot); c = mix(c, k == 5 ? vec3(.78) : trim * (1.04 + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, sillDepth, w) * (1. - s)); c *= 1. - .16 * inside(lo.y - .95, lo.y - .13, q.y, .12) * inside(lo.x, hi.x, q.x, .06) * (.5 - dirt * 2.);   // the sill, and where the rain runs off it
+          vec2 a = vec2(lo.x - .07, lo.y - .13), b = vec2(hi.x + .07, lo.y); if (k == 4) { a.x = lo.x; b.x = hi.x; } float s = jut(q, slip, a, b, sillDepth, w, turn, spot); c = mix(c, k == 5 ? vec3(.78) : trim * (1.04 + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, sillDepth, w) * (1. - s)); c *= 1. - .30 * step(q.y, lo.y - .13) * smoothstep(1.3, .0, lo.y - .13 - q.y) * inside(lo.x, hi.x, q.x, .10) * max(0., .15 - dirt * 1.6);   // the sill, and where the rain runs off it
         }
         float rise = q.y - hi.y + over_, along = q.x - mid.x;
         if (k == 1 || k == 2 && own2 > .55 || what == 2 && k != 5) {   // a lintel that sticks out like a small roof
@@ -234,7 +236,7 @@ export const FACADE = `
       }
       if (open > 0.) {
         vec2 lift = tilt; tilt = vec2(0.); float over2 = arch > 0. ? arch * (1. - sqrt(max(0., 1. - pow(clamp((h.x - mid.x) / half_.x, -1., 1.), 2.)))) : 0., seen = inside(lo.x, hi.x, h.x, w.x) * inside(what == 1 || what == 4 ? lo.y : -9., hi.y - over2, h.y, w.y); vec2 u = h - lo, size = hi - lo; vec3 s; float a = hash(vec3(id, face + 41.));
-        if (what == 1 || what == 4) s = window(k, u, size, w, slip, id + (what == 4 ? 60. : 0.), face); else if (what == 5) s = shutter(u, w, a); else s = doorway(u, size, w, slip, what - 2, k == 1 || k == 5 ? fract(face * .37 + own) : a);
+        if (what == 1 || what == 4) s = window(k, u, size, size.y - over2, w, slip, id + (what == 4 ? 60. : 0.), face); else if (what == 5) s = shutter(u, w, a); else s = doorway(u, size, w, slip, what - 2, what == 3 ? fract(face * .37) : k == 1 || k == 5 ? fract(face * .37 + own) : a);
         if (what > 1 && at.y + slip.y * D < 0.) s = vec3(.22);
         // The sides of the opening, and the shadow of its edge on what lies back in it.
         vec2 lit = h + ray * D; veil = 1. - inside(lo.x, hi.x, lit.x, w.x + .01) * (1. - smoothstep(-.01 - w.y, .01 + w.y, lit.y - hi.y + over2));
@@ -274,15 +276,15 @@ export const FACADE = `
     int k = int(clamp(vKind, 0., 8.)); vec2 cell = GRID[k] * (.93 + .14 * vSeed); vec4 p = PANE[k];
     float high = vWall.y / max(vTop, .02), below = high - vWall.y, shop = step(3.5, vFront), roofline = k == 3 || k == 8 ? .4 : .9, foot = shop > 0. ? max(2.6, min(4.6, high - .1)) : k == 1 && vFront > 1.5 && high > 8. ? 2.2 : 0., n = 0.;   // height of the building; metres down from its top; where its floors start
     // Whole bays fill the wall and whole floors its height, if both are known.
-    if (run.y > 0.) { n = floor(run.y / cell.x + .5); cell.x = run.y / max(n, 1.); } float room_ = high - foot - roofline; if (high < 40. && room_ > cell.y * .6) cell.y = room_ / max(1., floor(room_ / cell.y + .5)); bool holes = run.y <= 0. || n > .5;
-    vec2 g = vec2((run.y > 0. ? run.x : at.x) / cell.x, (at.y - foot) / cell.y), f = fract(g), aa = wide / cell; float fine = max(aa.x, aa.y), last = floor(room_ / cell.y + .02);
+    if (run.y > 0.) { n = max(floor(run.y / cell.x + .5), step(k == 3 || k == 8 ? 0. : .42 * cell.x, run.y)); cell.x = run.y / max(n, 1.); } float room_ = high - foot - roofline; if (high < 40. && room_ > cell.y * .6) cell.y = room_ / max(1., floor(room_ / cell.y + .5)); bool holes = run.y <= 0. || n > .5;
+    vec2 g = vec2((run.y > 0. ? run.x : at.x) / cell.x, (at.y - foot) / cell.y), f = fract(g), aa = wide / cell; float fine = max(aa.x, aa.y), last = floor(room_ / cell.y + .02), start = run.y > 0. ? floor((at.x - run.x) / cell.x + .37) : 0.; vec2 key = floor(g) + vec2(start, 0.);   // key tells windows apart on neighbouring walls too
     float sharp = 1. - smoothstep(.30, .85, fine);
     vec3 wall = mix(vec3(dot(vPaint, vec3(.3, .59, .11))), vPaint, k == 3 ? 1. : .72) * (k == 3 ? 1. : 1.22); float grain = hash(vec3(floor(at / vec2(.9, .45)), face)) - .5, blotch = hash(vec3(floor(at / vec2(7., 9.)), face + 3.)) - .5;
     wall *= 1. + (grain * .10 * (1. - smoothstep(.2, .9, wide.y)) * smoothstep(.02, .10, wide.y) + blotch * .05 * smoothstep(.02, .2, wide.y)) * (k == 3 ? .3 : 1.);
     float base = shop * (1. - step(foot, vWall.y)), all = (p.y - p.x) * (p.w - p.z);
     float body = step(floor(g.y) + .5, last) * step(k == 5 ? .6 : 1., vWall.y) * (holes ? 1. : 0.); if (below > high * .999) body = 0.;
-    float who = hash(vec3(floor(g), face + vSeed * 91.)); vec3 pan = mix(vec3(.030, .040, .052), vec3(.16, .17, .17), who * who * .7);   // blinds and dark rooms
-    float area = hash(vec3(floor(g / vec2(4., 3.)), face)); if (k == 3) pan = mix(vPaint * .34, vPaint * .80, .25 + .35 * who + .3 * area);
+    float who = hash(vec3(key, face + vSeed * 91.)); vec3 pan = mix(vec3(.030, .040, .052), vec3(.16, .17, .17), who * who * .7);   // blinds and dark rooms
+    float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) pan = mix(vPaint * .34, vPaint * .80, .25 + .35 * who + .3 * area);
     vec3 trim = k == 0 || k == 1 || k == 7 ? mix(wall, vec3(.60, .55, .47), .38) : k == 5 ? vec3(.80) : k == 3 ? vPaint * .55 : wall * .82;
     bool bare = (k == 0 || k == 1 || k == 7) && vFront > .4 && vFront < .6 && high < 32. && hash(vec3(floor(g.x), face, vSeed)) > .16; if (bare) holes = false;   // most side walls between neighbours have few windows
     float unit = 5.2, nr = 0.; vec3 tone = vec3(0.); if (base > 0.) { if (run.y > 0.) unit = run.y / max(1., floor(run.y / 5.6 + .5)); float X = (run.y > 0. ? run.x : at.x) / unit; nr = floor(X); tone = mix(wall * .6, (vec3(hash(vec3(nr, face, 1.)), hash(vec3(nr, face, 2.)), hash(vec3(nr, face, 3.))) * .6 + .25) * vec3(.42, .30, .26), .5); }
@@ -303,11 +305,11 @@ export const FACADE = `
       c = mix(away, mid, sharp); shine = (k == 3 ? .85 : .5) * mix(all * body * (k == 3 ? 1. : .35), pane * (1. - iron), sharp);
       if (k == 4 && vSeed > .45) c *= 1. - .22 * inside(.0, .10, f.y, w) * sharp;                             // balcony and floor edges
       if (base > 0.) { float bay = (run.y > 0. ? run.x : at.x) / unit - nr, glassy = inside(.06, .94, bay, .02) * inside(.5, foot - 1.3, vWall.y, .1), sign = inside(foot - 1.2, foot - .2, vWall.y, .08), s = 1. - smoothstep(.12, .5, wide.x / unit); c = mix(c, mix(mix(wall * .7, vec3(.05, .055, .06), glassy), tone, sign), s); shine = mix(shine, glassy * .4, s); lamp = glassy * .42 * s * step(.30, hash(vec3(nr, face, 13.))); lampOn = 1.; }
-      else { lamp = pane * step(.70, hash(vec3(floor(g) + .5, face))) * .8; lampOn = sharp; }
+      else { lamp = pane * (k == 3 ? max(step(.84, hash(vec3(key + .5, face))), step(.93, area)) : step(.70, hash(vec3(floor(g) + .5, face)))) * .8; lampOn = sharp; }
       if (k != 3 && k != 8 && k != 5) c = mix(c, trim, .75 * (1. - smoothstep(.75, .85 + wide.y, below)) * step(5., high)) * (1. - .38 * inside(.80, 1.25, below, .05 + wide.y * .5) * step(5., high));            // cornice, and the shade under it
     }
     if (close > 0.) {
-      float shine0 = shine, lamp0 = lamp; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil *= close; bend *= close;
+      float shine0 = shine, lamp0 = lamp; near = close; shine = 0.; vec3 d = closeUp(k, at, wide, run, g, cell, p, n, start, holes, last, face, fn, high, foot, wall, trim, tone, unit); lampOn = mix(lampOn, 1., close); lamp = mix(lamp0, lamp, close); shine = mix(shine0, shine, close); veil *= close; bend *= close;
       c = mix(c, d, close);
     }
     c = mix(c * (1. - .3 * ironShade), vec3(.035, .036, .04), iron); shine *= 1. - iron; lamp *= 1. - .8 * iron; return c * dim;
