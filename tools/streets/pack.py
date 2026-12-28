@@ -1,6 +1,6 @@
 """Packs roads, sidewalks, painted lines and curbs for the close-up view.
 
-usage: python3 tools/streets/pack.py WORK site/data EXTRA_JSON      (needs numpy and shapely; run read.py and lines.py first)
+usage: python3 tools/streets/pack.py WORK site/data EXTRA_JSON      (needs numpy and shapely; run read.py and lines.py first, and tools/shapes, because sidewalks are led up to the houses)
 
 site/data/g/{i/3}_{j/3}.json holds, for every square of 2000 m, the base64 of deflated bytes: two lengths (4 bytes each), then
 1. the ground, in 16 tiles of 500 m, row by row: number of surfaces, and for each its kind (0 road, 1 sidewalk, 2 plaza), the way it runs (180 degrees = 256),
@@ -11,6 +11,7 @@ EXTRA_JSON gets the signals and mailboxes for tools/things/pack.py.
 """
 import base64
 import collections
+import functools
 import json
 import os
 import pickle
@@ -48,11 +49,42 @@ def filled(g):
 def clean(g, least): return [p for p in polygons(g) if p.area > least]
 
 
+@functools.lru_cache(16)
+def houses(i, j):
+    """Outlines of a square's buildings in site/data/d/, in metres; see read() and city() in site/js/shapes.js."""
+    f = f'{site}/d/{i // 3}_{j // 3}.json'; v = json.load(open(f)).get(f'{i}_{j}') if os.path.exists(f) else None
+    if not v: return np.array([], object)
+    b = np.frombuffer(zlib.decompress(base64.b64decode(v), -15), np.uint8); B, R, C = np.frombuffer(b[:12].tobytes(), '<u4').tolist(); roofs = b[28:28 + B].tolist(); at = 28 + 5 * B
+    two = lambda a, n: b[a:a + n].astype(np.int64) | b[a + n:a + 2 * n].astype(np.int64) << 8; signed = lambda v: np.where(v & 1, -(v + 1 >> 1), v >> 1).tolist()
+    n = two(at, R).tolist(); at += 5 * R; dx, dy = signed(two(at, C)), signed(two(at + 2 * C, C)); r = c = bx = by = 0; out = []
+    for many in roofs:
+        bx += dx[c]; by += dy[c]; first = r
+        for r in range(first, first + many):
+            x, y, ring = bx, by, []
+            for q in range(n[r]):
+                if q == 3 and n[r] == 4: x, y = ring[0][0] + ring[2][0] - ring[1][0] + dx[c], ring[0][1] + ring[2][1] - ring[1][1] + dy[c]
+                elif q or r > first: x += dx[c]; y += dy[c]
+                ring.append((x, y)); c += 1
+            if len(ring) > 2: out.append(shapely.Polygon([(i * CELL + u / 10, j * CELL + v / 10) for u, v in ring]))
+        r = first + many
+    return shapely.make_valid(np.array(out, object))
+
+
+def paved(r, s, p, m, wide, i, j):
+    """The sidewalk reaches the houses, and is also there where the city's drawing has none although houses stand close to the curb, as under elevated lines."""
+    h = np.concatenate([houses(i + a, j + b) for a in (-1, 0, 1) for b in (-1, 0, 1)]); h = h[shapely.intersects(h, wide)]
+    if not len(h): return s
+    join, cut, both, grow = shapely.union_all, shapely.difference, shapely.intersection, lambda g, by: shapely.buffer(g, by, quad_segs=2)   # without a grid, which makes these five times slower; whole() puts the result on one
+    h = join(grow(h, .05)); bare = join([p, m, r]); curb = cut(both(grow(r, 5.5), grow(h, 5.5)), join([bare, h])); lone = cut(curb, grow(s, 5)); s = join([s, both(curb, grow(lone, 6))])
+    gap = cut(both(shapely.buffer(shapely.buffer(join([s, h]), 1.7, join_style='mitre'), -1.7, join_style='mitre'), grow(s, 3.6)), join([bare, shapely.buffer(h, -.3)])); return whole(shapely.set_precision(join([s, gap]), .01))
+
+
 def cell(job):
     i, j = job; box = shapely.box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL); wide = box.buffer(30, join_style='mitre')
     def near(t): k = t[1].query(wide); return shapely.union_all(shapely.intersection(shapely.buffer(t[0][k], .01), wide), grid_size=.01) if len(k) else shapely.Polygon()
     r, s, m, p = near(road), near(side), near(median), near(plaza); r = less(less(r, m), p)
     r = plain(shapely.buffer(shapely.buffer(r, .15, join_style='mitre'), -.15, join_style='mitre'), .1); slim = less(m, shapely.buffer(shapely.buffer(m, -1.6), 1.7)); s = less(less(shapely.union_all([whole(s), whole(slim)], grid_size=.01), r), p)
+    s = less(less(paved(r, s, p, m, wide, i, j), r), p)
     tuck = lambda g, by: plain(whole(shapely.intersection(shapely.buffer(g, 1.1, join_style='mitre'), whole(shapely.union_all([g, r], grid_size=.01)), grid_size=.01)), by); s, p = tuck(filled(s), .35), tuck(filled(p), .35); out = bytearray(); X, Y = i * CELL, j * CELL; blocks = []
     for kind, g in ((1, s), (2, p)):   # a whole block's sidewalk runs one way
         for q in clean(g, 1.5): blocks.append((kind, q, turn(q)))
@@ -98,14 +130,15 @@ def bundles(marks, runs, X, Y):
         bytes(int(p / 12 * 256) & 255 for p in ph) + bytes(min(len(g), 255) for g in ls) + bytes(place[k, w] for k, w, _ in each) + two([o * 100 + 32768 for *_, o in each])
 
 
-def setup(work):
-    global road, side, median, plaza, lines
+def setup(work, data):
+    global road, side, median, plaza, lines, site
+    site = data
     tree = lambda n: (lambda g: (g, shapely.STRtree(g)))(shapely.from_wkb(pickle.load(open(f'{work}/{n}.pkl', 'rb'))[0])); road, side, median, plaza = map(tree, ('road', 'side', 'median', 'plaza')); lines = pickle.load(open(f'{work}/lines.pkl', 'rb'))
 
 
 if __name__ == '__main__':
     work, site, extra = sys.argv[1:4]; only = [tuple(map(int, a.split('_'))) for a in sys.argv[4:]]; lines = pickle.load(open(f'{work}/lines.pkl', 'rb')); files = collections.defaultdict(dict); size = np.zeros(2, int)
-    with ProcessPoolExecutor(4, initializer=setup, initargs=(work,)) as pool:
+    with ProcessPoolExecutor(4, initializer=setup, initargs=(work, site)) as pool:
         for i, j, text, *n in pool.map(cell, only or sorted(lines)): files[f'{i // 3}_{j // 3}'][f'{i}_{j}'] = text; size += n
     os.makedirs(f'{site}/g', exist_ok=True); total = 0
     for k, v in files.items(): t = json.dumps(v, separators=(',', ':')); total += len(t); open(f'{site}/g/{k}.json', 'w').write(t)

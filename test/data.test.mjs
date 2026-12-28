@@ -228,6 +228,7 @@ test('stoops, awnings and sheds stand on the fronts of buildings and stay out of
   for (const [kind, size] of [['sheds', 2], ['cafes', 3]]) { const a = new Uint16Array(new Uint8Array(Buffer.from(real[kind][k], 'base64')).buffer); assert.ok(a.length > 0); for (let q = 0; q < a.length; q += size) assert.ok([-1, 0, 1].some(i => [-1, 0, 1].some(j => mids.has(a[q] + i + '_' + (a[q + 1] + j)))), `${kind} at a wall that is no longer there: run tools/fronts/pack.mjs again`); }
   P.keep(k, walls); const { list } = await P.places(k, null, await unzip(json('g/-1_-2.json')[k]), real), many = {}; assert.ok(list.every(Number.isFinite)); for (let q = 0; q < list.length; q += P.ROW) many[list[q]] = (many[list[q]] || 0) + 1;
   assert.ok(many[P.STOOP] > 2000 && many[P.AWNING] > 500 && many[P.SHED] > 300 && many[P.ESCAPE] > 1000, JSON.stringify(many));
+});
 
 test('street signs unpack onto poles with known faces, and the corner of 5 Av and Broadway says so', async () => {
   const code = f => fs.readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8').replace(/^import .*$/gm, ''), { open, unpack } = await import('data:text/javascript,' + encodeURIComponent(code('corner-signs.js'))), index = json('c/index.json'), book = await open(index); let poles = 0, stops = 0, corner = null;
