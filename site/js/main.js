@@ -593,7 +593,7 @@ async function start() {
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (params.has('test')) import('./phone-test.js').then(m => m.tour({ look, renderer, careful, S }));
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
-  for (let i = 0; i < 80 && !params.has('still') && (i < 2 || ready.waiting); i++) await new Promise(ok => setTimeout(ok, 100));   // until there is something to see
+  for (let i = 0; i < 80 && !params.has('still') && (i < 2 || ready.gone); i++) await new Promise(ok => setTimeout(ok, 100));   // until there is something to see
   $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
 }
 start().catch(e => { console.error(e); $('loading').querySelector('p').textContent = 'The map couldn’t load. Check your connection and reload the page.'; });
