@@ -30,12 +30,13 @@ export const WINDOWS = `
     if (units > 1.5 && s > .5 && s < 2.5) parts.x = 2.; if (split > 0.) units = 1.;
   }
   /** How far a blind is drawn down in a window, 0 to 1. The same number near and far, so that nothing changes as one comes closer. */
-  float drawn(vec2 id, float face) { float b = hash(vec3(id, face + 23.)); return b < .40 ? 0. : b < .86 ? .10 + .62 * fract(b * 9.) : 1.; }
+  float shades = 1., lampAlways = 0.;   // for icons.js: fewer blinds; every window lit, because it says by itself which are
+  float drawn(vec2 id, float face) { float b = hash(vec3(id, face + 23.)); return shades * (b < .40 ? 0. : b < .86 ? .10 + .62 * fract(b * 9.) : 1.); }
   vec3 blindPaint(vec2 id, float face) { float a = fract(hash(vec3(id, face + 11.)) * 7.3); return a < .62 ? vec3(.80, .79, .74) : a < .80 ? vec3(.70, .62, .46) : a < .92 ? vec3(.46, .47, .47) : vec3(.30, .22, .15); }
 
   /** A window: frame, sashes, blinds or curtains, and the room behind. u is a place on it, from 0 to size; "top" is its height right here, less under an arch. */
   vec3 window(int k, vec2 u, vec2 size, float top, vec2 w, vec2 slip, vec2 id, float face) {
-    float a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)), on = step(.70, hash(vec3(id + .5, face))), px = max(w.x, w.y); vec3 paint = framePaint();
+    float a = hash(vec3(id, face + 11.)), b = hash(vec3(id, face + 23.)), on = max(lampAlways, step(.70, hash(vec3(id + .5, face)))), px = max(w.x, w.y); vec3 paint = framePaint();
     // Units side by side with a post between them, sashes above each other, bars across and up in each.
     float X = u.x / size.x, l = 0., r = 1., units, split; bool two, steel = sA.w > 4.5 && sA.w < 5.5; vec2 parts; sashes(size, units, split, two, parts); if (split > 0.) { l = X < split ? 0. : X < 1. - split ? split : 1. - split; r = l <= 0. ? split : l < .5 ? 1. - split : 1.; two = sA.w < 7.5 && (l <= 0. || r >= 1.); } else { l = clamp(floor(X * units), 0., units - 1.) / units; r = l + 1. / units; }
     float meet = size.y * (sA.w < .5 && fract(vSeed * 41.9) > .8 ? .64 : .5); bool low = two && u.y < meet; if (low && sA.w > 2.5 && sA.w < 3.5) parts = vec2(1.); vec2 q = u + slip * (low ? .045 : 0.), lo = vec2(l * size.x, two && !low ? meet - .02 : 0.), hi = vec2(r * size.x, low ? meet + .02 : top), rim = steel || sA.w > 3.5 && sA.w < 4.5 ? vec2(.032) : two ? vec2(.075, .06) : vec2(.05);

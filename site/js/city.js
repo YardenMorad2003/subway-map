@@ -43,15 +43,15 @@ function photographed(m, real, kind, lawns) {
       .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
   };
 }
-/** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. */
-function tiles(g, size) {
-  const p = g.attributes.position.array, all = g.index.array, lists = new Map(), out = [];
+/** The same shape cut into tiles of `size` metres that share its corners, so that tiles out of view are skipped. `ends` says where in the list of triangles each building ends; then every tile's `runs` say which triangles are whose. */
+function tiles(g, size, ends) {
+  const p = g.attributes.position.array, all = g.index.array, lists = new Map(), out = []; let who = 0;
   for (let i = 0; i < all.length; i += 3) {
-    const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = Math.floor((p[a] + p[b] + p[c]) / 3 / size) * 1000 + Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size); let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(all[i], all[i + 1], all[i + 2]);
+    const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = Math.floor((p[a] + p[b] + p[c]) / 3 / size) * 1000 + Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size); let l = lists.get(k); if (!l) lists.set(k, l = []); if (ends) { while (i >= ends[who]) who++; if (l.who !== who) { l.who = who; (l.runs ||= []).push(l.length); } } l.push(all[i], all[i + 1], all[i + 2]);
   }
   for (const l of lists.values()) {
     const t = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3(); for (const [name, a] of Object.entries(g.attributes)) t.setAttribute(name, a); t.setIndex(new THREE.BufferAttribute(new Uint32Array(l), 1));
-    for (const i of l) box.expandByPoint(v.fromArray(p, i * 3)); t.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); out.push(t);
+    for (const i of l) box.expandByPoint(v.fromArray(p, i * 3)); t.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); if (l.runs) t.runs = l.runs.map((start, i) => { const to = l.runs[i + 1] ?? l.length; return { start, count: to - start, box: boxOf(p, l, undefined, start, to) }; }); out.push(t);
   }
   return out;
 }
@@ -79,8 +79,8 @@ export class City {
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
     this.roofs = new Roofs(small, this, near); this.famous = new Famous(this.base, small, near, this.glass);
-    this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallFar.color = this.wallOwn.color = this.wallMat.color;   // see facade.js
-    this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = s => {
+    this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color; this.learnt = new Map();   // see facade.js
+    this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = this.wallNew.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y; vBy = position - vec3(spot.x, 0., spot.y); vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b;
@@ -146,7 +146,7 @@ export class City {
   async start() {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
-    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size)) { const part = m.clone(); part.geometry = t; this.boxed(part); this.icons.add(part); } this.changed = true; };
+    }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size, g.names && g.ends)) { const part = m.clone(); part.geometry = t; this.boxed(part); if (t.runs) { part.material = [this.wallNew, this.wallOwn]; part.userData.lists = [t.groups = [{ start: 0, count: t.index.count, materialIndex: 1 }], []]; } this.icons.add(part); } this.changed = true; };
     const b = await this.ask('base', 'base.json');
     const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
     this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
@@ -201,7 +201,7 @@ export class City {
     m.userData.box = boxOf(m.geometry.attributes.position.array, m.geometry.index.array, m.position); m.userData.on = true; m.frustumCulled = false; return m;
   }
   /** A mesh of only the triangles `list` of another one. */
-  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = m.material === this.wallOwn ? this.wallOwn : this.wallFar; part.userData = {}; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
+  some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(new THREE.BufferAttribute(list, 1)); part.geometry = g; part.material = m.material === this.wallOwn ? this.wallOwn : this.wallFar; part.userData = { own: m.material === this.wallOwn }; this.boxed(part); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
   /** A part of a square, in 3 x 3 tiles. The shape from afar comes first in its list of triangles, tall buildings before low ones, then the full shape of each tile (see Pile.done() in shapes.js). Which of them to draw is written into its groups anew for each picture, and for each shadow map. */
   levels(m, { tiles, tall, big, far }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }
@@ -216,23 +216,30 @@ export class City {
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
     const flat = [0, 0, 0, 0, 22], squat = low && ((b, at) => { for (let k = 0; k < 4; k++) flat[k] = b[at + k]; return cover.box(flat[0], flat[1], flat[2], flat[3], 22); });   // low houses are at most that high
     // Further away than this a pixel covers more than 12 cm of a wall, wherever in the picture it is, and closeUp() in facade.js has nothing to say.
-    const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => { if (Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach) return true; if (!this.learnt) this.learn(camera); return this.learnt !== 2; };
+    const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0, wall = this.wallMat) => { if (Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach) return true; if (!this.learnt.has(wall)) this.learn(camera, wall); return !this.learnt.get(wall); };
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 2700), sees, group === this.near ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
     }
-    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible && m.material !== this.wallOwn) m.material = plain(m.userData.box) ? this.wallFar : this.wallMat; } for (const t of this.flats) t.pick(sees);
+    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain); } for (const t of this.flats) t.pick(sees);
   }
+  /** Walls of towers and drawn buildings: those close by get the program that shows what is in their windows, in a tile each building for itself. */
+  dress(m, plain) {
+    const { box, own, lists } = m.userData, { runs } = m.geometry; if (!runs) { m.material = own ? plain(box, 0, this.wallNew) ? this.wallOwn : this.wallNew : plain(box) ? this.wallFar : this.wallMat; return; }
+    if (plain(box, 0, this.wallNew)) return this.undress(m); const list = m.geometry.groups = lists[1]; let n = 0;
+    for (const r of runs) { const by = +plain(r.box, 0, this.wallNew), last = list[n - 1]; if (n && last.materialIndex === by) { last.count += r.count; continue; } const g = list[n++] ||= {}; g.start = r.start; g.count = r.count; g.materialIndex = by; } list.length = n;
+  }
+  undress(m) { if (m.userData.lists) m.geometry.groups = m.userData.lists[0]; }
   /** Has the graphics card translate the program for walls from close by, which takes seconds on Windows, while the map goes on with the plainer one. */
-  learn(camera) {
-    this.learnt = 1; const m = this.solid({ position: new Float32Array(9), wall: new Uint8Array(12), look: new Uint8Array(12), spot: new Int16Array(6), index: new Uint32Array(3) }, this.wallMat), done = () => { this.learnt = 2; this.jobs.delete('walls'); this.changed = true; m.geometry.dispose(); };
-    this.jobs.set('walls', {}); const { sun } = this, was = sun?.castShadow; if (sun) sun.castShadow = true; const ready = this.earth.renderer.compileAsync(m, camera, this.object.parent); if (sun) sun.castShadow = was; ready.then(done, done);
+  learn(camera, wall) {
+    this.learnt.set(wall, false); const m = this.solid({ position: new Float32Array(9), wall: new Uint8Array(12), look: new Uint8Array(12), spot: new Int16Array(6), index: new Uint32Array(3) }, wall), job = 'walls' + this.learnt.size, done = () => { this.learnt.set(wall, true); this.jobs.delete(job); this.changed = true; m.geometry.dispose(); };
+    this.jobs.set(job, {}); const { sun } = this, was = sun?.castShadow; if (sun) sun.castShadow = true; const ready = this.earth.renderer.compileAsync(m, camera, this.object.parent); if (sun) sun.castShadow = was; ready.then(done, done);
   }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. */
   shade({ planes }) {
     const { D } = this.look, high = Math.min(1, this.scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high);
     for (const m of this.near.children) { const u = m.userData; m.visible = u.on && sees(u.box); const list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (m.visible) this.pick(u, list, D, true, sees, D < 900 ? 150 : -1, D < 1800 ? 'far' : 'tall'); }
-    for (const m of this.icons.children) m.visible = sees(m.userData.box);
+    for (const m of this.icons.children) { m.visible = sees(m.userData.box); this.undress(m); }
   }
   /** Write the triangles to draw of one part into `list`: tiles nearer than `full` to the place looked at in their full shape, the others as `rest` says: 'far', 'big' without small houses, or 'tall' ones only. */
   pick(u, list, D, fine, sees, full, rest, squat, plain = () => false) {
@@ -250,9 +257,9 @@ export class City {
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
       this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall');   // low houses hardly show from further away
     }
-    for (const m of this.icons.children) m.visible = sees(m.userData.box);
+    for (const m of this.icons.children) { m.visible = sees(m.userData.box); this.undress(m); }
   }
-  whole() { for (const m of this.near.children) { m.visible = m.userData.on; m.geometry.groups = m.userData.whole; } for (const m of this.icons.children) m.visible = true; }
+  whole() { for (const m of this.near.children) { m.visible = m.userData.on; m.geometry.groups = m.userData.whole; } for (const m of this.icons.children) { m.visible = true; this.undress(m); } }
 
   /** Load what is near (x, y) and drop what is far. `reach` is how far the view needs detail. */
   /** Large buildings alone, around the squares that show every building. */
@@ -340,7 +347,7 @@ export class City {
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
   see(solid, reach, hole = 0) {
-    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
+    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = this.wallNew.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
   set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }

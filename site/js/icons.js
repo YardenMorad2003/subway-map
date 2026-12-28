@@ -12,13 +12,26 @@ export function table(styles = []) {
 
 /** Shader code. Needs facade.js, which has uStyle and share(), and what that needs. `fit` is how much wider a bay is than the style says, so that whole bays fill the wall; 0 is a wall too narrow for windows. */
 export const STYLED = `
-  vec3 styled(int id, float fit, vec2 at, vec2 wide, float face, vec3 fn) {
-    #define S(k) texelFetch(uStyle, ivec2(k, id), 0)
+  #ifdef CLOSE
+  /** A pane of glass between posts, and the office behind it: its ceiling with strips of light, a blind here and there. u: a place on it, from 0 to size. Wide ones are divided, and so are those that run past several floors. */
+  vec3 office(vec2 u, vec2 size, vec2 w, vec2 slip, vec2 id, float face, vec3 glass, vec3 metal, out float level, inout float seen) {
+    vec2 many = max(vec2(1.), floor(size / vec2(1.9, 3.9) + vec2(.4, .35))), part = size / many, nr = clamp(floor(u / part), vec2(0.), many - 1.), q = u - nr * part, key = id * many + nr; float who = hash(vec3(key, face + 3.)), drop = who < .36 ? .12 + .75 * fract(who * 17.) : 0., rim = 1. - inside(.03, part.x - .03, q.x, w.x) * inside(.03, part.y - .03, q.y, w.y), gap_ = (1. - inside(.045, part.x - .045, q.x, w.x) * inside(.045, part.y - .045, q.y, w.y)) * (1. - rim);
+    float d = (slip.y > 0. ? part.y + .25 - q.y : q.y + .4) / max(abs(slip.y), .02), deep = min(d, 7.); vec2 h = u + id * size + slip * deep; vec3 in_ = deep < d ? vec3(.52, .50, .46) * (.72 + .28 * step(.45, fract(h.x / 3.7 + who * .1))) * (1. - .5 * step(h.y - id.y * size.y - nr.y * part.y, .9)) : slip.y > 0. ? vec3(.62) : vec3(.24, .23, .22);
+    float strips = slip.y > 0. && deep >= d ? line(fract(deep / 2.4) - .5, .06, .02) * step(.2, fract(h.x / 1.5)) : 0., blind = smoothstep(-w.y, w.y, q.y - part.y * (1. - drop)); in_ = mix(in_, vec3(.66, .65, .61) * (1. - .16 * step(.6, fract(q.y / .05)) * (1. - smoothstep(.008, .022, w.y))), blind);
+    float shut = max(rim, gap_); level = (1. - shut) * mix(.62 / (1. + .06 * deep) + strips, .5, blind); lampTone = (who < .7 ? vec3(1., .84, .58) : vec3(.92, .93, .90)) * (.16 + 1.25 * in_); vec3 tint = glass / max(max(glass.r, max(glass.g, glass.b)), .004);
+    vec3 c = mix(glass, in_ * mix(vec3(1.), tint, .6) * .26, .34 + .26 * blind) * (1. - .30 * smoothstep(.22, 0., part.y - q.y)); c = mix(mix(c, vec3(.012), gap_), metal * (.7 + .3 * smoothstep(0., .02, q.x)), rim); seen *= 1. - shut; return c;
+  }
+  #endif
+  vec3 styled(int id_, float fit, vec2 at, vec2 wide, float face, vec3 fn) {
+    #define S(k) texelFetch(uStyle, ivec2(k, id_), 0)
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);
     float px = max(wide.y, wide.x * .4), close = 1. - smoothstep(.075, .12, px), grain = hash(vec3(floor(at / vec2(1.4, .7)), face)) - .5, foot = mix(.72, 1., smoothstep(0., 14., vWall.y));
+    vec3 v = normalize(vWall - cameraPosition); vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6), slip = vec2(dot(v.xz, t), v.y) / max(abs(dot(v, fn)), .2);
+    #ifdef CLOSE
     if (close > 0.) {   // from close by, the materials of facade.js: brick if it is red, else blocks of light or dark stone; not on metal
-      near = close * smoothstep(.003, .009, px); if (wall.a < .3) { vec3 skinned = skin(wall.rgb, wall.g < wall.r * .55 ? 0 : wall.g > .3 ? 1 : 6, at, wide, face, .010); bend = close * vec3(-fn.z * tilt.x, tilt.y, fn.x * tilt.x); wall.rgb = mix(wall.rgb, skinned * (1. + .2 * (surface(at + face, 7).r - .5)), close); }
+      near = close; if (wall.a < .3) { vec3 skinned = skin(wall.rgb, wall.g < wall.r * .55 ? 0 : wall.g > .3 ? 1 : 6, at, wide, face, .010); bend = close * vec3(-fn.z * tilt.x, tilt.y, fn.x * tilt.x); wall.rgb = mix(wall.rgb, skinned * (1. + .2 * (surface(at + face, 7).r - .5)), close); }
     }
+    #endif
     vec3 c = wall.rgb * (1. + grain * .05 * (1. - smoothstep(.2, .9, wide.y)));
     // After dark a crown is lit by floodlights, which show what it is made of, and what is brighter than those is a lamp itself; each window has a lamp of its own, warm or cool, bright or dim, and whole floors are left.
     const vec3 FLOOD = vec3(1., .80, .54); glow = more.w * (1. - uDay); shine = wall.a; lampTone = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); if (kind == 3 || fit < .01) return c * foot;
@@ -26,21 +39,38 @@ export const STYLED = `
     vec2 G = at / vec2(9., 7.8), F = fract(G), wideG = wide / vec2(9., 7.8);   // far off, single lit windows blur together, so light larger patches, as facade.js does
     float lit = mix(.05, step(.66, hash(vec3(floor(G) + 7.5, face))) * step(.12, F.x) * step(.18, F.y) * .5, 1. - smoothstep(.5, 1.4, max(wideG.x, wideG.y)));
     vec3 pane = glass.rgb * (1. + more.x * (mix(area, who, .5 * sharp + .2) - .5)); float hole = X * Y, seen = hole;
+    vec2 size = vec2(b.y - b.x, b.w - b.z) * cell; bool old = kind < 2 && wall.a < .3 && more.y > .05 && size.x > .5 && size.x < 3.4 && size.y > .8 && size.y < 3.3; shades = .6;   // windows in a wall of stone or brick; all others are panes of glass from post to post
+    if (old) pane = mix(pane, vec3(.32, .31, .28), .16 * (1. - sharp));
     if (kind == 2) {   // a net of triangles; the floors show through it
       float up = g.x + g.y, down = g.x - g.y, w = aa.x + aa.y, net = max(max(share(up, 0., sill.a, w), share(down, 0., sill.a, w)), share(g.y * 2. + sill.a * .5, 0., sill.a, aa.y * 2.)), floors = share(at.y / a.w, b.z, b.w, max(wide.y / a.w, .003));
       shine = mix(glass.a, wall.a, net); { float at_ = lit * floors * (1. - net) * (1. - uDay) * .7; if (at_ > glow) { glow = at_; lampTone = vec3(1., .72, .42); } } return mix(mix(sill.rgb, pane, floors), c, net) * foot;
     }
     if (more.y > 0. && sharp > 0.) {   // the glass lies back in the wall
-      vec3 v = normalize(vWall - cameraPosition); vec2 t = normalize(vec2(-fn.z, fn.x) + 1e-6), h = g + vec2(dot(v.xz, t), v.y) / max(abs(dot(v, fn)), .25) * more.y / cell; float Xs = share(h.x, b.x, b.y, aa.x), Ys = share(h.y, b.z, b.w, aa.y);
+      vec2 h = g + slip * more.y / cell; if (old) { float down = drawn(floor(g), face), y = (fract(h.y) - b.z) / (b.w - b.z); pane = mix(pane, blindPaint(floor(g), face) * .42, step(1. - down, y) * step(.01, down) * sharp); } float Xs = share(h.x, b.x, b.y, aa.x), Ys = share(h.y, b.z, b.w, aa.y);
       if (kind == 1) Xs = X; vec3 side = wall.rgb * (Ys < .5 && fract(h.y) > b.w ? .32 : .55); float back = (kind == 0 ? X : hole) * (1. - (kind == 0 ? Xs : Ys * Xs)) * sharp;
       vec3 in0 = kind == 1 ? mix(c, mix(sill.rgb, pane, X), Y) : mix(c, mix(sill.rgb, pane, Y), X); c = mix(mix(in0, side, back), wall.rgb, pier); seen = hole * (1. - back) * (1. - pier);
+      float sun = dot(uSunAt, fn); if (sun > .02) {   // and what stands out from it keeps the sun off
+        vec2 l = h + clamp(vec2(dot(uSunAt.xz, t), uSunAt.y) / max(sun, .1), -4., 4.) * more.y / cell; float across = share(l.x, b.x, b.y, aa.x), up = share(l.y, b.z, b.w, aa.y); veil = sharp * (1. - pier) * (kind == 0 ? X * (1. - across * mix(1., up, Y)) : hole * (1. - up)); }
     } else { c = kind == 1 ? mix(c, mix(sill.rgb, pane, X), Y) : mix(c, mix(sill.rgb, pane, Y), X); c = mix(c, wall.rgb, pier); seen = hole * (1. - pier); }
-    if (close > 0. && kind == 0 && wall.a < .3 && more.y > .1 && seen > 0.) {   // a frame, and where the two sashes meet
-      vec2 q = (vec2(fract(g.x) - b.x, fract(g.y) - b.z)) * cell, size = vec2(b.y - b.x, b.w - b.z) * cell, w = max(wide * .6, .002); if (size.x < 2. && size.y < 3.2) { float bar = max(1. - inside(.05, size.x - .05, q.x, w.x) * inside(.05, size.y - .05, q.y, w.y), line(q.y - size.y * .5, .025, w.y)) * seen * close; c = mix(c, mix(glass.rgb, vec3(.09, .085, .08), .7), bar); seen *= 1. - bar; }
+    float inner = -1.; vec3 innerTone = vec3(1.);   // how bright a lit window is right here, once one sees into the room
+    #ifdef CLOSE
+    if (close > 0.) {
+      vec2 id = floor(g), w = max(wide * .6, .002), q = (g - id - b.xz) * cell, u = q + slip * more.y; float plate = (1. - hole) * (1. - pier);
+      if (old) {
+        if ((1. - b.w + b.z) * cell.y > .35 && dot(abs(sill.rgb - wall.rgb), vec3(1.)) < .02) {   // a sill of stone under it
+          vec2 turn, spot, lo = vec2(-.07, -.13), hi = vec2(size.x + .07, 0.); float s = jut(q, slip, lo, hi, .07, w, turn, spot); c = mix(c, min(wall.rgb * 1.12 + .02, .8), s * close); tilt = mix(tilt, turn, s); bend = mix(bend, vec3(-fn.z * tilt.x, tilt.y, fn.x * tilt.x), s * close); c *= 1. - .3 * close * (1. - s) * inside(-.07, size.x + .07, q.x, w.x) * inside(-.30, -.12, q.y, .03);
+        }
+        if (seen > 0.) { float some = fract(float(id_) * .618); sA.w = size.x > 1.75 ? (some < .4 ? 6. : some < .7 ? 8. : 12.) : size.y < size.x * 1.15 ? 12. : some < .72 ? 0. : some < .86 ? 1. : 2.; sE.x = size.x > 1.75 ? (some < .5 ? 1. : 3.) : 0.; lampAlways = 1.;
+          vec3 inside_ = window(some < .5 ? 2 : 0, u, size, size.y, w, slip, id, face); c = mix(c, inside_, seen * close); inner = lamp; innerTone = lampTone; lamp = 0.; seen = mix(seen, seen * shine / .8, close); }
+      } else if (hole > 0.) {
+        vec3 inside_ = office(u, size, w, slip, id, face, pane, mix(wall.rgb, vec3(.25), .35), inner, seen); innerTone = lampTone; c = mix(c, inside_, hole * (1. - pier) * close); lamp = 0.;
+      }
+      if (wall.a >= .2 && cell.y > 2.4 && cell.y < 6.5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .007, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .007, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .5 * close * plate * max(d.x, d.y); }   // joints between plates of metal
     }
+    #endif
     bend *= 1. - hole; warp = close * (vec3(who, area, fract(who * 13.)) - .5) * .03; shine = mix(wall.a, glass.a, seen); if (uDay < 1.) {
-      vec3 key = vec3(floor(g), face); float floor_ = hash(vec3(floor(g.y), face, 4.5)), on = step(floor_ > .93 ? .12 : .60 + .32 * area, hash(key + .5)), q = hash(key + 2.7), dim = .16 + .52 * hash(key + 5.1) * hash(key + 8.3) + .10 * step(.93, floor_), at_ = mix(lit * .62 * smoothstep(.12, .22, seen), on * seen * dim, sharp) * (1. - uDay);
-      vec3 flood = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); lampTone = at_ > glow ? (q < .52 ? vec3(1., .64, .30) : q < .80 ? vec3(1., .76, .46) : q < .94 ? vec3(1., .90, .72) : vec3(.70, .84, 1.)) : flood; glow = max(glow, at_);
+      vec3 key = vec3(floor(g), face); float floor_ = hash(vec3(floor(g.y), face, 4.5)), on = step(floor_ > .93 ? .12 : .60 + .32 * area, hash(key + .5)), q = hash(key + 2.7), dim = .16 + .52 * hash(key + 5.1) * hash(key + 8.3) + .10 * step(.93, floor_), at_ = mix(lit * .62 * smoothstep(.12, .22, seen), on * seen * dim, sharp) * (1. - uDay); if (inner >= 0.) at_ = mix(at_, on * inner * (.5 + .9 * dim) * (1. - uDay), close);
+      vec3 flood = FLOOD * mix(.06 + 1.25 * c, vec3(1.), smoothstep(.55, .85, more.w)); lampTone = at_ > glow ? (q < .52 ? vec3(1., .64, .30) : q < .80 ? vec3(1., .76, .46) : q < .94 ? vec3(1., .90, .72) : vec3(.70, .84, 1.)) : flood; if (at_ > glow && inner >= 0.) lampTone = mix(lampTone, innerTone, close); glow = max(glow, at_);
     }
     return c * foot;
   }`;
