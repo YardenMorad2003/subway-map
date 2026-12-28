@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
+import { SUNK } from './street-shapes.js';
 import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
 import * as M from './thing-models.js';
 import { PRINTS, Prints } from './thing-prints.js';
@@ -19,6 +20,7 @@ const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each
 for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 34, 170, .3, .3], [M.SHARED, 26, 190, .8, .12], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 24, 150, .7, .12], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
+const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
   [M.SHARED]: s => s % 10 < 6 ? '#16539c' : '#c9cfd2', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
   [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
