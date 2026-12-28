@@ -173,21 +173,24 @@ ${ROOF}
     if (this.inbox.length) this.late = setTimeout(() => this.take(), 50);
   }
 
-  async start() {
+  async start(first) {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
     }, stand = (g, size = 700) => { const own = g.names ? this.famous.split(g) : [], m = this.solid(g, g.names ? this.wallOwn : this.wallFar); for (const [p, l] of own) { const part = this.some(m, l); this.icons.add(part); this.famous.stand(p, part); } for (const t of tiles(m.geometry, size, g.names && g.ends)) { const part = m.clone(); part.geometry = lean(t); this.boxed(part); this.pair(part, g.names); this.icons.add(part); } this.changed = true; };
-    const b = await this.ask('base', 'base.json');
-    const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
-    this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
+    const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f) }; this.lanes.have = new Set(this.index.g); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
+    first?.();   // the squares around the first view, before anything else is ready
     for (const [kind, file] of [['models', 'landmarks.json'], ['icons', 'icons.json'], ['buildings', 'tall_nj.json']]) this.ask(kind, file).then(g => { if (g.ground) this.shops.ground(g.ground); if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); } stand(g); if (g.high) for (let i = 0; i < g.high.length; i += 3) this.towers.set(g.high[i] * 1e5 + g.high[i + 1], g.high[i + 2]); }).catch(() => {}).then(() => { if (kind === 'icons') this.drawn = true; });
     this.bridges.start().catch(e => console.warn('Bridges did not load', e));
     fetch(this.base + 'landmark-names.json').then(r => r.json()).then(v => this.landmarks = v).catch(() => {});
-    this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e)); this.around(mesh, stand);
+    this.signs.start().catch(() => {}); this.boats.start(this.base).catch(e => console.warn(e));
     this.ask('buildings', 'tall.json').then(g => { const m = this.solid(g); lean(m.geometry); this.tall.add(m); }).catch(() => {});
+    const b = await base;
+    const land = mesh(b.land, this.landMat, -20), parks = mesh(b.parks, this.parkMat, -19); this.water.lands.push(land); this.object.add(land, parks); this.lawns.under(land.userData.parts(), TELL.YARD); this.lawns.under(parks.userData.parts(), TELL.GREEN);
+    this.lawns.start().then(v => { const g = mesh(v, this.pierMat, -19.5); this.water.lands.push(g); this.object.add(g); this.lawns.under(g.userData.parts(), TELL.DECK); }).catch(() => {});
+    this.around(mesh, stand);
   }
   /** The rest of the metro area: land, parks, main roads, county lines, towns and tall buildings. It comes after the city, which needs none of it. */
   async around(mesh, stand) {
