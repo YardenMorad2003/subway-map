@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { unzip } from './shapes.js';
 import { SUNK } from './street-shapes.js';
-import { CROSS, KINDS, MADE, shape } from './thing-shapes.js';
+import { CROSS, KINDS, MADE, shared as shape } from './thing-shapes.js';
 
 const isCar = kind => kind > 8 && kind < 14;   // these stand on the road, which lies lower than the sidewalk
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green

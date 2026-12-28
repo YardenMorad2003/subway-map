@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17 }, CROSS = 32;
 const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, LENS, TAIL, EXTRA } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
 const DARK = '#17181a', RUBBER = '#1c1c1d', STEEL = '#8f9497', CHROME = '#c3c7ca', YELLOW = '#d9a013';
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(...v) || 1; return v.map(n => n / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** A value on a line of [x, value] points. */
 const on = (line, x) => { if (x <= line[0][0]) return line[0][1]; for (let i = 1; i < line.length; i++) if (x <= line[i][0]) { const [a, u] = line[i - 1], [b, v] = line[i]; return u + (v - u) * (x - a) / (b - a); } return line.at(-1)[1]; };
 const step = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -45,11 +45,12 @@ export class Kit {
     }); this.loft(rings.map(r => r.reverse()), colour, made, lids);
   }
   done(soft = 42) {
-    const at = new Map(), key = v => v.map(n => Math.round(n * 2e3)).join(), limit = cos(soft * PI / 180), P = [], N = [], C = [], I = [], seen = new Map();
-    for (const f of this.list) { f.u = unit(f.n); for (const p of f.t) { const k = key(p); let l = at.get(k); if (!l) at.set(k, l = []); l.push(f); } }
-    for (const f of this.list) { const c = new THREE.Color(f.colour).convertLinearToSRGB(); f.t.forEach((p, i) => {
-      const n = [0, 0, 0], q = f.t; for (const o of at.get(key(p))) if (dot(o.u, f.u) > limit) { const j = o.t.findIndex(v => key(v) === key(p)), a = unit(sub(o.t[(j + 1) % 3], o.t[j])), b = unit(sub(o.t[(j + 2) % 3], o.t[j])), w = Math.acos(max(-1, min(1, dot(a, b)))); for (let d = 0; d < 3; d++) n[d] += o.u[d] * w; }
-      const u = unit(n).map(v => Math.round(v * 127)), k = [key(p), u, f.colour, f.made].join('|'); let id = seen.get(k); if (id === undefined) { seen.set(k, id = P.length / 3); P.push(...p); N.push(...u); C.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), f.made); } I.push(id); }); }
+    // Corners that fall together share a place, found by one number (a word only for a shape wider than 100 m).
+    const at = new Map(), key = v => { const x = Math.round(v[0] * 2e3), y = Math.round(v[1] * 2e3), z = Math.round(v[2] * 2e3); return max(abs(x), abs(y), abs(z)) < 1e5 ? ((x + 1e5) * 2e5 + y + 1e5) * 2e5 + z + 1e5 : [x, y, z].join(); }, limit = cos(soft * PI / 180), P = [], N = [], C = [], I = [], paints = new Map();
+    for (const f of this.list) { f.u = unit(f.n); f.k = f.t.map(key); f.w = f.k.map((k, i) => { const j = f.k.indexOf(k), q = f.t; return j < i ? 0 : Math.acos(max(-1, min(1, dot(unit(sub(q[(j + 1) % 3], q[j])), unit(sub(q[(j + 2) % 3], q[j])))))); }); for (const k of f.k) { let l = at.get(k); if (!l) at.set(k, l = { faces: [], made: [] }); l.faces.push(f); } }
+    for (const f of this.list) { let c = paints.get(f.colour); if (!c) paints.set(f.colour, c = new THREE.Color(f.colour).convertLinearToSRGB()); f.t.forEach((p, i) => {
+      const n = [0, 0, 0], k = f.k[i], l = at.get(k); for (const o of l.faces) if (dot(o.u, f.u) > limit) { const w = o.w[o.k.indexOf(k)]; for (let d = 0; d < 3; d++) n[d] += o.u[d] * w; }
+      const u = unit(n).map(v => Math.round(v * 127)); let v = l.made.find(v => v.x === u[0] && v.y === u[1] && v.z === u[2] && v.colour === f.colour && v.made === f.made); if (!v) { l.made.push(v = { x: u[0], y: u[1], z: u[2], colour: f.colour, made: f.made, id: P.length / 3 }); P.push(...p); N.push(...u); C.push(Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), f.made); } I.push(v.id); }); }
     return { position: new THREE.Float32BufferAttribute(P, 3), normal: new THREE.BufferAttribute(new Int8Array(N), 3, true), tint: new THREE.BufferAttribute(new Uint8Array(C), 4), index: new THREE.BufferAttribute(new Uint16Array(I), 1) };
   }
 }
@@ -270,3 +271,6 @@ export const KINDS = [
   { name: 'sedan', draw: (k, fine) => car(k, SEDAN, fine) }, { name: 'suv', draw: (k, fine) => car(k, SUV, fine) }, { name: 'van', draw: (k, fine) => car(k, VAN, fine) }, { name: 'truck', draw: truck }, { name: 'taxi', draw: taxi }, { name: 'entrance', draw: entrance }, { name: 'newsstand', draw: newsstand },
 ];
 export function shape(kind, fine) { const k = new Kit(); KINDS[kind].draw(k, fine); return k.done(kind > 8 && kind < 14 ? 38 : 48); }
+const made = {};
+/** The same, but made once and shared: for parked cars and those that drive. */
+export const shared = (kind, fine) => made[kind + (fine ? 'f' : '')] ||= shape(kind, fine);

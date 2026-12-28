@@ -12,12 +12,15 @@ import { Trees } from './trees.js';
 import { Things } from './things.js';
 import { Streets } from './streets.js';
 import { groundShade } from './light.js';
-import { Life } from './life.js';
+import { LIVE, Life } from './life.js';
 import { Fronts } from './fronts.js';
 import { CornerSigns } from './corner-signs.js';
 import { Hidden } from './hidden.js';
 import { Tiled, boxOf, gap, within } from './cull.js';
 import { Lawns, NEAR, TELL } from './lawns.js';
+import { KINDS as THINGS } from './thing-shapes.js';
+import { KINDS as FRONTS } from './front-shapes.js';
+import { KINDS as LAWNS } from './lawn-shapes.js';
 const T = 13, CELL = 2000, AFAR = 30000;   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js
 
 /** Lay the aerial photo over a flat surface. */
@@ -242,7 +245,7 @@ export class City {
     if (this.cells.size > limit) for (const [k, c] of [...this.cells].sort((a, b) => a[1].used - b[1].used).slice(0, this.cells.size - limit)) this.drop(k, c);
   }
   load(k, i, j) {
-    const c = { used: 0, parts: [], names: [], wait: 0 };   // wait: building files still on their way
+    const c = { used: 0, parts: [], names: [], wait: 0, i, j };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); m.userData.on = c.on !== false; this.changed = true; } };
     const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL }).then(g => {
       c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.solid(part); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); this.levels(m, part); keep(this.near, m); }
@@ -259,6 +262,14 @@ export class City {
       const m = ribbon(lines, this.streetMat); m.renderOrder = -15; keep(this.streets, m);
     }).catch(() => {});
     return c;
+  }
+  /** How far a place is from a loaded square, so that lists need not look into all of them. */
+  apart(c, x, y) { return gap([c.i * CELL, c.j * CELL, (c.i + 1) * CELL, (c.j + 1) * CELL], x, y); }
+  /** Once the map stands still, make the shapes of all that stands in a street, one at a time, and let the graphics card translate its programs, so that the first walk does not stop for them. */
+  async warm(renderer, camera, scene, sun) {
+    const rest = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)), parts = [[this.things, [...THINGS.keys()]], [this.life, LIVE], [this.fronts, [...FRONTS.keys()]], [this.lawns, [...Array(LAWNS).keys()]]];
+    for (const [part, kinds] of parts) for (const q of kinds) { await rest(); part.kind(q); }
+    for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); const was = sun.castShadow; sun.castShadow = true; const ready = renderer.compileAsync(o, camera, scene); sun.castShadow = was; await ready; }   // with shadows, which only the view from close by has
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
   spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }

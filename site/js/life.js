@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { PLACE, placed, tones } from './things.js';
 import { SUNK } from './street-shapes.js';
-import { MADE, shape } from './thing-shapes.js';
+import { MADE, shared as shape } from './thing-shapes.js';
 import { CLOTH, HAS, LED, PART, RIDE, busShape, cyclist, person } from './life-shapes.js';
 import { AHEAD, BIKE, BUS, Moves, STEP } from './life-moves.js';
 
 const KINDS = [9, 10, 11, 12, 13, BUS], WHEELS = { 9: [-1.40, 1.42, .335], 10: [-1.36, 1.38, .37], 11: [-1.62, 1.95, .35], 12: [-2.05, 2.62, .40], 13: [-1.40, 1.42, .335], [BUS]: [-2.75, 3.55, .50] };
+/** All that moves, for City.warm(). */
+export const LIVE = [0, BIKE, ...KINDS];
 //             half length and width, front lamps: ahead, up, aside; tail lamps: behind, up, aside
 const BODY = { 9: [2.38, .92, 2.26, .68, .66, 2.32, .84, .66], 10: [2.30, .94, 2.18, .82, .70, 2.26, .96, .70], 11: [2.84, .98, 2.70, .88, .74, 2.86, 1.04, .84], 12: [3.62, 1.12, 3.56, .82, .80, 3.64, .90, .92], 13: [2.38, .92, 2.26, .68, .66, 2.32, .84, .66], [BUS]: [6.1, 1.28, 6.10, .78, 1.0, 6.10, .84, 1.06], [BIKE]: [.85, .25, .45, .95, 0, .30, .82, 0] };
 const SPLINE = `uniform float uPart;
