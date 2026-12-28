@@ -5,11 +5,13 @@
 // the graphics card moves them smoothly in between, so that a frame costs nothing extra here.
 import { CAR, COACH, CYCLE as BIKES } from './life-ways.js';
 import { HAS } from './life-shapes.js';
+import { make } from './cars.js';
+import { MODELS } from './car-shapes.js';
 
 const { abs, cos, sin, min, max, hypot, floor, atan2, PI, sqrt, random } = Math, CELL = 2000, GRID = 60;
 export const STEP = .5, TURN = 66, AHEAD = 1;   // seconds: from one step to the next; from green to green, as in things.js; how far the model runs before the picture
 export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE] = [9, 10, 11, 12, 13, 20, 21];
-//                    length  wheel base  back axle to middle  front axle to bumper   pull (m/s2)
+//                    length  wheel base  back axle to middle  front axle to bumper   pull (m/s2); for all but bikes only the last counts, the others are those of the model (car-shapes.js)
 const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36, .97, 1.8], [VAN]: [5.72, 3.57, 1.62, .91, 1.5], [TRUCK]: [7.24, 4.67, 2.05, .95, 1.1], [TAXI]: [4.76, 2.82, 1.40, .96, 2.1], [BUS]: [12.2, 6.30, 2.75, 2.57, 1.0], [BIKE]: [1.75, 1.04, .50, .33, 1.0] };
 const near2 = (a, b) => { let d = (a - b) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }, line = (at, h) => { for (let i = 1; i < at.length; i++) if (h <= at[i][0]) { const [a, u] = at[i - 1], [b, v] = at[i]; return u + (v - u) * (h - a) / (b - a); } return at.at(-1)[1]; };
 // How busy it is: by the hour, and by place, from 0 to 1. Rough guesses, nothing more.
@@ -122,7 +124,8 @@ export class Moves {
 
   // --- cars, buses and bikes ---
   start(kind, l, s, b) {
-    const [long, base, back, front, pull] = BUILD[kind], v = { kind, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed: floor(random() * 256), bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = this.dress(true); }
+    let [long, base, back, front, pull] = BUILD[kind]; const seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
+    const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = this.dress(true); }
     v.route = 1 + floor(random() * 126); v.town = b.town; l.list.push(v); l.list.sort((a, c) => c.s - a.s); this.cars.push(v); this.choose(v); this.place(v); v.h = [v.now, v.now, v.now, v.now].map(q => [...q]);
   }
   leave(v) { const i = v.l.list.indexOf(v); if (i >= 0) v.l.list.splice(i, 1); this.crossing.delete(v); for (const l of [v.l, ...v.trail]) if (l.last === v) l.last = null; }

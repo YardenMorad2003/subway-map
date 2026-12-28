@@ -1,7 +1,8 @@
-// The shapes of what moves in the streets: a city bus, people, and people on bikes. life.js draws them; cars come from thing-shapes.js.
+// The shapes of people, and of people on bikes. life.js draws them; cars and buses are in car-shapes.js.
 // Metres. x points ahead, y up, z to the right. A person stands 1.75 m tall with the arms down, and the shader in life.js bends the limbs, each corner by the part of the body it belongs to.
 import * as THREE from 'three';
-import { Kit, MADE, wheel } from './thing-shapes.js';
+import { Kit } from './thing-shapes.js';
+import { bike } from './bike-shapes.js';
 
 const { sin, cos, PI, max, min, hypot } = Math;
 /** What a corner of a body follows. On a bike the legs are drawn from the hip to the pedal, so their corners say how far along the bone they are instead of a height. */
@@ -78,56 +79,8 @@ export function cyclist(fine) {
     const side = (s + 1) / 2, elbow = [sh[0] + .20, sh[1] - .20, s * .27], hand = [.40, 1.045, s * .25]; pipe([[sh[0], sh[1], s * .17], [(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225]], [.056, .048], TOP); pipe([[(sh[0] + elbow[0]) / 2, (sh[1] + elbow[1]) / 2, s * .225], elbow, hand], [.048, .042, .030], SLEEVE); if (fine) pipe([[.36, 1.05, s * .25], [.43, 1.04, s * .25]], .034, SKIN);
     // Bones: x is ahead of the bone, y runs from 0 at its top to 1 at its foot, z across.
     const n = fine ? 8 : 4, z = s * .095; b.tube([[0, 0, z, .088, .076], [.5, 0, z, .074, .066], [1, 0, z, .058, .054]], n, THIGH, LOW, { side, lids: 'ab' }); b.tube([[0, 0, z, .058, .054], [.35, -.006, z, .058, .050], [1, 0, z, .040, .036]], n, SHIN, CALF, { side, lids: 'ab' });
-    b.hard(FOOT, SHOE, k => k.loft([[[-.09, -.03, z + .032], [.15, -.03, z + .034], [.15, -.03, z - .034], [-.09, -.03, z - .032]], [[-.09, 0, z + .032], [.15, -.008, z + .030], [.15, -.008, z - .030], [-.09, 0, z - .032]], [[-.08, .045, z + .028], [.02, .035, z + .028], [.02, .035, z - .028], [-.08, .045, z - .028]]], '#fff', 0, 'ab'), { side }); pipe([[0, 0, s * .055], [0, -1, s * .055]], .014, DARK, CRANK, 3, { side });
+    b.hard(FOOT, SHOE, k => k.loft([[[-.09, -.03, z + .032], [.15, -.03, z + .034], [.15, -.03, z - .034], [-.09, -.03, z - .032]], [[-.09, 0, z + .032], [.15, -.008, z + .030], [.15, -.008, z - .030], [-.09, 0, z - .032]], [[-.08, .045, z + .028], [.02, .035, z + .028], [.02, .035, z - .028], [-.08, .045, z - .028]]], '#fff', 0, 'ab'), { side });
   }
-  const N = fine ? 20 : 8, tyre = fine ? .018 : .022; for (const [x, y] of [back, front]) {
-    b.hard(WHEEL, DARK, k => { const ring = (r, z) => Array.from({ length: N }, (_, i) => [x + r * cos(i / N * 2 * PI), y + r * sin(i / N * 2 * PI), z]), rs = [ring(RIDE.r, 0), ring(RIDE.r - tyre, tyre), ring(RIDE.r - tyre * 2.4, 0), ring(RIDE.r - tyre, -tyre)]; for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { const a = rs[j], c = rs[(j + 1) % 4], q = (i + 1) % N; k.face([a[i], a[q], c[q], c[i]], '#fff', 0); } }, { side: x > 0 ? 1 : 0 });
-    if (fine) b.hard(WHEEL, LIGHT, k => { for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI, u = cos(a), v = sin(a), w = .0022, z = i % 2 ? .02 : -.02; k.sheet([[x + v * w, y - u * w, z], [x + u * .30 + v * w, y + v * .30 - u * w, 0], [x + u * .30 - v * w, y + v * .30 + u * w, 0], [x - v * w, y + u * w, z]], '#fff', 0); } }, { side: x > 0 ? 1 : 0 });
-  }
-  const seat = [-.24, .90, 0], head = [.36, .88, 0], low = [.40, .74, 0], c = [...crank, 0]; pipe([seat, c], .016, BAG); pipe([[-.215, .80, 0], head], .016, BAG); pipe([low, c], .019, BAG); pipe([[...back, .03], c], .011, BAG); pipe([[...back, .03], [-.215, .80, 0]], .010, BAG); if (fine) { pipe([[...back, -.03], c], .011, BAG); pipe([[...back, -.03], [-.215, .80, 0]], .010, BAG); }
-  pipe([head, low, [front[0] - .07, .52, .0], [...front, .045]], .015, BAG); if (fine) pipe([low, [front[0] - .07, .52, 0], [...front, -.045]], .013, BAG); pipe([[.35, 1.0, 0], head], .014, DARK); pipe([[.36, 1.04, -.30], [.39, 1.02, -.10], [.39, 1.02, .10], [.36, 1.04, .30]], .013, DARK);
-  b.hard(TRUNK, DARK, k => k.loft([[[-.38, .915, .075], [-.38, .915, -.075], [-.10, .915, -.02], [-.10, .915, .02]], [[-.38, .95, .075], [-.38, .95, -.075], [-.10, .935, -.02], [-.10, .935, .02]]].map(r => r.reverse()), '#fff', 0, 'ab')); if (fine) { b.hard(TRUNK, LIGHT, k => k.box(.40, .44, .93, .97, -.02, .02, '#fff', 0)); b.hard(TRUNK, TAIL, k => k.box(-.30, -.27, .80, .84, -.02, .02, '#fff', 0)); }
-  // Those who deliver food carry a box over the back wheel.
-  b.hard(TRUNK, DARK, k => k.box(-.86, -.42, .86, 1.24, -.21, .21, '#fff', 0), { has: only(HAS.PACK) }); if (fine) b.hard(TRUNK, LIGHT, k => { k.box(-.862, -.418, 1.16, 1.175, -.212, .212, '#fff', 0, 'yY'); }, { has: only(HAS.PACK) });
+  bike(b, fine, RIDE, PART, CLOTH, only(HAS.PACK));
   return b.done();
 }
-
-export const LED = 18;   // one more material for things.js: the lit sign of a bus
-/** A 12 m city bus with doors on its right-hand side. */
-function bus(k, fine) {
-  const L = 6.08, W = 1.28, blue = '#1c4c9c', pale = '#d5d9dc', gold = '#d8a11c', dark = '#121416', { MATT, PAINT, GLASS, METAL, LENS, TAIL, CLEAR, EXTRA } = MADE, core = [0, 1.5, 0], gap = .012, axles = [3.55, -2.75], R = .50, arch = .60;
-  // The section across: straight up to the windows, leaning in a little above them, with a rounded edge to the roof.
-  const side = [[.34, W - .03], [.62, W], [1.12, W], [1.20, W], [2.36, W - .035], [2.62, W - .05], [2.86, W - .14], [2.96, W - .34]], z = y => { for (let i = 1; i < side.length; i++) if (y <= side[i][0]) { const [a, u] = side[i - 1], [b, v] = side[i]; return u + (v - u) * (y - a) / (b - a); } return side.at(-1)[1]; };
-  const wall = (s, x0, x1, y0, y1, colour, made, out = 0) => k.face([[x0, y0, s * (z(y0) + out)], [x1, y0, s * (z(y0) + out)], [x1, y1, s * (z(y1) + out)], [x0, y1, s * (z(y1) + out)]], colour, made, core);
-  const doors = [[4.42, 5.52], [-1.20, .02]];   // front and back door, on the right
-  for (const s of [-1, 1]) {
-    const own = s > 0 ? doors : [], low = -L + .04, high = L - .10, bands = [[.62, 1.12, blue], [1.12, 1.20, gold]];
-    // Skirt and lower panels, cut out round the wheels and the doors.
-    const cuts = [low, ...axles.flatMap(a => [a - arch, a + arch]), ...own.flat(), high].sort((a, b) => a - b); for (let i = 1; i < cuts.length; i++) {
-      const [a, b] = [cuts[i - 1], cuts[i]], m = (a + b) / 2, ax = axles.find(v => Math.abs(m - v) < arch), door = own.some(d => m > d[0] && m < d[1]); if (door) continue;
-      if (ax === undefined) { wall(s, a, b, .34, .62, pale, PAINT); for (const [y0, y1, c] of bands) wall(s, a, b, y0, y1, c, MATT); }
-      else { const n = fine ? 10 : 4; for (let q = 0; q < n; q++) { const p = q / n * PI, t = (q + 1) / n * PI, xa = ax - arch * cos(p), xb = ax - arch * cos(t), ya = R + arch * sin(p), yb = R + arch * sin(t); k.face([[xa, min(ya, 1.12), s * W], [xb, min(yb, 1.12), s * W], [xb, 1.12, s * W], [xa, 1.12, s * W]], blue, MATT, core); if (fine) k.face([[xa, ya, s * W], [xb, yb, s * W], [xb, yb, s * .8], [xa, ya, s * .8]], '#0a0a0b', MATT, [ax, R, s * 1]); } k.face([[ax - arch, .2, s * .8], [ax + arch, .2, s * .8], [ax + arch, 1.12, s * .8], [ax - arch, 1.12, s * .8]], '#070708', MATT, core); wall(s, a, b, 1.12, 1.20, gold, MATT); }
-    }
-    // The band of windows.
-    const spans = own.length ? [[low, doors[1][0]], [doors[1][1], doors[0][0]], [doors[0][1], high]] : [[low, high]]; for (const [a, b] of spans) {
-      const start = max(a, low + .75); if (a < start) wall(s, a, min(start, b), 1.20, 2.36, blue, MATT); if (b <= start) continue; const n = fine ? max(1, Math.round((b - start) / 1.36)) : 1, w = (b - start) / n; for (let q = 0; q < n; q++) { const x0 = start + q * w, x1 = x0 + w; if (fine) { wall(s, x0, x0 + .05, 1.20, 2.36, dark, MATT); wall(s, x1 - .05, x1, 1.20, 2.36, dark, MATT); wall(s, x0 + .05, x1 - .05, 1.20, 1.25, dark, MATT); wall(s, x0 + .05, x1 - .05, 2.30, 2.36, dark, MATT); wall(s, x0 + .05, x1 - .05, 1.25, 1.92, '#1b2327', GLASS); wall(s, x0 + .05, x1 - .05, 1.92, 1.95, dark, MATT); wall(s, x0 + .05, x1 - .05, 1.95, 2.30, '#1b2327', GLASS); } else wall(s, x0, x1, 1.20, 2.36, '#171d20', GLASS); }
-    }
-    wall(s, low, high, 2.36, 2.62, blue, MATT); wall(s, low, high, 2.62, 2.86, blue, MATT); wall(s, low, high, 2.86, 2.96, pale, MATT);
-    for (const [a, b] of own) { wall(s, a, b, .34, .40, '#5c6164', METAL); const half = (a + b) / 2; for (const [x0, x1] of [[a, half], [half, b]]) { if (fine) { wall(s, x0, x1, .40, 2.36, '#0c0d0e', MATT, -.012); wall(s, x0 + .06, x1 - .06, .52, 2.26, '#1d272b', GLASS, .002); } else wall(s, x0, x1, .40, 2.36, '#14191b', GLASS); } }
-    if (own.length) wall(s, 2.0, 4.0, 2.40, 2.58, '#000000', LED, .006);
-    for (const a of axles) { k.put(0, 0, 0, 0, () => { const from = k.list.length; wheel(k, a, W - .035, R, .30, fine, .60); if (s < 0) for (const f of k.list.slice(from)) { f.t = [f.t[0], f.t[2], f.t[1]].map(([x, y, d]) => [x, y, -d]); f.n = [f.n[0], f.n[1], -f.n[2]]; } }); }
-    // Mirrors on arms.
-    if (fine) { k.pipe([[L - .05, 2.42, s * (W - .15)], [L + .22, 2.40, s * (W + .02)], [L + .24, 2.22, s * (W + .08)]], .018, 5, dark, MATT); k.box(L + .20, L + .29, 1.82, 2.24, s > 0 ? W - .01 : -W - .19, s > 0 ? W + .19 : -W + .01, dark, MATT); }
-  }
-  // Roof, with the cooling box and a hatch.
-  k.face([[-L + .04, 2.96, .94], [L - .1, 2.96, .94], [L - .1, 3.0, 0], [-L + .04, 3.0, 0]], pale, MATT, core); k.face([[-L + .04, 2.96, -.94], [L - .1, 2.96, -.94], [L - .1, 3.0, 0], [-L + .04, 3.0, 0]], pale, MATT, core); k.box(-5.1, -2.5, 2.96, 3.24, -.82, .82, '#c9cdd0', MATT, 'y'); if (fine) { for (let x = -4.9; x < -2.7; x += .28) k.box(x, x + .16, 3.24, 3.25, -.6, .6, '#3b3f42', MATT, 'y'); k.box(.6, 1.4, 2.97, 3.06, -.4, .4, '#b9bdc0', MATT, 'y'); }
-  // The front: a tall windscreen in two halves, the sign over it, lights and a bumper. It bulges a little towards the middle.
-  const cols = fine ? [-1, -.82, -.45, -.02, .02, .45, .82, 1] : [-1, -.5, .5, 1], bend = f => L + .04 - .14 * f * f, lean = y => y > 1.3 ? (y - 1.3) * -.055 : 0, face = (d, y0, y1, colour, made, f0 = -1, f1 = 1, out = 0) => { const cut = side.find(([h]) => h > y0 + .01 && h < y1 - .01); if (cut) { face(d, y0, cut[0], colour, made, f0, f1, out); face(d, cut[0], y1, colour, made, f0, f1, out); return; } for (let i = 1; i < cols.length; i++) { const a = max(f0, cols[i - 1]), b = min(f1, cols[i]); if (b - a < .005) continue; const p = (f, y) => d > 0 ? [bend(f) + lean(y) + out, y, f * z(y)] : [-L - .02 + .06 * f * f - out, y, f * z(y)]; k.face([p(a, y0), p(b, y0), p(b, y1), p(a, y1)], colour, made, core); } };
-  face(1, .30, .58, '#1d1f21', MATT); face(1, .58, .98, blue, MATT); face(1, .98, 1.06, gold, MATT); face(1, 1.06, 1.20, blue, MATT); face(1, 1.20, 2.34, '#12181b', GLASS); face(1, 2.34, 2.40, dark, MATT); face(1, 2.40, 2.72, '#0b0c0c', MATT); face(1, 2.72, 2.96, blue, MATT); face(1, 2.44, 2.70, '#000000', LED, -.72, .72, .006);
-  for (const s of [-1, 1]) face(1, .66, .88, '#c4ced3', LENS, s > 0 ? .60 : -.93, s > 0 ? .93 : -.60, .008); if (fine) { face(1, 1.20, 2.34, dark, MATT, -.012, .012, .004); face(1, .66, .84, '#101112', MATT, -.42, .42, .005); k.face([[bend(0) + .012, .40, -.155], [bend(0) + .012, .40, .155], [bend(0) + .012, .54, .155], [bend(0) + .012, .54, -.155]], '#d2ccae', MATT, core); for (const s of [-1, 1]) k.pipe([[bend(s * .5) + .015, 1.18, s * .62], [bend(s * .2) + lean(1.9) + .02, 1.9, s * .22]], .010, 4, '#08090a', MATT); }
-  // The back: a dark grille over the engine, lights in the corners.
-  face(-1, .30, .56, '#1d1f21', MATT); face(-1, .56, 1.62, blue, MATT); face(-1, 1.62, 1.70, gold, MATT); face(-1, 1.70, 2.96, blue, MATT); face(-1, .72, 1.46, '#1a1c1e', MATT, -.62, .62, .006); if (fine) for (let y = .78; y < 1.42; y += .11) face(-1, y, y + .03, '#3c4043', METAL, -.60, .60, .014); for (const s of [-1, 1]) for (const y of [.70, 1.02, 2.62]) face(-1, y, y + (y > 2 ? .10 : .24), '#8e1214', TAIL, s > 0 ? .74 : -.93, s > 0 ? .93 : -.74, .010); face(-1, 2.10, 2.32, '#000000', LED, -.30, .30, .008);
-  k.face([[-L, .33, -W + .05], [L - .1, .33, -W + .05], [L - .1, .33, W - .05], [-L, .33, W - .05]], '#060606', MATT, core);
-}
-export const BUS = { axles: [3.55, -2.75], r: .50, half: [6.12, 1.30], draw: bus };
-export function busShape(fine) { const k = new Kit(); bus(k, fine); return k.done(34); }
