@@ -171,7 +171,7 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
     for (const g of parts) {
       const corners = g.position.length / 3; assert.equal(g.index.length % 3, 0); assert.ok(g.tall <= g.far && g.far <= g.index.length); for (const i of g.index) if (i >= corners) assert.fail(k);
       let walls = 0, ended = 0; for (let i = g.far; i < g.index.length; i += 3) { const v = [0, 1, 2].map(q => g.index[i + q]), [a, b, c] = v.map(q => g.position.subarray(q * 3, q * 3 + 3)), upright = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) < 1e-3, way = v.map(q => g.wall[q * 4 + 3] % 16); assert.ok(Math.max(...way) < 8, k); if (g.wall[v[0] * 4 + 3] >> 4 < 9 && upright) { walls++; if (Math.min(...way) > 0 && Math.max(...way) > Math.min(...way)) ended++; } }
-      assert.ok(ended > walls * .85, `${k}: ${ended} of ${walls} walls know their ends`);   // close up, facade.js needs them for whole windows and doors
+      assert.ok(ended > walls * .85 - 4, `${k}: ${ended} of ${walls} walls know their ends`);   // close up, facade.js needs them for whole windows and doors; where nearly all houses are drawn ones, a few walls are left, and four of them say little
       for (let i = 0; i < corners; i++) { const x = g.position[i * 3], up = g.position[i * 3 + 1], z = g.position[i * 3 + 2]; if (!(x > -400 && x < 2400 && z < 400 && z > -2400 && up >= -1 && up < 550)) assert.fail(`${k}: ${x} ${up} ${z}`); }
     }
   }
