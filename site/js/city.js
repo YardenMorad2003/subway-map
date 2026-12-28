@@ -87,10 +87,10 @@ export class City {
     this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
       s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.glass, this.styles, real);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec4 vPlain; varying vec3 vWall; varying float vShade; uniform highp sampler2D uStyle;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : .22); vWall = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
+        float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : kindOf > 10.5 ? -1. : .22); vWall = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
         if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ivec2(1, id_), 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ivec2(2, id_), 0).rgb, texelFetch(uStyle, ivec2(4, id_), 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWall; varying float vShade; ' + ABOVE + WALLS_ABOVE)
-        .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level ? vec3(.30, .29, .28) : vPlain.rgb * (1. - vPlain.a * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
+        .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level && vPlain.a > -.5 ? vec3(.30, .29, .28) : vPlain.rgb * (1. - max(vPlain.a, 0.) * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));\n#include <opaque_fragment>`);
     };
     this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = this.wallNew.onBeforeCompile = s => {
@@ -127,7 +127,7 @@ ${ROOF}
             #ifdef CLOSE
             else real = vPaint * .8;   // roofs are left to the other programs: see tiles() above and pick(); without them this one is ready in half the time
             #else
-            else { real = roof(ddx, ddy, fn, abs(fn.y) < .8 && vKind != 5.); real = vWall.y < 1. ? real * .8 : roofAbove(real, vHouse); }
+            else { bool own = vKind > 10.5, lid = abs(fn.y) > .985; real = roof(ddx, ddy, fn, own ? !lid : abs(fn.y) < .8 && vKind != 5.); if (own && lid) real = mix(real, vPaint, .7); real = vWall.y < 1. ? real * .8 : own ? mix(real, graded(real, .30, 1.18, 1.) * vec3(1.02, 1.01, 1.), above()) : roofAbove(real, vHouse); }
             #endif
 
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
