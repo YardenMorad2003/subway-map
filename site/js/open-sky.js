@@ -60,7 +60,7 @@ export class OpenSky {
   /** `x`, `z`: the middle; `camera`: where one looks from; `strong`: 0 to 1; `sky`: the values of the sky's material; `force`: all at once. */
   update(city, x, z, D, strong, camera, sky, ms, force) {
     const box = light.uOpenBox.value, { n, side } = this; strong *= this.small ? 1 - smoothstep(D, 450, 650) : 1 - smoothstep(D, 1500, 2600);
-    if (this.small && D > 700) { if (D > 1500 && this.key + this.seen) { for (const t of [this.high, this.rough, this.done, this.round]) t.dispose(); this.key = this.seen = ''; this.box = null; this.todo = []; } box[3] = light.uAround.value[0] = 0; return; }   // a phone has no room for this from high up, where one hardly sees it
+    if (this.small && D > 700) { if (D > 1500 && this.key + this.seen) { light.uOpen.value.sourceTexture = null; for (const t of [this.high, this.rough, this.done, this.round]) t.dispose(); this.key = this.seen = ''; this.box = null; this.todo = []; } box[3] = light.uAround.value[0] = 0; return; }   // a phone has no room for this from high up, where one hardly sees it
     this.strong = strong; box[3] = this.box ? strong : 0; if (city.earth.amount <= 0) { light.uAround.value[0] = 0; return; }
     if (strong > 0 && !this.todo.length) {
       const size = D < 130 ? 700 : D < 350 ? 1200 : D < 900 ? 2000 : 3600, grid = size / n * 32, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, trees = [...city.trees.cells.values()].reduce((a, c) => a + c.parts.length, 0), key = [cx, cz, size, city.near.children.length, city.icons.children.length, trees, city.scale].join();
