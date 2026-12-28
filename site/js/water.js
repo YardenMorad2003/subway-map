@@ -61,9 +61,9 @@ const SHADE = `if (uReal > 0.) {
       vec3 n = normalize(vec3(seen.x, 1., seen.y)); float cosine = max(dot(-v, n), .02); vec3 r = reflect(v, n); r.y = abs(r.y); r = normalize(r + vec3(0., .004, 0.));
       float edge = .02 + .98 * pow(1. - cosine, 5. * exp(-2.7 * fuzz)) / (1. + 22. * pow(fuzz, 1.5));
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep *= .90 + .22 * gust;
-      float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.063, .082, .073), vec3(.080, .095, .078), clamp(silt * .55 + mud * .30 + shoal * .55, 0., 1.)) * (.94 + .12 * gust), uHigh);   // the harbour's grey-green, with paler clouds of silt
+      float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55, 0., 1.)) * (.94 + .12 * gust), uHigh);   // the harbour's grey-green, with paler clouds of silt
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
-      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.96, 1., .97), .62 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
+      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
       vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
       c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(1.7));
     }
