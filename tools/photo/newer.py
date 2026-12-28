@@ -1,5 +1,6 @@
-"""What was built after the city's photo of 2016, which computers show from close by (site/js/earth-worker.js): there the photo of 2022 or 2024 is laid over it.   newer.py site/data/p/new.json
-Asks NYC Open Data for the building footprints of 2016 to 2025. Written: {"cell": [[22 or 24, x, y, x, y, ...], ...]}, cells of 500 m, places in metres east and south of the cell's north-west corner. Needs shapely."""
+"""What was built after the city's photo of 2016, which computers show from close by (site/js/earth-worker.js): there the photo of 2022 or 2024 is laid over it.   newer.py site/data/p/new.json site/data/p/tall.json
+Asks NYC Open Data for the building footprints of 2016 to 2025. Written: {"cell": [[22 or 24, x, y, x, y, ...], ...]}, cells of 500 m, places in metres east and south of the cell's north-west corner.
+The second file says how high the highest roof is in every 62.5 m, so that earth.js knows which roofs stand near the camera: {"cell": 64 characters, row by row from the north-west}, code 40 + metres / 5. Needs shapely."""
 import collections, csv, io, json, math, sys, urllib.parse, urllib.request
 from shapely import wkt
 from shapely.affinity import affine_transform
@@ -35,3 +36,14 @@ for year, shapes in found.items():
                     if p.geom_type != 'Polygon' or p.area < 4: continue
                     out[f'{i}_{j}'].append([year] + [round(v) for x, y in p.exterior.coords[:-1] for v in (x - i * C, -y - j * C)]); n += 1
 json.dump(out, open(sys.argv[1], 'w'), separators=(',', ':')); print(n, 'shapes in', len(out), 'cells')
+
+S, high = 62.5, {}
+q = {'$select': 'the_geom,height_roof', '$where': 'height_roof > 80', '$limit': 200000, '$order': ':id'}   # feet
+for r in csv.DictReader(io.StringIO(urllib.request.urlopen('https://data.cityofnewyork.us/resource/5zhs-2jue.csv?' + urllib.parse.urlencode(q), timeout=300).read().decode())):
+    g = affine_transform(wkt.loads(r['the_geom']), place); h = float(r['height_roof']) * .3048; a, b, c, d = g.bounds
+    for i in range(math.floor(a / S), math.floor(c / S) + 1):
+        for j in range(math.floor(-d / S), math.floor(-b / S) + 1):
+            if g.intersects(box(i * S, -(j + 1) * S, (i + 1) * S, -j * S)): high[i, j] = max(high.get((i, j), 0), h)
+rows = {}
+for (i, j), h in high.items(): rows.setdefault(f'{i // 8}_{j // 8}', ['('] * 64)[j % 8 * 8 + i % 8] = chr(min(126, 40 + math.ceil(h / 5))).replace('\\', ']')
+json.dump({k: ''.join(v) for k, v in rows.items()}, open(sys.argv[2], 'w'), separators=(',', ':')); print(len(high), 'places with a roof over 24 m')
