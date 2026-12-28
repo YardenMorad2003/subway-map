@@ -1,8 +1,8 @@
 """Ground floors for drawn buildings whose windows run down to the sidewalk: build.py cuts the lowest floor or two off their walls and gives them wide panes between piers.
 
-Which way the panes are divided, the stone of the piers and where the entrance is are made up to fit the building; what stands there in reality is not in any list we have.
+Which way the panes are divided, and the stone of the piers are made up to fit the building; what stands there in reality is not in any list we have.
 site/js/shops.js builds the same ground floor in real depth when the camera is near: entrances with a canopy, lobbies and shops. For that icons.json gets `base`:
-the number of the first style made here, and for each from there on a sum of 1 home, 2 glass building, 4 with the entrance.
+the number of the first style made here, and for each from there on a sum of 1 home and 2 glass building.
 """
 import os
 import re
@@ -84,9 +84,8 @@ def floors(all_):
             if not low or not rest or abs(sum(shapely.area(q) for q in parts) - shape.area) > .01 or any(shapely.get_num_interior_rings(r) for q in parts for r in shapely.get_parts(q)): continue
             made.append((k, low, rest, d, id_))
         if sum(m[3] for m in made) < 8: continue
-        widest = max(m[3] for m in made)
         for k, low, rest, d, id_ in made:
-            what = home + 2 * clear + 4 * (d == widest or d > (22 if home else 45)); new = style(row, what) if d > 2.2 else style(solid, 0); b.faces[k] = (id_, rest[0]); b.faces += [(id_, q) for q in rest[1:]] + [(new, q) for q in low]; long_ += d
+            what = home + 2 * clear; new = style(row, what) if d > 2.2 else style(solid, 0); b.faces[k] = (id_, rest[0]); b.faces += [(id_, q) for q in rest[1:]] + [(new, q) for q in low]; long_ += d
         count += 1
     print(count, 'buildings got a ground floor,', round(long_ / 1000), 'km,', len(base), 'styles'); return dict(first=first, kinds=''.join(map(str, base)))
 
