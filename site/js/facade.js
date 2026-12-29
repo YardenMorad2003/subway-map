@@ -329,7 +329,8 @@ export const FACADE = `
           vec2 bars = parts * vec2(split > 0. ? 1. : units, two ? 2. : 1.); float fill = clamp(dot(bars - 1., vec2(.028) / size), 0., .35) * (sA.w > 4.5 && sA.w < 5.5 ? 1.5 : 1.); pan = mix(pan, framed, bar * max(max(post * min(1., .10 / wide.x), max(meet, rim_) * min(1., .10 / wide.y)) * .85, fill)); }
           pan = mix(pan, framed, .11 * (1. - bar));   // further away frames only make a window a little paler
         }
-        pan *= mix(.55, 1., smoothstep(0., .13, p.w - h.y)); pan = mix(side, pan, seen);
+        pan *= mix(.55, 1., smoothstep(0., .13, p.w - h.y)); { float sunIn = dot(uSunAt, fn); if (uDay > .3 && sunIn > .06 && k != 3) { float sunUp = smoothstep(.35, .8, uDay) * smoothstep(.02, .12, uSunAt.y), along = clamp(dot(uSunAt.xz, t) / max(sunIn, .25), -4., 4.) * sA.z / cell.x; pan *= mix(1., mix(.55, 1., smoothstep(-.06, .10, (p.w - h.y) * cell.y - sA.z * min(uSunAt.y / max(sunIn, .25), 4.)) * (ribbon ? 1. : inside(p.x, p.y, h.x + along, w))), sunUp); } }   // the head of the opening and its side towards the sun keep the sun off the pane, more of it the higher or the more from the side the sun stands (job 252)
+        pan = mix(side, pan, seen);
       }
       pan = mix(even, pan, sharp); bool streetish = vFront > .9 || k == 6;
       // The wall between the windows: panels, courses of stone, corner stones, piers.
@@ -343,6 +344,12 @@ export const FACADE = `
       float soot = sooted * (vFront < .9 ? .6 : .4); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * max(1. - below * .1, 0.) * step(0., -soot));   // rain and soot, more so where nobody cleans
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .15 + .9 * fract(who * 7.3)) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
       veil = pane * (k == 3 ? .85 * aloft() : bare ? .2 : .70 - .50 * max(veil, .6 * who * who * who)) * uReal;   // the sun lights paint, but goes through a pane; on towers of glass only from the air, from the street they would look too dark
+      // From 40 m on nothing stands out of the wall as a shape, so what would throw a shadow there darkens the paint instead (job 252; the depths are those of house-depth.js). Two parts: the soft dark that lies under a cornice (street fronts) and under a sill (back walls too) whatever the weather, because less of the sky reaches there; and on walls the sun shines on, its shadow, as long as the sun's height says.
+      if (sharp > 0. && k != 3 && k != 8 && tall > 5.) { float soft = max(wide.y, .03), tucked = 0., thrown = 0., sunIn = dot(uSunAt, fn), steep = min(uSunAt.y / max(sunIn, .25), 4.); bool sunny = uDay > .3 && sunIn > .06; float sunUp = smoothstep(.35, .8, uDay) * smoothstep(.02, .12, uSunAt.y) * smoothstep(.06, .16, sunIn);   // the sun's shadows go as the sun goes, softly
+        bool crowned = streetish && sE.w > .5 && sE.w < 4.5 && (sE.w < 2.5 || sE.w > 3.5) && tall > 6.; bool silled = sD.y > .01 && holes && at.y > foot && floor(g.y) < last && p.y - p.x < .985;
+        if (crowned) { float reach = sE.w > 1.5 && sE.w < 2.5 ? .62 : sE.w > 3.5 ? .24 : .48, on = clamp((below - .30) / soft + .5, 0., 1.); tucked = .26 * on * exp(-max(below - .36, 0.) / (1.5 * reach)); if (sunny) thrown = clamp((.36 + reach * steep - below) / soft + .5, 0., 1.) * on; }
+        if (silled) { float d = (p.z - f.y) * cell.y - .13, on = clamp(d / soft + .5, 0., 1.) * share(g.x, p.x - .07 / cell.x, p.y + .07 / cell.x, e.x), len = (sD.y + .02) * steep; tucked = max(tucked, .20 * on * exp(-max(d, 0.) / .22) * min(1., .30 / soft)); if (sunny) thrown = max(thrown, on * clamp((len - d) / soft + .5, 0., 1.) * min(1., len / soft)); }
+        float wallOnly = sharp * (1. - pane); thrown *= sunUp; c *= 1. - (tucked + .22 * thrown) * wallOnly; veil = max(veil, .85 * thrown * wallOnly * uReal); }
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them
         float each = threes() ? 3. : 1., lane = (sB.x + (each > 2. ? sC.y : 0.) - .02) / each, P = share(g.x / each + lane, 0., 2. * lane, e.x / each) * (sC.x > 6.5 ? inside(.5, n - .5, g.x, .01) : 1.); c = mix(c * (1. - .20 * min(1., sE.z * 5.)), wall * 1.05, P); shine *= 1. - P;
       }
