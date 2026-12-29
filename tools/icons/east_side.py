@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GRID = -29.24
 # ---- a small set of walls that all share: colours are the true share of light, as everywhere in tools/icons ----
 
 STONE = ['c4beb1', 'b0aa9f', '9b958b']   # limestone, clean to sooty
-BRICK = ['cecbc5', 'b1ada5', '908c85', 'b5ada0', '9a9084', '82786b', '8c7c70', '7f6259', '6d504a', '5a4b46']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
+BRICK = ['cecbc5', 'b1ada5', '908c85', 'b5ada0', '9a9084', '82786b', '8c7c70', '826150', '6f4f44', '5b4a42']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
 BACKS = ['a09a8f', '807970', '6a6057', '595149', 'b9b5ac']   # common brick of yards and lot lines
 GLASS = ['3b4348', '2c3033']   # frames of glass fronts
 
@@ -299,8 +299,8 @@ def smallpox():
 
 def coned():
     """The steam plant of 1901 at 74th Street: a long hall of red brick with tall arched windows, and its stack."""
-    b = at('Con Edison 74th Street Station', -96.5, 4208.8); w, t, d, r = solid(BRICK[7]), solid(BACKS[1]), solid(DARK, .2), solid(BRICK[0]); o = [(-91, -31), (89, -30.5), (93.5, 31.5), (-91, 31)]; b.prism(o, 0, 33, w, solid(BACKS[2])); i = [(-20, -29), (87, -28.5), (91, 29.5), (-20, 29)]; e = [(-14, -9), (68, -9), (68, 9), (-14, 9)]
-    b.loft([(33.02, i), (38, e)], r, solid(BACKS[4])); 
+    b = at('Con Edison 74th Street Station', -96.5, 4208.8); w, t, d, r = solid(BRICK[7]), solid(BACKS[1]), solid(DARK, .2), solid(BRICK[0]); o = [(-91, -31), (89, -30.5), (93.5, 31.5), (-91, 31)]; b.prism(o, 0, 33, w); i = [(-20, -29), (87, -28.5), (91, 29.5), (-20, 29)]; e = [(-14, -9), (68, -9), (68, 9), (-14, 9)]
+    b.loft([(33.02, i), (38, e)], None, None); 
     for k, f in enumerate(fronts(b, o)): n = round(f.width / 9); f.arches(n, .5, 7, 26, d, steps=4) if k != 3 else None; f.cornice(31.4, 1.6, .7, t); f.box(0, f.width, 0, 4, t, .25)
     b.loft([(33, circle(-41, 26, 4.6, 16)), (76, circle(-41, 26, 3.6, 16)), (76.3, circle(-41, 26, 2.8, 16))], t, solid(DARK)); return b   # height of the stack is a guess
 

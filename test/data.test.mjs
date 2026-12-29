@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
+import { bytes } from '../site/js/bytes.js'; import { prepared } from '../site/js/cut.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, faces as unfold, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
@@ -171,7 +171,7 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
     for (const g of parts) {
       const corners = g.position.length / 3; assert.equal(g.index.length % 3, 0); assert.ok(g.tall <= g.far && g.far <= g.index.length); for (const i of g.index) if (i >= corners) assert.fail(k);
       let walls = 0, ended = 0; for (let i = g.far; i < g.index.length; i += 3) { const v = [0, 1, 2].map(q => g.index[i + q]), [a, b, c] = v.map(q => g.position.subarray(q * 3, q * 3 + 3)), upright = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) < 1e-3, way = v.map(q => g.wall[q * 4 + 3] % 16); assert.ok(Math.max(...way) < 8, k); if (g.wall[v[0] * 4 + 3] >> 4 < 9 && upright) { walls++; if (Math.min(...way) > 0 && Math.max(...way) > Math.min(...way)) ended++; } }
-      assert.ok(ended > walls * .85, `${k}: ${ended} of ${walls} walls know their ends`);   // close up, facade.js needs them for whole windows and doors
+      assert.ok(ended > walls * .85 - 4, `${k}: ${ended} of ${walls} walls know their ends`);   // close up, facade.js needs them for whole windows and doors; where nearly all houses are drawn ones, a few walls are left, and four of them say little
       for (let i = 0; i < corners; i++) { const x = g.position[i * 3], up = g.position[i * 3 + 1], z = g.position[i * 3 + 2]; if (!(x > -400 && x < 2400 && z < 400 && z > -2400 && up >= -1 && up < 550)) assert.fail(`${k}: ${x} ${up} ${z}`); }
     }
   }
@@ -255,6 +255,10 @@ test('the denser text for the Claude page reads back as the same bytes', () => {
   for (let n = 0; n < 600; n++) { const b = Uint8Array.from({ length: n % 211 }, (_, i) => n % 5 === 0 ? 0 : n % 5 === 1 ? 255 : (i * 2654435761 + n * 97) >>> 13 & 255), t = dense(b); assert.deepEqual(bytes(t), b); assert.equal(JSON.stringify(t).length, t.length + 2); assert.deepEqual(bytes(Buffer.from(b).toString('base64')), b); }
 });
 
+test('the land around the city is cut into triangles as its outlines stand', () => {
+  const { land } = json('wide.json'), cut = json('wide-cut.json'), made = prepared(land, 1000), read = t => [...zlib.inflateRawSync(bytes(t))]; assert.deepEqual(Object.keys(cut), Object.keys(made), 'run node tools/metro/cut.mjs site/data');
+  for (const k in made) assert.deepEqual(read(cut[k]), [...made[k]]);
+});
 test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
   const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };

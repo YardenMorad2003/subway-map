@@ -146,7 +146,9 @@ def riverside():
     """The tower is 120 m high: buttresses at the corners, three tall lancets on every side, a small copper spire."""
     c = 'c9bfab'; s = solid(c, 0, .04); w = look('riverside', wall=c, glass='3e444c', sill='b9af9c', bay=5.2, floor=26, x=(.32, .68), y=(.2, .78), gloss=.4, deep=.9, night=.05); t = look('riverside tower', wall=c, glass='4a4b4b', bay=3.0, floor=5.2, x=(.38, .62), y=(.25, .75), gloss=.3, deep=.5, night=.04); dark = solid('3b3c3f', 0, .05); lead = solid('7a8580')
     b = city('Riverside Church', plain(w, slope=lead), title='Riverside Church', least=.8); x, y = -15., -17.6; drop(b, lambda p: p[:, 2].min() > 50.8 and np.hypot(*(p[:, :2].mean(0) - (x, y))) < 13); h = 10.2
-    b.prism(rect(x, y, 2 * h, 2 * h), 44, 62, t, s); b.prism(rect(x, y, 2 * h - 1.6, 2 * h - 1.6), 62, 98, s, s); b.prism(rect(x, y, 14.4, 14.4), 98, 109, t, s); b.prism(circle(x, y, 5.4, 8, 22.5), 109, 114.5, s, s); b.loft([(114.5, circle(x, y, 4.6, 8, 22.5)), (121.3, circle(x, y, .15, 8, 22.5))], solid('7c9384'))
+    drop(b, lambda p: np.ptp(p[:, 2]) < .5 and p[:, 2].min() > 48 and p[:, 1].mean() > -9); b.faces = [(s_, np.c_[p[:, :2], np.where(p[:, 2] > 37, 37, p[:, 2])]) if p[:, 1].mean() > -9 else (s_, p) for s_, p in b.faces]   # the nave has a steep roof, not a flat one (scan of 2017)
+    e0, e1, n0, n1, r = -26.9, -1.6, -8., 41.5, -14.3; b.face([(e0, n1, 36.8), (e0, n0, 36.8), (r, n0, 50.2), (r, n1 - 4, 50.2)], lead); b.face([(e1, n0, 36.8), (e1, n1, 36.8), (r, n1 - 4, 50.2), (r, n0, 50.2)], lead); b.face([(e1, n1, 36.8), (e0, n1, 36.8), (r, n1 - 4, 50.2)], lead)
+    b.prism(rect(x, y, 2 * h, 2 * h), 44, 62, t, s); b.prism(rect(x, y, 2 * h - 1.6, 2 * h - 1.6), 62, 98, s, s); b.prism(rect(x, y, 14.4, 14.4), 98, 109, t, s); b.prism(circle(x, y, 5.6, 8, 22.5), 109, 117.4, s, s); b.loft([(117.4, circle(x, y, 5.2, 8, 22.5)), (121.4, circle(x, y, .15, 8, 22.5))], solid('7c9384'))
     for i in (-1, 1):
         for j in (-1, 1): b.box(x + i * h, y + j * h, 4.2, 4.2, 30, 92, s, s); b.box(x + i * h * .96, y + j * h * .96, 3, 3, 92, 101, s, False); b.loft([(101, rect(x + i * h * .96, y + j * h * .96, 3, 3)), (106, rect(x + i * h * .96, y + j * h * .96, .2, .2))], s); b.loft([(109, rect(x + i * 6.6, y + j * 6.6, 1.8, 1.8)), (113.5, rect(x + i * 6.6, y + j * 6.6, .1, .1))], s)
     for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
@@ -206,7 +208,6 @@ def st_ignatius(): return city('St Ignatius', plain(windows('st ignatius', 'bdb4
 
 OLD = [   # name, model, brick or stone, trim below, trim's height, roof, crown from (0 none), the rest
     ('The Ansonia', 'Ansonia', 'cfc6b4', 'c6bca8', 12, '676b6d', 0, dict(bay=2.9, floor=3.75, x=(.29, .71), y=(.14, .8), sill='a9a295', deep=.4)),
-    ('The Dorilton', 'Dorilton', '915d4d', 'cabfab', 10, '66706c', 37, dict(bay=2.9, floor=3.7, x=(.3, .7), y=(.18, .8), sill='c2b6a2', deep=.4)),
     ('The Belnord', 'Belnord', 'c8bda8', 'bdb29e', 10, '7a7a74', 0, dict(bay=2.9, floor=3.8, x=(.31, .69), y=(.18, .78))),
     ('Yeshiva University, Zysman Hall', 'Zysman Hall', 'a78a69', '9c8a72', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
 ]

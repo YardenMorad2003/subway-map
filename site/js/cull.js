@@ -1,6 +1,7 @@
 // Leaves out what is not in sight, in tiles: a mesh keeps its corners, and only a list of which of its triangles to draw changes from picture to picture.
 import * as THREE from 'three';
-import { once } from './bytes.js';
+import { boxOf, once } from './bytes.js';
+export { boxOf };
 
 /** Is any of a box in the map's x and y, up to `top` metres high, on the inner side of these planes? */
 export function within(planes, x0, y0, x1, y1, top) {
@@ -8,11 +9,6 @@ export function within(planes, x0, y0, x1, y1, top) {
 }
 /** How far a place is from a box, both in the map's x and y. */
 export const gap = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
-/** The box around some triangles of a mesh, as [x, y, x, y, height] of the map. */
-export function boxOf(p, all, at = { x: 0, z: 0 }, from = 0, to = all.length) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0;
-  for (let i = from; i < to; i++) { const v = all[i] * 3, x = p[v] + at.x, y = -p[v + 2] - at.z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (p[v + 1] > top) top = p[v + 1]; } return [x0, y0, x1, y1, top];
-}
 const spread = v => { let r = 0; for (let i = 0; i < 12; i++) r |= (v >> i & 1) << 2 * i; return r; };
 
 /** A mesh whose triangles are sorted by tiles of `size` metres, neighbours after each other, so that those in sight make few runs. With `kept` they stay in their order, for shapes that lie on top of each other, and are only cut into pieces about that long. */
