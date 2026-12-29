@@ -133,8 +133,10 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
 const rgb = hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
 
 export class Tracks {
-  constructor(net, small = false) {
-    this.net = net; this.object = new THREE.Group(); this.viaduct = new Viaduct(net, shared, small); this.object.add(this.viaduct.object);
+  /** `later`: leave the building to whoever goes through `work`, which stops between its parts, so that the page can draw. */
+  constructor(net, small = false, later = false) { this.net = net; this.object = new THREE.Group(); this.work = this.build(net, small); if (!later) for (const _ of this.work); }
+  *build(net, small) {
+    this.viaduct = new Viaduct(net, shared, small); this.object.add(this.viaduct.object); yield;
     const low = [], high = [], walls = [], posts = new Map(); this.view = new THREE.Frustum();
     for (const t of net.tracks) {
       const half = t.lanes === 4 ? 8.6 : 4.4, colors = [...new Set(t.routes.map(r => net.routes[r].color))].slice(0, 3).map(rgb);
@@ -149,12 +151,12 @@ export class Tracks {
         if (isUp) { const a = t.pts[i - 1], b = t.pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' ? paint(t.routes) : '#aea89c'); walls.push([a, b, half, tone]); this.columns(posts, a, b, half, how === 'steel', tone); }
       }
       flush();
-    }
+    } yield;
     this.ground = ribbon(low, ribbonMaterial({ track: true, min: 1900 }));
     floored(this.ground.material); this.ground.renderOrder = -10;
     this.lines = new THREE.Mesh(this.ground.geometry, floored(ribbonMaterial({ track: true, min: 1900, lines: true }))); this.lines.renderOrder = -10; this.lines.frustumCulled = false; this.lines.visible = false;   // in the streets: see sink()
-    this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05, up: this.viaduct.gone })); this.deck.renderOrder = -9.5;   // before the highlighted line
-    this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group()); this.tiled = [[this.ground, 1500, true], [this.deck, 1500, true], [this.side, 700]].map(v => new Tiled(...v)); this.lines.material = [this.lines.material];
+    yield; this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05, up: this.viaduct.gone })); this.deck.renderOrder = -9.5;   // before the highlighted line
+    yield; this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group()); yield; this.tiled = []; for (const v of [[this.ground, 1500, true], [this.deck, 1500, true], [this.side, 700]]) { this.tiled.push(new Tiled(...v)); yield; } this.lines.material = [this.lines.material];
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete; box.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); const at = new THREE.Matrix4(), p = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color(), e = at.elements;
     for (const list of posts.values()) {
       const n = list.length / 10, m = new THREE.InstancedMesh(box, mat, n), round = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let i = 0; i < n; i++) {
