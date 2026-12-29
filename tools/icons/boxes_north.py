@@ -1,7 +1,7 @@
 """Job 167: towers over 70 m in Manhattan that were still one plain box get the parts that towers of their time have.
 
 Almost all of them are hotels and apartment towers of 2012 to 2024 on a narrow lot in the middle of a block. Such a tower has, as a rule: a foot of two to six floors in another material that fills the lot,
-the tower above it set back from the street, walls of concrete with only a few small windows along the lot lines at its sides, a slot or a cut corner, floors stepped back near the top, a machine floor with louvres or a glazed room under the roof. Each tower of the table gets a choice of these.
+the tower above it set back from the street, walls of concrete along the lot lines at its sides with few windows (in a strip or a field, made up), a slot or a cut corner, floors stepped back near the top, a machine floor with louvres or a glazed room under the roof. Each tower of the table gets a choice of these.
 
 What is real: the outline on the ground and the height (the highest part reaches the height that was measured, nothing leaves the outline), the year and the use (the city's lot records), the walls' colours and windows as drawn before.
 What is made up: every size and place of the parts, except where an entry says `memory`: there the parts follow what is commonly known of the building, still without a photograph or a measure. Take all of it as a likeness.
@@ -20,7 +20,7 @@ from kit import NAMES, STYLES
 NORTH = np.array([np.sin(np.radians(29.24)), np.cos(np.radians(29.24))])   # across Manhattan's numbered streets, towards uptown
 FOOT = [dict(wall='a8a294', glass='22282c', bay=5.2, x=(.1, .9), y=(.06, .9), deep=.7), dict(wall='3c3d3e', glass='27313a', bay=4.2, x=(.06, .94), y=(.05, .95), deep=.4, gloss=.8), dict(wall='7a5546', glass='20262a', bay=3.6, x=(.14, .86), y=(.1, .88), deep=.6),
         dict(wall='5a4a3a', glass='2a2f33', bay=4.6, x=(.08, .92), y=(.06, .92), deep=.5, gloss=.75), dict(wall='c3c1b9', glass='26303a', bay=6., x=(.07, .93), y=(.05, .92), deep=.6), dict(wall='6f7274', glass='1f2428', bay=3., x=(.1, .9), y=(.08, .9), deep=.5)]
-BLANK = ['8f8d87', '7f8182', '9a968d', '6c6e6f', '878279', '5d5f61']   # concrete and painted block along a lot line: never brighter than the fronts beside it
+BLANK = ['8f8d87', '7f8182', '9a968d', '6c6e6f', '878279', '5d5f61']   # concrete and painted block along a lot line: never brighter than the fronts beside it (job 186)
 DECK = '77756f'
 
 
@@ -42,14 +42,17 @@ def span(g, axis): d = np.array(g.exterior.coords) @ axis; return d.min(), d.max
 def rings(g): return [np.array(q.exterior.coords)[:-1] for q in shapely.get_parts(g) if q.geom_type == 'Polygon' and q.area > 1.]
 
 
-def block(faces, g, low, high, look, roof, above=None):
+def block(faces, g, low, high, look, roof, above=None, bare=0):
     """Upright walls round an outline and its roof, less what the block above covers. look: a style number, or a function of the wall's outward direction and its two ends."""
     if g.is_empty or high - low < .3: return
     for p in rings(g):
         if shapely.Polygon(p).exterior.is_ccw is False: p = p[::-1]
         for a, b in zip(p, np.roll(p, -1, 0)):
             if np.hypot(*(b - a)) < .05: continue
-            n = np.array([b[1] - a[1], a[0] - b[0]]); n = n / np.hypot(*n); faces.append((look(n, a, b) if callable(look) else look, np.array([(*a, low), (*b, low), (*b, high), (*a, high)])))
+            n = np.array([b[1] - a[1], a[0] - b[0]]); n = n / np.hypot(*n); k = look(n, a, b) if callable(look) else look
+            if not isinstance(k, list): faces.append((k, np.array([(*a, low), (*b, low), (*b, high), (*a, high)]))); continue
+            cuts = [0.] + [v for q, _ in k for v in q] + [1.]   # a wall in strips: bare, with windows, bare
+            for i, (u, v) in enumerate(zip(cuts, cuts[1:])): p0, p1 = a + (b - a) * u, a + (b - a) * v; faces.append((k[i // 2][1] if i % 2 else bare, np.array([(*p0, low), (*p1, low), (*p1, high), (*p0, high)])))
     top = g if above is None or above.is_empty else shapely.difference(g, shapely.buffer(above, -.01))
     for q in shapely.get_parts(top):
         if q.geom_type != 'Polygon' or q.area < .5: continue
@@ -72,11 +75,12 @@ def tower(foot=3, front=3., back=0., blank=True, slot=None, step=None, crown='ho
         main = max(wall, key=wall.get); F = shapely.union_all([t.buffer(.02) for t in tops]).buffer(-.02)
         if F.geom_type != 'Polygon': return False
         r = np.array(shapely.minimum_rotated_rectangle(F).exterior.coords); e = [r[1] - r[0], r[2] - r[1]]; e = [v / np.hypot(*v) for v in e]; d = max(e, key=lambda v: abs(v @ NORTH)); d = d if (d @ NORTH > 0) == faces_north else -d   # d points at the street
-        t = np.array([-d[1], d[0]]); lo, hi = span(F, d); l0, l1 = span(F, t); deep, wide = hi - lo, l1 - l0; blank = blank and wide <= 26;   # a wide tower has windows on its sides too
+        t = np.array([-d[1], d[0]]); lo, hi = span(F, d); l0, l1 = span(F, t); deep, wide = hi - lo, l1 - l0; blank = blank and wide <= 26;   # a wide tower has windows all along its sides (job 186)
         floor = STYLES[main][1] if 2.6 <= STYLES[main][1] <= 5 else 3.2
-        fr, bk = (min(front, .12 * deep), min(back, .12 * deep)) if deep > 14 else (0., 0.); side = S(BLANK[look % len(BLANK)], '2b3035', bay=5.6, floor=round(floor, 2), x=(.41, .59), y=(.32, .72), deep=.15, gloss=.4, vary=.6) if blank else None;   # a few small lot-line windows
-        side = NAMES[side] if side else main; deck = NAMES[solid(DECK)]
-        def walls(n, a, c, glass=main): return glass if abs(n @ d) > .5 or not blank else side
+        fr, bk = (min(front, .12 * deep), min(back, .12 * deep)) if deep > 14 else (0., 0.); side = solid(BLANK[look % len(BLANK)]) if blank else None; side = NAMES[side] if side else main; deck = NAMES[solid(DECK)]
+        few = NAMES[S(BLANK[look % len(BLANK)], '2c353b', floor=floor, bay=3., x=(.27, .73), y=(.24, .8), deep=.18, gloss=.6, vary=.5)] if blank else main   # a lot line wall is never bare on its whole width: windows of corridors and side rooms in one strip, two strips or a wide field
+        FIELDS = ([(.3, .7)], [(.12, .36), (.64, .88)], [(.18, .82)])[look // 6 % 3]
+        def walls(n, a, c, glass=main): return glass if abs(n @ d) > .5 or not blank else [(q, few) for q in FIELDS] if np.hypot(*(c - a)) > 9 else side
         top = 4.4 if crown == 'glass' else 6.6 if crown == 'posts' else 5.; roof = H; zf = min(foot * 4.4, .25 * H) if foot else 0; out = []
         T = strip(F, d, lo + bk, hi - fr) if zf else F
         if slot:
@@ -88,9 +92,9 @@ def tower(foot=3, front=3., back=0., blank=True, slot=None, step=None, crown='ho
         for share, f, k in step or ():
             z = round(share * H / floor) * floor; f0, b0 = f0 + min(f, .1 * deep), b0 + min(k, .1 * deep); g = strip(T, d, lo + bk + b0, hi - fr - f0)
             if zf + 2 * floor < z < roof - top - floor and g.area > .45 * F.area: tiers[-1] = (tiers[-1][0], z, tiers[-1][2]); tiers.append((z, roof - top, g))
-        if zf: g = FOOT[look % len(FOOT)]; n = max(1, round(zf / 4.4)); base = NAMES[S(g['wall'], g['glass'], floor=round(zf / n, 2), **{k: v for k, v in g.items() if k not in ('wall', 'glass')})]; block(out, F, 0, zf, lambda n, a, c: walls(n, a, c, base), deck, tiers[0][2])
+        if zf: g = FOOT[look % len(FOOT)]; n = max(1, round(zf / 4.4)); base = NAMES[S(g['wall'], g['glass'], floor=round(zf / n, 2), **{k: v for k, v in g.items() if k not in ('wall', 'glass')})]; block(out, F, 0, zf, lambda n, a, c: base if abs(n @ d) > .5 or not blank else side, deck, tiers[0][2])
         last = tiers[-1][2]; crownish = last
-        for i, (z0, z1, g) in enumerate(tiers): block(out, g, z0, z1, walls, deck if (i + 1 < len(tiers) or top) else 0, tiers[i + 1][2] if i + 1 < len(tiers) else None)
+        for i, (z0, z1, g) in enumerate(tiers): block(out, g, z0, z1, walls, deck if (i + 1 < len(tiers) or top) else 0, tiers[i + 1][2] if i + 1 < len(tiers) else None, side)
         band = NAMES[glassy()] if crown == 'glass' else NAMES[louvres(('6b6f71', '7d8184', '55595c', '8a6f55')[look % 4 if crown != 'screen' else 3])]; block(out, last, roof - top, roof, lambda n, a, c: band if abs(n @ d) > .5 or not blank or crown == 'glass' else side, 0)
         if not out: return False
         b.faces = out; return True
@@ -101,7 +105,7 @@ M = 'memory'
 KNOWN = {   # what is commonly known of the building, written from memory: no photograph, no measure
     '611 West 56th Street': (M, 'a slim tower of pale stone on a wider foot, a tall open storey under the roof (its raised corners are not drawn)', tower(foot=6, front=3., back=4., blank=False, crown='posts', look=4)),
     'Moxy Chelsea': (M, 'a glass tower over a foot of three tall floors with large workshop windows, a glazed room for a bar on top', tower(foot=3, front=2.5, blank=True, crown='glass', house=.2, look=2)),
-    'Margaritaville Resort Times Square': (M, 'a glass tower set back over a foot of several floors with a pool terrace on its roof, a bar on top', tower(foot=6, front=5., back=0., blank=True, crown='glass', house=.3, look=4)),
+    'Margaritaville Resort Times Square': (M, 'a glass tower set back over a foot of several floors with a pool terrace on its roof, a bar on top', tower(foot=6, front=5., back=0., blank=False, crown='glass', house=.3, look=4)),
     'Hard Rock Hotel New York': (M, 'a glass tower over a foot with a tall entrance, the upper floors step back to terraces, a roof bar', tower(foot=4, front=3., blank=False, step=[(.8, 3., 0.), (.9, 3., 0.)], crown='glass', house=.4, look=1)),
     'The Eugene': (M, 'a tall glass slab of flats at Manhattan West that steps down in terraces near its top', tower(foot=2, front=0., blank=False, step=[(.84, 0., 5.), (.92, 0., 5.)], crown='house', house=.6, look=1)),
     '33 Park Row': (M, 'a dark frame with flats behind glass and terraces, louvres of a copper tone round the machines', tower(foot=2, front=0., blank=False, slot=('left', 5., 2.5), crown='screen', look=3)),

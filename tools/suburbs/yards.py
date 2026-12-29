@@ -2,6 +2,7 @@
 """Back yards of the suburbs for the view from the air: fences, hedges and garden sheds behind small houses.
 
   python3 tools/suburbs/yards.py WORK site/data     after tools/suburbs/streets.py (it reads WORK/segs.pkl and site/data/m/); 11 minutes
+  python3 tools/suburbs/yards.py trim WORK site/data   only takes the yards on parking lots out of the files that are there (the full run does it too); half a minute
   python3 tools/suburbs/yards.py list site/data     after copying built y_*.json files into site/data/w/: names them in w/index.json
 
 All of it is made up. No free drawing of lot lines covers the suburbs of three states, so a yard is laid out from what is known:
@@ -25,8 +26,26 @@ CELL, P2, chance = S.CELL, S.P2, S.chance
 YARD = dict(least=45, most=420, far=42, share=.6, back=(7., 16.), beside=(2., 4.5), shed=.18, clear=.7, street=3.2, twice=2.6)
 
 
+def trim(work, site):
+    """Take away the yards that would stand on a parking lot (WORK/grounds.pkl of tools/suburbs/grounds.py): behind the houses of a town centre lies asphalt, not a garden."""
+    if not os.path.exists(f'{work}/grounds.pkl'): print('no grounds.pkl: yards on parking lots stay'); return
+    lots = [shapely.Polygon(c.astype(float)) for k, c in pickle.load(open(f'{work}/grounds.pkl', 'rb')) if k == 'lot']; lots = [g.buffer(1.5) for g in lots if g.is_valid]; tree = shapely.STRtree(lots); gone = kept = 0
+    for name in sorted(f for f in os.listdir(f'{site}/w') if f.startswith('y_')):
+        v = json.load(open(f'{site}/w/{name}'))
+        for key, text in list(v.items()):
+            i, j = map(int, key.split('_')); b = np.frombuffer(zlib.decompress(base64.b64decode(text), -15), np.uint8).reshape(-1, 8); x = (b[:, 0] + b[:, 1] * 256.) / 32 + i * CELL; y = (b[:, 2] + b[:, 3] * 256.) / 32 + j * CELL; a = b[:, 4] / 256 * 2 * np.pi; l = b[:, 5] / 4; s = b[:, 6] / 4
+            mx = x + np.cos(a) * l / 2 - np.sin(a) * s / 2; my = y + np.sin(a) * l / 2 + np.cos(a) * s / 2; on = np.zeros(len(b), bool)
+            for px, py in ((x, y), (x + np.cos(a) * l, y + np.sin(a) * l), (mx, my)): hit = tree.query(shapely.points(px, py), predicate='intersects')[0]; on[hit] = True
+            gone += on.sum(); kept += (~on).sum(); z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+            if on.all(): del v[key]
+            else: v[key] = base64.b64encode(z.compress(b[~on].tobytes()) + z.flush()).decode()
+        open(f'{site}/w/{name}', 'w').write(json.dumps(v, separators=(',', ':')))
+    print(gone, 'yards on parking lots taken away,', kept, 'stay')
+
+
 def main():
     work, site = sys.argv[1:3]
+    if work == 'trim': return trim(*sys.argv[2:4])
     if work == 'list':   # the files were copied in: only name them in the index
         index = json.load(open(f'{site}/w/index.json')); index['yards'] = sorted(f[2:-5] for f in os.listdir(f'{site}/w') if f.startswith('y_')); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':')); print(len(index['yards']), 'files of yards'); return
     segs = [s for s in pickle.load(open(f'{work}/segs.pkl', 'rb')) if s['sort'] <= 5]
@@ -88,6 +107,7 @@ def main():
     for (i, j), v in files.items(): text = json.dumps(v, separators=(',', ':')); size += len(text); open(f'{site}/w/y_{i}_{j}.json', 'w').write(text)
     index = json.load(open(f'{site}/w/index.json')); index['yards'] = sorted(f'{i}_{j}' for i, j in files); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':'))
     print(dict(count), len(out), 'squares,', len(files), 'files,', round(size / 1e6, 2), 'MB')
+    trim(work, site)
 
 
 if __name__ == '__main__': main()
