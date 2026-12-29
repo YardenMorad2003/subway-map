@@ -35,7 +35,7 @@ export const STYLED = `
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);
     vec2 raw = g;
     if (by > 0) {   // windows in groups, see together() in city-worker.js: those of a group move together until only a narrow pier is left between them, and the space between the groups grows
-      float m = float(by) + 1., first = floor(g.x / m) * m, u = g.x - first, from = 0., n = m, s = b.y - b.x, t = min(.34 / cell.x, (1. - s) * .5); if (by == 3) { from = 1.; n = 2.; }
+      float m = float(by) + 1., first = floor(g.x / m) * m, u = g.x - first, from = 0., n = m, s = b.y - b.x, t = min((a.w < -2.5 ? sill.a : .34) / cell.x, (1. - s) * .5); if (by == 3) { from = 1.; n = 2.; }
       if (by == 3 && s > .5) {   // blocks of flats: a living room, two small windows of baths or kitchens, and the living room of the next flat, its mirror image
         if (u > 1. && u < 3.) { float right = step(2., u), small = s * .42; g.x = first + 1. + right + clamp(b.x + u - (right > .5 ? 2.13 : 1.87 - small), .002, .998); b.y = b.x + small; b.z += .24 * (b.w - b.z); } else g.x = first + (u < 2. ? clamp(u + .10, .002, .998) : 3. + clamp(u - 3.10, .002, .998));
       } else if (by < 3 || u > 1. && u < 3.) { u -= from; float start = (n - n * s - (n - 1.) * t) * .5, i = clamp(floor((u - start + t * .5) / (s + t)), 0., n - 1.); g.x = first + from + i + clamp(b.x + u - start - i * (s + t), .002, .998); }

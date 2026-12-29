@@ -35,7 +35,9 @@ test('windows in groups fill the wall in whole groups and never leave it', () =>
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
   for (const o of [{ 3: -1 }, { 3: 4 }, { 2: 2 }, { 2: 3 }, { 11: .4 }, { 21: 0 }, { 6: .1, 7: .95 }]) for (let whim = 0; whim < 1; whim += .1) assert.equal(together(style(o), whim, 40), 0);   // looked up, with thick piers, nets, blank walls, metal, flush glass, from floor to floor
 });
-test('groups of windows stay where only the balconies are ruled out', () => { const s = [2.6, 2.8, 1, -2, .1, .7, .3, .8, .3, .2, .15, 0, .3, .2, .15, 0, .02, .02, .02, .7, .5, .3, 0, 0]; let some = 0; for (let whim = 0; whim < 1; whim += .05) { const by = together(s, whim, 42); assert.equal(by, together(s.with(3, 0), whim, 42)); some += by === 3; } assert.ok(some > 10); });
+test('groups of windows stay where only the balconies are ruled out', () => { const s = [2.6, 2.8, 1, -2, .1, .7, .3, .8, .3, .2, .15, 0, .3, .2, .15, 0, .02, .02, .02, .7, .5, .3, 0, 0]; let some = 0; for (let whim = 0; whim < 1; whim += .05) { const by = together(s, whim, 42); assert.equal(by, together(s.with(3, 0), whim, 42)); some += by === 3; } assert.ok(some > 10);
+  for (const whim of [0, .5, .99]) for (const long of [5, 24, 90]) { assert.equal(together(s.with(3, -3), whim, long), 1); assert.equal(together(s.with(3, -4), whim, long), 2); }   // pairs and threes that a report counts, whatever the length
+});
 test('a wall cut into pieces knows how high all of it goes', () => {
   const stone = [2, 3, 0, 0, 0, 1, 0, 1, .4, .4, .4, 0], dark = stone.with(8, .1), box = (style, a, b, low, high, y = 0) => [style, 4, a, y, low, b, y, low, b, y, high, a, y, high], W = new Int32Array(8);
   const walls = [box(0, 0, 400, 0, 300), box(0, 0, 200, 300, 500), box(0, 200, 400, 300, 500), box(0, 0, 400, 500, 520, 100), box(1, 0, 400, 500, 600), box(0, 600, 1000, 0, 300), box(0, 600, 700, 300, 400)]; wholly([7, 7, ...walls.flat()], 2, walls.length, [stone, dark], W);
