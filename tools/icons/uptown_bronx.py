@@ -61,14 +61,14 @@ def armory_bronx():
     return b
 
 
-def keating(): return city('Keating Hall', plain(windows('keating', '928b80', sill='b5ad9d', bay=3.8, floor=4.4, x=(.3, .7), y=(.2, .78), deep=.5), slope=solid('6b7370')), title='Keating Hall, Fordham University', least=.8)
+def walsh(): return city('Keating Hall', plain(windows('keating', '928b80', sill='b5ad9d', bay=3.8, floor=4.4, x=(.3, .7), y=(.2, .78), deep=.5), slope=solid('6b7370')), title='William D. Walsh Library, Fordham University', least=.8)
 
 
 # ---- Harlem and Washington Heights ----
 
 def shepard():
     """City College: dark stone dug on the spot, edged with white terracotta."""
-    w = look('shepard', wall='625b51', glass='33383c', sill='d2cbbb', bay=4., floor=5.4, x=(.27, .73), y=(.2, .82), gloss=.45, deep=.4); return city('Shepard Hall', plain(w, slope=solid('6d7470')), title='Shepard Hall, City College', simple=dict(tol=.5, small=4, gap=2))
+    w = look('shepard', wall='6a645a', glass='33383c', sill='918a7d', bay=4., floor=5.4, x=(.3, .7), y=(.2, .82), gloss=.45, deep=.4); return city('Shepard Hall', plain(w, slope=solid('6d7470')), title='Shepard Hall, City College', simple=dict(tol=.5, small=4, gap=2))
 
 
 def bus_station():
@@ -201,4 +201,4 @@ for n in ROWS:
     for start_, f in (('Tracey', tracey), ('Schomburg', schomburg), ('Bridge Apartments', bridge), ('Haven Avenue', haven)): SPECIAL.update({n: (lambda n=n, f=f: f(n))} if n.startswith(start_) else {})
 
 
-def buildings(): return [f() for f in (stadium, gould, courthouse, armory_bronx, keating, shepard, bus_station)]
+def buildings(): return [f() for f in (stadium, gould, courthouse, armory_bronx, walsh, shepard, bus_station)]
