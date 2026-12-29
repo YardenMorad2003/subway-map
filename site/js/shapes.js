@@ -5,6 +5,7 @@ import earcut from '../vendor/earcut.js';
 import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
 import { FIRST_OF, STYLES, likely } from './wall-styles.js';
+import { wallOf } from './front-places.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
 export const THING = 3;   // the mark of what stands on a roof, in the place of how far along its wall a corner is
@@ -126,15 +127,25 @@ function under(P, k, ring) {
   return ring;
 }
 
+/** Where the roof line bends along a wall, from 0 to 1. */
+function bends(P, x0, y0, x1, y1) {
+  const ts = [0, 1], x = t => x0 + (x1 - x0) * t, y = t => y0 + (y1 - y0) * t;
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = on(P[i], x0, y0) - on(P[j], x0, y0), b = on(P[i], x1, y1) - on(P[j], x1, y1), t = a / (a - b); if (t > .01 && t < .99 && on(P[i], x(t), y(t)) - lowest(P, x(t), y(t)) < .01) ts.push(t); }
+  return ts.sort((a, b) => a - b);
+}
+
+/** How far along its wall a corner is goes in whole sixths. A ridge elsewhere left the wall without a door, and steps in front of nothing: so its lower floors, up to the last one below the eaves, are drawn apart. Metres, or 0 if none fits. */
+function floors(x0, y0, x1, y1, high, eaves, front, { rgb, style, seed, x, y }) {
+  const v = wallOf(Float32Array.of(x0 / 10, y0 / 10, x1 / 10, y1 / 10, high, rgb[3] / 16 + style / 32, Math.floor(seed), front, x, y, rgb[0], rgb[1], rgb[2], 0), 0), n = Math.min(v.last, Math.floor((eaves - v.foot) / v.cy + .02)); return n < 1 ? 0 : Math.min(eaves, v.foot + n * v.cy);
+}
+
 function slopes(pile, small, away, ring, X, Y, feet, P, turn) {
   const m = X.length, to = small ? pile.close : pile.fine, from = to.length;
   for (let q = 0; q < m; q++) {
-    if (feet[q] < 0) continue; turn(q); const e = (q + 1) % m, ts = [0, 1], x = t => X[q] + (X[e] - X[q]) * t, y = t => Y[q] + (Y[e] - Y[q]) * t, foot = feet[q] / 10;
-    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {   // where the roof line bends along this wall
-      const a = on(P[i], X[q], Y[q]) - on(P[j], X[q], Y[q]), b = on(P[i], X[e], Y[e]) - on(P[j], X[e], Y[e]), t = a / (a - b); if (t > .01 && t < .99 && on(P[i], x(t), y(t)) - lowest(P, x(t), y(t)) < .01) ts.push(t);
-    }
-    ts.sort((a, b) => a - b); const even = ts.every(t => Math.abs(t * 2 - Math.round(t * 2)) < .06), way = t => even ? 1 + Math.round(t * 2) * 3 : 0, h = ts.map(t => Math.max(lowest(P, x(t), y(t)), foot + .1)), high = Math.max(...h), a = pile.corner(X[q], Y[q], foot, foot / high, way(0)); let last = pile.corner(X[e], Y[e], foot, foot / high, way(1));
-    for (let i = ts.length - 1; i >= 0; i--) { const v = pile.corner(x(ts[i]), y(ts[i]), h[i], h[i] / high, way(ts[i])); to.push(a, last, v); last = v; }
+    if (feet[q] < 0) continue; const front = turn(q), e = (q + 1) % m, ts = bends(P, X[q], Y[q], X[e], Y[e]), x = t => X[q] + (X[e] - X[q]) * t, y = t => Y[q] + (Y[e] - Y[q]) * t, foot = feet[q] / 10; const even = ts.every(t => Math.abs(t * 2 - Math.round(t * 2)) < .06), way = t => even ? 1 + Math.round(t * 2) * 3 : 0, h = ts.map(t => Math.max(lowest(P, x(t), y(t)), foot + .1)), high = Math.max(...h), seam = even || foot || front !== 128 && front !== 255 ? 0 : floors(X[q], Y[q], X[e], Y[e], high, Math.min(h[0], h[h.length - 1]), front, pile.brush), mark = t => seam ? 0 : way(t);
+    if (seam) { const at = (t, up) => pile.corner(x(t), y(t), up, up / high, 1 + t * 6), a = at(0, 0), b = at(1, 0), c = at(1, seam); to.push(a, b, c, a, c, at(0, seam)); }
+    const a = pile.corner(X[q], Y[q], seam || foot, (seam || foot) / high, mark(0)); let last = pile.corner(X[e], Y[e], seam || foot, (seam || foot) / high, mark(1));
+    for (let i = ts.length - 1; i >= 0; i--) { const v = pile.corner(x(ts[i]), y(ts[i]), h[i], h[i] / high, mark(ts[i])); to.push(a, last, v); last = v; }
   }
   turn(-1);
   for (let k = 0; k < P.length; k++) {
@@ -241,7 +252,7 @@ export function city(d, palette, side, more = [], behind = null) {
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : d.top[at] > 130 || area > 50000 ? pile.far : pile.small;   // porches and sheds don't show from afar, and houses of less than 250 square metres only up to some distance
       const P = kind ? planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48) : null;
       fill(fine, X, Y, P ? Math.min(...X.map((x, q) => lowest(P, x, Y[q]))) * 10 : d.top[at]);
-      for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(lowest(P, X[q], Y[q]), lowest(P, X[e], Y[e]), lowest(P, (X[q] + X[e]) / 2, (Y[q] + Y[e]) / 2)) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
+      for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(...bends(P, X[q], Y[q], X[e], Y[e]).map(t => lowest(P, X[q] + (X[e] - X[q]) * t, Y[q] + (Y[e] - Y[q]) * t))) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
       if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
     }
     let deck = 0; for (let e = t + d.many[b]; t < e; t++) { const h = d.h[t] / 10, on = d.on[t], up = on === STACKED ? deck : d.top[first + on] / 10; if (on !== STACKED) deck = up + h; if (!slight(d.w[t] * 2, d.d[t] * 2, h)) thing(pile, bx + d.tx[t], by + d.ty[t], up, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h); }
