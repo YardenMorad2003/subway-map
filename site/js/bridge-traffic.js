@@ -1,4 +1,4 @@
-// The cars and trucks on bridges and raised highways. Invented: how many there are does not follow any count.
+// The cars and trucks on bridges and highways. Invented: how many there are does not follow any count.
 //
 // Each stretch of road is a row of a small table of places in a picture; every car has a row, a start and a speed, and the shader finds where it is, so a frame costs no JavaScript.
 import * as THREE from 'three';
@@ -34,7 +34,7 @@ function body() {
 
 export class Flow {
   constructor(small, uReal) {
-    this.most = small ? 700 : 2400; this.object = new THREE.Group(); this.key = ''; this.data = new Float32Array(STEPS * ROWS * 4); this.map = new THREE.DataTexture(this.data, STEPS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.map.needsUpdate = true; this.time = { value: 0 }; const g = this.shape = body(); this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); g.setAttribute('ride', this.a); g.setAttribute('look', this.c); g.instanceCount = 0;
+    this.most = small ? 700 : 3200; this.object = new THREE.Group(); this.key = ''; this.data = new Float32Array(STEPS * ROWS * 4); this.map = new THREE.DataTexture(this.data, STEPS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.map.needsUpdate = true; this.time = { value: 0 }; const g = this.shape = body(); this.a = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); g.setAttribute('ride', this.a); g.setAttribute('look', this.c); g.instanceCount = 0;
     const m = this.material = new THREE.MeshLambertMaterial(); m.onBeforeCompile = s => { Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uPath: { value: this.map }, uTime: this.time, uReal });
       s.vertexShader = s.vertexShader.replace('#include <common>', PLACE + '\nattribute float part; varying float vPart; varying vec3 vSize;')
         .replace('#include <beginnormal_vertex>', `float kind = floor(look.w), long_ = kind < .5 ? 4.9 : kind < 1.5 ? 4.8 : kind < 2.5 ? 5.8 : 7.3, high = kind < .5 ? 1.45 : kind < 1.5 ? 1.7 : kind < 2.5 ? 2.5 : 3.45, wide = kind < .5 ? 1.84 : kind < 1.5 ? 1.98 : kind < 2.5 ? 2.1 : 2.55;
