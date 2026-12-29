@@ -13,10 +13,10 @@ export const quarter = t => (t % 4 >> 1) + (t >> 3) * 2;   // which quarter of t
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, and `bus`, red lanes; `at`, the square's corner on the map, tells where New York's taxis don't park */
+/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, `bus`, red lanes, and `more`, other lines that the square lacks; `at`, the square's corner on the map, tells where New York's taxis don't park */
 export function streets(b, pave = {}) {
-  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave), { marks, curbs } = lines(b.slice(8 + ground)), roads = ways(marks, curbs, out);
-  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus), { along: new Float32Array(kerbs(curbs, edges, pave.bus, pave.at)), ways: roads });
+  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave), { marks, curbs } = apart(lines(b.slice(8 + ground))), roads = ways(marks, curbs, out);
+  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus, pave.more), { along: new Float32Array(kerbs(curbs, edges, pave.bus, pave.at)), ways: roads });
 }
 
 /** Whether a place lies in one of the outlines. */
@@ -78,14 +78,28 @@ function lines(b) {
   return { marks, curbs };
 }
 
+/** Where streets meet at a sharp angle, or an island splits one, crosswalks were painted over each other, and stop lines over them. Each ends here where the other begins, and one that is mostly covered goes. */
+function apart(all) {
+  const { marks } = all, cross = [], net = new Map(), key = (x, y) => Math.floor(x / 24) * 1000 + Math.floor(y / 24), walk = k => k === ZEBRA || k === LINES || k === LADDER; for (let i = 0; i < marks.length; i += 7) if (walk(marks[i]) || marks[i] === STOP) { cross.push(i); const k = key(marks[i + 1], marks[i + 2]); net.has(k) ? net.get(k).push(i) : net.set(k, [i]); }
+  /** The part of mark i that lies on crosswalk o, in metres along i. */
+  const covered = (i, o) => { const [, x, y, a, l, w] = marks.slice(i, i + 6), [, p, q, b, m, d] = marks.slice(o, o + 6), u = Math.cos(a), v = Math.sin(a), s = Math.cos(b), t = Math.sin(b); let lo = 1e9, hi = -1e9; for (let k = .15 - l / 2; k < l / 2; k += .3) for (const e of [-.42, 0, .42]) { const dx = x + u * k - v * e * w - p, dy = y + v * k + u * e * w - q; if (Math.abs(dx * s + dy * t) < m / 2 && Math.abs(dy * s - dx * t) < d / 2) { lo = Math.min(lo, k - .15); hi = Math.max(hi, k + .15); } } return hi > lo ? [lo, hi] : null; };
+  for (const i of cross) for (let c = -1; c < 2; c++) for (let d = -1; d < 2; d++) for (const o of net.get(key(marks[i + 1] + c * 24, marks[i + 2] + d * 24)) || []) {
+    if (o <= i || !marks[i + 4] || !marks[o + 4] || Math.hypot(marks[o + 1] - marks[i + 1], marks[o + 2] - marks[i + 2]) > (marks[i + 4] + marks[o + 4]) / 2 + 4) continue; let best = null;
+    for (const [n, by] of [[i, o], [o, i]]) { if (!walk(marks[by])) continue; const r = covered(n, by); if (!r) continue; const h = marks[n + 4] / 2, front = r[0] + h, back = h - r[1], loss = 2 * h - Math.max(front, back); if (!best || loss < best.loss) best = { n, loss, from: front > back ? -h : r[1], long: Math.max(front, back) }; }
+    if (!best) continue; const { n, from, long } = best; if (long < 3 || long < marks[n + 4] * .3) { marks[n + 4] = 0; continue; } const m = from + long / 2; marks[n + 1] += Math.cos(marks[n + 3]) * m; marks[n + 2] += Math.sin(marks[n + 3]) * m; marks[n + 4] = long;
+  }
+  const kept = []; for (let i = 0; i < marks.length; i += 7) if (marks[i + 4]) for (let k = 0; k < 7; k++) kept.push(marks[i + k]); return { ...all, marks: kept };
+}
+
 /** Everything flat that is a rectangle, by tile and in the order of drawing: wear of the road, painted lines, patches and lids over them, and ramps. Each is four numbers for its place (x, y, angle, length) and four for its sort (kind, width, start of the pattern, one more). */
-function paint(marks, edges, ways, curbs, stone, bus = []) {
+function paint(marks, edges, ways, curbs, stone, bus = [], more = []) {
   const lists = Array.from({ length: 64 }, () => [[], []]), put = (layer, kind, x, y, turn, long, wide, start, more = 0) => { const [p, s] = lists[(Math.max(0, Math.min(3, Math.floor(y / TILE))) * 4 + Math.max(0, Math.min(3, Math.floor(x / TILE)))) * 4 + layer]; p.push(x, y, turn, long); s.push(kind, wide, start, more); };
   const off = (x, y) => within(edges, x, y) < -.1;   // null, where no curb is near, counts as road
   wear(ways, curbs, (over, ...v) => { const walk = v[0] === LID ? v[7] >= 3 : v[0] === DOOR || v[0] === GRILLE; if (off(v[1], v[2]) === walk) put(over ? 2 : 0, ...v); }, stone);
   for (let i = 0; i < bus.length; i += 4) {   // first, so that lines lie on top; see tools/streets/bus.mjs
     const [x, y, long] = [bus[i] / 10, bus[i + 1] / 10, bus[i + 2] / 10], turn = bus[i + 3] / 256 * Math.PI, u = Math.cos(turn), v = Math.sin(turn); put(1, RED, x, y, turn, long, 3.1, 0, chance(x, y)); for (let s = 12 - long / 2; s < long / 2 - 6; s += 60) put(1, BUS, x + u * s, y + v * s, turn, 5, 2.4, 0, chance(y, s));
   }
+  for (let i = 0; i < more.length; i += 6) { const x = more[i + 1] / 10, y = more[i + 2] / 10; if (!off(x, y)) put(1, more[i], x, y, more[i + 4] / 2048 * Math.PI, more[i + 3] / 10, more[i + 5] / 20, 0, chance(x, y)); }   // see tools/streets/more.mjs
   for (let i = 0; i < marks.length; i += 7) {
     const [kind, x, y, turn, long, wide, start] = marks.slice(i, i + 7); if (kind !== ZEBRA && kind !== LINES && kind !== LADDER && off(x, y)) continue; put(1, kind, x, y, turn, long, wide, start, chance(x, y));
     if (kind !== ZEBRA && kind !== LINES && kind !== LADDER) continue;

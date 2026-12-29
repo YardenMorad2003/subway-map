@@ -19,6 +19,8 @@ const COMMON = `
   precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} ${OVER} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
   float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1., 0.)), f.x), mix(rand(i + vec2(0., 1.)), rand(i + 1.), f.x), f.y); }
+  /** 0 down in the street, 1 from the air: tar is dark when one stands on it, and only from above old asphalt turns grey. By eye. */
+  float high() { return smoothstep(60., 190., cameraPosition.y); }
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
   /** How much of a pixel, w wide, lies between a and b. */
   float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -41,13 +43,13 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   /** From where a pixel takes half a metre or more, one tone does for each surface: no pictures are read. */
   vec3 broad(int kind, vec2 p, vec2 q, float w) {
     float wide = cloud(p / 55.), some = cloud(p / 14. + 7.);
-    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4);
+    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4) * mix(.60, 1., high());
     if (kind == ${SETT}) return vec3(.150, .148, .144) * mix(.84, 1.16, some);
     vec2 l = floor(q / vec2(6.1, 4.6)); return (kind == ${PLAZA} ? vec3(.295, .286, .272) : vec3(.292, .286, .275)) * mix(.86, 1.12, cloud(p / 31.)) * (1. + (rand(l + 11.) - .5) * .34 * clamp(2.5 / w, 0., 1.));
   }
   vec3 asphalt(vec2 p, float w) {
-    float fine = grain(${ASPHALT}, p / 2.3), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
-    float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * 1.15) * (1. + (rough - 1.) * .80) * (1. + (old - 1.) * .66); c = max(c, .018) + .060 * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.);   // pale stones show where the tar has gone
+    float up = high(), fine = grain(${ASPHALT}, p / mix(1.25, 2.3, up)), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
+    float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * mix(.52, 1.15, up)) * (1. + (rough - 1.) * mix(.26, .80, up)) * (1. + (old - 1.) * .66); c = (max(c, .018) + mix(.022, .060, up) * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.)) * mix(.60, 1., up);   // pale stones show where the tar has gone
     return vec3(c) * vec3(.975, 1., 1.04);
   }
   /** Sidewalks are poured in flags of five feet, a few at a time and each lot by its owner, so their greys differ. In the old quarters many are bluestone. */
@@ -155,10 +157,10 @@ const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
 });
 
 const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3), CORNERS = new THREE.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1);
-/** The part of pave.json for one square, in metres from its corner. */
+/** The part of pave.json and lanes.json for one square, in metres from its corner. */
 function around(all, k, i, j) {
   const X = i * CELL, Y = j * CELL, near = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let q = 0; q < r.length; q += 2) { a = Math.min(a, r[q]); c = Math.max(c, r[q]); b = Math.min(b, r[q + 1]); d = Math.max(d, r[q + 1]); } return a < X + CELL && c > X && b < Y + CELL && d > Y; };
-  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], at: [X, Y] };
+  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], more: all.more?.[k] || [], at: [X, Y] };
 }
 
 export class Streets {
@@ -173,8 +175,8 @@ export class Streets {
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
     this.wear = floored(new THREE.ShaderMaterial({ vertexShader: wearVertex(SUNK), fragmentShader: wearFragment(COMMON, CRACKS), uniforms, ...mix, side: THREE.DoubleSide }));
   }
-  /** Old quarters, streets of stone blocks and more bus lanes; without the file all is asphalt and concrete. */
-  old() { return this.pave ||= fetch(this.base + 'pave.json').then(r => r.ok ? r.json() : {}).catch(() => ({})); }
+  /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lanes that the packed streets lack; without the file all is asphalt and concrete. */
+  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), this.small ? {} : read('lanes.json')]).then(([all, more]) => Object.assign(all, { more })); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && D < 3000; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();

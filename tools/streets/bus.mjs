@@ -1,6 +1,6 @@
 // Finds the red bus lanes that the painted lines in site/data/g/ lack, and adds them to site/data/pave.json as `bus`.
 //   node tools/streets/bus.mjs WORK/raw/bus.geojson site/data      (after pave.py, which writes the file anew; see fetch.sh)
-// The city's list says on which streets a lane is painted red, for buses in which direction, and whether it runs along the curb or beside parked cars. Where exactly it lies is worked out from the curbs.
+// The city's list says on which streets a lane is painted red (where it gives no color, red is assumed, as in lines.py), for buses in which direction, and whether it runs along the curb or beside parked cars. Where exactly it lies is worked out from the curbs.
 // `bus`, for each square of 2000 m: x, y of the middle from the square's corner and the length in steps of 10 cm, and the direction in 1/256 of half a turn.
 import fs from 'fs'; import zlib from 'zlib';
 import { FACE, RED, streets } from '../../site/js/street-shapes.js'; import { bytes } from '../../site/js/bytes.js';
@@ -19,7 +19,7 @@ function curb(x, y, u, v) {
 }
 const out = {}; let n = 0, metres = 0, had = 0;
 for (const { geometry, properties: p } of JSON.parse(fs.readFileSync(list)).features) {
-  if (!geometry || p.lane_color !== 'Red' || !['Curbside', 'Offset', 'Busway', 'Contraflow'].includes(p.lane_type)) continue;
+  if (!geometry || p.lane_color && p.lane_color !== 'Red' || !['Curbside', 'Offset', 'Busway', 'Contraflow'].includes(p.lane_type)) continue;
   for (const line of geometry.coordinates) {
     let pts = line.map(([lon, lat]) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049]); const a = pts[0], b = pts.at(-1), dx = b[0] - a[0], dy = b[1] - a[1], one = p.bltrafdir === 'W' || p.bltrafdir === 'A', along = one ? p.bltrafdir === 'W' : { NB: dy, SB: -dy, EB: dx, WB: -dx }[p.direction] > 0; if (!one && !p.direction) continue; if (!along) pts = pts.reverse();
     for (let i = 1; i < pts.length; i++) {
