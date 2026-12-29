@@ -18,10 +18,15 @@ from kit import Building, circle, rect
 HERE = os.path.dirname(os.path.abspath(__file__)); MINE = {}
 
 
+def bricks(c):
+    """Seen from close by, icons.js draws bricks on walls whose green is less than .55 of their red, and blocks of stone on others. Brown ones just above that are brick here: a touch redder, as bright as before."""
+    r, g, b = c; k = (.3 * r + .6 * g) / (.3 * r + .6 * .54 * r); return [round(r * k, 4), round(.54 * r * k, 4), b] if .55 <= g / r < .66 else c
+
+
 def wall(colour, glass='343b40', sill=None, **k):
     """A style by its looks. thrifty() in build.py lets most of them share a row with one that nobody could tell from it."""
     key = repr((colour, glass, sill, sorted(k.items())))
-    if key not in MINE: MINE[key] = f'brooklyn {len(MINE)}'; kit.style(MINE[key], true(colour), true(glass, True), true(sill) if sill else None, **{**dict(gloss=.6, vary=.55), **k}); v = kit.STYLES[-1]; v[8:11] = kit.shared(v[8:11], 24); v[12:15] = kit.shared(v[12:15], 24)
+    if key not in MINE: MINE[key] = f'brooklyn {len(MINE)}'; kit.style(MINE[key], true(colour), true(glass, True), true(sill) if sill else None, **{**dict(gloss=.6, vary=.55), **k}); v = kit.STYLES[-1]; v[8:11] = bricks(kit.shared(v[8:11], 24)); v[12:15] = kit.shared(v[12:15], 24)
     return MINE[key]
 
 
@@ -154,6 +159,38 @@ TABLE = {
     3335134: 'shed b7b2a5 Brooklyn Navy Yard, Building 293', 3424313: 'lab a8765c New Lab (Brooklyn Navy Yard, Building 128)', 3335126: 'mill a77a62 Brooklyn Navy Yard, Building 268',
     3335178: 'mill a77a62 Brooklyn Navy Yard, Building 131', 3057470: 'few bd9d7c Atlantic Center (625 Atlantic Avenue)', 3394734: 'shed c9ccca Warehouse, 640 Columbia Street', 3421829: 'shed c9ccca Warehouse, 280 Richards Street',
     3430137: 'shed b9bdbd Warehouse, 730 Court Street', 3189656: 'shed c7c4ba Abe Stark Skating Rink',
+    # and more churches, schools, armories and other landmarks, also further east
+    3423914: 'frame dcc7a4 Oceana (8)', 3347773: 'frame dcc7a4 Oceana (9)', 3348704: 'frame dcc7a4 Oceana (10)', 3348705: 'frame dcc7a4 Oceana (11)', 3337157: "church c2a27c St. Michael's Church (352 42nd Street)",
+    3335288: 'church 8e887c Our Lady of Victory Church (583 Throop Avenue)', 3051641: "court 94543c Boys' High School (832 Marcy Avenue)", 3330102: 'church 9b5a45 St. John the Evangelist Lutheran Church (195 Maujer Street)',
+    3064840: "church 96513d St. John's Lutheran Church (155 Milton Street)", 3029748: 'mill 8a4f3f 23rd Regiment Armory (1322 Bedford Avenue)', 3251084: 'church c2a985 St. Gregory the Great Church (224 Brooklyn Avenue)',
+    3045367: 'mill bfae94 13th Regiment Armory (357 Marcus Garvey Boulevard)', 3059118: 'court d9d2c3 Brooklyn Masonic Temple (317 Clermont Avenue)', 3059154: 'church d2c9b6 Queen of All Saints Church (300 Vanderbilt Avenue)',
+    3062271: 'church b98f6d Our Lady of Mount Carmel Church (275 North 8th Street)', 3055532: 'school 95523f Higgins Hall, Pratt Institute', 3053020: "court 8e4f3d Girls' High School (475 Nostrand Avenue)",
+    3001185: 'church 9a5a45 Bethlehem Lutheran Church (Third Avenue and Pacific Street)', 3004582: 'church 8f4f3d South Congregational Church (360 Court Street)', 3030357: 'church 8a4c3c Church at 605 Nostrand Avenue',
+    3075643: "church d8c79f St. Barbara's Church (Central Avenue and Bleecker Street)", 3055373: 'church b39a76 Emmanuel Baptist Church (279 Lafayette Avenue)',
+    3059350: 'church 7c5a48 Lafayette Avenue Presbyterian Church (85 South Oxford Street)', 3335988: "church 8c4e3e St. Peter's Church (Hicks and Warren Streets)",
+    3058571: 'church 96503d Simpson Methodist Church (209 Clermont Avenue)', 3341956: 'grand b5654c The Mohawk (379 Washington Avenue)', 3064408: 'flat 9a4f3b Astral Apartments (184 Franklin Street)',
+    3030397: 'church 8b4a3c New York Avenue Methodist Church (121 New York Avenue)', 3030380: 'church c9bda6 First Church of Christ, Scientist (New York Avenue)', 3044038: 'church 8f4f3c Antioch Baptist Church (828 Greene Avenue)',
+    3335976: "church 9a513d St. Paul's Lutheran Church (306 Rodney Street)", 3255616: "mill 9a5a44 57 Poplar Street (Children's Aid Society)", 3336006: 'church c3b497 Kane Street Synagogue (236 Kane Street)',
+    3338996: 'court 94503c Flatbush Town Hall (35 Snyder Avenue)', 3117881: 'few cfc9bb Sears Roebuck (2307 Beverley Road)', 3065317: 'court d3ccbc Greenpoint Savings Bank (807 Manhattan Avenue)',
+    3026297: 'mill 94503d Ansonia warehouse (445 12th Street)', 3059492: 'school cbb48c Bishop Loughlin High School (357 Clermont Avenue)', 3259250: "school 8a5c4a St. Augustine's School (48 Park Place)",
+    3055092: "church b8b09f St. Luke's Lutheran Church (259 Washington Avenue)", 3338890: 'church 8c867b Church of the Good Shepherd (334 MacDonough Street)', 3053009: 'flat 8f523f Alhambra Apartments (500 Nostrand Avenue)',
+    3066698: 'court a8654c McCarren Park bathhouse (776 Lorimer Street)', 3003875: 'church 7d5f4d Strong Place Baptist Church (56 Strong Place)', 3002246: 'church 7c5c4a Spencer Memorial Church (99 Clinton Street)',
+    3071774: 'mill 99523e Ulmer Brewery (81 Beaver Street)', 3053328: 'church 97553f First A.M.E. Zion Church (54 MacDonough Street)', 3000533: 'court 97604c Friends Meeting House (110 Schermerhorn Street)',
+    3001540: 'school a0644d Public School 8 (37 Hicks Street)', 3060997: 'court 90503f Public School 71K (119 Heyward Street)', 3055458: 'church a79c8a Cadman Memorial Church (210 Lafayette Avenue)',
+    3002983: 'court d8d0c0 South Brooklyn Savings Bank (130 Court Street)', 3047406: 'church b5683f Embury Methodist Church (230 Decatur Street)', 3045802: 'church 965848 Grace Presbyterian Church (Stuyvesant Avenue)',
+    3029757: "church 9a6a55 St. Bartholomew's Church (1227 Pacific Street)", 3330528: 'mill 96503c Old American Can Factory (232 Third Street)', 3024356: 'church 8a6f5e Grace United Methodist Church (33 Seventh Avenue)',
+    3001859: 'flat a76f55 Clark Lane (52 Clark Street)', 3326025: 'flat 96543f 60 Pineapple Street', 3391484: 'court a05f4c Packer Collegiate Institute (170 Joralemon Street)',
+    3335936: 'court a05f4c Packer Collegiate Institute, east wing', 3002010: 'court d0c6b2 Brooklyn Trust Company Building (177 Montague Street)', 3000166: 'loft c5bda9 110 Bridge Street',
+    3398754: 'few b9bcb8 Hamilton Avenue marine transfer station', 3327878: 'wide c4a67c Williamsburg Houses (1)', 3327879: 'wide c4a67c Williamsburg Houses (2)', 3327881: 'wide c4a67c Williamsburg Houses (3)',
+    3327882: 'wide c4a67c Williamsburg Houses (4)', 3327883: 'wide c4a67c Williamsburg Houses (5)', 3327884: 'wide c4a67c Williamsburg Houses (6)', 3327887: 'wide c4a67c Williamsburg Houses (7)',
+    3327888: 'wide c4a67c Williamsburg Houses (8)', 3327889: 'wide c4a67c Williamsburg Houses (9)', 3338398: 'wide c4a67c Williamsburg Houses (10)', 3338402: 'wide c4a67c Williamsburg Houses (11)',
+    3344259: 'wide c4a67c Williamsburg Houses (12)', 3344926: 'wide c4a67c Williamsburg Houses (13)', 3344948: 'wide c4a67c Williamsburg Houses (14)', 3344971: 'wide c4a67c Williamsburg Houses (15)',
+    3344974: 'wide c4a67c Williamsburg Houses (16)', 3344982: 'wide c4a67c Williamsburg Houses (17)', 3344992: 'wide c4a67c Williamsburg Houses (18)', 3344998: 'wide c4a67c Williamsburg Houses (19)',
+    3345008: 'wide c4a67c Williamsburg Houses (20)', 3020760: 'power 9c5a45 Powerhouse Arts (322 Third Avenue)', 3336215: 'school bfa783 Erasmus Hall High School (911 Flatbush Avenue)',
+    3024467: 'court a77f5c Montauk Club (25 Eighth Avenue)', 3381924: 'church 8b8578 Flatbush Reformed Church (890 Flatbush Avenue)', 3217044: 'church dedbd0 Flatlands Reformed Church (3931 Kings Highway)',
+    3063566: 'court b8ab92 Kings County Savings Bank (135 Broadway)', 3251753: 'court d5ccb8 Dime Savings Bank of Williamsburgh (209 Havemeyer Street)', 3395903: 'court d0c7b4 Green-Wood Cemetery Chapel',
+    3324462: 'flat b08a5f Imperial Apartments (1198 Pacific Street)', 3324461: 'flat b08a5f Imperial Apartments, west wing', 3055110: 'court 96543f Pratt Institute Library',
+    3003212: "office 914f3d St. Peter's Hospital (274 Henry Street)",
 }
 KINDS |= {
     'stores': dict(look=dict(bay=4.6, x=(.3, .7), y=(.3, .74), glass='34393b', deep=.4), floor=4.4),   # warehouses by the water, small openings in thick walls
@@ -164,10 +201,10 @@ KINDS |= {
 }
 SETBACK = {3002008: '33465a', 3392981: '5d7485', 3002557: '3f5258', 3002095: '2f3b44', 3058594: '26303a', 3394335: '9fb2b0', 3397391: '5f7d92', 3391875: '44586a', 3391337: '3f5262'}   # glass of a colour of its own
 
-SPIRE = {3003275: '7fa08c', 3067574: '7d9d8b', 3061568: '6f9a86', 3020373: 'c2b9a6', 3019017: '93705a', 3335929: '7a5c4a', 3002006: '8a5a48', 3002242: '7fa891', 3024990: 'c9bfa9'}   # steep slopes: copper gone green, stone; slate if it is not here
+SPIRE = {3337157: 'd5cfc0', 3381924: 'dddacf', 3217044: 'dddacf', 3062271: '8a5442', 3003275: '7fa08c', 3067574: '7d9d8b', 3061568: '6f9a86', 3020373: 'c2b9a6', 3019017: '93705a', 3335929: '7a5c4a', 3002006: '8a5a48', 3002242: '7fa891', 3024990: 'c9bfa9'}   # steep slopes: copper gone green, stone; slate if it is not here
 
-STEEPLES = {3065138: .3, 3071205: .35, 3006938: .4, 3067574: .4, 3003275: .35, 3020373: .3, 3020355: .5, 3019490: .3, 3004886: .4, 3002531: .3, 3330121: .85, 3057525: .75, 3027661: .7, 3029253: .7, 3019017: .85, 3336751: .8}   # where the spire starts, from the roof (0) to its tip (1), by eye
-LEVEL = {3024990, 3059187, 3002546, 3061568}   # halls without a pitched roof
+STEEPLES = {3065138: .3, 3071205: .35, 3006938: .4, 3067574: .4, 3003275: .35, 3020373: .3, 3020355: .5, 3019490: .3, 3004886: .4, 3002531: .3, 3330121: .85, 3057525: .75, 3027661: .7, 3029253: .7, 3019017: .85, 3336751: .8, 3335288: .5, 3330102: .6, 3064840: .4, 3251084: .85, 3062271: .85, 3001185: .5, 3381924: .45, 3217044: .5, 3053328: .85, 3337157: .7, 3335976: .6}   # where the spire starts, from the roof (0) to its tip (1), by eye
+LEVEL = {3030380, 3336006, 3024990, 3059187, 3002546, 3061568}   # halls without a pitched roof
 
 
 def held():
