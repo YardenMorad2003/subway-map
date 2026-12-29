@@ -23,7 +23,7 @@ def deck(x): return float(np.interp(x, [-10530, -10495, -10450, -10410, -10380, 
 
 
 def terminal():
-    glass, white, dark = W('d9dedf', '4d6470', 'c3cbcd', bay=3.6, floor=5.6, x=(.05, .95), y=(.12, .9), gloss=1, shine=.35), bare('efece2', .15, .6), bare('5b6063'); b = Building('St. George Ferry Terminal', X, Y, 0); at = lambda l: np.subtract(l, (X, Y))
+    glass, white, dark = W('d9dedf', '4d6470', 'c3cbcd', bay=3.6, floor=5.6, x=(.05, .95), y=(.12, .9), gloss=1, shine=.35), bare('efece2', .15, 0.), bare('5b6063'); b = Building('St. George Ferry Terminal', X, Y, 0); at = lambda l: np.subtract(l, (X, Y))
     b.prism(at(HALL), 0, 17.3, glass, False); b.prism(at(HALL), 17.3, 18.5, white)
     for hall, tower in WINGS: b.prism(at(hall), 0, 14.4, glass, False); b.prism(at(hall), 14.4, 15.2, white); b.prism(at(tower), 0, 19.5, white)
     for j in JOINS: b.prism(at(j), 0, 14.6, glass)

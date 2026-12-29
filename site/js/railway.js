@@ -11,7 +11,7 @@ import { lean, once } from './bytes.js';
 import { reach } from './cuts.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uLate: { value: 0 }, uFall: { value: 0 }, ...light };
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uLate: { value: 0 }, uLevel: { value: 1 }, uFall: { value: 0 }, ...light };
 const HAZE = `uniform vec3 uHaze, uLineHaze; uniform float uHazeNear, uHazeFar, uDay;   // uLineHaze: from where to where a line grows dim far away, and how much: the houses there are clear in the realistic look, and a pure colour would outshine them
   vec3 haze(vec3 c, float d) { return mix(mix(c, uHaze * .42, uLineHaze.z * smoothstep(uLineHaze.x, uLineHaze.y, d)), uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 
@@ -126,7 +126,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
             solid *= mix(1., smoothstep(.2, .6, land(vW)), uThin);
           #endif
           #ifdef LINES
-            c = mix(line, vec3(dot(line, vec3(.3, .6, .1))), .18 * uDay); solid = mix(.8, .5, uDay) * uThin * band(abs(x), h - .30, uWide, aa) * mix(.16, mix(mix(1., .6, uDay), 1., smoothstep(600., 2000., cameraPosition.y)), smoothstep(5., 45., cameraPosition.y));   // a tint on the road by day, clearer from high up and at night, only a hint for those who stand in the street, where it would pass for road paint
+            c = mix(line, vec3(dot(line, vec3(.3, .6, .1))), .18 * uDay); solid = mix(.8, .5, uDay) * uThin * band(abs(x), h - .30, uWide, aa) * mix(.16, mix(mix(1., .34, uDay), 1., smoothstep(600., 2000., cameraPosition.y)), smoothstep(5., 45., cameraPosition.y));   // a tint on the road by day, clearer from high up and at night, only a hint for those who stand in the street, where it would pass for road paint
           #endif
         #endif
         gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);
@@ -143,17 +143,17 @@ export class Tracks {
   *build(net, small) {
     this.viaduct = new Viaduct(net, shared, small); this.object.add(this.viaduct.object); yield;
     const low = [], high = [], walls = [], posts = new Map(); this.view = new THREE.Frustum();
-    for (const t of net.tracks) {
+    for (const t of net.tracks) { const { pts } = t;
       const half = t.lanes === 4 ? 8.6 : 4.4, colors = [...new Set(t.routes.map(r => net.routes[r].color))].slice(0, 3).map(rgb);
       const list = colors.length === 2 ? [colors[0], colors[1], colors[1]] : colors;
       // Split where the line leaves the street, because viaducts need depth and street track does not.
-      let run = [t.pts[0]], up = null;
+      let run = [pts[0]], up = null;
       const flush = () => { if (run.length > 1) (up ? high : low).push({ pts: run, half, colors: list }); };
-      for (let i = 1; i < t.pts.length; i++) {
-        const isUp = Math.max(t.pts[i][2], t.pts[i - 1][2]) > .4;
-        if (up !== null && isUp !== up) { flush(); run = [t.pts[i - 1]]; }
-        up = isUp; run.push(t.pts[i]);
-        if (isUp) { const a = t.pts[i - 1], b = t.pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
+      for (let i = 1; i < pts.length; i++) {
+        const isUp = Math.max(pts[i][2], pts[i - 1][2]) > .4;
+        if (up !== null && isUp !== up) { flush(); run = [pts[i - 1]]; }
+        up = isUp; run.push(pts[i]);
+        if (isUp) { const a = pts[i - 1], b = pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
       }
       flush();
     } yield;
@@ -175,7 +175,7 @@ export class Tracks {
   sink(real, streets, D) {   // `real`: how far the realistic look is switched on
     const thin = real * (1 - THREE.MathUtils.smoothstep(D, 1500, 2600));
     this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1300, 1700);
-    this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
+    this.lines.visible = streets && thin > 0 && (D > 150 || !!this.lit || this.viaduct.small); this.ground.renderOrder = streets && thin > 0 ? -13.5 : -10; this.ground.visible = !(streets && thin > .5 && D <= 150 && !this.lit && !this.viaduct.small);   // from the street the thin lines of the subway below read as stray paint: they show from 150 m on, or when a line is chosen
   }
   sides(walls) {
     walls = walls.filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])); const N = walls.length, P = new Float32Array(N * 24), C = new Float32Array(N * 24), I = new Uint32Array(N * 18), FACES = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 2, 3, 6, 3, 7, 6]; let o = 0;

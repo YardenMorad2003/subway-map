@@ -4,15 +4,15 @@
 // The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
-import { barriers, boards, mailboxes, rails } from './suburb-things.js';
-import { file as yardFile, spare as spareYards, yards } from './suburb-yards.js';
-import { file as groundFile, grounds, spare as spareGrounds } from './suburb-grounds.js';
+import { barriers, boards, dim as dimThings, mailboxes, poles, rails } from './suburb-things.js';
+import { dim as dimYards, file as yardFile, spare as spareYards, yards } from './suburb-yards.js';
+import { dim as dimGrounds, file as groundFile, grounds, spare as spareGrounds } from './suburb-grounds.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { small as phone } from './small.js';
 import { OVER, wet } from './above.js';
 import { FALLEN } from './litter.js';
-import { handOver, opened } from './unpack.js';
+import { drawnOnce, handOver, opened } from './unpack.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 import { lean } from './bytes.js';
@@ -156,7 +156,7 @@ function signs() {
   g.save(); g.scale(1, 1.55); const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }, line = (...p) => { g.beginPath(); p.forEach((v, i) => i % 2 || g[i ? 'lineTo' : 'moveTo'](v, p[i + 1])); g.stroke(); };
   ring(66, 560, 46); ring(190, 560, 46); line(66, 560, 104, 490, 168, 490, 128, 560, 66, 560); line(128, 560, 96, 470); line(190, 560, 160, 460, 186, 452); line(78, 468, 114, 468); g.lineWidth = 34; line(40, 190, 128, 110, 216, 190); line(40, 290, 128, 210, 216, 290); g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 200px Arial, Helvetica, sans-serif'; for (const [t, y] of [['ONLY', 270], ['BUS', 760]]) { g.save(); g.translate(384, y); const k = 236 / g.measureText(t).width; g.scale(k, 2.35); g.fillText(t, 0, 0); g.restore(); }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return drawnOnce(t);
 }
 
 const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
@@ -189,6 +189,7 @@ export class Streets {
   old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), this.small ? {} : read('lanes.json')]).then(([all, more]) => Object.assign(all, { more })); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
+    if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
     const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && this.amount.value > .02; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > reach) continue;
@@ -213,6 +214,7 @@ export class Streets {
       for (let t = 0; v.boxes && t < 16; t++) { const own = []; for (let q = 0; q < v.boxes.length; q += 4) if (Math.min(3, Math.max(0, Math.floor(v.boxes[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.boxes[q + 1] / 500))) === t) own.push(...v.boxes.subarray(q, q + 4)); const m = mailboxes(own); if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near: 170, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } }   // mailboxes of the suburbs, by quarter kilometre
       if (sub && !this.small && this.grounds?.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) groundFile(this.base, i, j).then(b => { if (!b || c.dead) return; for (const m of grounds(b)) { m.position.set(i * CELL, 0, -j * CELL); m.visible = false; Object.assign(m.userData, { near: 1100, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } });   /* fields, tracks, pools and the stalls of parking lots in the suburbs */
       if (sub && !this.small && this.yards?.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) yardFile(this.base, i, j).then(b => { if (!b || c.dead) return; for (const m of yards(b)) { m.position.set(i * CELL, 0, -j * CELL); m.visible = false; Object.assign(m.userData, { near: 900, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } });   /* fences, hedges and sheds behind the houses of the suburbs */
+      for (let t = 0; v.poles && t < 16; t++) { const own = []; let last = false; for (let q = 0; q < v.poles.length; q += 4) { const here = Math.min(3, Math.max(0, Math.floor(v.poles[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.poles[q + 1] / 500))) === t; if (here || last && v.poles[q + 3]) own.push(v.poles[q], v.poles[q + 1], v.poles[q + 2], last ? v.poles[q + 3] : 0); last = here; } const [m, l] = poles(own) || []; for (const [o, near] of [[m, 420], [l, 190]]) if (o) { o.position.set(i * CELL, 0, -j * CELL); Object.assign(o.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(o); this.object.add(o); } }   /* wooden poles and their wires in the suburbs, by quarter kilometre */
       for (const [m, near] of [[v.walls?.length ? barriers(v.walls) : null, 1500], [v.rails?.length ? rails(v.rails) : null, 600], ...(v.boards?.length ? boards(v.boards) || [] : []).map(m => [m, 900])]) if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); }   // the barrier in the middle of highways, the green boards at exits
       c.wait = { along: v.along, ways: v.ways }; this.changed = true;
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(id); }); return c;

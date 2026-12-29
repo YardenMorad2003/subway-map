@@ -258,7 +258,14 @@ const bladeFragment = `uniform float uDay, uDark; varying vec3 vColour, vWorld; 
 /** Headstones in cemeteries: solid little shapes, with their middle in `foot`. */
 function stones(side) {
   const P = [], N = [], F = [], I = [], box = (x, z, w, h, d, own) => { const o = P.length / 3; for (const [n, ps] of [[[0, 0, 1], [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]]], [[0, 0, -1], [[1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1]]], [[1, 0, 0], [[1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1]]], [[-1, 0, 0], [[-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1]]], [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]]]) { const q = P.length / 3; for (const [a, b, c] of ps) { P.push(a * w, b * h, c * d); N.push(...n); F.push(x, z, own); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); } };
-  let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let x = 1; x < side; x += 1.5) for (let z = 1.3; z < side; z += 2.6) { const own = rnd(); if (own < .16) continue; const big = rnd(); box(x + (rnd() - .5) * .3, z + (rnd() - .5) * .12, .24 + .2 * big, own > .93 ? 1.5 : .55 + .5 * rnd(), .07 + .05 * big, own); if (big > .5) box(x, z, .34 + .2 * big, .16, .17, own); }
+  // a piece that narrows upward, from half sizes w, d at height a to u, v at height b, around (px, pz) of the stone at x, z
+  const taper = (x, z, px, pz, w, d, a, u, v, b, own) => { const at = (i, j, top) => [px + i * (top ? u : w), top ? b : a, pz + j * (top ? v : d)], lean = Math.hypot(b - a, w - u) || 1, quad = (n, ps) => { const q = P.length / 3; for (const c of ps) { P.push(...c); N.push(...n); F.push(x, z, own); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    quad([0, (w - u) / lean, (b - a) / lean], [at(-1, 1), at(1, 1), at(1, 1, 1), at(-1, 1, 1)]); quad([0, (w - u) / lean, -(b - a) / lean], [at(1, -1), at(-1, -1), at(-1, -1, 1), at(1, -1, 1)]); quad([(b - a) / lean, (w - u) / lean, 0], [at(1, 1), at(1, -1), at(1, -1, 1), at(1, 1, 1)]); quad([-(b - a) / lean, (w - u) / lean, 0], [at(-1, -1), at(-1, 1), at(-1, 1, 1), at(-1, -1, 1)]); if (u > .01) quad([0, 1, 0], [at(-1, 1, 1), at(1, 1, 1), at(1, -1, 1), at(-1, -1, 1)]); };
+  // most are slabs; of the tall ones a third each are obelisks on a plinth, crosses, and tall slabs (made up: which grave has what)
+  let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let tile = 0; tile + 13 <= side + .01; tile += 13) for (let x = 1; x < 13; x += 1.5) for (let z = 1.3; z < side; z += 2.6) { const own = rnd(); if (own < .16) continue; const big = rnd(), X = tile + x + (rnd() - .5) * .3, Z = z + (rnd() - .5) * .12, high = rnd();
+    if (own > .975) { const h = 2.3 + 1.6 * high, w = .2 + .06 * big; taper(X, Z, 0, 0, w + .16, w + .16, 0, w + .16, w + .16, .42, own); taper(X, Z, 0, 0, w, w, .42, w * .62, w * .62, h, own); taper(X, Z, 0, 0, w * .62, w * .62, h, 0, 0, h + w * 1.3, own); }
+    else if (own > .955) { const h = 1.5 + .7 * high; taper(X, Z, 0, 0, .3, .2, 0, .26, .16, .3, own); taper(X, Z, 0, 0, .085, .07, .3, .085, .07, h, own); taper(X, Z, 0, 0, .34 + .1 * big, .07, h * .68, .34 + .1 * big, .07, h * .68 + .17, own); }
+    else { box(X, Z, .24 + .2 * big, own > .93 ? 1.5 : .55 + .5 * high, .07 + .05 * big, own); if (big > .5) box(tile + x, z, .34 + .2 * big, .16, .17, own); } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('foot', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); return g;
 }
 const stoneVertex = `${NOISE} ${PLANTED} attribute vec3 foot; uniform float uLawn, uReach; varying vec3 vN, vOwn; varying float vSeed; ${shaded.vertex}
@@ -308,7 +315,7 @@ export class Lawns {
     const lit = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights) }, patch = (g, vertexShader, fragmentShader, side, reach, much, from = 0) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(much * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('patch_', a); g.instanceCount = 0; const uniforms = { ...lit, ...u, uReach: { value: reach }, uFrom: { value: from } }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, lights: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; this.object.add(m); return { m, a, side, reach, much };
     };
-    this.patches = []; this.sow = () => { this.patches = [patch(blades(small ? .30 : .165, 6), bladeVertex, bladeFragment, 6, small ? 13 : 21, 90), patch(stones(13), stoneVertex, stoneFragment, 13, small ? 60 : 110, 330), patch(shrubs(12, false), shrubVertex, shrubFragment, 12, small ? 45 : 85, 230, small ? 10 : 20), patch(shrubs(12, true), shrubVertex, shrubFragment, 12, small ? 10 : 20, 24)]; };
+    this.patches = []; this.sow = () => { this.patches = [patch(blades(small ? .30 : .165, 6), bladeVertex, bladeFragment, 6, small ? 13 : 21, 90), patch(stones(39), stoneVertex, stoneFragment, 39, small ? 60 : 110, 330), patch(shrubs(12, false), shrubVertex, shrubFragment, 12, small ? 45 : 85, 230, small ? 10 : 20), patch(shrubs(12, true), shrubVertex, shrubFragment, 12, small ? 10 : 20, 24)]; };
     this.high = new HighLine(small, (kind, lift, depth) => material(kind ?? TABLE, u, depth, lift)); this.island = new Island(small, base, (kind, own, depth) => material(kind ?? TABLE, u, depth, own ? EACH : 0)); this.glow(u); this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
   /** Tell it which meshes are land, so that the plan can show them: `kind` is one of TELL. */
@@ -370,8 +377,15 @@ export class Lawns {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 2 : 9)) this.drop(k, c); }
+    const there = this.streetsThere(x, y, now); if (there !== this.there) { this.there = there; this.changed = true; this.was.x = 1e9; } if (!there) { this.object.visible = false; this.close.value = this.beyond.value = 0; return; }
     const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + [...this.paved, ...this.yards].reduce((a, m) => a + m.id, 0) * 1e-3;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
+  }
+  /** Are the streets round (x, y) there? Near the eye the ground itself is drawn as grass (NEAR, for yards and verges), and only the streets on top of it make it a street: someone who pressed Street level just after opening stood on a lawn with parked cars, for as long as the streets of the square took to come. A square that never comes stops counting after a minute. */
+  streetsThere(x, y, now) {
+    const l = this.lanes; if (!l.have) return false; const since = this.since ||= new Map(); let all = true;
+    for (const [k, c] of l.cells) { if (c.meshes.length) { since.delete(k); continue; } const [i, j] = k.split('_').map(v => parseInt(v)); if (Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > 230) continue; if (!since.has(k)) since.set(k, now); if (now - since.get(k) < 60000) all = false; }
+    for (const k of since.keys()) if (!l.cells.has(k)) since.delete(k); return all;
   }
   /** Draw the plan round (x, y). */
   look(x, y) {

@@ -117,17 +117,21 @@ export class Moves {
   /** shops.js says where people sometimes wait at a door: the first one's place, the way the line runs along the wall, and a number of the shop's own from 0 to 1. settle() puts them there by the hour. */
   queue(kind, x, y, dx, dy, seed) { const key = Math.round(x) + ' ' + Math.round(y); if (this.queues.has(key)) return; for (const q of this.queues.values()) if (abs(q.x - x) < 45 && abs(q.y - y) < 45) return; if (this.queues.size > 300) this.queues.delete(this.queues.keys().next().value); this.queues.set(key, { kind, x, y, dx, dy, seed, live: false }); }
   /** How many walk on one side of a street at this hour. */
-  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
+  /** A shop that is open stands here (told by shops.js): streets with many of them get more people than the place alone would. */
+  trade(x, y) { const m = this.shops ||= new Map(), k = floor(x / 40) * 100003 + floor(y / 40); let c = m.get(k); if (!c) m.set(k, c = new Set()); const n = c.size; c.add(Math.round(x / 3) * 4099 + Math.round(y / 3)); if (c.size > n) this.traded = (this.traded || 0) + 1; }
+  /** How busy a street is for people on foot: the place, or its open shops within 60 m (30 of them count as .35). */
+  lively(b) { if (!this.shops) return b.busy; if (b.shopsAt !== this.traded) { b.shopsAt = this.traded; const A = {}, steps = max(1, Math.ceil(b.path.len / 30)); let n = 0; for (let k = 0; k <= steps; k++) { b.path.at(b.path.len * k / steps, A); const i = floor(A.x / 40), j = floor(A.y / 40); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) n += this.shops.get((i + u) * 100003 + j + v)?.size || 0; } b.shopsBusy = min(.35, n / (steps + 1) / 30 * .35); } return max(b.busy, b.shopsBusy); }
+  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.018 + .36 * this.lively(b) ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
   /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
   shareOut(all, x, y, fresh) {
     const stroll = line(STROLL, this.hour), full = this.walk / this.close, most = this.most[1] * .8, sum = r => { let n = 0; for (const b of all) { let part = 0; for (let k = 0; k < 6; k++) { b.path.at((k + .5) / 6 * b.path.len, A); if (hypot(A.x - x, A.y - y) < r) part++; } if (part) n += part / 6 * (this.wanted(b, 1, stroll) + this.wanted(b, -1, stroll)); } return n; }, want = sum(full);
     this.close = min(1, max(.7, sqrt(most / max(want, 1)))); this.walk = full * this.close; this.share = min(1, most / max(this.close < 1 ? sum(this.walk) : want, 1)); if (!fresh || this.folk.length < most * .9) return;
     for (const b of all) for (const side of [1, -1]) { const here = this.folk.filter(p => p.b === b && p.side === side && !p.with && p.mode !== 'still'); for (let n = here.length - Math.ceil(this.wanted(b, side, stroll) * this.share); n > 0; n--) here[n - 1].spare = true; } this.folk = this.folk.filter(p => !(p.with || p).spare);
   }
-  /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come: at the rim, and 70 to 260 m from the camera where `hid(x, y)` says that houses stand in between (city.js sets it).
+  /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come: at the rim, 70 to 260 m from the camera where `hid(x, y)` says that houses stand in between (city.js sets it), and on the street the camera looks along (`view`, from life.js) behind its back and more than 240 m ahead, where a car is a few dots.
    *  Without the second, cars joined 400 m away only, many were lost at dead ends on their way in, and the streets round the camera drained to a third of what they should hold (tools/life/near.mjs counts it). */
   fill(b, all) {
-    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => { if (all) return true; const d = hypot(px - x, py - y); return d > r || !!this.hid && d > 70 && d < 260 && this.hid(px, py); };
+    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => { if (all) return true; const d = hypot(px - x, py - y); if (d > r || !!this.hid && d > 70 && d < 260 && this.hid(px, py)) return true; const w = this.view; if (!w || d < 45) return false; const along = (px - x) * w[0] + (py - y) * w[1]; return abs((py - y) * w[0] - (px - x) * w[1]) < 45 && (along < -45 || along > 240); };
     if (this.reach) for (let i = 0; i < b.lanes.length && this.cars.length < room; i++) {
       const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
       const l = this.lane(b, i); let n = floor(want + random()) - l.list.length; if (!all && (n < 1 || random() > .35)) continue; if (!all) n = 1;
@@ -166,8 +170,16 @@ export class Moves {
   }
   /** The lanes beside this one that run the same way: [to the left, to the right], or none. */
   beside(l) { if (l.next) return l.next; const own = l.b.lanes.map(([off, dir, sort], i) => [off * dir, dir, sort, i]).filter(q => q[1] === l.dir && q[2] !== BIKES), near = s => own.filter(q => (q[0] - l.off) * s > .5).sort((a, c) => (a[0] - c[0]) * s)[0]; return l.next = [1, -1].map(s => { const q = near(s); return q && abs(q[0] - l.off) < 5 ? this.lane(l.b, q[3]) : null; }); }
+  /** Where a bus in this lane stops: its front some metres past the first shelter on the sidewalk to its right, if the lane runs along the curb; else 0. The shelters are the real ones of things.js, which stop is whose line's is not known. */
+  shelter(l) {
+    if (l.stop !== undefined) return l.stop; l.stop = 0; if (this.beside(l)[1]) return 0; const b = l.b, i = floor(b.x / CELL), j = floor(b.y / CELL), c = this.things.cells.get(i + '_' + j); if (!c?.start) { l.stop = undefined; return 0; }
+    const lo = v => max(0, floor(v / 100)), hi = v => min(19, floor(v / 100)), X = b.x - i * CELL, Y = b.y - j * CELL, r = b.r + 25; let best = 1e9; for (let u = lo(X - r); u <= hi(X + r); u++) for (let v = lo(Y - r); v <= hi(Y + r); v++) for (let k = c.start[u * 20 + v]; k < c.start[u * 20 + v + 1]; k++) {
+      if (c.kind[k] !== 5) continue; const x = i * CELL + c.spot[k * 3], y = j * CELL - c.spot[k * 3 + 1], [s] = l.find(x, y); l.at(s, B); const right = (x - B.x) * B.uy - (y - B.y) * B.ux; if (right > 1.5 && right < 9 && s > 16 && s + 7 < l.len - 8 && s < best) best = s; }
+    return l.stop = best < 1e9 ? best + 7 : 0;
+  }
   /** Taxis and vans now and then stop beside the parked cars with all blinkers on, where others can get past: only at the edge of a street with a second lane. Decided when they turn into it. */
   pause(v) {
+    if (v.kind === BUS) { const at = this.shelter(v.l); if (at > v.s + 22 && random() < .8) v.halt = { at, for: 11 + random() * 14, side: -.35 }; return; }
     const l = v.l, far = max(26, v.long + 14), share = v.kind === TAXI ? .07 : v.kind === VAN || v.kind === TRUCK ? .10 : 0; if (random() > share || v.car.name === 'school' || l.len < far + 20) return; const [left, right] = this.beside(l); if (!left === !right || l.list.some(o => o.halt)) return;
     v.halt = { at: far + random() * (l.len - 18 - far), for: v.kind === TAXI ? 9 + random() * 14 : 35 + random() * 60, side: (left ? -1 : 1) * .55 };
   }
@@ -326,7 +338,17 @@ export class Moves {
       } else { p.nudge = p.nudge * .85 + push; if (p.leg[4]) { const [, q] = p.goal; if (p.goal[0] === 'cross' && !p.gate && p.s > .3 && p.s < p.long - 1.1) q.b.walkers[q.e]++; } if (p.s >= p.long) { this.stand(p); this.next(p); } }
       if (p.mode !== 'still') this.stand(p);
     }
-    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+    for (const p of this.folk) if (p.mode !== 'still') { if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } }
+    this.apart(net, key);
+    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+  }
+  /** Nobody is drawn inside anybody: where two would stand closer than shoulders allow, the places they are drawn at move apart, at most 30 cm each; whoever stands or sits stays, and the other gives way alone.
+   *  Only what is drawn moves, not where the model has them, so nobody loses the way. The sidewalks are too full at noon for stepping aside alone to do it. */
+  apart(net, key) {
+    const R = .47; net.clear(); for (const p of this.folk) { const k = key(p.x, p.y), l = net.get(k); if (l) l.push(p); else net.set(k, [p]); }
+    for (const p of this.folk) { if (p.mode === 'still' || p.mode === 'idle' || p.seat !== undefined) continue; let ax = 0, ay = 0; const i = floor(p.x / 1.6), j = floor(p.y / 1.6);
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const l = net.get((i + a) * 100003 + j + c); if (l) for (const o of l) { if (o === p || o.seat !== undefined) continue; let dx = p.x - o.x, dy = p.y - o.y; const d = hypot(dx, dy); if (d >= R) continue; if (d < .02) { dx = -(p.uy || 0); dy = p.ux || 1; if (p.d < o.d) { dx = -dx; dy = -dy; } } else { dx /= d; dy /= d; } const w = (R - d) * (o.mode === 'still' || o.mode === 'idle' ? 1 : .5); ax += dx * w; ay += dy * w; } }
+      if (ax || ay) { const l = hypot(ax, ay), k = min(1, .3 / l); p.now = [p.x + ax * k, p.y + ay * k, p.now[2], p.now[3]]; } }
   }
   /** On to the next stretch of the plan. */
   next(p) {
