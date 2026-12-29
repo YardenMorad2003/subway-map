@@ -265,6 +265,18 @@ function paving(k) { k.box(0, 1, 0, .035, -.5, .5, WHITE, PAVE, 'yx'); }
 
 const free = null;
 /** Joined to KINDS in front-shapes.js, where near, far, size and hold are explained. `both`: seen from both sides. `flat`: throws no shadow of its own, because facade.js draws one there or it would not be seen. `parts`: more shapes with their own way to stretch. */
+/** The front porch of a wooden house, 2 m deep and 6 m wide: a floor two steps up, posts, a railing, and a sloping roof. The steps are at the end of positive z. */
+function porch(k, fine) {
+  const D = 2, Z = 3, F = .30, W = '#f2f2f0', T = TONE, roof = '#6a6967', gate = Z - 1.62, post = (x, z) => { k.box(x - .065, x + .065, F, 2.62, z - .065, z + .065, W, T, 'yY'); if (fine) { k.box(x - .09, x + .09, F, F + .16, z - .09, z + .09, W, T, 'y'); k.box(x - .09, x + .09, 2.50, 2.62, z - .09, z + .09, W, T, 'Y'); } };
+  k.box(0, D, 0, F - .05, -Z, Z, '#8d8a84', T, 'xy'); k.box(0, D + .05, F - .05, F, -Z - .03, Z + .03, '#b9b5ac', T, 'x'); k.box(D, D + .34, 0, .15, gate + .1, Z - .1, '#a9a59c', T, 'xy');
+  for (const z of [-Z + .08, gate, Z - .08]) post(D - .08, z); if (fine) post(D - .08, (gate - Z) / 2 + .04);
+  k.box(D - .16, D, 2.62, 2.84, -Z, Z, W, T); for (const z of [-Z, Z - .12]) k.box(0, D - .16, 2.62, 2.84, z, z + .12, W, T, 'xX');   // the beam on the posts
+  const e = D + .28, o = Z + .2; k.face([[0, 3.42, o], [e, 2.90, o], [e, 2.90, -o], [0, 3.42, -o]], roof, MATT, [0, 0, 0]); k.face([[0, 2.83, -o], [e, 2.83, -o], [e, 2.83, o], [0, 2.83, o]], '#d8d8d4', T, [0, 9, 0]); k.face([[e, 2.83, o], [e, 2.83, -o], [e, 2.90, -o], [e, 2.90, o]], W, T, [0, 2.8, 0]);
+  for (const z of [-o, o]) { const p = [[0, 2.83, z], [e, 2.83, z], [e, 2.90, z], [0, 3.42, z]]; k.face(z > 0 ? p : p.reverse(), W, T, [0, 3, 0]); }
+  const rail = (a, b) => { k.sheet([a, b, [b[0], 1.16, b[2]], [a[0], 1.16, a[2]]], '#ffffff', BARS); if (fine) for (const y of [F + .09, 1.13]) k.box(Math.min(a[0], b[0]) - .025, Math.max(a[0], b[0]) + .025, y, y + .06, Math.min(a[2], b[2]) - .025, Math.max(a[2], b[2]) + .025, W, T); };
+  rail([D - .08, F + .1, gate - .06], [D - .08, F + .1, -Z + .14]); for (const z of [-Z + .08, Z - .08]) rail([.05, F + .1, z], [D - .14, F + .1, z]);
+}
+
 export const ROWHOUSE = [
   { name: 'iron stoop', draw: ironStoop, near: 38, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1, .6], long: true, tall: 3, ground: true },
   { name: 'stone stoop', draw: stoneStoop, near: 38, far: 430, size: [DEEP, 1, 1], hold: { x: free }, foot: [0, 1, 1.04, .6], long: true, tall: 3, ground: true },
@@ -289,4 +301,5 @@ export const ROWHOUSE = [
   { name: 'flower bed', draw: bed, near: 24, far: 78, size: [1, 1, 1], hold: { x: free, y: free, z: free }, both: true, ground: true },
   { name: 'ivy', draw: ivy, near: 34, far: 240, size: [1, 3, 2], hold: { y: free, z: free }, both: true },
   { name: 'paving', draw: paving, flat: true, near: 0, far: 210, size: [1, 1, 1], hold: { x: free, z: free } },
+  { name: 'porch', draw: porch, near: 46, far: 330, size: [2, 1, 6], hold: { x: [0, 2], z: [-3, 3] }, foot: [0, 1, 3, .55], long: true, mirror: true, both: true, tall: 3, ground: true },
 ];

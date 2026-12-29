@@ -11,7 +11,7 @@ import { ALONE, BOX, BRAKE, BUS, CAR, CELL, COME, HOUR, LEAVE, MANY, PATCH, PULL
 const FILES = 6, { min, max, floor, hypot } = Math;
 const LEAST = 45;   // metres: how near the cars come that nobody else draws, see ALONE
 /** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and hops of the traffic, fit in the list of each form. cells: how many squares are kept. Phones get half of it, 0.9 megabytes of lists. */
-const WIDE = { top: 1900, near: 500, middle: 1000, far: 2700, room: [[2600, 2400], [9000, 7000], [22000, 20000]], cells: 14 }, SLIM = { top: 1400, near: 260, middle: 800, far: 2200, room: [[700, 600], [4000, 3000], [11000, 9000]], cells: 6 };
+const WIDE = { top: 1900, near: 420, middle: 850, far: 2700, room: [[2600, 2400], [9000, 7000], [22000, 20000]], cells: 14 }, SLIM = { top: 1400, near: 230, middle: 600, far: 2200, room: [[700, 600], [4000, 3000], [11000, 9000]], cells: 6 };
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
 const SHAPES = { [CAR]: [4.75, 1.84, .98, 1.46, -.41, .21, -.26, .05], [SUV]: [4.75, 1.96, 1.10, 1.74, -.485, .23, -.42, .06], [VAN]: [5.8, 2.06, 1.30, 2.45, -.5, .33, -.495, .21], [BOX]: [7.5, 2.5, 1.95, 3.35, -.5, .20, -.5, .20], [BUS]: [12.1, 2.6, 1.25, 3.1, -.5, .5, -.495, .492] };
 /** Colours of private cars, and of vans and trucks, as shares. A lot between 0 and 1 finds its place in the list. */
