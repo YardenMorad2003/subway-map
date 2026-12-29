@@ -92,12 +92,12 @@ def walls(b, base, foot=False, party=False):
     return out
 
 
-def refront(b, base, rows, only=None, foot=False, party=False, main=None):
-    """rows: [(up to this height, what), ...] from the ground up, the last one to the top; a height below 0 counts down from the top of the walls. only: (from, to) degrees of the compass in which a wall looks, 0 east, 90 north."""
+def refront(b, base, rows, only=None, foot=False, party=False, main=None, rel=False):
+    """rows: [(up to this height, what), ...] from the ground up, the last one to the top; a height below 0 counts down from the top of the walls. rel: heights above 0 count from the foot of these walls (above the made-up ground floor) instead of from the ground. only: (from, to) degrees of the compass in which a wall looks, 0 east, 90 north."""
     sel = walls(b, base, foot, party)
     if not sel: raise ValueError('no walls with windows')
     first, last = (base['first'], base['first'] + len(base['kinds'])) if base else (1e9, 1e9); own = {s: a for s, a in sel.items() if not first <= s < last} or sel; z = np.concatenate([p[:, 2] for s, p in b.faces if s in sel and upright(p)[0]]); low, high = (0. if foot else float(z.min())), float(z.max())
-    m = Maker(b, STYLES[main if main is not None else max(own, key=own.get)], low, high); tops = [t if t > 0 else high + t for t, _ in rows]; assert all(a < c for a, c in zip(tops, tops[1:])), (b.name, tops)
+    m = Maker(b, STYLES[main if main is not None else max(own, key=own.get)], low, high); tops = [(low + t if rel and t < 900 else t) if t > 0 else high + t for t, _ in rows]; assert all(a < c for a, c in zip(tops, tops[1:])), (b.name, tops)
     made = [(t, m.columns(c, z0, min(t, high))) for (t, (_, c)), z0 in zip(zip(tops, rows), [low] + tops[:-1])]
     a0, a1 = only or (0, 360); inside = lambda d: (d - a0) % 360 <= (a1 - a0) % 360 if only else True
     R = b.R; b.R = np.eye(2)

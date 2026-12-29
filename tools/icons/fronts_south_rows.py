@@ -13,6 +13,12 @@ def tri(base, crown, shaft, foot, cap, band=1.08, high=1., top=1.2, more=(), cor
     return [(base, foot), (base + high, P(band)), *[(z, w) for z, w in more], (-crown, shaft), (-crown + high, P(band)), (-top, cap), (999, P(cornice or band + .04))]
 
 
+def old(base, crown, shaft, foot, cap, band=1.07):
+    """As tri, cheaper (four rows) and measured from the foot of the walls: for the towers drawn from memory."""
+    return dict(rel=True, rows=[(base, foot), (base + .9, P(band)), (-crown, shaft), (-crown + .9, P(band)), (999, cap)])
+
+
+
 ROWS = [
     # LP-1512: marble; long sides in bays of paired square-headed windows between pilasters, 9 + 3 + 7 bays; a three-storey base under a heavy cornice; more cornices up the shaft;
     # the two top storeys held together by arches under a rich cornice, round-arched windows at the top storey. By eye: all sizes.
@@ -134,4 +140,67 @@ ROWS = [
     # LP-0077 names the Art Nouveau front and the copper roof with its statues. From memory: limestone, three bays of windows in upright strips. By eye: all sizes.
     ('New York Evening Post Building (20 Vesey Street)', dict(only=(225, 255), rows=[(-7.5, [(1.9, P('b3afa7')), (5.1, S(bay=1.7, floor=3.75, group=3, gap=.2, x=(.1, .9), y=(.06, .97), wall='b3afa7', deep=.7)), (1.9, P('b3afa7')), (5.1, S(bay=1.7, floor=3.75, group=3, gap=.2, x=(.1, .9), y=(.06, .97), wall='b3afa7', deep=.7)),
         (1.9, P('b3afa7')), (5.1, S(bay=1.7, floor=3.75, group=3, gap=.2, x=(.1, .9), y=(.06, .97), wall='b3afa7', deep=.7)), (1.9, P('b3afa7'))]), (999, S(bay=1.7, n=2, group=3, gap=.2, x=(.14, .86), y=(.2, .8), wall='5f8b79'))])),
+    # From memory, not checked (LP-0039 is the low Morgan bank beside it): limestone, tall windows between pilasters at the base, a plain shaft, a colonnade under the top.
+    ('15 Broad Street and the House of Morgan', dict(rows=tri(27., 12., S(bay=2.5, floor=3.85, x=(.28, .72), y=(.22, .8), deep=.4), S(bay=5., n=1, x=(.24, .76), y=(.04, .9), wall=.95, deep=.9), S(bay=2.5, n=1, x=(.28, .72), y=(.05, .94), deep=1.)))),
+    # LP-1747 describes the older part on Walker Street: a four-storey base with brick piers united by arches. From memory: brown brick, windows in upright strips between unbroken piers. By eye: all sizes.
+    ('32 Avenue of the Americas (AT&T Long Lines)', dict(rows=[(16., S(bay=4.2, n=1, x=(.2, .8), y=(.05, .9), deep=.8)), (16.9, P(1.1)), (999, S(bay=2.1, floor=3.95, x=(.26, .74), y=(.1, .98), sill=.8, deep=.5))])),
+    # LP-2075: a four-storey base; above it bays of windows slightly inset in the brick and joined upright by ornamental spandrels, five bays on West Street, four higher up; limestone sills. By eye: all sizes.
+    ('Downtown Athletic Club', dict(party=True, rows=[(15., S(bay=4., n=2, x=(.24, .76), y=(.1, .9), deep=.6)), (15.8, P(1.1)), (999, S(bay=4., floor=3.6, x=(.29, .71), y=(.2, .9), sill=.82, deep=.5))])),
+    # LP-1745: a ground-storey arcade of twelve bays, sixteen feet wide, on Vesey Street; brick piers on granite. From memory: unbroken brick piers and windows in upright strips above. By eye: all sizes.
+    ('Verizon Building (Barclay-Vesey)', dict(rows=[(-12., S(bay=2.44, floor=4., x=(.25, .75), y=(.12, .98), sill=.85, deep=.5)), (-11., P('9b9081')), (999, S(bay=2.44, n=2, x=(.25, .75), y=(.08, .95), deep=.8))])),
+    # LP-1749 names the brick that grows lighter storey by storey. From memory: windows in upright strips between piers. By eye: the three shades, where they change, all sizes.
+    ('60 Hudson Street (Western Union)', dict(rows=[(30., S(bay=2.35, floor=3.95, x=(.26, .74), y=(.1, .98), wall='855a4a', sill=.85, deep=.5)), (62., S(bay=2.35, floor=3.95, x=(.26, .74), y=(.1, .98), wall='916857', sill=.85, deep=.5)),
+        (999, S(bay=2.35, floor=3.95, x=(.26, .74), y=(.1, .98), wall='9b7461', sill=.85, deep=.5))])),
+    # LP-1999: above the third storey ten bays between large unbroken piers of pale tan brick, two windows a bay at the third storey; bands of bricks in other colours between the storeys. By eye: two windows a bay all the way up, all sizes.
+    ('21 West Street', dict(rows=[(999, S(bay=2.7, floor=3.6, group=2, gap=.25, x=(.12, .88), y=(.14, .92), sill='7a5244', deep=.5))])),
+    # LP-2191: a base of two storeys under a cornice; six storeys of deep red and black brick, round arches on one storey and two storeys of paired windows under them, twice; two rebuilt storeys under a balcony on huge brackets;
+    # four more storeys of cream brick, 14 in all. By eye: the storey heights, all sizes.
+    ('Morse Building (138 Nassau Street)', dict(rows=[(12.2, S(bay=2.6, n=1, x=(.16, .84), y=(.1, .88), deep=.5)), (12.9, P(.9)), (38.5, S(bay=2.6, n=6, group=2, gap=.5, x=(.18, .82), y=(.16, .86), sill='2f2a28', deep=.6)),
+        (46.4, S(bay=2.6, n=2, group=2, gap=.5, x=(.18, .82), y=(.16, .86), deep=.6)), (47.6, P(.8)), (999, S(bay=2.6, floor=3.8, group=2, gap=.5, x=(.2, .8), y=(.2, .8), wall='b3a88f'))])),
+    # LP-2614: a four-storey base between limestone piers with two cornices, a seven-storey shaft of slanted brick piers that end in deep round arches at the 11th storey, a three-storey crown with columns. By eye: three windows a bay, all sizes.
+    ('817 Broadway', dict(rows=[(23., S(bay=2.17, n=4, group=3, gap=.5, x=(.12, .88), y=(.14, .86), wall='a59e92', deep=.5)), (23.9, P('a59e92')), (-13.6, S(bay=2.17, floor=3.95, group=3, gap=.55, x=(.12, .88), y=(.16, .86), deep=.7)),
+        (-9.6, S(bay=2.17, n=1, group=3, gap=.55, x=(.12, .88), y=(.06, .9), deep=.9)), (-1.2, S(bay=2.17, n=2, group=3, gap=.5, x=(.14, .86), y=(.14, .88), deep=.9)), (999, P(1.1))])),
+    # LP-2431: granite and limestone, rusticated piers, an arcaded base and arcaded upper storeys. By eye: where they change, all sizes.
+    ('Langdon Building (305 Broadway)', dict(rows=tri(17., 9.5, S(bay=2.6, floor=4., x=(.24, .76), y=(.2, .82), deep=.45), S(bay=5.2, n=1, x=(.16, .84), y=(.05, .9), wall=.93, deep=.8), S(bay=2.6, n=1, x=(.2, .8), y=(.04, .94), deep=.9)))),
+    # LP-0999: a rusticated arcade carries two main storeys linked by giant Corinthian pilasters; an attic of two storeys set back above the cornice. By eye: all sizes.
+    ('240 Centre Street (old Police Headquarters)', dict(rows=[(7.4, S(bay=3.3, n=1, x=(.22, .78), y=(.06, .88), wall=.93, deep=.8)), (8.2, P(1.04)), (18.6, S(bay=3.3, n=2, x=(.28, .72), y=(.14, .86), deep=.7)), (19.8, P(1.06)), (999, S(bay=3.3, n=2, x=(.3, .7), y=(.18, .84)))])),
+    # LP-0882 (Bleecker Street front): white terra cotta; five narrow bays between slender unbroken piers that rise from a two-storey base and end in arches under the cornice; two windows a bay, with a thin post between them.
+    ('Bayard-Condict Building', dict(only=(225, 255), rows=[(8.4, S(bay=5., n=2, x=(.1, .9), y=(.1, .88), wall='bcb8af', deep=.6)), (9.2, P('bcb8af')), (-6.2, S(bay=2.5, floor=3.85, group=2, gap=.7, x=(.14, .86), y=(.2, .84), wall='bcb8af', deep=.7)),
+        (-1.6, S(bay=2.5, n=1, group=2, gap=.7, x=(.14, .86), y=(.05, .9), wall='bcb8af', deep=.9)), (999, P('c2beb5'))])),
+    # LP-2615: three storeys of limestone, five of brick whose piers stand like a giant order, three storeys of rich crown under a heavy metal cornice.
+    ('826 Broadway', dict(rows=tri(19.5, 12., S(bay=2.6, floor=4., x=(.22, .78), y=(.18, .84), deep=.6), S(bay=2.6, n=3, x=(.2, .8), y=(.14, .86), wall='a8a195', deep=.5), S(bay=2.6, n=3, x=(.2, .8), y=(.12, .88), deep=.7), band='a8a195', cornice='5a5348'))),
+    # LP-1226: red brick; a two-storey arch in each bay below, pairs of two-storey arches half as wide on the third and fourth storeys, three arches a bay in the two-storey bays on top. By eye: the bay is 7.8 m, all sizes.
+    ('Puck Building', dict(rows=[(17., S(bay=7.8, n=1, x=(.12, .88), y=(.05, .92), deep=.9)), (17.7, P(.92)), (26.4, S(bay=3.9, n=1, x=(.14, .86), y=(.05, .92), deep=.9)), (27.1, P(.92)), (36.2, S(bay=2.6, n=2, x=(.16, .84), y=(.16, .86), deep=.6)), (41.4, S(bay=2.6, n=1, x=(.16, .84), y=(.06, .9), deep=.8)), (999, P(.9))])),
+    # The next ones are from memory, not checked against a photo or a report: a base, a shaft and a top as the building has them, with all sizes by eye.
+    # Limestone base with tall windows, buff brick above.
+    ('Continental Bank Building (30 Broad Street)', old(13., 11., S(bay=2.6, floor=3.9, x=(.28, .72), y=(.22, .8), deep=.4), S(bay=5.2, n=1, x=(.22, .78), y=(.05, .88), wall='a6a195', deep=.8), S(bay=2.6, floor=3.9, x=(.3, .7), y=(.14, .9), deep=.6))),
+    ('225 Broadway (Transportation Building)', old(11., 11., S(bay=2.7, floor=3.6, group=2, gap=.35, x=(.2, .8), y=(.22, .8), deep=.4), S(bay=5.4, n=3, x=(.16, .84), y=(.12, .86), wall='a8a297', deep=.6), S(bay=2.7, floor=3.6, x=(.26, .74), y=(.1, .92), deep=.8))),
+    ('20 Pine Street', old(15., 8., S(bay=2.4, floor=3.7, x=(.28, .72), y=(.2, .84), deep=.5), S(bay=4.8, n=1, x=(.24, .76), y=(.05, .88), deep=.9), S(bay=2.4, floor=3.7, x=(.3, .7), y=(.1, .94), deep=.7))),
+    ('39 Broadway (Harriman Building)', old(11., 8., S(bay=2.5, floor=3.6, x=(.28, .72), y=(.22, .8), deep=.4), S(bay=5., n=3, x=(.18, .82), y=(.12, .86), deep=.6), S(bay=2.5, floor=3.6, x=(.3, .7), y=(.1, .92), deep=.7))),
+    # White brick and terra cotta; tall arches at the base and under the top.
+    ('61 Broadway', old(12., 12., S(bay=2.5, floor=3.8, group=2, gap=.35, x=(.2, .8), y=(.22, .8), deep=.4), S(bay=5., n=1, x=(.2, .8), y=(.05, .9), deep=.9), S(bay=2.5, n=1, group=2, gap=.35, x=(.2, .8), y=(.04, .94), deep=.9))),
+    ('50 Broadway', old(11., 8., S(bay=2.5, floor=3.6, x=(.28, .72), y=(.22, .8), deep=.4), S(bay=5., n=3, x=(.18, .82), y=(.12, .86), deep=.6), S(bay=2.5, floor=3.6, x=(.3, .7), y=(.1, .92), deep=.7))),
+    # Limestone below, buff brick above, the windows in upright rows between piers.
+    ('75 Broad Street (ITT Building)', old(12., 8., S(bay=2.5, floor=3.7, x=(.27, .73), y=(.16, .9), sill=.86, deep=.5), S(bay=5., n=1, x=(.22, .78), y=(.05, .88), wall='a8a297', deep=.8), S(bay=2.5, floor=3.7, x=(.3, .7), y=(.1, .94), deep=.7))),
+    ('63 Wall Street', old(15., 8., S(bay=2.3, floor=3.6, x=(.27, .73), y=(.16, .9), sill=.86, deep=.5), S(bay=4.6, n=1, x=(.22, .78), y=(.05, .88), deep=.8), S(bay=2.3, floor=3.6, x=(.3, .7), y=(.1, .94), deep=.7))),
+    ('120 Wall Street', old(11., 7.5, S(bay=2.3, floor=3.6, x=(.24, .76), y=(.2, .82), deep=.4), S(bay=4.6, n=3, x=(.16, .84), y=(.1, .88), wall='9a948a', deep=.6), S(bay=2.3, floor=3.6, x=(.26, .74), y=(.2, .82)))),
+    ('116 John Street', old(8., 7.5, S(bay=2.3, floor=3.6, x=(.26, .74), y=(.12, .96), sill=.84, deep=.5), S(bay=4.6, n=2, x=(.16, .84), y=(.1, .88), wall=.9, deep=.6), S(bay=2.3, floor=3.6, x=(.28, .72), y=(.1, .96), deep=.6))),
+    ('80 Broad Street', old(11., 7.5, S(bay=2.3, floor=3.6, x=(.26, .74), y=(.12, .96), sill=.84, deep=.5), S(bay=4.6, n=3, x=(.18, .82), y=(.1, .88), wall=.95, deep=.6), S(bay=2.3, floor=3.6, x=(.28, .72), y=(.1, .96), deep=.6))),
+    # Pale brick with dark bands along the windows, storey after storey.
+    ('29 Broadway', dict(rows=[(999, S(bay=2.1, floor=3.6, x=(.1, .9), y=(.26, .8), sill='3c3c3c', thick=.2, deep=.3))])),
+    ('2 Rector Street', old(11.5, 11.5, S(bay=2.6, floor=3.7, x=(.27, .73), y=(.22, .8), deep=.4), S(bay=5.2, n=3, x=(.18, .82), y=(.12, .86), deep=.6), S(bay=2.6, n=3, x=(.26, .74), y=(.12, .9), deep=.8))),
+    ('270 Broadway', old(11.5, 8., S(bay=2.6, floor=3.7, x=(.27, .73), y=(.16, .9), sill=.86, deep=.5), S(bay=5.2, n=3, x=(.18, .82), y=(.12, .86), deep=.6), S(bay=2.6, floor=3.7, x=(.3, .7), y=(.1, .94), deep=.7))),
+    ('90 John Street', old(11., 7.5, S(bay=2.6, floor=3.6, group=2, gap=.3, x=(.18, .82), y=(.22, .8), deep=.4), S(bay=5.2, n=3, x=(.16, .84), y=(.12, .86), wall='a39c8e', deep=.6), S(bay=2.6, floor=3.6, x=(.26, .74), y=(.14, .88)))),
+    ('111 John Street', old(11., 7.5, S(bay=2.4, floor=3.6, x=(.26, .74), y=(.22, .8), deep=.4), S(bay=4.8, n=3, x=(.16, .84), y=(.12, .86), wall='a8a297', deep=.6), S(bay=2.4, floor=3.6, x=(.28, .72), y=(.14, .88)))),
+    # White terra cotta, narrow piers.
+    ('123 William Street', old(11., 11., S(bay=2., floor=3.6, x=(.22, .78), y=(.18, .86), deep=.6), S(bay=4., n=3, x=(.14, .86), y=(.1, .88), deep=.7), S(bay=2., n=3, x=(.22, .78), y=(.1, .92), deep=.8))),
+    ('37 Wall Street', old(15., 11.5, S(bay=2.6, floor=3.7, x=(.26, .74), y=(.22, .8), deep=.4), S(bay=5.2, n=1, x=(.2, .8), y=(.05, .9), wall='a09c94', deep=1.), S(bay=2.6, n=3, x=(.24, .76), y=(.1, .9), wall='a09c94', deep=.8))),
+    ('44 Wall Street', old(12., 8., S(bay=2.6, floor=4., x=(.26, .74), y=(.22, .8), deep=.4), S(bay=5.2, n=3, x=(.18, .82), y=(.12, .86), wall='a59f93', deep=.6), S(bay=2.6, n=2, x=(.24, .76), y=(.1, .9), deep=.8))),
+    # Brown brick, with piers of lighter and darker brick drawn on the flat wall.
+    ('One Fifth Avenue', dict(rows=[(-16., S(bay=2.7, floor=3.2, x=(.27, .73), y=(.24, .8), every=2, thick=.14)), (999, S(bay=2.7, floor=3.2, x=(.3, .7), y=(.2, .86), wall=1.12))])),
+    ('88 Greenwich Street', old(11., 7., S(bay=2.4, floor=3.5, x=(.26, .74), y=(.14, .94), sill=.86, deep=.5), S(bay=4.8, n=3, x=(.16, .84), y=(.1, .88), wall='a39f96', deep=.6), S(bay=2.4, floor=3.5, x=(.28, .72), y=(.1, .96), deep=.6))),
+    # Every window in a deep metal frame of its own, row on row.
+    ('One New York Plaza', dict(rows=[(999, S(bay=1.8, floor=3.9, x=(.2, .8), y=(.26, .82), deep=1.1))])),
+    # Narrow windows between upright ribs of concrete.
+    ('55 Water Street', dict(rows=[(999, S(bay=1.6, floor=3.9, x=(.3, .7), y=(.03, .99), sill=.7, deep=.7))])),
 ]
