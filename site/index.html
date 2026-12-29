@@ -12,7 +12,7 @@ if (location.hostname.endsWith('github.io')) try {
   }
 } catch {}
 if (matchMedia('(pointer: coarse)').matches && location.hostname.endsWith('github.io')) {
-  window.lighter = why => { try { const key = 'subway-map-open', v = JSON.parse(localStorage.getItem(key)) || {}; localStorage.setItem(key, JSON.stringify({ ...v, make: 4, was: v.level || 0, level: Math.min(2, (v.level || 0) + 1), open: false, gone: Date.now(), why })); } catch {} location.replace('phone/' + location.search + location.hash); };   // for what goes wrong while the page still lives
+  window.lighter = why => { if (window.left) return; window.left = true; try { const key = 'subway-map-open', v = JSON.parse(localStorage.getItem(key)) || {}; localStorage.setItem(key, JSON.stringify({ ...v, make: 4, was: v.level || 0, level: Math.min(2, (v.level || 0) + 1), open: false, gone: Date.now(), why })); } catch {} location.replace('phone/' + location.search + location.hash); };   // for what goes wrong while the page still lives
   addEventListener('error', e => { if (e.message && !window.subway && navigator.onLine) window.lighter('error: ' + e.message.slice(0, 120)); });   // before the map stands, an error means that it never will
   setTimeout(() => { const e = document.querySelector('#loading p'); if (e && !window.subway) e.insertAdjacentHTML('afterend', '<a href="phone/">Open the lighter map</a>'); }, 3e4);
 }</script>
