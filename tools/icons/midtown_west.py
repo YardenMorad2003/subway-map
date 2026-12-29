@@ -39,12 +39,25 @@ def post(c): return shone(c, lambda m: m * .5 if m < .4 else .2 + (m - .4) * 1.1
 def real(c, kind=1): return ''.join(f'{round(v):02x}' for v in true([[int(c[i:i + 2], 16) for i in (0, 2, 4)]], [kind])[0])   # what a colour named as it looks in full sun really gives back; famous-kit.js does the same with its colours
 
 
+CASTS = dict(charcoal=((1., 1., 1.06), .72, .5), bronze=((1.3, .95, .68), .66, .45), teal=((.68, 1.08, 1.02), .85, .75), grey=((.96, 1., 1.05), .92, .66), silver=((.95, 1., 1.06), 1.3, .8))   # the colour a glass has of its own: red, green and blue against each other, how light, how much it mirrors. Without it all glass takes the blue of the sky, and the towers look alike from the air
+CAST = {name: c for c, names in dict(   # by what I know of each tower, not measured
+    charcoal='b1633, six1155, roche, stevens, ts11, sky, macklowe, yards55, random, six1325', bronze='six1166, b888, the set, fifth650, moxy, museum tower', teal='orion, atelier, mima, b785, random high',
+    grey='ts5, ts4 glass, eugene, six1285, ts11 glass, javits, eventi, cassa, aro, helena, b745', silver='gem, fifth660, bryant7, mw5, baccarat').items() for name in names.split(', ')}
+
+
+def cast(name, c, much=1.):
+    """The colour c with the cast of that glass; much: 0 keeps the colour, 1 replaces it, at the same lightness but for the cast's own."""
+    if name not in CAST or not c: return c
+    tint, light, _ = CASTS[CAST[name]]; v = np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2; m = v @ (.3, .59, .11); t = np.array(tint) / (np.array(tint) @ (.3, .59, .11)) * m
+    return ''.join(f'{round(255 * min(x, 1.) ** (1 / 2.2)):02x}' for x in (v + (t - v) * much) * (1 + (light - 1) * much))
+
+
 def style(name, wall, glass='20262c', sill=None, twin=False, **k):
     """Adds a wall, in the light and dark it has on a real street. twin: it also stands in detail in site/js/famous-*.js and keeps the colour it has there."""
     if twin: return strong(name, real(wall), real(glass, 3), sill and real(sill), **k)
     if k.get('kind') == 'solid': return strong(name, wall, glass, sill, **k)
-    if k.get('gloss', .7) >= .95: return strong(name, post(wall), pane(glass), sill and post(sill), **k)
-    f = lambda c: soot(calm(c)); return strong(name, f(wall), pane(glass), sill and f(sill), **k)
+    f = post if k.get('gloss', .7) >= .95 else lambda c: soot(calm(c)); k = {**k, 'gloss': k.get('gloss', .7) * (CASTS[CAST[name]][2] if name in CAST else 1)}
+    return strong(name, cast(name, f(wall), .5), cast(name, pane(glass)), sill and cast(name, f(sill), .75), **k)
 
 
 def look(name, *a, **k): return name if name in NAMES else style(name, *a, **k)   # walls that several buildings share
@@ -217,9 +230,16 @@ def langham():
     b.faces = [(s, lean(p)) for s, p in b.faces]; return b
 
 
+def curved(blocks):
+    """Joins the parts that reach the top and takes the small steps out of their outline: an inner corner with a short side next to it goes, the outer ones stay. The lower part beside it gives way."""
+    top = max(q[2] for q in blocks); high = [q for q in blocks if q[2] == top]; g = shapely.union_all([q[0].buffer(.05, join_style='mitre') for q in high]).buffer(-.05, join_style='mitre').simplify(.1)
+    p = shapely.get_coordinates(shapely.geometry.polygon.orient(g).exterior)[:-1]; e = np.roll(p, -1, 0) - p; b = np.roll(e, 1, 0); inner = b[:, 0] * e[:, 1] - b[:, 1] * e[:, 0] < 0; short = np.minimum(np.hypot(*e.T), np.hypot(*b.T)) < 2.6
+    new = shapely.Polygon(p[~(inner & short)]); return [(new, *high[0][1:])] + [(q[0].difference(new), *q[1:]) for q in blocks if q[2] < top]
+
+
 def hsbc():
-    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below)."""
-    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
+    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below). The volunteers drew the curve toward the library as a staircase; curved() joins its outer corners."""
+    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: same(curved(l)), title='452 Fifth Avenue (HSBC Tower)')
 
 
 def hutton():
@@ -265,13 +285,13 @@ def screened(b, edge, white, fold=None):
 
 def times_square_tower():
     """7 Times Square, SOM, 2004: dark blue-green glass with the braces showing as many fine diagonals; a screen of white metal around the machines whose lower edge falls toward Broadway, and above it an open triangle of white trusses. Outline and heights are volunteers'; how the lines and the screen run is read from pictures from the air."""
-    glass = strong('tst', '4b5c60', '15272d', '34474c', bay=1.52, floor=4.05, x=(.05, .95), y=(.24, .97), shine=.35, gloss=1, vary=1.); line = look('tst line', '77868a', kind='solid', shine=.2); white = slatted('white screen', 'cfd1d1', .72, 1.35, .45); frame = strong('white truss', 'c9cccc', '6a7073', 'b0b4b4', bay=6.5, floor=13., kind='net', every=13., thick=.07, x=(0, 1), y=(.05, 1), gloss=.1, vary=.1)
+    glass = strong('tst', '4b5c60', '15272d', '34474c', bay=1.52, floor=4.05, x=(.05, .95), y=(.24, .97), shine=.35, gloss=1, vary=1.); line = look('tst line', '46565a', kind='solid', shine=.3); white = slatted('white screen', 'cfd1d1', .72, 1.35, .45); frame = strong('white truss', 'c9cccc', '6a7073', 'b0b4b4', bay=6.5, floor=13., kind='net', every=13., thick=.07, x=(0, 1), y=(.05, 1), gloss=.1, vary=.1)
     b = parted('Times Square Tower', lambda z, n, c, lo, hi, a, tag, slope: (False if z > 220 else None) if up(n) or slope and abs(n[2]) > .5 else frame if hi > 218.5 else glass, AREA, change=same, title='Times Square Tower (7 Times Square)')
     screened(b, lambda q: 211 - 20 * (q[0] + 19) / 38.5, white, line)
     for p, q, out in (((-19, -29.1), (19.4, -28.8), (0, -1)), ((20.4, -27.3), (5.4, 27.4), (.96, .27)), ((-20.7, 27.3), (-20.4, -27.6), (-1, 0)), ((3.6, 29.1), (-19.6, 28.9), (0, 1))):
         p, q = np.array(p) + np.array(out) * .3, np.array(q) + np.array(out) * .3; fall = .24 * np.hypot(*(q - p))
-        for z in np.arange(26, 184, 11.5): b.face([(*p, z + fall), (*q, z), (*q, z + .45), (*p, z + fall + .45)], line)
-        for z in np.arange(32, 170, 46): b.face([(*p, z), (*q, z + 1.6 * fall), (*q, z + 1.6 * fall + .45), (*p, z + .45)], line)
+        for z in np.arange(26, 184, 11.5): b.face([(*p, z + fall), (*q, z), (*q, z + .32), (*p, z + fall + .32)], line)
+        for z in np.arange(32, 170, 46): b.face([(*p, z), (*q, z + 1.6 * fall), (*q, z + 1.6 * fall + .32), (*p, z + .32)], line)
     return b
 
 
@@ -729,9 +749,24 @@ def cornice(b, level, sides):
     b.faces += more; return b
 
 
+def ringed(faces):
+    """Thin round walls on a roof come from the city's model in a hundred narrow pieces, too small to be drawn, and only their tops were left, hovering over the roof. Here they stand on the roof below them, with fewer corners."""
+    level = [(p, shapely.make_valid(shapely.Polygon(p[:, :2]))) for p in faces if np.ptp(p[:, 2]) < .05]; rings = [(p, g) for p, g in level if len(p) > 60 and p[0, 2] > 3 and g.area < .45 * g.length]
+    if not rings: return faces
+    gone = {id(p) for p, _ in rings}; out = [p for p in faces if id(p) not in gone]
+    for p, g in rings:
+        h = p[0, 2]; low = max((q[0, 2] for q, o in level if q[0, 2] < h - .5 and g.boundary.intersection(o.buffer(.3)).length > .25 * g.length), default=h - 3); low = max(low, h - 14)
+        for part in shapely.get_parts(shapely.simplify(g, .3)):
+            if part.geom_type != 'Polygon' or part.area < .5: continue
+            part = shapely.geometry.polygon.orient(part)
+            for ring in (part.exterior, *part.interiors): r = np.array(ring.coords)[:-1, :2]; out += [np.array([(*a, low), (*d, low), (*d, h), (*a, h)]) for a, d in zip(r, np.roll(r, -1, 0))]
+            out.append(p if part.interiors else np.c_[np.array(part.exterior.coords)[:-1, :2], np.full(len(part.exterior.coords) - 1, h)])
+    return out
+
+
 def loft(title, bin_, what, low=0, against=''):
     """One of the many: outline, steps and height are the city's (3-D model of 2014), tone and plan by hand after the colour the map read from the air, the year and what I know of it. against: the sides (n, e, s, w in the building's own axes) that stand against a neighbour, worked out from the outlines next door; there the wall is common brick with a few odd windows."""
-    wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; plan = what.split()[-1]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_)
+    wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; plan = what.split()[-1]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_); faces = ringed(faces)
     if bin_ in HIGH:
         faces, z = [], 0
         for k, h in HIGH[bin_]:
@@ -747,7 +782,7 @@ def loft(title, bin_, what, low=0, against=''):
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
         if level > 12: cornice(b, level, {NAMES[f'side {k}'] for k in SIDES if f'side {k}' in NAMES})
-    return b
+    b.thrifty = max(p[:, 2].max() for _, p in b.faces) < 60; return b   # thrifty() in build.py: lower ones share walls, ground floors and parapets with others that look the same
 
 
 HIGH = {   # new since the city's model of 2014: height by building number, on the outline of today; with a step where I know of one, how far it stands back is a guess
@@ -756,6 +791,7 @@ HIGH = {   # new since the city's model of 2014: height by building number, on t
     1089717: [(0, 18), (2, 98)], 1091781: [(0, 26), (2, 127)], 1089969: [(0, 90.5)], 1090332: [(0, 75)], 1091090: [(0, 91)], 1023395: [(0, 122.8)], 1090669: [(0, 98.8)], 1090721: [(0, 93.3)], 1091895: [(0, 83.5)], 1015090: [(0, 94.5)], 1023460: [(0, 91.4)], 1088896: [(0, 90.2)],
     1090597: [(0, 78)], 1089716: [(0, 102)], 1090451: [(0, 75)], 1090836: [(0, 76)], 1013572: [(0, 76)], 1090631: [(0, 78)], 1090636: [(0, 81)], 1014411: [(0, 92)], 1090648: [(0, 75)],
     1012275: [(0, 57)], 1090149: [(0, 55.2)], 1090450: [(0, 70.1)], 1089889: [(0, 53)], 1090814: [(0, 64)], 1090815: [(0, 64)], 1014262: [(0, 57.3)], 1013652: [(0, 71.9)], 1013491: [(0, 51.8)], 1090490: [(0, 51.8)], 1090379: [(0, 61.9)], 1090399: [(0, 58.8)],
+    1090331: [(0, 50.7), (3, 70.4)], 1090716: [(0, 50.5), (3, 70.1)], 1089779: [(0, 50.3), (3, 69.9)], 1089382: [(0, 45.4), (3, 63.1)], 1090261: [(0, 43.0), (3, 59.7)], 1090329: [(0, 42.1), (3, 58.5)], 1090203: [(0, 37.3), (3, 51.8)], 1014279: [(0, 45.4)], 1090200: [(0, 44.8)], 1090201: [(0, 44.8)], 1090389: [(0, 44.2)], 1090460: [(0, 43.9)], 1090447: [(0, 43.6)], 1090139: [(0, 43.6)], 1090571: [(0, 42.1)], 1089836: [(0, 41.1)], 1091842: [(0, 40.8)], 1091896: [(0, 36.6)], 1089379: [(0, 36.6)], 1090717: [(0, 35.7)], 1090088: [(0, 35.3)], 1090766: [(0, 34.7)],
 }
 
 
@@ -946,6 +982,33 @@ LOFTS = [
     ('160 West 56th Street', 1090399, 'steel store', 0, 'ew'), ('214 West 30th Street', 1014296, 'tan flat', 0, 'es'), ('348 West 36th Street', 1013584, 'buff flat', 0),
     ('214 West 39th Street, rear house', 1080567, 'grey store', 0, 'ew'), ('305 West 39th Street', 1088180, 'buff grid', 0), ('519 West 23rd Street', 1087672, 'dark ribbon', 0, 'enw'),
     ('59 West 44th Street', 1081059, 'brown store', 0, 'ew'),
+    # Central Park South, and lower ones between 34 and 70 m that the first list of tall buildings had missed; half of the newer flats are given brick rather than glass, a guess
+    ('110 Central Park South', 1023756, 'sand flat', 0, 'ew'), ('210 Central Park South', 1024919, 'white house', 0, 'w'), ('326 West 37th Street', 1090331, 'tan grid', 0, 'ew'),
+    ('211 West 29th Street', 1090716, 'tan grid', 0, 'e'), ('312 West 37th Street', 1089779, 'greybrown grid', 0, 'ew'), ('24 Central Park South', 1035255, 'white house', 0, 'w'),
+    ('120 Central Park South', 1023757, 'buff flat', 0, 'ew'), ('681 Fifth Avenue', 1035738, 'lime store', 0, 'ns'), ('444 Tenth Avenue', 1089382, 'grey grid', 0), ('18 West 56th Street', 1090261, 'grey grid', 0, 's'),
+    ('538 West 58th Street', 1090329, 'sand grid', 0, 'e'), ('128 Central Park South', 1023758, 'sand flat', 0, 'e'), ('230 Central Park South', 1024921, 'red flat', 0, 'e'), ('360 West 22nd Street', 1013332, 'sand house', 0),
+    ('222 Central Park South', 1024920, 'brown store', 0, 'e'), ('512 West 29th Street', 1090203, 'greybrown grid', 0, 'w'), ('30 Central Park South', 1035257, 'lime flat', 0, 'ew'),
+    ('100 Central Park South', 1023755, 'sand flat', 0, 'ws'), ('188 Seventh Avenue', 1014075, 'red house', 0), ('597 Fifth Avenue', 1035430, 'lime store', 0, 'ns'), ('433 West 21st Street', 1012626, 'red flat', 0),
+    ('257 West 29th Street', 1014279, 'grey grid', 0, 'w'), ('221 Eighth Avenue', 1087948, 'red grid', 0, 'n'), ('512 West 22nd Street', 1090200, 'brown grid', 0, 'w'), ('507 West 28th Street', 1090201, 'grey grid', 0, 'w'),
+    ('442 West 36th Street', 1088183, 'brown house', 0, 'ew'), ('261 West 28th Street', 1087714, 'dark ribbon', 0), ('521 West 23rd Street', 1012349, 'tan store', 0, 'enw'), ('330 West 45th Street', 1024995, 'greybrown house', 0),
+    ('559 West 23rd Street', 1090389, 'steel ribbon', 0, 'e'), ('545 West 52nd Street', 1083290, 'buff grid', 0, 'w'), ('556 Fifth Avenue', 1034252, 'tan loft', 0, 'nws'), ('555 West 43rd Street', 1090460, '=w250', 0, 'e'),
+    ('400 West 37th Street', 1087624, 'brown grid', 0), ('439 West 56th Street', 1026872, 'red house', 0, 'e'), ('234 West 44th Street', 1024707, 'buff loft', 0, 'ews'), ('534 West 29th Street', 1090447, '=orion', 0),
+    ('536 West 53rd Street', 1090139, 'dark grid', 0, 's'), ('65 West 55th Street', 1034818, 'terrace house', 0), ('584 Eighth Avenue', 1014472, 'red loft', 0, 'es'), ('549 West 52nd Street', 1081734, 'red grid', 0, 'e'),
+    ('205 West 54th Street', 1024851, 'buff flat', 0, 'n'), ('505 West 54th Street', 1087122, 'red grid', 0), ('511 West 25th Street', 1012382, 'red loft', 0, 'nw'), ('226 West 26th Street', 1080535, 'red pier', 10, 'e'),
+    ('325 West 44th Street', 1080879, 'buff loft', 0, 'e'), ('462 West 58th Street', 1088175, 'grey grid', 0), ('45 West 54th Street', 1034787, 'terrace house', 0, 'w'), ('321 West 44th Street', 1080878, 'buff pier', 10, 'ew'),
+    ('291 Seventh Avenue', 1015032, 'lime store', 0), ('2 West 58th Street', 1081141, 'white pier', 0, 'ws'), ('500 West 25th Street', 1090571, 'steel ribbon', 0), ('202 West 24th Street', 1087205, 'terrace flat', 0, 'e'),
+    ('150 West 45th Street', 1085017, 'brown house', 0, 'es'), ('156 West 44th Street', 1022622, 'terrace flat', 0, 's'), ('234 West 39th Street', 1014487, 'grey loft', 10, 'ew'),
+    ('220 West 26th Street', 1087325, 'red grid', 0, 'ew'), ('128 West 44th Street', 1022617, 'grey flat', 0, 'es'), ('512 West 30th Street', 1089836, 'greybrown grid', 0),
+    ('41 West 58th Street', 1080444, 'greybrown house', 0, 'ew'), ('522 West 38th Street', 1012515, 'buff grid', 0, 'e'), ('615 West 46th Street', 1091842, 'grey works', 0, 'n'),
+    ('538 West 48th Street', 1090197, 'brown grid', 0, 'w'), ('408 West 57th Street', 1026870, 'sand house', 0, 'ew'), ('224 West 47th Street', 1024743, 'tan loft', 0, 'ews'), ('404 West 54th Street', 1026769, 'sand house', 0),
+    ('The Whitby', 1025009, 'terrace flat', 0, 'w'), ('157 West 47th Street', 1022676, 'red flat', 0, 'enw'), ('17 West 45th Street', 1034248, 'brown store', 0, 'enw'), ('165 West 47th Street', 1083718, 'grey flat', 0, 'n'),
+    ('201 West 38th Street', 1014484, 'buff loft', 0, 'n'), ('550 Fifth Avenue', 1083858, 'buff loft', 0, 'nws'), ('309 West 30th Street', 1013529, 'brown house', 0), ('288 Tenth Avenue', 1083582, 'greybrown house', 0),
+    ('33 West 55th Street', 1034822, 'terrace flat', 0, 'w'), ('142 West 44th Street', 1022620, 'sand flat', 0, 's'), ('220 West 27th Street', 1083088, 'sand house', 0, 'ew'), ('39 West 55th Street', 1034821, 'buff flat', 0, 'w'),
+    ('426 West 27th Street', 1012828, 'red house', 0), ('33 West 46th Street', 1034324, 'tan store', 0, 'ew'), ('337 West 30th Street', 1013521, 'terrace house', 0), ('280 Eighth Avenue', 1091896, 'tan grid', 0),
+    ('411 West 35th Street', 1089379, '=w250', 0), ('555 West 52nd Street', 1088745, 'terrace grid', 0, 'e'), ('443 West 25th Street', 1083579, 'dark flat', 0), ('830 Eighth Avenue', 1024808, '=orion', 0),
+    ('345 West 30th Street', 1013519, 'terrace house', 0), ('264 Tenth Avenue', 1083578, 'red flat', 0), ('445 West 35th Street', 1090717, 'terrace grid', 0), ('535 West 52nd Street', 1090088, 'buff grid', 0, 'e'),
+    ('360 West 43rd Street', 1086106, 'terrace grid', 0, 'e'), ('600 West 58th Street', 1090766, 'dark ribbon', 0, 's'), ('449 West 36th Street', 1012885, 'tan grid', 0, 'ew'),
+    ('346 West 40th Street', 1013695, 'red flat', 0, 'es'),
 ]
 
 

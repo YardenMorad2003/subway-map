@@ -67,4 +67,7 @@ def arthur_kill():
     return b
 
 
-def buildings(): return [gil_hodges(), roosevelt_island(), arthur_kill()]
+def buildings():
+    out = [gil_hodges(), roosevelt_island(), arthur_kill()]
+    for b in out: b.thrifty = True   # they may share rows of the table of walls, see build.py
+    return out

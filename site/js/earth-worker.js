@@ -53,17 +53,19 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120]) {
   for (let k = 0; k < v.length; k += 4) {
     const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
     const R = v[k] * tone[0], G = v[k + 1] * tone[1], B = v[k + 2] * tone[2], L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < tone[4] ? 1 - tone[3] * (1 - L / tone[4]) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
-    let e = Math.max(x, z, 1) * 1.015; if (y > e) y = e + (y - e) * ramp(1.05, 1.16, y / e); e = Math.min(y, z); if (e > x) x = e - (e - x) * ramp(1.12, 1.35, e / Math.max(x, 1)); e = Math.min(x, z); if (y < e) y = e - (e - y) * .3;   // asphalt has a breath of green or teal in this photo, plants have more of it; and dark roofs a breath of purple
+    let e = Math.max(x, z, 1) * 1.015; if (y > e) y = e + (y - e) * ramp(1.05, 1.16, y / e); e = Math.min(y, z); if (e > x) x = e - (e - x) * ramp(1.12, 1.35, e / Math.max(x, 1)); e = Math.min(x, z); if (y < e) { const red = ramp(.03, .12, (x - z) / x); z += (y * .97 - z) * red; y += (e - y) * .7 * (1 - red); }   // asphalt has a breath of green or teal in this photo, plants have more of it; and dark roofs and dead reeds a breath of purple
     const leaf = ramp(1.06, 1.14, g / Math.max(r, b * 1.04, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { e = to / Math.max(M, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
   free(ours); if (!over?.length) return im;
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
+  const around = shapes => { two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } };
   for (const { year, list, shapes } of over) {
+    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : 'rgba(92, 160, 182, .84)'; two.fill(); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, and a few lawns that were still brown get their green (tools/photo/pools.mjs)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
       const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
     }
-    two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
+    two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); around(shapes); two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
   }
   return done;
 }
@@ -72,7 +74,7 @@ const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 
 async function newer(root, [west, north, size, z]) {
   const all = await (fresh ||= fetch(root + 'new.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
   for (const [year, ...q] of all[i + '_' + j] || []) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
-  return Promise.all(Object.entries(by).map(async ([year, shapes]) => ({ year, shapes, list: await tiles(CITY('20' + year), [west, north, size, z], true) })));
+  return Promise.all(Object.entries(by).map(async ([year, shapes]) => ({ year, shapes, list: year < 90 && await tiles(CITY('20' + year), [west, north, size, z], true) })));
 }
 
 /** A piece of an open picture, packed for the graphics card. */

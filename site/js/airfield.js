@@ -32,17 +32,18 @@ class Sheet {
 }
 
 const inside = (r, x, y) => { let yes = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) yes = !yes; return yes; };
-/** `fields`: from works.json, `airports`: from planes.json. */
-export function airfield(fields, airports) {
-  const all = new THREE.Group(); all.material = material();
+/** `fields`: from works.json, `airports`: from planes.json. Built into the group `all`, in steps, since the whole takes a tenth of a second and more. */
+export function* airfield(fields, airports, all) {
+  all.material = material();
   for (const [code, f] of Object.entries(fields)) { const s = new Sheet();
     const lines = f.lines.map(([kind, hard, d]) => [kind, hard, pairs(d)]), runs = Object.entries(airports[code].runways), stands = f.stands.map(([size, d]) => [size, pairs(d)]);
     for (const [kind, hard, p] of lines) if (kind === 1) s.strip(p, 21, SHOULDER, hard);
-    f.aprons.forEach((r, i) => s.area(r.map(pairs), (i * .37 + .1) % 1));
+    yield; f.aprons.forEach((r, i) => s.area(r.map(pairs), (i * .37 + .1) % 1)); yield;
     for (const [, p] of stands) s.strip([...p.slice(0, -1), p.at(-1)], 7, STAIN);
     const slabs = f.aprons.map(r => r.map(pairs)), bare = p => { let n = 0, all = 0; for (let i = 1; i < p.length; i++) for (const t of [.2, .5, .8]) { const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, y = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); all += l; if (slabs.some(r => inside(r[0], x, y) && !r.slice(1).some(h => inside(h, x, y)))) n += l; } return n > all * .55; };
     const paved = lines.filter(([kind, , p]) => kind === 1 || !bare(p));   // a lane between the stands is only a line on the slabs
-    for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 12.2 : 11.6, TAXI, hard); for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 10.9 : 11.2, INNER, hard);
+    yield;
+    for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 12.2 : 11.6, TAXI, hard); for (const [kind, hard, p] of paved) s.strip(p, kind === 1 ? 10.9 : 11.2, INNER, hard); yield;
     const done = []; runs.forEach(([name, [x, y, hx, hy, long, wide]], i) => { const k = [[x, y], [x + hx * long * 10, y + hy * long * 10]].map(v => v.map(n => n / 10)).sort((a, b) => a[0] - b[0]); if (done.some(([a, b]) => Math.hypot(a[0] - k[0][0], a[1] - k[0][1]) + Math.hypot(b[0] - k[1][0], b[1] - k[1][1]) < 300)) return; done.push(k); s.strip([[x / 10, y / 10], [x / 10 + hx * long, y / 10 + hy * long]], wide / 2 + 9, RUNWAY, Math.floor(wide / 2) + (f.paved[i] ? .5 : 0)); });
     for (const [name, [x, y, hx, hy, long, wide, inset]] of runs) {   // what one reads and aims at when landing
       const at = (u, v) => [x / 10 + hx * u + hy * v, y / 10 + hy * u - hx * v], from = inset + 6, bars = wide > 50 ? 8 : 6;
@@ -51,11 +52,11 @@ export function airfield(fields, airports) {
       for (const [d, k] of [[150, 3], [300, 0], [450, 2], [600, 2], [750, 1], [900, 1]]) for (const e of [-1, 1]) if (!k) s.strip([at(inset + 310, e * 14), at(inset + 356, e * 14)], 4.5, PAINT); else for (let j = 0; j < k; j++) { const v = e * (10 + j * 3.3); s.strip([at(inset + d, v), at(inset + d + 22.5, v)], .95, PAINT); }
       for (let d = 60; d < inset - 60; d += 60) for (const e of [-1, 1]) s.strip([at(d, e * 4), at(d + 30, 0)], .5, PAINT);   // arrows on the part before the threshold
     }
-    for (const [, , p] of lines) s.strip(p, .6, CENTRE); for (const b of f.bars) s.strip(pairs(b), 2.2, BAR);
+    yield; for (const [, , p] of lines) s.strip(p, .6, CENTRE); for (const b of f.bars) s.strip(pairs(b), 2.2, BAR);
     for (const [size, p] of stands) { s.strip(p, .5, LEAD); const [x, y] = p.at(-1), q = p.at(-2), l = Math.hypot(x - q[0], y - q[1]), hx = (x - q[0]) / l, hy = (y - q[1]) / l, w = [17, 21, 33][size], b = [30, 38, 62][size], at = (u, v) => [x + hx * u - hy * v, y + hy * u + hx * v]; for (const e of [-1, 1]) s.strip([at(6, 4 * e), at(5, 9 * e), at(-b * .45, w * e), at(-b * .86, w * e)], .35, BOX); s.strip([at(0, -1.6), at(0, 1.6)], .35, LEAD); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.P, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(s.S, 2)); g.setAttribute('on', new THREE.Float32BufferAttribute(s.O, 4)); g.setAttribute('kind', new THREE.Float32BufferAttribute(s.K, 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(s.I), 1));
-  const m = new THREE.Mesh(g, all.material); g.computeBoundingSphere(); m.renderOrder = -12; all.add(m);
-  } return all;
+  yield; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.P, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(s.S, 2)); g.setAttribute('on', new THREE.Float32BufferAttribute(s.O, 4)); g.setAttribute('kind', new THREE.Float32BufferAttribute(s.K, 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(s.I), 1));
+  const m = new THREE.Mesh(g, all.material); g.computeBoundingSphere(); m.renderOrder = -12; all.add(m); yield;
+  }
 }
 
 function material() {

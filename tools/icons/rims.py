@@ -123,8 +123,8 @@ class Scan:
 
 if __name__ == '__main__':
     import importlib
-    sys.path.insert(0, HERE); from build import PARTS, single
-    only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None; all_ = single([b for p in PARTS if (not only or p == only) and os.path.exists(f'{HERE}/{p}.py') for b in importlib.import_module(p).buildings()])
+    sys.path.insert(0, HERE); from build import PARTS, from_, single
+    only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None; all_ = single([from_(b, p) for p in PARTS if (not only or p == only) and os.path.exists(f'{HERE}/{p}.py') for b in importlib.import_module(p).buildings()])
     if '--fetch' in sys.argv:
         sys.path.insert(0, HERE + '/../shapes'); import scan; from concurrent.futures import ThreadPoolExecutor
         os.makedirs(scan.OUT, exist_ok=True); todo = sorted({(int((b.x + a) // 500), int((b.y + c) // 500)) for b in all_ for a in (-70, 70) for c in (-70, 70)}); part, parts = map(int, sys.argv[-2:])

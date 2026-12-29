@@ -246,19 +246,19 @@ export const FACADE = `
   vec3 facade(vec2 at, vec2 wide, float face, vec3 fn, vec2 run) {
     if (vKind > 8.5) return vPaint * (vPaint.r > vPaint.b * 1.2 ? 1. : .86 + .14 * smoothstep(.1, .3, fract(at.x / .9)) * (1. - smoothstep(.2, .6, wide.x)));   // machine rooms and tanks; ribs on the metal ones
     int k = int(clamp(vKind, 0., 8.)); style(k); framed = framePaint(); vec2 cell = sA.xy * vec2(.92 + .16 * fract(vSeed * 3.7), .95 + .10 * vSeed); vec4 p = sB;
-    float high = vWall.y / max(vTop, .002), below = high - vWall.y, half_ = floor(high * 2. + .5) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel
+    float high = vWall.y / max(vTop, .002), below = high - vWall.y, half_ = floor(high * 2. + .46) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel. Not + .5: many heights are whole quarters of a metre, and those would tremble all the same
     tall = half_ + .13; float shop = step(3.5, vFront), roofline = k == 3 || k == 8 ? .4 : .9, foot = shop > 0. ? max(2.6, min(4.6, high - .1)) : k == 1 && vFront > 1.5 && tall > 8. && sG.w < .5 ? 2.2 : 0., n = 0.;   // height of the building; metres down from its top; where its floors start
     // Whole bays fill the wall and whole floors its height, if both are known.
     if (run.y > 0.) { n = max(floor(run.y / cell.x + .5), step(k == 3 || k == 8 ? 0. : .42 * cell.x, run.y)); if (n > 2.5 && threes()) n = max(1., floor(n / 3. + .5)) * 3.; cell.x = run.y / max(n, 1.); } float room_ = high - foot - roofline; if (tall < 40. && room_ > cell.y * .6) cell.y = room_ / max(1., floor((half_ - foot - roofline) / cell.y + .5)); bool holes = run.y <= 0. || n > .5;
     vec2 g = vec2((run.y > 0. ? run.x : at.x) / cell.x, (at.y - foot) / cell.y), f = fract(g), aa = wide / cell; float fine = max(aa.x, aa.y), last = floor((tall < 40. ? room_ : half_ - foot - roofline) / cell.y + .02), start = run.y > 0. ? floor((at.x - run.x) / cell.x + .37) : 0.; vec2 key = floor(g) + vec2(start, 0.);   // key tells windows apart on neighbouring walls too
     float sharp = 1. - smoothstep(.30, .85, fine), all = (p.y - p.x) * (p.w - p.z); p = pane(floor(g.x), n, floor(g.y), last);
-    vec3 wall = ownShade(vPaint, k); if (vFront < .9 && k != 3 && k != 5 && k != 8) wall = common_(wall, k, at.y / high); float grain = hash(vec3(floor(at / vec2(.9, .45)), face)) - .5, blotch = hash(vec3(floor(at / vec2(7., 9.)), face + 3.)) - .5;
+    vec3 wall = ownShade(vPaint, k); float sooted = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)); if (vFront < .9 && k != 3 && k != 5 && k != 8) { wall = common_(wall, k, at.y / high); if (k != 4) wall = party(wall, sideOf(fn), sooted, vFront > .4 ? .25 : .12, at); } float grain = hash(vec3(floor(at / vec2(.9, .45)), face)) - .5, blotch = hash(vec3(floor(at / vec2(7., 9.)), face + 3.)) - .5;
     wall *= 1. + (grain * .10 * (1. - smoothstep(.2, .9, wide.y)) * smoothstep(.02, .10, wide.y) + blotch * .09 * smoothstep(.02, .2, wide.y)) * (k == 3 ? .3 : 1.);
     float base = shop * (1. - step(foot, vWall.y)), own2 = fract(vSeed * 7.31), own3 = fract(vSeed * 29.3);
     if (n > 2.5 && half_ > 62. && (k == 3 || k == 4 || k == 8) && abs(floor(g.y) - last + (own3 < .3 ? 1. : own3 < .8 ? 2. : 9.)) < .5) { holes = false; wall = mix(wall * .22, vec3(.055, .058, .062), .6); }   // a floor for machines near the top of tall ones: louvres
     float body = step(floor(g.y) + .5, last) * step(k == 5 ? .6 : 1., vWall.y) * (holes ? 1. : 0.); if (below > high * .999) body = 0.;
     float who = hash(vec3(key, face + vHouse * 91.)); vec3 pan = mix(vec3(.022, .028, .034), vec3(.17, .20, .23), who * who * who);   // dark rooms, a few with the sky in them
-    float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) pan = mix(vPaint * .24, vPaint * .92, .10 + .42 * who * who + .42 * area);
+    float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) { float calm_ = calm(); pan = mix(vPaint * .24, vPaint * .92, mix(.10 + .42 * who * who + .42 * area, .28 + .10 * who * who + .16 * area, calm_)); }
     vec3 trim = trimOf(k, wall), brick = wall; faced = 0.; storeys = foundation(tall, last, shop);
     if (vFront > .9 && at.y < foot + storeys.x * cell.y && at.y >= foot * shop || at.y > foot + (last - storeys.y) * cell.y && storeys.y > 0.) { faced = 1.; wall = trimmed(wall, trim); }   // the lowest floors, and on some the top ones, are of stone
     if (k == 1 && foot > 0. && shop < 1. && at.y < foot && fract(vSeed * 7.31) < .66 && vPaint.g / max(vPaint.r, .001) < .6 && !brownstone(k)) { faced = 2.; wall = fract(vSeed * 23.9) < .72 ? vec3(.215, .135, .098) : vec3(.42, .385, .33); }   // the low floor of a brick row house
@@ -304,7 +304,7 @@ export const FACADE = `
       }
       vec3 stone = sD.w > 7.5 ? mix(wall, vec3(.46, .45, .42), .8) : trim, mid = mix(shut, sD.x > 3.5 && sD.x < 4.5 ? wall * .84 : trim, frame * (k == 3 ? 0. : 1.)); if (sE.y != 1.) mid = mix(mid, (k == 3 ? vPaint * .50 : wall) * sE.y, X * (1. - Y) * (k == 3 ? 1. : floors)); mid = mix(mid, stone, band);
       if (streetish && run.y > 5. && own2 < sD.z && tall > 6. && at.y > foot) mid = mix(mid, trim, .8 * (1. - smoothstep(.5 - wide.x * .5, .5 + wide.x * .5, min(run.x, run.y - run.x))) * min(1., .52 / wide.x));
-      float soot = k == 3 ? 0. : sooty(at + face * vec2(1.7, 2.3)) * (vFront < .9 ? .9 : .7); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * max(1. - below * .1, 0.) * step(0., -soot));   // rain and soot run down in streaks, more so where nobody cleans
+      float soot = sooted * (vFront < .9 ? .6 : .4); mid *= (1. + soot) * (1. - .30 * shaded) * (1. - .22 * max(1. - below * .1, 0.) * step(0., -soot));   // rain and soot, more so where nobody cleans
       c = mix(mid, pan, pane * (bare ? .3 : 1.)); shine = (k == 3 ? .85 : .15 + .9 * fract(who * 7.3)) * pane * mix(k == 3 ? 1. : .45, 1. - iron, sharp);
       veil = pane * (k == 3 ? .85 * aloft() : bare ? .2 : .70 - .50 * max(veil, .6 * who * who * who)) * uReal;   // the sun lights paint, but goes through a pane; on towers of glass only from the air, from the street they would look too dark
       if (sE.z > 0. && n > .5 && streetish && k != 3 && at.y > foot + storeys.x * cell.y && below > .9) {   // piers catch the light, and shade what lies beside them

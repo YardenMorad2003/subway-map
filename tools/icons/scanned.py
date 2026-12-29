@@ -255,7 +255,6 @@ ROWS = [
     ('61 Ninth Avenue', 1090217, 'glass', '97a3a5', 9, 32, 'NE'),
     ('438 East 12th Street', 1090470, 'white', '8a6a58', 7, 28, 'NES'),
     ('163 West 21st Street', 1090668, 'white', 'aa7259', 15, 42, 'NS'),
-    ('206 East 4th Street', 1004990, 'pier', 'cdbb96', 5, 24, 'NESW'),
     ('230 East 20th Street', 1090463, 'white', 'cfc8b8', 18, 69, 'NESW'),
     # houses of 12 floors and more; kind and colour from year, use, listed material and the measured colour of the walls
     ('8 Stone Street', 1087618, 'white', 'cdbb96', 43, 124, 'N'),
@@ -456,6 +455,172 @@ ROWS = [
     ('10 East 12th Street', 1009294, 'pier', '7f4a3b', 12, 47, 'NS'),
     ('65 Worth Street', 1079275, 'pier', 'b99970', 7, 30, 'SW'),
     ('179 Seventh Avenue', 1068187, 'towers', 'a88468', 15, 46, 'NW'),
+    # the largest of those that were still plain, made the same way
+    ('126 Avenue C', 1075834, 'white', 'b08066', 7, 20, 'NSW'),
+    ('16 Clarkson Street', 1009757, 'pier', 'a5705a', 6, 26, 'NSW'),
+    ('21 Spring Street', 1007484, 'white', '7f4a3b', 7, 20, 'NESW'),
+    ('115 Pitt Street', 1004151, 'white', '8e8a83', 6, 18, 'NESW'),
+    ('500 West 21st Street, second house', 1090199, 'white', '8e8a83', 8, 26, 'NESW'),
+    ('652 Hudson Street', 1011690, 'pier', 'a5705a', 6, 23, 'ESW'),
+    ('15 Waverly Place', 1008839, 'flats', 'b08066', 9, 27, 'SW'),
+    ('48 Stanton Street', 1005626, 'loft', '8a6a58', 7, 26, 'ESW'),
+    ('123 Mangin Street', 1004062, 'pier', 'dcd7c9', 5, 23, 'NES'),
+    ('203 Rivington Street', 1004081, 'pier', 'b99970', 6, 26, 'NEW'),
+    ('158 Hester Street', 1087278, 'white', '7f4a3b', 7, 26, 'NW'),
+    ('546 Broadway', 1007564, 'pier', 'a5705a', 5, 24, 'EW'),
+    ('504 Broadway', 1079922, 'pier', 'd0bd99', 6, 23, 'EW'),
+    ('650 Washington Street', 1011980, 'white', 'b99970', 7, 20, 'NESW'),
+    ('801 Broadway', 1009138, 'flats', 'd5c9b2', 7, 27, 'NES'),
+    ('274 East Fourth Street', 1004617, 'white', '7f4a3b', 8, 22, 'NESW'),
+    ('465 Greenwich Street', 1002929, 'pier', '96624f', 6, 25, 'NSW'),
+    ('General Theological Seminary, Tenth Avenue wing', 1088996, 'pier', 'a5705a', 5, 20, 'NSW'),
+    ('130 Barrow Street', 1010422, 'loft', 'dcd7c9', 6, 24, 'NES'),
+    ('140 Thompson Street', 1008024, 'pier', 'a5705a', 6, 22, 'EW'),
+    ('436 East Tenth Street', 1004551, 'loft', 'cdbb96', 7, 28, 'N'),
+    ('85 Eighth Avenue', 1076128, 'towers', 'd5c9b2', 6, 19, 'NE'),
+    ('The Ross Building (771 Greenwich Street)', 1011368, 'pier', 'cfc3ab', 7, 26, 'NESW'),
+    ('137 Baxter Street', 1003086, 'loft', 'b08066', 5, 24, 'SW'),
+    ('Peck Slip School (1 Peck Slip)', 1001363, 'bands', 'a5705a', 7, 23, 'ESW'),
+    ('107 Suffolk Street', 1004301, 'pier', 'b99970', 5, 24, 'NE'),
+    ('85 Fourth Avenue', 1008968, 'white', 'b08066', 7, 20, 'NSW'),
+    ('479 Greenwich Street', 1010288, 'pier', 'dcd7c9', 6, 29, 'SW'),
+    ('514 Broadway', 1007235, 'pier', 'a5705a', 6, 30, 'EW'),
+    ('112 Ludlow Street', 1005326, 'bands', 'a5705a', 5, 17, 'EW'),
+    ('22 East 14th Street', 1009394, 'pier', '7f4a3b', 6, 26, 'NS'),
+    ('128 Mott Street', 1087662, 'pier', 'a5705a', 7, 27, 'W'),
+    ('91 Chambers Street', 1001629, 'white', 'd0bd99', 8, 25, 'NS'),
+    ('699 Broadway', 1008819, 'bands', '8e8a83', 5, 20, 'ESW'),
+    ('132 Broome Street', 1004078, 'bands', '96624f', 4, 13, 'NESW'),
+    ('100 Jane Street', 1084803, 'white', 'b99970', 9, 26, 'NES'),
+    ('121 Reade Street', 1085521, 'white', 'dcd7c9', 12, 31, 'NS'),
+    ('610 Broadway', 1008209, 'glass', '7d8a8c', 9, 31, 'ESW'),
+    ('211 East 18th Street', 1019581, 'white', '96624f', 7, 20, 'NSW'),
+    ('63 Downing Street', 1066793, 'towers', 'dcd7c9', 9, 31, 'ESW'),
+    ('78 Ridge Street', 1075794, 'loft', '96624f', 6, 19, 'SW'),
+    ('48 Beach Street', 1002125, 'pier', '7d8a8c', 7, 27, 'N'),
+    ('239 Canal Street', 1002675, 'office', '96624f', 6, 24, 'NES'),
+    ('137 Duane Street', 1001607, 'pier', 'd0bd99', 7, 29, 'NS'),
+    ('157 Varick Street, second house', 1080159, 'loft', '96624f', 7, 28, 'ES'),
+    ('409 Lafayette Street', 1008771, 'office', 'dcd7c9', 6, 25, 'EW'),
+    ('295 Greenwich Street', 1066187, 'pier', 'b99970', 8, 31, 'NSW'),
+    ('New Era Building (495 Broadway)', 1007252, 'office', 'cdbb96', 8, 36, 'EW'),
+    ('333 Hudson Street', 1010374, 'office', 'dcd7c9', 10, 35, 'NE'),
+    ('510 West 21st Street', 1012299, 'loft', 'cdbb96', 8, 26, 'NE'),
+    ('644 Greenwich Street', 1010405, 'flats', 'c2b291', 11, 35, 'NE'),
+    ('354 Broome Street', 1007129, 'pier', 'a5705a', 6, 28, 'NESW'),
+    ('724 East Fifth Street', 1004415, 'pier', 'cdbb96', 6, 26, 'NSW'),
+    ('87 Third Avenue', 1006851, 'flats', 'cdbb96', 8, 24, 'NSW'),
+    ('117 Ninth Avenue', 1078418, 'white', '96624f', 7, 19, 'NESW'),
+    ('740 Broadway, second house', 1088676, 'office', 'dcd7c9', 7, 29, 'EW'),
+    ('311 Greenwich Street', 1075706, 'towers', 'd0bd99', 10, 31, 'NW'),
+    ('79 Worth Street', 1001874, 'pier', 'a88468', 6, 26, 'NS'),
+    ('Knickerbocker Village (100 Cherry Street), house 1', 1091021, 'flats', '7f4a3b', 12, 36, 'NES'),
+    ('8 Ludlow Street', 1003806, 'loft', 'e0ddd3', 5, 21, 'NESW'),
+    ('606 East 13th Street', 1079061, 'white', 'a5705a', 10, 27, 'NSW'),
+    ('44 Orchard Street', 1003998, 'pier', '96624f', 5, 24, 'ESW'),
+    ('2 Henry Street', 1003375, 'pier', 'b08066', 5, 25, 'NESW'),
+    ('110 Horatio Street', 1012127, 'pier', '7f4a3b', 6, 25, 'NEW'),
+    ('298 Mulberry Street', 1008180, 'towers', '7f4a3b', 8, 21, 'ESW'),
+    ('230 East 15th Street', 1019519, 'white', '8e8a83', 14, 37, 'NS'),
+    ('444 West 19th Street', 1012565, 'pier', '96624f', 9, 37, 'N'),
+    ('222 Second Avenue', 1006510, 'pier', 'b99970', 6, 24, 'ESW'),
+    ('806 Broadway', 1009006, 'white', '96624f', 9, 27, 'ESW'),
+    ('84 Third Avenue', 1088780, 'white', '6a4236', 9, 28, 'NE'),
+    ('150 East Fourth Street', 1005760, 'loft', 'b08066', 5, 20, 'NESW'),
+    ('342 East 14th Street', 1006521, 'bands', 'd5c9b2', 4, 12, 'NS'),
+    ('443 Broadway', 1003023, 'pier', 'd0bd99', 5, 24, 'EW'),
+    ('43 Avenue A', 1005762, 'flats', 'b99970', 12, 38, 'ESW'),
+    ('Knickerbocker Village (100 Cherry Street), house 2', 1091017, 'flats', '7f4a3b', 9, 29, 'EW'),
+    ('604 East 14th Street, second house', 1077503, 'white', 'e0ddd3', 8, 25, 'NESW'),
+    ('78 Seventh Avenue', 1013775, 'flats', 'a5705a', 6, 20, 'NES'),
+    ('214 West Houston Street', 1088511, 'white', '7f4a3b', 8, 23, 'NS'),
+    ('525 West 20th Street', 1012295, 'pier', '8a6a58', 9, 35, 'S'),
+    ('636 Greenwich Street', 1010406, 'pier', 'd5c9b2', 8, 32, 'ES'),
+    ('10 Downing Street', 1008350, 'flats', 'dcd7c9', 7, 20, 'NES'),
+    ('303 Mercer Street', 1008836, 'pier', 'd5c9b2', 6, 24, 'NEW'),
+    ('Knickerbocker Village (100 Cherry Street), house 3', 1091018, 'flats', '7f4a3b', 12, 38, 'NSW'),
+    ('18 West 14th Street', 1009714, 'white', '96624f', 6, 19, 'NES'),
+    ('Knickerbocker Village (100 Cherry Street), house 4', 1091016, 'flats', '7f4a3b', 12, 38, 'ESW'),
+    ('183 Varick Street', 1009752, 'office', 'd0bd99', 6, 26, 'NE'),
+    ('643 Greenwich Street', 1089890, 'white', '7f4a3b', 6, 18, 'ESW'),
+    ('345 South End Avenue', 1083376, 'towers', '7d8a8c', 7, 20, 'NSW'),
+    ('Knickerbocker Village (100 Cherry Street), house 5', 1091014, 'flats', '7f4a3b', 12, 38, 'EW'),
+    ('18 Washington Place', 1008810, 'pier', 'b99970', 8, 36, 'NE'),
+    ('439 West 14th Street', 1012530, 'pier', 'a5705a', 4, 16, 'NS'),
+    ('25 Bond Street', 1087669, 'white', 'cdbb96', 10, 32, 'NS'),
+    ('475 Avenue of the Americas', 1010577, 'towers', '7f4a3b', 6, 20, 'NE'),
+    ('421 East 13th Street', 1087654, 'white', '8e8a83', 8, 25, 'NS'),
+    ('184 Thompson Street', 1008266, 'towers', 'a5705a', 9, 28, 'NW'),
+    ('38 East First Street', 1006110, 'flats', '6a4236', 5, 19, 'NS'),
+    ('80 Rutgers Slip', 1084418, 'towers', '6a4236', 10, 29, 'NESW'),
+    ('377 Greenwich Street', 1087575, 'white', '6a4236', 11, 35, 'NW'),
+    ('Knickerbocker Village (100 Cherry Street), house 6', 1091015, 'flats', '7f4a3b', 12, 37, 'NESW'),
+    ('39 East 12th Street', 1009204, 'pier', 'cdbb96', 8, 33, 'NS'),
+    ('156 Front Street', 1001136, 'flats', 'cdbb96', 9, 27, 'NESW'),
+    ('406 Broome Street', 1066733, 'pier', '7f4a3b', 7, 27, 'NESW'),
+    ('Knickerbocker Village (100 Cherry Street), house 7', 1091020, 'flats', '7f4a3b', 12, 38, 'NW'),
+    ('Knickerbocker Village (100 Cherry Street), house 8', 1091023, 'flats', '7f4a3b', 12, 38, 'ESW'),
+    ('196 Stanton Street', 1088333, 'towers', '7f4a3b', 8, 23, 'NES'),
+    ('115 Crosby Street', 1007930, 'pier', '7f4a3b', 6, 24, 'NEW'),
+    ('St. George Academy (3 Taras Shevchenko Place)', 1006643, 'bands', 'cfc8b8', 6, 21, 'SW'),
+    ('322 FDR Drive', 1003139, 'pier', 'a5705a', 8, 28, 'NESW'),
+    ('31 North Moore Street', 1002161, 'pier', 'b9b5aa', 8, 26, 'NS'),
+    ('132 Franklin Street', 1002128, 'pier', 'd5c9b2', 6, 26, 'ES'),
+    ('144 West 14th Street', 1010637, 'pier', 'd5c9b2', 7, 26, 'NS'),
+    ('Knickerbocker Village (100 Cherry Street), house 9', 1077591, 'flats', '7f4a3b', 12, 38, 'ESW'),
+    ('591 Broadway', 1007950, 'office', 'b9b5aa', 8, 30, 'EW'),
+    ('63 University Place', 1083156, 'flats', 'cdbb96', 12, 31, 'NW'),
+    ('451 Broadway', 1003020, 'office', 'dcd7c9', 8, 32, 'EW'),
+    ('Knickerbocker Village (100 Cherry Street), house 10', 1077585, 'flats', '7f4a3b', 12, 38, 'NE'),
+    ('7 East 13th Street', 1009403, 'loft', '96624f', 5, 23, 'NS'),
+    ('93 Prince Street', 1007983, 'pier', '7f4a3b', 6, 25, 'ES'),
+    ('620 East 13th Street', 1004927, 'white', 'e0ddd3', 10, 28, 'NESW'),
+    ('145 Avenue of the Americas', 1087061, 'pier', 'cdbb96', 8, 34, 'ESW'),
+    ('600 Broadway', 1007946, 'office', 'b9b5aa', 8, 30, 'EW'),
+    ('320 East 22nd Street', 1020564, 'white', 'b99970', 8, 27, 'N'),
+    ('121 Avenue of the Americas', 1083493, 'loft', 'b99970', 6, 23, 'NE'),
+    ('300 Albany Street', 1000436, 'white', 'dcd7c9', 9, 26, 'NE'),
+    ('56 Crosby Street, back of 514 Broadway', 1007234, 'pier', 'a5705a', 9, 35, 'EW'),
+    ('14 Reade Street', 1078613, 'office', 'd5c9b2', 7, 26, 'NES'),
+    ('193 East Broadway', 1003704, 'pier', '96624f', 6, 29, 'NEW'),
+    ('130 Prince Street', 1007712, 'office', 'e0ddd3', 5, 23, 'NE'),
+    ('427 West Street', 1012044, 'flats', '96624f', 7, 21, 'SW'),
+    ('125 East 12th Street', 1009014, 'towers', 'b99970', 11, 30, 'NS'),
+    ('318 East 15th Street', 1020414, 'bands', 'c6b99f', 8, 32, 'NS'),
+    ('350 Bleecker Street', 1011189, 'towers', 'a5705a', 7, 20, 'NES'),
+    ('524 East 14th Street', 1090264, 'white', 'b99970', 7, 24, 'NS'),
+    ('836 Broadway', 1009209, 'office', 'b99970', 8, 32, 'W'),
+    ('73 Wooster Street', 1007311, 'loft', 'b99970', 5, 21, 'EW'),
+    ('360 Avenue of the Americas', 1008904, 'towers', 'b09a7d', 7, 19, 'NSW'),
+    ('113 East 13th Street', 1084305, 'white', '96624f', 12, 34, 'NS'),
+    ('223 Second Avenue', 1006906, 'flats', 'b09a7d', 7, 26, 'NE'),
+    ('534 Hudson Street', 1011185, 'loft', '7f4a3b', 7, 22, 'NW'),
+    ('214 East 21st Street', 1019626, 'loft', 'dcd7c9', 7, 28, 'N'),
+    ('460 West 20th Street', 1012607, 'white', 'dcd7c9', 9, 23, 'NW'),
+    ('13 University Place', 1008833, 'office', 'e0ddd3', 6, 26, 'NW'),
+    ('46 Henry Street', 1003345, 'white', '6a4236', 12, 37, 'N'),
+    ('80 Warren Street', 1001488, 'flats', 'e0ddd3', 6, 21, 'S'),
+    ('9 Barrow Street', 1076078, 'pier', 'd5c9b2', 8, 33, 'NW'),
+    ('300 West 20th Street', 1013220, 'white', '7f4a3b', 6, 23, 'NE'),
+    ('169 Hudson Street', 1002844, 'pier', 'a88468', 7, 30, 'E'),
+    ('251 West 19th Street', 1013970, 'pier', 'dcd7c9', 11, 41, 'NS'),
+    ('14 Leonard Street', 1001998, 'pier', 'dcd7c9', 8, 28, 'NS'),
+    ('29 Ninth Avenue', 1012238, 'pier', 'cdbb96', 6, 27, 'ES'),
+    ('531 West 21st Street', 1012309, 'loft', '7f4a3b', 7, 25, 'NS'),
+    ('38 Laight Street', 1086557, 'pier', 'cfc3ab', 8, 26, 'S'),
+    ('93 Greene Street', 1007673, 'pier', 'cfc3ab', 6, 26, 'ESW'),
+    ('383 West Broadway', 1007310, 'pier', 'b99970', 6, 27, 'EW'),
+    ('628 Broadway', 1008211, 'office', 'a5705a', 6, 29, 'EW'),
+    ('70 Mulberry Street', 1066494, 'pier', '96624f', 6, 25, 'SW'),
+    ('422 Avenue of the Americas', 1009504, 'towers', 'dcd7c9', 12, 35, 'ESW'),
+    ('19 West Houston Street', 1086552, 'white', '6a4236', 9, 34, 'NEW'),
+    ('474 West Broadway', 1008028, 'pier', 'b99970', 5, 22, 'EW'),
+    ('50 East Eighth Street', 1008837, 'white', 'b08066', 6, 19, 'NESW'),
+    ('670 Broadway', 1008467, 'office', 'a5705a', 6, 26, 'ESW'),
+    ('181 Second Avenue', 1006836, 'loft', 'c2b291', 5, 17, 'NE'),
+    ('516 West 20th Street', 1012290, 'loft', 'b09a7d', 6, 24, 'NSW'),
+    ('52 Varick Street', 1002735, 'pier', 'c2b291', 8, 30, 'NEW'),
+    ('Holland Tunnel, land ventilation building', 1010355, 'pier', 'c2a27c', 6, 35, 'NESW'),
 ]
 
 
@@ -569,6 +734,59 @@ def young():
     put('120 Water Street', -4847.8, -2715, -38.5, [([(-14.9, -4.7), (13.8, -5.5), (15, 5.5), (-15, 5.5)], 0, 19, night), ((-7.4, -5, 11.6, 5.5), 19, 62, night), ((-6.4, -4.4, 9.4, 4.6), 62, 66.8, mech)])
     put('60 Norfolk Street', -3195.6, -1434.2, -21.2, [((-9.2, -14, 9.2, 14.1), 0, 44, pale), ((-5.6, -12.6, 7.4, 14.1), 44, 50, pale), ((-3, -10, 6, 12.6), 50, 54.8, mech)])
     put('200 East 20th Street', -2898.7, 743.9, -29.3, [([(-13.6, -8.8), (3.9, -8.8), (3.9, -3.1), (9.6, -2.3), (9.6, -.8), (13.7, -.8), (13.7, 8.8), (-13.6, 8.4)], 0, 24, brick), ([(-8, -8.6), (3.9, -8.6), (3.9, -1), (12.6, -1), (12.6, 4.6), (-8, 4.6)], 24, 56, brick), ((-7, -7.6, 3, -.4), 56, 61, mech)])
+    # more of them, drawn the same way
+    put('194 Orchard Street', -3187.6, -854.7, -21.2, [([(-21.7, -18.4), (-21.7, 18.4), (21.7, 18.4), (21.7, -5.1), (5.6, -5.1), (5.5, -18.4)], 0, 12, night), ((-16, 1.5, 21, 15), 12, 43, night), ((-12, -7, -5, 1.5), 12, 36, night), ((8, -5, 21, 1.5), 12, 30, night), ((-3, 3, 6, 9), 43, 48.2, mech)])
+    put('21 East 12th Street', -3620, 479.9, -28.7, [([(6.3, 27), (18.3, 27), (14.3, -27), (-18.3, -27), (-18.3, 18.5), (-10.2, 20), (-10.2, 21.9), (6.3, 25.7)], 0, 16, pale), ((-12.7, -9.6, 8, 11.6), 16, 78, pale), ((-6, -4, 3, 5), 78, 82, mech)])
+    put('200 East 21st Street', -2867.5, 804.8, -29.1, [([(-11.3, -15.5), (-11.3, 15.4), (11.3, 15.5), (11.2, -4.7), (3.1, -6.8), (3.1, -15.5)], 0, 44, pale), ([(-8.2, -12), (3.1, -12), (3.1, -6), (11, -4.7), (11, 11), (-8.2, 11)], 44, 66, pale), ((-3, -6, 6, 6), 66, 76.2, mech)])
+    put('208 Delancey Street', -2811.7, -1391.3, -21.6, [([(7.6, -19.3), (-15.1, -19.3), (-15.1, 19.3), (15.1, 19.3), (15.1, 3.3), (7.6, 3.3)], 0, 24, grey), ((-5, 5, 13, 19), 24, 40, grey), ((-12, -18, 6.6, 1), 24, 40, grey), ((0, 8, 10, 14), 40, 45, mech), ((-10, -8, -1, 0), 40, 45.4, mech)])
+    put('40 Bleecker Street', -3750, -499.6, -20.4, [([(-12.1, -26.1), (-12.2, 25.9), (12.2, 26.1), (12.2, 7.8), (3.1, 7.6), (3.6, -26.1)], 0, 26, dane), ([(-8, -24.7), (-8, 20), (12, 20), (12, 8), (3.1, 7.6), (3.4, -24.7)], 26, 36, dane), ([(-4.5, -24), (-4.5, 15), (11.5, 15), (11.5, 8.2), (3, 8), (3, -24)], 36, 42.5, dane), ((-3.6, -20, 1.6, 12), 42.5, 45.7, mech)])
+    put('255 East Houston Street', -2965.4, -944.1, -22., [([(8.1, 18.9), (8.5, -6), (15.8, -5.8), (15.9, -19.1), (-15, -18.9), (-15.1, -5.9), (-15.9, -5.9), (-15.9, 19.1)], 0, 13, pale), ((-15.5, 0, 8, 18.6), 13, 38, pale), ((-4, -18.6, 15, -5.9), 13, 32, pale), ((3, -5.9, 7, 0), 13, 32, pale), ((-10, 4, -2, 12), 38, 42.7, mech)])
+    put('300 Lafayette Street', -3874.8, -571.6, -31.8, [([(-12.5, -22.3), (-12.3, 16.9), (12.5, 23.9), (12.5, -23.9)], 0, 20, pale), ((-9, -22, 9, 16), 20, 28, pale), ((-6, -21, 6.3, 12), 28, 34, pale), ((-3, -14, 5, 4), 34, 37.5, mech)])
+    put('112 East 11th Street', -3332.2, 156.2, -29., [([(-19.6, 14.3), (-8, 14.5), (-8.1, 8), (10.6, 8.4), (10.3, 13.2), (19.6, 13.5), (19.6, -14.4), (-19.6, -14.5)], 0, 8, grey), ((-19, -8, -9.6, 12), 8, 33, grey), ([(7, -10), (19.2, -10), (19.2, 13.3), (10.4, 13.2), (7, 8.3)], 8, 33, grey), ((-9.6, -6, 7, 7.5), 8, 29, night), ((8.5, -7, 17, 0), 33, 36.6, mech), ((-17.5, -6, -11, 3), 33, 36.6, mech)])
+    put('454 Greenwich Street', -5060.7, -698.2, -9., [([(24.7, 0), (24.9, -14.9), (-23.3, -14.9), (-24.9, 14.4), (.1, 14.9), (.5, -.4)], 0, 22, brick), ([(-21, -12), (22, -12), (22, -1), (0, -1), (0, 12), (-21, 12)], 22, 29, brick), ([(-18, -9), (-4, -9), (-4, 8), (-18, 8)], 29, 33.2, mech)])
+    put('167 Chrystie Street', -3618.5, -1014.5, -21., [([(17.5, 8.7), (16.7, -9.9), (-16.3, -9.9), (-17.5, 9.9)], 0, 14, grey), ((-4.4, -9.7, 16.4, 8.4), 14, 44, grey), ((3, -1, 10.6, 8), 44, 51.8, mech)])
+    put('250 East 21st Street', -2727.5, 722.9, -29.2, [([(-1.8, 18.2), (12, 18.3), (12, -18.2), (-11.8, -18.3), (-12, -9.1), (-10.8, -9.1), (-10.8, 6.2), (-1.9, 6.2)], 0, 40, brick), ((-4, -2, 4, 6), 40, 44.2, mech)])
+    put('140 Essex Street', -3134, -1096.4, -21.4, [([(-10.9, 33.1), (10.8, 33.1), (10.9, -13.1), (-7.7, -13.2), (-7.6, -33.1), (-10.9, -33.1)], 0, 10, grey), ((-10.6, -13, 4, 32.6), 10, 26, grey), ((-5, 14, 1.4, 28), 26, 29.3, mech)])
+    put('601 Washington Street', -4950.1, 61.9, -7.6, [([(-27.5, -7.6), (-26.8, 7.6), (27.5, 7.6), (26.5, -7.6), (2.4, -7.6), (2.4, -4.4), (-5.2, -4.4), (-5.2, -7.6)], 0, 27, pale), ((-26, -4.4, 26, 6), 27, 34, pale), ((-22, -4, -10, 5), 34, 38.1, mech), ((8, -4, 22, 5), 34, 38.1, mech)])
+    put('3 St. Marks Place', -3336.1, -46.7, -29.5, [([(-15.1, 10.4), (7.6, 10.4), (7.6, 12), (15.1, 12), (15.1, -12), (-15.1, -12)], 0, 21, night), ((-14, -6, 14, 10), 21, 40, night), ((-2, 2, 8, 9), 40, 43.7, mech)])
+    put('64 University Place', -3705.5, 347.3, -29.5, [([(-6.1, 9.8), (16.3, 9.8), (16.3, -9.8), (-16.3, -9.8), (-16.3, .5), (-6.1, .5)], 0, 34, dane), ((-11, -9.5, 11, 0), 34, 46, dane), ((-3, 0, 11, 8), 34, 42, dane), ((-9, -8, 3, -2), 46, 50.3, mech)])
+    put('425 West 18th Street', -4631.1, 1576.5, -29., [([(-18.2, 10.4), (18.2, 10.4), (18.2, -9.8), (-18.2, -10.4)], 0, 29, pale), ((-18, -7.6, 18, 10.2), 29, 32.6, pale), ((0, -6.6, 13, 3), 32.6, 36.6, mech)])
+    put('24 Second Avenue', -3411.3, -631.3, -29., [([(-16.5, 12.3), (16.5, 5.9), (16.5, -12.3), (-16.5, -12.3)], 0, 28, pale), ([(-12, -11.6), (15.6, -11.6), (15.6, -2), (-2, -2), (-2, 8), (-12, 9)], 28, 33, pale), ((-9, -2, -2.4, 7), 33, 36.6, mech)])
+    put('433 East 13th Street', -2641.4, 35.5, -31.1, [([(-10, 8), (18.4, 8), (18.3, 17.5), (20.3, 17.5), (20.3, 32), (-10.1, 31)], 0, 21, grey), ((-19.3, -31, 19, -10), 0, 21, grey), ((4, -10, 18, 8), 0, 8, grey), ((0, 20, 10, 27), 21, 24.4, mech), ((-12, -26, 0, -18), 21, 24.4, mech)])
+    put('86 Warren Street', -5108.7, -1601.2, -30.5, [([(-11, 15.4), (11.1, 15.4), (11.1, -15.3), (-11.1, -15.4)], 0, 6, dark), ((-11, -15.2, 11, 2.5), 6, 24, dark), ((-11, -10.5, 11, 2.5), 24, 38, dark), ((-11, -4, 11, 2.5), 38, 50, dark), ((-6, -3, 9, 1.6), 50, 53.3, mech)])
+    put('335 Canal Street', -4491.2, -1021.5, -32.6, [([(10.2, 26.5), (10.2, -26.5), (-9.1, -22.9), (-10.2, 26.3)], 0, 26, pale), ([(-9.2, -17), (3.4, -17), (3.4, 23), (-10, 23)], 26, 31, pale), ((-8, 0, 1, 16), 31, 34.1, mech)])
+    # New towers all over Manhattan for which the scan of 2017 still shows the small house before them; steps from the photograph of 2024, those marked * were only being built then: outline and height are the city's, the rest is a guess
+    row = lambda name, x, y, *blocks, turn=-29.: put(name, x, y, turn, blocks); q = 3.8
+    row('11 West 37th Street', -2877.9, 2332.9, ((-q, -11.8, q, 11.8), 0, 12, night), ((-q, -11.8, q, 6), 12, 44, night), ((-3.4, -10, 3.4, -3), 44, 49.4, mech))
+    row('1162 Broadway', -3256.4, 1632, ([(-15.9, 3.7), (15.9, 3.7), (15.9, -3.7), (-13.1, -3.7)], 0, 34, night), ([(-15.4, 3.7), (11, 3.7), (11, -3.7), (-12.8, -3.7)], 34, 40, night), ((-8, 0, 3, 3.4), 40, 45.1, mech))
+    row('1230 Madison Avenue', -660.5, 5849.1, ([(-11.6, 12.3), (11.6, 12.3), (11.6, -12.3), (-2.6, -12.3), (-2.9, 1), (-11.6, 1)], 0, 24, lime), ((-2.8, -12.3, 11.6, 12), 24, 58, lime), ((-2.6, -7, 11, 11), 58, 68, lime), ((-1, 0, 7, 9), 68, 76.8, lime))
+    row('1357 Second Avenue', -748.1, 4297.7, ([(15.3, 15.9), (15, -15.9), (-6.3, -15.9), (-5.9, -5.8), (-15.3, -5.9), (-15.3, 15.3)], 0, 44, pale), ((-14, -5, 14, 15), 44, 66, pale), ((-6, 0, 6, 9), 66, 71, mech))   # *
+    row('1393 York Avenue', -253.6, 4277.1, ((-19.4, -16, 19.4, 16), 0, 20, pale), ((-11, -14, 19, 3), 20, 60, pale), ((0, 3, 19, 15.6), 20, 44, pale), ((-9, -5, 2, 2), 60, 64.6, mech))
+    row('139A East 23rd Street', -2894.5, 1068.2, ((-4.2, -14.8, 4.2, 14.8), 0, 10, night), ((-4.2, -14.8, 4.2, 5.5), 10, 42, night), ((-3.4, -7, 0, 1), 42, 45.7, mech))
+    row('143 Madison Avenue', -2856.2, 1790.6, ((-14.3, -7.5, 14, 6.6), 0, 20, night), ((-11.6, -7.4, 7, 7.5), 20, 64, night), ((-10, 1, 6, 7), 64, 68, mech))
+    row('150 East 23rd Street', -2877.2, 989.2, ([(-11.3, 13.9), (-4, 13.8), (-3.8, 15.1), (11.3, 14.9), (11.3, -15), (-11.3, -14.9)], 0, 30, pale), ((-11.2, -12, 11.2, 10), 30, 46, pale), ((-11, -6, 11.2, 9.6), 46, 57, pale), ((-4, 1.6, 11, 9), 57, 64, mech))
+    row('16 East 30th Street', -3001.8, 1700.2, ((-5.9, -15.1, 5.9, 15.1), 0, 14, night), ((-5.9, -13, 5.9, 10), 14, 56, night), ((-5, -8, 5, -2), 56, 62.5, mech))
+    row('16 West 18th Street', -3647, 985.7, ((-4, -11.8, 4, 11.8), 0, 40, grey), ((-3, -10, 3, -4), 40, 45.1, mech))
+    row('21 West 17th Street', -3663, 956.8, ((-3.9, -11.6, 3.9, 7.1), 0, 38, grey), ((0, 7.1, 3.9, 11.6), 0, 6, grey), ((-2, -3, 3, 4), 38, 41.8, mech))
+    row('1622 York Avenue', 251.7, 5060.8, ([(10.6, -15.2), (-10.9, -15.2), (-11, 15.4), (11, 15.4), (10.7, -3.2), (2.1, -3), (2, -11), (10.6, -12.4)], 0, 20, pale), ([(-8.6, -14.8), (2, -14.8), (2, -3), (10, -3), (10, 13.5), (-8.6, 13.5)], 20, 47, pale), ((-4, -10, 0, 7), 47, 51.8, mech))
+    row('181 East 28th Street', -2629.7, 1361.5, ([(16.6, .1), (16.6, -7.7), (-16.6, -7.7), (-16.1, 7.4), (.7, 7.7), (.6, .4)], 0, 18, grey), ((-12, -6.6, .6, 7.6), 18, 60, grey), ((.6, -7.6, 16.4, 0), 18, 52, grey), ((-6, 0, 0, 7), 60, 64, mech))
+    row('1998 Second Avenue', 528.8, 6473, ([(-14.5, 25.9), (14.3, 26.1), (14.5, -10.1), (6.6, -10.4), (6.7, -26.1), (-14.5, -26)], 0, 24, brick), ([(-11.5, 22), (14.3, 22), (14.3, 6), (6.6, 6), (6.6, -26), (-11.5, -26)], 24, 34, brick), ((-8, 1, 3, 6), 34, 38.1, mech))
+    row('201 East 23rd Street', -2760.1, 989.3, ([(-12.8, 11.7), (2.8, 11.7), (2.4, -1.2), (13.5, -1.4), (13.4, -11.7), (-13.5, -11.7)], 0, 36, pale), ((-12, -10, 10, -1.4), 36, 58, pale), ((-8, -8, 2, -2), 58, 64, mech))   # *
+    row('207 West 79th Street', -2426.5, 5956.9, ((-10.2, -15.4, 10.2, 15.4), 0, 12, dane), ((-10.2, -15.4, 10.2, 6), 12, 38, dane), ((-5, -11, 9, 5), 38, 44, dane), ((-5, -1, 4, 3.6), 44, 47.9, mech))
+    row('210 West 93rd Street', -1912.9, 6917, ((-11.5, -11.1, 11.3, 11.1), 0, 20, pale), ((-11.5, -11, 11.3, 3), 20, 44, pale), ((-11.4, -9, -4, 2.4), 44, 50.3, mech))
+    row('253 East 62nd Street', -1112.3, 3632.3, ((-10.8, -3.9, 10.8, 3.9), 0, 26, brick), ((-10, -.5, -3, 3.4), 26, 30.5, mech))
+    row('290 Fifth Avenue', -3077.4, 1826.7, ([(15.2, -10.5), (-15.1, -10.5), (-15.2, -2.9), (-7.6, -3), (-7.7, 10.4), (15.2, 10.5)], 0, 18, night), ([(-5.6, -10), (15, -10), (15, 10), (.6, 10), (.6, -3), (-5.6, -3)], 18, 62, night), ((2, -2, 11, 9), 62, 68, mech))
+    row('Beckford House (301 East 81st Street)', -311.2, 4959.6, ([(15.4, 8.1), (15.4, -8.1), (-15.4, -7.5), (-14.9, 8.1)], 0, 44, lime), ((-12, -2, 15.2, 8), 44, 57, lime), ((-6, 2, 14, 7.6), 57, 65.5, lime))
+    row('301 East 92nd Street', 120.6, 5737.7, ((-15.2, -q, 15.2, q), 0, 20, brick), ((-4, -q, 15.2, q), 20, 27, brick), ((0, -2, 12, 3), 27, 30.5, mech))
+    row('34 West 38th Street', -2910.5, 2381.6, ((-10, -8.9, 10, 9), 0, 14, night), ((-9.9, -8.8, 9.8, 7), 14, 62, night), ((-9.6, -8.4, 3.6, 3.8), 62, 69.2, mech))
+    row('397 Third Avenue', -2785.4, 945.7, ([(15.4, -5.5), (-1.2, -5.5), (-1.2, -8.7), (-12.3, -8.7), (-12.3, -5.5), (-15.4, -5.5), (-15.1, 8.7), (15.4, 8.7)], 0, 20, pale), ([(-12.3, -8.6), (-1.2, -8.6), (-1.2, -5.5), (15.2, -5.5), (15.2, 6), (-12.3, 6)], 20, 64, pale), ((-1, -5, 15, 0), 64, 71.6, mech))
+    row('434 East 90th Street', 329.3, 5396.7, ((-21.9, -15.1, 21.9, 15), 0, 20, grey), ((-21.8, -5, 21.8, 15), 20, 34, grey), ((-21.8, -4, -2, 10), 34, 37, grey), ((-1, -4.8, 5, 1), 34, 40, mech))
+    row('538 Third Avenue', -2332.4, 1882, ([(-12.2, 14.7), (12.2, 14.7), (12.2, -14.6), (-3.5, -14.7), (-3.5, -7.2), (-12, -7.3)], 0, 30, pale), ((-3.4, -14, 12, 14), 30, 80, pale), ((0, -8, 8, 6), 80, 87.2, mech))   # *
+    row('The Chamberlain (269 West 87th Street)', -2246.7, 6606.1, ((-15, -14.5, 15, 14.5), 0, 30, lime), ((-15, -10, 15, 4), 30, 44, lime), ((-8.6, -7.6, 14, 0), 44, 52, lime), ((-8, -7, 8, -.4), 52, 56.4, mech))
+    row('The Dahlia (212 West 95th Street)', -1824.6, 7049.8, ((-13.7, -8.5, 13.7, 8.5), 0, 44, dane), ((-7.6, -8.4, 13.6, 3), 44, 55, dane), ((-2.6, -8, 6.6, 3), 55, 59.1, mech))
+    row('101 West 14th Street', -3965.7, 858.5, ((-12.2, -15.6, 12.2, 15.8), 0, 24, pale), ((2, -11, 9, 15.6), 24, 40, pale), ((-12, -10, 2, -3.6), 24, 40, pale), ((-11, -9, -2, -4), 40, 44.2, mech))
+    row('250 Fifth Avenue, tower behind the bank', -3172.5, 1671.2, ((-22.6, -14.8, -7.8, 8.5), 0, 18, night), ((-22.5, -13.5, -8, 4), 18, 64, night), ((-19, -9, -10, 1), 64, 70.4, mech))
+    for b in out: b.young = True   # what other files made of the house before gives way, see build.py
     return out
 
 
@@ -585,7 +803,7 @@ def fewer(all_, first, near=.17):
         k = int(far.argmin())
         if far[k] < 1: new[s] = index[k]
         else: known.append(r); index.append(s)
-    for b in all_: b.faces = [(new.get(s, s), p) for s, p in b.faces]
+    for b in all_: b.faces, b.thrifty = [(new.get(s, s), p) for s, p in b.faces], True   # see build.py: their ground floors and parapets share as well
     return all_
 
 
