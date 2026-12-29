@@ -11,7 +11,7 @@ import { wet } from './above.js';
 import { OWN } from './icons.js';
 import { made } from './maker.js';
 import { aside, blank } from './ready.js';
-import { slopes } from './drawn.js';
+import { slopes } from './sheets.js';
 
 /** Metres the water lies below the streets. */
 export const LEVEL = -1.7;

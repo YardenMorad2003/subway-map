@@ -2,6 +2,7 @@
 //
 // three.js makes a program the first time something is drawn with it, and the picture waits until it is there. On Windows that takes from a tenth of a second to half a minute each, one after the other. Here everything about to be drawn is looked at first: what has no program yet is drawn with a simpler one, or left out for a moment, while its own is made in the background, several at a time.
 import * as THREE from 'three';
+import { breath } from './helper.js';
 
 const ROOM = 8e6, ASIDE = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), FLIPPED = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide];
 
@@ -36,6 +37,8 @@ export class Ready {
     let all = this.known.get(m); if (!all) this.known.set(m, all = []); const sort = (o.isInstancedMesh ? o.instanceColor ? 2 : 1 : 0) + (m.vertexColors && o.geometry.attributes.color?.itemSize === 4 ? 3 : 0);   // what three.js makes different programs for
     const r = all[sort] ||= this.time(() => this.order(o, m)); return !!r && (r.done || this.look(r));
   }
+  /** Orders programs before there is anything to draw with them, one after the other: the longest take many seconds on Windows, and so they are made while the map still loads. */
+  async early(list) { const o = blank(); for (const m of list) { await breath(); this.spent = 0; this.has(o, m); } }
   /** Writing out a program and handing it over takes some milliseconds too, so a picture orders only a few. */
   time(what) { if (this.spent > 12) return null; const from = performance.now(), r = what(); this.spent += performance.now() - from; return r; }
   order(o, m) {
@@ -52,7 +55,7 @@ export class Ready {
   /** The graphics card gets new shapes a few megabytes a picture. Is it this one's turn? What is not in sight gets nothing sent and needs no turn, unless it throws a shadow. */
   fits(o) {
     const g = o.geometry; if (this.sent.has(g) || o.frustumCulled && !o.castShadow && !this.view.intersectsObject(o)) return true;
-    const lists = [g.index, ...Object.values(g.attributes)].map(a => a?.data || a).filter(a => a?.array && !this.sent.has(a)), size = lists.reduce((n, a) => n + a.array.byteLength, 0); if (size > 2e5 && size > this.room && this.room < ROOM) return false;
+    const lists = [g.index, ...Object.values(g.attributes)].map(a => a?.data || a).filter(a => a?.array && !this.sent.has(a)), size = lists.reduce((n, a) => n + a.array.byteLength, 0); if (size > this.room + (size > 2e5 ? 0 : 2e6) && this.room < ROOM) return false;
     this.room -= size; this.sent.add(g); for (const a of lists) this.sent.add(a); return true;
   }
   /** The simplest way out: the first of its stand-ins that is ready. */
