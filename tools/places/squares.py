@@ -314,14 +314,30 @@ def lincoln_paving(s):
         flat([d * 7.2 + n * .6, d * r + n * .6, d * r - n * .6, d * 7.2 - n * .6], .18, pale)
 
 
+def bryant_plan():
+    """Bryant Park's middle, traced from the city's aerial photo of 2018, in metres across town and up the avenue from (-2830, 2640): the lawn, 85 by 54 m with a round bite for the fountain's terrace, and the walk of gravel around it."""
+    from shapely.geometry import Point, box
+    f = Point(-56.8, -4.4); lawn = box(-48, -31.2, 37, 22.6).difference(f.buffer(19.1, 12)).difference(Point(37, 22.6).buffer(4, 5)); return f, lawn, box(-53.2, -36.2, 43.7, 27.7)
+
+def bryant_ground(s):
+    """What lies round the lawn: gravel, the grey stone round the fountain with a step on its east side, and the terrace behind the library with its pattern of light and pink stone."""
+    from shapely.geometry import box
+    f, lawn, walk = bryant_plan(); gravel, grey, pale, rose = tone('a59b8c', 'stone'), tone('878885', 'stone'), tone('a39d94', 'stone'), tone('8f7c74', 'stone')
+    def up(p, z, t): s.face([(*(E_ * u + N_ * v), z) for u, v in list(p.exterior.coords if p.exterior.is_ccw else p.exterior.coords[::-1])[:-1]], t)
+    [up(walk.difference(lawn).intersection(box(*side)), .04, gravel) for side in ((-99, -99, 0, 99), (0, -99, 99, 99))]; up(f.buffer(14.2, 10), .06, grey); a = np.radians(np.linspace(-62, 62, 12)); from shapely.geometry import Polygon; ring_ = lambda r: np.c_[f.x + r * np.cos(a), f.y + r * np.sin(a)]; up(Polygon(np.r_[ring_(14.8), ring_(14.1)[::-1]]), .08, pale)
+    up(box(45.6, -62, 63.4, 62), .04, grey)
+    for v in (-46, -28, -10, 26, 44):
+        for i, (w, l, t) in enumerate(((7.6, 13, pale), (6, 11.4, grey), (4.4, 9.8, rose), (2.6, 8, grey))): up(box(55.4 - w / 2, v - l / 2, 55.4 + w / 2, v + l / 2), .055 + .012 * i, t)
+
 def bryant_lawn(s):
-    """The lawn of Bryant Park in mown stripes, for the view from above; its outline is traced from the city's aerial photo."""
-    from shapely.geometry import Polygon, box; from shapely.affinity import rotate
-    lawn = Polygon([(-46.9, 50.4), (31.5, 6.3), (11.9, -28.), (-52.5, 7.), (-43.4, 29.4)]); green = tone('66774a'), tone('6d7e50'); rim = tone('a59f92', 'stone')
-    up = lambda p, z, t: s.face([(x, y, z) for x, y in list((p.exterior if p.exterior.is_ccw else p.exterior.reverse()).coords)[:-1]], t); up(lawn.buffer(1.2, join_style=2), .05, rim)
-    for i in range(-14, 15):
-        q = lawn.intersection(rotate(box(i * 4.6, -90, i * 4.6 + 4.6, 90), -29.24, origin=(0, 0)))
-        if q.area > .5: up(q, .10, green[i % 2])
+    """The lawn of Bryant Park in mown stripes with its rim of stone, for the view from above."""
+    from shapely import get_parts; from shapely.geometry import box
+    green, rim = (tone('4f6039'), tone('576841')), tone('b7b1a4', 'stone'); lawn = bryant_plan()[1]
+    def up(p, z, t): s.face([(*(E_ * u + N_ * v), z) for u, v in list(p.exterior.coords if p.exterior.is_ccw else p.exterior.coords[::-1])[:-1]], t)
+    up(lawn.buffer(.45, join_style=2), .07, rim)
+    for i in range(12):
+        for q in get_parts(lawn.intersection(box(-60, -31.2 + i * 4.5, 40, -26.7 + i * 4.5))):
+            if q.geom_type == 'Polygon' and q.area > .5: up(q, .10, green[i % 2])
 
 
 def lamp(s, x, y, z, h, t=IRON, q=0):
@@ -533,10 +549,14 @@ def build():
     P('lowell fountain', lowell, 62, 700); put('lowell fountain', -2882, 2664.4, WEST, seed=LIT); b = (-2769.7, 2601.9); P('bryant memorial', bryant, 62, 700); put('bryant memorial', *b, WEST, seed=LIT); [put('marble column', *spot(b, WEST, x * 2.2, y * 1.25), WEST, .48, 5.12 / 10.8, LIT) for x in (-1, 1) for y in (-1, 1)]; figure('seated man', *spot(b, WEST, 0, .1), WEST, 2.68, 2.35)
     [put('stone railing', *spot(b, WEST, e * x, 0), WEST) for e in (-1, 1) for x in (4.25, *(6.95 + 1.7 * i for i in range(5)))]
     k = (-2862, 2601); P('carousel', carousel, 62, 1500); put('carousel', *k, seed=LIT); P('carousel horse', carousel_horse, 60, 200, step=(.01, .02)); [put('carousel horse', k[0] + r * np.cos(a), k[1] + r * np.sin(a), np.degrees(a), .5 + .12 * (i % 3), .48, i) for i, a in enumerate(circle(10)) for r in [(2.0, 3.0)[i % 2]]]
-    lawn = np.array((-2833.5, 2641.5))   # middle of the lawn; it runs 53 m across town and 37 m along the avenue
-    for i in range(20): e, n = -28 + (i // 2) * 6.2 + g.uniform(-1, 1), (28 + g.uniform(-1.5, 1.5)) * (1 if i % 2 else -1); x, y = on_grid(lawn, e, n); put('chairs green', x, y, g.uniform(0, 360)); put('umbrella sand', x, y) if i % 4 == 1 else None
-    for i, a in enumerate(circle(9)): x, y = -2882 + 10.5 * np.cos(a), 2664.4 + 10.5 * np.sin(a); put('chairs green', x, y, g.uniform(0, 360)); put('umbrella sand', x, y) if i % 2 else None
-    P('stone urn', urn, 49, 400, use=(1, 2)); [put('stone urn', *on_grid(lawn, e * 30, n * 22), UP, seed=i) for i, (e, n) in enumerate(((-1, 1), (1, 1), (1, -1), (-1, -1)))]
+    park, h = (-2830, 2640), np.random.default_rng(86); g.random(69)   # so that chance deals the same to the squares after this one
+    def seat(u, v, shade=False): x, y = on_grid(park, u + h.uniform(-.6, .6), v + h.uniform(-.6, .6)); put('chairs green', x, y, h.uniform(0, 360)); put('umbrella sand', x, y) if shade else None
+    for u in range(-44, 38, 7): seat(u, 25.6); seat(u, -34.2)
+    for v in (-26, -18, -10, -2, 6, 14): seat(40.6, v)
+    for a in np.radians([-50, -25, 0, 25, 50]): seat(-56.8 + 17 * np.cos(a), -4.4 + 17 * np.sin(a))
+    for u in (48.4, 53.8): [seat(u, v, True) for v in (9, 4.2, -.6, -5.4, -10.2)]   # the umbrellas behind the library and west of the fountain stand where the photos of 2016 and 2018 show them; chairs are set by chance
+    for u, v in ((-80, -1), (-73.6, 6), (-73.6, -1.4), (-73.6, -8), (-80, -8), (-73.6, -14.6)): seat(u, v, True)
+    P('stone urn', urn, 49, 400, use=(1, 2)); [put('stone urn', *on_grid(park, u, v), UP, seed=i) for i, (u, v) in enumerate(((-51.6, 26.4), (42.2, 26.4), (42.2, -35), (-51.6, -35)))]
     # The Library's lions belong to the building: site/js/famous-fifth.js.
     # Herald and Greeley Squares
     n = (-3176.3, 2265.2); P('bennett memorial', bennett, 70, 1500); put('bennett memorial', *n, DOWN, seed=LIT); figure('robed woman', *spot(n, DOWN, 0, .3), DOWN, 5.75, 3.2); [figure('athlete', *spot(n, DOWN, e * 1.55, .75), DOWN + e * 75, 3.4, 2.2) for e in (-1, 1)]; statue('greeley', -3240.4, 2061.9, UP, 2.2, 'seated man', 2.2, 2.3); P('planter', planter, 35, 300, use=(0, 2))
@@ -559,7 +579,7 @@ def build():
     P('memorial pool', pool, 90, 1400, shade=False, step=(.02, .02)); put('memorial pool', -5336.7, -1985, -28, seed=LIT); put('memorial pool', -5329, -2106, -28, seed=LIT)
     # and around
     f = (-1760.2, 4921); P('bethesda fountain', bethesda, 84, 800); put('bethesda fountain', *f, 174, seed=LIT); figure('angel', *f, 174, 4.5, 2.9); [figure('athlete', *spot(f, 174 + k * 90, 0, .95), 174 + k * 90, 2.42, 1.25) for k in range(4)]
-    flat = lambda name, make, far, near=0: part(name, *([(solid(lambda s: s.face([(0, 0, -2), (.1, 0, -2), (0, .1, -2)], GREY)), near)] if near else []), (solid(make), far), shade=False); flat('lincoln center paving', lincoln_paving, 3500); put('lincoln center paving', -2821.2, 4699.3); flat('bryant lawn', bryant_lawn, 4000, 170); put('bryant lawn', -2815, 2632)   # the lawn close by is lawns.js's
+    flat = lambda name, make, far, near=0: part(name, *([(solid(lambda s: s.face([(0, 0, -2), (.1, 0, -2), (0, .1, -2)], GREY)), near)] if near else []), (solid(make), far), shade=False); flat('lincoln center paving', lincoln_paving, 3500); put('lincoln center paving', -2821.2, 4699.3); flat('bryant lawn', bryant_lawn, 4000, 170); put('bryant lawn', *park); flat('bryant lawn ground', bryant_ground, 2500); put('bryant lawn ground', *park)   # the lawn close by is lawns.js's
     f = (-2821.2, 4699.3); P('lincoln center fountain', lincoln_fountain, 84, 700); put('lincoln center fountain', *f, seed=LIT); [put('water jet', round(f[0] + r * np.cos(a), 1), round(f[1] + r * np.sin(a), 1), 0, 0, h) for r, m, h in ((1.6, 9, 4.2), (2.9, 14, 3.2), (4.2, 20, 2.2)) for a in circle(m)]
     f = (-4828, -1980.3); P('city hall fountain', city_hall_fountain, 70, 600); put('city hall fountain', *f, 34, seed=LIT); put('old lamp', *f, 34, 4.0, .5, LIT); [put('old lamp', *spot(f, 34, x * 4.47, y * 4.47), 34, 1.2, 1., LIT) for x in (-1, 1) for y in (-1, 1)]
     rk = (-2400.3, 3181.5); P('sunk plaza', rink, 60, 700); put('sunk plaza', *rk, UP, seed=LIT); put('prometheus', *on_grid(rk, -8.9, 0), EAST, .3, 1., LIT); [P(f'flagpole {i}', lambda q: flagpole(q, i), 40, 500, shade=False, step=(.01, .02)) for i in range(4)]
