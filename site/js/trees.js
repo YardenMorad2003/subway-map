@@ -8,7 +8,7 @@ import { ALOFT, KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH } from '
 
 const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
 const FULL = 600;   // metres from the camera up to which every tree is drawn
-const LOW = 700, HIGH = 1500;   // phones have room for trees only near the ground: they load when the camera comes below the first height, in metres, and go when it rises above the second
+const LOW = 1200, HIGH = 1700;   // phones have room for trees only near the ground: they load when the camera comes below the first height, in metres, and go when it rises above the second
 /** Two lists of trees as one. */
 const joined = (a, b) => { const all = { n: a.n + b.n }; for (const k of ['x', 'y', 'kind']) { all[k] = new a[k].constructor(all.n); all[k].set(a[k].subarray(0, a.n)); all[k].set(b[k].subarray(0, b.n), a.n); } return all; };
 
@@ -51,7 +51,7 @@ export class Trees {
   update(x, y, D, on, camera, dt = 9) {
     const eye = camera?.position, up = eye ? eye.y : D; if (this.small) { if (up < LOW) this.low = true; else if (up > HIGH && this.low) this.release(); on &&= this.low; }
     this.aloft.value = THREE.MathUtils.smoothstep(up, 35, 130);
-    this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = this.small ? Math.min(Math.max(D * 1.4, 700), 900) : Math.min(Math.max(D * 1.4, 700 + 1100 * THREE.MathUtils.smoothstep(up, 60, 250)), 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = this.small ? Math.min(Math.max(D * 1.4, 700), 1500) : Math.min(Math.max(D * 1.4, 700 + 1100 * THREE.MathUtils.smoothstep(up, 60, 250)), 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3));   // from there on the photo's own green stands in for them
     if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
@@ -61,7 +61,7 @@ export class Trees {
         const off = eye ? Math.hypot(p.x + PART / 2 - eye.x, p.y + PART / 2 + eye.z, eye.y) - PART / 2 : 0, part = Math.min(share, Math.max((this.small ? FULL / 2 : FULL) / Math.max(off, 1), this.small ? .3 : .45)), grown = (Math.max(share, .3) / Math.max(part, .3)) ** .25; p.mesh.visible = true; p.mesh.geometry.instanceCount = Math.ceil(p.n * part); if (Math.abs(p.mesh.scale.y - grown) > .004) p.mesh.scale.y = grown; p.mesh.castShadow = D < (this.small ? 500 : 1600); p.trunks = D < 400 && Math.abs(p.x + PART / 2 - x) < PART / 2 + 110 && Math.abs(p.y + PART / 2 - y) < PART / 2 + 110 ? 12 : 6;
       }
     }
-    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 4 : 25)) this.drop(k, c); }
+    for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) p.mesh.visible = false; if (this.cells.size > (this.small ? 6 : 25)) this.drop(k, c); }
     if (camera) { this.near.update(camera, dt); this.litter.update(camera); }
   }
   drop(k, c) { this.cells.delete(k); c.dead = true; for (const p of c.parts) { const g = p.mesh.geometry; this.object.remove(p.mesh); g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); g.dispose(); } this.near.stale = true; }
