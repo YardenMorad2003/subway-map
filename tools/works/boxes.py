@@ -26,12 +26,13 @@ def inside(poly, x, y):
     return r
 
 
-def find(poly, source, ways, high, name):
+def find(poly, source, ways, high, name, quick=False):
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]; p = Photo(min(xs) - 60, min(ys) - 60, max(xs) + 60, max(ys) + 60, 18, source); a = p.a.astype(np.float32); m = p.metre
-    a = gaussian_filter(a, (.35, .35, 0)); top, low = a.max(2), a.min(2); lum = a.mean(2); sat = (top - low) / np.maximum(top, 1); base = np.median(lum[(sat < .12)]); print(name, a.shape, 'asphalt', round(float(base)))
+    a = gaussian_filter(a, (.35, .35, 0)); top, low = a.max(2), a.min(2); lum = a.mean(2); sat = (top - low) / np.maximum(top, 1); base = np.median(lum[(sat < .12)]); quick or print(name, a.shape, 'asphalt', round(float(base)))
     green = (a[..., 1] > a[..., 0] * 1.02) & (a[..., 1] > a[..., 2] * 1.02) & (sat < .35); box = ((sat > .23) & (lum > 48) & ~(green & (sat < .22)) & ~((a[..., 2] >= top - 1) & (lum < 62))) | (lum > base + 58)
     box &= ~((lum < .52 * base) & (a[..., 2] >= top - 6))   # shade is dark and blue
     n = int(17 / m); big = maximum_filter(minimum_filter((lum > base + 45).astype(np.uint8), n), int(n * 1.25)); box &= big == 0; soft = box.astype(np.float32)   # large white roofs are no boxes
+    if quick and soft.mean() < .008: return []
     cx, cy, R = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, math.hypot(max(xs) - min(xs), max(ys) - min(ys)) / 2 + 20; step = .5; best = []
     def lay(deg, both=False):
         t = math.radians(deg); c, s = math.cos(t), math.sin(t); g = np.arange(-R, R, step, np.float32); U, V = np.meshgrid(g, g); X, Y = cx + U * c - V * s, cy + U * s + V * c; u, v = p.where(X, Y); q = [np.asarray(v, np.float32), np.asarray(u, np.float32)]; ok = inside(poly, X, Y)
@@ -41,9 +42,10 @@ def find(poly, source, ways, high, name):
         return res
     if ways is None:   # the long sides of the boxes make most of the edges in the picture
         gx, gy = np.gradient(gaussian_filter(lum, .8), axis=1), -np.gradient(gaussian_filter(lum, .8), axis=0); u, v = np.meshgrid(np.arange(a.shape[1]), np.arange(a.shape[0])); near = maximum_filter(soft, 5) > 0; strong = np.hypot(gx, gy) * near; along = (np.degrees(np.arctan2(gy, gx)) + 90) % 180; hist = np.bincount((along * 2).astype(int).ravel() % 360, np.minimum(strong, 60).ravel() ** 2, 360); hist = np.convolve(np.r_[hist[-6:], hist, hist[:6]], np.ones(13) / 13, 'same')[6:-6]
-        ways = [int(hist.argmax()) / 2]; rest = hist * (np.minimum(np.abs(np.arange(360) / 2 - ways[0]), 180 - np.abs(np.arange(360) / 2 - ways[0])) > 20); ways += [int(rest.argmax()) / 2] if rest.max() > hist.max() * .3 else []; print('  directions', ways)
+        ways = [int(hist.argmax()) / 2]; rest = hist * (np.minimum(np.abs(np.arange(360) / 2 - ways[0]), 180 - np.abs(np.arange(360) / 2 - ways[0])) > 20); ways += [int(rest.argmax()) / 2] if rest.max() > hist.max() * .3 else []; quick or print('  directions', ways)
     layers = []
     for d in ways:   # the exact direction
+        if quick: layers.append((d, *lay(d, True))); continue
         tries = [(float(((c := lay(d + e))[2] > .82).__and__(c[4] < 30).mean()), d + e) for e in (-2, -1, 0, 1, 2)]; d = max(tries)[1]; layers.append((d, *lay(d, True)))
     found = []
     for d, X, Y, cover, mean, spread, *short in layers:
@@ -62,7 +64,7 @@ def find(poly, source, ways, high, name):
     for g, x, y, d, c, long in keep:
         i, j = x / 70, y / 70; field = .5 + .5 * math.sin(i * 1.7 + 3 * math.sin(j)) * math.cos(j * 1.3 + 2 * math.sin(i * .7)); lonely = score(x, y, d) < 12; tiers = 1 + round((high - 1) * min(1, (.35 + .65 * field)) - (hash_(round(x), round(y)) > .6) * .9); tiers = max(1, min(tiers, 5)) if not lonely else 1
         out.append((round(x, 1), round(y, 1), d, tiers, c, long))
-    print('  ', name, len(out), 'stacks', [(round(l[0], 1), sum(o[2] == l[0] for o in out)) for l in layers]); return out
+    quick or print('  ', name, len(out), 'stacks', [(round(l[0], 1), sum(o[2] == l[0] for o in out)) for l in layers]); return out
 
 
 def all_ports(): return {k: find(*v, k) for k, v in PORTS.items()}
