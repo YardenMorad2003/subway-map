@@ -43,6 +43,10 @@ for t in np.unique(tile, axis=0):
 tone = []
 for k in range(len(shapes)):
     q = grey[own == k]; q = q[np.isfinite(q)]; a, b = np.percentile(q, [45, 85]) if len(q) > 7 else (0, 0); tone.append(float(np.mean(q[(q >= a) & (q <= b)])) if len(q) > 7 else 125.)
+near = shapely.STRtree(shapes)
+for k in [k for k, g in enumerate(shapes) if tone[k] < 90 and g.area < 1500]:   # a short piece in the shade of a house stood out as a black patch: it is as light as the largest one it touches
+    q = [i for i in near.query(shapes[k], predicate='dwithin', distance=.5) if i != k and shapes[i].area > shapes[k].area]
+    if q: tone[k] = max(tone[k], min(tone[max(q, key=lambda i: shapes[i].area)], 130))
 file = json.load(open(f'{site}/bridges.json')); at = 0
 for g in file['great']: n = len(g['high']) - 1; g['tone'] = round(min(150, float(np.median(tone[at:at + n])))) if g['kind'] != 'lever' and n else 118; at += n
 file['tones'] = {}

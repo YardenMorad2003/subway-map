@@ -4,7 +4,7 @@
 // Shadows of ledges, reveals and pillars are not taken from the shadow map, which is too coarse, but worked out in the shader: every corner knows what stands to its left and right, above and below, as distance over depth.
 import * as THREE from 'three';
 import { free, lean } from './bytes.js';
-import { bare as goes } from './tiling.js';
+import { bare as goes } from './tiles.js';
 import { FAMOUS } from './famous-list.js';
 import { NAMES, RECT } from './famous-ornament.js';
 import { Helper } from './helper.js';
@@ -83,7 +83,7 @@ export class Famous {
       this.ask('ornament').then(({ data, side }) => { const t = new THREE.DataTexture(data, side, side); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; this.shared.uOrnament.value.dispose(); this.shared.uOrnament.value = handOver(t); this.changed = true; }).catch(e => console.warn('No ornament', e)); }
     return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.worker.send({ id, kind, base: this.base, small: this.small, ...extra }); });
   }
-  /** What split() in tiling.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
+  /** What split() in tiles.js does for the drawn buildings, for a house among the city's own shapes, from the mesh of square i, j: its walls become a mesh of their own, and vanish from the big one. */
   take(m, i, j, make) {
     let runs = null;   // [from, to, x, y]: where in the list of triangles a building lies that stands at (x, y)
     for (const p of this.places) for (const [bx, by] of p.bins || []) if (Math.floor(bx / 2000) === i && Math.floor(by / 2000) === j) {
@@ -117,13 +117,13 @@ export class Famous {
   get waiting() { let n = 0; for (const p of this.places) for (const m of Object.values(p.models)) if (m.busy) n++; return n; }
   /** (x, y) is where the camera is on the map, h how high; `busy`: other things are loading, so phones wait, and then build one model after another. */
   update(x, y, h, on, busy) {
-    const far = this.small ? 170 : 340, close = this.small ? -1e3 : 80;   // phones have one level only
+    const far = this.small ? 280 : 340, ahead = this.small ? 20 : 90, keep = this.small ? 60 : 140, close = this.small ? -1e3 : 80;   // phones have one level only, and hardly any that is out of sight
     for (const p of this.places) p.d = on ? Math.hypot(Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), Math.max(0, h - 60)) : 1e9;
     const order = p => p.d - (p.shown === 2 ? 12 : 0), finest = [...this.places].sort((a, b) => order(a) - order(b)).slice(0, 2);   // only two at their finest: three stand together at Lexington Avenue and 42nd Street
     for (const p of this.places) {
-      const { d } = p, now = p.shown || 0, near = finest.includes(p), want = near && d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + 90 && !(this.small && (busy || this.waiting))) { const first = near && d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
+      const { d } = p, now = p.shown || 0, near = finest.includes(p), want = near && d < close + (now === 2 ? 15 : 0) ? 2 : d < far + (now ? 25 : 0) ? 1 : 0; if (d < far + ahead && !(this.small && (busy || this.waiting))) { const first = near && d < close + 40 ? [2] : [1]; for (const f of first) if (!p.models[f]) this.load(p, f); }
       const best = want && (p.models[want]?.mesh ? want : p.models[3 - want]?.mesh ? 3 - want : 0); if (best !== now) { for (const f of [1, 2]) if (p.models[f]?.mesh) p.models[f].mesh.visible = f === best; for (const m of p.simple) m.userData.away = !!best; p.shown = best; this.changed = true; }
-      for (const f of [1, 2]) if (p.models[f]?.mesh && f !== best && d > (f === 2 ? close + 80 : far + 140) || p.models[f]?.mesh && f === 1 && best === 2) this.drop(p, f);
+      for (const f of [1, 2]) if (p.models[f]?.mesh && f !== best && d > (f === 2 ? close + 80 : far + keep) || p.models[f]?.mesh && f === 1 && best === 2) this.drop(p, f);
     }
   }
 }
