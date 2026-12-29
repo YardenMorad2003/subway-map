@@ -780,7 +780,7 @@ G('16 East 18th Street', 'a grey front with a great glazed bay, windows in three
 # ---- Job 253 (round six, night): the next real fronts in Manhattan, from the avenues between 59th and 125th Street on. All from the 1980s tax photograph of the lot
 # (looking only) unless a row says memory. Read from it: material and tone, whether windows stand in a grid, in upright strips or behind balconies. By eye: all sizes.
 APT = dict(win=1.8, y=(.3, .86), deep=.25, floor=2.9)                               # an apartment tower's wide windows in an even grid
-BALC = dict(y=(.34, .95), deep=.5, vary=.4, floor=2.9)                               # balconies across the front, floor after floor (layout b1.6*)
+BALC = dict(y=(.45, .92), deep=.5, vary=.4, floor=2.9)                               # balconies across the front, floor after floor (layout b1.6*)
 STRIPE = dict(win=1.5, y=(.2, .98), deep=.3, floor=2.9)                              # upright strips of windows between piers
 G('60 East End Avenue', 'a pale grey brick tower with wide windows in an even grid', 'b8b4aa', '1/3.2*', tax=True, **APT)
 G('Ruppert Towers, 1779 Second Avenue', 'a dark brown brick tower with cut corners, windows in an even grid', '6a4e40', '1/3.2*', tax=True, **APT)
@@ -799,3 +799,17 @@ G('Carlton Park, 1065 Park Avenue', 'a white brick tower with wide windows in an
 G('The Caldwell, 1520 York Avenue', 'pale buff brick with wide windows in an even grid', 'b8b0a0', '1/3.2*', tax=True, **APT)
 G('800 Fifth Avenue', 'pale buff brick and limestone with single windows', 'b8b09c', '1/3.0*', tax=True, **{**APT, 'win': 1.5, 'floor': 3.0})
 G('Maison East, 1438 Third Avenue', 'a dark brown brick tower with balconies', '5a4a40', '1/3.2*', tax=True, **APT)
+for _n in ('140', '150', '160', '165', '180', '185', '205'):
+    G(f'Lincoln Towers, {_n} West End Avenue', 'a long buff brick slab with windows in an even grid', 'b0a48c', '1/3.2*', **APT)
+G('Park Avenue Court, 120 East 87th Street', 'white upright ribs close together from the base to the top, dark between', 'c8c8c4', '1/1.6*', win=.9, sill='3a3c3e', y=(.1, .98), deep=.4, floor=2.9, tax=True)
+G('645 Madison Avenue', 'a dark grey-black tower of glass and metal', '34363a', '1/1.5*', foot=lobby(8), crown=(6, '2c2e31'), sill='242629', tax=True, **DARK)
+G('1251 Third Avenue', 'a white brick apartment tower with balconies', 'c4c2ba', '1/3.2*', tax=True, **APT)
+G('980 Fifth Avenue', 'a dark grey-brown tower with wide windows in a pale grid', '6a5c52', '1/3.2*', tax=True, **APT)
+G('Riverside Towers (263 West End Avenue)', 'dark red-brown brick with single windows above three white stone storeys with columns', '6e4a3e', '1/2.6*', foot=(11, '1/3.0*', dict(wall='c8c4ba', win=1.4, y=(.15, .88), deep=.5)), tax=True, **{**SNG, 'floor': 3.0})
+G('The Opera (2166 Broadway)', 'buff-pink brick with single windows, stepping back at the top', 'b09880', '1/2.6*', foot=9, tax=True, **{**SNG, 'floor': 3.0})
+G('265 East 66th Street', 'a rounded tower of dark glass in level bands', '2c3438', 'b1.5*', sill='20282c', y=(.2, .97), deep=.05, shine=.4, tax=True)
+G('499 Park Avenue', 'a smooth box of black glass', '1e2022', 'b1.5*', sill='181a1c', y=(.1, .98), deep=.05, shine=.5, tax=True)
+for _n in ('2070', '2090', '2116'):
+    G(f'1199 Plaza, {_n} First Avenue', 'a red-brown brick tower that steps down towards the river, windows in an even grid', '7a4c3c', '1/3.2*', **APT)
+G('One Lincoln Plaza', 'a pale concrete tower with balconies', 'b8b0a0', '1/3.2*', **APT)
+G('Nevada Towers (2025 Broadway)', 'a tan-brown brick tower on a pointed lot', '8a6e58', '1/3.2*', **APT)
