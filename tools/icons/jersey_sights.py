@@ -16,7 +16,7 @@ from ornament import Front, grown, ledge, spire
 
 def courthouse():
     """Hudson County's courthouse of 1910: white granite, a hipped roof of tiles between a parapet and a flat deck, an eight-sided lantern of copper."""
-    b = Building('Brennan Courthouse, Jersey City', -9081.3, 179.1, -47); g = 'dfdacb'; stone, tile, copper, dark = bare(g), bare('82785a'), bare('93c4ad'), bare('2f3a3a')
+    b = Building('Brennan Courthouse, Jersey City', -9081.3, 179.1, -47); g = 'dfdacb'; stone, tile, copper, dark = bare(g), kit.style('courthouse tiles', '6f6957', kind='solid'), bare('93c4ad'), bare('2f3a3a')
     out = [(-28.3, -20.5), (-10.5, -20.5), (-10.5, -24), (11, -24), (11, -20.5), (27.7, -20.5), (27.7, 20.7), (11, 20.7), (11, 25.3), (-12.5, 25.3), (-12.5, 20.7), (-28.3, 20.7)]
     b.prism(out, 0, 9, W(g, '46504f', bay=4.6, floor=4.5, x=(.31, .69), y=(.2, .7), deep=.4), False); b.prism(out, 9, 17.2, W(g, '46504f', '9ccbb5', bay=4.6, floor=4.1, x=(.29, .71), y=(.1, .84), deep=.5, start=9), False); b.prism(out, 17.2, 20.2, W(g, '46504f', bay=1.53, floor=3, x=(.28, .66), y=(.28, .74), deep=.4, start=17.2), False)
     for z in (4.4, 8.8): ledge(b, out, z, .5, .25, stone)

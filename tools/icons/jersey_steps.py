@@ -804,5 +804,5 @@ ROWS = [
 def buildings():
     mass.HELD.update(json.load(open(HERE + '/mass-jersey.json'))); out = []
     for name, kind, wall, floors, high in ROWS:
-        b = parapets(house(name, name, kind, wall, high / min((2.8, 3.05, 3.3, 3.6, 4., 4.8), key=lambda f: abs(f - high / floors)), high, mass.HELD[name]['turn'], 'NESW', sill='a5cdbd' if kind == 'mint' else None, cornice=(), base=(), top=())); b.thrifty = True; out.append(b)
+        b = parapets(house(name, name, kind, wall, high / min((2.8, 3.05, 3.3, 3.6, 4., 4.8), key=lambda f: abs(f - high / floors)), high, mass.HELD[name]['turn'], 'NESW', sill='a5cdbd' if kind == 'mint' else None, cornice=(), base=(), top=())); b.thrifty = kind != 'mint'; out.append(b)
     return out
