@@ -4,7 +4,7 @@
 // All of it is made up to fit the kind of house. Doors, windows and cornices sit where facade.js draws its flat ones, so the sums are the same as there: change both together.
 import { ALL, FRAMED, HOOD, LEDGE, PARLOUR, UPPERMOST, styleOf } from './wall-styles.js';
 import { pane } from './walls-same.js';
-export const FIRST = 16, NO_DOOR = 160, [IRON_STOOP, STONE_STOOP, SIDE_STOOP, PEDIMENT, BEAM, ARCHED, STONE, GABLE, FLATTER, ROUND, GUARD, SHUTTERS, BOX, BAY, BAY_FOOT, BAY_UNDER, BAY_TOP, CORNICE, RAILS, POT, BED, IVY, PAVING] = Array.from({ length: 23 }, (_, i) => FIRST + i);   // their numbers in KINDS of front-shapes.js
+export const FIRST = 16, NO_DOOR = 160, [IRON_STOOP, STONE_STOOP, SIDE_STOOP, PEDIMENT, BEAM, ARCHED, STONE, GABLE, FLATTER, ROUND, GUARD, SHUTTERS, BOX, BAY, BAY_FOOT, BAY_UNDER, BAY_TOP, CORNICE, RAILS, POT, BED, IVY, PAVING, PORCH] = Array.from({ length: 24 }, (_, i) => FIRST + i);   // their numbers in KINDS of front-shapes.js
 export const HOME = 24, HOME_FAR = 86;   // numbers for each house; metres to which its small parts are drawn
 const { floor, max, min, hypot, round, cos, sin, PI } = Math, fract = v => v - floor(v), SILL = .55;
 /** A thing's own number, 0 to 1: three yes-or-no bits that choose its form, the rest its paint. */

@@ -21,7 +21,6 @@ ROWS = [
     ('277 Park Avenue', 1076268, '787b7c', '31383d', '6a6e71', dict(bay=1.5, floor=3.8, x=(.16, .9), y=(.32, .96), shine=.15, **DARK)),
     ('299 Park Avenue', 1036223, '444546', '2a2f33', '383a3c', dict(bay=1.5, floor=3.8, x=(.16, .9), y=(.32, .96), **DARK)),
     ('245 Park Avenue', 1036205, '8b8174', '2e3134', '615951', dict(bay=1.5, floor=3.8, x=(.3, .94), y=(.3, .97), **STONE)),
-    ('500 Fifth Avenue', 1034199, 'a2978a', '2d3135', '8b8072', dict(bay=2.1, floor=3.6, x=(.28, .74), y=(.26, .84), every=3, thick=.2, **STONE)),
     ('1585 Broadway (Morgan Stanley)', 1076193, '768188', '3b4d5b', '5e727f', dict(bay=1.5, floor=4, x=(.06, .94), y=(.24, .96), every=6, thick=.2, shine=.25, gloss=.95)),
     ('New York Marriott Marquis', 1024727, '958c7f', '394248', None, dict(kind='bands', bay=3.6, floor=3.1, x=(.05, .95), y=(.36, .92), gloss=.8)),
     ('787 Seventh Avenue (AXA Center)', 1023157, '9f8f7f', '363d43', None, dict(bay=1.6, floor=3.9, x=(.22, .8), y=(.26, .82), **STONE)),
@@ -38,7 +37,6 @@ ROWS = [
     ('Four Seasons Hotel', 1077862, 'b7ad9a', '464c4f', None, dict(bay=2.5, floor=3.6, x=(.28, .72), y=(.2, .82), **STONE)),
     ('712 Fifth Avenue', 1077363, 'afaba2', '33393d', None, dict(bay=2.3, floor=3.8, x=(.26, .74), y=(.24, .78), **STONE)),
     ('Jacob K. Javits Federal Building', 1001674, '828582', '373f44', None, dict(bay=1.6, floor=3.9, x=(.16, .84), y=(.18, .84), gloss=.7, vary=.9)),
-    ('10 East 40th Street', 1017601, '928778', '2e3133', None, dict(bay=2.2, floor=3.5, x=(.27, .73), y=(.25, .8), **STONE)),
 ]
 
 

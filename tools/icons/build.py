@@ -59,6 +59,15 @@ def roofed(all_):
         if n > 400: print(f'{b.name}: {n:.0f} square metres of roof had windows')
 
 
+KNOWN = {'plazas', 'midtown', 'spires', 'needles', 'downtown', 'halls', 'civic', 'ellis'}   # the famous ones, whose windows were looked up building by building
+
+
+def looked_up(all_):
+    """Their windows stay as they are drawn: -1 in the column of the thick piers. Those of all others in brick and stone are drawn as an even row, and together() in site/js/city-worker.js puts them in pairs and threes by chance."""
+    for s in {int(s) for b in all_ if b.file in KNOWN for s, _ in b.faces} - {0}:
+        if not STYLES[s][3]: STYLES[s][3] = -1
+
+
 def merged(all_):
     """Files write down the same wall more than once, and the table of styles may not be longer than the largest picture of an older phone is high, 4,096 rows: equal rows become one, those that no wall wears go, and so do the differences between walls without windows whose colours nobody can tell apart."""
     used, first, new = {s for b in all_ for s, _ in b.faces}, {tuple(STYLES[0]): 0}, []
@@ -92,10 +101,10 @@ def thrifty(all_, base, most=150):
     print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.2f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'stepped', 'jersey_steps', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'library', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'stepped', 'jersey_steps', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); looked_up(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site); importlib.import_module('plain').back(site)
