@@ -63,7 +63,7 @@ export class Hills {
       const t = gl.createTexture(), k = grids.length; this.bound(k, () => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, rg); for (const [k, v] of kept) gl.pixelStorei(k, v); });
       this.data.set([x - step / 2, y - step / 2, 1 / (w * step), 1 / (h * step)], k ? 28 : 20); grids.push({ x: x - step / 2, y: y - step / 2, step, w, h, per, heights: a, texture: t }); await breath();
-    } this.grids = grids; return this;
+    } this.grids = grids; if (this.city) this.city.cover.ground = (x, y) => this.lift(x, y); return this;
   }
   bound(k, what) { const { gl } = this, was = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + UNIT - k); what(); gl.activeTexture(was); }
   /** The height of the ground at a place of the map, the same as hillAt() above. */
