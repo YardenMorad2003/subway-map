@@ -184,6 +184,8 @@ export class Bridges {
       let k = 0, least = 1e9; b.paths.forEach(([a, c], i) => { const d = Math.abs(o - (a + c) / 2); if (d < least) { least = d; k = i; } }); best = { b, k, az: Math.atan2(-u, v) }; close = off; [best.x, best.y, best.h] = this.keep(best, x, y);
     } return best;
   }
+  /** How high the deck lies that a street's name belongs to, 0 for a street on the ground: { name, x, y, tx, ty }, where (tx, ty) is the way the street runs. */
+  carries(n) { const p = /bridge/i.test(n.name) && this.ledge(n.x, n.y, 0); return p && Math.abs(Math.cos(p.az - Math.atan2(-n.tx, n.ty))) > .95 ? p.h : 0; }
   /** The place on a ledge that is nearest to (x, y), and its height. */
   keep({ b, k }, x, y) {
     const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, [a, c, up] = b.paths[k], s = max(b.s[0] + 4, min(b.s[1] - 4, (x - b.x) * u + (y - b.y) * v)), o = max(a, min(c, (y - b.y) * u - (x - b.x) * v)), n = b.high.length - 1, t = max(0, min(n, (s - b.s[0]) / 20)), i = min(n - 1, floor(t));

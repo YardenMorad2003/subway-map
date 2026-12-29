@@ -358,9 +358,9 @@ function frame(ms, force) {
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
   city.shore.update(camera, D, city.earth.amount > .5 && !city.earth.quiet, city.earth.amount * 2 - 1);
   if (hills) hills.off = !LADDER[pace.step].hills || careful.level > 0;   // the first thing a slow computer gives up after pixels, see pace.js
-  const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
-  const s = $('sheet'), streets = [], behind = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
-  if (D < 2600) for (const c of city.cells.values()) if (city.apart(c, controls.target.x, -controls.target.z) < D * 1.1 + 200) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
+  const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
+  const s = $('sheet'), streets = [], unseen = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
+  if (D < 2600) for (const c of city.cells.values()) if (city.apart(c, controls.target.x, -controls.target.z) < D * 1.1 + 200) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !unseen(n))) { if (n.up === undefined && city.bridges.great) n.up = city.bridges.carries(n); streets.push(n); }
   streets.sort((a, b) => b.major - a.major);
   const low = street.on, by = (x, y) => Math.hypot(x - controls.target.x, y + controls.target.z) < 350;   // down in the street, only what is near
   labels.draw({ patient: !force, camera, dist: D, trains: low ? S.list.filter(v => v === t || !v.pos.deep && by(v.pos.x, -v.pos.z)) : S.list, groups: low ? net.groups.filter(g => g === S.group || by(g.x, g.y)) : net.groups, streets, landmarks: low ? [] : city.landmarks, towns: city.towns, counties: city.counties, tall: city.scale, selected: t, planes: planes?.object.visible ? planes : null, plane: S.plane, focusGroup: S.group, only: S.only, night: S.night, photo: city.earth.amount > .5, tag,
@@ -457,7 +457,7 @@ function someone(px, py) {
 /** Show the person, dock, street or neighborhood under a tap. */
 function tapStreet(px, py) {
   const hit = someone(px, py); if (hit) return act.person(hit);
-  const ray = new THREE.Raycaster(), at = new THREE.Vector3(); ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), camera); hills?.bend(ray.ray);
+  const ray = new THREE.Raycaster(), at = new THREE.Vector3(); ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), camera); const seen = ray.ray.clone(); hills?.bend(ray.ray);
   if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return;
   const reach = Math.max(15, camera.position.distanceTo(at) * .025), d = flows.bikes?.on && dist() < 6500 && docks.nearest(at.x, -at.z, reach * .8); if (d) return act.dock(d);
   const gate = flows.cars?.on && gates.nearest(at.x, -at.z, reach * .8); if (gate) return act.dock(gate);
@@ -467,12 +467,21 @@ function tapStreet(px, py) {
   if (best) return act.street(best);
   if (firms?.on && !painted() && dist() >= 9000) return toast('Zoom in to tap a company.');
   const homely = people?.on && people.homes; if (homely && dist() < 3000) {
-    const p = touched(ray, city) || at, lot = homes.nearest(p.x, -p.z, 38); if (lot) return act.home(lot);
+    ray.ray.copy(seen); const p = touched(ray, city, hills) || at, lot = homes.nearest(p.x, -p.z, 38); if (lot) return act.home(lot);
   }
   const school = schools?.on && schools.nearest(at.x, -at.z, reach * .4); if (school) return act.school(school, dist() > 3000);
   if (schools?.on) { const spot = { x: at.x, y: -at.z }, list = schools.over(spot.x, spot.y); return list.length ? act.district(list, spot) : null; }
   const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (homely) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 3000) : toast(`We don’t have home prices for ${a.hood.name}.`); if (a.hood.mix) return act.area(a);
   toast(a.hood.kind === 'beyond' ? `${a.hood.name} is outside the Census Bureau’s New York metro area, so it only has home prices.` : a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
+}
+/** A name as short and plain as the signs have it, so that "42nd Street", "Times Square" and "St. George" are found the way people write them. */
+const SIGNS = { street: 'st', streets: 'st', sts: 'st', avenue: 'av', avenues: 'av', avs: 'av', ave: 'av', square: 'sq', heights: 'hts', center: 'ctr', centre: 'ctr', boulevard: 'blvd', parkway: 'pkwy', highway: 'hwy', road: 'rd', place: 'pl', turnpike: 'tpke', washington: 'wash', saint: 'st', mount: 'mt', junction: 'jct', drive: 'dr', lane: 'ln', fort: 'ft', first: '1', second: '2', third: '3', fourth: '4', fifth: '5', sixth: '6', seventh: '7', eighth: '8', ninth: '9', tenth: '10' };
+const words = t => t.toLowerCase().replace(/[.'’]/g, '').replace(/[^a-z0-9&]+/g, ' ').trim(), plainly = t => words(t).replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').replace(/\b(e|w)(?:a|e)st (?=\d)/g, '$1 ').replace(/\b[a-z]+\b/g, w => SIGNS[w] || w);
+/** Stations by what somebody types, best first. The last word may be unfinished ("times squ"). */
+function stationsBy(typed) {
+  const raw = words(typed), last = raw.split(' ').pop(), whole = last.length > 1 && Object.keys(SIGNS).find(k => k.startsWith(last)), all = [...new Set([raw, plainly(typed), ...whole ? [plainly(raw.slice(0, raw.length - last.length) + whole)] : []])].filter(Boolean);
+  const good = g => { g.plainly ??= [words(g.name), plainly(g.name)].map(n => ` ${n} `); let best = 0; for (const s of all) for (const n of g.plainly) if (n.includes(s)) best = Math.max(best, 1 + 4 * n.startsWith(' ' + s) + 2 * n.includes(' ' + s) + n.includes(` ${s} `)); return best; };
+  return net.groups.map(g => [good(g), g]).filter(v => v[0]).sort((a, b) => b[0] - a[0] || b[1].routes.length - a[1].routes.length).map(v => v[1]);
 }
 const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
 const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools', 'public_schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
@@ -593,8 +602,7 @@ function input() {
   };
   const list = $('results'), q = $('q');
   const fill = () => {
-    $('search').classList.toggle('typed', !!q.value.trim()); const s = q.value.trim().toLowerCase().replace(/street/g, 'st').replace(/avenue/g, 'av'), hit = s ? net.groups.filter(g => g.name.toLowerCase().includes(s)) : [];
-    hit.sort((a, b) => b.name.toLowerCase().startsWith(s) - a.name.toLowerCase().startsWith(s) || b.routes.length - a.routes.length);
+    $('search').classList.toggle('typed', !!q.value.trim()); const s = q.value.trim().toLowerCase(), hit = stationsBy(s);
     list.replaceChildren(...hit.slice(0, 12).map(g => { const li = document.createElement('li'), b = document.createElement('button'), r = document.createElement('span'); r.className = 'bullets'; r.append(...g.routes.map(k => sheet.badge(k === 'S' ? 'GS' : k === 'SIR' ? 'SI' : k, true))); b.append(g.name, r); b.onclick = () => { $('search').close(); act.station(g); }; li.append(b); return li; }));
     const found = s.length > 1 && firms?.on ? firms.search(q.value.trim().toLowerCase()) : [];
     list.append(...found.map(f => { const li = document.createElement('li'), b = document.createElement('button'), t = document.createElement('small'); t.textContent = firms.industries[f.trade]; b.append(f.name, t); b.onclick = () => { $('search').close(); if (firms.trade !== null) { firms.choose(null, null); key(); } act.site(f.site, f); }; li.append(b); return li; }));
@@ -635,7 +643,7 @@ async function start() {
   await Promise.all([(params.has('still') ? Promise.all([rails, city.water.waves]) : land).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);

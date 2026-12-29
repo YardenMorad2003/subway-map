@@ -20,8 +20,8 @@ const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1.,
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
-/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js). */
-export const opening = { has: null };
+/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js). `near(x, y)`: whether any cut is within 64 m or so. `over(x, y)`: whether a place lies between the rims of a cut, on its bridges too. */
+export const opening = { has: null, near: () => false, over: () => false };
 let known, live = null; export const sunk = new Promise(r => { known = r; });
 /** A ramp that comes down a bank: a strip of asphalt under its cars. `pts`: [x, y, height] on the map, `wide` in metres. From bridges.js, once it has asked `sunk` for the heights. */
 export function ramp(pts, wide) {
@@ -199,6 +199,9 @@ export class Cuts {
     opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
       const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx;
       if (abs(along) <= 11 && p.d > .8 && off < (p.tl || p.fl) + .6 && off > -(p.tr || p.fr) - .6 && !r.bridges.some(([s0, s1]) => r.cum[i] + along > s0 && r.cum[i] + along < s1)) return true; } return false; };
+    const close = new Set(); for (const k of all.keys()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) close.add(k + a * 4096 + b); opening.near = (x, y) => close.has(Math.floor(x / 64) * 4096 + Math.floor(y / 64));
+    opening.over = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
+      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs((x - p.x) * tx + (y - p.y) * ty) <= 11 && p.d > .8 && off < (p.tl || p.fl) + 1.5 && off > -(p.tr || p.fr) - 1.5) return true; } return false; };
     const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
     live = this;
     known(grid.size ? (x, y, dx = 0, dy = 0) => { let deep = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
