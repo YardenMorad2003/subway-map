@@ -10,14 +10,18 @@
 import * as THREE from 'three';
 import { floored } from './railway.js';
 import { lean } from './bytes.js';
+import { pieces } from './helper.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
+const STONY = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]];   // marks the walls of a highway: stone
 const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1., 0., 1.)';   // metres: beyond this the map is as flat as before; a bridge's depth; the low wall on the rim; the colour that marks an opening for hills.js
 
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
+/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js). */
+export const opening = { has: null };
 let known, live = null; export const sunk = new Promise(r => { known = r; });
 /** A ramp that comes down a bank: a strip of asphalt under its cars. `pts`: [x, y, height] on the map, `wide` in metres. From bridges.js, once it has asked `sunk` for the heights. */
 export function ramp(pts, wide) {
@@ -106,7 +110,12 @@ export class Cuts {
         } else if (kind == ${WALL} || kind == ${PARAPET} || kind == ${PORTAL} || kind == ${UNDER}) {   // q: metres along, metres above the floor. w: the wall's height
           float streak = cloud(vec2(q.x * 1.6, q.y * .2 + 3.)), damp = cloud(vec2(q.x * .13, 9.));
           base = vec3(.42, .405, .375) * (.80 + .28 * grime) * (.92 + .16 * grain); base *= 1. - .28 * smoothstep(.5, .95, streak) * near;
-          if (kind == ${WALL}) { base *= 1. - .30 * line(mod(q.x, 6.) - 3., .012, a) * step(a, .1); base = mix(base, vec3(.22, .24, .17), smoothstep(1.6 + damp, .1, q.y) * .5); base = mix(base, vec3(.30, .26, .21), .35 * smoothstep(vAt.w - .5 - damp, vAt.w, q.y)); }   // joints, the damp green foot, rust from the rim
+          if (kind == ${WALL} && vRoad.x > .5) {   // a highway's wall: courses of rough grey stone, as along the parkways and the expressways of the 1940s and 50s (made up for all of them)
+            float row = floor(q.y / .46), u = q.x / .92 + mod(row, 2.) * .5 + fract(sin(row * 12.9898) * 43758.5) * .3, block = fract(sin(dot(vec2(floor(u), row), vec2(127.1, 311.7))) * 43758.5);
+            vec2 in_ = vec2(fract(u) * .92, mod(q.y, .46)); float joint = min(min(in_.x, .92 - in_.x), min(in_.y, .46 - in_.y));
+            base = mix(vec3(.30, .29, .27), vec3(.44, .41, .37), block) * (.85 + .3 * grain) * mix(.55, 1., min(1., smoothstep(.0, .035, joint) + smoothstep(.05, .5, a)));
+            base = mix(base, vec3(.20, .22, .16), smoothstep(1.4 + damp, .1, q.y) * .45);
+          } else if (kind == ${WALL}) { base *= 1. - .30 * line(mod(q.x, 6.) - 3., .012, a) * step(a, .1); base = mix(base, vec3(.22, .24, .17), smoothstep(1.6 + damp, .1, q.y) * .5); base = mix(base, vec3(.30, .26, .21), .35 * smoothstep(vAt.w - .5 - damp, vAt.w, q.y)); }   // joints, the damp green foot, rust from the rim
           if (kind == ${PARAPET}) base *= 1.06 - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1);
           if (kind == ${UNDER}) base *= .5;
           if (kind == ${PORTAL}) { float t = vAt.w > 6. ? (abs(q.x) < 4. ? 2. : 6.) : 2., u = abs(abs(q.x) - t), arch = 4.6 - 1.1 * smoothstep(1.0, 2.1, u) * smoothstep(1.0, 2.1, u); if (vAt.w < 0.) { u = min(vRoad.y > .5 ? abs(q.x - vRoad.x) - vRoad.y * .5 + 1.3 : 9., vRoad.w > .5 ? abs(q.x - vRoad.z) - vRoad.w * .5 + 1.3 : 9.); arch = 4.7; } base = mix(vec3(.012, .012, .014), base, smoothstep(0., .12, max(u - 2.1, q.y - arch))); base *= 1. - .25 * line(q.y - 5., .05, a); }
@@ -127,7 +136,7 @@ export class Cuts {
         } else if (kind == ${TOP}) {   // a street on a bridge. q: metres along the street, metres across it; w: its width
           float wear = cloud(vPlace.xz * .2), fine = cloud(vPlace.xz * 2.1), walk = min(2.8, vAt.w * .2), edge = min(q.y, vAt.w - q.y);
           base = mix(vec3(.105, .107, .11), vec3(.15, .15, .147), wear) * (.85 + .3 * grain) * (.92 + .16 * fine);
-          if (vAt.w > 11.) base = mix(base, vec3(.62, .46, .07), max(line(q.y - vAt.w * .5 - .14, .05, a), line(q.y - vAt.w * .5 + .14, .05, a)) * (1. - smoothstep(.5, 1.6, fw.y)) * .85);
+          if (vAt.w > 11. && vAt.w < 40.) base = mix(base, vec3(.62, .46, .07), max(line(q.y - vAt.w * .5 - .14, .05, a), line(q.y - vAt.w * .5 + .14, .05, a)) * (1. - smoothstep(.5, 1.6, fw.y)) * .85);
           if (edge < walk) { base = vec3(.50, .49, .46) * (.9 + .2 * grain) * (1. - .25 * line(mod(q.x, 1.5) - .75, .012, a) * step(a, .1)); if (edge > walk - .18) base = vec3(.42, .42, .40); }
         } else if (kind == ${PLATFORM}) {   // q: metres along, metres across from the edge. w: 1 the top, 0 its side
           base = vec3(.36, .35, .33) * (.84 + .22 * grime); if (vAt.w > .5) { base = mix(base, vec3(.62, .48, .10), line(q.y - .38, .22, a)); base *= 1. - .25 * line(mod(q.x, 1.8) - .9, .01, a) * step(a, .08); } else base *= .7;
@@ -139,20 +148,21 @@ export class Cuts {
   }
   /** Without the file nobody has to wait for it. */
   none() { known(null); }
-  build(data, net) {
-    const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
+  /** In pieces of a few milliseconds, so that the page does not stand still while it opens. */
+  async build(data, net) {
+    const rest = pieces(); const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
       const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
       const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
         if (k) { const l = c.tl || c.fl, w = l + (c.tr || c.fr), a = way(l), b = way(l - w), ux = (a[0] - b[0]) / w, uy = (a[1] - b[1]) / w; spot = (off, h, shift = 0) => [a[0] + ux * (off - l) + c.tx * shift, a[1] + uy * (off - l) + c.ty * shift, h]; }   // a street is straight also where the cut bends below it
         return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
       for (let i = 0; i + 1 < S.length; i++) {
-        const A = cross[i], B = cross[i + 1], covered = !!S[i].covered, s0 = A.s, s1 = B.s, quad = (to, kind, w, ...c) => f.face(c.map(([e, off, h]) => e.spot(off, h)), to, c.map(v => v[3]), kind, w);
+        const A = cross[i], B = cross[i + 1], covered = !!S[i].covered, s0 = A.s, s1 = B.s, quad = (to, kind, w, ...c) => f.face(c.map(([e, off, h]) => e.spot(off, h)), to, c.map(v => v[3]), kind, w, r.kind === HIGHWAY ? STONY : null);
         if (r.kind === HIGHWAY) { f.face([A.spot(A.fl, -A.d), B.spot(B.fl, -B.d), B.spot(-B.fr, -B.d), A.spot(-A.fr, -A.d)], up, [[A.fl, s0], [B.fl, s1], [-B.fr, s1], [-A.fr, s0]], ROAD, A.n, alike(A, B) ? [A.c, B.c, B.c, A.c] : [A.c, A.c, A.c, A.c]);
           if (A.c[3] && alike(A, B) && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
         } else quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
         for (const [q, fl, tl, to] of [[1, 'fl', 'tl', A.right], [-1, 'fr', 'tr', A.left]]) {
-          if (!(A[tl] && B[tl])) continue; const slope = (A[tl] - A[fl] + B[tl] - B[fl]) / 2 > 2.2, lean = [to[0], to[1], .6];
+          if (!(A[tl] && B[tl])) continue; const run = (A[tl] - A[fl] + B[tl] - B[fl]) / 2, slope = run > (r.kind === HIGHWAY ? max(2.2, 1.5 * (A.d + B.d) / 2) : 2.2), lean = [to[0], to[1], .6];
           quad(lean, covered ? UNDER : slope ? SLOPE : WALL, (A.d + B.d) / 2, [A, q * A[fl], -A.d, [s0, 0]], [B, q * B[fl], -B.d, [s1, 0]], [B, q * B[tl], 0, [s1, B.d]], [A, q * A[tl], 0, [s0, A.d]]);
           if (covered) continue;
           if (!slope && min(A.d, B.d) > 1.2) {   // the low wall on the rim
@@ -163,7 +173,7 @@ export class Cuts {
         const lidded = (a, b, c, d) => lid.face([A.spot(a, LID), B.spot(b, LID), B.spot(c, LID), A.spot(d, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
         if (covered) {
           lidded(A.L + A.ll, B.L + B.ll, -B.R - B.lr, -A.R - A.lr);
-          if (r.kind === HIGHWAY && s1 - s0 <= 60) top.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[A.L, 0], [B.L, s1 - s0], [-B.R, s1 - s0], [-A.R, 0]], TOP, s1 - s0);   // the ground's picture shows the highway here as it lay before: a street of our own on the bridge
+          if (r.kind === HIGHWAY && s1 - s0 <= 130) top.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[A.L, 0], [B.L, s1 - s0], [-B.R, s1 - s0], [-A.R, 0]], TOP, s1 - s0);   // the ground's picture shows the highway here as it lay before: a street of our own on the bridge
           quad(down, UNDER, 0, [A, A.L, -DECK, [0, 0]], [B, B.L, -DECK, [0, 0]], [B, -B.R, -DECK, [0, 0]], [A, -A.R, -DECK, [0, 0]]);
           for (const [E, out, inn, shift] of [[A, A.back, A.on, THICK], [B, B.on, B.back, -THICK]]) {   // girder and wall along both edges of the bridge
             const l = E.L + THICK, rr = -E.R - THICK, wide = l - rr, at = (off, h, shift = 0) => E.spot(off, h, shift), top = RIM + .1;
@@ -183,8 +193,12 @@ export class Cuts {
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
       r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.topMaterial, -.9); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
-      this.runs.push(r);
+      this.runs.push(r); await rest();
     }
+    const all = new Map(); for (const r of this.runs) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!all.has(k)) all.set(k, []); all.get(k).push([r, i]); });
+    opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
+      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx;
+      if (abs(along) <= 11 && p.d > .8 && off < (p.tl || p.fl) + .6 && off > -(p.tr || p.fr) - .6 && !r.bridges.some(([s0, s1]) => r.cum[i] + along > s0 && r.cum[i] + along < s1)) return true; } return false; };
     const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
     live = this;
     known(grid.size ? (x, y, dx = 0, dy = 0) => { let deep = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {

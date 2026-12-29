@@ -1,0 +1,109 @@
+// What stands under the roads that lead onto the great bridges (round six, job 152). The city's plan gives these approaches only as raised decks, which bridge-shapes.js sets on steel posts like any raised highway.
+// Here the approaches of the Brooklyn Bridge and the Manhattan end of the Queensboro become what they are, walls of stone with a row of arches, and the steel of the others takes the paint of its bridge.
+//
+// Measured (bridge-ends-data.js, by tools/bridges/ends.py): where the deck runs, how wide and how high it is, and the streets of the plan that pass below; an arch over such a street is open.
+// By eye, after the survey's photographs (Library of Congress, HAER NY-18, NY-127, NY-19): that there are arches, their rhythm of about 11 m, piers, cornice and parapet. Which arches are closed is not known:
+// all others are shown closed with a dark wall set back, so a street the plan does not know ends at such a wall.
+import { MEASURED } from './bridge-ends-data.js';
+const { min, max, abs, round, hypot, sqrt } = Math;
+
+/** What each approach is: `stone` from s to s (in the bridge's coordinates) with its colours, `steel` with the paint of the posts and girders there. `glass`: arches closed with windows, as the market below the Queensboro. */
+const KIND = {
+  'Brooklyn-1': { stone: [-940, -547], tones: ['#79716a', '#8e867c', '#3b3733'], more: [-585, -690, -745, -905] },   // more: streets that pass below and that the plan lacks there, from memory of the place: Water, Rose, William Street, Park Row's lanes
+  'Brooklyn1': { stone: [547, 830], tones: ['#79716a', '#8e867c', '#3b3733'], more: [575, 700] },   // Front or York Street, Washington Street
+  'Manhattan-1': { steel: [-830, -460], paint: '#42525f', stone: [-1040, -830], tones: ['#8f8a80', '#a39d92', '#3d3a36'] },
+  'Manhattan1': { steel: [460, 900], paint: '#42525f' },
+  'Williamsburg-1': { steel: [-900, -430], paint: '#727a7f' }, 'Williamsburg1': { steel: [430, 900], paint: '#727a7f' },
+  'Queensboro-1': { stone: [-790, -568], tones: ['#9a8f7f', '#aea392', '#2a3134'], glass: [-668, -568], bay: 12.5 },
+  'Queensboro1': { steel: [570, 1100], paint: '#6d675d' },
+};
+const LIST = MEASURED.map(m => ({ ...m, ...KIND[m.name + m.side] })).filter(m => m.stone || m.steel);
+const so = (m, x, y) => [(x - m.at[0]) * m.way[0] + (y - m.at[1]) * m.way[1], -(x - m.at[0]) * m.way[1] + (y - m.at[1]) * m.way[0]];
+/** The deck of an approach at s: [one edge, the other, height]. Where a ramp joins, the plan's outline bulges; the narrower of the neighbours is the road itself. */
+function deck(m, s) {
+  const r = m.rows, x = max(0, min(r.length - 1.001, (s - r[0][0]) / 10)), i = Math.floor(x), t = x - i, a = r[i], b = r[i + 1], lo = k => max(...[k - 1, k, k + 1].map(j => r[max(0, min(r.length - 1, j))][1])), hi = k => min(...[k - 1, k, k + 1].map(j => r[max(0, min(r.length - 1, j))][2]));
+  return [lo(i) + (lo(i + 1) - lo(i)) * t, hi(i) + (hi(i + 1) - hi(i)) * t, a[3] + (b[3] - a[3]) * t];
+}
+
+/** The Manhattan Bridge's entrance at the Bowery: an arch of pale granite through which the road passes, and a colonnade that curves forward from it on both sides and ends in two pylons.
+ *  Where it stands is read from the deck's landing (ARCH: s, o). Its sizes are by eye after photographs, not measured: the arch about 24 m wide and 17 m high, columns of 9.5 m. */
+const ARCH = [-1052, 1];
+function entrance(g, fine, { STONE }) {
+  const [S, M] = ARCH, stone = '#a39c8f', light = '#b0a99c', shade = '#8d867a'; g.color(stone, STONE);
+  g.wall([[M - 12, -.3], [M + 12, -.3], [M + 12, 13.4], [M - 12, 13.4]], [g.arch(M, 5.6, .03, 6.6, 12.0, false, fine ? 12 : 6)], S, 8.4);
+  g.color(light, STONE); g.block(S, M, 13.4, 14.2, 9.6, 25.4); g.block(S, M, 14.2, 17, 7.6, 16, 7.2, 15.4); g.block(S, M, 17, 17.5, 8.2, 16.8);   // cornice and attic
+  for (const e of [-1, 1]) for (const o of [-10.4, -7.2, 7.2, 10.4]) { g.color(light, STONE); g.block(S + e * 4.5, M + o, 1.6, 12.6, .95, .95, .8, .8, false); g.color(shade, STONE); g.block(S + e * 4.5, M + o, -.3, 1.6, 1.4, 1.4); g.block(S + e * 4.5, M + o, 12.6, 13.4, 1.3, 1.3); }   // columns before both faces
+  for (const q of [-1, 1]) {
+    const at = t => [S - 4 - 25 * (1 - Math.cos(t * 1.5)), M + q * (13.2 + 20 * Math.sin(t * 1.5))], n = 7, top = 9.5; let was = at(0);
+    for (let k = 0; k <= n; k++) {
+      const p = at(k / n); if (k) { g.color(light, STONE); g.beam([was[0], was[1], top + .75], [p[0], p[1], top + .75], 1.5, 1.5, null, false); if (fine) { g.color(stone, STONE); g.beam([was[0], was[1], top + 1.95], [p[0], p[1], top + 1.95], .5, .9, null, false); } }
+      for (const e of fine ? [-.5, .5] : [0]) { const dx = p[0] - S + 22, dy = (p[1] - M), l = hypot(dx, dy) || 1, c = [p[0] + dx / l * e, p[1] + dy / l * e]; g.color(light, STONE); g.block(c[0], c[1], .9, top, .8, .8, .68, .68, false); g.color(shade, STONE); g.block(c[0], c[1], -.3, .9, 1.15, 1.15); }   // a pair of columns, one behind the other
+      was = p;
+    }
+    const end = at(1); g.color(stone, STONE); g.block(end[0] - 1.5, end[1] + q * .5, -.3, top + 2.4, 4.4, 4.4); g.color(light, STONE); g.block(end[0] - 1.5, end[1] + q * .5, top + 2.4, top + 3.1, 5, 5);   // the pylon at its end
+  }
+}
+
+/** Raised roads that are no approach of a great bridge and have a structure of their own. path: the road's middle as [x, y, height of the deck] on the map, read from the lanes in bridges.json; wide: metres across.
+ *  `arches`: Riverside Drive's viaduct over the valley of 125th Street, a row of steel arches on steel towers (1901). Known: its line and height. By eye after photographs: spans of about 20 m, the arches' rise, the paint.
+ *  The others only take a paint: the Henry Hudson Parkway's steel viaduct below it is dark green. */
+const ROADS = [
+  { arches: 19.8, paint: '#78827c', wide: 17, path: [[-938, 9655, 21], [-922, 9683, 24], [-903, 9719, 24], [-875, 9769, 24], [-826, 9857, 23], [-788, 9926, 21], [-749, 9996, 18], [-736, 10020, 13.5]] },
+  { paint: '#4c5852', wide: 27, path: [[-990, 9756, 6], [-925, 9841, 8], [-845, 9958, 10], [-801, 10021, 9], [-758, 10090, 9], [-715, 10165, 10]] },
+];
+/** How far x, y lies from the middle of a road of ROADS. */
+const off = (r, x, y) => { let d = 1e9; for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], b = r.path[i], dx = b[0] - a[0], dy = b[1] - a[1], k = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); d = min(d, hypot(a[0] + dx * k - x, a[1] + dy * k - y)); } return d; };
+/** Places every `step` metres along a path, the ends included: [x, y, h, tx, ty]. */
+function along(path, step) {
+  let L = 0; for (let i = 1; i < path.length; i++) L += hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); const n = max(1, round(L / step)), out = [];
+  for (let k = 0; k <= n; k++) { let d = L * k / n; for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], l = hypot(b[0] - a[0], b[1] - a[1]); if (d <= l + 1e-6 || i === path.length - 1) { const t = min(1, d / l); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l]); break; } d -= l; } }
+  return out;
+}
+function arches(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
+  const at = along(r.path, r.arches), half = r.wide / 2 - 1.3, spot = (p, o, h) => P(p[0] - X - p[4] * o, p[1] - Y + p[3] * o, h), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  for (let i = 0; i < at.length; i++) {
+    const p = at[i], side = [-p[4], 0, -p[3]], fwd = [p[3], 0, -p[4]]; g.color(r.paint, STEEL);
+    for (const q of [-1, 1]) { g.bar(spot(p, q * half, .6), spot(p, q * half, p[2] - 1.5), 1.0, 1.0, side, false, false); if (fine) { g.color('#8d8a83', CONCRETE); g.bar(spot(p, q * half, -.3), spot(p, q * half, .7), 1.9, 1.9, side, true, false); g.color(r.paint, STEEL); } }   // a tower of two columns, braced
+    g.bar(spot(p, -half, p[2] - 2.1), spot(p, half, p[2] - 2.1), .5, 1.2, fwd, false, false); const low = p[2] - 11.5;
+    if (low > 3) { g.bar(spot(p, -half, low), spot(p, half, low), .4, .6, fwd, false, false); if (fine) for (let y = 1; y + 3 < low; y += 7) { const top = min(low, y + 7); g.bar(spot(p, -half, y), spot(p, half, top), .3, .3, fwd, false); g.bar(spot(p, half, y), spot(p, -half, top), .3, .3, fwd, false); } }
+    if (!i) continue; const a = at[i - 1], n = fine ? 8 : 4;
+    for (const q of [-1, 1]) {
+      g.bar(spot(a, q * half, a[2] - 1.3), spot(p, q * half, p[2] - 1.3), .45, 1.5, null, false, false);   // the girder under the road's edge
+      const rise = min(9.6, min(a[2], p[2]) - 5.5); if (rise < 4) continue; let was = null;
+      for (let k = 0; k <= n; k++) { const t = k / n, m = mix(a, p, t), h = m[2] - 2 - rise + rise * Math.sin(Math.PI * t), c = spot([m[0], m[1], 0, p[3], p[4]], q * half, h); if (was) g.bar(was, c, .5, .9, null, false, false); if (fine && k && k < n) g.bar(c, spot([m[0], m[1], 0, p[3], p[4]], q * half, m[2] - 2), .28, .28, null, false); was = c; }   // the arch and the posts that stand on it
+    }
+  }
+}
+
+export const ends = {
+  /** True where a post of a raised deck would stand inside a stone approach. x, y in metres on the map. */
+  solid(x, y) { for (const r of ROADS) if (r.arches && off(r, x, y) < r.wide / 2 + 4) return true; for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
+  /** The paint of the steel under a raised deck at x, y where that is the approach of a great bridge. */
+  paint(x, y) { for (const r of ROADS) if (off(r, x, y) < r.wide / 2 + 2) return r.paint; for (const m of LIST) if (m.steel) { const [s, o] = so(m, x, y); if (s > m.steel[0] && s < m.steel[1] && abs(o) < 30) return m.paint; } return null; },
+  /** The same for a whole deck with the corners `all`, X and Y from the map's origin: the paint, if a third of the deck lies in such an approach. */
+  tint(all, X, Y) { let hit = 0, n = 0, c = null; for (let i = 0; i < all.length; i += max(1, all.length >> 4)) { n++; const v = ends.paint(X + all[i][0], Y + all[i][1]); if (v) { hit++; c = v; } } return hit * 3 >= n ? c : null; },
+  /** What stands under the raised roads of ROADS that begin in the square `key` of X, Y. P turns x, y, h of that square into a place. */
+  under(g, key, fine, MADE, P, X, Y) { for (const r of ROADS) if (r.arches && Math.floor(r.path[0][0] / 1000) + '_' + Math.floor(r.path[0][1] / 1000) === key) arches(g, r, fine, MADE, P, X, Y); },
+  /** The stone approaches of the bridge that g builds, into its frame. MADE: the materials of bridge-shapes.js. */
+  build(g, fine, MADE) {
+    const { STONE, STEEL } = MADE;
+    if (g.b.name === 'Manhattan') entrance(g, fine, MADE);
+    for (const m of LIST) if (m.stone && m.name === g.b.name) {
+      const [a, c] = m.stone, [stone, light, dark] = m.tones, n = max(1, round((c - a) / (m.bay || 11.5))), l = (c - a) / n, open = [...m.under.map(u => u[0]), ...(m.more || [])], H = s => deck(m, s)[2];
+      for (let k = 0; k < n; k++) {
+        const s0 = a + k * l, s1 = s0 + l, sm = (s0 + s1) / 2, d = deck(m, sm), h0 = H(s0), h1 = H(s1), low = min(h0, h1), half = min(4.4, l / 2 - 1.5), crown = low - 1.9, spring = max(2.4, crown - half), arched = low > 6.4, through = arched && open.some(s => abs(s - sm) <= l / 2), glass = m.glass && sm > m.glass[0] && sm < m.glass[1], wide = d[1] - d[0], mid = (d[0] + d[1]) / 2;
+        for (const q of [-1, 1]) {
+          const o = (q < 0 ? d[0] : d[1]) + q * .25; g.color(stone, STONE);
+          g.wall([[s0, -.3], [s1, -.3], [s1, h1 + 1], [s0, h0 + 1]], arched ? [g.arch(sm, half, .03, spring, crown, false, fine ? 10 : 5)] : [], o, .9, false);
+          if (arched && !through) { g.color(glass ? '#27343a' : dark, glass ? STEEL : STONE); g.block(sm, o - q * 1.2, 0, crown, half * 2 + .5, .3, half * 2 + .5, .3, false);   // the wall that closes the arch, set back; glass with bars for the market
+            if (glass && fine) { g.color('#8b8578', STEEL); for (const e of [-.5, 0, .5]) g.beam([sm + e * half, o - q * 1.0, 0], [sm + e * half, o - q * 1.0, spring + (crown - spring) * sqrt(1 - e * e)], .14, .14, g.O, false); for (const y of [.35, .7]) g.beam([sm - half, o - q * 1.0, spring * y * 1.2], [sm + half, o - q * 1.0, spring * y * 1.2], .14, .14, g.O, false); } }
+          g.color(light, STONE); g.block(s0, o + q * .5, -.3, h0 - .9, 2.3, .7, 1.9, .5, true);   // a pier between two arches
+          if (k === n - 1) g.block(s1, o + q * .5, -.3, h1 - .9, 2.3, .7, 1.9, .5, true);
+          if (fine) { g.beam([s0, o + q * .5, h0 - .55], [s1, o + q * .5, h1 - .55], .6, .5, g.O, false); g.beam([s0, o + q * .1, h0 + 1.08], [s1, o + q * .1, h1 + 1.08], 1.1, .18, g.O, false); }   // cornice, and the stone that covers the parapet
+        }
+        g.color(stone, STONE, .8); if (through) for (const s of [s0 + .8, s1 - .8]) g.block(s, mid, -.3, H(s) - .6, 1.6, wide - .6, 1.6, wide - .6, false);   // the sides of the way through
+      }
+      g.color(stone, STONE); for (const s of [a, c]) { const d = deck(m, s); if (abs(s) > abs(a + c) / 2) g.block(s, (d[0] + d[1]) / 2, -.3, d[2] + 1, .9, d[1] - d[0] + .5, .9, d[1] - d[0] + .5, false); }   // the low end is closed
+    }
+  },
+};

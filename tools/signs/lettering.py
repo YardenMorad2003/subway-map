@@ -96,7 +96,7 @@ def ink(row, wall):
     if row.get('colour'): return row['colour']
     w = np.asarray(wall, float); light = float(w @ (.2126, .7152, .0722)); k = row['style']
     if k == 'carved' and row.get('gilt'): return 'c9a24a'
-    if k == 'carved': return hexed(w * .34 if light > .11 else np.minimum(w * 2.6 + .05, .8))   # the shadow in the cut; on dark stone the cut shows lighter
+    if k == 'carved': return hexed(w * .26 if light > .11 else np.minimum(w * 2.6 + .05, .8))   # the shadow in the cut; on dark stone the cut shows lighter
     if k == 'painted': return 'e9e4d6' if light < .3 else '2a2723'
     return dict(bronze='6a5233' if light > .16 else 'a8875a', steel='c9ccd0' if light < .45 else '5d6268', gilt='c9a24a', neon='ff5a3c', roof='e8e6e0', bulbs='ffd9a0')[k]
 

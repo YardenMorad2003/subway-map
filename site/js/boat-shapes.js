@@ -116,6 +116,28 @@ const SHAPES = {
     const h = 13; k.hull([[-145, 8, 18, h], [-120, 17, 20, h], [-60, 20, 20, h], [70, 20, 20, h], [110, 11, 18, h + 1], [134, 3, 11, h + 3], [145, .3, 3, h + 5]], '#2a4a6b', { deck: '#7a4a3e' }); const tall = [3, 5, 5, 6, 6, 6, 5, 6, 6, 5, 5, 4, 3]; tall.forEach((t, i) => { const x = -112 + i * 17.6 + (i > 3 ? 14 : 0); if (x < 128) k.box(x, x + 13, h + .8, h + .8 + t * 2.6, -Math.min(19.4, i > 10 ? 13 : 19.4), Math.min(19.4, i > 10 ? 13 : 19.4), '#a0a4a6', M.BOXES); });
     k.box(-42, -30, h, h + 27, -15, 15, '#eceeec', M.PANES); k.box(-41, -31, h + 27, h + 30, -20, 20, '#eceeec', M.PANES); k.box(-138, -126, h, h + 15, -7, 7, '#eceeec'); k.box(-136, -129, h + 15, h + 22, -4, 4, '#2a4a6b'); k.bar([-36, h + 30, 0], [-36, h + 39, 0], .5, '#ddd'); k.lamps(-34, h + 28, 20, [-36, h + 39]); k.bar([136, h + 3, 0], [136, h + 14, 0], .4, '#ddd');
   },
+  /** A cruise ship of 292 m, as lies at the piers on the Hudson: white, a dozen decks of cabins with balconies, boats along the sides, one funnel aft. No line's colours or name. */
+  cruise(k) {
+    const h = 9, W = '#f5f6f4'; k.hull([[-146, 10, 17, h], [-126, 17, 19, h], [-60, 19, 19, h], [70, 19, 19, h], [110, 13, 18, h + 1], [134, 5, 12, h + 2.5], [146, .4, 3, h + 4]], W, { deck: '#b9b3a6', stripe: ['#1c3f73', 1.7, .5] });
+    k.house([[-130, 18.6], [96, 18.6], [116, 10.5]], h, h + 12, W, { made: M.PANES, front: M.PANES, roof: '#b9b3a6' }); k.house([[-122, 17.8], [90, 17.8], [106, 10]], h + 12, h + 21, W, { made: M.PANES, front: M.PANES, roof: '#b9b3a6', over: .8 });
+    k.house([[-104, 16.4], [72, 16.4], [86, 9.5]], h + 21, h + 27, W, { made: M.PANES, front: M.TALL, roof: '#c8c2b4', over: .6 }); k.box(84, 91, h + 21, h + 24.6, -21.5, 21.5, W, M.PANES);   // the bridge, with its wings out over the sides
+    k.house([[-68, 6], [-48, 6], [-42, 3]], h + 27, h + 41, '#1c3f73', { lean: 1.6, roof: '#15181a' }); k.box(-66, -45, h + 37, h + 39, -6.2, 6.2, '#f5f6f4'); k.bar([44, h + 27, 0], [41, h + 43, 0], .5, '#e6e8e6'); k.tube(22, 0, h + 27, h + 31.5, 3.2, 2.4, '#f2f3f1'); k.tube(-20, 0, h + 27, h + 30.5, 2.6, 2.0, '#f2f3f1');
+    k.box(-34, 8, h + 27, h + 27.3, -9, 9, '#58b3c8'); k.box(-36, 10, h + 27, h + 27.25, -11, 11, '#d9d2bd');   // the pool on the top deck
+    for (let x = -92; x < 64; x += 14) for (const s of [1, -1]) { k.box(x, x + 10.5, h + 3.4, h + 5.9, s > 0 ? 18.7 : -21.2, s > 0 ? 21.2 : -18.7, '#e8782f'); if (k.fine) k.box(x + .5, x + 10, h + 5.9, h + 6.5, s > 0 ? 18.9 : -21.0, s > 0 ? 21.0 : -18.9, '#f2f3f1'); }
+    if (k.fine) { k.rail([[-104, 16.9], [72, 16.9], [86, 10]], h + 27.1, 1.2); k.rail([[-146, 16.8], [-131, 18.4]], h, 1.2); k.rail([[116, 17.6], [134, 11.6], [145, 3]], h + 1.4, 1.2); for (let x = -98; x < 66; x += 9) k.box(x, x + 5, h + 27.3, h + 27.9, 11.5, 15.5, x % 2 ? '#2d6fa8' : '#f0e6c8'); }
+    k.lamps(88, h + 25, 21.5, [41, h + 43]);
+  },
+  /** Not a boat, but it stands with its feet at the water: one of the two black steel gantries of Gantry Plaza in Long Island City, which lifted the bridges to the railway's car floats. +x looks out over the river; the ground is 1.7 m above the water.
+   *  By eye after free photos: two braced towers, a deep truss across, the machine house on top. The red letters it carries are left out. */
+  gantry(k) {
+    const B = '#17191b', G = 1.7, T = 19.5; for (const z of [11, -11]) { for (const x of [-2.2, 2.2]) for (const w of [-2.2, 2.2]) k.box(x - .3, x + .3, G, T, z + w - .3, z + w + .3, B);
+      for (let y = G; y < T - 1; y += 4.4) { k.box(-2.5, 2.5, y + 4.1, y + 4.4, z - 2.5, z + 2.5, B); if (k.fine) for (const w of [-2.2, 2.2]) { k.bar([-2.2, y, z + w], [2.2, y + 4.2, z + w], .09, B); k.bar([2.2, y, z + w], [-2.2, y + 4.2, z + w], .09, B); k.bar([w, y, z - 2.2], [w, y + 4.2, z + 2.2], .09, B); k.bar([w, y, z + 2.2], [w, y + 4.2, z - 2.2], .09, B); } }
+      k.box(-3, 3, G - .2, G + .5, z - 3, z + 3, '#6f6c66'); }
+    k.box(-2.8, 2.8, T, T + .5, -14, 14, B); k.box(-2.8, 2.8, T + 4.3, T + 4.8, -14, 14, B); for (const x of [-2.7, 2.7]) { for (let z = -14; z <= 14; z += 3.5) k.box(x - .12, x + .12, T, T + 4.8, z - .15, z + .15, B); if (k.fine) for (let z = -14; z < 14; z += 3.5) k.bar([x, T + .4, z], [x, T + 4.4, z + 3.5], .09, B); else k.box(x - .05, x + .05, T + 1.6, T + 3.2, -14, 14, B); }
+    k.house([[-2.4, 4.6], [2.4, 4.6]], T + 4.8, T + 8.2, '#1d1f21', { roof: '#26292b', over: .4 }); k.box(-2.5, 2.5, T + 5.9, T + 7.0, -4.66, -4.6, '#0c0d0e', M.GLASS); k.box(-2.5, 2.5, T + 5.9, T + 7.0, 4.6, 4.66, '#0c0d0e', M.GLASS);
+    for (const z of [6.5, -6.5]) { k.box(2.8, 9.5, T + 3.6, T + 4.2, z - .25, z + .25, B); k.bar([9.2, T + 3.8, z], [2.8, T + .3, z], .12, B); if (k.fine) { k.bar([9.2, T + 3.6, z], [9.2, 4.2, z], .05, '#2c2c2c'); k.bar([5.5, T + 3.6, z], [5.5, 4.2, z], .05, '#2c2c2c'); } }   // the arms out over the water, and the cables that held the bridge
+    k.box(2.5, 11, 3.6, 4.2, -7.5, 7.5, '#3a352f', M.DECK);
+  },
   /** A tanker of 180 m, at anchor. */
   tanker(k) {
     const h = 8; k.hull([[-90, 5, 13, h], [-74, 13, 16, h], [55, 16, 16, h], [74, 9, 14, h + 1], [90, .3, 3, h + 3]], '#7c2f28', { deck: '#8c4a40' }); k.box(-84, -66, h, h + 17, -13, 13, '#eceeec', M.PANES); k.box(-80, -70, h + 17, h + 20, -16, 16, '#eceeec', M.PANES); k.box(-88, -82, h, h + 21, -4, 4, '#2b3038'); k.box(-60, 62, h + 1.4, h + 2.4, -2, 2, '#a9998c'); for (const x of [-30, 6]) k.bar([x, h, 0], [x, h + 14, 0], .5, '#d9d4c8'); if (k.fine) for (let x = -56; x < 60; x += 14) k.box(x, x + .6, h + 1, h + 1.9, -14, 14, '#a9998c'); k.lamps(-72, h + 18, 16, [-75, h + 24]); k.bar([-75, h + 20, 0], [-75, h + 24, 0], .3, '#ddd');
@@ -141,7 +163,7 @@ function sheet(k, a, b, top, belly, colour) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) k.I.push(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j][i], rows[j + 1][i + 1], rows[j + 1][i]);
 }
 /** Half length and half width of each, for wakes. */
-export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
+export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], cruise: [146, 19], gantry: [16, 14], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
 /** @param fine with railings, seats and small parts */
 export function boat(kind, fine) { const k = new Kit(fine); SHAPES[kind](k); return k.done(); }
 /** A floating landing with its roof, bridge to the shore and posts: x along the quay, the bridge runs to -z, `out` metres long. */

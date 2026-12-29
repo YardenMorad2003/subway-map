@@ -2,6 +2,7 @@
 // Measured: outlines, heights, parapets, and the boxes and tanks (tools/shapes/on_roofs.py). A guess: which box is a lift house, a chimney or an air conditioner. Made up: pipes and vents, and where the scan of 2017 was not read also small coolers, ducts, skylights and dishes.
 import { STACKED, plain } from './shapes.js';
 import { PATCH, SIDE, SORT, SPARE } from './roof-models.js';
+import { crowd } from './roof-crowd.js';
 
 const area = (X, Y) => { let a = 0; for (let q = 0, m = X.length; q < m; q++) { const e = (q + 1) % m; a += X[q] * Y[e] - X[e] * Y[q]; } return a / 200; };   // from 0.1 m to m²
 const inside = (X, Y, x, y) => { let on = false; for (let q = 0, m = X.length, e = m - 1; q < m; e = q++) if (Y[q] > y !== Y[e] > y && x < X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])) on = !on; return on; };
@@ -84,6 +85,7 @@ export function tops(d, palette, side, more) {
   for (const B of buildings) {
     const homes = B.kind < 2 || B.kind === 5, taken = [];
     for (const [x0, y0, R, w, d2, turn, h, up] of B.things) { const [x, y, shade] = more ? [x0, y0, settle(R, x0, y0, w, d2 || w, turn)[2]] : settle(R, x0, y0, w, d2 || w, turn); taken.push([x, y, Math.max(w, d2) + 6]); stand(x0, y0, x, y, shade, up, w, d2, turn, h, homes, B.top < 300, B.kind === 3 ? null : B.rgb); }
+    for (const [sort, x, y, top, w, d2, turn, h, rgb] of crowd(B.roofs, B.things.map(v => [v[0], v[1], Math.max(v[3], v[4])]), B.bx, B.by, B.kind)) { spot = [Math.round(x / 10), Math.round(-y / 10)]; taken.push([x, y, Math.max(w, d2) + 6]); put(sort, x, y, top, turn, w, d2, h, rgb || plain(B.rgb)); }   // made-up machines on large bare roofs, the same as city() draws from afar
     spot = null; for (const R of B.roofs) {
       if (!R.flat || R.size < 32 || R.top < 40) continue; const [x0, y0, x1, y1] = R.box, few = more ? Math.min(5, 1 + Math.floor(R.size / 90)) : Math.min(9, 2 + Math.floor(R.size / 70)), way = facing(R);
       for (let k = 0; k < few; k++) {

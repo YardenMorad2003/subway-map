@@ -15,6 +15,10 @@ test('the drawing code knows every kind of lettering the table uses', () => {
   assert.equal(kinds, drawn);
 });
 
+test('with hills a line of words stands at the level of its house', () => {
+  assert.match(read('site/js/lettering.js'), /defines = \{ LETTERED: 1 \}/); assert.match(read('site/js/hills.js'), /#define LETTERED'\) \? 'words'/);
+});
+
 test('the built file of words on buildings is sound', () => {
   const f = new URL('../site/data/lettering.json', import.meta.url); if (!fs.existsSync(f)) return;   // made by tools/signs/lettering.py after the buildings are built
   const list = JSON.parse(fs.readFileSync(f, 'utf8')).list; assert.ok(list.length >= 50);

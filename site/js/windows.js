@@ -12,16 +12,23 @@ export const WINDOWS = `
   /** 1 for the towers of the far skyline. They are seen from the side, so what stands in their glass is the city round about them, clear for kilometres, and hardly any sky. */
   float distant() { return smoothstep(350., 1300., distance(vWall, cameraPosition)) * uReal; }
   /** How high above the horizon the houses behind stand in the glass, or the sky would end at one height on all towers. Made up. */
+  // By day glass is mostly mirror (city.js). Sharp-edged patches of roofs in it, and panes tilted as much as they were for paint, looked like torn paper: so roofs and clouds change softly (soft2), and city.js keeps a fifth of each pane's tilt.
+  float soft2(vec2 q, float k) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(vec3(i, k)), hash(vec3(i + vec2(1., 0.), k)), f.x), mix(hash(vec3(i + vec2(0., 1.), k)), hash(vec3(i + 1., k)), f.x), f.y); }   // chance that changes softly from place to place
+  float rimTone = .5;   // how light the house is that outline() found: 0 dark glass or shade, 1 pale stone in the sun
   float outline(vec3 r) {
     float rim = -1.; vec2 way = normalize(r.xz + vec2(1e-4));
-    for (int k = 0; k < 2; k++) { float d = k == 0 ? 420. : 1300.; vec2 there = vWall.xz + way * d; float t = dot(there, vec2(-way.y, way.x)) / (k == 0 ? 34. : 58.), h = hash(vec3(floor(t), floor(dot(there, way) / 400.), 7. + float(k))); rim = max(rim, (22. + 190. * h * h * h - vWall.y) / d); }
+    for (int k = 0; k < 2; k++) { float d = k == 0 ? 420. : 1300.; vec2 there = vWall.xz + way * d; float t = dot(there, vec2(-way.y, way.x)) / (k == 0 ? 34. : 58.), h = hash(vec3(floor(t), floor(dot(there, way) / 400.), 7. + float(k))); float top = (22. + 190. * h * h * h - vWall.y) / d; if (top > rim) { rim = top; rimTone = fract(h * 37.7); } }
     return max(rim, 0.);
   }
   /** What glass reflects to somebody up in the air: the lower houses round about, dark where they are near and between their streets, hazy where they are far, and only then the sky. So towers get lighter toward their tops. */
   vec3 overlooked(vec3 r) {
-    float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); vec2 q = (vWall.xz + r.xz * far_) / vec2(31., 23.); float roof = .65 * hash(vec3(floor(q), 4.)) + .35 * hash(vec3(floor(q * vec2(3., 4.)), 9.)); vec3 low = vec3(.034, .035, .038) + vec3(.095, .092, .089) * roof * mix(roof * roof, .42, calm());   // roofs and walls in the sun, and the dark between them
+    float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); vec2 q = (vWall.xz + r.xz * far_) / vec2(31., 23.); float calmly = uDay * uReal, roof = mix(.65 * hash(vec3(floor(q), 4.)) + .35 * hash(vec3(floor(q * vec2(3., 4.)), 9.)), .30 + .40 * soft2(q * .6, 4.) + .16 * soft2(q * 1.9, 9.), calmly); vec3 low = vec3(.034, .035, .038) + vec3(.095, .092, .089) * roof * mix(roof * roof, .42, calm());   // roofs and walls in the sun, and the dark between them
     float off = distant(), rim = outline(r);
-    return mix(mix(low, uHaze * .50, 1. - exp(-far_ / mix(1500., 8000., off))), mix(uHaze, uSkyTop, .5), smoothstep(-.03 + .05 * off, .16 + .16 * off, r.y - rim)) * mix(.05, 1., uDay);
+    // The houses that stand in the glass, by day: pale where the sun is on the side one sees in the mirror, dark glass and shade between them; above them the sky as it is that way, paler at the horizon, with a few clouds. Made up, as outline() is.
+    vec2 way = normalize(r.xz + vec2(1e-4)); float sunny = .45 + .55 * smoothstep(-.2, .6, dot(-way, uSunAt.xz)); vec3 walls_ = mix(vec3(.050, .052, .058), vec3(.40, .37, .32), rimTone * rimTone) * sunny;
+    vec3 below = mix(mix(low, uHaze * .50, 1. - exp(-far_ / mix(1500., 8000., off))), walls_, smoothstep(-.16, -.01, r.y) * step(.001, rim));
+    float up = max(r.y - rim * .5, 0.); vec3 sky_ = mix(uHaze * 1.04, uSkyTop, 1. - exp(-up * 2.8)); { vec2 q = way * (1.5 / (r.y + .25)) + vWall.xz * .0011; float n = soft2(q, 61.); sky_ = mix(sky_, uHaze * 1.10 + .03 * uDay, .50 * smoothstep(.50, .86, n) * smoothstep(.02, .18, r.y)); }
+    return mix(below, sky_, smoothstep(-.006 - .03 * off, .012 + .07 * off, r.y - rim)) * mix(.05, 1., uDay);
   }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {

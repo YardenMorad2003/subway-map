@@ -9,7 +9,7 @@ const { sin, cos, max, min, abs, PI } = Math, TURN = 2.39996;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = a => Math.hypot(...a), unit = a => { const l = size(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const curve = (list, at) => { const u = min(max(at, 0), 1) * (list.length - 1), i = min(Math.floor(u), list.length - 2); return list[i] + (list[i + 1] - list[i]) * (u - i); };
 // round: how wide the crown is from its foot to its top. limbs: how many grow from the trunk between `fork` and `top`; rise: how steeply. clumps: the ends of branches, each with `sprays` of leaves, `spray` long. droop: how far they hang.
-export const LEAST = .2, GROWN = 1.7;   // the share of sprays a tree keeps far away, and how much larger they are
+export const LEAST = .2, GROWN = 1.9;   // the share of sprays a tree keeps far away, and how much larger they are
 const FORMS = {
   [AIRY]: { round: [.35, .8, 1, .98, .55], limbs: 7, fork: -.95, top: -.1, rise: .5, clumps: 74, sprays: 5, spray: .40, leaf: 0, droop: .12, trunk: .046, bark: ROUGH },
   [PLANE]: { round: [.5, .92, 1, .86, .42], limbs: 9, fork: -.75, top: .5, rise: .35, clumps: 84, sprays: 5, spray: .35, leaf: 1, droop: .05, trunk: .058, bark: PATCHY },
