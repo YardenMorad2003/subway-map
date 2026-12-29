@@ -3,6 +3,7 @@
 //
 // Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out (some a third, finest one for the last metres: BEST in thing-fine.js), and each of the two is drawn in one go,
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
+import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { opening, sunk } from './cuts.js';
@@ -18,6 +19,7 @@ import { Parked, SPOT } from './cars.js';
 
 const LOW = 63;   // ten full turns added to its angle mark a thing that stands on the road
 const isCar = kind => kind > 8 && kind < 14;
+const STREET = 6;   // metres: an eye lower than this sees the ground twenty times its height away and further so flat that the shadows of lamps, hydrants and bikes there are a pixel thin; only the nearer ones throw theirs then (at 2 m those within 40 m), which keeps some 200,000 triangles out of the two shadow maps of a street view
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
@@ -131,8 +133,8 @@ export class Things {
       const g = geometry(s, new THREE.InstancedBufferGeometry()); g.attributes.tint.normalized = true;
       for (const [name, List, unit] of [['spot', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR), best: best ? make(best, 96) : null }; k.far.customDepthMaterial = this.cast; k.far.castShadow = true;
-    k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n;   // the shadow of a near thing is that of its cheap shape, kept at the end of the list
+    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR), best: best ? make(best, 96) : null, cast: make(rough, NEAR + 96) }; k.far.customDepthMaterial = k.cast.customDepthMaterial = this.cast; k.far.castShadow = k.cast.castShadow = true;
+    k.cast.onBeforeShadow = () => k.cast.geometry.instanceCount = k.cast.n; k.cast.onAfterShadow = () => k.cast.geometry.instanceCount = 0;   // the shadow of a near thing is that of its cheap shape: a list of its own that only the shadow maps draw. From street level it is the only one, see place()
     this.was.x = 1e9;   // write the lists again, now with these
   }
   /** The soft dark spot under a thing, where the sky does not reach. */
@@ -220,27 +222,28 @@ export class Things {
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let tries = 0; tries < 4; tries++) { const faces = this.list(p, ox, oz); this.faces = faces; if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
     this.cars.place(p, ox, oz, (x, z, r) => this.sees(this.seen.planes, x, z, r)); if (this.cars.fleet.missing) w.x = 1e9;   // some shapes are still to be built
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const [q, k] of this.kinds.entries()) if (k) for (const m of k.best ? [k.near, k.far, k.best] : [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
+    for (const [q, k] of this.kinds.entries()) if (k) for (const m of k.best ? [k.near, k.far, k.cast, k.best] : [k.near, k.far, k.cast]) { const n = m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m === k.cast ? 0 : m.n; if (m === k.far) m.castShadow = p.y > STREET; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
     this.under.position.set(ox, 0, oz); this.under.geometry.instanceCount = this.spots; if (this.spots) send(this.under.geometry.attributes.spot, this.spots);
   }
   list(p, ox, oz) {
-    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; this.spots = 0; this.prints.next(); for (const k of this.kinds) if (k) { k.near.n = k.far.n = k.far.all = 0; if (k.best) k.best.n = 0; } const under = this.under.geometry.attributes.spot.array;
+    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; const shade = Math.max(30, p.y * 120 / STREET); this.spots = 0; this.prints.next(); for (const k of this.kinds) if (k) { k.near.n = k.far.n = k.cast.n = 0; if (k.best) k.best.n = 0; } const under = this.under.geometry.attributes.spot.array;
     const add = (m, q, x, z, turn, seed, fade) => { const n = m.n; if (n >= m.most) return; const a = m.geometry.attributes.spot.array, o = n * 4; a[o] = x; a[o + 1] = z; a[o + 2] = turn; a[o + 3] = seed; this.tone(q, seed, m.geometry.attributes.tone.array, o, fade); m.n++; };
+    const hid = behind(this.cover, this.memo ||= new Map(), p.x, -p.z, p.y, 3, 20);   // what houses hide (hidden.js; `cover` is set by city.js) is left out, except close by, where its shadow may reach round a corner
     for (const c of this.cells.values()) {
       if (!c.n || !c.start) continue; const cx = c.i * CELL, cz = -c.j * CELL, x = p.x - cx, y = cz - p.z; if (x < -most || y < -most || x > CELL + most || y > CELL + most) continue;
       const lo = v => Math.max(0, Math.floor((v - most) / PATCH)), hi = v => Math.min(SIDE - 1, Math.floor((v + most) / PATCH));
       for (let a = lo(x); a <= hi(x); a++) for (let b = lo(y); b <= hi(y); b++) {
         const from = c.start[a * SIDE + b], to = c.start[a * SIDE + b + 1]; if (from === to) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > most + 71 || !this.sees(planes, mx, mz, 80 + gap * .04)) continue;
         for (let q = from; q < to; q++) {
-          const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
+          const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04) || hid && d > 40 && hid(X, -Z)) continue;
           const k = this.kinds[kind]; if (!k) { this.kind(kind); continue; } const turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
           if (d < CLOSE[kind] * scale) { add(k.best && d < BEST[kind] * scale && k.best.n < 96 ? k.best : k.near, kind, x, z, turn, kind === 14 && c.names ? d < 70 ? this.prints.board(c.names[0][seed]) : -1 : seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
           if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 64 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
         }
       }
     }
-    for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces + (k.best ? k.best.n * k.best.faces : 0); k.far.all = k.far.n; }
-    for (let o = 0; o < kept; o += 4) { const kind = late[o], c = this.cells.get(late[o + 2] + '_' + late[o + 3]), q = late[o + 1], m = this.kinds[kind].far, n = m.n; m.n = m.all; add(m, kind, c.i * CELL + c.spot[q * 3] - ox, -c.j * CELL + c.spot[q * 3 + 1] - oz, c.spot[q * 3 + 2], c.seed[q], 255); m.all = m.n; m.n = n; }
+    for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces + (k.best ? k.best.n * k.best.faces : 0); }
+    for (let o = 0; o < kept; o += 4) { const kind = late[o], c = this.cells.get(late[o + 2] + '_' + late[o + 3]), q = late[o + 1], x = c.i * CELL + c.spot[q * 3], z = -c.j * CELL + c.spot[q * 3 + 1]; if (p.y > STREET || (x - p.x) ** 2 + (z - p.z) ** 2 < shade * shade) add(this.kinds[kind].cast, kind, x - ox, z - oz, c.spot[q * 3 + 2], c.seed[q], 255); }
     return faces;
   }
   /** Its colour, and how solid it is. */
