@@ -15,6 +15,7 @@ import shapely
 from fold import folded
 
 STYLES, NAMES = [[1, 1, 3, 0] + [0] * 20], {}
+ALIKE = [.4, .2, 1e-9, 1e-9, *[.06] * 4, *[.028] * 3, .15, *[.045] * 3, .06, *[.025] * 3, .3, .5, .3, .3, .06]   # styles closer than this look the same, number by number (see kit.py)
 
 
 def shared(c, steps=20):

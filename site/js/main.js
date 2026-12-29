@@ -340,7 +340,7 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   const again = ready.dim && late++ % 8 === 7;   // while the map opens, more things throw shadows from moment to moment
-  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
+  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); ready.shade(city.near.children, city.icons.children, tracks.piers.children); };   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
@@ -371,7 +371,7 @@ function realism(ms, dt, D, force) {
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.places.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); city.grounds?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); if (city.places.changed || city.grounds?.changed) { city.places.changed = false; if (city.grounds) city.grounds.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  city.works.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms / 1000); if (city.works.changed) { city.works.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.works?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms / 1000); if (city.works?.changed) { city.works.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.corners.update(camera, real && !e.quiet && !painted(), city.things.most); if (city.corners.changed) { city.corners.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1)); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -427,8 +427,12 @@ function top(kind, on) {
 
 /** The planes, loaded once the trains are running. */
 async function flights() {
-  try { planes = await new Planes(await fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); })).prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (!small) city.works.file.then(v => { planes.dress(v.fields); S.still = performance.now(); }).catch(e => console.warn('The airports did not load', e)); $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now(); }
-  catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
+  const lost = e => console.warn('The airports did not load', e);
+  try {
+    const [raw, v] = await Promise.all([fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); }), small ? null : city.harbours.then(w => w.file).catch(lost)]), p = new Planes(raw);
+    if (v) { for (const [code, f] of Object.entries(v.fields)) p.settle(code, f); p.park(); } planes = await p.prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (v) planes.dress(v.fields).then(() => { S.still = performance.now(); }).catch(lost);
+    $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now();
+  } catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
 }
 
 /** The invented people, loaded the first time someone is close enough to tap. */
@@ -594,10 +598,10 @@ function input() {
 // --- start ------------------------------------------------------------------------------------
 async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); });
-  city = new City('data/', small, renderer); ready = new Ready(renderer, camera, scene, city.instead); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn]).catch(() => {}); const land = city.start(surround).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
+  city = new City('data/', small, renderer); ready = new Ready(renderer, camera, scene, city.instead); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   await breath(); net = new Network(a); get('data/under.json').then(v => tunnels(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  await breath(); tracks = new Tracks(net, small); await breath(); trains = new Trains(net, small); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
+  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); labels = new Labels($('labels'), net); sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.object); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;

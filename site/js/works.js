@@ -8,10 +8,11 @@ import { bytes } from './bytes.js';
 import { geometry, made } from './maker.js';
 import { MADE, sag } from './work-shapes.js';
 import { within } from './cull.js';
+import { breath } from './helper.js';
 
 const CELL = 500, TOP = 4200, { max, min, hypot, floor } = Math;   // metres: the squares of the lists; how high the camera may be
 /** For each kind: how near the detailed shape is used, how far it is drawn at all, and how high it is. */
-const REACH = { crane: [700, 9000, 90], gantry: [500, 4200, 25], stack: [0, 3600, 15], tank: [700, 7500, 30], basin: [600, 4500, 8], pool: [0, 4000, 4], car: [420, 3800, 5], wagon: [0, 3400, 5], tanker: [350, 3000, 5], engine: [350, 2600, 5], bus: [350, 2600, 4], trailer: [300, 2600, 5], carts: [450, 1100, 3], lift: [450, 1500, 6], fuel: [450, 1500, 4], chimney: [900, 9000, 160], heap: [500, 5000, 20], pylon: [380, 3600, 40], wire: [300, 1300, 40], ball: [500, 6000, 45], rack: [0, 2600, 6], copter: [400, 1800, 5], pad: [0, 3000, 1], transformer: [400, 1800, 6], gate: [300, 1800, 12] };
+const REACH = { crane: [700, 9000, 90], gantry: [500, 4200, 25], stack: [0, 3600, 15], tank: [700, 7500, 30], basin: [600, 4500, 8], pool: [0, 4000, 4], car: [420, 3800, 5], wagon: [0, 3400, 5], tanker: [350, 3000, 5], engine: [350, 2600, 5], bus: [350, 2600, 4], trailer: [300, 2600, 5], carts: [450, 1100, 3], lift: [450, 1500, 6], fuel: [450, 1500, 4], chimney: [900, 9000, 160], heap: [500, 5000, 20], pylon: [380, 3600, 40], wire: [300, 1300, 40], ball: [500, 6000, 45], rack: [0, 2600, 6], jib: [420, 4500, 35], copter: [400, 1800, 5], pad: [0, 3000, 1], transformer: [400, 1800, 6], gate: [300, 1800, 12] };
 const NOISE = 'float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float cloudy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y); }';
 /** spot: x, z, direction, height of its foot; big: length, height, width; dye: its own colour and a number of its own. */
 const PLACE = `attribute vec4 spot, dye; attribute vec3 big; vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }`;
@@ -27,7 +28,7 @@ function painted(uniforms) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; varying vec4 vTint, vDye; varying vec2 vOwn; varying vec3 vWhere, vBig, vShape, vUp; vec3 reflected(vec3 r, float rough); ${NOISE}
       float bit(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) * clamp((b - x) / w + .5, 0., 1.); }`)
       .replace('#include <color_fragment>', `
-        int made = int(vTint.a * 255. + .5); vec3 own = pow(vDye.rgb, vec3(2.2)), base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float seed = vDye.a * 97., night = 1. - uDay, shine = 0., solid = 1., px = max(length(fwidth(vWhere)) * .7, .004); vec2 q = vOwn, w = max(fwidth(q), .004); bool top = abs(vUp.y) > .7;
+        int made = int(vTint.a * 255. + .5); vec3 own = pow(vDye.rgb, vec3(2.2)), base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float seed = floor(vDye.a * 255. + .5) * .38, night = 1. - uDay, shine = 0., solid = 1., px = max(length(fwidth(vWhere)) * .7, .004); vec2 q = vOwn, w = max(fwidth(q), .004); bool top = abs(vUp.y) > .7;
         float grime = px < 3. ? cloudy(vWhere.xz * .31 + vWhere.y * .17) : .5;
         if (made == ${MADE.OWN}) { base = own * (.82 + .30 * grime); shine = .12; }
         else if (made == ${MADE.STACK}) {   // containers: ribs, doors, and another colour for each box of a stack
@@ -66,16 +67,18 @@ function painted(uniforms) {
 }
 
 export class Works {
-  constructor(small) { this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.kinds = []; this.was = ''; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.changed = false; }
+  constructor() { this.object = new THREE.Group(); this.object.visible = false; this.kinds = []; this.was = ''; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.changed = false; }
   /** The file, for the airports too. */
-  get file() { return this.small ? Promise.reject(new Error('not on phones')) : this.read ||= fetch('data/works.json').then(r => { if (!r.ok) throw new Error('works.json'); return r.json(); }); }
+  get file() { return this.read ||= fetch('data/works.json').then(r => { if (!r.ok) throw new Error('works.json'); return r.json(); }); }
   async start() {
-    if (this.small || this.begun) return; this.begun = true; const d = await this.file; [this.material, this.cast] = painted({ uDay: shared.uDay });
-    this.kinds = Object.entries(d.kinds).map(([name, k]) => this.kind(name, k)); this.object.add(this.still = new THREE.Group());
+    if (this.begun) return; this.begun = true; const d = await this.file; [this.material, this.cast] = painted({ uDay: shared.uDay });
+    const kinds = []; for (const [name, k] of Object.entries(d.kinds)) { kinds.push(this.kind(name, k)); await breath(); } this.kinds = kinds; this.object.add(this.still = new THREE.Group());
     for (const [code, f] of Object.entries(d.fields)) this.alone(await made('jets', f.jets.map(([flip, v]) => { const p = []; let x = 0, y = 0; for (let i = 0; i < v.length; i += 2) p.push([(x += v[i]) / 10, (y += v[i + 1]) / 10]); return [flip, p]; })), 2600, 'jets ' + code);
     const t = this.tram = d.tram; if (t) { this.alone(await made('tram', t.at, t.high), 5000, 'tram'); this.cabins = this.mesh(await made('work', 'cabin', true), 2); this.cabins.visible = true; }
     this.was = ''; this.changed = true;
   }
+  /** The trailers in the lots, a file of their own: nobody sees them from high up. */
+  async lots() { this.low = true; const r = await fetch('data/lots.json'); if (!r.ok) throw new Error('lots.json'); this.kinds.push(...Object.entries(await r.json()).map(([name, k]) => this.kind(name, k))); this.was = ''; this.changed = true; }
   /** Shapes of which there is only one, already in their places. */
   alone(shape, far, name) {
     const g = geometry(shape); const p = shape.position.array, box = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < p.length; i += 3) { box[0] = min(box[0], p[i]); box[1] = min(box[1], -p[i + 2]); box[2] = max(box[2], p[i]); box[3] = max(box[3], -p[i + 2]); }
@@ -98,7 +101,8 @@ export class Works {
   form(k, fine) { if (k.forms[fine] === null) { k.forms[fine] = 0; made('work', k.name, !!fine).then(s => { k.forms[fine] = this.mesh(s, k.n); k.forms[fine].name = k.name + (fine ? ' close' : ''); k.forms[fine].faces = s.faces; this.was = ''; this.changed = true; }).catch(e => console.warn('works', k.name, e)); } return k.forms[fine]; }
   /** Each frame. `on`: the realistic look, nothing painted over it. t: seconds. */
   update(camera, on, D, t) {
-    if (this.small) return; const c = camera.position; if (on && c.y < TOP) this.start().catch(e => { console.warn('The harbours did not load', e); }); this.object.visible = on && c.y < TOP && this.kinds.length > 0; if (!this.object.visible) return;
+    const c = camera.position; if (on && c.y < TOP) this.start().catch(e => { console.warn('The harbours did not load', e); }); this.object.visible = on && c.y < TOP && this.kinds.length > 0; if (!this.object.visible) return;
+    if (!this.low && c.y < REACH.trailer[1]) this.lots().catch(e => console.warn('The lots did not load', e));
     const { planes } = this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), X = c.x, Y = -c.z, sees = (x0, y0, x1, y1, top, far) => { const d = hypot(max(x0 - X, 0, X - x1), max(y0 - Y, 0, Y - y1), max(c.y - top, 0)); return d < far && within(planes, x0 - 60, y0 - 60, x1 + 60, y1 + 60, top + 40) ? d : -1; };
     for (const m of this.still?.children || []) { const b = m.userData.box; m.visible = sees(...b, 80, m.userData.far) >= 0; }
     if (this.cabins) this.glide(t); const still = this.mix.elements.every((v, i) => v === this.seen?.[i]) && !this.changed && this.was; if (still) return; this.seen = Array.from(this.mix.elements); const picks = [], key = []; let id = 0;
