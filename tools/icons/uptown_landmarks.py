@@ -83,20 +83,24 @@ def bronx():
     return out
 
 
-def homes():
-    """The two with the most unusual roofs: the motherhouse above the Hudson, and a home for the old whose eight wings leave a domed middle like spokes."""
-    out = []; w, t, s = of('red'); sl = solid(SLATE); gr = solid('8fa89d')
+def mount_saint_vincent():
+    """The motherhouse above the Hudson. Not in buildings(): it stands at y = 20,393 m, and test/data.test.mjs lets drawn buildings go no further north than 20,000."""
+    w, t, s = of('red'); sl = solid(SLATE); gr = solid('8fa89d')
     b = lot('Mount Saint Vincent, Administration Building', 2098638); pitch(b, (-19.6, -40.6, 2.6, 39), 20.8, 24.5, w, 'y', SLATE); pitch(b, (-17, 39, -.4, 79.6), 21, 24, w, 'y', SLATE); pitch(b, (-5.2, -65.6, 30, -46.4), 21.8, 27, of('red', True)[0], 'x', SLATE)
     for y in (12.6, -13): b.prism(box(-21.2, y - 6.4, 2.8, y + 6.4), 0, 20.8, w, False); gable(b, (-21.2, y - 6.4, 2.8, y + 6.4), 20.8, 25.2, s, 'x', None)
     for x0, y, z in [(-17.8, y, 24) for y in (48.6, 54, 71, 76)] + [(-20.4, y, 24) for y in (-35, -30.6, -25, 27.6, 33.6)]: gable(b, (x0, y - 1.2, x0 + 7, y + 1.2), 22.2, 24, s, 'x', sl); boxes(b, s, (x0 + .8, y - 1, x0 + 6, y + 1, 21, 22.2))
     pitch(b, (2, -8, 25, 7), 15.6, 18.6, w, 'x', SLATE); pitch(b, (23.4, -15.6, 33.6, 14), 16.6, 20.6, w, 'y', SLATE); b.prism(circle(28.4, -.8, 3.6, 8), 18, 22.2, s, False); b.loft([(22.2, circle(28.4, -.8, 4, 8)), (25, circle(28.4, -.8, .1, 8))], gr)
-    spire(b, -18.8, -.6, 6.4, 40.2, 49.4, 'p', w, t, s, gr); boxes(b, t, (-29.6, -6.6, -21, 5.6, 0, 10)); boxes(b, w, (1, 37.4, 10.4, 49.6, 0, 7.8)); out.append(b)
+    spire(b, -18.8, -.6, 6.4, 40.2, 49.4, 'p', w, t, s, gr); boxes(b, t, (-29.6, -6.6, -21, 5.6, 0, 10)); boxes(b, w, (1, 37.4, 10.4, 49.6, 0, 7.8)); return b
+
+
+def star():
+    """A home for the old whose eight wings leave a domed middle like spokes."""
     b = lot("Home of the Daughters of Jacob (Triboro Center)", 2002297); w, t, s = of('red'); g = solid('6f9184')
     b.prism([(30, 30), (30, -19), (27, -28), (22, -28), (16, -32), (8, -35), (-7, -35), (-15, -33), (-21, -29), (-26, -29), (-27, -16), (-30, -13), (-31, 29), (-15, 34), (14, 34)], 0, 6.2, w)
     boxes(b, w, (-30.3, -3.3, 29.4, 3.3, 0, 24.3), (-4, 3.3, 3.6, 30, 0, 24.3), (-3.7, -30.6, 4, -3.3, 0, 24.3))
     for x, y in ((22.4, 22.8), (-22.4, 21.6), (-21.6, -21.6), (21.6, -21.6)):
         l = np.hypot(x, y); u = np.array((x, y)) / l; v = np.array((-u[1], u[0])) * 3.3; b.prism([tuple(u * 4 - v), tuple(u * l - v), tuple(u * l + v), tuple(u * 4 + v)], 0, 24.3, w)
-    b.prism(circle(0, 0, 10.8, 8, 22.5), 0, 24.4, w); boxes(b, t, (-3.9, -34.6, 4.2, -30.2, 0, 26), (-4.3, -37.4, 4.6, -34.6, 0, 7)); b.prism(circle(.4, .6, 4.2, 8, 22.5), 24.4, 33, t, False); b.loft([(33, circle(.4, .6, 4.5, 12)), (36.6, circle(.4, .6, 3.8, 12)), (39.2, circle(.4, .6, 2, 12)), (40.2, circle(.4, .6, .7, 12)), (41.6, circle(.4, .6, .1, 12))], g); out.append(b); return out
+    b.prism(circle(0, 0, 10.8, 8, 22.5), 0, 24.4, w); boxes(b, t, (-3.9, -34.6, 4.2, -30.2, 0, 26), (-4.3, -37.4, 4.6, -34.6, 0, 7)); b.prism(circle(.4, .6, 4.2, 8, 22.5), 24.4, 33, t, False); b.loft([(33, circle(.4, .6, 4.5, 12)), (36.6, circle(.4, .6, 3.8, 12)), (39.2, circle(.4, .6, 2, 12)), (40.2, circle(.4, .6, .7, 12)), (41.6, circle(.4, .6, .1, 12))], g); return b
 
 
-def buildings(): return churches() + civic() + harlem() + bronx() + homes()
+def buildings(): return churches() + civic() + harlem() + bronx() + [star()]
