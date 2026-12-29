@@ -7,6 +7,7 @@ import { NO_DOOR, PORCH, pack, pave, plan, rowLuck } from './rowhouses.js';
 import { pane, trimOf, wallColour } from './walls-same.js';
 import { THREES, styleOf } from './wall-styles.js';
 import { behind } from './rear.js';
+import { note } from './house-depth.js';
 export const SHOP = 17;   // numbers for each wall with shops, for shops.js: where its end is, x and y; the way along it, x and y; length; top of the shops; height; face and seed as in facade.js; kind; colour; metres to the curb; 1 under a sidewalk shed; which units have room for an awning, a bit each; 1 with tables outside
 export const [STEP, HOOD, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 16 }, (_, i) => i);
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
@@ -61,7 +62,7 @@ export function wallOf(w, i) {
 
 /** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json; `about` the curbs as street-walls.js guesses them. */
 export async function places(cell, make, ground, real, about = null) {
-  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), [roads, walks] = ground ? curbs(ground) : [new Net(), new Net()], solid = new Net(), out = [], homes = [], trade = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
+  if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), [roads, walks] = ground ? curbs(ground) : [new Net(), new Net()], solid = new Net(), out = [], homes = [], trade = [], plain = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
   if (about) { const { hit } = roads; roads.hit = (...a) => { const d = hit.apply(roads, a); if (d < a[4]) return d; const e = about.hit(...a); roads.into = about.into; return e; }; }   // outside the city, where the sidewalks have no plan
   const pairs = (text, size) => { if (!text) return []; const v = bytes(text), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
@@ -71,7 +72,7 @@ export async function places(cell, make, ground, real, about = null) {
     const id = w[i + 13], own = []; for (; i < w.length && w[i + 13] === id; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.high > 2.6 && v.kind < 8.5) own.push(v); } else if (w[i + 7] < 1 && w[i + 4] > 12 && w[i + 4] < 25.5 && w[i + 5] < 2) back(wallOf(w, i));
     for (const v of own) if (v.long > .8) v.gap = strip(v); before(own); for (const v of own) if (v.long > (v.k === 1 ? .8 : 1.6)) front(v);
   }
-  return { list: new Float32Array(out), homes: new Float32Array(homes), shops: new Float32Array(trade) };
+  return { list: new Float32Array(out), homes: new Float32Array(homes), shops: new Float32Array(trade), plain: new Float32Array(plain) };
 
   /** How far the sidewalk begins from a wall: no plan of the streets covers what lies between. 0 where it touches. */
   function strip(v) { const far = v.k === 1 ? 12.5 : 7.5; let most = 0; for (const s of [.1, v.long / 2, v.long - .1]) { const [x, y] = v.at(s), a = [x + v.nx * .02, y + v.ny * .02, v.nx, v.ny], d = walks.hit(...a, 13), c = roads.hit(...a, 16); if (!roads.into) return 0; if (d < far && d < c - 1) most = max(most, d); } return most; }
@@ -97,6 +98,7 @@ export async function places(cell, make, ground, real, about = null) {
     const luck = q => chance(v.x * 1.7 + q * 9.1, v.y + v.long + q * 3.7), clear = (a, b, deep, from = .15) => { for (const s of b - a > 1.4 ? [a, (a + b) / 2, b] : [a, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * from, y + v.ny * from, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return solid.hit(x + v.nx * (deep + from) * .5, y + v.ny * (deep + from) * .5, v.tx, v.ty, b - a) >= b - a && solid.hit(x + v.nx * deep, y + v.ny * deep, v.tx, v.ty, b - a) >= b - a; };   // nothing of a house in the way
     const curb = s => { const [x, y] = v.at(s); const d = roads.hit(x, y, v.nx, v.ny, 16); return roads.into ? d : 0; }, C = curb(long / 2), street = C < 16, [mx, my] = v.at(long / 2), shed = high > 5 && street && shedded(mx, my), iron = IRON[floor(luck(1) * 4)], stone = v.wall.map(c => c * .95);
     const busy = [];   // stretches of the ground floor that are taken
+    note(v, street, plain);   // sills, lintels and cornices as shapes near the eye, see house-depth.js
 
     if (shed) {   // bays of about 2.4 m, out to just before the curb
       const deep = min(C - .55, 4.6), bays = max(1, Math.round(long / 2.44)), wide = long / bays, tone = own < .72 ? [.012, .085, .045] : own < .92 ? [.02, .07, .20] : [.38, .37, .34];
