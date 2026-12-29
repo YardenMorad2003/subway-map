@@ -9,3 +9,4 @@ over theme=transportation/type=segment/ geometry,bbox,subtype,class "$W/seg.pkl"
 over theme=base/type=infrastructure/ geometry,bbox,subtype,class,names,source_tags "$W/infra.pkl"  # piers
 over theme=base/type=land_use/ geometry,bbox,subtype,class,names "$W/use.pkl"                      # marinas
 python3 "$HERE/pack.py" "$W" "$HERE/../../site/data"
+python3 "$HERE/sheepshead.py" "$HERE/../../site/data"      # boats at Sheepshead Bay's piers, made up
