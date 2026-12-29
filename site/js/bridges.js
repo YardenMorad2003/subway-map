@@ -126,7 +126,7 @@ export class Bridges {
   }
   make(v, fine) {
     const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
-    this.ask('bridges', 'bridges.json', { what: v.build(fine) }).then(g => {
+    this.ask('bridges', 'bridges.json', { what: v.build(fine), far: v.d }).then(g => {
       this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
       const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
       if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }

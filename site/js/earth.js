@@ -59,7 +59,7 @@ export class Earth {
     }));
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
+      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** How high the roofs are, for top(). Phones ask when the camera first comes down. */
@@ -75,8 +75,8 @@ export class Earth {
   state(x, z) { const t = this.light; return +(t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0); }
   ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[(what.live ? Math.floor(what.live[0] / 500) + Math.floor(what.live[1] / 500) & 1 : id) % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
 
-  /** Make the empty textures. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
-  room() { this.table.image.data.fill(0); this.table.needsUpdate = true; for (const l of this.levels) { l.held.clear(); this.store(l.texture, l.n * PIECE, null); } }
+  /** Make the empty texture of a level, when its first piece is there: that keeps the graphics chip busy for a while. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
+  room(l) { this.store(l.texture, l.n * PIECE, null); }
   store(t, side, image) {
     const { gl, inside } = this; if (t.sourceTexture) gl.deleteTexture(t.sourceTexture);
     t.sourceTexture = gl.createTexture(); this.renderer.state.bindTexture(gl.TEXTURE_2D, t.sourceTexture); this.plain();
@@ -134,6 +134,7 @@ export class Earth {
     if (!this.ready) return false; const gl = this.gl, dirty = new Set(); let n = force ? 99 : this.small ? 1 : 4;
     while (this.done.length && n--) {
       const { l, slot, mine, piece } = this.done.shift(); if (l.held.get(slot) !== mine) { piece.close?.(); n++; continue; }
+      if (!l.texture.sourceTexture) { this.room(l); if (!force) { this.done.unshift({ l, slot, mine, piece }); break; } }
       this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); this.plain(); this.put(slot % l.n * PIECE, Math.floor(slot / l.n) * PIECE, piece); piece.close?.(); mine.fade = .01; dirty.add(l);
     }
     if (!this.pack) for (const l of dirty) { this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); gl.generateMipmap(gl.TEXTURE_2D); } if (dirty.size) this.renderer.state.unbindTexture();

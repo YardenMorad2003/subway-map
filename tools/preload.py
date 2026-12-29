@@ -16,5 +16,5 @@ def follow(f):
 
 
 follow('js/main.js')
-line = ''.join(f'<link rel="modulepreload" href="{f}">' for f in found) + ''.join(f'<link rel="preload" as="fetch" crossorigin href="data/{f}.json">' for f in ('network', 'timetable', 'rail', 'index'))
+line = ''.join(f'<link rel="modulepreload" href="{f}">' for f in found) + ''.join(f'<link rel="preload" as="fetch" crossorigin href="data/{f}.json">' for f in ('index', 'network', 'timetable', 'rail'))
 page = open(f'{site}/index.html', encoding='utf8').read(); page = re.sub(r'<link rel="modulepreload".*\n', '', page); at = page.index('</head>'); open(f'{site}/index.html', 'w', encoding='utf8').write(page[:at] + line + '\n' + page[at:]); print(len(found), 'scripts')

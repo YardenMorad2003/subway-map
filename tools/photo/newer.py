@@ -14,6 +14,8 @@ GROUNDS = {22: [(40.7533, -74.0023, 150, 170, 29), (40.7523, -73.9988, 150, 110,
                 (40.7494, -73.8463, 270, 250, 0), (40.7567, -73.8416, 230, 190, 0), (40.6444, -74.0747, 175, 220, 0), (40.5740, -73.9808, 200, 150, 0), (40.6344, -74.1927, 750, 75, 38),
                 (40.7259, -73.9300, 400, 95, -45), (40.6282, -74.0738, 70, 400, 0)]}   # the US Open's grounds, Willets Point, Empire Outlets, Coney Island's rides, below the new Goethals and Kosciuszko bridges, Stapleton's shore
 
+GROUNDS[22] += [(40.75118, -73.96649, 62, 62, 28), (40.70578, -74.00185, 75, 85, -37)]   # building sites in 2016: the United Nations' lawn, South Street Seaport's piers
+
 
 def turned(la, lo, w, h, a):
     x, y, a = (lo + 73.95) * KX, (la - 40.73) * KY, math.radians(a); c, s = math.cos(a), math.sin(a)
