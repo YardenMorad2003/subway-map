@@ -3,7 +3,7 @@
 import { BIKE, BUS, DASH, DOUBLE, GREEN, LADDER, LINES, PLAZA, RED, ROAD, SOLID, STOP, WALK, ZEBRA } from './street-shapes.js';
 
 const CELL = 2000, NET = 25, { abs, cos, sin, min, max, hypot, floor } = Math;
-export const SQUARE = floor(CELL / 3), [CAR, COACH, CYCLE] = [0, 1, 2];   // who a lane is for: everyone, buses, bikes
+export const SQUARE = floor(CELL / 3), [CAR, COACH, CYCLE] = [0, 1, 2], EVERY = 2;   // EVERY: metres between two measurements of a sidewalk's width   // who a lane is for: everyone, buses, bikes
 const turnBy = (a, b) => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
 
 /** Which square metres are sidewalk (1), square (2) or road (4), by bits. */
@@ -47,7 +47,9 @@ export function ways(marks, curbs, ground) {
         if (m.kind === STOP) { if (abs(s) < 3 && abs(off) < half) halt[e] = 1; } else if ((m.kind === ZEBRA || m.kind === LINES || m.kind === LADDER) && s > 0 && s < best && abs(off) < 5) { best = s; zebra[e] = [m.x, m.y, m.a, m.l, m.w]; } }
     });
     const room = [1, -1].map(side => { const got = []; for (const c of chain) { const u = cos(c.a), v = sin(c.a); for (let s = 3; s < c.l - 2; s += 5) { let d = .7; for (; d < 9 && on(c.x0 + u * s - v * side * (c.wide / 2 + d), c.y0 + v * s + u * side * (c.wide / 2 + d)); d += .5); got.push(d - .2); } } got.sort((a, b) => a - b); return got[floor(got.length * .25)] || 0; });
-    out.push({ p, wide: main.wide, room, lanes: main.lanes, halt, zebra, long });
+    // How wide the sidewalk really is every two metres along the street, in tenths of a metre from the curb of the main stretch: where a house or a fence stands closer than `room`, people keep to this (life-moves.js, width()).
+    const edge = [1, -1].map(side => { const got = new Uint8Array(Math.ceil(long / EVERY) + 1).fill(255); let from = 0; for (const c of chain) { const u = cos(c.a), v = sin(c.a), by = c.wide / 2 - half; for (let s = 0; s <= c.l; s += 1) { let d = .25; for (; d < 9 && on(c.x0 + u * s - v * side * (c.wide / 2 + d), c.y0 + v * s + u * side * (c.wide / 2 + d)); d += .25); const k = Math.round((from + s) / EVERY), w = max(0, min(25, (d - .25 + by))) * 10; if (w < got[k]) got[k] = w; } from += c.l; } return got; });
+    out.push({ p, wide: main.wide, room, edge, lanes: main.lanes, halt, zebra, long });
   }
   // Squares without cars, as a grid of places 3 m apart that have room on all sides.
   out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4)) out.plaza.push(i * SQUARE + j); }
