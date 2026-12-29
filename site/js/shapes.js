@@ -252,13 +252,19 @@ function oneDoor(parts) {
 
 /** Builds one square in nine parts, so that those out of view can be skipped. `more`: from readTops(). `side` is the square's side in metres, `palette` that of looks.json, `behind` yards() from yards.js, if there is room for that. */
 const within = (X, Y, x, y) => { let c = false; for (let q = 0, e = X.length - 1; q < X.length; e = q++) if (Y[q] > y !== Y[e] > y && x < (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q]) + X[q]) c = !c; return c; };
+/** Siding of small houses. Half of them came out tan, the middle of all guesses: seven in ten of those get another colour one sees on the city's frame houses, just as light or dark as before. Made up; which house has which is not known. */
+const SIDING = [[.30, 1, 1, 1], [.52, 1.09, 1.07, 1.02], [.66, .98, 1.0, 1.02], [.74, 1.13, 1.06, .85], [.82, .90, .99, 1.10], [.88, .95, 1.02, .92], [1, 1.24, .92, .80]];
+export function siding(p, k, seed, i) {
+  const [r, g, b] = p, light = r * .3 + g * .59 + b * .11; if (r - b < 38 || light < 112) return p.slice(0, 3).map(v => Math.min(255, v * k));
+  const v = Math.sin(Math.floor(seed) * 12.9898 + i * 4.1414) * 43758.5453, a = v - Math.floor(v), [, ...hue] = SIDING.find(([to]) => a < to); return a < .30 ? [r, g, b].map(v => Math.min(255, v * k)) : hue.map(h => Math.min(255, light * h * k));
+}
 
 export function city(d, palette, side, more = [], behind = null) {
   const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [], [fronts, backs, forms, shared] = together(d, palette, v => STYLES[v]?.kind ?? -1);   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, own = v - Math.floor(v), k = .97 + own * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
     const known = STYLES[forms[b]], given = d.style[b] > 127 ? d.row[row++] * 8 + 4 : own * 255, seed = shared[b] < 0 ? given : shared[b];   // houses of one row share their number
-    let style = 0; const paint = i => { const p = palette[i] || palette[0], kind = p[3] > 8 ? p[3] : known ? known.kind : p[3]; style = p[3] > 8 ? 0 : known ? forms[b] - FIRST_OF[kind] : likely(kind, d.top[first] / 10, own); return [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), kind * 16]; }, wall = paint(backs[b]), face = paint(fronts[b]), shops = d.small[b] & 2 ? 255 : 128;
+    let style = 0; const paint = i => { const p = palette[i] || palette[0], kind = p[3] > 8 ? p[3] : known ? known.kind : p[3]; style = p[3] > 8 ? 0 : known ? forms[b] - FIRST_OF[kind] : likely(kind, d.top[first] / 10, own); return [...kind === 5 && p[3] === 5 && style !== 2 ? siding(p, k, seed, i) : [Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k)], kind * 16]; }, wall = paint(backs[b]), face = paint(fronts[b]), shops = d.small[b] & 2 ? 255 : 128;
     pile.open(ninth(bx) % 3 + ninth(by) % 3 * 3); pile.brush = { rgb: wall, front: 0, axis: 0, seed, style, x: Math.round(bx / 10), y: Math.round(-by / 10) };
     for (; r < end; r++) {
       const m = d.n[r], X = new Array(m), Y = new Array(m), feet = new Array(m), ring = new Array(m * 2), front = new Uint8Array(m); let x = bx, y = by;
