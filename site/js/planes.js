@@ -6,6 +6,7 @@ import { Tiled, within } from './cull.js';
 import { airfield } from './airfield.js';
 import { planePaint, planeShape } from './plane-shapes.js';
 import { small } from './small.js';
+import { breath } from './helper.js';
 
 const LONG = [32, 40, 66], MOST = 900, CLOSE = 1300;   // metres nose to tail for small, usual and wide-body planes; how many can be drawn; how near the detailed shape is used
 const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
@@ -60,12 +61,16 @@ export class Planes extends Flights {
   /** One plane, kept as the same object while it is on the map. */
   plane(i) { let p = this.made.get(i); if (!p) { const a = this.about(i); this.made.set(i, p = { i, about: a, length: LONG[a.size], pos: {}, color: new THREE.Color(a.color) }); } return p; }
 
+  /** The numbers of the flights that may be on the map at a second of the week. */
+  *around(w) { const { at } = this.flights, n = at.length; for (let i = this.first((w - 9000 + WEEK) % WEEK), k = 0; k < n && (at[i] - w + 9000 + 2 * WEEK) % WEEK < 18000; k++, i = (i + 1) % n) yield i; }
+  /** Finds the ways across the airports ahead of time, a few at a time: together they take a tenth of a second. */
+  async prepare(w) { let from = performance.now(); const spot = {}; for (const i of this.around((w % WEEK + WEEK) % WEEK)) { this.locate(i, w, spot); if (performance.now() - from > 8) { await breath(); from = performance.now(); } } return this; }
   /** Move every plane to a second of the week, and draw those near enough to see. */
   update(w, camera, D, night, chosen, cover = null) {
-    const f = this.flights, n = f.at.length; w = (w % WEEK + WEEK) % WEEK;
+    w = (w % WEEK + WEEK) % WEEK;
     if (!(Math.abs(w - this.checked) < 1)) {   // which flights are on the map changes slowly, so once a second is enough
       this.checked = w; const old = this.made, list = []; this.made = new Map(); const spot = {};
-      for (let i = this.first((w - 9000 + WEEK) % WEEK), k = 0; k < n && (f.at[i] - w + 9000 + 2 * WEEK) % WEEK < 18000; k++, i = (i + 1) % n) if (this.locate(i, w, spot)) { if (old.has(i)) this.made.set(i, old.get(i)); list.push(this.plane(i)); }
+      for (const i of this.around(w)) if (this.locate(i, w, spot)) { if (old.has(i)) this.made.set(i, old.get(i)); list.push(this.plane(i)); }
       this.list = list;
     }
     this.idle(w); const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YZX'), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(); let count = 0, near = 0, close = false; this.marks.visible = D < 9000;
