@@ -63,10 +63,26 @@ const SWING = [
   // lift bridges: the span between two towers goes up. `lift`: the towers' height above the water. The Triborough's span over the Harlem River and the Broadway Bridge, whose upper deck with the subway is the truss's top.
   { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
   { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, paint: '#737d78' },
+  // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
+  { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
+  { name: 'Greenpoint Avenue', a: [788, 352], b: [836, 374], h: 11, half: 10.4, leaf: 1, paint: '#5f7a8a', house: '#a9a59b', roof: '#4a5560' },
   { name: 'Macombs Dam', a: [1300, 10888], b: [1428, 10901], h: 10.5, half: 8.6, top: [8, 20], paint: '#8c897f' },
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
+  if (r.leaf) {
+    const box = (s, o, lo, hi, w, d, c, made, shade) => { g.color(c, made, shade); g.bar(spot(s, o, lo), spot(s, o, hi), w, d, fwd, true, false); };
+    for (const [s0, q] of [[0, -1], [L, 1]]) { const s = s0 + q * 5.5, W = r.half * 2 + 7;
+      box(s, 0, -1, r.h - 1.2, W, 13, '#a39e93', CONCRETE); box(s, 0, r.h - 2.4, r.h - 1.2, W + 1.2, 14.2, '#b3aea3', CONCRETE);   // the pier that holds the leaf's tail and its weight
+      for (const e of [-1, 1]) { const o = e * (r.half + 1.4); box(s, o, r.h - 1.2, r.h + 6.4, 4.6, 5.6, r.house, CONCRETE); box(s, o, r.h + 6.4, r.h + 6.9, 5.8, 6.8, r.roof, STEEL); box(s, o, r.h + 6.9, r.h + 7.6, 3.4, 4.4, r.roof, STEEL, .9);
+        if (fine) { box(s, o, r.h + 3.6, r.h + 5.4, 4.7, 4.2, '#2c3a44', STEEL); box(s, o, r.h + 3.6, r.h + 5.4, 3.4, 5.7, '#2c3a44', STEEL); } }   // the keeper's windows, a dark band on all four sides
+      g.color('#6b5a48', CONCRETE); for (const e of [-1, 1]) { g.bar(spot(s0 - q * 1.5, e * (r.half + 6), 1.3), spot(s0 + q * 13, e * (r.half + 6), 1.3), .8, 2.6, null, true, false); g.bar(spot(s0 - q * 1.5, -e * (r.half + 6), 1.3), spot(s0 - q * 1.5, -e * 2, 1.3), .8, 2.6, null, true, false); } }
+    g.color(r.paint, STEEL); const m = fine ? 8 : 4;
+    for (const e of [-1, 1]) for (const o of fine ? [e * r.half, e * (r.half - 5)] : [e * r.half]) for (let k = 0; k < m; k++) { const z = L * k / m, s = L * (k + 1) / m, d = u => 1.3 + 3.2 * (abs(2 * u / L - 1)) ** 1.6; g.bar(spot(z, o, r.h - .9 - d(z) / 2), spot(s, o, r.h - .9 - d(s) / 2), .5, (d(z) + d(s)) / 2, null, false, false); }
+    if (fine) for (let k = 1; k < 8; k++) g.bar(spot(L * k / 8, -r.half, r.h - 1.6), spot(L * k / 8, r.half, r.h - 1.6), .4, .9, fwd, false, false);
+    for (const e of [-1, 1]) for (const hh of [1.15, .6]) g.bar(spot(-11, e * (r.half + .15), r.h + hh), spot(L + 11, e * (r.half + .15), r.h + hh), .12, .12, null, false, false);   // the railing in the bridge's colour
+    return;
+  }
   const top = s => { const u = abs(2 * s / L - 1); return r.h + r.top[0] + (r.top[1] - r.top[0]) * (r.curve ? 1 - u * u : 1 - u); }, low = r.h - .5, at = Array.from({ length: n + 1 }, (_, k) => L * k / n); g.color(r.paint, STEEL);
   for (const q of [-1, 1]) for (let k = 0; k <= n; k++) {
     const s = at[k], o = q * r.half; g.bar(spot(s, o, low), spot(s, o, top(s)), .55, .55, fwd, false, !fine); if (!k) continue; const z = at[k - 1];
@@ -116,7 +132,7 @@ function arches(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
 
 export const ends = {
   /** True where a post of a raised deck would stand inside a stone approach. x, y in metres on the map. */
-  solid(x, y) { for (const r of ROADS) if (r.arches && off(r, x, y) < r.wide / 2 + 4) return true; for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
+  solid(x, y) { for (const r of SWING) if (r.leaf) { const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), s = ((x - r.a[0]) * (r.b[0] - r.a[0]) + (y - r.a[1]) * (r.b[1] - r.a[1])) / L; if (s > -12 && s < L + 12 && hypot(x - r.a[0] - (r.b[0] - r.a[0]) * s / L, y - r.a[1] - (r.b[1] - r.a[1]) * s / L) < 9) return true; } for (const r of ROADS) if (r.arches && off(r, x, y) < r.wide / 2 + 4) return true; for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
   /** The paint of the steel under a raised deck at x, y where that is the approach of a great bridge. */
   paint(x, y) { for (const r of ROADS) if (off(r, x, y) < r.wide / 2 + 2) return r.paint; for (const m of LIST) if (m.steel) { const [s, o] = so(m, x, y); if (s > m.steel[0] && s < m.steel[1] && abs(o) < 30) return m.paint; } return null; },
   /** The same for a whole deck with the corners `all`, X and Y from the map's origin: the paint, if a third of the deck lies in such an approach. */
