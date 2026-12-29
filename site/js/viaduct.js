@@ -341,7 +341,7 @@ export class Viaduct {
     const near = this.grid = new Map(), put = this.put = (t, a, b) => { const n = ceil(hypot(b[0] - a[0], b[1] - a[1]) / 20) || 1; let was; for (let k = 0; k <= n; k++) { const key = floor((a[0] + (b[0] - a[0]) * k / n) / 25) * 65536 + floor((a[1] + (b[1] - a[1]) * k / n) / 25); if (key !== was) { if (!near.has(key)) near.set(key, []); near.get(key).push([t, a, b]); was = key; } } };
     for (const t of this.net.tracks) {
       let run = null; let bank = false; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, bank); run = null; };
-      for (let i = 1; i < t.pts.length; i++) { const a = t.pts[i - 1], b = t.pts[i], on = a[3] && b[3]; if (on !== bank) { end(); bank = on; } if (max(a[2], b[2]) > .4) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); put(t, a, b); } else end(); } end();
+      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], on = a[3] && b[3]; if (on !== bank) { end(); bank = on; } if (max(a[2], b[2]) > .4) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); put(t, a, b); } else end(); } end();
     }
     const seen = new Set(); for (const p of this.net.patterns) p.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h > .4 && s.name !== '~edge' && !seen.has(i)) { seen.add(i); this.stations.push({ s, p, pos: p.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: 0 }); } });
     const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
@@ -354,7 +354,7 @@ export class Viaduct {
     const below = (t, x, y) => { const i = floor(x / 50), j = floor(y / 50); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const g = hid.get((i + u) * 65536 + j + v); if (g && t.routes.some(r => g.has(r))) return true; } return false; };
     for (const t of this.net.tracks) {
       let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, false, 'ground'); run = null; };
-      for (let i = 1; i < t.pts.length; i++) { const a = t.pts[i - 1], b = t.pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); } end();
+      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); } end();
     }
     const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
     for (const q of this.net.patterns) q.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h <= .4 && s.h > -.3 && s.name !== '~edge' && !seen.has(i) && !under(q, q.pos[k])) { seen.add(i); this.stations.push({ s, p: q, pos: q.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: min(210, longest.get(i) + 4), low: true }); } });

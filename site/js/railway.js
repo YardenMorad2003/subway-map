@@ -143,17 +143,17 @@ export class Tracks {
   *build(net, small) {
     this.viaduct = new Viaduct(net, shared, small); this.object.add(this.viaduct.object); yield;
     const low = [], high = [], walls = [], posts = new Map(); this.view = new THREE.Frustum();
-    for (const t of net.tracks) {
+    for (const t of net.tracks) { const { pts } = t;
       const half = t.lanes === 4 ? 8.6 : 4.4, colors = [...new Set(t.routes.map(r => net.routes[r].color))].slice(0, 3).map(rgb);
       const list = colors.length === 2 ? [colors[0], colors[1], colors[1]] : colors;
       // Split where the line leaves the street, because viaducts need depth and street track does not.
-      let run = [t.pts[0]], up = null;
+      let run = [pts[0]], up = null;
       const flush = () => { if (run.length > 1) (up ? high : low).push({ pts: run, half, colors: list }); };
-      for (let i = 1; i < t.pts.length; i++) {
-        const isUp = Math.max(t.pts[i][2], t.pts[i - 1][2]) > .4;
-        if (up !== null && isUp !== up) { flush(); run = [t.pts[i - 1]]; }
-        up = isUp; run.push(t.pts[i]);
-        if (isUp) { const a = t.pts[i - 1], b = t.pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
+      for (let i = 1; i < pts.length; i++) {
+        const isUp = Math.max(pts[i][2], pts[i - 1][2]) > .4;
+        if (up !== null && isUp !== up) { flush(); run = [pts[i - 1]]; }
+        up = isUp; run.push(pts[i]);
+        if (isUp) { const a = pts[i - 1], b = pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
       }
       flush();
     } yield;
