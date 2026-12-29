@@ -65,7 +65,7 @@ function fitted(on, q) {
   for (const [x, y, w, h, g] of things) { const t = 118 + g * 100 | 0; fill(at(x, y, w, h), `rgb(${t}, ${t}, ${t - 3})`); if (w > 2.6) fill(at(x, y, w * .8, h * .7), `rgb(${t - 26}, ${t - 25}, ${t - 26})`); }
   on.restore();
 }
-const PAINT = { 95: 'rgba(142, 141, 137, .86)', 96: 'rgba(178, 177, 172, .86)', 97: 'rgb(88, 98, 68)', 99: 'rgba(92, 160, 182, .84)' };
+const PAINT = { 94: 'rgba(146, 138, 124, .88)', 95: 'rgba(142, 141, 137, .86)', 96: 'rgba(178, 177, 172, .86)', 97: 'rgb(88, 98, 68)', 99: 'rgba(92, 160, 182, .84)' };
 async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyond) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
@@ -85,7 +85,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   const around = shapes => { two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } };
   for (const { year, list, shapes } of over) {
-    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py)
+    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py), and lots cleared after it gravel (tools/photo/gone.py)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
       const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
     }
