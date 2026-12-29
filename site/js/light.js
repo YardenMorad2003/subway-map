@@ -14,6 +14,7 @@ export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
   uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  float screensAt(vec2 w) { vec2 q = w - vec2(-2990., -3095.); q = vec2(dot(q, vec2(.8726, .4885)), dot(q, vec2(.4885, -.8726))) / vec2(75., 190.); float d = dot(q, q); return d > 24. ? 0. : uAirFrom.y * (exp(-d * 1.2) + .22 * uAirFrom.z * exp(-d * .22)); }   // after dark: how much light Times Square's screens throw here; from the air one also sees how it spreads
   float inStreet() { return clamp(1. - 3.3 * uAirFrom.z, 0., 1.); }   // 1 for who stands down there, 0 from the air
   float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
   vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)) + uAirSun.rgb * (s * uFilm.w * .22); }`;
@@ -54,7 +55,7 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
             irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));
           #endif
           if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(9., 6.2, 3.4), uAirFrom.z) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 6. * uAirFrom.z));   // what the street lamps throw on the lower floors
-          if (uAirFrom.y > 0.) { vec3 w = cameraPosition - vViewPosition * mat3(viewMatrix); vec2 q = vec2(dot(w.xz - vec2(-2990., -3095.), vec2(.8726, .4885)), dot(w.xz - vec2(-2990., -3095.), vec2(.4885, -.8726))) / vec2(75., 190.); irradiance += vec3(4.6, 4.0, 5.6) * uAirFrom.y * exp(-dot(q, q) * 1.2 - max(w.y - 6., 0.) / 46.) * (1.8 - .9 * abs(face.y)); }   // Times Square, in the light of its screens
+          if (uAirFrom.y > 0.) irradiance += vec3(4.6, 4.0, 5.6) * (1. + 1.6 * uAirFrom.z) * screensAt(here.xz) * exp(-max(here.y - 6., 0.) / (46. + 60. * uAirFrom.z)) * (1.8 - .9 * abs(face.y));   // Times Square, in the light of its screens
         } }
     #endif\n` + C.lights_fragment_end;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
