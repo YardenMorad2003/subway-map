@@ -46,3 +46,41 @@ export function ansonia(m) {
   // The entrance on 73rd Street: a canopy over the doors in the middle.
   const s = walls[0], u = .8 + (Math.round((s.L - 1.6) / 4.1) >> 1) * ((s.L - 1.6) / Math.round((s.L - 1.6) / 4.1)) + (s.L - 1.6) / Math.round((s.L - 1.6) / 4.1) / 2; m.solid(() => { s.block(u - 2.4, u + 2.4, 4.15, 4.4, 3.2, cloth); }); for (const o of [-2.3, 2.3]) { const [x, y] = s.at(u + o, 3.1); m.bar([x, y, 0], [x, y, 4.15], .04, iron, 5); }
 }
+
+/** A buttress on a wall in stages that step back, each [top, how far out], with a sloped cap on each and a small spire on the last. */
+function buttress(m, w, u0, u1, stages, look, trim, spire = 0) {
+  let z = 0; m.solid(() => { for (const [top, d] of stages) { w.block(u0, u1, z, top, d, look, { skip: z ? 'b' : 'b' }); w.quad([[u0, top, d], [u1, top, d], [u1, top + d * .9, 0], [u0, top + d * .9, 0]], [0, .7, .7], trim); z = top; } });
+  if (spire) { const [top, d] = stages.at(-1), [x, y] = w.at((u0 + u1) / 2, d / 2), r = Math.min(u1 - u0, d) * .62; m.solid(() => { m.lathe(x, y, top, [[r, 0], [r, spire * .3], [r * 1.15, spire * .32], [r * .8, spire * .4], [.05, spire]], trim, { n: 4, smooth: false, from: 45, to: 405 }); }); }
+}
+/** A round window on a wall: a disc of coloured glass, a moulded rim, `n` spokes and two rings of stone bars. */
+function rose(m, w, u, z, r, d, glass, trim, n = 12) {
+  const k = m.fine > 1 ? 32 : 16, p = (a, q, e = d) => [u + Math.cos(a) * q, z + Math.sin(a) * q, e], at = (a, q, e) => { const [c, h, o] = p(a, q, e); return [...w.at(c, o), h]; };
+  for (let i = 0; i < k; i++) { const a = i / k * 2 * Math.PI, b = (i + 1) / k * 2 * Math.PI; w.quad([[u, z, d], p(a, r), p(b, r), [u, z, d]], [0, 0, 1], glass, { uv: [[.5, 1], [.5 + Math.cos(a) / 2, 1 + Math.sin(a)], [.5 + Math.cos(b) / 2, 1 + Math.sin(b)], [.5, 1]], seed: 9 });
+    w.quad([p(a, r, d), p(b, r, d), p(b, r * 1.04, d + .5), p(a, r * 1.04, d + .5)], [-Math.cos(a), -Math.sin(a), .3], trim, { open: .6 }); w.quad([p(a, r * 1.04, d + .5), p(b, r * 1.04, d + .5), p(b, r * 1.16, d + .5), p(a, r * 1.16, d + .5)], [0, 0, 1], trim); w.quad([p(a, r * 1.16, d + .5), p(b, r * 1.16, d + .5), p(b, r * 1.2, d + .15), p(a, r * 1.2, d + .15)], [Math.cos(a), Math.sin(a), .4], trim); }
+  if (!m.fine) return; for (let i = 0; i < n; i++) { const a = (i + .5) / n * 2 * Math.PI, b = (i + 1.5) / n * 2 * Math.PI; m.bar(at(a, r * .2, d + .12), at(a, r, d + .12), r * .017, trim, 4); for (const q of [.2, .62]) m.bar(at(a, r * q, d + .12), at(b, r * q, d + .12), r * .017, trim, 4); if (m.fine > 1) { const c = (i + 1) / n * 2 * Math.PI; m.bar(at(a, r * .62, d + .12), at(c, r * .86, d + .12), r * .012, trim, 4); m.bar(at(c, r * .86, d + .12), at(b, r * .62, d + .12), r * .012, trim, 4); } }
+}
+
+/** Cathedral of St. John the Divine, Amsterdam Avenue at 112th Street: its west front (1920s to 1982, never finished). Five doorways under gables, the great rose window, a gallery of small arches, the bases of the two towers with their tall windows and buttresses. Widths of the three parts and heights are measured; the doorways, windows and buttresses are placed by memory of photographs, their depths by eye. No figures in the doorways. */
+export function stJohn(m) {
+  const fine = m.fine, stone = m.look('granite', { colour: '#cbc1aa', skin: 6, blocks: [1.25, .5, .014, .5], bond: .5, dirt: 1.25, vary: 1.2, night: .2 }), trim = m.look('limestone', { colour: '#d8d0bd', skin: 1, grain: .8, relief: .7, dirt: 1.3, night: .3 }), carved = m.look('carving', { colour: '#d2cab7', skin: 1, grain: .7, carve: 1.4, dirt: 1.4, night: .3 }), bronze = m.look('bronze doors', { colour: '#5a4a30', skin: 5, grain: .6, shine: .3, rough: .5, gold: .4, night: .2 }), glass = m.look('stained glass', { kind: 'window', colour: '#3a362e', panes: [2, 6], bar: .06, frame: .1, blinds: 0, glass: '#1c2440', lit: .7 }), wheel = m.look('rose glass', { kind: 'window', colour: '#3a362e', panes: [1, 1], bar: .0, frame: .0, blinds: 0, glass: '#232a52', lit: 1 }), wood = m.look('oak doors', { colour: '#4d3a26', skin: 5, grain: .8 });
+  const N = m.wall([-87, 18], [-87, 5.5]), C = m.wall([-86, 5.5], [-86, -21.5]), S = m.wall([-87, -21.5], [-87, -36]), door = (w, u, half, top, o = {}) => ({ u0: u - half, u1: u + half, z0: .9, z1: top, arch: 'pointed', glass: o.glass || wood, deep: o.deep ?? 1.3 });
+  // The towers' bases: a doorway, a tall window of two lights above it, a smaller one on top; buttresses at both corners.
+  for (const [w, top] of [[N, 47], [S, 47.4]]) { const L = w.L, c = L / 2, holes = [door(w, c, 2.2, 10.5), { u0: c - 2.5, u1: c + 2.5, z0: 23, z1: 37, arch: 'pointed', glass, deep: .9, count: 2 }, { u0: c - 1.6, u1: c + 1.6, z0: 39.5, z1: 44.6, arch: 'pointed', glass, deep: .7 }];
+    w.openings(0, L, 0, top, holes, stone, glass, { side: trim }); if (fine) for (const h of holes) w.surround(h, h.z0 < 2 ? .5 : .32, .16, trim); m.solid(() => w.pediment(c - 3.4, c + 3.4, 11.2, 5.2, .5, trim, { orn: 'tracery', thick: .5 })); w.panel(0, L, 17.6, 20.4, carved, { d: .06, orn: 'gothic_arcade', motif: 1.1 });
+    for (const z of [17.3, 20.4, 38.2]) w.mould(0, L, z, PROFILE.sill(.4, .3), trim); w.mould(0, L, top - .6, PROFILE.cornice(.6, .4), trim); if (fine) { w.block(c - .12, c + .12, 23, 33.5, -.55, trim, { d0: -.75, shade: false }); w.panel(c - 1.2, c + 1.2, 33.6, 36, carved, { d: -.7, orn: 'quatrefoil' }); }
+    m.poly([[-87, w.at(0)[1], .9], [-87 - 2.6, w.at(0)[1], .9], [-87 - 2.6, w.at(L)[1], .9], [-87, w.at(L)[1], .9]].reverse(), trim);
+    for (const u of [0, L]) buttress(m, w, u - 1.3, u + 1.3, [[14, 1.6], [26, 1.25], [38, .95], [top + 3, .7]], stone, trim, 6);
+  }
+  // Between them: the great doorway with two smaller ones, the gallery, the rose in its pointed frame, and the plain wall where the gable was to rise.
+  { const w = C, L = w.L, c = L / 2, holes = [door(w, c - 9.2, 1.9, 9.6), door(w, c, 4.3, 14.6, { glass: bronze, deep: 2.2 }), door(w, c + 9.2, 1.9, 9.6)]; w.openings(0, L, 0, 21, holes, stone, bronze, { side: trim, d: 0 }); for (const h of holes) if (fine) w.surround(h, h === holes[1] ? .9 : .45, .22, trim);
+    m.solid(() => { w.pediment(c - 6.2, c + 6.2, 15.4, 7.6, .7, trim, { orn: 'tracery', thick: .6 }); for (const s of [-1, 1]) w.pediment(c + s * 9.2 - 2.9, c + s * 9.2 + 2.9, 10.2, 4.6, .5, trim, { orn: 'tracery', thick: .45 }); });
+    if (fine) { w.block(c - .35, c + .35, .9, 9.2, -1.6, trim, { d0: -2.2, shade: false }); w.panel(c - 4.2, c + 4.2, 9.3, 9.9, carved, { d: -2.15, orn: 'rinceau', motif: 1.4 }); }
+    w.panel(0, L, 21, 24.4, carved, { d: .08, orn: 'gothic_arcade', motif: 1.25 }); for (const z of [20.7, 24.4]) w.mould(0, L, z, PROFILE.sill(.45, .32), trim);
+    w.panel(0, L, 24.85, 50, stone); const R = 6.1, Z = 33.4; rose(m, w, c, Z, R, .05, wheel, trim, 12); if (fine) { const pts = [[c - 9.4, 25.2], [c - 9.4, 36], [c - 6.5, 43], [c, 47.2], [c + 6.5, 43], [c + 9.4, 36], [c + 9.4, 25.2]]; for (let i = 0; i + 1 < pts.length; i++) m.bar([...w.at(pts[i][0], .2), pts[i][1]], [...w.at(pts[i + 1][0], .2), pts[i + 1][1]], .32, trim, 5); }
+    w.mould(0, L, 49.4, PROFILE.cornice(.6, .4), trim); m.poly([[-86, 5.5, .9], [-89.6, 5.5, .9], [-89.6, -21.5, .9], [-86, -21.5, .9]], trim);
+    for (const s of [-1, 1]) buttress(m, w, c + s * 5.9 - .7, c + s * 5.9 + .7, [[19, 1.1], [24.6, .6]], stone, trim, 4.5);
+  }
+  // Steps the whole width of the front.
+  const front = m.wall([-89.6, 19.3], [-89.6, -37.3]); m.solid(() => front.steps(0, front.L, .9, 5, .36, trim, { wrap: true })); for (const [a, b] of [[[-87, 19.3], [-89.6, 19.3]], [[-89.6, -37.3], [-87, -37.3]]]) m.wall(a, b).panel(0, 2.6, 0, .9, trim);
+  m.poly([[-87, 19.3, .9], [-89.6, 19.3, .9], [-89.6, -37.3, .9], [-87, -37.3, .9]], trim);
+}
