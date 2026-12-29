@@ -95,12 +95,27 @@ const flatVertex = 'attribute vec4 about; varying vec2 vAt; varying vec3 vWorld;
 /** Grass wears off where people cut the corner: how near a place is to paving, from the plan. */
 const WORN = `uniform sampler2D uPlan; uniform vec3 uPlanAt; float paving(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5) == ${STREET} ? 1. : 0.; }
   float worn(vec2 xz, float w) { if (w > .09 || max(abs(xz.x - uPlanAt.x), abs(xz.y - uPlanAt.y)) > ${PLAN / 2 - 2}.) return 0.; vec2 p = vec2(xz.x, -xz.y); float r = .16 + 1.1 * smoothstep(.45, .8, cloudy(p / 6.)) * cloudy(p / 1.1), turn = 6.283 * dice(floor(p * 40.)); float n = 0.; for (int i = 0; i < 4; i++) { float a = turn + 1.5708 * float(i); n += paving(xz + vec2(cos(a), sin(a)) * r * (.6 + .13 * float(i))); } return smoothstep(0., 2., n) * (1. - smoothstep(.04, .09, w)); }`;
-const flatFragment = `${PHOTO} ${SURFACE} ${LOFTY} ${FINISH} ${FALLEN} ${WORN} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
+/** Headstones beyond the reach of the solid ones (see stones(), which has the same rows): painted on the lawn as they cover it when seen from the camera, each with its shadow. `px`: metres to a pixel, across the view. */
+const GRAVED = `
+  /** The first stone on the way back from the ground at p, where a step of 1 m up goes s metres along: how much of the pixel it fills, and its number. */
+  vec2 graven(vec2 p, vec2 s, float px) {
+    float z = s.y < 0. ? min(s.y, -.02) : max(s.y, .02), side = sign(z), was = 0., on = 0., row = z > 0. ? ceil((p.y - z - 1.3) / 2.6) : floor((p.y - z - 1.3) / 2.6);
+    for (int k = 0; k < 3 && on < .95; k++, row += side) {
+      float h = (p.y - 1.3 - 2.6 * row) / z; if (h < -px) break; float x = p.x - s.x * h, tile = floor(x / 13.), i = floor((x - tile * 13. - .25) / 1.5), own = dice(vec2(i + 8. * tile, row)), big = fract(own * 37.), wide = .26 + .20 * big, high = own > .93 ? 1.4 : .6 + .45 * fract(own * 91.); if (own < .16 || i < 0. || i > 7.) continue;
+      float t = clamp((wide - abs(x - tile * 13. - 1. - 1.5 * i)) / px + .5, 0., 1.) * min(1., 2. * wide / px) * clamp((high - h) / px + .5, 0., 1.) * clamp(h / px + .5, 0., 1.) * min(1., high / px); if (t > on) { on = t; was = own; }
+    } return vec2(on, was);
+  }
+  vec3 graves(vec3 c, vec3 at, float px) {
+    vec3 d = at - cameraPosition; float far = length(d), there = smoothstep(86., 108., far) * (1. - smoothstep(.5, 1.4, px)); if (there <= 0.) return c; vec2 s = d.xz / max(-d.y, .06 * far);
+    if (uSunWay.y > .05) c *= 1. - .45 * there * graven(at.xz, -uSunWay.xz / max(uSunWay.y, .2), max(px, .12)).x;
+    vec2 g = graven(at.xz, s, px); float lit = max(-sign(d.z) * uSunWay.z, 0.); return mix(c, (g.y < .45 ? vec3(.40, .39, .37) : g.y < .70 ? vec3(.25, .245, .24) : g.y < .84 ? vec3(.34, .24, .21) : vec3(.10, .10, .105)) * (.62 + .60 * lit), g.x * there);
+  }`;
+const flatFragment = `${PHOTO} ${SURFACE} ${LOFTY} ${FINISH} ${FALLEN} ${WORN} ${GRAVED} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
   void main() {
     float far = distance(vWorld, cameraPosition), a = uLawn * (1. - smoothstep(330., 560., far)); if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265, w = max(length(fwidth(vAt)) * .7, .0015); vec2 p = vAt, d = vec2(cos(turn), sin(turn)), q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));
     if (vAbout.z > 0.) { float e = vAbout.z / 255.; if (kind == ${EARTH} || kind == ${GRAVEL} || kind == ${SAND}) e += (cloudy(p * 2.1) - .5) * .9; a *= 1. - smoothstep(kind == ${PAVED} ? .97 : .62, 1., e); }
     else if (kind <= ${ROUGH} || kind == ${SAND}) a *= 1.; bool painted = kind == ${COURT} || kind == ${RUBBER}; float soft = painted ? .8 : 1.3;
-    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind == ${PARKLAND} ? ${GREEN} : kind, p, q, w, seen); float k = (1. - smoothstep(160., 480., far)) * (1. - .8 * smoothstep(60., 260., cameraPosition.y)); if (k < 1.) c = mix(groundAbove(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz)), kind == ${TURF} || kind == ${FIELD} ? above() : lawnAbove(photo(vWorld.xz, vec2(10., 0.), vec2(0., 10.)))), c, k); if (!painted) c = lofty(c, p, kind == ${WOODS} ? 0. : 1.); if (kind <= ${FIELD} || kind == ${PARKLAND}) { float t = worn(vWorld.xz, w); if (t > 0.) c = mix(c, vec3(.118, .088, .058) * mix(1., mild(0, p / 1.4), .8) * (.8 + .4 * cloudy(p * 3.)), t * .8); } if (kind != ${POOL}) c = strewn(c, vWorld.xz, w);
+    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind == ${PARKLAND} ? ${GREEN} : kind, p, q, w, seen); if (kind == ${GRAVES}) c = graves(c, vWorld, max(min(length(dFdx(vWorld.xz)), length(dFdy(vWorld.xz))), .004)); float k = (1. - smoothstep(160., 480., far)) * (1. - .8 * smoothstep(60., 260., cameraPosition.y)); if (k < 1.) c = mix(groundAbove(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz)), kind == ${TURF} || kind == ${FIELD} ? above() : lawnAbove(photo(vWorld.xz, vec2(10., 0.), vec2(0., 10.)))), c, k); if (!painted) c = lofty(c, p, kind == ${WOODS} ? 0. : 1.); if (kind <= ${FIELD} || kind == ${PARKLAND}) { float t = worn(vWorld.xz, w); if (t > 0.) c = mix(c, vec3(.118, .088, .058) * mix(1., mild(0, p / 1.4), .8) * (.8 + .4 * cloudy(p * 3.)), t * .8); } if (kind != ${POOL}) c = strewn(c, vWorld.xz, w);
     gl_FragColor = vec4(finish(c, vWorld - cameraPosition), a);
     #include <colorspace_fragment>
   }`;
