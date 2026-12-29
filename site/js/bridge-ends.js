@@ -75,6 +75,8 @@ const SWING = [
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
+  if (g.lights) { for (let s = 6; s < L - 3; s += 22) for (const q of [-1, 1]) g.lights.push(...spot(s, q * (r.half - .6), r.h + 6.5), 1);   // lamps at night, and red lights on top of lift towers
+    if (r.lift) for (const s of [-5, L + 5]) g.lights.push(...spot(s, 0, r.lift + 6), 3); }
   if (r.deck) { g.color(r.wood ? '#6e5a44' : '#4b4b49', CONCRETE); g.bar(spot(-3, 0, r.h - .4), spot(L + 3, 0, r.h - .4), r.half * 2, .7, null, true, false); }
   if (r.leaf) {
     const box = (s, o, lo, hi, w, d, c, made, shade) => { g.color(c, made, shade); g.bar(spot(s, o, lo), spot(s, o, hi), w, d, fwd, true, false); };

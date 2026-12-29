@@ -105,7 +105,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
-  [-.16, '#231d1a', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
+  [-.16, '#1f1b1b', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
   [-.07, '#7482a8', '#223c7a', '#93a8da', .50, '#9db2e6', 1.80, '#807c80', '#7c4424'],
   [.00, '#dcb096', '#3a5a9c', '#ff924c', 5.20, '#b2c0ec', 1.78, '#968a88', '#b85c22'],
   [.10, '#e4ccb0', '#4470b4', '#ffc07a', 6.40, '#c2cdf0', 1.66, '#ae9c8c', '#94602a'],
