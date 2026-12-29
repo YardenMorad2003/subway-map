@@ -17,7 +17,7 @@ import shapely
 
 from ground import floors
 from heights import settled
-from kit import STYLES, save
+from kit import ALIKE, STYLES, save
 from tops import dress
 from rims import rimmed
 from where import clear
@@ -72,7 +72,6 @@ def merged(all_):
     print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
 
 
-ALIKE = [.4, .2, 1e-9, 1e-9, *[.06] * 4, *[.028] * 3, .15, *[.045] * 3, .06, *[.025] * 3, .3, .5, .3, .3, .06]   # styles closer than this look the same, number by number (see kit.py)
 
 
 def thrifty(all_, base, most=150):
