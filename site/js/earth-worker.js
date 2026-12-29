@@ -30,10 +30,11 @@ function tile(url) {
   let t = kept.get(url); if (t) { kept.delete(url); kept.set(url, t); return t; } t = turn(url, () => fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) })).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
   t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > most) kept.delete(kept.keys().next().value); return t;
 }
-/** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out; `box`: only those that touch it. */
-function tiles(from, [west, north, size, z], some, box) {
+/** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out; `shapes`: only those that one of these shapes touches, each the corners in pixels of the piece, which for a few new roofs is one tile instead of all twelve. */
+function tiles(from, [west, north, size, z], some, shapes) {
+  const boxes = shapes?.map(q => { const b = [1e9, 1e9, -1e9, -1e9]; for (let n = 0; n < q.length; n++) { const c = n % 2; b[c] = Math.min(b[c], q[n] - 1); b[c + 2] = Math.max(b[c + 2], q[n] + 1); } return b; });
   const a = col(west, z), b = col(west + size, z), c = row(north, z), d = row(north - size, z), kx = SIDE / (b - a), ky = SIDE / (d - c), jobs = [];
-  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) if (!box || (i - a) * kx < box[2] && (i + 1 - a) * kx > box[0] && (j - c) * ky < box[3] && (j + 1 - c) * ky > box[1]) jobs.push(tile(`${from}/${z}/${j}/${i}`).then(blob => { if (blob) return [blob, (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; if (some) return null; throw new Error('HTTP 404'); }));
+  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) if (!boxes || boxes.some(b => (i - a) * kx < b[2] && (i + 1 - a) * kx > b[0] && (j - c) * ky < b[3] && (j + 1 - c) * ky > b[1])) jobs.push(tile(`${from}/${z}/${j}/${i}`).then(blob => { if (blob) return [blob, (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; if (some) return null; throw new Error('HTTP 404'); }));
   return Promise.all(jobs);
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
@@ -108,9 +109,8 @@ async function newer(file, [west, north, size, z], from) {
   const all = await (fresh[file] ||= fetch(file).then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
   for (const [year, ...q] of all[i + '_' + j] || []) { if (year === 93) q.tone = q.shift(); if (year === 96) Object.assign(q, { seed: q[0] * 13 + q[1] * 7 + i * 31 + j * 17, k }); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
   return Promise.all(Object.entries(by).map(async ([year, shapes]) => {
-    const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true) };
-    const box = [1e9, 1e9, -1e9, -1e9]; for (const q of shapes) for (let n = 0; n < q.length; n++) { const c = n % 2; box[c] = Math.min(box[c], q[n]); box[c + 2] = Math.max(box[c + 2], q[n]); }
-    return { moved: (await tiles(from, [west + e, north + n, size, z], true, box)).filter(Boolean).map(t => [...t, shapes]) };
+    const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true, shapes) };
+    return { moved: (await tiles(from, [west + e, north + n, size, z], true, shapes)).filter(Boolean).map(t => [...t, shapes]) };
   }));
 }
 
