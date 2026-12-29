@@ -175,7 +175,7 @@ export class Sheet {
   /** Someone on the street. `p` is null while the figures load, false if they couldn't. */
   person(w, p, following) {
     this.show(`w${w.id}#${p ? p.i : p}${following}${p ? w.street : ''}`, () => {
-      const kind = w.flow.style.kind, noun = { feet: 'walker', bikes: 'cyclist', cars: 'driver' }[kind], street = w.flow.names[w.flow.name[w.street]];
+      const kind = w.flow.style.kind, noun = { feet: 'walker', bikes: 'cyclist', cars: 'driver' }[kind], street = w.flow.title(w.street);
       const actions = el('div', { class: 'actions' }, p ? el('button', { class: 'pill', onclick: () => this.act.another() }, 'Guess again') : null, following ? null : el('button', { class: 'pill', onclick: () => this.act.follow() }, `Follow this ${noun}`), el('button', { class: 'pill', onclick: () => this.act.street(w.flow.piece(w.k)) }, `About ${street}`));
       if (!p) return [this.head(null, `A ${noun}`), el('p', { class: 'now' }, p === null ? 'Working out who this might be…' : 'The figures couldn’t load. Check your connection, close this and tap again.'), actions];
       const row = (a, b) => el('div', { class: 'row two' }, el('span', {}, a), el('b', {}, b)), usd = n => '$' + num(n), cash = n => n >= 4e5 ? '$400,000 or more' : usd(n), h = Math.floor(p.hour % 24), when = `${DAYS[Math.floor(p.hour / 24) % 7]} around ${clock(h)}`, a = p.around, pct = v => Math.round(v * 100) + '%';

@@ -46,9 +46,9 @@ def real(b, cell, towers):
     return done
 
 
-def decks(site):
+def decks(site, name='bridges.json'):
     """The outlines of all raised decks, and their heights: the great bridges and the rings in the tiles, see pack.py."""
-    file = json.load(open(f'{site}/bridges.json')); shapes, high = [], []
+    file = json.load(open(f'{site}/{name}')); shapes, high = [], []
     for b in file['great']:
         l = math.hypot(*b['way']); u, v = b['way'][0] / l, b['way'][1] / l; w = max(abs(d[k]) for d in b['decks'] for k in (0, 1)) + 1
         for i, (p, q) in enumerate(zip(b['high'], b['high'][1:])): s = b['s'][0] + 20 * i; shapes.append(shapely.Polygon([(b['at'][0] + u * a - v * o, b['at'][1] + v * a + u * o) for a, o in ((s, -w), (s + 20, -w), (s + 20, w), (s, w))])); high.append(min(p, q))
