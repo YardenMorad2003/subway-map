@@ -249,6 +249,11 @@ export const FACADE = `
     bend = vec3(t.x * tilt.x, tilt.y, t.y * tilt.x); return c;
   }
 
+  /** The colour of the base of a wall: that of the wall above it, as facade() has it. Walls of glass and sheds stand on concrete. */
+  vec3 footOf(vec2 at, vec3 fn) {
+    if (vKind > 5.5 || abs(vKind - 3.) < .5) return vec3(.27, .265, .25); int k = int(clamp(vKind, 0., 8.)); style(k); vec3 wall = ownShade(vPaint, k);
+    if (vFront < .9 && k != 5) { wall = common_(wall, k, .1); if (k != 4) wall = party(wall, sideOf(fn), 0., vFront > .4 ? .25 : .12, at); } return wall;
+  }
   /** What shows below the ground floor where the ground falls away (hills.js): the wall goes on as a plain base in courses, with a ledge at its top, and where a whole storey is free of the ground, with small cellar windows; under a lobby door steps go down to the sidewalk, or the door itself is down here. All made up. */
   vec3 cellar(vec2 at, vec2 wide, vec2 run, vec3 paint) {
     paint = mix(paint, vec3(dot(paint, vec3(.34))) * vec3(1.05, 1., .92), .45);   // cement and dirt, less of the wall's own colour

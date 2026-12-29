@@ -124,7 +124,7 @@ ${ROOF}
             if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(floor(vPaint.g * 255. + .5) / 4.) / 4096., int(vPaint.g * 255. + .5) & 3, own, fwidth(own), face, fn); if (upright && own.y < 0.) { vec4 w_ = texelFetch(uStyle, ${cell(2, '(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5))')}, 0); glow = 0.; real = cellar(own, fwidth(own), vec2(0.), w_.a < .3 && w_.g > .06 ? w_.rgb : vec3(.27, .265, .25)); } real = upright ? wallAbove(real, .8, true) : real; }
             else if (upright) real = wallAbove(vPaint, vHouse, false);
             #else
-            if (upright) real = wallAbove(at.y < 0. ? cellar(at, wide, run, vKind == 3. || vKind > 5.5 ? vec3(.27, .265, .25) : vPaint) : facade(at, wide, face, fn, run), vHouse, vKind == 3.);
+            if (upright) real = wallAbove(at.y < 0. ? cellar(at, wide, run, footOf(at, fn)) : facade(at, wide, face, fn, run), vHouse, vKind == 3.);
             #endif
             
             #ifdef CLOSE
