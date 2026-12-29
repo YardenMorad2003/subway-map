@@ -8,13 +8,16 @@ import numpy as np
 import uptown_bronx
 import uptown_campus
 import uptown_large
+import uptown_listed
 import uptown_landmarks
 import uptown_quads
+import uptown_roofs
+import uptown_tiles
 import uptown_spires
 import uptown_halls
 import uptown_new
 import uptown_old
-from kit import NAMES, Building, circle, rect, sliced
+from kit import NAMES, STYLES, Building, circle, rect, sliced
 from parapets import finish
 from uptown_kit import GRID, ROWS, arched, arches, balconies, bay, box, crown, drop, dull, look, lot, solid, start, tower, walls
 
@@ -258,9 +261,25 @@ HUGE = {'Milstein Hospital Building': dict(tol=1.6, small=40, gap=5), '3333 Broa
 BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
 
 
+def alike(some, wide=1.):
+    """Walls that look the same share a row of the table of styles, which has room for 8,192: each wall of these buildings takes the nearest one there is, if nobody could tell the two apart.
+    build.py's thrifty() does it for all areas together, but has to go up to 1.7 times as far to stay within its 150 rows, and then small windows become large ones."""
+    from build import ALIKE
+    area = {}
+    for b in some:
+        for s, p in b.faces: area[s] = area.get(s, 0) + np.linalg.norm(np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0))
+    rows = np.array(STYLES, float); brick = rows[:, 9] < .55 * rows[:, 8]; there = [s for s in range(1, len(rows)) if s not in area]; to = {}
+    for s in sorted(area, key=lambda s: -area[s]):
+        if not s: continue
+        g = [q for q in there if rows[q][2] == rows[s][2] and brick[q] == brick[s]]; off = np.abs(rows[g] - rows[s]) / ALIKE if g else np.ones((0, 24)); off = off[:, 8:12] if rows[s][2] == 3 else off
+        if len(off) and off.max(1).min() <= wide: to[s] = g[int(off.max(1).argmin())]
+        else: there.append(s)
+    for b in some: b.faces = [(to.get(s, s), p) for s, p in b.faces]
+
+
 def buildings():
-    tonight = uptown_campus.buildings() + uptown_large.buildings() + uptown_spires.buildings() + uptown_quads.buildings() + uptown_landmarks.buildings()
-    for b in tonight: b.thrifty = True   # they share walls with buildings that look the same, see build.py
+    tonight = uptown_campus.buildings() + uptown_large.buildings() + uptown_spires.buildings() + uptown_quads.buildings() + uptown_landmarks.buildings() + uptown_roofs.buildings() + uptown_tiles.buildings() + uptown_listed.buildings()
+    alike(tonight)
     out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings() + tonight
     for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_new.NEW[name]() if name in uptown_new.NEW else uptown_new.stepped(name) if name in uptown_new.STEPPED else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
     return [uptown_new.fresh(b) for b in finish([uptown_new.true(b) for b in out if b.faces], 'uptown', BARE)]
