@@ -99,8 +99,9 @@ export class Places {
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms); this.hole = new THREE.MeshBasicMaterial({ color: 0xff00ff, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); this.hole.flat = true;
   }
+  /** `after`, if set, is a promise: nothing is asked for before (on computers, the drawn buildings of the first view). */
   async load() {
-    const d = await fetch(this.base + this.file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); await this.take(d, bytes); this.was.x = 1e9; this.changed = true;
+    await this.after; const d = await fetch(this.base + this.file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); await this.take(d, bytes); this.was.x = 1e9; this.changed = true;
   }
   async take(d, bytes) {
     const tones = d.tones.map(([c, made]) => [...[0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), made]); let at = 0;
