@@ -1,4 +1,6 @@
-// Real hills, only with ?hills in the address and only on computers: the city on a grid of 20 m, its suburbs on one of 160 m (tools/hills/heights.py). Without it none of this is loaded.
+// Real hills, on computers: the city on a grid of 20 m, its suburbs on one of 160 m (tools/hills/heights.py). ?hills=0 in the address is the way back to the flat map; then none of this is loaded.
+// Hills switch themselves off when the graphics card refuses the test program below or reports an error in the first pictures, and on a slow computer: they are the first thing pace.js gives up after pixels.
+// What may go first here: the shadows of hills (shades()), then the levels of houses (the picture of pads()), then hills as a whole.
 //
 // The whole map goes on living in a flat world: places, shadows, what hides what, the camera, the mirror of the water. Only at the very end, when the graphics card
 // works out where on the screen a corner lies, is it lifted by the height of the ground there, less the height of the ground one looks at. So the middle of the picture stays where it was.
@@ -11,7 +13,7 @@ import * as THREE from 'three';
 import { light } from './light.js';
 import { LEVEL } from './water.js';
 
-const UNIT = 31, AROUND = 224, OUT = 200;   // the last of the graphics card's places for textures, which three.js never reaches; the net
+const UNIT = 31, AROUND = 192, OUT = 168;   // the last of the graphics card's places for textures, which three.js never reaches; the net
 const HEIGHT = `
 layout(std140) uniform Hills { vec4 hEye, hRight, hUp, hBack, hLens, hBox, hMore, hWide, hPad, hLevel, hShade; }; uniform highp sampler2D hHeights, hAround, hPads, hLevels, hShades;
 float hillAt(vec2 w, bool span) { vec2 p = vec2(w.x, -w.y), q = (p - hBox.xy) * hBox.zw, e = min(q, 1. - q), both = vec2(1., span ? 1. : 0.); float near = e.x <= 0. || e.y <= 0. ? 0. : smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y), h = 0.;   // the city's fine grid, and around it the coarse one of the suburbs
