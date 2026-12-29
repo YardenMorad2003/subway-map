@@ -18,8 +18,8 @@ export const WEAR = `
     float far = 1. - smoothstep(.85, 1.35, px), own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
     // One roofing for each roof, by chance and by the kind of house: silver paint, tar, gravel, or the pale membrane the photo shows. Pale roofs are drawn towards it, dark ones are left as the photo has them.
     /* From every height, also far up where nothing else of this shows: New York's roofs are mostly dark tar and grey silver paint, a tenth white. Shares and tones by eye (job 242). */
-    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .30 ? (.16 + .06 * fract(own * 61.7)) : pick < .68 ? (.055 + .05 * fract(own * 29.1)) : pick < .86 ? .125 : .36; vec3 hue = pick < .30 ? vec3(.97, 1., 1.04) : pick < .68 ? vec3(.97, .99, 1.03) : pick < .86 ? vec3(1.06, 1., .90) : vec3(1.);
-      float pull = smoothstep(.09, .24, tone) * (pick < .86 ? .82 : .5); c = mix(c, vec3(tone), .45 * pull); c *= mix(vec3(1.), hue * clamp(goal / tone, .2, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
+    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .30 ? (.125 + .06 * fract(own * 61.7)) : pick < .68 ? (.045 + .045 * fract(own * 29.1)) : pick < .86 ? .105 : .30; vec3 hue = pick < .30 ? vec3(.97, 1., 1.04) : pick < .68 ? vec3(.97, .99, 1.03) : pick < .86 ? vec3(1.06, 1., .90) : vec3(1.);
+      float pull = smoothstep(.07, .20, tone) * (pick < .86 ? .85 : .5); c = mix(c, vec3(tone), .45 * pull); c *= mix(vec3(1.), hue * clamp(goal / tone, .2, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
     if (far <= 0.) return c;
     float much = min(1.25, far * (.8 + .5 * pale) * (.7 + .8 * fract(own * 47.7)));
     // Fields and patches.
