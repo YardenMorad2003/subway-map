@@ -9,18 +9,21 @@ landmarks.json and tall.json (put a building back there by hand if it is ever ta
 import importlib
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import shapely
 
+from bricks import fired
 from ground import floors
 from heights import settled
 from kit import ALIKE, STYLES, save
 from tops import dress
 from crowns import clear as clear_tops, crowned, lit, warned
-from rims import rimmed
+from ledges import narrow, painted
+from rims import famous, rimmed
 from where import clear
 
 
@@ -60,12 +63,16 @@ def roofed(all_):
 
 
 KNOWN = {'plazas', 'midtown', 'spires', 'needles', 'downtown', 'halls', 'civic', 'ellis'}   # the famous ones, whose windows were looked up building by building
+NOBODYS = re.compile(r'\b(Hotel|Hyatt|Marriott|Hilton|Sheraton|Westin|Inn|Club|Lucerne|Hospital|Medical|Mount Sinai|Presbyterian|Clinic|School|College|Hall|University|Institute|Church|Court|Museum|Library|Building|Works|Prison|Jail)\b')
 
 
 def looked_up(all_):
-    """Their windows stay as they are drawn: -1 in the column of the thick piers. Those of all others in brick and stone are drawn as an even row, and together() in site/js/city-worker.js puts them in pairs and threes by chance."""
+    """Their windows stay as they are drawn: -1 in the column of the thick piers. Those of all others in brick and stone are drawn as an even row, and together() in site/js/wall-styles.js puts them in pairs and threes by chance; styled() in site/js/icons.js also hangs balconies on blocks of flats
+    with low floors, but not on hotels, clubs, hospitals and schools: -2."""
     for s in {int(s) for b in all_ if b.file in KNOWN for s, _ in b.faces} - {0}:
         if not STYLES[s][3]: STYLES[s][3] = -1
+    for s in {int(s) for b in all_ if NOBODYS.search(b.name) for s, _ in b.faces} - {0}:
+        if not STYLES[s][3]: STYLES[s][3] = -2
 
 
 def merged(all_):
@@ -101,10 +108,10 @@ def thrifty(all_, base, most=150):
     print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.2f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'library', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'stepped', 'jersey_steps', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'library', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'stepped', 'jersey_steps', 'jersey_sights', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); rimmed(all_); settled(all_); crowned(all_); warned(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); slim = narrow(all_, famous()); rimmed(all_); painted(slim); settled(all_); crowned(all_); warned(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site); importlib.import_module('plain').back(site); clear_tops(site)

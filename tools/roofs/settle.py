@@ -1,6 +1,6 @@
 """Fits what stands on roofs (site/data/u/) to the roofs as they are drawn now.      usage: python3 tools/roofs/settle.py site/data      a minute or two; run it again after anything that writes d/, icons.json or tops.json. A second run changes nothing
 
-First it takes boxes away that tools/shapes/on_roofs.py found in the laser scan and that are not machines: shrubs, parasols and pergolas (gone.json says where they stand; the photos show what they are).
+First it takes boxes away that float beside their roof, and those that tools/shapes/on_roofs.py found in the laser scan and that are not machines: shrubs, parasols and pergolas (gone.json says where they stand; the photos show what they are).
 Large boxes that are pieces of a wall go (strips).
 Plants and lawns on green copper, which patina.py found to be none, go too.
 The shrubs on copper roofs and tennis courts go, too (copper.json, see copper.py).
@@ -30,6 +30,18 @@ def fewer(raw, gone):
         for _ in range(w): body += b[at:at + n][keep].tobytes(); at += n
     head = D['head'].astype('<u4').copy(); head[5] = keep.sum(); at = 28 + 3 * D['B']; many = np.bincount(of[keep], minlength=D['B']).astype(np.uint8).tobytes()
     return head.tobytes() + raw[28:at] + many + raw[at + D['B']:D['before']] + body + raw[D['after']:], int(drop.sum())
+
+
+def loose(raw):
+    """d/: where boxes float, because the roof they stood on was cut away since, as around the ferry terminal of St. George."""
+    import shapely
+    from on_roofs import unpack
+    D = unpack(raw); T = D['T']; of = np.repeat(np.arange(D['B']), D['many']); x, y = D['start'][of, 0] + T[1], D['start'][of, 1] + T[2]; at = np.r_[D['first'], len(D['p'])]; first = np.r_[0, np.cumsum(np.bincount(D['of'], minlength=D['B']))]
+    P = np.array([shapely.Polygon(D['p'][at[r]:at[r + 1]]) if at[r + 1] - at[r] > 2 else shapely.Polygon() for r in range(len(at) - 1)], object); on = np.minimum(first[of] + np.where(T[0] < 255, T[0], 0), len(P) - 1); out = []
+    for q in np.where((T[0] < 255) & ~(shapely.distance(P[on], shapely.points(x, y)) < 10))[0]:
+        mine = np.arange(first[of[q]], first[of[q] + 1]); under = mine[shapely.distance(P[mine], shapely.Point(x[q], y[q])) < 3]
+        if not len(under) or D['top'][on[q]] > D['top'][under].max() + 1.5: out.append((x[q] / 10, y[q] / 10))
+    return np.array(out).reshape(-1, 2)
 
 
 def near(x, y, gone, may):
@@ -89,6 +101,10 @@ if __name__ == '__main__':
         for k, v in json.load(open(f)).items():
             c = columns(unzip(v)); live_ = c['kind'] < 4; x, y, r, h = c['x'][live_] / 10, c['y'][live_] / 10, np.maximum(c['a'], c['b'])[live_] / 10, c['h'][live_] / 20; B = boxes(unzip(d[k]) if k in d else b'', unzip(tops[k]) if k in tops else b''); q = within(x, y, B); b = B[q] if len(B) else np.zeros((len(x), 6)); ok = (q >= 0) & (b[:, 2:4].max(1) < np.minimum(2.2 * r + .3, 3.2)) & (b[:, 5] < h + 1.2)
             if ok.any(): live[k] = B[np.unique(q[ok]), :2]
+    for f in sorted(glob.glob(f'{site}/d/*_*.json')):
+        for k, v in json.load(open(f)).items():
+            q = loose(unzip(v))
+            if len(q): gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), q])
     for k, v in live.items(): gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), v])
     for a, b, r in BARE:
         k = f'{a // CELL}_{b // CELL}'; raw = unzip(tops.get(k, packed(bytes(4)))); n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n or 1).astype(int); p = np.stack([u[2] | u[3] << 8, u[4] | u[5] << 8], 1) / 10 if n else np.zeros((0, 2))
@@ -109,7 +125,7 @@ if __name__ == '__main__':
     for k in tops:
         if k in gone and len(gone[k]): raw, n = fewer_tops(unzip(tops[k]), gone[k]); lost += n; tops[k] = packed(raw) if n else tops[k]
     if lost > was: json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':'))
-    print(lost, 'boxes were plants, parasols or pergolas'); R.files.clear(); R.spill.clear(); moved = left = all_ = machines = 0
+    print(lost, 'boxes were plants, parasols or pergolas, or floated'); R.files.clear(); R.spill.clear(); moved = left = all_ = machines = 0
     for f in sorted(glob.glob(f'{site}/u/*_*.json')):
         d = json.load(open(f)); changed = False
         for k, v in d.items():

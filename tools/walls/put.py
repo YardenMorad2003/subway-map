@@ -2,7 +2,8 @@
 
 usage: python3 tools/walls/put.py TABLE site/data       TABLE comes from again.py; safe to run again, and needed again after tools/shapes/pack.py
 
-known.json comes last: houses of Ladies' Mile and Madison Square North whose front the city's landmark reports (LP-1609, LP-2097) describe, by a place inside them, [x, y, front, side or null, address], colours as in the palette.
+known.json comes last: houses of Ladies' Mile and Madison Square North whose front the city's landmark reports (LP-1609, LP-2097) describe, by a place inside them, [x, y, front, side or null, address], colours that take the nearest place of their kind in the palette.
+A table with a `palette` of its own replaces the one of looks.json, place by place (see again() in again.py): the numbers in d/, tall.json and the rest stay good.
 Two bytes for each building, both a place in the palette of looks.json: its sides and back, and its street front. Buildings the table doesn't know keep theirs.
 """
 import base64, glob, json, os, sys, zlib
@@ -13,16 +14,25 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'windows'))
 from facts import CELL, houses
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'photo'))
+import looks as K
 
 def known(palette, cells):
     """Places of known.json by square: {(i, j): [(point, front, side)]}, colours as their numbers in the palette."""
-    out = {}; at = {('%02x%02x%02x/%d' % tuple(c)): n for n, c in enumerate(palette)}
-    for x, y, front, side, _ in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'known.json'))): out.setdefault((int(x // cells), int(y // cells)), []).append((shapely.Point(x, y), at[front], at.get(side)))
+    out = {}; P = np.array(palette, float); lab = K.lab(P[:, :3]); at = {}
+    def near(c):
+        if c not in at: k = np.flatnonzero(P[:, 3] == int(c[7:])); at[c] = int(k[((lab[k] - K.lab(np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)]], float))) ** 2).sum(1).argmin()])
+        return at[c]
+    for x, y, front, side, _ in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'known.json'))): out.setdefault((int(x // cells), int(y // cells)), []).append((shapely.Point(x, y), near(front), near(side) if side else None))
     return out
 
 
 if __name__ == '__main__':
-    table, site = sys.argv[1:3]; T = np.load(table); tree = cKDTree(np.c_[T['x'], T['y']]); side, front = T['side'], T['front']; told = known(json.load(open(f'{site}/looks.json'))['palette'], CELL); total = new = by_report = 0
+    table, site = sys.argv[1:3]; T = np.load(table); newer = table.replace('.npz', '-5.npz')
+    if 'palette' not in T and os.path.exists(newer): T = np.load(newer); print('taking', newer)   # a table with a palette of its own means nothing to earlier versions of this file, so it lies beside the old one
+    tree = cKDTree(np.c_[T['x'], T['y']]); side, front = T['side'], T['front']
+    if 'palette' in T: d = json.load(open(f'{site}/looks.json')); assert [p[3] for p in d['palette']] == T['palette'][:, 3].tolist(), 'the kinds of the palette have changed'; d['palette'] = T['palette'].tolist(); d['true'] = 1; json.dump(d, open(f'{site}/looks.json', 'w'), separators=(',', ':'))
+    told = known(json.load(open(f'{site}/looks.json'))['palette'], CELL); total = new = by_report = 0
     for f in sorted(glob.glob(f'{site}/d/*.json')):
         d = json.load(open(f)); changed = False
         for k, v in d.items():
