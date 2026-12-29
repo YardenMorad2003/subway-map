@@ -11,7 +11,7 @@ import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
 import { lean } from './bytes.js';
-import { WAITS, board, cellar, chest, cooler, crates, delivery, planters, posters } from './shop-life.js';
+import { WAITS, board, cellar, chest, cooler, pole, crates, delivery, planters, posters } from './shop-life.js';
 import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
@@ -340,6 +340,11 @@ export class Shops {
     if (!this.small && kind !== 'bank' && !w.shed) {
       const other = dx > W / 2 ? [dx + dw + .25, W - P] : [P, dx - .25], wide = other[1] - other[0], plain = 'deli market food pizza bar wine laundry tools hair gifts shoes cafe empty'.includes(kind);
       if (plain && !w.lobby && !w.tables && room_ > 1.2 && luck(80) < .30) { if (wide > 1.7) cellar(k, MADE, (other[0] + other[1]) / 2, .14, luck); else if (side[1] - side[0] > 3.4 && outside !== 'fruit' && outside !== 'flowers') cellar(k, MADE, side[1] - .95, .14, luck); }
+      const near = dx > W / 2 ? W - P / 2 : P / 2;   // the pier beside the door
+      if (kind === 'hair' && P > .2 && (/barber|haircut/i.test(sign?.text || '') ? luck(83) < .8 : luck(83) < .12)) pole(k, MADE, near, 1.42, D, luck);
+      if ('food bar pizza cafe'.includes(kind) && P > .3 && !shut && luck(84) < .45) {   // a menu in a flat case with a lamp over it
+        const a = near - .14, b = near + .14, y = 1.22, Y = 1.66, c = luck(85) < .6 ? 0 : 7, x = c % 4 / 4, z = c > 3 ? .5 : 0; k.small = true; k.box(a, b, y, Y, D, D + .045, [.05, .045, .04], PAINT, ''); k.face([[a + .02, y + .02, D + .047], [b - .02, y + .02, D + .047], [b - .02, Y - .02, D + .047], [a + .02, Y - .02, D + .047]], [1, 1, 1], PICTURE, { layer: at.papers, tex: [[x + .004, z + .496], [x + .246, z + .496], [x + .246, z + .004], [x + .004, z + .004]] }); k.box(a + .03, b - .03, Y, Y + .03, D, D + .09, [.08, .08, .08], METAL, ''); k.box(a + .05, b - .05, Y - .004, Y, D + .05, D + .085, [1, .78, .5], LAMP, 'LRF');
+      }
       if (plain && !deep && !shut && T > 2.78 && luck(81) < .26) cooler(k, MADE, dx + dw / 2, 2.30, G, luck);
       const hatch = plain && !w.lobby && !w.tables && room_ > 1.2 && luck(80) < .30, spot_ = wide > 1.5 && !(hatch && wide > 1.7) ? (other[0] + other[1]) / 2 : side[1] - side[0] > 2.6 && outside !== 'fruit' && !hatch ? (dx > W / 2 ? side[0] + .75 : side[1] - .75) : 0;
       if ((kind === 'deli' || kind === 'market' || kind === 'wine') && !shut && spot_ && room_ > 1.5 && !w.tables && luck(82) < .35) { const [u, y, o] = chest(k, MADE, spot_, .12, luck); if (this.signs.letters.y < this.signs.letters.side * .8) this.signs.write(p.ink, 'ICE', 0, (q, v, d) => where(u + q, y + v, o + d), N, { wide: .9, tall: .30, colour: new THREE.Color('#0c2f9c'), glow: .1, spot: [...spot, -1] }); }

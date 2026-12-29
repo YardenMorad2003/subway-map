@@ -52,6 +52,13 @@ export function chest(k, M, u, o, luck) {
   for (const s of [-.31, .31]) k.box(u + s - .10, u + s + .10, h + .09, h + .11, o + d * .5, o + d * .5 + .03, [.2, .2, .2], M.METAL, 'B');
   return [u, .62, o + d + .006];
 }
+/** A barber's pole on a pier: red, white and blue bands that wind round a tube between two caps of bright metal, on a short arm. Made up: which barber has one. `y` its foot, `o` the face of the pier. */
+export function pole(k, M, u, y, o) {
+  const r = .062, h = .62, n = 8, m = 9, z = o + .13, tones = [[.55, .02, .02], [.72, .72, .70], [.03, .08, .42], [.72, .72, .70]], ring = (q, v) => [u + cos(q / n * 2 * PI) * r, v, z + sin(q / n * 2 * PI) * r]; k.small = true;
+  for (let j = 0; j < m; j++) for (let q = 0; q < n; q++) { const a = y + .08 + h * j / m, b = y + .08 + h * (j + 1) / m; k.face([ring(q + 1, a), ring(q, a), ring(q, b), ring(q + 1, b)], tones[(q + j) % 4], M.PAINT); }
+  for (const [a, b] of [[y, y + .08], [y + .08 + h, y + .16 + h]]) k.round(u, z, a === y ? [[.03, a], [.075, a + .02], [.075, b]] : [[.075, a], [.075, b - .02], [.03, b]], 8, [.5, .5, .5], M.METAL);
+  k.round(u, z, [[.045, y + .16 + h], [.05, y + .21 + h], [0, y + .25 + h]], 8, [.6, .6, .58], M.PAINT); for (const v of [y + .04, y + .12 + h]) k.box(u - .015, u + .015, v - .015, v + .015, o, z, [.3, .3, .3], M.METAL, '');
+}
 /** Posters pasted side by side on the papered windows of an empty shop, some in two rows. `note` is the shops' own way of sticking a paper on the glass: (which of the eight papers, u, y, height). */
 export function posters(note, u0, u1, luck) {
   const h = .62, w = h * .84; let n = 0; for (let u = u0 + .08; u + w < u1 - .05 && n < 5; u += w + .03, n++) { if (luck(92 + n) < .2) continue; const which = luck(95 + n) < .6 ? 4 : 5; note(which, u, 1.02 + (luck(98 + n) - .5) * .05, h); if (luck(101 + n) < .35) note(which === 4 ? 5 : 4, u + .02, 1.67, h); }
