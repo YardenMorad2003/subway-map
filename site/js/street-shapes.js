@@ -20,7 +20,7 @@ export function streets(b, pave = {}) {
 /** Paint, wear, lanes, parked cars and lamps for surfaces that are there: the second half of streets(), which suburb-streets.js needs too. `all` holds marks and curbs as lines() gives them, `edges` the rims of the roads;
  *  `parked`: other stretches of curb for cars and lamps than those the lanes are read from; `extra`: more for the list of cars, as kind, x, y, turn, 0. */
 export function dressed(out, edges, all, pave = {}, parked, extra = []) {
-  const { marks, curbs } = apart(all), roads = ways(marks, curbs, out), along = kerbs(parked || curbs, edges, pave.bus, pave.at); for (const v of extra) along.push(v);
+  const { marks, curbs } = apart(all), roads = ways(marks, curbs, out), along = kerbs(parked || curbs, edges, marks, pave.bus, pave.at); for (const v of extra) along.push(v);
   return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus, pave.more), { along: new Float32Array(along), ways: roads });
 }
 
@@ -83,6 +83,9 @@ function lines(b) {
   return { marks, curbs };
 }
 
+/** What is painted on a square's streets, as kind, x, y, angle, length, width and start of the dashes. @param b the unpacked bytes of a square */
+export const marked = b => apart(lines(b.slice(8 + new DataView(b.buffer, b.byteOffset).getUint32(0, true)))).marks;
+
 /** Where streets meet at a sharp angle, or an island splits one, crosswalks were painted over each other, and stop lines over them. Each ends here where the other begins, and one that is mostly covered goes. */
 function apart(all) {
   const { marks } = all, cross = [], net = new Map(), key = (x, y) => Math.floor(x / 24) * 1000 + Math.floor(y / 24), walk = k => k === ZEBRA || k === LINES || k === LADDER; for (let i = 0; i < marks.length; i += 7) if (walk(marks[i]) || marks[i] === STOP) { cross.push(i); const k = key(marks[i + 1], marks[i + 2]); net.has(k) ? net.get(k).push(i) : net.set(k, [i]); }
@@ -141,24 +144,49 @@ function within(edges, x, y) {
   return best > 1e8 ? null : Math.sqrt(best) * (sign < 0 ? -1 : 1);
 }
 
-/** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there is made up. */
-function kerbs(curbs, edges, bus = [], at_) {
-  const away = (x, y) => at_ && outside(x + at_[0], y + at_[1]);
+/** The nearest place on a curb: how far (less than 0 beside the road), x, y; null where none is near. */
+function foot(edges, x, y) {
+  let best = 1e9, sign = 0, fx = 0, fy = 0; const i = Math.floor(x / NET), j = Math.floor(y / NET);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+    const e = edges.get(a * 1000 + b); if (!e) continue; for (let q = 0; q < e.length; q += 4) {
+      const ex = e[q + 2] - e[q], ey = e[q + 3] - e[q + 1], px = x - e[q], py = y - e[q + 1], t = Math.max(0, Math.min(1, (px * ex + py * ey) / (ex * ex + ey * ey))), dx = px - ex * t, dy = py - ey * t, d = dx * dx + dy * dy, side = ex * py - ey * px;
+      if (d < best - 1e-6) { best = d; sign = side; fx = x - dx; fy = y - dy; } else if (d < best + 1e-6 && Math.abs(side) > Math.abs(sign)) sign = side;
+    }
+  }
+  return best > 1e8 ? null : [Math.sqrt(best) * (sign < 0 ? -1 : 1), fx, fy];
+}
+
+const LONG = { [SEDAN]: 4.76, [SUV]: 4.9, [VAN]: 5.72, [TRUCK]: 7.24, [TAXI]: 4.9 }, HALF = { [SEDAN]: .92, [SUV]: .95, [VAN]: 1, [TRUCK]: 1.2, [TAXI]: .94 };   // metres: how long the cars of a kind are, and half as wide (car-shapes.js)
+/** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there, and how full a street is, is made up. tools/life/parked.mjs counts what is wrong with them. */
+function kerbs(curbs, edges, marks, bus = [], at_) {
+  const away = (x, y) => at_ && outside(x + at_[0], y + at_[1]), cap = (v, a, b) => Math.max(a, Math.min(b, v));
   const buses = (x, y) => { for (let i = 0; i < bus.length; i += 4) { const dx = x - bus[i] / 10, dy = y - bus[i + 1] / 10, l = bus[i + 2] / 20; if (dx * dx + dy * dy > l * l + 4) continue; const a = bus[i + 3] / 256 * Math.PI; if (Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < 1.9) return true; } return false; };   // no parking on a bus lane
   const O = [], taken = new Map(), key = (x, y) => Math.floor(x / 6) * 1000 + Math.floor(y / 6);
-  /** Room for a car: all of it on the road, and no other car there. */
-  const free = (x, y, ux, uy, long) => {
-    for (const s of [-1, 1]) for (const w of [-.8, .8]) { const d = within(edges, x + ux * s * long - uy * w, y + uy * s * long + ux * w); if (d === null || d < -.12) return false; }
-    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py] of taken.get(key(x + a * 6, y + b * 6)) || []) if (Math.hypot(px - x, py - y) < 5.1) return false;
-    const k = key(x, y); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, y]); return true;
+  // Crosswalks and bike lanes, noted where they lie: how far from their middle a car may come along and across them.
+  const paint = new Map(), spot = (x, y) => Math.floor(x / 12) * 1000 + Math.floor(y / 12); for (let i = 0; i < marks.length; i += 7) {
+    const [kind, x, y, turn, long, wide] = marks.slice(i, i + 6), walk = kind === ZEBRA || kind === LINES || kind === LADDER; if (!walk && kind !== GREEN || long < .5) continue; const u = Math.cos(turn), v = Math.sin(turn), one = [x, y, u, v, long / 2 + (walk ? .2 : 0), wide / 2 + (walk ? .6 : -.1)];
+    let last = -1; for (let n = Math.ceil(long / 6), k = 0; k <= n; k++) { const q = spot(x + u * long * (k / n - .5), y + v * long * (k / n - .5)); if (q !== last) { last = q; paint.has(q) ? paint.get(q).push(one) : paint.set(q, [one]); } }
+  }
+  const painted = (x, y, ux, uy, long, half) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [mx, my, u, v, l, w] of paint.get(spot(x, y) + a * 1000 + b) || []) for (let s = -1; s < 2; s++) for (let t = -1; t < 2; t += 2) { const dx = x + ux * s * long - uy * t * half - mx, dy = y + uy * s * long + ux * t * half - my; if (Math.abs(dx * u + dy * v) < l && Math.abs(dy * u - dx * v) < w) return true; } return false; };
+  /** Room for a car that turns `side` (1 left, -1 right) to the curb: all of it on the road, and no other car there. */
+  const free = (x, y, ux, uy, long, half, side) => {
+    for (const [s, t, least] of [[1, 1, .04], [-1, 1, .04], [0, 1, .04], [1, -1, .1], [-1, -1, .1]]) { const w = half * t * side, d = within(edges, x + ux * s * long - uy * w, y + uy * s * long + ux * w); if (d === null ? t < 0 : d < least) return false; }
+    if (painted(x, y, ux, uy, long, half)) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [px, py, l] of taken.get(key(x + a * 6, y + b * 6)) || []) if (Math.hypot(px - x, py - y) < Math.max(5.1, long + l + .3)) return false;
+    const k = key(x, y); if (!taken.has(k)) taken.set(k, []); taken.get(k).push([x, y, long]); return true;
   };
   for (let i = 0; i < curbs.length; i += 5) {
     const [mx, my, turn, long, flags] = curbs.slice(i, i + 5), ends = flags >> 5, ux = Math.cos(turn), uy = Math.sin(turn), x = mx - ux * long / 2, y = my - uy * long / 2, out = flags & 4 ? 1 : -1, nx = -uy * out, ny = ux * out, seed = chance(x, y);   // (nx, ny) points away from the road
     if (flags & 1) {
-      const busy = .58 + .34 * chance(y, x), in_ = flags & 16 ? 3.6 : 1.12, face = turn + (flags & 8 ? 0 : Math.PI); let at = ends & 1 ? 5.5 + seed * 2 : 2.8;
-      for (let k = 0; at < long - (ends & 2 ? 7 : 2.2); k++) {
-        const r = chance(x + k * 3.7, y - k), kind = r < .40 ? SEDAN : r < .83 ? SUV : r < .92 ? VAN : r < .955 ? TRUCK : away(x, y) ? SEDAN : TAXI, need = kind === TRUCK ? 8.4 : kind === VAN ? 6.9 : 5.9; if (chance(y + k * 1.9, x + k) > busy) { at += 5.7; continue; }
-        const s = at + need / 2 - .4, gap = in_ + (chance(k, x) - .5) * .16; const cx = x + ux * s - nx * gap, cy = y + uy * s - ny * gap; if (s + need / 2 < long && !buses(cx, cy) && free(cx, cy, ux, uy, need / 2 - .7)) O.push(kind, cx, cy, face + (chance(k, y) - .5) * .035, 0); at += need + chance(k + x, y) * .5;
+      // How full: nearly all of the curb in and around Manhattan, about half of it far out. The gaps are what is left between cars, too short for one more, or now and then a free place.
+      const far = away(mx, my), full = far || !at_ ? .58 + .34 * chance(y, x) : cap(.90 - cap((Math.hypot(mx + at_[0] + 2500, my + at_[1] - 500) - 4000) / 13000, 0, 1) * .42 + (chance(y, x) - .5) * .26, .3, .97), stop = long - (ends & 2 ? 1.2 + chance(y, x + 1) * 5 : .5); let at = ends & 1 ? 1.2 + seed * 5 : .3 + seed * .6;
+      for (let k = 0; at < stop && k < 400; k++) {
+        const r = chance(x + k * 3.7, y - k), cab = far ? 0 : at_ && Math.hypot(mx + at_[0] + 3000, my + at_[1] - 1500) < 6500 ? .022 : .006, kind = r < .27 ? SEDAN : r < .905 - cab ? SUV : r < .905 ? TAXI : r < .985 ? VAN : TRUCK, l = LONG[kind] / 2, half = HALF[kind], s = at + l, luck = chance(k + x, y); if (s + l > stop) { if (kind === SEDAN) break; at += .4; continue; }
+        // It stands along the curb as it is there, not along the line of the whole block: measured at both axles.
+        let cx, cy, vx = ux, vy = uy; if (flags & 16) { const off = 2.8 + half; cx = x + ux * s - nx * off; cy = y + uy * s - ny * off; } else {
+          const [a, b] = [-1.6, 1.6].map(t => { const px = x + ux * (s + t) - nx * 1.2, py = y + uy * (s + t) - ny * 1.2, f = foot(edges, px, py); return f && f[0] > 0 && f[0] < 3 && (f[1] - px) * nx + (f[2] - py) * ny > .7 * f[0] ? f : null; }), dx = a && b ? b[1] - a[1] : 0, dy = a && b ? b[2] - a[2] : 0, d = Math.hypot(dx, dy); if (d < 2.6 || d > 3.8 || Math.abs(dy * ux - dx * uy) > .13 * d) { at += 1.2; continue; }
+          vx = dx / d; vy = dy / d; const off = half + .12 + .3 * luck * luck; cx = (a[1] + b[1]) / 2 + vy * out * off; cy = (a[2] + b[2]) / 2 - vx * out * off; }
+        if (buses(cx, cy) || !free(cx, cy, vx, vy, l, half, out)) { at += 1.2; continue; }
+        O.push(kind, cx, cy, Math.atan2(vy, vx) + (flags & 8 ? 0 : Math.PI) + (chance(k, y) - .5) * .03, 0); const u = chance(k * 1.3 + y, x - k), open = chance(y + k * 1.9, x + k) > full; at = s + l + (open ? 1.4 - Math.log(1 - u * .985) * 6.2 : .5 + 1.1 * u * u);
       }
     }
     if (flags & 2 && long > 16) { const every = 38, first = (flags & 4 ? .25 : .75) * every; for (let s = long < every ? long * (flags & 4 ? .3 : .7) : first; s < long - 3; s += every) for (const out of [.55, 1.2]) { const lx = x + ux * s + nx * out, ly = y + uy * s + ny * out; if (within(edges, lx, ly) < -.3) { O.push(LAMP, lx, ly, Math.atan2(-ny, -nx), 0); break; } } }

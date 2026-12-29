@@ -24,7 +24,7 @@ const DEPTHS = [-27200, -27200, 22400, 23200];
 const LAYERS = [[8.3, .35, 1.0, .046], [14.9, -.85, 1.3, .040], [57, .12, 2.7, .036], [93, -.55, 3.4, .026], [430, .05, 6.2, .010]], WIND = [.82, .57];
 
 const WATER = `
-  uniform float uDay, uReal, uFlip, uSmear, uHigh, uLamps; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise, uDepth; uniform vec4 uLay[5], uShoreBox, uDepthBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
+  uniform float uDay, uReal, uFlip, uSmear, uHigh, uLamps, uTime; uniform vec3 uHaze, uSkyTop, uSunLight; uniform sampler2D uSlopes, uMirror, uShore, uNoise, uDepth, uPlan; uniform vec4 uLay[5], uShoreBox, uDepthBox; uniform vec2 uMid; uniform mat4 uSeen; varying vec2 vRel; varying vec3 vSpot;
   /** Slopes seen so far, and how much of the roughness is too fine to see. */
   void wave(inout vec2 s, inout vec2 rough, vec4 lay, float size, float steep, float much) {
     vec2 p = vRel / size; p = vec2(p.x * lay.x - p.y * lay.y, p.x * lay.y + p.y * lay.x) + lay.zw; vec4 t = texture2D(uSlopes, p); steep *= much; vec2 a = t.xy * steep, b = max(t.zw - t.xy * t.xy, 0.) * steep * steep;
@@ -59,8 +59,9 @@ const SHADE = `if (uReal > 0.) {
     vec3 c = vec3(.05, .08, .08);
     if (land.r < .985) {   // else well under the land, where nobody sees it
       vec4 n1 = texture2D(uNoise, (vRel + uMid) / 5200.), n2 = texture2D(uNoise, (vRel + uMid) / 1450. + .37); vec2 pw = vRel + uMid, wind = vec2(${WIND[0]}, ${WIND[1]}), across = vec2(-wind.y, wind.x); float lane = smoothstep(.30, .70, texture2D(uNoise, vec2(dot(pw, across) / 520., dot(pw, wind) / 4300.) + .13).g * .55 + texture2D(uNoise, vec2(dot(pw, across) / 130., dot(pw, wind) / 1700.) + .71).r * .45);   // streaks along the wind: rougher and smoother water side by side
+      float band = texture2D(uNoise, vec2(dot(pw, across) / 3900., dot(pw, wind) / 21000.) + .52).b * .7 + texture2D(uNoise, vec2(dot(pw, across) / 1300., dot(pw, wind) / 9000.) + .29).g * .3 + (n2.r - .5) * .06, slick = (1. - smoothstep(.004, .022, abs(band - .5))) * smoothstep(.45, .7, n1.g);   /* slicks: long smooth bands where the tide lines lie, a few to a river */
       float depth = fathom(vSpot.xz), thin = exp(-depth / 3.), channel = smoothstep(5., 17., depth);
-      float gust = clamp(.5 + (n1.r - .5) * 1.3 + (n2.b - .5) * .9, 0., 1.), much = mix(.62, 1.22, gust) * mix(.90, 1.07, lane) * mix(1., .45, smoothstep(.02, .60, land.g)) * mix(1., .72, uHigh), swell = much * mix(1., .34, uHigh);   // cat's-paws, and the lee of the land
+      float gust = clamp(.5 + (n1.r - .5) * 1.3 + (n2.b - .5) * .9, 0., 1.), much = mix(.62, 1.22, gust) * mix(.84, 1.10, lane) * mix(1., .36, slick) * mix(1., .45, smoothstep(.02, .60, land.g)) * mix(1., .72, uHigh), swell = much * mix(1., .34, uHigh);   // cat's-paws, and the lee of the land
       vec2 s = vec2(0.), rough = vec2(.0009 * much); wave(s, rough, uLay[0], ${LAYERS[0][0]}, ${LAYERS[0][3]}, much); wave(s, rough, uLay[1], ${LAYERS[1][0].toFixed(1)}, ${LAYERS[1][3]}, much); wave(s, rough, uLay[2], ${LAYERS[2][0]}., ${LAYERS[2][3]}, swell);
       #ifndef FEW
         wave(s, rough, uLay[3], ${LAYERS[3][0]}., ${LAYERS[3][3]}, swell); wave(s, rough, uLay[4], ${LAYERS[4][0]}., ${LAYERS[4][3]}, swell);
@@ -69,15 +70,28 @@ const SHADE = `if (uReal > 0.) {
       vec3 n = normalize(vec3(seen.x, 1., seen.y)); float cosine = max(dot(-v, n), .02); vec3 r = reflect(v, n); r.y = abs(r.y); r = normalize(r + vec3(0., .004, 0.));
       float edge = .02 + .98 * pow(1. - cosine, 5. * exp(-2.7 * fuzz)) / (1. + 22. * pow(fuzz, 1.5));
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep = mix(deep, vec3(.060, .082, .058), thin * .5) * mix(1.10, .80, channel); deep *= (.90 + .22 * gust) * (.96 + .08 * lane);   // greener over the flats, darker over the channels
-      float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55 + thin * .55, 0., 1.)) * (.94 + .12 * gust) * mix(1.12, .78, channel) * (.95 + .10 * lane), uHigh); deep = mix(deep, vec3(.098, .094, .068), .55 * exp(-depth / .9) * uHigh);   // the bottom shows through the last metre   // the harbour's grey-green, with paler clouds of silt
+      float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55 + thin * .55, 0., 1.)) * (.94 + .12 * gust) * mix(1.12, .78, channel) * (.95 + .10 * lane) * (1. + .16 * slick), uHigh); deep = mix(deep, vec3(.098, .094, .068), .55 * exp(-depth / .9) * uHigh);   // the bottom shows through the last metre   // the harbour's grey-green, with paler clouds of silt
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
       vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above * mix(1. - .45 * (1. - uFlip), 1., uDay), edge);
       #ifndef FEW
         if (uDay < .98 && uLamps > 0.) c += lamps(vSpot.xz, -back, low / sqrt(max(1. - low * low, .0004)), s) * (1. - uDay) * (.05 + .45 * edge) * 2.2 * (1. - .5 * uFlip);
       #endif
       vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
-      c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(1.7));
+      float G = glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), sun = max(uSunLight.g, 1e-4);
+      #ifndef FEW
+        float cell = exp2(floor(log2(max(far * .0019, .1)))), odds = clamp(G * sun / 2.4, 0., 1.), ticks = uTime * 1.3; vec2 pc = (vRel + uMid) / cell; float lit = step(fract(lot(floor(pc)) + ticks * (.6 + .8 * lot(floor(pc) + 7.3))), odds) * .65 + step(fract(lot(floor(pc * .5) + 3.1) + ticks * .7), odds) * .35;   /* glitter: single flashes, as many as the smooth figure says, and each one bright */
+        G = mix(G, lit * 2.4 / sun, .8 * uLamps * smoothstep(.012, .05, low) * (1. - smoothstep(.75, 1., odds)));
+      #endif
+      c += min(uSunLight * G, vec3(1.7));
     }
+    #ifndef FEW
+      if (uLamps > 0. && uShoreBox.w > 0. && uShoreBox.z > .00008 && land.r > .08 && land.r < .985) {   /* foam where the water works against walls and piles; only while the plan of the land is fine enough to know the wall to a few metres */
+        vec2 qp = vec2(q.x, 1. - q.y); float wall = textureLod(uPlan, qp, .6).r, at = textureLod(uPlan, qp, 0.).r, fine = smoothstep(.00008, .00016, uShoreBox.z);
+        if (wall > .12 && at < .6) { vec2 pf = vRel + uMid, drift = vec2(.011, .007) * uTime; float lace = texture2D(uNoise, pf / 23. + drift).r * .5 + texture2D(uNoise, pf / 6.1 - drift * 1.7).g * .32 + texture2D(uNoise, pf / 1.9 + drift * 2.3).b * .18, patch_ = texture2D(uNoise, pf / 170. + .6).g;
+          float close = smoothstep(.16, .5, wall), foam = smoothstep(.66 - .30 * close - .08 * patch_, .74 - .26 * close, lace) * smoothstep(.13, .30, wall) * fine * (.25 + .75 * smoothstep(.3, .62, patch_));
+          c = mix(c, (vec3(dot(uSunLight, vec3(.3, .5, .2))) * .15 + uSunLight * .03 + uSkyTop * .13 + vec3(.012)) * mix(.5, 1., uDay) * (.8 + .4 * lace), foam * .7); }
+      }
+    #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, c, uReal);
   }`;
 
@@ -112,7 +126,7 @@ export class Water extends THREE.Mesh {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     super(g, new THREE.MeshBasicMaterial({ color: '#6f8494', fog: true, side: THREE.DoubleSide })); this.frustumCulled = false; this.renderOrder = -30;
     this.city = city; this.renderer = renderer; this.small = small; this.lands = []; this.sight = new THREE.Frustum(); this.wetness = null; this.beat = 0; this.shoreKey = '';
-    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: wet.uShoreBox, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uDepth: { value: null }, uLamps: { value: 1 }, uDepthBox: { value: new THREE.Vector4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal, uHigh: { value: 0 } };
+    const u = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uSunLight: { value: new THREE.Color() }, uSlopes: { value: null }, uMirror: { value: null }, uShore: { value: null }, uPlan: { value: null }, uTime: { value: 0 }, uNoise: city.earth.sky.material.uniforms.uNoise, uLay: { value: LAYERS.map(([, turn]) => new THREE.Vector4(Math.cos(turn), Math.sin(turn), 0, 0)) }, uShoreBox: wet.uShoreBox, uMid: { value: new THREE.Vector2() }, uSeen: { value: new THREE.Matrix4() }, uDepth: { value: null }, uLamps: { value: 1 }, uDepthBox: { value: new THREE.Vector4() }, uFlip: { value: 0 }, uSmear: { value: 1 }, uReal: city.earth.uniforms.uReal, uHigh: { value: 0 } };
     const m = this.material; if (small) m.defines = { ...m.defines, FEW: 1 };
     else new THREE.TextureLoader().load(city.base + 'depths.png', t => { t.colorSpace = THREE.NoColorSpace; t.format = THREE.RedFormat; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; u.uDepth.value = t; const [w, s, e, n] = DEPTHS; u.uDepthBox.value.set(w, s, 1 / (e - w), 1 / (n - s)); city.changed = true; }, undefined, () => {});   // without it the water is as deep everywhere
     m.onBeforeCompile = s => {
@@ -129,7 +143,7 @@ export class Water extends THREE.Mesh {
   ready() {
     if (this.image) return; const s = this.small, u = this.uniforms, t = u.uSlopes.value = new THREE.DataTexture(this.slopes[0].data, TILE, TILE, THREE.RGBAFormat, THREE.HalfFloatType); t.mipmaps = this.slopes; this.slopes = null; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
     this.image = new THREE.WebGLRenderTarget(s ? 512 : 1024, s ? 160 : 288, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); u.uMirror.value = this.image.texture;
-    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture; wet.uPlan.value = this.plan.texture;
+    const n = this.n = s ? 512 : 1024, target = o => new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, minFilter: THREE.LinearFilter, ...o }); this.plan = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.half = target(); this.shore = target(); u.uShore.value = this.shore.texture; u.uPlan.value = this.plan.texture; wet.uPlan.value = this.plan.texture;
     this.white = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, fog: false, depthTest: false }); this.above = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000); this.above.up.set(0, 0, -1);
     this.blur = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uWay: { value: new THREE.Vector2() }, uWide: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: 'uniform sampler2D uFrom; uniform vec2 uWay; uniform vec4 uWide; varying vec2 vUv; void main() { vec3 a = vec3(0.); for (int i = -6; i <= 6; i++) { float x = float(i) / 2.4, w = exp(-.5 * x * x); a += vec3(textureLod(uFrom, vUv + uWay * x * uWide.x, uWide.z).r, textureLod(uFrom, vUv + uWay * x * uWide.y, uWide.w).g, 1.) * w; } gl_FragColor = vec4(a.rg / a.b, 0., 1.); }' })); this.blur.frustumCulled = false; this.none = new THREE.Camera();
@@ -175,7 +189,7 @@ export class Water extends THREE.Mesh {
   /** Before each picture. `sun`, `sky`: colour and strength of the light; `busy`: a shadow map is drawn with this picture. */
   update(camera, target, D, time, sun, sky, force, busy) {
     const scale = Math.max(1, D / 22000), u = this.uniforms; this.position.set(target.x, LEVEL * Math.min(1, u.uReal.value * 2), target.z); this.scale.set(scale, 1, scale); if (!(u.uReal.value > 0) || !this.image && !this.slopes) return; this.ready(); this.shoreline(target.x, target.z, D, force);
-    u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
+    u.uTime.value = time % 4096; u.uMid.value.set(target.x, target.z); LAYERS.forEach(([size, turn, speed], k) => { const c = Math.cos(turn), s = Math.sin(turn), x = target.x / size, z = target.z / size, v = u.uLay.value[k], way = speed * time / size, f = a => a - Math.floor(a); v.z = f(x * c - z * s - way * (WIND[0] * c - WIND[1] * s)); v.w = f(x * s + z * c - way * (WIND[0] * s + WIND[1] * c)); });
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
     u.uLamps.value = this.city.share < 1 ? 0 : 1; /* a slow device gives up the lamps on the water, see pace.js */ u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 40, 190);   // from the air: calm, grey-green, and hardly a mirror
     const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
