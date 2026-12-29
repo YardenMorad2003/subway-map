@@ -358,9 +358,9 @@ ${ROOF}
   async plant(k, i, j) {
     const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
     try {
-      await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, land = [Math.abs(i + .5) < 23.5 && j > -25 && j < 20 && 'base.json', !(Math.abs(i + .5) < 22 && j > -24 && j < 19) && 'wide.json'].filter(Boolean).map(f => this.base + (this.index.joined?.[f] || f));   // the first ends, and the other begins, in the middle of a square
+      await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, far = `${Math.floor(i / 16)}_${Math.floor(j / 16)}`, last = own || this.earth.levels.find(l => l.from === 2).sheets.has(far) && `${this.base}p/2/${far}.webp`, land = [Math.abs(i + .5) < 23.5 && j > -25 && j < 20 && 'base.json', !(Math.abs(i + .5) < 22 && j > -24 && j < 19) && 'wide.json'].filter(Boolean).map(f => this.base + (this.index.joined?.[f] || f));   // the first ends, and the other begins, in the middle of a square
       const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, hurry: !!own, i, j, land, roads: this.lanes.have.has(k) && `${this.base}g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, hazy: this.earth.state((i + .5) * CELL, (-j - .5) * CELL) === 1 || this.earth.abroad((i + .5) * CELL, (j + .5) * CELL) === 'ct23' } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
-      return own ? await from(own) : null;
+      return last ? await from(last) : null;   // from the coarsest one only the thick woods come, but none where there are no trees
     } catch (e) { console.warn('No trees for a square outside the city', e); return null; }
   }
   /** `modest`: without the small things in the streets, signs, shops, cars and people that move. A phone that closed the map before gets this, see careful.js: from the air it looks nearly the same. */
