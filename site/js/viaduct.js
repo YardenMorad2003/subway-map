@@ -24,7 +24,11 @@ export const paint = routes => PAINT[routes[0][0]] || '#8f9385';
 export const footing = half => half > 6 ? 7.2 : 3.4;
 /** Where a great bridge carries the tracks, so that no columns stand below them: the Manhattan, Williamsburg and Hell Gate bridges, as in tools/bridges/great.py. Middle, direction, how far to either side along and across. */
 const CARRIED = [[-3418, -2558, .391, -.92, 445, 22], [-1870, -1824, .929, -.371, 423, 22], [2365, 5835, .713, -.701, 180, 22]];
-export const carried = (x, y) => CARRIED.some(([a, b, u, v, long, wide]) => abs((x - a) * u + (y - b) * v) < long && abs((y - b) * u - (x - a) * v) < wide);
+/** Steel arches that carry a station over a street: 125th Street on the 1 line. Middle and half the span; the shape is made up. */
+const ARCHES = [[-707, 9504, 25.5]], arched = (x, y) => ARCHES.find(([a, b, r]) => hypot(x - a, y - b) < r + 2);
+/** Stations that stand under a hall or shed that is drawn as a building, so they get no roof of their own. */
+const SHEDS = new Set(['Coney Island-Stillwell Av', 'St George', 'Hoboken', 'Jamaica', 'Newark Penn Station']);
+export const carried = (x, y) => !!arched(x, y) || CARRIED.some(([a, b, u, v, long, wide]) => abs((x - a) * u + (y - b) * v) < long && abs((y - b) * u - (x - a) * v) < wide);
 
 /** A line cut out of the map, which can be walked along: s in metres from its start, `off` metres to the right. */
 export class Way {
@@ -158,13 +162,13 @@ function line(f, c, s0, s1, fine, shift) {
 const edge = half => half > 6 ? [7.62, 2.7] : [3.62, 3.1];
 /** Platforms in the middle (islands.js): one between two tracks, or one on each side between the local and the express track. Offsets here are real ones, the tracks have already moved out. */
 function isles(f, c, fine) {
-  const { way, mid, long, steel, stone, slot, island } = c, frame = stone ? '#8f959a' : steel, y = FLOOR, was = f.isle, a = 0, b = way.length, covered = s => abs(s - mid) < long * (c.rail ? .22 : .30); f.isle = null;
+  const { way, mid, long, steel, stone, slot, island } = c, frame = stone ? '#8f959a' : steel, y = FLOOR, was = f.isle, a = 0, b = way.length, covered = s => !c.shed && abs(s - mid) < long * (c.rail ? .22 : .30); f.isle = null;
   for (const [m, e] of rows(island)) {
     f.color('#b3aea4', PLATFORM); f.run(m - e + .5, m + e - .5, y - .22, y, a, b, 4); f.color('#77736c', CONCRETE); f.run(m - e, m + e, y - .22, y - .02, a, b, 11); f.color('#d8ab1c', TACTILE); for (const q of [-1, 1]) f.run(min(m + q * e, m + q * (e - .5)), max(m + q * e, m + q * (e - .5)), y - .02, y + .003, a, b, 4);
     f.color(stone ? '#a39d92' : frame, stone ? CONCRETE : STEEL); for (const q of [-1, 1]) f.run(m + q * (e - .55) - .14, m + q * (e - .55) + .14, y - 1.25, y - .22, a, b);
     f.color('#5d6468', RAILING); for (const s of [a + .05, b - .05]) f.sheet(f.spot(s, m - e + .3, y), f.spot(s, m + e - .3, y), 0, 1.25);
     const u = max(a, mid - long * (c.rail ? .22 : .30)), v = min(b, mid + long * (c.rail ? .22 : .30)), r = e - .15;   // a roof like a shallow V, with its gutter in the middle
-    f.color('#7d8583', ROOF); f.pull([[m + r, y + 3.42], [m, y + 3.12], [m - r, y + 3.42]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull([[m - r, y + 3.32], [m, y + 3.02], [m + r, y + 3.32]], u, v, true); f.color(frame, STEEL); for (const q of [-1, 1]) f.run(m + q * r - .03, m + q * r + .03, y + 3.22, y + 3.46, u, v); f.run(m - .07, m + .07, y + 2.9, y + 3.12, u, v);
+    if (!c.shed) { f.color('#7d8583', ROOF); f.pull([[m + r, y + 3.42], [m, y + 3.12], [m - r, y + 3.42]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull([[m - r, y + 3.32], [m, y + 3.02], [m + r, y + 3.32]], u, v, true); f.color(frame, STEEL); for (const q of [-1, 1]) f.run(m + q * r - .03, m + q * r + .03, y + 3.22, y + 3.46, u, v); f.run(m - .07, m + .07, y + 2.9, y + 3.12, u, v); }
     for (let s = ceil((a + 1) / 6) * 6; s < b - 1; s += 6) { const w = way.at(s), up = w[2] + y, len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len], turn = round(s / 6) % 6;
       if (covered(s)) {
         f.color(frame, STEEL); for (const x of e > 3 ? [m - .95, m + .95] : [m]) f.post(s, x, up, up + 3.0, .15, .15); for (const q of [-1, 1]) f.bar(f.spot(0, m + q * (r - .05), y + 3.28, w), f.spot(0, m, y + 2.98, w), .09, .16, along);
@@ -178,10 +182,17 @@ function isles(f, c, fine) {
   f.isle = was;
 }
 
+/** A steel arch below a station, from one side of the street to the other: three ribs, posts up to the girders, struts between the ribs, stone feet. */
+function arch(f, c, fine) {
+  const { way, mid, steel } = c, R = c.arch, h = way.at(mid)[2], top = -1.5, n = fine ? 12 : 6, offs = [-(c.half - .7), 0, c.half - .7], y = u => top - .5 - (h + top - 1.6) * (u / R) ** 2, w0 = way.at(mid), len = hypot(w0[3], w0[4]), across = [w0[3] / len, 0, -w0[4] / len], along = [w0[4] / len, 0, w0[3] / len];
+  f.color(steel, STEEL); for (const o of offs) for (let k = -n; k < n; k++) { const a = k / n * R, b = (k + 1) / n * R; f.bar(f.spot(mid + a, o, y(a)), f.spot(mid + b, o, y(b)), .5, fine ? .95 : 1.1, across, true); if (fine) f.bar(f.spot(mid + a, o, y(a) - .55), f.spot(mid + b, o, y(b) - .55), .62, .08, across, true); }
+  for (let k = -n + 1; k < n; k++) { const u = k / n * R, s = mid + u; if (y(u) < top - .9) for (const o of offs) f.bar(f.spot(s, o, y(u)), f.spot(s, o, top), .3, .3, across); if (fine || k % 2 === 0) { f.bar(f.spot(s, offs[0], y(u)), f.spot(s, offs[2], y(u)), .24, .3, along); if (k < n - 1 && fine) { const v = (k + 1) / n * R; for (const [p, q] of [[0, 1], [1, 2]]) f.bar(f.spot(s, offs[k & 1 ? p : q], y(u)), f.spot(mid + v, offs[k & 1 ? q : p], y(v)), .12, .14, [0, 1, 0]); } } }
+  f.color('#8d877c', CONCRETE); for (const q of [-1, 1]) for (const o of offs) f.post(mid + q * (R + .4), o, 0, 2.3, 2.4, 2.6);
+}
 /** A station: two platforms with roofs, the hall below them, and its stairs. */
 function station(f, c, fine) {
-  if (c.island) isles(f, c, fine);
-  const { way, mid, long, cells, steel, stone, hall, slot } = c, frame = stone ? '#8f959a' : steel, y = FLOOR, roof = c.rail ? .22 : .30, covered = s => abs(s - mid) < long * roof, step = 5;
+  if (c.island) isles(f, c, fine); if (c.arch) arch(f, c, fine);
+  const { way, mid, long, cells, steel, stone, hall, slot } = c, frame = stone ? '#8f959a' : steel, y = FLOOR, roof = c.shed ? 0 : c.rail ? .22 : .30, covered = s => abs(s - mid) < long * roof, step = 5;
   for (const q of c.island ? [] : [-1, 1]) {
     // stretches where nothing is in the way
     const runs = []; for (let k = 0; k < cells.n; k++) if (cells[q][k]) { if (runs.length && runs.at(-1)[1] === cells.from + k * step && runs.at(-1)[2] === cells.half[k]) runs.at(-1)[1] += step; else runs.push([cells.from + k * step, cells.from + (k + 1) * step, cells.half[k]]); }
@@ -336,7 +347,7 @@ export class Viaduct {
     const kind = build(routes, v.x, v.y, v.h), doors = [], raw = this.doors[v.s.id] || []; for (let k = 0; k < raw.length; k += 3) { const x = v.s.x + raw[k + 1] / 10, y = v.s.y + raw[k + 2] / 10; let best = 1e9, s = 0; for (let u = 0; u <= way.length; u += 2) { const w = way.at(u), d = (w[0] - x) ** 2 + (w[1] - y) ** 2; if (d < best) { best = d; s = u; } } const w = way.at(s); doors.push({ kind: raw[k], x, y, s, off: ((x - w[0]) * w[3] + (y - w[1]) * w[4]) / hypot(w[3], w[4]) }); }
     doors.sort((a, b) => a.s - b.s); const hall = []; for (const d of doors) if (abs(d.off) < 34 && d.s > 1 && d.s < way.length - 1) { const g = hall.at(-1); if (g && d.s - g.doors.at(-1).s < 45) g.doors.push(d); else hall.push({ doors: [d] }); }
     for (const g of hall) { const m = g.doors.reduce((a, d) => a + d.s, 0) / g.doors.length, floor_ = way.at(m)[2] - 4.35, tops = []; for (const d of g.doors) { d.dir = abs(m - d.s) > 4 ? sign(m - d.s) : sign(mid - d.s) || 1; tops.push(d.kind || floor_ > 9 ? d.s : max(2, min(way.length - 2, d.s + d.dir * (floor_ / .64 + 1.1)))); } g.a = max(1, min(...tops, m - 5) - 1.6); g.b = min(way.length - 1, max(...tops, m + 5) + 1.6); g.s = (g.a + g.b) / 2; }
-    return v.plan = { island: v.s.island || null, way, mid, long: way.length, half, cells, stone: kind !== 'steel' || !!v.low, steel: paint(routes), rail: railroad(routes[0]), hall: hall.length && v.h > 7 ? hall : null };
+    return v.plan = { shed: SHEDS.has(v.s.name), arch: arched(v.x, v.y)?.[2] || 0, island: v.s.island || null, way, mid, long: way.length, half, cells, stone: kind !== 'steel' || !!v.low, steel: paint(routes), rail: railroad(routes[0]), hall: hall.length && v.h > 7 ? hall : null };
   }
   /** Raised tracks within reach of a place. */
   around(x, y) { const out = [], i = floor(x / 25), j = floor(y / 25), seen = new Set(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of this.grid.get((i + a) * 65536 + j + b) || []) { if (seen.has(e[1])) continue; seen.add(e[1]); const [t, p, q] = e, dx = q[0] - p[0], dy = q[1] - p[1], u = max(0, min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))), d = hypot(p[0] + dx * u - x, p[1] + dy * u - y); if (d < 26) out.push({ t, a: p, b: q, d }); } return out; }
