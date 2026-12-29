@@ -237,13 +237,15 @@ function stretch(g, s0, s1, fine) {
     if (b.girder) { g.color(b.paint, STEEL); const at = steps(s0, s1, g.coarse || 20); for (const o of [-b.half + .6, b.half - .6]) for (let i = 1; i < at.length; i++) g.beam([at[i - 1], o, deck(at[i - 1]) - b.girder / 2 + .3], [at[i], o, deck(at[i]) - b.girder / 2 + .3], .5, b.girder, g.O, false); }
   }
   if (b.kind === 'lever') {
-    const low = s => deck(s) - 1.6, top = s => on(b.top, s), at = steps(s0, s1, b.step); for (const o of b.panels) {
+    const [t0, t1] = [b.towers[0][0], b.towers[1][0]], up = s => b.rise && s > t0 && s < t1 ? b.rise * (1 - ((s * 2 - t0 - t1) / (t1 - t0)) ** 2) : 0, low = s => deck(s) - 1.6 + up(s), top = s => on(b.top, s), at = steps(s0, s1, b.step);   // rise: between the towers the lower edge is an arch, too, and the road hangs from it
+    if (b.rise) { g.color(b.paint, STEEL); for (const o of b.panels) { for (const s of at) if (up(s) > 3) g.beam([s, o, deck(s) - 1], [s, o, low(s)], .3, .3, g.O); for (let i = 1; i < at.length; i++) if (up((at[i - 1] + at[i]) / 2) > .1) g.beam([at[i - 1], o, deck(at[i - 1]) - 1.2], [at[i], o, deck(at[i]) - 1.2], .7, 1.6, g.O, false); } }
+    for (const o of b.panels) {
       if (!fine) { truss(g, o, s0, s1, low, top, b.step, false, 1); continue; }
       g.color(b.paint, STEEL); for (let i = 1; i < at.length; i++) { const a = at[i - 1], c = at[i], left = b.towers.reduce((v, t) => abs(t[0] - (a + c) / 2) < abs(v - (a + c) / 2) ? t[0] : v, 1e9) < (a + c) / 2, tall = top(a) - low(a) > 26; g.beam([a, o, low(a)], [c, o, low(c)], .9, 1.1, g.O); g.beam([a, o, top(a)], [c, o, top(c)], .8, 1.0, g.O); g.beam([c, o, low(c)], [c, o, top(c)], .55, .6, g.O); if (left) g.beam([a, o, top(a)], [c, o, low(c)], .6, .6, g.O); else g.beam([a, o, low(a)], [c, o, top(c)], .6, .6, g.O);
         if (tall) { const m = (a + c) / 2, ym = left ? (top(a) + low(c)) / 2 : (low(a) + top(c)) / 2; g.beam([m, o, ym], [left ? a : c, o, low(left ? a : c)], .35, .35, g.O); g.beam([a, o, (low(a) + top(a)) / 2], [c, o, (low(c) + top(c)) / 2], .3, .3, g.O); }
         for (const [s, h] of [[a, low(a)], [a, top(a)]]) g.block(s, o, h - .9, h + .9, 2.2, 1.05, undefined, undefined, false); }
     }
-    if (fine) { const [p, q] = b.panels, clear = b.plain ? 6.4 : 13; g.color(b.paint, STEEL); for (let i = 0; i < at.length; i++) { const s = at[i], T = top(s); g.beam([s, p, T], [s, q, T], .5, .6, g.S); if (i) { g.beam([at[i - 1], p, top(at[i - 1])], [s, q, T], .28, .28); g.beam([at[i - 1], q, top(at[i - 1])], [s, p, T], .28, .28); } if (T - deck(s) > clear + 3) crossed(g, s, p, q, max(deck(s) + clear, T - 9), T, .3, false); } }
+    if (fine) { const [p, q] = b.panels, clear = b.plain ? 6.4 : 13; g.color(b.paint, STEEL); for (let i = 0; i < at.length; i++) { const s = at[i], T = top(s); g.beam([s, p, T], [s, q, T], .5, .6, g.S); if (i) { g.beam([at[i - 1], p, top(at[i - 1])], [s, q, T], .28, .28); g.beam([at[i - 1], q, top(at[i - 1])], [s, p, T], .28, .28); } if (T - deck(s) > clear + 3) crossed(g, s, p, q, max(deck(s) + clear, low(s), T - 9), T, .3, false); } }
   }
   if (b.kind === 'arch') {
     const m = (b.feet[0] + b.feet[1]) / 2, R = (b.feet[1] - b.feet[0]) / 2, y = s => b.low + (b.crown - b.low) * (1 - ((s - m) / R) ** 2), top = s => max(on(b.top, s), y(s) + 5), a = max(s0, b.feet[0]), c = min(s1, b.feet[1]); if (c - a > 4) {

@@ -5,7 +5,10 @@ WORK is filled by tools/windows/fetch.sh. Needs numpy pandas scipy and shapely, 
 
 gather.py used to drop every building that touches a subway line, tunnels included, so that whole blocks along Broadway in SoHo were a blurred photo of roofs. This program compares the city's list
 of buildings with what d/, icons.json and landmarks.json draw, and adds what is missing: everything on or next to a track, and anywhere else what is over 14 m high (mostly newer than the city's model).
-Houses in the way of trains on a raised line, in an open cut or on a railroad in the open stay out.
+Houses in the way of trains on a raised line, in an open cut or on a railroad in the open stay out, except those of stand.json: 94 houses, by the city's numbers for them, that were looked at one by one
+in the city's photo of 2024 and stand there with a roof (some over a tunnel's mouth or beside the tracks, some lower than 14 m). With a number behind it a house gets that height instead of the city's, by guess: the
+low wing of Glenn Gardens, for which the list has the height of the tower. `no` names 12 on the list that are no houses:
+empty lots in the photo, a tank, stairs of raised stations, the arch of the Manhattan Bridge, the New York State Pavilion. `higher` names 17 houses that were rebuilt or finished since the model: the low one of before is taken out, the new one gets the city's height.
 Real: the outline, the height and the year, and the steps of the roof where the city's model of 2014 knows the house (DA_WISE_Multipatch.zip of fetch.sh, unpacked in WORK/shapes/model); without it, and
 for newer houses, the roof is one flat piece. By rule, as for all others: which walls look onto a street, and the style (tools/windows/styles.py). Borrowed from the most similar house nearby: the two
 colours, and whether there are shops. Machines and tanks on these roofs come from other programs.
@@ -13,7 +16,9 @@ colours, and whether there are shops. Machines and tanks on these roofs come fro
 import glob
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import zlib
 from types import SimpleNamespace
 
@@ -22,11 +27,19 @@ import pandas as pd
 import shapely
 from scipy.spatial import cKDTree
 
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', d) for d in ('icons', 'windows', '')]
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..', d) for d in ('icons', 'windows', 'photo', '')]
 from tight import pack, signed, steps, two, unpack
 
 CELL, KX, KY = 2000, 84478, 111049
 TALL, WIDE, EDGE = 16, 1500, np.array([0, 2, 4, 6])   # which ones are seen from far off, as in pack.py
+
+
+def load(site):
+    """All houses of d/: the squares, the file of each, all roofs as polygons, whose they are, and how high each lies."""
+    squares, files, P, whose, tops = {}, {}, [], [], []
+    for f in glob.glob(f'{site}/d/*.json'):
+        for k, v in json.load(open(f)).items(): q = squares[k] = Square(v); files[k] = f; g, of = q.shapes(np.array([int(v) for v in k.split('_')]) * CELL); P.append(g); whose += [(k, b) for b in of]; tops.append(q.top[q.n > 2] / 10)
+    return squares, files, np.concatenate(P), whose, np.concatenate(tops)
 
 
 def buried(net, under):
@@ -101,7 +114,8 @@ def ring(q):
 
 def models(W, G, high, year):
     """The roofs of the houses that the city's model of 2014 knows and that still have that height: {number: [(corners, feet, height)]}."""
-    os.environ['PHOTO_WORK'] = W; from gather import pieces; from model import AREAS, ground, read; from roofs import tidy; best, out = np.full(len(G), .7), {}
+    os.environ['PHOTO_WORK'] = W; sys.path.insert(0, HERE); sys.modules.pop('roofs', None)   # tools/photo has a roofs.py, too
+    from roofs import tidy; from gather import pieces; from model import AREAS, ground, read; best, out = np.full(len(G), .7), {}
     for area in AREAS:
         if not os.path.exists(f'{W}/shapes/da{area}.npz'): read(area)
         P, n, base, top, _, _ = ground(area); P = shapely.from_wkb(P); i, j = shapely.STRtree(P).query(G, predicate='intersects'); both = shapely.area(shapely.intersection(G[i], P[j])); share = both / (shapely.area(G[i]) + shapely.area(P[j]) - both); off = np.abs(top[j] - base[j] - high[i]); ok = (share > .7) & ((off < np.maximum(3.5, .15 * high[i])) | (year[i] < 2013) & (off < np.maximum(8, .35 * high[i])))
@@ -133,7 +147,7 @@ def streetward(rings, tree, lines):
 
 def far(site, l):
     """Adds outlines and heights to f/, what is seen from further away; tools/tight.py describes the bytes."""
-    files = {}
+    from fit import drop; files, stay = {}, {}
     for g, h in l: c = np.array(g.exterior.coords)[:-1]; i, j = (int(v // CELL) for v in c.mean(0)); files.setdefault(f'{i // 12}_{j // 12}', {}).setdefault(f'{i}_{j}', []).append((c, h))
     for name, squares in files.items():
         f = f'{site}/f/{name}.json'; d = json.load(open(f)) if os.path.exists(f) else {}
@@ -143,21 +157,26 @@ def far(site, l):
             def double(n): v = raw(2 * n).astype(np.int64); return v[:n] | v[n:] << 8
             back = lambda v: np.where(v & 1, -(v + 1) // 2, v // 2); boxes = raw(8 * B).tobytes(); n, high, x, y, u, w = raw(S), double(S), np.cumsum(back(double(S))), np.cumsum(back(double(S))), double(E), double(E); assert at == len(b)
             p = [np.round((c - mid) * 4).astype(np.int64) for c, _ in new]; e = signed(np.concatenate([np.diff(q, axis=0) for q in p])).astype(np.int64); n = np.r_[n, [len(q) for q in p]]; u, w = np.r_[u, e[:, 0]], np.r_[w, e[:, 1]]
+            if B + S: stay[k] = B + S, np.minimum(np.arange(B + len(n)), B + S - 1)   # in the lists that hold a byte for each house a new one takes after the last
             d[k] = pack(np.array([B, len(n), len(u)], '<u4').tobytes() + boxes + n.astype(np.uint8).tobytes() + two(np.r_[high, [round(h * 10) for _, h in new]]) + two(steps(np.r_[x, [q[0, 0] for q in p]])) + two(steps(np.r_[y, [q[0, 1] for q in p]])) + two(u) + two(w))
         json.dump(d, open(f, 'w'), separators=(',', ':'))
+    drop(site, 'f', stay)
 
 
 if __name__ == '__main__':
-    W, site = sys.argv[1:3]; from styles import ID, NAMES, pick; from where import outlines
-    squares, files, P, whose = {}, {}, [], []
-    for f in glob.glob(f'{site}/d/*.json'):
-        for k, v in json.load(open(f)).items(): q = squares[k] = Square(v); files[k] = f; g, of = q.shapes(np.array([int(v) for v in k.split('_')]) * CELL); P.append(g); whose += [(k, b) for b in of]
-    P = np.concatenate(P); hulls = [shapely.convex_hull(shapely.MultiPoint(np.reshape(m['v'], (-1, 3))[:, :2] / 10 + (m['x'] / 10, m['y'] / 10))) for m in json.load(open(f'{site}/landmarks.json'))]; drawn = np.concatenate([P, outlines(site), hulls]); tree = shapely.STRtree(drawn)
+    W, site = sys.argv[1:3]; import clear; from styles import ID, NAMES, pick; known = json.load(open(f'{HERE}/stand.json')); squares, files, P, whose, tops = load(site); hulls = [shapely.convex_hull(shapely.MultiPoint(np.reshape(m['v'], (-1, 3))[:, :2] / 10 + (m['x'] / 10, m['y'] / 10))) for m in json.load(open(f'{site}/landmarks.json'))]; drawn = np.concatenate([P, clear.drawn(site), hulls]); tree = shapely.STRtree(drawn)
     D = pd.concat([pd.read_csv(f, dtype=str) for f in sorted(glob.glob(f'{W}/raw/foot.*.csv'))], ignore_index=True); D = D[D.the_geom.notna()].drop_duplicates('the_geom').reset_index(drop=True); G = shapely.make_valid(shapely.transform(shapely.from_wkt(D.the_geom.values), lambda p: (p - (-73.95, 40.73)) * (KX, KY)))
-    area, high, year = shapely.area(G), pd.to_numeric(D.height_roof, errors='coerce').fillna(0).values * .3048, pd.to_numeric(D.construction_year, errors='coerce').fillna(0).values.astype(int); print(len(P), 'roofs drawn,', len(G), 'buildings on record', flush=True)
-    touch, bad = in_the_way(G, area, high, site, *sys.argv[3:4]); want = (area >= 18) & (high >= 2.5) & (touch | (high > 14) & (area > 60)); blocked = want & bad; want &= ~bad
+    bins = D.bin.fillna('').str.split('.').str[0]; area, high, year = shapely.area(G), pd.to_numeric(D.height_roof, errors='coerce').fillna(0).values * .3048, pd.to_numeric(D.construction_year, errors='coerce').fillna(0).values.astype(int); print(len(P), 'roofs drawn,', len(G), 'buildings on record', flush=True)
+    listed = bins.isin(known['stand']).values; own = bins.map(known['stand']).astype(float).values; high = np.where(own > 0, own, high); grown = np.flatnonzero(bins.isin(map(str, known['higher'])).values); i, j = tree.query(G[grown], predicate='intersects'); ok = j < len(P); i, j = i[ok], j[ok]; big = shapely.area(shapely.intersection(G[grown][i], P[j])) > .1 * area[grown][i]
+    now = np.zeros(len(grown)); np.maximum.at(now, i[big], tops[j[big]]); grown = grown[now < .8 * high[grown]]
+    if len(grown):   # the low houses that these have replaced
+        marks = shapely.buffer(G[grown], 1); places = clear.near(site, marks)
+        if places:
+            with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
+        print(len(grown), 'houses are higher by now;', len(places), 'low ones taken out of d/,', clear.far(site, marks, 'f'), 'out of f/', flush=True); squares, files, P, whose, tops = load(site); drawn = np.concatenate([P, clear.drawn(site), hulls]); tree = shapely.STRtree(drawn)
+    touch, bad = in_the_way(G, area, high, site, *sys.argv[3:4]); want = (area >= 18) & (high >= 2.5) & (touch | (high > 14) & (area > 60)); blocked = want & bad & ~listed; want = (want & ~bad | listed) & ~bins.isin(map(str, known['no'])).values
     for x, y, r in json.load(open(f'{HERE}/../places/gone.json'))['buildings']: want &= ~shapely.dwithin(G, shapely.Point(x, y), r)   # squares.json has something better there
-    w = np.flatnonzero(want); i, j = tree.query(G[w], predicate='intersects'); there = np.bincount(i, shapely.area(shapely.intersection(G[w][i], drawn[j])), len(w)); w = w[there < .3 * area[w]]; twice = shapely.STRtree(G[w]); i, j = twice.query(G[w], predicate='intersects')
+    w = np.flatnonzero(want); i, j = tree.query(G[w], predicate='intersects'); there = np.bincount(i, shapely.area(shapely.intersection(G[w][i], drawn[j])), len(w)); w = w[(there < .3 * area[w]) & ~np.isin(w, grown)]; w = np.r_[w, grown]; twice = shapely.STRtree(G[w]); i, j = twice.query(G[w], predicate='intersects')
     same = (i < j) & (shapely.area(shapely.intersection(G[w][i], G[w][j])) > .5 * area[w][j]); w = np.delete(w, np.unique(j[same])); print(len(w), 'missing;', int((area[w] * high[w]).sum()), 'm3;', int(blocked.sum()), 'stand in the way of trains', flush=True)
     if not len(w): sys.exit()
 

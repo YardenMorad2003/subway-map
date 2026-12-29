@@ -140,7 +140,7 @@ def shores():
             at += len(p)
     l = np.array(sorted(bank)); runs = np.split(l, np.flatnonzero(np.diff(l) > 1) + 1); two = bytearray(); number(two, len(runs)); k = 0
     for q in runs: number(two, q[0] - k); number(two, len(q)); k = q[-1] + 1
-    write('piers.json', [squeeze(out), squeeze(two)]); print(many, 'sides of the shore are a wall now')
+    write('piers.json', [squeeze(out), squeeze(two), *both[2:]]); print(many, 'sides of the shore are a wall now')
 
 
 def squares():
