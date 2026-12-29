@@ -334,7 +334,17 @@ export class Moves {
       } else { p.nudge = p.nudge * .85 + push; if (p.leg[4]) { const [, q] = p.goal; if (p.goal[0] === 'cross' && !p.gate && p.s > .3 && p.s < p.long - 1.1) q.b.walkers[q.e]++; } if (p.s >= p.long) { this.stand(p); this.next(p); } }
       if (p.mode !== 'still') this.stand(p);
     }
-    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+    for (const p of this.folk) if (p.mode !== 'still') { if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } }
+    this.apart(net, key);
+    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+  }
+  /** Nobody is drawn inside anybody: where two would stand closer than shoulders allow, the places they are drawn at move apart, at most 30 cm each; whoever stands or sits stays, and the other gives way alone.
+   *  Only what is drawn moves, not where the model has them, so nobody loses the way. The sidewalks are too full at noon for stepping aside alone to do it. */
+  apart(net, key) {
+    const R = .47; net.clear(); for (const p of this.folk) { const k = key(p.x, p.y), l = net.get(k); if (l) l.push(p); else net.set(k, [p]); }
+    for (const p of this.folk) { if (p.mode === 'still' || p.mode === 'idle' || p.seat !== undefined) continue; let ax = 0, ay = 0; const i = floor(p.x / 1.6), j = floor(p.y / 1.6);
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const l = net.get((i + a) * 100003 + j + c); if (l) for (const o of l) { if (o === p || o.seat !== undefined) continue; let dx = p.x - o.x, dy = p.y - o.y; const d = hypot(dx, dy); if (d >= R) continue; if (d < .02) { dx = -(p.uy || 0); dy = p.ux || 1; if (p.d < o.d) { dx = -dx; dy = -dy; } } else { dx /= d; dy /= d; } const w = (R - d) * (o.mode === 'still' || o.mode === 'idle' ? 1 : .5); ax += dx * w; ay += dy * w; } }
+      if (ax || ay) { const l = hypot(ax, ay), k = min(1, .3 / l); p.now = [p.x + ax * k, p.y + ay * k, p.now[2], p.now[3]]; } }
   }
   /** On to the next stretch of the plan. */
   next(p) {
