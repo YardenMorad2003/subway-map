@@ -41,4 +41,7 @@ def terminal():
     return b
 
 
-def buildings(): return [terminal()]
+def buildings():
+    out = [terminal()]
+    for b in out: b.thrifty = True   # they may share rows of the table of walls, see build.py
+    return out

@@ -246,7 +246,7 @@ export const FACADE = `
   vec3 facade(vec2 at, vec2 wide, float face, vec3 fn, vec2 run) {
     if (vKind > 8.5) return vPaint * (vPaint.r > vPaint.b * 1.2 ? 1. : .86 + .14 * smoothstep(.1, .3, fract(at.x / .9)) * (1. - smoothstep(.2, .6, wide.x)));   // machine rooms and tanks; ribs on the metal ones
     int k = int(clamp(vKind, 0., 8.)); style(k); framed = framePaint(); vec2 cell = sA.xy * vec2(.92 + .16 * fract(vSeed * 3.7), .95 + .10 * vSeed); vec4 p = sB;
-    float high = vWall.y / max(vTop, .002), below = high - vWall.y, half_ = floor(high * 2. + .5) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel
+    float high = vWall.y / max(vTop, .002), below = high - vWall.y, half_ = floor(high * 2. + .46) * .5;   // to the half metre, for decisions: the exact height trembles from pixel to pixel. Not + .5: many heights are whole quarters of a metre, and those would tremble all the same
     tall = half_ + .13; float shop = step(3.5, vFront), roofline = k == 3 || k == 8 ? .4 : .9, foot = shop > 0. ? max(2.6, min(4.6, high - .1)) : k == 1 && vFront > 1.5 && tall > 8. && sG.w < .5 ? 2.2 : 0., n = 0.;   // height of the building; metres down from its top; where its floors start
     // Whole bays fill the wall and whole floors its height, if both are known.
     if (run.y > 0.) { n = max(floor(run.y / cell.x + .5), step(k == 3 || k == 8 ? 0. : .42 * cell.x, run.y)); if (n > 2.5 && threes()) n = max(1., floor(n / 3. + .5)) * 3.; cell.x = run.y / max(n, 1.); } float room_ = high - foot - roofline; if (tall < 40. && room_ > cell.y * .6) cell.y = room_ / max(1., floor((half_ - foot - roofline) / cell.y + .5)); bool holes = run.y <= 0. || n > .5;

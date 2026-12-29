@@ -3,7 +3,7 @@
 Writes site/data/u/{i}_{j}.json, 3 x 3 squares of 2 km each: {"i_j": bytes, deflated, in base64}, and index.json, the list of these files. The bytes: uint32 P, S, R, C, and then, low bytes before high ones
   places:  [P] kind (KIND in site/js/roof-life.js)   [P] x, y, 2 bytes each, 0.1 m from the square's south-west corner   [P] height of the roof, 2 bytes, 0.1 m   [P] half width or radius, half depth, 0.1 m   [P] angle, 180/256 degrees   [P] height, 0.05 m   [P x 3] red, green, blue
   floors:  [S] kind: 0 lawn, 1 wood, 2 tiles   [S] height, 2 bytes, 0.1 m   [S] angle of the boards   [S] number of rings: the outline, then its holes   [S x 3] colour      [R] corners of each ring   [C] x, y, 2 bytes each, 0.1 m
-Made up here: tables and loungers on the larger decks. Everything else was seen in a photo.
+Warm floors count as decks only where plants or parasols stand on or beside them. Made up here: tables and loungers on the larger decks. Everything else was seen in a photo.
 """
 import collections
 import glob
@@ -22,7 +22,7 @@ SHRUB, TREE, PARASOL, PERGOLA, SKYLIGHT, HATCH, POOL, SOLAR, HELIPAD, TABLE, LOU
 
 def luck(x, y, k=0): v = math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - math.floor(v)
 def kept(l, rg, bg): g = l / (.3 * rg + .59 + .11 * bg); return g * rg, g, g * bg
-def plant(t): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .60 + 30, 52, 100), np.clip(r / g - .04, .66, .88), np.clip(b / g, .48, .70))
+def plant(t): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .60 + 30, 52, 100), np.clip(r / g - .04, .66, .88), np.clip(b / g, .56, .76))
 def wood(t, tiles): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .86, 62, 158), *((np.clip(r / g, 1.16, 1.5), np.clip(b / g, .62, .84)) if tiles else (np.clip(r / g, 1.08, 1.30), np.clip(b / g, .64, .88))))
 def cloth(t): b, g, r = np.array(t) * .92; return np.clip((r, g, b), 40, 205)
 def inside(p, x, y):
@@ -49,8 +49,10 @@ def rows(o):
     for x, y, w, d, a, z, h in o.get('solar', []): P.append((SOLAR, x, y, z, w, d, math.degrees(a), h, (20, 24, 40)))
     for x, y, r, a, z in o.get('pad', []): P.append((HELIPAD, x, y, z, r, r, math.degrees(a), .5, (110, 112, 114)))
     for rings, z, t in o.get('lawn', []): S.append((0, z, 0, rings, plant(t)))
+    live = [p[:3] for p in o.get('shrub', []) if p[2] <= 160] + [p[:3] for p in o.get('sun', [])] + [(p[0], p[1], p[5]) for p in o.get('perg', [])]
     for rings, z, t, red, a in o.get('deck', []):
-        if red < .014: continue   # tan gravel
+        q = np.roll(rings[0], -1, 0); e = np.concatenate([rings[0] * (1 - k) + q * k for k in (0, .25, .5, .75)] + [rings[0].mean(0)[None]]); n = sum(np.hypot(e[:, 0] - x, e[:, 1] - y).min() < 2.5 for x, y, h in live if abs(h - z) < 1.5)
+        if n < 1 or red < (.014 if n > 1 else .035): continue   # brown gravel, brick-coloured paint or bare earth: only half of the warm floors without plants or parasols are terraces
         kind = 2 if red > .06 else 1; S.append((kind, z, math.degrees(a) + (90 if luck(*rings[0][0]) < .5 else 0), rings, wood(t, kind == 2))); p = rings[0]; q = np.roll(p, -1, 0); size = abs((p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum()) / 2; c, s = math.cos(a), math.sin(a); u, v = p[:, 0] * c + p[:, 1] * s, p[:, 1] * c - p[:, 0] * s; left = min(9, int(size / 13) + (luck(*p[0], 1) < .5))
         for i in range(int((u.max() - u.min()) / 2.6) + 1):
             for j in range(int((v.max() - v.min()) / 2.9) + 1):
