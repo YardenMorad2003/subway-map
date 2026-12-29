@@ -33,14 +33,17 @@ const KINDS = {
   ground: 'float h_ = hillAt(w_.xz, false);', span: 'float h_ = hillAt(w_.xz, true);',
   wall: 'float l_ = homeAt(home, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz), u_ = hillAt(w_.xz, false), h_ = position.y <= .01 ? min(l_, u_) : l_; FOOT',   // FOOT: tells the pixels how far a corner was pulled down, and where the ground is, so that windows stay in level rows and what shows below them is a base (city.js)
   house: 'float h_ = hillAt(w_.xz, false); vec2 p_ = padAt(w_.xz); if (p_.y > 0.) h_ = mix(h_, w_.y <= .06 ? min(p_.x, h_) : p_.x, p_.y);',
+  front: 'vec3 q_ = (modelMatrix * vec4(spot.xyz, 1.)).xyz; vec2 p_ = padAt(q_.xz + vec2(-cos(spot.w), sin(spot.w)) * .7); float u_ = hillAt(w_.xz, false), o_ = hillAt(q_.xz, false), l_ = mix(o_, p_.x, p_.y), h_ = held < -1.5 ? spot.y > .4 ? l_ : o_ : held < -.5 ? w_.y <= .06 ? min(l_, u_) : l_ : held > 0. ? mix(u_, l_, clamp(w_.y / held, 0., 1.)) : u_;',   // fronts.js: what hangs on a wall takes the level of the house behind it; a stoop or a canopy reaches from the ground up to that level; bins and pots stand upright on the ground; fences and sidewalk sheds run along with it. `held` says which, HELD in fronts.js
+  thing: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.z, 1.)).xz, p_ = padAt(s_); float h_ = mix(hillAt(s_, false), p_.x, p_.y);',   // what stands on a roof, as a whole
+  edge: 'vec2 a_ = from.xz, e_ = EDGE - a_, n_ = e_ / max(length(e_), .01), p_ = padAt((modelMatrix * vec4(a_.x + e_.x * .5 + n_.y * 1.5, 0., a_.y + e_.y * .5 - n_.x * 1.5, 1.)).xz); float h_ = mix(hillAt(w_.xz, false), p_.x, p_.y);',   // the edge of a roof, as a whole: asked for 1.5 m inside its house, for its corners may lie over the neighbour's
   words: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h_ = hillAt(s_, false); vec2 p_ = padAt(s_); if (p_.y > 0.) h_ = mix(h_, p_.x, p_.y);',   // lettering.js: a whole line of words takes the level of one spot inside its house, or its letters would bend where they reach past the wall
   place: 'float h_ = hillAt(w_.xz, false); if (more.y >= 512.) { float o_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); h_ = position.y <= .01 ? min(h_, o_) : o_; }',   // places.js: a part marked level (a terrace, a house in a park) stands as a whole on the ground at its middle, its feet reach down
 };
 const LIFT = (kind, foot) => `
-  hShade_ = 1.; if (hMore.y > 0. && gl_Position.xyz != vec3(2.)) { vec4 g_ = gl_Position; vec3 v_ = vec3((g_.x - hLens.z * g_.w) / hLens.x, (g_.y - hLens.w * g_.w) / hLens.y, -g_.w), w_ = hEye.xyz + hRight.xyz * v_.x + hUp.xyz * v_.y + hBack.xyz * v_.z; ${KINDS[kind].replace('FOOT', foot ? 'vFoot = vec2(h_ - l_, u_ - l_);' : '')} hShade_ -= shadeAt(vec3(w_.x, h_ + w_.y, w_.z));
+  hShade_ = 1.; if (hMore.y > 0. && gl_Position.xyz != vec3(2.)) { vec4 g_ = gl_Position; vec3 v_ = vec3((g_.x - hLens.z * g_.w) / hLens.x, (g_.y - hLens.w * g_.w) / hLens.y, -g_.w), w_ = hEye.xyz + hRight.xyz * v_.x + hUp.xyz * v_.y + hBack.xyz * v_.z; ${(KINDS[kind.replace(/^rim$/, 'edge')]).replace('FOOT', foot ? 'vFoot = vec2(h_ - l_, u_ - l_);' : '').replace('EDGE', kind === 'rim' ? 'vec2(from.w, to.x)' : 'to.xy')} hShade_ -= shadeAt(vec3(w_.x, h_ + w_.y, w_.z));
     vec3 d_ = (h_ - hMore.x) * vec3(hRight.y, hUp.y, hBack.y); gl_Position += vec4(hLens.x * d_.x - hLens.z * d_.z, hLens.y * d_.y - hLens.w * d_.z, hMore.z * d_.z, -d_.z); }
 `;
-const WALL = /attribute vec4 wall, look;\s*attribute vec2 spot;/, SIDE = 2048;   // how the programs for walls are known; corners of the picture of levels
+const FRONT = 'attribute vec4 tint, spot, size, tone;', WALL = /attribute vec4 wall, look;\s*attribute vec2 spot;/, SIDE = 2048;   // how the programs for walls are known; corners of the picture of levels
 
 export class Hills {
   constructor(renderer, scene) {
@@ -60,7 +63,7 @@ export class Hills {
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text), old = text.includes('#define varying'); return text.slice(0, main) + HEIGHT + (wall ? (old ? 'attribute' : 'in') + ' float home;\n' : '') + (old ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : wall ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground', text.includes('vec2 vFoot')) + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text), front = text.includes(FRONT), old = text.includes('#define varying'); return text.slice(0, main) + HEIGHT + (wall ? (old ? 'attribute' : 'in') + ' float home;\n' : front ? (old ? 'attribute' : 'in') + ' float held;\n' : '') + (old ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(front ? 'front' : text.includes('#define SPAN') ? 'span' : wall ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? (/attribute vec4 (share, )?spot, size;/.test(text) ? 'thing' : text.includes('attribute vec4 from, to;') ? 'rim' : /attribute vec4 (part, )?from; attribute vec4 to;/.test(text) ? 'edge' : 'house') : text.includes('#define PLACED') ? 'place' : 'ground', text.includes('vec2 vFoot')) + text.slice(end);
   }
   /** The half of a program that colours the pixels: what a hill shades is darker. */
   dimmed(text) {
@@ -144,14 +147,14 @@ export class Hills {
       const all = new THREE.Scene(), one = new THREE.Scene(); all.matrixWorldAutoUpdate = one.matrixWorldAutoUpdate = false; const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wider); whole.frustumCulled = false; one.add(whole);
       this.pad = { first: target(), last: target(), paint, wider, all, one, dots, levels, points, dotted: [], eye: new THREE.Camera(), spare: [], x: 1e9, y: 1e9, side: 0, sign: '', due: 0 };
     }
-    // Only houses whose shapes the graphics card has already: this picture must not send them all at once, ready.js does that a few at a time (`sent`, from main.js). As more arrive the picture is made again.
+    // Only houses whose shapes the graphics card has already (`forced`: a picture that is wanted whole at once, as for tests, has no such list): this picture must not send them all at once, ready.js does that a few at a time (`sent`, from main.js). As more arrive the picture is made again.
     const p = this.pad, side = D < 260 ? 1024 : D < 620 ? 2048 : 4096, groups = [city.near, city.mid, city.icons], now = performance.now();
-    let sign = ''; sign = (this.homed || 0) + ' '; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false && (!this.sent || this.sent(m.geometry))) on++; sign += g.children.length + '.' + on + ' '; }
+    let sign = ''; sign = (this.homed || 0) + ' '; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false && (this.forced || !this.sent || this.sent(m.geometry))) on++; sign += g.children.length + '.' + on + ' '; }
     { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, ahead = side * .22 * Math.min(1, l * 3); x -= e[8] / l * ahead; y += e[10] / l * ahead; }   // more of it lies ahead than behind
     const moved = side !== p.side || Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > side * .2; if (!moved && (sign === p.sign || now < p.due)) return; p.due = now + 400; p.sign = sign; const step = side / 32; p.x = Math.round(x / step) * step; p.y = Math.round(y / step) * step; p.side = side;
     const x0 = p.x - side / 2, z0 = -p.y - side / 2; p.paint.uniforms.uPad.value.set(x0, z0, 1 / side, 1); let n = 0; p.all.children.length = 0;
     for (const g of groups) for (const m of g.children) {
-      const b = m.userData.box, a = m.geometry?.attributes; if (m.userData.on === false || !a?.spot || !b || this.sent && !this.sent(m.geometry) || b[0] > p.x + side / 2 || b[2] < p.x - side / 2 || b[1] > p.y + side / 2 || b[3] < p.y - side / 2) continue;
+      const b = m.userData.box, a = m.geometry?.attributes; if (m.userData.on === false || !a?.spot || !b || !this.forced && this.sent && !this.sent(m.geometry) || b[0] > p.x + side / 2 || b[2] < p.x - side / 2 || b[1] > p.y + side / 2 || b[3] < p.y - side / 2) continue;
       const c = p.spare[n] ||= Object.assign(new THREE.Mesh(m.geometry, p.paint), { frustumCulled: false, matrixAutoUpdate: false }), d = p.dotted[n] ||= Object.assign(new THREE.Points(m.geometry, p.dots), { frustumCulled: false, matrixAutoUpdate: false }); n++; c.geometry = d.geometry = m.geometry; m.updateWorldMatrix(true, false); c.matrixWorld.copy(m.matrixWorld); c.matrixWorld.elements[5] = 1; d.matrixWorld.copy(c.matrixWorld); p.all.children.push(c); if (g !== city.icons || !this.homed) p.points.children.push(d);
     }
     const target = r.getRenderTarget(), color = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), auto = r.autoClear, shade = r.shadowMap.autoUpdate, fresh = r.shadowMap.needsUpdate; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.autoClear = true; r.setClearColor(0, 0); this.say(false); this.grids.forEach((g, k) => this.bound(k, () => gl.bindTexture(gl.TEXTURE_2D, g.texture)));
@@ -202,7 +205,7 @@ export class Hills {
   /** Says of everything that belongs to a house that it does. */
   mark() {
     const { city } = this, known = this.marked ||= new WeakSet(); if (!city) return;
-    for (const part of [city.roofs, city.roofLife, city.shops, city.signs, city.fronts, city.famous]) part?.object?.traverse(o => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !known.has(m)) { known.add(m); m.defines = { ...m.defines, ON_HOUSE: 1 }; m.needsUpdate = true; } });
+    for (const part of [city.roofs, city.roofLife, city.shops, city.signs, city.fronts, city.famous]) part?.object?.traverse(o => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !known.has(m) && !m.grounded) { known.add(m); m.defines = { ...m.defines, ON_HOUSE: 1 }; m.needsUpdate = true; } });
   }
   /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
   look(camera, x, y, D) {
