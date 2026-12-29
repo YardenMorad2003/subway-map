@@ -94,30 +94,32 @@ export function raise(maps, own) {
 /** The finest map is thrown away when the camera is far off; until it is loaded again, the next one stands in for it. */
 function rough(maps, l) { const n = CELL / LEVELS[l][0], from = maps[l + 1], out = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) out[y * n + x] = from[(y >> 1) * (n >> 1) + (x >> 1)]; return maps[l] = out; }
 
+const ROUGH = 3;   // with hills: a house stands level, so its roof may be this much lower or higher than the ground below a place says
 export class Hidden {
   constructor() { this.table = new Float32Array(RAYS * K); this.done = new Uint32Array(RAYS); this.turn = 0; this.on = false; this.x = this.y = this.h = 1e9; this.near = []; }
   /** Look around from (x, y), h metres up. `find(i, j)` gives the maps of a square or nothing, `key` changes when there are new ones. */
   look(x, y, h, find, key) {
+    if (this.ground) key += ':' + Math.round(this.ground(x, y) * 2);   // hills (hills.js): `ground` says how much higher than the flat map a place shows, which changes with the place looked at
     if (this.key === key && Math.abs(x - this.x) + Math.abs(y - this.y) + Math.abs(h - this.h) < SLACK * .7) return; this.key = key; this.x = x; this.y = y; this.h = h; this.turn++;   // the rays are worked out when a box asks for them
     const i0 = Math.floor(x / CELL) - 1, j0 = Math.floor(y / CELL) - 1, near = this.near; for (let k = 0; k < 9; k++) near[k] = find(i0 + k % 3, j0 + (k / 3 | 0)) || null;
     this.ox = x - i0 * CELL; this.oy = y - j0 * CELL; const own = near[4]; this.on = near.some(v => v) && !(own && LEVELS.some(([s], l) => own[l] && own[l][Math.floor((this.oy - CELL) / s) * (CELL / s) + Math.floor((this.ox - CELL) / s)] * UNIT > h - 1));   // a camera inside a house sees through its walls
   }
   /** Follow one ray over the maps. */
   ray(a) {
-    const { near, table } = this, h = this.h + 1, c = Math.cos(a / RAYS * TURN), s = Math.sin(a / RAYS * TURN); let most = -1e9, at = a * K, r = 2, ring = RINGS[0]; const end = at + K; this.done[a] = this.turn;
+    const { near, table } = this, h = this.h + 1, c = Math.cos(a / RAYS * TURN), s = Math.sin(a / RAYS * TURN); let most = -1e9, at = a * K, r = 2, ring = RINGS[0], up = 0, due = 0; const end = at + K, g = this.ground; this.done[a] = this.turn;
     for (let l = 0; l < LEVELS.length; l++) {
       const [step, , until] = LEVELS[l], n = CELL / step, k = 1 / step, gx = c * k, gy = s * k, x = this.ox * k, y = this.oy * k; let map = null, x0 = -1e6, y0 = -1e6;   // x0, y0: where the square of `map` begins, in steps
       for (; r < until && most * r < 150; r += step) {   // a ray that is blocked this high up needs no more
         while (r > ring) { table[at++] = most; ring = at < end ? RINGS[at - a * K] : 1e9; }
         const i = x + gx * r | 0, j = y + gy * r | 0; if (i - x0 >>> 0 >= n || j - y0 >>> 0 >= n) { const p = i / n | 0, q = j / n | 0, maps = near[q * 3 + p]; x0 = p * n; y0 = q * n; map = maps && (maps[l] || rough(maps, l)); }
-        if (map) { const v = map[(j - y0) * n + i - x0] * UNIT; if (v > h + most * r && v) most = (v - h) / r; }
+        if (map) { const m = map[(j - y0) * n + i - x0]; if (m) { if (g && r >= due) { up = g(this.x + c * r, this.y + s * r) - ROUGH; due = r + 12; } const v = m * UNIT + up; if (v > h + most * r) most = (v - h) / r; } }
       }
     }
     while (at < end) table[at++] = most;
   }
   /** Is nothing to be seen of a box, `top` metres high at most? */
   box(x0, y0, x1, y1, top) {
-    if (!this.on) return false; const { x, y, h, table } = this, dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1), d = Math.sqrt(dx * dx + dy * dy); if (d <= RINGS[0]) return false;
+    if (!this.on) return false; if (this.ground) { const g = this.ground, n = Math.max(1, Math.min(6, Math.ceil(Math.max(x1 - x0, y1 - y0) / 80))); let up = -1e9; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) up = Math.max(up, g(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n)); top += up + ROUGH; } const { x, y, h, table } = this, dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1), d = Math.sqrt(dx * dx + dy * dy); if (d <= RINGS[0]) return false;
     let ring = K - 1; while (RINGS[ring] > d) ring--; const slope = top > h ? (top - h) / Math.max(d - SLACK, 1) : (top - h) / (Math.hypot(Math.max(x1 - x, x - x0), Math.max(y1 - y, y - y0)) + SLACK), mid = Math.atan2((y0 + y1) / 2 - y, (x0 + x1) / 2 - x); let lo = 0, hi = 0;
     for (let k = 0; k < 4; k++) { let a = Math.atan2((k & 2 ? y1 : y0) - y, (k & 1 ? x1 : x0) - x) - mid; if (a > Math.PI) a -= TURN; else if (a < -Math.PI) a += TURN; if (a < lo) lo = a; if (a > hi) hi = a; }
     const unit = RAYS / TURN; for (let a = Math.round((mid + lo) * unit - .1), end = Math.round((mid + hi) * unit + .1); a <= end; a++) { const k = (a % RAYS + RAYS) % RAYS; if (this.done[k] !== this.turn) this.ray(k); if (table[k * K + ring] < slope) return false; }

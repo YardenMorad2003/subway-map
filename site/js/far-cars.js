@@ -27,7 +27,7 @@ function body(form) {
 }
 
 const VERTEX = `#include <common>
-  attribute vec4 spot, lane, leg; attribute float part; uniform vec4 uSize[5], uCabin[5]; uniform vec3 uTint[${MANY}]; uniform float uPick[${PICKS * 2}], uNow, uBusy, uFar, uDay; uniform vec2 uNear; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind;
+  attribute vec4 spot, lane, leg; attribute float part; uniform vec4 uSize[5], uCabin[5]; uniform vec3 uTint[${MANY}]; uniform float uPick[${PICKS * 2}], uNow, uBusy, uFar, uDay; uniform vec2 uNear; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind, vLamp;
   float luck(float n) { return fract(sin(n * 12.9898) * 43758.5453); }`;
 const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 + spot.y * .73), show = 1.; vec2 on = vec2(cos(spot.z), -sin(spot.z)); bool goes = leg.z > 0., alone = !goes && look > ${ALONE - .5}; if (alone) look -= ${ALONE}.;
   if (goes) {   // a hop from one red light to the next: which car makes it just now, and how far it has come
@@ -41,6 +41,7 @@ const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 +
   if (ring > 1.5 && ring < 2.5) { x = position.x < 0. ? cabin.x : cabin.y; wide *= .95; } else if (ring > 2.5 && ring < 3.5) { x = position.x < 0. ? cabin.z : cabin.w; wide *= kind < 1.5 ? .76 : .97; } else if (ring > 4.5) wide *= 1.12;
   vec3 own = vec3(x * size.x, y, position.z * wide); vOn = vec4(x, position.z, y / size.w, part + .5 + (goes ? 16. : 0.));
   if (dark > .5) { own.x += position.x * .55; own.z += position.z * .55; if (goes && uDay < .5) own.x += (.5 + x) * 9. + 1.5; }
+  vLamp = goes ? smoothstep(500., 1500., away) * (1. - uDay) * (dot(on, cameraPosition.xz - at) > 0. ? 1. : -1.) : 0.; own.xz *= 1. + .6 * abs(vLamp);   // after dark one sees only lights from afar: white ones of who comes, red ones of who goes, and they look larger than they are
   vPaint = uTint[int(mod(look + .5, ${MANY}.))]; vPaint *= vPaint * (.86 + .28 * one); vPaint = mix(vec3(dot(vPaint, vec3(.3, .6, .1))), vPaint, mod(look + .5, ${MANY}.) > 9. ? 1. : .8); if (kind > 3.5) vPaint = part == ${ROOF}. || part == ${FLAT}. ? vec3(.74, .76, .78) : vec3(.045, .11, .30); vShow = show; vKind = kind;
   vec3 objectNormal = normalize(vec3(normal.x * on.x - normal.z * on.y, normal.y, normal.x * on.y + normal.z * on.x));`;
 const PAINT = `float part = mod(floor(vOn.w), 16.), night = 1. - uDay, alpha = vShow; bool goes = vOn.w > 16.; vec3 base = vPaint, glow = vec3(0.); if (alpha < .01) discard;
@@ -51,6 +52,7 @@ const PAINT = `float part = mod(floor(vOn.w), 16.), night = 1. - uDay, alpha = v
     vec4 c = uCabin[int(vKind + .5)]; float x = vOn.x, in_ = step(c.x, x) * step(x, c.y); if (vKind < 1.5) base = mix(base, mix(pane, vPaint, step(c.z, x) * step(x, c.w) * step(abs(vOn.y), .80)), in_ * step(abs(vOn.y), .93)); else if (vKind < 2.5 && x > c.w && x < c.y) base = pane; else if (vKind < 3.5 && x > c.y && x < c.y + .025) base *= .15; }
   else if (part == ${SIDEWAYS}. && vOn.z < .99) base *= mix(.32, 1., smoothstep(.10, .34, vOn.z));
   if (goes && part != ${SHADE}. && night > 0.) { if (vOn.x > .46) glow = vec3(1.9, 1.7, 1.35) * night; else if (vOn.x < -.46) glow = vec3(1.0, .05, .03) * night; }
+  if (part == ${FLAT}.) glow = mix(glow, vLamp > 0. ? vec3(1.35, 1.12, .76) : vec3(1.25, .13, .06), abs(vLamp));
   glow += base * vec3(1., .66, .34) * night * .11; diffuseColor = vec4(base * mix(vec3(.17, .20, .28), vec3(1.), uDay), alpha);`;
 
 export class FarCars {
@@ -61,7 +63,7 @@ export class FarCars {
     const m = this.material = new THREE.MeshLambertMaterial({ transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', VERTEX).replace('#include <beginnormal_vertex>', PLACE)
         .replace('#include <begin_vertex>', `vec3 transformed = show > .004 ? vec3(at.x + own.x * on.x - own.z * on.y, own.y - ${SUNK}, at.y + own.x * on.y + own.z * on.x) : vec3(at.x, -9., at.y);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; uniform vec3 uHaze; uniform vec4 uCabin[5]; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind;`).replace('#include <color_fragment>', PAINT).replace('#include <opaque_fragment>', `if (part != ${SHADE}.) outgoingLight = mix(outgoingLight, uHaze, (part == ${GLASS}. ? .10 : .045) * uDay * max(dot(normal, vec3(viewMatrix[1])) + .25, 0.)); outgoingLight += glow;\n#include <opaque_fragment>`); };
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; uniform vec3 uHaze; uniform vec4 uCabin[5]; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind, vLamp;`).replace('#include <color_fragment>', PAINT).replace('#include <opaque_fragment>', `if (part != ${SHADE}.) outgoingLight = mix(outgoingLight, uHaze, (part == ${GLASS}. ? .10 : .045) * uDay * max(dot(normal, vec3(viewMatrix[1])) + .25, 0.)); outgoingLight += glow;\n#include <opaque_fragment>`); };
     this.lists = [0, 1, 2].map(form => [0, 1].map(k => {
       const g = body(form), most = room[form][k], add = name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }, spot = add('spot'), lane = k ? add('lane') : null, leg = k ? add('leg') : null; g.instanceCount = 0;
       if (!k) for (const name of ['lane', 'leg']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(4), 4, false, 1e6)); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = mesh.visible = false; mesh.receiveShadow = true; mesh.renderOrder = 3.2; this.object.add(mesh); return { mesh, g, spot, lane, leg, most, n: 0, faces: g.index.count / 3 };
