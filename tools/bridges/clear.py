@@ -7,6 +7,7 @@ A building stays in its list, so that nothing else has to be packed anew, but al
 wet.json holds the outlines of the roads on the water, in metres: what tools/streets/pack.py had outside the map's land, where the city's map has a bridge. below.json (below.py) has those over parks.
 """
 import base64
+import re
 import json
 import math
 import os
@@ -18,6 +19,8 @@ import shapely
 
 HIGH, NEAR = 60, 60   # metres: only what is as high as a tower, and starts this close to the middle of one
 INSIDE = []   # the middles of the Hell Gate Bridge's two stone towers, set below: the city's plan has each tower as a house, 30 by 49 m, which stood inside the drawn one as a brick house
+STONE = {('Brooklyn', -1): (-940, -547), ('Brooklyn', 1): (547, 830), ('Manhattan', -1): (-1040, -830), ('Queensboro', -1): (-790, -568)}   # the approaches that site/js/bridge-ends.js builds as stone walls with arches (its KIND)
+APPROACH = []   # their ground, set below from site/js/bridge-ends-data.js: the city's plan has parts of these walls as houses, which stood across the road as brick houses with roofs
 ALSO = [(-788, 3181, 92), (-2286, -1671, 41)]   # and by name: the tram's tower beside the Queensboro Bridge, an open lattice that stood there as a closed box, and the end of the Williamsburg Bridge, which was a glass house
 
 
@@ -28,7 +31,7 @@ def signed(b, at, n): v = two(b, at, n); return np.where(v & 1, -(v + 1 >> 1), v
 def nought(b, at, n, i): b[at + i] = 0; b[at + n + i] = 0
 
 
-def tower(x, y, h, cell, towers): x += cell[0] * 2000; y += cell[1] * 2000; return h > HIGH and any(math.hypot(x - a, y - c) < NEAR for a, c in towers) or any(abs(h - t) < 1 and math.hypot(x - a, y - c) < 45 for a, c, t in ALSO) or any(math.hypot(x - a, y - c) < 34 for a, c in INSIDE)
+def tower(x, y, h, cell, towers): x += cell[0] * 2000; y += cell[1] * 2000; return h > HIGH and any(math.hypot(x - a, y - c) < NEAR for a, c in towers) or any(abs(h - t) < 1 and math.hypot(x - a, y - c) < 45 for a, c, t in ALSO) or any(math.hypot(x - a, y - c) < 34 for a, c in INSIDE) or bool(APPROACH and APPROACH[0].contains(shapely.Point(x, y)))
 
 
 def real(b, cell, towers):
@@ -65,7 +68,8 @@ def pierced(b, cell, over):
         x += dx[c]; y += dy[c]; e = r + int(roofs[k]); end = c + int(n[r:e].sum()); m = int(n[r]); p = np.c_[np.r_[0, np.cumsum(dx[c + 1:c + m])] + x, np.r_[0, np.cumsum(dy[c + 1:c + m])] + y] / 10 + np.array(cell) * 2000
         if m > 2 and np.ptp(p[:, 0]) > 0 and not (b8[r:e] & 7).any() and len(hit := [q for q in tree.query(shapely.box(*p.min(0), *p.max(0)), predicate='intersects') if high[q] > 4]):
             p = shapely.make_valid(shapely.Polygon(p)); on = [p.intersection(tree.geometries[q]).area for q in hit]; d = high[hit[int(np.argmax(on))]]; much = sum(on) / max(p.area, 1); h = top[r:e].max() / 10
-            if (much > .85 and h > d - 1.5 and p.distance(shapely.Point(150, 11890)) > 60) or (much > .2 and h > d + 2 and p.area < 250 and h < d + 14):
+            stone = APPROACH and p.intersection(APPROACH[0]).area
+            if (much > .85 and h > d - 1.5 and p.distance(shapely.Point(150, 11890)) > 60) or (much > .2 and h > d + 2 and p.area < 250 and h < d + 14) or (stone and (stone > .3 * p.area or stone > 200)):
                 for i in range(c + 1, end): nought(b, X, C, i); nought(b, Y, C, i)
                 done += 1
         r, c = e, end
@@ -78,6 +82,9 @@ def lofts(b, cell, over):
     first = np.r_[0, np.cumsum(roofs)[:-1]]; corner = np.r_[0, np.cumsum(n)[:-1]][first]; x, y = np.cumsum(dx[corner]), np.cumsum(dy[corner]); k = np.repeat(np.arange(B), on); r = first[k] + np.frombuffer(b, np.uint8, T, t); px, py = (x[k] + signed(b, t + T, T)) / 10 + cell[0] * 2000, (y[k] + signed(b, t + 3 * T, T)) / 10 + cell[1] * 2000; W, D, H = t + 5 * T, t + 6 * T, t + 8 * T; done = 0
     a, q = tree.query(shapely.points(px, py), predicate='dwithin', distance=4)
     for i in sorted({i for i, q in zip(a.tolist(), q.tolist()) if b[H + i] > 30 and top[r[i]] / 10 < high[q] - 2 and -4 < top[r[i]] / 10 + b[H + i] / 10 - high[q] < 9}): b[W + i] = b[H + i] = 0; b[D + i] = 1; done += 1
+    if APPROACH:   # and what stood on the roofs of the houses that were really a stone approach
+        for i in np.flatnonzero(shapely.contains(APPROACH[0].buffer(2), shapely.points(px, py))).tolist():
+            if b[W + i] or b[H + i]: b[W + i] = b[H + i] = 0; b[D + i] = 1; done += 1
     return done
 
 
@@ -192,8 +199,17 @@ def surfaces(b, cell):
 if __name__ == '__main__':
     site = sys.argv[1]; towers = [(b['at'][0] + b['way'][0] * t[0], b['at'][1] + b['way'][1] * t[0]) for b in json.load(open(f'{site}/bridges.json'))['great'] for t in b.get('towers') or []]
     INSIDE[:] = [(b['at'][0] + b['way'][0] * s, b['at'][1] + b['way'][1] * s) for b in json.load(open(f'{site}/bridges.json'))['great'] if b.get('tower') == 'hell' for s in (b['feet'][0] - 14, b['feet'][1] + 14)]
+    ends = os.path.join(site, '..', 'js', 'bridge-ends-data.js')
+    if os.path.exists(ends):
+        strips = []
+        for m in json.loads(re.sub(r',\s*\]', ']', open(ends).read().split('export const MEASURED = ')[1].rstrip().rstrip(';'))):
+            if (m['name'], m['side']) in STONE:
+                a, c = STONE[m['name'], m['side']]; rows = [r for r in m['rows'] if a <= r[0] <= c]; spot = lambda s, o: (m['at'][0] + m['way'][0] * s - m['way'][1] * o, m['at'][1] + m['way'][1] * s + m['way'][0] * o)
+                strips.append(shapely.make_valid(shapely.Polygon([spot(r[0], max(r[1], (r[1] + r[2]) / 2 - 16)) for r in rows] + [spot(r[0], min(r[2], (r[1] + r[2]) / 2 + 16)) for r in reversed(rows)])))
+        APPROACH[:] = [shapely.union_all(strips)]
     wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for f in ('wet.json', 'below.json') for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f)))]); shapely.prepare(wet)
     beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers + INSIDE + [q[:2] for q in ALSO] for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}
+    if APPROACH: beside |= {(math.floor(x / 2000), math.floor(y / 2000)) for g in shapely.get_parts(APPROACH[0]) for x, y in [g.bounds[:2], g.bounds[2:]]}
     f = f'{site}/piers.json'; piers = json.load(open(f)); gone, text = fenders(piers[0], towers)
     if gone: json.dump([text, *piers[1:]], open(f, 'w'), separators=(',', ':'))
     ring = shapely.union_all(gone); round_ = {(math.floor(x / 2000), math.floor(y / 2000)) for g in gone for x, y in [g.bounds[:2], g.bounds[2:]]}
