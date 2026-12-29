@@ -22,7 +22,7 @@ export const AIR = `${FILM}
   float cloudSun(vec3 w) {
     if (uCloud.z <= 0.) return 1.; vec2 p = (w.xz - uSunWay.xz / max(uSunWay.y, .12) * (700. - w.y)) / 900. + uCloud.xy;
     float n = sin(p.x * 1.7 + 1.3 * sin(p.y * 1.1 + .6)) + sin(p.y * 2.3 + 1.7 * sin(p.x * .9 + 2.1)) + .6 * sin((p.x + p.y) * 3.1 + sin(p.x * 2.7 - p.y)) + .18 * sin(p.x * 11. + 3. * sin(p.y * 7.));
-    return 1. + uCloud.z * (.035 - .28 * smoothstep(.95, 1.85, n)); }
+    return 1. + uCloud.z * (.025 - .17 * smoothstep(.9, 1.8, n)); }
   float screensAt(vec2 w) { vec2 q = w - vec2(-2990., -3095.); q = vec2(dot(q, vec2(.8726, .4885)), dot(q, vec2(.4885, -.8726))) / vec2(75., 190.); float d = dot(q, q); return d > 24. ? 0. : uAirFrom.y * (exp(-d * 1.2) + .22 * uAirFrom.z * exp(-d * .22)); }   // after dark: how much light Times Square's screens throw here; from the air one also sees how it spreads
   float inStreet() { return clamp(1. - 3.3 * uAirFrom.z, 0., 1.); }   // 1 for who stands down there, 0 from the air
   float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
@@ -75,7 +75,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
   // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
       { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.36, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
-        irradiance *= 1. + (min(uSkyAt.w, 9.) - 1.) * uOpenBox.w * (1. - uAirFrom.y); if (uSkyAt.w > 9.) { irradiance = vec3(3.2) * free * free / diffuseColor.rgb * .3; reflectedLight.directDiffuse *= 0.; }` : 'float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.;'} irradiance *= pow(free, 1. + .7 * uAirFrom.z); { float cloud = cloudSun(here); irradiance *= mix(1., cloud, .7); reflectedLight.directDiffuse *= (1. - ${SKYSHARE ? '.40' : '.55'} * uAirFrom.z * (1. - free)) * cloud; }
+        irradiance *= 1. + (min(uSkyAt.w, 9.) - 1.) * uOpenBox.w * (1. - uAirFrom.y); if (uSkyAt.w > 9.) { irradiance = vec3(3.2) * free * free / diffuseColor.rgb * .3; reflectedLight.directDiffuse *= 0.; }` : 'float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.;'} irradiance *= pow(free, 1. + .7 * uAirFrom.z); { float cloud = cloudSun(here); irradiance *= cloud;${small ? '' : ' { float away = smoothstep(1800., 6500., length(vViewPosition)) * uCloud.w; irradiance *= 1. - .10 * away; reflectedLight.directDiffuse *= 1. + .5 * away; }'} reflectedLight.directDiffuse *= (1. - ${SKYSHARE ? '.40' : '.55'} * uAirFrom.z * (1. - free)) * cloud; }
         if (uFilm.y > 0.) {
           irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - ${SKYSHARE ? '.15' : '.40'} * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
           irradiance *= 1. + (uFilm.y - uAirFrom.y) * inStreet() * vec3(.82, 1., 1.22) * (1. - abs(face.y)) * (.34 - .14 * dot(face.xz, uSunWay.xz));   // in a street by day walls stay light in the shade, for they see the bright ground and each other, and the road below them is the dark part
@@ -119,7 +119,7 @@ function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.
 export const blueness = (up, day, amount, D) => amount * day * THREE.MathUtils.smoothstep(D, 60, 320) * THREE.MathUtils.smoothstep(up, .10, .34);
 /** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
 export function setLight(m, way, day, amount, D, wind = 0) {
-  light.uCloud.value.set([wind * .0011 % 6283.2, wind * .0005 % 6283.2, small ? 0 : amount * day * THREE.MathUtils.smoothstep(D, 250, 800) * THREE.MathUtils.smoothstep(way.y, .12, .36)]);   // they drift a little over two metres a second
+  light.uCloud.value.set([wind * .0011 % 6283.2, wind * .0005 % 6283.2, small ? 0 : amount * day * THREE.MathUtils.smoothstep(D, 250, 800) * THREE.MathUtils.smoothstep(way.y, .12, .36), small ? 0 : amount * day * THREE.MathUtils.smoothstep(way.y, .15, .40)]);   // they drift a little over two metres a second
   const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.092, .104, .140];
   const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + ((v + (bright - v) * .3) * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
   const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); const blue = blueness(m.up, day, amount, D); light.uAir.value.set([m.air.r * (.94 - .46 * blue), m.air.g * (.97 - .17 * blue), m.air.b * (1 + .22 * blue), amount * (.35 + .65 * day) / (street * 5000 + (1 - street) * (19000 + D * 20))]); light.uAirFrom.value.set([2600 - 2320 * street, amount * (1 - day), amount * THREE.MathUtils.smoothstep(D, 60, 320) * (1 - .45 * THREE.MathUtils.smoothstep(D, 700, 2400)) * (.6 + .4 * day)]);   // down in the streets the haze begins sooner, and builds up along an avenue
@@ -138,12 +138,12 @@ export function groundShade(over = '', wet = {}) {
       float sunBeside(vec2 by) { DirectionalLightShadow s = directionalLightShadows[ 0 ]; return getShadow(directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[ 0 ] + directionalShadowMatrix[ 0 ] * vec4(by.x, 0., by.y, 0.)); }
     #endif
     void main() {`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { float free = openAt(vGround), street = inStreet(); float cloud = cloudSun(vGround); sun *= cloud;
+      if (uAmount > 0.) { float free = openAt(vGround), street = inStreet(); float cloud = cloudSun(vGround);
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
           // Some walls let a strip of sun through at their foot. It goes where the ground a step further from the sun, to the left or to the right, lies in a shade too wide for a pole or a person.
           if (sun > .02 && street > .02 && free < .93 && length(ray) < 90.) { vec2 off = -normalize(uShadeWay.xz + vec2(.0001, 0.)), on = vec2(-off.y, off.x); off *= .45; sun = mix(sun, min(sun, min(max(sunBeside(off + on * .35), sunBeside(off + on * .75)), max(sunBeside(off - on * .35), sunBeside(off - on * .75)))), street); }
         #endif
-         free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x - .07 * max(uFilm.x - 1.3, 0.) * street)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72 - .12 * uFilm.y * street); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} real *= mix(1., cloud, .75); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+         free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x - .07 * max(uFilm.x - 1.3, 0.) * street)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72 - .12 * uFilm.y * street); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} real *= cloud; k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;

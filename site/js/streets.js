@@ -7,6 +7,7 @@ import { floored, shared } from './railway.js';
 import { barriers, boards, mailboxes } from './suburb-things.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
+import { small as phone } from './small.js';
 import { OVER, wet } from './above.js';
 import { FALLEN } from './litter.js';
 import { handOver, opened } from './unpack.js';
@@ -34,9 +35,11 @@ const COMMON = `
   float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
   /** Seen from a plane, old asphalt is a middle grey and concrete nearly white; standing on it one sees both darker, with the sun low over them. By eye. */
   vec3 lifted(vec3 c, float most) { return c * mix(1., most, smoothstep(100., 420., cameraPosition.y)); }
+  float gloss = 0.;
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
+    ${phone ? '' : 'c += vec3(1., .80, .55) * pow(max(dot(normalize(r * vec3(1., .35, 1.)), normalize(uSunAt * vec3(1., .35, 1.))), 0.), 14.) * pow(1. - clamp(-v.y, 0., 1.), 3.) * gloss * .22 * (1. - smoothstep(.10, .42, uSunAt.y)) * smoothstep(0., .05, uSunAt.y) * (1. - uAirFrom.y);'}   // towards a low sun worn asphalt and stone shine, in a long streak: only seen along the ground, never from the air
     return mix(aired(film(c * (uTone * 1.22 + vec3(1.02, .65, .32) * uAirFrom.y * uAirFrom.z * smoothstep(180., 500., far) * (1. + 1.5 * smoothstep(600., 2200., far)) + vec3(.22, .19, .30) * screensAt(vWorld.xz) * uAirFrom.z)), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
 
 const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -85,7 +88,7 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   void main() {
     float a = left(), all = a; if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265 * (kind > ${PLAZA} && kind != ${SETT} ? 2. : 1.); bool old = vAbout.w > .5; vec2 d = vec2(cos(turn), sin(turn)), p = vAt, q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))); float w = max(length(fwidth(p)) * .7, .0015); vec3 c = vec3(0.); float shine = .16, plain = kind == ${ROAD} || kind == ${WALK} || kind == ${PLAZA} || kind == ${SETT} ? smoothstep(.30, .62, w) : 0.;
     if (plain >= 1.) c = broad(kind, p, q, w);
-    else if (kind == ${ROAD}) c = asphalt(p, w);
+    else if (kind == ${ROAD}) { c = asphalt(p, w); gloss = .55 + .9 * cloud(p / 3.1) * cloud(vec2(q.x / 23., q.y / 1.7)); }   // where tyres have polished it
     else if (kind == ${GUTTER}) {   // dirt, damp and litter along the curb
       float t = (1. - vAbout.z / 255.) * .7; vec2 toward = (cameraPosition.xz - vWorld.xz) * ${SUNK} / (cameraPosition.y + ${SUNK}); if (t + dot(vec2(toward.x, -toward.y), vec2(-d.y, d.x)) < 0.) discard;   // behind the curb on this side of the road
       float edge = 1. - t / .7, dirt = edge * edge * (.30 + .62 * cloud(p * 1.3)), damp = smoothstep(.60, .74, cloud(vec2(q.x / 5.3, 7.)) * .7 + cloud(vec2(q.x / 1.1, q.y)) * .3) * smoothstep(.55, .30, t + .16 * cloud(q * 3.)); float k = max(max(dirt * .72, damp * .62), .62 * (1. - smoothstep(.0, .09, t))) * nearby();
@@ -138,7 +141,7 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     } else a *= on * keep;
     if (a < .004) discard;
     if (kind == ${GREEN} || kind == ${RED}) c *= mix(vec3(1.), kind == ${RED} ? vec3(1.55, .92, .88) : vec3(.95, 1.12, 1.05), smoothstep(100., 420., cameraPosition.y));   // from the air one sees the fresh parts of a painted lane more than its worn tracks
-    gl_FragColor = vec4(finish(lifted(c, ${UP[2]}), shine), a);
+    gloss = .5; gl_FragColor = vec4(finish(lifted(c, ${UP[2]}), shine), a);
     #include <colorspace_fragment>
   }`;
 
