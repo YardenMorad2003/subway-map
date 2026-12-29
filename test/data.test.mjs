@@ -70,7 +70,7 @@ test('trains keep their identity through the whole second', () => {
 });
 
 /** Ordinary towers, as [building number of the city, metres on its record, x, y]: the plain shapes must have their real height. All stand in one square of the Bronx, and none has a taller neighbour. */
-const SQUARE = [1, 4], ORDINARY = [['2091989', 61.9, 3826, 9511], ['2091317', 63.5, 3392, 9459]];
+const SQUARE = [1, 4], ORDINARY = [['2091989', 61.9, 3826, 9511], ['2097050', 61.9, 2154, 9669]];
 const ordinary = () => { const drawn = json('icons.json').list, left = ORDINARY.filter(([, , x, y]) => !drawn.some(b => Math.hypot(b[1] - x, b[2] - y) < 95)); assert.ok(left.length > 1, 'choose other ordinary towers'); return left; };   // one near a drawn building may have been drawn itself
 
 test('packed buildings can be read, and well-known towers have their real height', async () => {
