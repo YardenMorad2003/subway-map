@@ -424,3 +424,36 @@ def pylons(q):
 _sixth = build
 def build():
     _sixth(); two('east coast memorial', pylons, 300, 2500, -5580., -3103.)
+
+
+# ---- seventh part: family tombs in Green-Wood and Woodlawn ----
+TOMBS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tombs.json')))   # [x, y, turn, width, depth] of the mapped tombs (OpenStreetMap), see the README
+TOMB = [(2.8, 3.4, 2.7), (4.2, 5.2, 3.3), (6.6, 8.4, 4.3)]   # three sizes: width, depth, height of the walls
+
+
+def tomb(q, k):
+    """A family tomb: a little temple of grey granite on a step, a gable to the front (-y) with a bronze door below it; the largest has a porch of four columns. All by eye; no tomb is drawn after its own."""
+    w, d, h = TOMB[k]; s = Solid(); g, g2, roof, door = tone(['a9a69f', 'b4b0a6', '9d9b97'][k], 'stone'), tone('8e8b85', 'stone'), tone('7d7b76', 'stone'), tone('3c4a3f', 'bronze'); porch = 1.5 if k == 2 else 0.; y0, y1 = -d / 2 + porch, d / 2; e = .18
+    s.box(-w / 2 - .25, w / 2 + .25, -d / 2 - .25, d / 2 + .25, -.4, .22, g2, 'd'); s.box(-w / 2, w / 2, y0, y1, .22, h, g, 'du')
+    s.box(-w / 2 - e, w / 2 + e, -d / 2 - e, d / 2 + e, h, h + .28, g2, '' if porch else 'd'); z, r = h + .28, h + .28 + w * .27
+    A, B, C, D = (-w / 2 - e, -d / 2 - e, z), (w / 2 + e, -d / 2 - e, z), (w / 2 + e, d / 2 + e, z), (-w / 2 - e, d / 2 + e, z); U, V = (0, -d / 2 - e, r), (0, d / 2 + e, r); s.face([B, C, V, U], roof); s.face([D, A, U, V], roof); s.face([A, B, U], g); s.face([C, D, V], g)
+    dw, dh = min(.55, w * .2), min(2.1, h - .75); s.face([(-dw, y0 - .03, .22), (dw, y0 - .03, .22), (dw, y0 - .03, .22 + dh), (-dw, y0 - .03, .22 + dh)], door)
+    if q: return s
+    f = y0 - .05; s.face([(-dw - .14, f + .03, .22), (-dw, f + .03, .22), (-dw, f + .03, .36 + dh), (-dw - .14, f + .03, .36 + dh)], g2); s.face([(dw, f + .03, .22), (dw + .14, f + .03, .22), (dw + .14, f + .03, .36 + dh), (dw, f + .03, .36 + dh)], g2); s.face([(-dw - .14, f + .03, .22 + dh), (dw + .14, f + .03, .22 + dh), (dw + .14, f + .03, .36 + dh), (-dw - .14, f + .03, .36 + dh)], g2)
+    if porch:
+        for x in (-w / 2 + .45, -w / 6, w / 6, w / 2 - .45): s.turned([(.3, .22), (.3, .4), (.23, .44), (.2, h - .2), (.29, h - .12), (.29, h)], 8, g, x, -d / 2 + .4)
+        s.box(-w / 2 - .25, w / 2 + .25, -d / 2 - .9, -d / 2 - .25, -.4, .1, g2, 'd')
+    else:
+        for x in (-w / 2, w / 2 - .3): s.box(x, x + .3, y0 - .06, y0, .22, h, g2, 'df')   # corner piers beside the door
+        s.box(-w / 2 - .1, w / 2 + .1, -d / 2 - .8, -d / 2 - .25, -.4, .1, g2, 'd')
+    for side in (-1, 1):   # a small window of coloured glass in each long wall of the larger ones
+        if k: x = side * (w / 2 + .02); s.face([(x, -.3 * side, h * .5), (x, .3 * side, h * .5), (x, .3 * side, h * .5 + .9), (x, -.3 * side, h * .5 + .9)], tone('2b3540', 'glass'))
+    return s
+
+
+_seventh = build
+def build():
+    _seventh()
+    for k in range(3): part(f'tomb {k}', (tomb(0, k), 160), (tomb(1, k), 1500))
+    for x, y, t, w, d in TOMBS:
+        k = 0 if w < 3.4 else 1 if w < 5.6 else 2; put(f'tomb {k}', x, y, t, seed=LEVEL); W, D = TOMB[k][:2]; GONE.append([[round(float(v), 1) for v in p] for p in turned([(-W / 2, -D / 2), (W / 2, -D / 2), (W / 2, D / 2), (-W / 2, D / 2)], t, x, y)])
