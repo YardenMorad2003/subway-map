@@ -542,3 +542,26 @@ _ninth = build
 def build():
     _ninth()
     for name, make, (x, y, t), ring in (('calvary domed tomb', domed_tomb, DOMED, DOMED_RING), ('calvary gatehouse', gatehouse, GATEHOUSE, GATEHOUSE_RING)): two(name, make, 350, 3500, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in ring])
+
+
+# ---- tenth part: the deck over the FDR Drive at Carl Schurz Park ----
+FINLEY = [(347, 4645), (434, 4738), (573, 4938), (600, 4984), (622, 5039), (636, 5102), (637, 5159), (631, 5212)]   # the highway's line under John Finley Walk (OpenStreetMap, tunnel=yes)
+
+
+def finley(q):
+    """John Finley Walk: the promenade that covers the FDR Drive along Carl Schurz Park, so that the highway doesn't lie open beside the park. The line is mapped; the width (22 m), the height (5.5 m),
+    the openings to the river and the paving are by eye. On the flat map the park doesn't climb to it: its side to the park is a plain wall."""
+    s = Solid(); o = np.array(FINLEY, float).mean(0); l = shapely.LineString(np.array(FINLEY, float) - o); wall, top, dark, rail = tone('8d8a84', 'stone'), tone('a39f96', 'stone'), tone('1c1d1f', 'matt'), tone('3a3d40', 'metal')
+    ring = shapely.get_coordinates(l.buffer(11., cap_style='flat', join_style='mitre').simplify(.3).exterior)[:-1]; prism(s, ring, 0, 5.5, wall, top)
+    for side, h in ((-11.02, .0), (11.02, 0.)):   # a railing along both edges, and on the river's side (the right, going north) the openings through which the cars see the river
+        e = l.offset_curve(side * (1 - .03)); n = int(e.length / (4. if q else 2.))
+        for i in range(n): a, b = e.interpolate(i / n, True).coords[0], e.interpolate((i + .35 if q else i + .08) / n, True).coords[0]; q or s.sheet([(*a, 5.5), (*b, 5.5), (*b, 6.6), (*a, 6.6)], rail)
+        a = [e.interpolate(i / n, True).coords[0] for i in range(n + 1)]; [s.sheet([(*a[i], 6.5), (*a[i + 1], 6.5), (*a[i + 1], 6.62), (*a[i], 6.62)], rail) for i in range(n)]
+    e = l.offset_curve(-11.06); n = int(e.length / 9.)
+    for i in range(n): a, b = e.interpolate((i + .2) / n, True).coords[0], e.interpolate((i + .8) / n, True).coords[0]; s.sheet([(*a, .6), (*b, .6), (*b, 4.2), (*a, 4.2)], dark)
+    return s
+
+
+_tenth = build
+def build():
+    _tenth(); o = np.array(FINLEY, float).mean(0); two('john finley walk', finley, 400, 4000, float(o[0]), float(o[1]), level=False)
