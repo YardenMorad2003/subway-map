@@ -87,10 +87,12 @@ def outer_courts(q):
 
 def citi(q):
     """Light banks on the roof's edge and the scoreboards of Citi Field."""
-    s = Solid(); home, mid = np.array([15., -4.]), np.array([45., 45.])
-    for x, y, z in ((-34, 84, 36), (-28, 40, 36), (-22, -2, 36), (8, -34, 36), (46, -32, 36), (84, 2, 36), (122, 30, 30), (-8, 118, 27)):
-        d = mid - (x, y); d /= np.hypot(*d); e = np.array([-d[1], d[0]]); p = np.array([x, y]); w = 13
-        for k in (-1, 0, 1): s.beam((*(p + e * k * w * .45), z), (*(p + e * k * w * .45), z + 9), .5, STEEL)
+    s = Solid(); mid = np.array([45., 45.]); hole = shapely.Polygon([(-16.7, 93.7), (-30.2, 78.1), (-11.2, 46.6), (-10.7, 25.9), (1.5, -6.8), (5.9, -12.6), (18.2, -20.5), (29, -22.1), (35.3, -21.1), (44.4, -16.8), (70.1, 6.1), (80.6, 25.3), (110.7, 43.7), (98.6, 76.3), (101.8, 83.8), (91.1, 111.2), (79.8, 103.6), (75, 107.8), (44.6, 115.1)])
+    roofed = shapely.Polygon([(-60, 60), (-120, 60), (-60, -160), (220, 20), (120, 62), (95, 40), (60, 0), (30, -14), (6, -4), (-5, 30), (-20, 60)]); edge = max(shapely.get_parts(shapely.intersection(shapely.buffer(hole, 29.).exterior, roofed)), key=lambda q: q.length)   # field and roof as in citi_field() of tools/icons/civic.py
+    for k in range(8):
+        x, y = edge.interpolate((k + .5) / 8, normalized=True).coords[0]; z = 34
+        d = mid - (x, y); d /= np.hypot(*d); e = np.array([-d[1], d[0]]); p = np.array([x, y]); w = 11
+        for k in (-1, 0, 1): s.beam((*(p + e * k * w * .45), z + 2), (*(p + e * k * w * .45), z + 9), .5, STEEL)
         f = [(*(p + e * a + d * b), h) for a, b, h in ((-w, .4, z + 5), (w, .4, z + 5), (w, 2., z + 11), (-w, 2., z + 11))]; s.sheet(f, DARK); r = [4, 2, 1][q]
         for i in range(r): u, v = (i + .16) / r, (i + .84) / r; g = np.array(f); L = lambda k, side: g[side] + (g[3 - side] - g[side]) * k + np.r_[d * .12, 0]; s.sheet([tuple(L(u, 0)), tuple(L(u, 1)), tuple(L(v, 1)), tuple(L(v, 0))], LAMP)
     screen(s, (118, 112), (92, 138), 15, 34, 2.4); screen(s, (52, 134), (30, 128), 15, 27, 2.); [s.beam((x, y, 0), (x, y, 26), .4, tone('e07a26')) for x, y in ((106.5, 47), (-6, 106))]
@@ -98,12 +100,18 @@ def citi(q):
 
 
 def yankee(q):
-    """The great screen behind center field, light banks above the frieze, foul poles."""
-    s = Solid(); return s
+    """Light banks along the roof's edge and the foul poles of Yankee Stadium. The stands are in tools/icons/uptown_bronx.py; this uses its outlines."""
+    s = Solid(); PX = lambda l: (np.array(l, float) - (550, 550)) * (1, -1) / 3.4375; mid = PX([(690, 500)])[0]; rim = PX([(820, 770), (780, 815), (730, 845), (660, 862), (560, 855), (470, 835), (400, 800), (340, 765), (290, 725), (250, 680), (230, 620), (225, 560), (228, 500), (260, 430), (310, 370), (370, 305), (430, 255), (500, 215), (560, 195), (630, 185)]); l = shapely.LineString(rim)
+    for i in range(n := 14):
+        c = np.array(l.interpolate((i + .5) / n, normalized=True).coords[0]); d = mid - c; d /= np.hypot(*d); e = np.array([-d[1], d[0]]); c = c - d * 2.5; w = 7.; f = [(*(c + e * a + d * b), h) for a, b, h in ((-w, .2, 43.2), (w, .2, 43.2), (w, 1.2, 46.4), (-w, 1.2, 46.4))]; s.sheet(f, tone('c9ccca', 'metal')); r = [2, 1, 1][q]
+        if q == 0: [s.beam((*(c + e * k * w * .7), 41.5), (*(c + e * k * w * .7), 45), .35, STEEL) for k in (-1, 1)]
+        for j in range(r): u, v = (j + .14) / r, (j + .86) / r; g = np.array(f); L = lambda k, side: g[side] + (g[3 - side] - g[side]) * k + np.r_[d * .12, 0]; s.sheet([tuple(L(u, 0)), tuple(L(u, 1)), tuple(L(v, 1)), tuple(L(v, 0))], LAMP)
+    for x, y in PX([(655, 298), (757, 690)]): s.beam((x, y, 0), (x, y, 28), .4, tone('e8c53a'))
+    return s
 
 
 def build():
     for name, make in (('metlife', metlife), ('red bull arena', harrison), ('grandstand', grandstand), ('court 17', seventeen)):
         o = OUT[name]; part(name + ' stadium', (make(0), 700), (make(1), 2200), (make(2), 9000), reach=9., step=(.01, .02, .05)); put(name + ' stadium', o['x'], o['y']); gone(o)
     part('outer courts', (outer_courts(0), 600), (outer_courts(1), 3000), reach=6., step=.02); put('outer courts', 8759, 2110); [gone(None, r) for r in OUT['tennis center']['stands']]
-    part('citi field lights', (citi(0), 700), (citi(1), 1600), (citi(2), 5000), shade=False, step=.02); put('citi field lights', 8760, 2960)
+    part('citi field lights', (citi(0), 700), (citi(1), 1600), (citi(2), 5000), shade=False, step=.02); put('citi field lights', 8760, 2960); part('yankee stadium lights', (yankee(0), 700), (yankee(1), 5000), shade=False, step=.02); put('yankee stadium lights', 1984, 11059)
