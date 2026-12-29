@@ -66,7 +66,7 @@ def look(name, *a, **k): return name if name in NAMES else style(name, *a, **k) 
 def up(n): return abs(n[2]) > .95   # a level roof
 
 
-LETTERS = {'M': 'a0a6 a6c2 c2e6 e6e0', '1': 'c0c6 c6a5', '&': 'd0a4 a4b5 b5c4 c4a1 a1b0 b0d2', 'c': 'e4a4 a4a0 a0e0', 'G': 'e5e6 e6a6 a6a0 a0e0 e0e3 e3c3', 'R': 'a0a6 a6e6 e6e3 e3a3 c3e0', 'A': 'a0a5 a5c6 c6e5 e5e0 a3e3', 'W': 'a6b0 b0c4 c4d0 d0e6', '-': 'b3d3', 'H': 'a0a6 e0e6 a3e3', 'I': 'c0c6', 'L': 'a6a0 a0e0'}
+LETTERS = {'C': 'e6a6 a6a0 a0e0', 'Y': 'a6c3 e6c3 c3c0', 'N': 'a0a6 a6e0 e0e6', 'M': 'a0a6 a6c2 c2e6 e6e0', '1': 'c0c6 c6a5', '&': 'd0a4 a4b5 b5c4 c4a1 a1b0 b0d2', 'c': 'e4a4 a4a0 a0e0', 'G': 'e5e6 e6a6 a6a0 a0e0 e0e3 e3c3', 'R': 'a0a6 a6e6 e6e3 e3a3 c3e0', 'A': 'a0a5 a5c6 c6e5 e5e0 a3e3', 'W': 'a6b0 b0c4 c4d0 d0e6', '-': 'b3d3', 'H': 'a0a6 e0e6 a3e3', 'I': 'c0c6', 'L': 'a6a0 a0e0'}
 
 
 def write(b, text, a, along, z, high, look, thick=.55, step=1.32, lean=0.):
@@ -322,14 +322,14 @@ def five_times_square():
 
 
 def four_times_square():
-    """The Conde Nast Building, Fox & Fowle, 1999: dark glass rounded toward Broadway, a grid of pale stone toward Sixth Avenue and Bryant Park up to the terrace at 158 m, a drum of slats for the machines, and on top a cage of white steel that holds four signs and the mast. Body and heights are the city's, the cage, the letters and the lattice of the mast by hand."""
+    """The Conde Nast Building, Fox & Fowle, 1999: dark glass rounded toward Broadway, a grid of pale stone toward Sixth Avenue and Bryant Park up to the terrace at 158 m, a drum of slats for the machines, and on top a cage of white steel that holds four signs (their word is made up) and the mast. Body and heights are the city's, the cage, the letters and the lattice of the mast by hand."""
     glass = style('ts4 glass', '7f888b', '4a555b', '5c6568', bay=1.52, floor=4., x=(.05, .95), y=(.26, .96), every=6, thick=.16, shine=.3, gloss=1, vary=.8); stone = style('ts4 stone', 'c9c8c2', '39434a', 'a5a6a2', bay=3.05, floor=4., x=(.12, .88), y=(.22, .9), every=2, thick=.14, deep=.35, gloss=.8, vary=.8); drum = slatted('ts4 drum', '84837f', .62, 1.9)
     steel = look('white steel', 'd3d6d6', kind='solid', shine=.2, night=.2); lattice = style('ts4 mast', 'c4c8c9', '6d7478', 'b4b9ba', bay=5., floor=5., kind='net', every=5., thick=.12, x=(0, 1), y=(.06, 1), gloss=.1, vary=.1, night=.12); board = slatted('ts4 board', '6f7478', .58, 1.2); sign = strong('red letters', 'd8101c', kind='solid', night=.55)
     b = modelled('4 Times Square', 1085682, lambda z, n, c, lo, hi, a: False if hi > 216 or lo > 214.5 and a < 60 else None if up(n) else drum if lo > 196 else stone if hi < 159 and c[0] > -1 else glass, least=2); x, y = 8.8, -1.2
     b.prism(rect(x, y, 19.2, 19.5), 215.2, 226, board); b.loft([(226, rect(x, y, 13, 13)), (247, rect(x, y, 9, 9)), (262, rect(x, y, 5.4, 5.4)), (292, rect(x, y, 4.4, 4.4))], lattice); b.loft([(292, circle(x, y, 1.3, 6)), (318, circle(x, y, .9, 6)), (341.7, circle(x, y, .3, 6))], steel)
     for u, v, along in ((x, -24.6, (1, 0)), (x, 21.8, (-1, 0)), (-16.9, y, (0, -1)), (34.6, y, (0, 1))):
-        o = np.array([along[1], -along[0]], float); m = np.array([u, v]); along = np.array(along, float); l, r = m - along * 10.6, m + along * 10.6; w = width('H&M', 10.5) - 4.6
-        b.prism([l, r, r - o * 2.2, l - o * 2.2], 201, 226.5, board, board); write(b, 'H&M', m - along * (w / 2 + .9), along, 209, 10.5, sign, 2.1, 1.22, lean=.16)
+        o = np.array([along[1], -along[0]], float); m = np.array([u, v]); along = np.array(along, float); l, r = m - along * 10.6, m + along * 10.6; w = 8.2 * .72 * (2 * 1.22 + 1)
+        b.prism([l, r, r - o * 2.2, l - o * 2.2], 201, 226.5, board, board); write(b, 'NYC', m - along * (w / 2 + .6), along, 210, 8.2, sign, 1.7, 1.22, lean=.16)   # a shop's name hangs there in reality; no shop's names in big letters on this map
         for q in (l, r):
             c = q - o * 1.1; b.beam((*c, 226), (*(np.array([x, y]) + (c - (x, y)) * .32), 226), .7, steel); b.beam((*c, 204), (*c, 229), .8, steel)
         b.beam((*(l - o), 229), (*(r - o), 229), .8, steel)
