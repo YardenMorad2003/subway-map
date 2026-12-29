@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { inTurn } from './unpack.js';
 import { AROUND, geometry, made } from './maker.js';
+import { aside, there } from './ready.js';
+import { breath } from './helper.js';
 import { BARE, BLOCKS, BLOOM, FENCE, GROWN, HOOPS, IVY, LEAST, LITTER, NEEDLE, PLANTS, ROUGH, SHEETS, SMOOTH } from './tree-shapes.js';
 
 export { IVY, LITTER, NEEDLE };
@@ -65,7 +67,7 @@ export class NearTrees {
     state.bindTexture(T, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texStorage3D(T, side === 512 ? 10 : 9, gl.RGBA8, side, side, SHEETS); tiles.forEach((im, i) => { gl.texSubImage3D(T, 0, 0, 0, i, side, side, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); }); gl.generateMipmap(T);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const more = gl.getExtension('EXT_texture_filter_anisotropic'); if (more) gl.texParameterf(T, more.TEXTURE_MAX_ANISOTROPY_EXT, this.small ? 2 : 4); state.unbindTexture(); this.sheet.value.sourceTexture = t; shared.uLeaves.value = this.sheet.value;
-    this.build(shapes.slice(0, 8), shapes[8]); this.draw(); this.ready = this.stale = this.trees.changed = true;
+    await breath(); if (visit !== this.visit) return; this.build(shapes.slice(0, 8), shapes[8]); await this.draw(visit); if (visit === this.visit) this.ready = this.stale = this.trees.changed = true;
   }
   /** Give the pictures, models and lists back. start() makes them anew. */
   release() {
@@ -123,7 +125,7 @@ export class NearTrees {
         diffuseColor.rgb *= mix(vec3(.2, .24, .34), vec3(1.), uDay);`); };
   }
   /** Take the small pictures for the far cards. */
-  draw() {
+  async draw(visit) {
     const { renderer } = this, wide = this.small ? 64 : 128, high = wide * 1.5, target = this.target = new THREE.WebGLArrayRenderTarget(wide, high, 48, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), room = this.pictures.value = target.texture;
     // Each is drawn larger first and then shrunk, or single leaves would leave hard dots in it.
     const fold = this.small ? 2 : 4, large = new THREE.WebGLRenderTarget(wide * fold, high * fold, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), shrink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uLarge: { value: large.texture } }, vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D uLarge; varying vec2 vAt; void main() { gl_FragColor = textureLod(uLarge, vAt, ${Math.log2(fold)}.); }` }), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shrink), table = new THREE.Scene(); sheet.frustumCulled = false; table.add(sheet);
@@ -131,13 +133,16 @@ export class NearTrees {
         void main() { bool spray = leaf.z < ${ROUGH - .5}; vec3 p = hub + position * (leaf.z > ${IVY - .5} ? 0. : 1.) / uKind.xyx; vAt = leaf; vLie = vec3(dot(normal, uRight), dot(normal, uUp), dot(normal, uOut)); vFacing = spray ? smoothstep(.12, .34, abs(dot(face.xyz, uOut))) : 1.; gl_Position = vec4(dot(p, uRight) * ${2 * PICTURE.x}, (dot(p, uUp) - ${PICTURE.low}) * ${2 * PICTURE.y} - 1., -dot(p, uOut) * .3, 1.); }`,
       fragmentShader: `uniform lowp sampler2DArray uLeaves; varying vec4 vAt; varying vec3 vLie; varying float vFacing; ${READ}
         void main() { vec4 t = texture(uLeaves, vAt.xyz); bool wood = vAt.z > ${ROUGH - .5}; if (!wood && t.a * vFacing * 1.7 < fract(52.9829189 * fract(dot(gl_FragCoord.xy + vAt.w * 90., vec2(.06711056, .00583715))))) discard; vec3 n = normalize(vLie); if (n.z < 0.) n = normalize(vec3(n.xy, .02)); gl_FragColor = vec4(vAt.w * (wood ? dot(t.rgb * t.rgb, vec3(.8)) : readLeaf(t.rgb).x) * .5, n.xy * .5 + .5, 1.); }` });
-    const scene = new THREE.Scene(), eye = new THREE.Camera(), was = renderer.getRenderTarget(), clear = renderer.getClearAlpha(), u = mat.uniforms; renderer.setClearAlpha(0);
-    this.models.forEach((m, k) => {
-      const g = new THREE.BufferGeometry(); Object.assign(g.attributes, m.attributes); g.setIndex(m.index); g.boundingSphere = AROUND; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; scene.add(mesh); u.uKind.value = KINDS.uniform.value[k];
+    const scene = new THREE.Scene(), eye = new THREE.Camera(), u = mat.uniforms, { models } = this, shape = m => { const g = new THREE.BufferGeometry(); Object.assign(g.attributes, m.attributes); g.setIndex(m.index); g.boundingSphere = AROUND; return g; };
+    await there(renderer, aside(renderer, eye, scene, [[new THREE.Mesh(shape(models[0]), mat), mat], [sheet, shrink]]));
+    for (const [k, m] of models.entries()) {
+      await breath(); if (visit !== this.visit) break; const was = renderer.getRenderTarget(), clear = renderer.getClearAlpha(); renderer.setClearAlpha(0);
+      const g = shape(m), mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; scene.add(mesh); u.uKind.value = KINDS.uniform.value[k];
       for (let i = 0; i < 6; i++) { const a = i < 3 ? .4 : 2.2, e = LOOKS[i % 3]; u.uOut.value = new THREE.Vector3(cos(e) * sin(a), sin(e), cos(e) * cos(a)); u.uRight.value = new THREE.Vector3(cos(a), 0, -sin(a)); u.uUp.value = new THREE.Vector3().crossVectors(u.uOut.value, u.uRight.value); room.mipmapsAutoUpdate = k === 7 && i === 5; renderer.setRenderTarget(large); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(target, k * 6 + i); renderer.clear(); renderer.render(table, eye); }
       scene.remove(mesh); g.attributes = {}; g.setIndex(null); g.dispose();   // the model's own lists stay
-    });
-    renderer.setRenderTarget(was); renderer.setClearAlpha(clear); mat.dispose(); shrink.dispose(); sheet.geometry.dispose(); large.dispose();
+      renderer.setRenderTarget(was); renderer.setClearAlpha(clear);
+    }
+    mat.dispose(); shrink.dispose(); sheet.geometry.dispose(); large.dispose();
   }
   start() { if (!this.asked) { this.asked = true; const { visit } = this; this.load().catch(e => { console.warn('Leaves did not load', e); setTimeout(() => { if (visit === this.visit) this.asked = false; }, 20000); }); } }
   /** Make room for n trees in a list. three.js remembers how many the first one held, and must forget it. */

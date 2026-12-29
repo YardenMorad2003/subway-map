@@ -124,7 +124,7 @@ summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border
 
 @media (max-width: 480px) { fieldset { gap: 4px 6px; justify-content: space-between; } fieldset label { gap: 4px; font-size: 15px; } }
 
-#down { position: fixed; z-index: 1; right: 14px; bottom: calc(14px + var(--bottom)); background: color-mix(in srgb, var(--paper) 96%, transparent); } #down svg { width: 19px; height: 19px; } #down[hidden] { display: none; } .low #layers { display: none !important; }
+#down { position: fixed; z-index: 1; right: 14px; bottom: calc(14px + var(--bottom)); background: color-mix(in srgb, var(--paper) 96%, transparent); } #down svg { width: 19px; height: 19px; } #down[hidden] { display: none; } .low #layers { display: none !important; } #fold { display: none; }
 
 /* Phones, either way up: the switches become a tray with the name under each badge, one colour key at a time above it, and only badges while a panel is open. */
 @media not all and (min-width: 800px), (max-height: 500px) and (orientation: landscape) {
@@ -140,12 +140,13 @@ summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border
   #bar { gap: 2px; padding-left: 8px; padding-right: 4px; } #status { padding: 0 6px; }
   #layers { left: 8px; right: 8px; max-width: 460px; margin: 0 auto; bottom: calc(8px + max(var(--sheet, 0px), var(--bottom))); }
   .open #layers { display: flex; } .open .set { flex: 4; } .open .set + .set { flex: 5; margin: 0; padding: 0; border: 0; }
+  #fold { display: flex; position: fixed; z-index: 1; left: 8px; bottom: calc(8px + var(--bottom)); width: 44px; padding: 0; background: color-mix(in srgb, var(--paper) 96%, transparent); } #fold svg { width: 20px; height: 20px; } #fold span, #fold .open, .folded #fold .shut, .open #fold, .weekly #fold, .low #fold { display: none; }   /* folds the switches away, so that nothing covers the map */
+  .folded #layers { display: none; } .folded #fold { left: 14px; bottom: calc(14px + var(--bottom)); width: auto; padding: 0 16px 0 13px; } .folded #fold span, .folded #fold .open { display: inline; }
   .open.weekly #layers { display: none; } .open #week p { display: none; } .open #week canvas { height: 46px; } .open.weekly #sheet { max-height: 42dvh; }
   #sheet header { touch-action: none; padding-top: 18px; } #sheet header::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line); }
   #sheet { transition: transform .2s; } #sheet.held { transition: none; } #sheet.tall, .open.weekly #sheet.tall { max-height: calc(100dvh - 60px - var(--top)); }
 }
 #sunny[aria-pressed="true"] svg { color: #9a5b00; } .night #sunny[aria-pressed="true"] svg { color: #ffc35c; } #sunny[aria-pressed="true"] circle { fill: currentColor; }
-@media (max-width: 440px) { #sunny { display: none; } }
 @media (max-width: 420px) { #near { width: 44px; padding: 0; } #near span, #status.sim { display: none; } }
 @media (max-width: 359px) { #status span { display: none; } #status { padding: 0 8px; } .icon { width: 40px; } .ways { grid-template-columns: 1fr; } }
 

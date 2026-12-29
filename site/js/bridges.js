@@ -8,6 +8,7 @@ import { shared } from './railway.js';
 import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
+import { SUNK } from './street-shapes.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
 
@@ -87,11 +88,11 @@ function board(signs) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
 }
 
-const FINE = 420, GREAT = 700, SEEN = 7000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
+const FINE = 420, GREAT = 700, SEEN = 7000, SQUARE = 2000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
 export class Bridges {
-  /** @param ask has the worker build something; @param uReal how far the realistic look has faded in */
-  constructor(small, ask, uReal) {
-    this.small = small; this.ask = ask; this.object = new THREE.Group(); this.items = []; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
+  /** @param ask has the worker build something; @param uReal how far the realistic look has faded in; base: where the data is */
+  constructor(small, ask, uReal, base) {
+    this.small = small; this.ask = ask; this.base = base; this.level = []; this.object = new THREE.Group(); this.items = []; this.all = this.items; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
   }
   /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
   async start() {
@@ -102,7 +103,13 @@ export class Bridges {
     this.woken = true; const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
     p.great.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); });
     for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
-    this.ready = true; this.was = null;
+    this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
+  }
+  /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. */
+  async highways() {
+    const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, -SUNK); return { lanes, wide: wide / 10, way: 1, path }; }) }); }
+    this.all = [...this.items, ...this.level]; this.was = null;
   }
   away(v, x, y, h) {
     let d; if (v.box) d = hypot(max(v.x - x, 0, x - v.x - TILE), max(v.y - y, 0, y - v.y - TILE)); else { const dx = x - v.x, dy = y - v.y, s = max(v.s0, min(v.s1, dx * v.u[0] + dy * v.u[1])); d = hypot(dx - v.u[0] * s, dy - v.u[1] * s); }
@@ -150,8 +157,8 @@ export class Bridges {
   update(camera, pixel, high, cars, time, D) {
     this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6, p = camera.position;
     if (this.small && this.low !== p.y < (this.low ? 1500 : 700)) { this.low = !this.low; this.was = null; if (this.low && !this.woken) this.wake().catch(e => console.warn('Bridges did not load', e)); }
-    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.items, p, cars && this.low, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
-    const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); }
+    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); } for (const v of this.level) v.d = hypot(max(v.x - p.x, 0, p.x - v.x - SQUARE), max(v.y + p.z, 0, -p.z - v.y - SQUARE));
     if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
     let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
     for (const v of this.items) {
@@ -160,6 +167,6 @@ export class Bridges {
       const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
-    this.flow.update(this.items, p, cars && this.low, time);
+    this.flow.update(this.all, p, cars && this.low, time);
   }
 }
