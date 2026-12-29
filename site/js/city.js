@@ -9,6 +9,7 @@ import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
 import { RoofLife } from './roof-life.js';
 import { STEP, WIDE } from './shapes.js';
+import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
 import { Trees } from './trees.js';
@@ -84,7 +85,7 @@ export class City {
         if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ivec2(1, id_), 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ivec2(2, id_), 0).rgb, texelFetch(uStyle, ivec2(4, id_), 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWall; varying float vShade; ' + ABOVE + WALLS_ABOVE)
         .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level && vPlain.a > -.5 ? vec3(.30, .29, .28) : vPlain.rgb * (1. - max(vPlain.a, 0.) * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
-        .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.)); if (uHole > 0. && diffuseColor.a < 1.) diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * min(.25, min(1. - diffuseColor.a, diffuseColor.a - uSolid) * 2.);\n#include <opaque_fragment>`);
     };
     const unit = small ? ' * modelMatrix[0][0]' : '';   // phones keep the corners of drawn buildings in steps of 5 cm, see tiling.js
     this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = this.wallNew.onBeforeCompile = s => {
@@ -135,7 +136,7 @@ ${ROOF}
           if (upright && vKind < 8.5) lights(at, wide, face);
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal; reflectedLight.indirectDiffuse *= shadeAbove();')
-        .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.));
+        .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.)); if (uHole > 0. && diffuseColor.a < 1.) diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * min(.25, min(1. - diffuseColor.a, diffuseColor.a - uSolid) * 2.);
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); outgoingLight = mix(outgoingLight, mirrored(r), shine * (.34 + .5 * edge)); outgoingLight += sunOn(r) * shine; }
           outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + lampTone * glow * .9;\n#include <opaque_fragment>`);
     };
@@ -399,13 +400,14 @@ ${ROOF}
     const { high } = this.at, X = Math.floor(x / STEP), Y = Math.floor(y / STEP); let top = high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0;
     for (const t of this.towers) { let a = 0, b = t.length / 3; while (a < b) { const m = a + b >> 1, k = m * 3; if (t[k] < X || t[k] === X && t[k + 1] < Y) a = m + 1; else b = m; } if (t[a * 3] === X && t[a * 3 + 1] === Y) top = Math.max(top, t[a * 3 + 2]); } return top;
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? */
-  hidden(from, x, y, foot = 0) {
-    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
-    for (let d = STEP * 2; d < far; d += STEP) {
-      const h = foot + d * rise; if (h > 420) return false; if (this.over(x + dx * d, y + dy * d) > h + 3) return true;
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? With `keep`, what people came to look at is not in the way: the building the place itself lies in, and the famous ones. */
+  hidden(from, x, y, foot = 0, keep = false) {
+    let dx = from.x - x, dy = -from.z - y, own = keep && this.over(x, y) > 0; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
+    for (let d = own ? STEP : STEP * 2; d < far; d += STEP) {
+      const h = foot + d * rise, X = x + dx * d, Y = y + dy * d; if (h > 420) return false; const top = this.over(X, Y);
+      if (own && top) continue; own = false; if (top > h + 3 && !(keep && FAMOUS.some(p => Math.hypot(p.x - X, p.y - Y) < p.r))) return true;
     }
-    return false;
+    return keep && this.over(from.x, -from.z) > from.y + 3;   // never from inside a house
   }
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
