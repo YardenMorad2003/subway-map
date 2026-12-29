@@ -457,3 +457,49 @@ def build():
     for k in range(3): part(f'tomb {k}', (tomb(0, k), 160), (tomb(1, k), 1500))
     for x, y, t, w, d in TOMBS:
         k = 0 if w < 3.4 else 1 if w < 5.6 else 2; put(f'tomb {k}', x, y, t, seed=LEVEL); W, D = TOMB[k][:2]; GONE.append([[round(float(v), 1) for v in p] for p in turned([(-W / 2, -D / 2), (W / 2, -D / 2), (W / 2, D / 2), (-W / 2, D / 2)], t, x, y)])
+
+
+# ---- eighth part: Saint Calixtus Chapel in First Calvary Cemetery ----
+CALIXTUS = (1506.5, 230.8, 19.3)   # the middle of its mapped outline, and how far its long axis is turned; the front looks to +x here
+CALIXTUS_RING = [[-16.0, -6.0], [-16.3, -3.7], [-15.0, -1.4], [-5.5, 2.4], [-8.3, 3.7], [-6.8, 7.2], [-4.0, 5.9], [-4.9, 8.7], [2.7, 11.3], [3.7, 8.6], [7.3, 6.8], [11.0, 8.1], [11.7, 9.9], [12.9, 9.3], [12.4, 7.9], [14.5, 1.9], [15.9, 0.8], [15.0, -0.5], [13.4, 0.4], [9.9, -0.8], [8.2, -4.4], [9.1, -7.2], [1.7, -9.8], [0.7, -6.9], [-0.7, -9.9], [-4.1, -8.4], [-2.8, -5.4], [-11.9, -8.4], [-14.0, -8.0], [-15.7, -6.5]]
+
+
+def chapel(q):
+    """Saint Calixtus Chapel of 1908: a chapel on the plan of a cross with a round apse, and over the crossing a tall dome drawn out to a point, after the Sacre-Coeur in Paris, with a figure on top.
+    The plan and the height are mapped; walls, roofs, windows, the four small domes and all colours are by memory and eye."""
+    s = Solid(); g, g2, tile, glass, door = tone('c6c1b2', 'stone'), tone('aeaa9c', 'stone'), tone('8c5a45', 'matt'), tone('232a33', 'glass'), tone('4a3526', 'wood'); W, H, R = 4.3, 8., 11.2; cx = 2.3   # half width of the nave, eaves, ridge; the crossing
+
+    def gable(x0, x1, y0, y1, along):
+        """A gabled roof over a box, the ridge along x or y, with its end walls."""
+        if along == 'x': m = (y0 + y1) / 2; A, B, C, D, U, V = (x0, y0, H), (x1, y0, H), (x1, y1, H), (x0, y1, H), (x0, m, R), (x1, m, R); s.face([A, B, V, U], tile); s.face([C, D, U, V], tile); s.face([B, C, V], g); s.face([D, A, U], g)
+        else: m = (x0 + x1) / 2; A, B, C, D, U, V = (x0, y0, H), (x1, y0, H), (x1, y1, H), (x0, y1, H), (m, y0, R), (m, y1, R); s.face([B, C, V, U], tile); s.face([D, A, U, V], tile); s.face([A, B, U], g); s.face([C, D, V], g)
+
+    def window(x, y, nx, ny, w, z0, z1):
+        """A round-headed window on a wall whose outward side is (nx, ny)."""
+        if q: return
+        tx, ty = -ny, nx; o = .04; p = [(-w, z0), (w, z0), (w, z1 - w)] + [(w * np.cos(a), z1 - w + w * np.sin(a)) for a in np.linspace(0, np.pi, 7)[1:-1]] + [(-w, z1 - w)]; s.face([(x + nx * o + tx * u, y + ny * o + ty * u, z) for u, z in p], glass)
+
+    s.box(-12.8, 13.5, -W, W, 0, H, g, 'du'); gable(-12.8, 13.5, -W, W, 'x')   # the nave
+    s.box(cx - 4., cx + 4., -9.8, 9.8, 0, H, g, 'du'); gable(cx - 4., cx + 4., -9.8, 9.8, 'y')   # the transept
+    s.turned([(W, 0), (W, H)], 12, g, -12.8, 0, start=90, arc=180); s.turned([(W + .25, H), (0, R - .6)], 12, tile, -12.8, 0, start=90, arc=180)   # the apse
+    for i in (-1, 1):
+        for j in (-1, 1):   # chapels in the four corners of the cross, each under a small dome
+            x, y = cx + i * 6.1, j * 6.2; s.box(x - 2.1, x + 2.1, y - 2., y + 2., 0, 6.4, g, 'd'); s.turned([(1.5, 6.4), (1.5, 7.3), (1.35, 8.1), (.9, 8.9), (.3, 9.4), (0, 9.9)], 8, g2, x, y); window(x + i * 2.1, y, i, 0, .45, 2.2, 4.8)
+    for x in (-10., -6.4) + (() if q else (9.2, 11.4)):
+        for j in (-1, 1): window(x, j * W, 0, j, .5, 3., 6.6)
+    for j in (-1, 1): window(cx, j * 9.8, 0, j, 1.1, 2.6, 7.2)
+    # the front: a doorway in a deep arch, a round window over it, and two round turrets at the corners
+    window(13.5, 0, 1, 0, 1.15, 0, 4.4); s.face([(13.56, -.85, 0), (13.56, .85, 0), (13.56, .85, 3.), (13.56, -.85, 3.)], door)
+    if not q: s.face([(13.55, 1.0 * np.cos(a), 7.2 + 1.0 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 13)[:-1]], glass); s.box(13.5, 14.6, -2.6, 2.6, -.3, .2, g2, 'd'); s.box(14.6, 15.4, -2.6, 2.6, -.3, .0, g2, 'd')
+    for j in (-1, 1): s.turned([(.95, 0), (.95, 9.6), (1.1, 9.7), (1.1, 10.), (0, 12.4)], 8, g2, 13.3, j * 4.2)
+    # the dome: an eight-sided drum with a window in each side, a cornice, the dome drawn out upward, a lantern and the figure
+    s.turned([(4.6, R - 1.6), (4.6, 15.2), (4.9, 15.4), (4.9, 15.8), (4.45, 15.9)], 8, g, cx, 0, start=22.5); s.turned([(4.45, 15.9), (4.3, 17.2), (3.8, 18.8), (3.0, 20.2), (2.0, 21.2), (1.0, 21.8)], 8 if q else 16, g2, cx, 0, start=22.5)
+    s.turned([(1.0, 21.8), (1.0, 22.9), (1.2, 23.), (0, 24.)], 8, g, cx, 0, 'b'); s.turned([(.22, 24.), (.3, 24.9), (.16, 25.5), (.2, 25.8), (0, 26.)], 6, tone('6f7a6a', 'bronze'), cx, 0)
+    if not q:
+        for k in range(8): a = np.radians(45 * k); window(cx + 4.25 * np.cos(a), 4.25 * np.sin(a), np.cos(a), np.sin(a), .5, 12., 14.6)
+    return s
+
+
+_eighth = build
+def build():
+    _eighth(); x, y, t = CALIXTUS; two('saint calixtus chapel', chapel, 500, 5000, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in CALIXTUS_RING])
