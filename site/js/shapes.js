@@ -28,6 +28,29 @@ export async function faces({ list, faces }) {
   free(b); free(P); return out;
 }
 
+/** The same file still folded, for phones: the unfolded faces of all buildings are 43 MB, and with the lists used on the way there 100 MB at once. Folded they are about 30, and unfold() opens one building at a time.
+ *  `at`: for each building where its faces, corners and own corners begin; `size`: how many numbers its faces take unfolded. */
+export async function folded({ list, faces }) {
+  const b = await unzip(faces); if (typeof faces !== 'string') free(faces);
+  const h = new DataView(b.buffer, b.byteOffset), [F, C, U] = [0, 4, 8].map(k => h.getUint32(k, true)), many = 12 + F * 2, ago = many + F * 2, at = new Int32Array(list.length * 3 + 3), size = new Int32Array(list.length); let f = 0, c = 0, u = 0, most = 0;
+  list.forEach(([, , , , n], k) => { const c0 = c, u0 = u; for (const end = f + n; f < end; f++) for (let left = b[many + f] | b[many + F + f] << 8; left--; c++) if (!(b[ago + c] | b[ago + C + c] << 8)) u++; size[k] = n * 2 + (c - c0) * 3; if (u - u0 > most) most = u - u0; at[k * 3 + 3] = f; at[k * 3 + 4] = c; at[k * 3 + 5] = u; });
+  return { b, F, C, U, at, size, own: new Int16Array(most * 3), all: size.reduce((n, v) => n + v, 0) };
+}
+/** Writes the faces of building `k` into `out` from `o` on, as faces() has them, and returns where they end. */
+export function unfold({ b, F, C, U, at, own: P }, k, out, o) {
+  const many = 12 + F * 2, ago = many + F * 2, X = ago + C * 2, Y = X + U * 2, Z = Y + U * 2, u0 = at[k * 3 + 2]; let c = at[k * 3 + 1], u = u0, x = 0, y = 0, z = 0;
+  for (let f = at[k * 3], end = at[k * 3 + 3]; f < end; f++) {
+    out[o++] = b[12 + f] | b[12 + F + f] << 8; let left = out[o++] = b[many + f] | b[many + F + f] << 8; for (; left--; c++) {
+      const back = b[ago + c] | b[ago + C + c] << 8; let p = (u - u0 - back) * 3; if (p < 0) throw new Error('a corner of another building');
+      if (!back) { let v = b[X + u] | b[X + U + u] << 8; P[p] = x += v & 1 ? -(v + 1 >> 1) : v >> 1; v = b[Y + u] | b[Y + U + u] << 8; P[p + 1] = y += v & 1 ? -(v + 1 >> 1) : v >> 1; v = b[Z + u] | b[Z + U + u] << 8; P[p + 2] = z += v & 1 ? -(v + 1 >> 1) : v >> 1; u++; }
+      out[o++] = P[p]; out[o++] = P[p + 1]; out[o++] = P[p + 2];
+    }
+  }
+  return o;
+}
+/** All of them unfolded after all, for the one job that needs them side by side; the folded file is given back. */
+export function unfolded(fd) { const out = new Int16Array(fd.all); let o = 0; for (let k = 0; k < fd.size.length; k++) o = unfold(fd, k, out, o); free(fd.b); free(fd.own); return out; }
+
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
 export function blocks(b) {
   const list = [], [boxes, shapes, corners] = new Uint32Array(b.slice(0, 12).buffer), { one, two, signed, steps } = columns(b, 12), X = steps(boxes), Y = steps(boxes), wide = one(boxes), deep = one(boxes), step = one(boxes), high = one(boxes); let way = 0;
@@ -271,21 +294,29 @@ export function city(d, palette, side, more = [], behind = null) {
   const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls); } return parts;
 }
 /** The walls of a drawn building are cut into pieces, one above the other. For every piece how high the whole wall goes that it belongs to, in steps of 5 cm, or 0 if nothing of the same colour stands right on it: rain, soot and the ledge at the top in styled() go by that. */
+// Room for the walls of one building, kept from building to building: an object for each wall of 9,000 buildings was 100 MB of waste on the way.
+let wN = 0, wf, wid, wnext, wrank, whead, wtail, wfoot, wpeak, wtx, wty, wa, wb, wo; const wgroup = new Map(), worder = [];
+const wroom = n => { if (n <= wN) return; wN = n * 2; [wf, wid, wnext, wrank, whead, wtail] = [0, 1, 2, 3, 4, 5].map(() => new Int32Array(wN)); [wfoot, wpeak, wtx, wty, wa, wb, wo] = [0, 1, 2, 3, 4, 5, 6].map(() => new Float64Array(wN)); };
+const higher = (p, q) => wpeak[q] - wpeak[p] || wrank[p] - wrank[q] || p - q;
 export function wholly(v, at, faces, styles, W) {
-  const from = new Map(); let n = 0;
+  wroom(faces); wgroup.clear(); let n = 0, groups = 0;
   for (let f = 0; f < faces; f++) {
     const s = styles[v[at]], c = v[at + 1], end = at + 2 + c * 3; W[f] = 0; if (!s || s[11] >= .3 || c < 3) { at = end; continue; }
     let nx = 0, ny = 0, nz = 0, foot = 1e9, peak = -1e9; for (let i = at + 2, j = end - 3; i < end; j = i, i += 3) { const x = v[i], y = v[i + 1], z = v[i + 2], X = v[j], Y = v[j + 1], Z = v[j + 2]; nx += (Y - y) * (z + Z); ny += (Z - z) * (x + X); nz += (X - x) * (y + Y); if (z < foot) foot = z; if (z > peak) peak = z; }
-    const l = Math.hypot(nx, ny); if (l > 0 && Math.abs(nz) < .1 * l) { const tx = -ny / l, ty = nx / l; let a = 1e9, b = -1e9; for (let i = at + 2; i < end; i += 3) { const u = v[i] * tx + v[i + 1] * ty; if (u < a) a = u; if (u > b) b = u; } const w = { f, foot, peak, tx, ty, a, b, o: v[at + 2] * ty - v[at + 3] * tx, s }; n++; if (from.has(foot)) from.get(foot).push(w); else from.set(foot, [w]); }
+    const l = Math.hypot(nx, ny); if (l > 0 && Math.abs(nz) < .1 * l) {
+      const tx = -ny / l, ty = nx / l; let a = 1e9, b = -1e9; for (let i = at + 2; i < end; i += 3) { const u = v[i] * tx + v[i + 1] * ty; if (u < a) a = u; if (u > b) b = u; }
+      const i = n++; wf[i] = f; wid[i] = v[at]; wfoot[i] = foot; wpeak[i] = peak; wtx[i] = tx; wty[i] = ty; wa[i] = a; wb[i] = b; wo[i] = v[at + 2] * ty - v[at + 3] * tx; wnext[i] = -1;
+      let g = wgroup.get(foot); if (g === undefined) { g = groups++; wgroup.set(foot, g); whead[g] = i; } else wnext[wtail[g]] = i; wtail[g] = i; wrank[i] = g;   // walls with the same foot, in their order
+    }
     at = end;
   }
-  if (n < 2) return; const all = [...from.values()].flat().sort((p, q) => q.peak - p.peak);
-  for (const p of all) {
-    const over = from.get(p.peak); if (!over) continue; let part = 0, top = 0;
-    for (const q of over) {
-      if (p.tx * q.tx + p.ty * q.ty < .99 || Math.abs(p.s[8] - q.s[8]) + Math.abs(p.s[9] - q.s[9]) + Math.abs(p.s[10] - q.s[10]) > .1) continue; const mid = (q.a + q.b) / 2, x = mid * q.tx + q.o * q.ty, y = mid * q.ty - q.o * q.tx; if (Math.abs(x * p.ty - y * p.tx - p.o) > 5) continue;   // in the same plane, to 25 cm
-      const m = x * p.tx + y * p.ty, h = (q.b - q.a) / 2, both = Math.min(m + h, p.b) - Math.max(m - h, p.a); if (both > 0) { part += both; top = Math.max(top, W[q.f] || q.peak); }
+  if (n < 2) return; worder.length = n; for (let i = 0; i < n; i++) worder[i] = i; worder.sort(higher);
+  for (let k = 0; k < n; k++) {
+    const p = worder[k], g = wgroup.get(wpeak[p]); if (g === undefined) continue; let part = 0, top = 0; const ps = styles[wid[p]];
+    for (let q = whead[g]; q >= 0; q = wnext[q]) {
+      const qs = styles[wid[q]]; if (wtx[p] * wtx[q] + wty[p] * wty[q] < .99 || Math.abs(ps[8] - qs[8]) + Math.abs(ps[9] - qs[9]) + Math.abs(ps[10] - qs[10]) > .1) continue; const mid = (wa[q] + wb[q]) / 2, x = mid * wtx[q] + wo[q] * wty[q], y = mid * wty[q] - wo[q] * wtx[q]; if (Math.abs(x * wty[p] - y * wtx[p] - wo[p]) > 5) continue;   // in the same plane, to 25 cm
+      const m = x * wtx[p] + y * wty[p], h = (wb[q] - wa[q]) / 2, both = Math.min(m + h, wb[p]) - Math.max(m - h, wa[p]); if (both > 0) { part += both; top = Math.max(top, W[wf[q]] || wpeak[q]); }
     }
-    if (part > .5 * (p.b - p.a)) W[p.f] = top;
+    if (part > .5 * (wb[p] - wa[p])) W[wf[p]] = top;
   }
 }
