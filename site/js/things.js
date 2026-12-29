@@ -126,11 +126,12 @@ export class Things {
   /** Has the two shapes of a kind made when the first of them comes into view. */
   kind(q) { return this.wanted[q] ||= Promise.all([made('thing', q, false), made('thing', q, true), BEST[q] && made('thing', q, 2)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
   show(q, rough, fine, best) {
-    const make = (s, most) => {
-      const g = geometry(s, new THREE.InstancedBufferGeometry()); g.attributes.tint.normalized = true;
+    const make = (s, most, like) => {
+      const g = new THREE.InstancedBufferGeometry(); if (like) { for (const [name, a] of Object.entries(like.attributes)) if (name !== 'spot' && name !== 'tone') g.setAttribute(name, a); g.setIndex(like.index); g.boundingSphere = like.boundingSphere; } else geometry(s, g);   // a second list of one shape shares what the graphics card has of it: its numbers are given away after the first upload (once() in bytes.js), and a second copy made from them drew nothing and an error with each frame
+      g.attributes.tint.normalized = true;
       for (const [name, List, unit] of [['spot', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR), best: best ? make(best, 96) : null, cast: make(rough, NEAR + 96) }; k.far.customDepthMaterial = k.cast.customDepthMaterial = this.cast; k.far.castShadow = k.cast.castShadow = true;
+    }, far = make(rough, FAR), k = this.kinds[q] = { near: make(fine, NEAR), far, best: best ? make(best, 96) : null, cast: make(rough, NEAR + 96, far.geometry) }; k.far.customDepthMaterial = k.cast.customDepthMaterial = this.cast; k.far.castShadow = k.cast.castShadow = true;
     k.cast.onBeforeShadow = () => k.cast.geometry.instanceCount = k.cast.n; k.cast.onAfterShadow = () => k.cast.geometry.instanceCount = 0;   // the shadow of a near thing is that of its cheap shape: a list of its own that only the shadow maps draw. From street level it is the only one, see place()
     this.was.x = 1e9;   // write the lists again, now with these
   }
