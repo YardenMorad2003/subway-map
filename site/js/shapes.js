@@ -13,11 +13,12 @@ export const THING = 3;   // the mark of what stands on a roof, in the place of 
 const METAL = [150, 150, 146], WOOD = [98, 84, 71], STEEL = [70, 68, 66];
 
 export async function unzip(text) {
-  return new Uint8Array(await new Response(new Blob([bytes(text)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return new Uint8Array(await new Response(new Blob([typeof text === 'string' ? bytes(text) : text]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 }
 /** The faces of all buildings in icons.json, unfolded from what tools/icons/fold.py writes: for each its style, its number of corners and the corners, in 16 bits. */
 export async function faces({ list, faces }) {
-  const b = await unzip(faces), h = new DataView(b.buffer, b.byteOffset), [F, C, U] = [0, 4, 8].map(k => h.getUint32(k, true)), out = new Int16Array(F * 2 + C * 3), P = new Int16Array(U * 3), many = 12 + F * 2, ago = many + F * 2, X = ago + C * 2, Y = X + U * 2, Z = Y + U * 2;
+  const b = await unzip(faces); if (typeof faces !== 'string') free(faces);   // from lean-file.js: packed bytes that nobody needs again
+  const h = new DataView(b.buffer, b.byteOffset), [F, C, U] = [0, 4, 8].map(k => h.getUint32(k, true)), out = new Int16Array(F * 2 + C * 3), P = new Int16Array(U * 3), many = 12 + F * 2, ago = many + F * 2, X = ago + C * 2, Y = X + U * 2, Z = Y + U * 2;
   const step = (from, k) => { const v = b[from + k] | b[from + U + k] << 8; return v & 1 ? -(v + 1 >> 1) : v >> 1; }; let f = 0, c = 0, u = 0, at = 0;
   for (const [, , , , n] of list) { let x = 0, y = 0, z = 0; for (const end = f + n; f < end; f++) {
     out[at++] = b[12 + f] | b[12 + F + f] << 8; let left = out[at++] = b[many + f] | b[many + F + f] << 8; for (; left--; c++) {
