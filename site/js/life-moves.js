@@ -166,8 +166,16 @@ export class Moves {
   }
   /** The lanes beside this one that run the same way: [to the left, to the right], or none. */
   beside(l) { if (l.next) return l.next; const own = l.b.lanes.map(([off, dir, sort], i) => [off * dir, dir, sort, i]).filter(q => q[1] === l.dir && q[2] !== BIKES), near = s => own.filter(q => (q[0] - l.off) * s > .5).sort((a, c) => (a[0] - c[0]) * s)[0]; return l.next = [1, -1].map(s => { const q = near(s); return q && abs(q[0] - l.off) < 5 ? this.lane(l.b, q[3]) : null; }); }
+  /** Where a bus in this lane stops: its front some metres past the first shelter on the sidewalk to its right, if the lane runs along the curb; else 0. The shelters are the real ones of things.js, which stop is whose line's is not known. */
+  shelter(l) {
+    if (l.stop !== undefined) return l.stop; l.stop = 0; if (this.beside(l)[1]) return 0; const b = l.b, i = floor(b.x / CELL), j = floor(b.y / CELL), c = this.things.cells.get(i + '_' + j); if (!c?.start) { l.stop = undefined; return 0; }
+    const lo = v => max(0, floor(v / 100)), hi = v => min(19, floor(v / 100)), X = b.x - i * CELL, Y = b.y - j * CELL, r = b.r + 25; let best = 1e9; for (let u = lo(X - r); u <= hi(X + r); u++) for (let v = lo(Y - r); v <= hi(Y + r); v++) for (let k = c.start[u * 20 + v]; k < c.start[u * 20 + v + 1]; k++) {
+      if (c.kind[k] !== 5) continue; const x = i * CELL + c.spot[k * 3], y = j * CELL - c.spot[k * 3 + 1], [s] = l.find(x, y); l.at(s, B); const right = (x - B.x) * B.uy - (y - B.y) * B.ux; if (right > 1.5 && right < 9 && s > 16 && s + 7 < l.len - 8 && s < best) best = s; }
+    return l.stop = best < 1e9 ? best + 7 : 0;
+  }
   /** Taxis and vans now and then stop beside the parked cars with all blinkers on, where others can get past: only at the edge of a street with a second lane. Decided when they turn into it. */
   pause(v) {
+    if (v.kind === BUS) { const at = this.shelter(v.l); if (at > v.s + 22 && random() < .8) v.halt = { at, for: 11 + random() * 14, side: -.35 }; return; }
     const l = v.l, far = max(26, v.long + 14), share = v.kind === TAXI ? .07 : v.kind === VAN || v.kind === TRUCK ? .10 : 0; if (random() > share || v.car.name === 'school' || l.len < far + 20) return; const [left, right] = this.beside(l); if (!left === !right || l.list.some(o => o.halt)) return;
     v.halt = { at: far + random() * (l.len - 18 - far), for: v.kind === TAXI ? 9 + random() * 14 : 35 + random() * 60, side: (left ? -1 : 1) * .55 };
   }
