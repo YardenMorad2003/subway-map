@@ -1,11 +1,15 @@
 // Fronts of the houses across the Hudson (site/js/street-walls.js), and whether what we know of the houses outside the city still fits their lists.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib'; import { STYLES } from '../site/js/wall-styles.js';
-const { FRONT, NO_DOOR, SIDE, Streets, curbs, dressed, known, lanes, level, steep } = await import('../site/js/street-walls.js'); const D = new URL('../site/data/', import.meta.url), json = f => JSON.parse(fs.readFileSync(new URL(f, D))), raw = t => zlib.inflateRawSync(Buffer.from(t, 'base64'));
+const { FRONT, NO_DOOR, SHOPS, SIDE, Streets, curbs, dressed, known, lanes, level, steep } = await import('../site/js/street-walls.js'); const D = new URL('../site/data/', import.meta.url), json = f => JSON.parse(fs.readFileSync(new URL(f, D))), raw = t => zlib.inflateRawSync(Buffer.from(t, 'base64'));
 
 test('a row of houses has its doors on the street and none between neighbours or at the back', () => {
   const box = (x, y, w, d) => [x, y, x + w, y, x + w, y + d, x, y + d], rings = [box(100, 109, 6, 14), box(106, 109, 6, 14), box(112, 109, 6, 14), box(100, 140, 6, 12)], s = new Streets(rings, new Float32Array([0, 100, 118, 100, 3, 118, 100, 300, 100, 3, 126, 0, 126, 130, 3]));
   assert.deepEqual([...s.of(rings[0]).walls], [FRONT, SIDE, 0, SIDE]); assert.deepEqual([...s.of(rings[1]).walls], [FRONT, SIDE, 0, SIDE]); assert.equal(s.of(rings[1]).wide, 6);
   assert.deepEqual([...s.of(rings[2]).walls], [FRONT, NO_DOOR, SIDE, SIDE], 'the house on the corner has windows on both streets, and one door'); assert.equal(s.of(rings[3]), null, 'a house behind others has no front');
+});
+test('a shop has its windows on the busy street, not in the alley behind', () => {
+  const s = new Streets([[0, 10, 6, 10, 6, 30, 0, 30], [6, 10, 12, 10, 12, 30, 6, 30]], new Float32Array([-50, 0, 60, 0, 3, -50, 42, 60, 42, 1, 20, -20, 20, 60, 3]));
+  assert.deepEqual([...s.of([0, 10, 6, 10, 6, 30, 0, 30], 1).walls], [NO_DOOR, SIDE, SHOPS, SIDE]); assert.deepEqual([...s.of([6, 10, 12, 10, 12, 30, 6, 30], 1).walls], [NO_DOOR, NO_DOOR, SHOPS, SIDE]);
 });
 test('curbs lie on both sides of a street and lead into it', () => {
   const net = curbs(new Float32Array([0, 100, 300, 100, 3])); const a = net.hit(50, 109, 0, -1, 16); assert.ok(Math.abs(a - 4.4) < .01 && net.into); const b = net.hit(50, 90, 0, 1, 16); assert.ok(Math.abs(b - 5.4) < .01 && net.into); net.hit(50, 100, 0, 1, 16); assert.equal(net.into, false);
