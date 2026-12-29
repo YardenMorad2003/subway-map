@@ -179,6 +179,13 @@ export const MOPED = KINDS.length; KINDS.push({ name: 'moped', draw: (k, fine) =
   k.box(-.76, -.735, .58, .65, -.07, .07, '#9c1f1c', MADE.TAIL, 'X'); k.box(-.875, -.87, .50, .59, -.08, .08, '#f2efe4', SIGN, 'X'); k.box(-.97, -.60, .82, 1.13, -.21, .21, dark, MATT); k.box(-.975, -.97, .90, .94, -.16, .16, '#c9c22a', SIGN, 'X'); k.box(-.90, -.66, .78, .82, -.12, .12, grey, METAL, 'yY');   // tail lamp, plate, the box and its rack
   k.pipe([[-.2, .26, .12], [-.26, .0, .26]], .012, 4, grey, METAL); k.box(-.32, -.20, 0, .012, .22, .30, grey, METAL, 'y');
 }) });
+/** The orange bin for food scraps that the city has put at street corners since 2023: a steel box with a sloping top, a drawer one pulls open and a panel that tells what goes in (blank here). 0.65 m wide and 1.2 m high by eye; which corners have one is made up. */
+export const SCRAPS = KINDS.length; KINDS.push({ name: 'food scrap bin', draw: (k, fine) => {
+  const o = '#e2701d', dark = '#2a2c2e', w = .325, d = .28, side = [[d, .06], [d, .98], [d - .12, 1.2], [-d, 1.2], [-d, .06]]; for (const z of [w, -w]) k.face(side.map(p => [...p, z]), o, fine ? COAT : PAINT, [0, .6, 0]); for (let i = 1; i < side.length; i++) k.face([[...side[i - 1], w], [...side[i - 1], -w], [...side[i], -w], [...side[i], w]], o, fine ? COAT : PAINT, [0, .6, 0]);
+  k.box(-d + .02, d - .02, 0, .06, -w + .02, w - .02, dark, MATT, 'yY'); if (!fine) return;
+  k.box(d, d + .012, .62, .94, -w + .05, w - .05, '#c9601a', COAT, 'x'); k.pipe([[d + .012, .86, -.14], [d + .05, .855, -.12], [d + .05, .855, .12], [d + .012, .86, .14]], .011, 5, dark, MATT); k.box(d, d + .006, .14, .54, -w + .06, w - .06, '#f1ede0', SIGN, 'x'); k.box(d + .006, d + .008, .44, .50, -w + .09, w - .09, '#3f8f4f', SIGN, 'x'); for (let i = 0; i < 3; i++) k.box(d + .006, d + .008, .20 + i * .07, .235 + i * .07, -w + .09, w - .14 - i * .04, '#6f7780', SIGN, 'x');
+  k.box(-.10, .10, 1.2, 1.215, -.12, .12, dark, MATT, 'y'); k.box(d - .11, d - .09, 1.19, 1.21, -w + .04, w - .04, dark, MATT); stickers(k, w + .004, [[-.03, .80, .1, .07, .1, '#e9e4d0'], [.06, .45, .07, .07, -.25, '#1b1b1b']]);
+} });
 /** Is a place, in the map's metres, in New Jersey, and not in the middle of Hoboken, Jersey City or Newark, where the wires lie under the street? The line follows the middle of the Hudson, the Kill van Kull and the Arthur Kill roughly. */
 export function wired(x, y) {
   const lon = -73.95 + x / 84478, lat = 40.73 + y / 111049, line = [[40.5, -74.25], [40.64, -74.2], [40.645, -74.045], [40.7, -74.045], [40.7, -74.027], [40.75, -74.015], [40.8, -73.984], [40.85, -73.954], [41., -73.89]]; let west = -74.3;
