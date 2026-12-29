@@ -397,9 +397,11 @@ export class Lawns {
       this.changed = true;
     }).catch(e => { console.warn('Parks did not load', e); this.cells.delete(k); }); return c;
   }
+  /** The open cuts are known now: squares that came before them lose what would stand in the openings (`holes`: their shapes). */
+  opened(holes) { this.paved.push(...holes); for (const c of this.cells.values()) if (c.early) this.fill(c, c.early); }
   /** Sort a square's things by patch, so that those near the camera are found at once. */
   fill(c, t) {
-    if (opening.has) { const keep = []; for (let q = 0; q < t.length; q += 5) if (!opening.has(c.i * CELL + t[q + 1], c.j * CELL + t[q + 2])) keep.push(t[q], t[q + 1], t[q + 2], t[q + 3], t[q + 4]); t = keep; }   // bushes, benches and fences on the old flat ground would hang in the air over a cut
+    if (opening.has) { const keep = []; for (let q = 0; q < t.length; q += 5) if (!opening.has(c.i * CELL + t[q + 1], c.j * CELL + t[q + 2])) keep.push(t[q], t[q + 1], t[q + 2], t[q + 3], t[q + 4]); t = keep; } c.early = opening.has ? null : t;   // bushes, benches and fences on the old flat ground would hang in the air over a cut
     const n = c.n = t.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.own = new Float32Array(n);
     for (let q = 0; q < n; q++) { patch[q] = side(t[q * 5 + 1]) * SIDE + side(t[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q]; const next = start.slice();
     for (let q = 0; q < n; q++) { const a = next[patch[q]]++, kind = t[q * 5]; c.spot.set([t[q * 5 + 1], -t[q * 5 + 2], t[q * 5 + 3]], a * 3); c.kind[a] = kind; c.own[a] = kind >= MESH && kind <= GUARD ? Math.min(511, Math.round(t[q * 5 + 4] * 64)) : Math.min(511, t[q * 5 + 4]); } this.was.x = 1e9;
