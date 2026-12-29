@@ -1,5 +1,6 @@
 // The fixed part of the railway: stations, track shapes, and the stop patterns trains follow.
 // Units are metres: x is east, y is north, h is height above the street.
+import { pieces } from './helper.js';
 export const KX = 84478, KY = 111049, LON0 = -73.95, LAT0 = 40.73;
 export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 
@@ -70,7 +71,10 @@ export class Network {
 }
 
 /** Which parts of each pattern's way are tunnel, from under.json (tools/trains/under.py): pairs of distances, start and end. */
-export function tunnels(net, { stations, mouths }) {
+export function tunnels(net, v) { for (const _ of dig(net, v)); }
+/** The same in pieces, for the page: between two pieces it can draw and answer. */
+export async function tunnelsGently(net, v) { const rest = pieces(); for (const _ of dig(net, v)) await rest(); }
+function* dig(net, { stations, mouths }) {
   const below = new Set(stations), found = new Map(), p = {};
   const holes = shape => { if (found.has(shape)) return found.get(shape); const out = [], { pts, cum } = shape;
     for (const [x, y] of mouths) { let best = 300, d = -1; for (let i = 0; i < cum.length; i++) { const u = pts[i * 3] - x; if (u > best || u < -best) continue; const e = Math.hypot(u, pts[i * 3 + 1] - y); if (e < best) { best = e; d = cum[i]; } } if (d >= 0) out.push({ d, mouth: true, below: true }); }
@@ -80,7 +84,7 @@ export function tunnels(net, { stations, mouths }) {
     const add = (a, b) => {   // whatever stands above the street is out in the open, such as the Manhattan Bridge between two tunnels
       for (let s = a; s < b; s += 40) { const e = Math.min(b, s + 40); if (at(t.shape, (s + e) / 2, p).h > .6) continue; const last = way.at(-1); if (last && s - last[1] < 1) last[1] = e; else way.push([s, e]); }
     };
-    if (all[0].below) add(all[0].d - 400, all[0].d); all.forEach((a, k) => { const b = all[k + 1]; if (!b) { if (a.below) add(a.d, a.d + 400); return; } if (a.below && b.below) add(a.d, b.d); else if (a.below && !a.mouth) add(a.d, (a.d + b.d) / 2); else if (b.below && !b.mouth) add((a.d + b.d) / 2, b.d); });
+    if (all[0].below) add(all[0].d - 400, all[0].d); all.forEach((a, k) => { const b = all[k + 1]; if (!b) { if (a.below) add(a.d, a.d + 400); return; } if (a.below && b.below) add(a.d, b.d); else if (a.below && !a.mouth) add(a.d, (a.d + b.d) / 2); else if (b.below && !b.mouth) add((a.d + b.d) / 2, b.d); }); yield;
   }
 }
 export const under = (pattern, d) => pattern.under?.some(([a, b]) => d >= a && d <= b) || false;

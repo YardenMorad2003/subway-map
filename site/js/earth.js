@@ -101,7 +101,7 @@ export class Earth {
   }
   /** Ask for the pieces around (x, y), nearest first. `D` is how far away the camera is. */
   want(x, y, D, camera) {
-    const most = this.small ? 12 : 28; if (!this.listed || !this.on || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
+    const most = this.small ? 12 : 28; if (!this.listed || !this.on || this.hold?.() || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
     const per = 2 * Math.tan(camera.fov * Math.PI / 360) / this.gl.drawingBufferHeight; SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of this.levels) {
       const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue; if (near) this.heights();   // near the street, streets.js and roof.js draw what no photo shows

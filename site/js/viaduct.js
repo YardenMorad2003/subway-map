@@ -372,18 +372,25 @@ export class Viaduct {
     } return out;
   }
   mesh(f, v) { const m = new THREE.Mesh(f.geometry(), this.full); m.position.set(v.x, 0, -v.y); m.receiveShadow = !this.small; this.object.add(m); return m; }
-  drop(v, k) { if (!v[k]) return; this.object.remove(v[k]); v[k].geometry.dispose(); v[k] = null; }
+  drop(v, k) { if (!v[k]) return; this.object.remove(v[k]); v[k].geometry.dispose(); v[k] = null; if (!v.simple && !v.fine) this.live?.delete(v); }
+  /** The pieces an update has to look at: those in squares of 1 km around the camera, and those that have a shape, which may have to go. Looking at all 28,000 for every picture took 4 ms of each. */
+  nearby(p) {
+    if (this.sorted !== this.all) { this.sorted = this.all; this.squares = new Map(); this.widest = 0; this.live = new Set(); for (const v of this.all) { const k = floor(v.x / 1000) + '_' + floor(v.y / 1000); let l = this.squares.get(k); if (!l) this.squares.set(k, l = []); l.push(v); this.widest = max(this.widest, v.r || 0); if (v.simple || v.fine) this.live.add(v); } }
+    const R = max(this.reach, this.small ? 700 : 1300) + 120 + this.widest, out = [], mark = this.round = (this.round || 0) + 1;
+    for (let i = floor((p.x - R) / 1000); i <= floor((p.x + R) / 1000); i++) for (let j = floor((-p.z - R) / 1000); j <= floor((-p.z + R) / 1000); j++) for (const v of this.squares.get(i + '_' + j) || []) { v.round = mark; out.push(v); }
+    for (const v of this.live) if (v.round !== mark) out.push(v); return out;
+  }
 
   /** Bring in what is near the camera and let go of the rest. Builds a few pieces each time, the closest first; returns whether more are to come. */
   update(camera, on, budget = 3) {
     this.object.visible = on; if (!on) { this.gone.value = 0; return false; } this.ground(); const p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return false; this.was.copy(p); const want = []; let hole = this.reach;
-    for (const v of this.all) {
+    for (const v of this.nearby(p)) {
       const d = max(0, hypot(v.x - p.x, v.y + p.z) - (v.r || 0)), D = hypot(d, max(0, p.y - v.h - 6)), to = v.s ? (this.small ? 700 : 1300) : this.reach;
       if (D < to + 120) { if (!v.simple && !v.none) { want.push([D, v, false]); if (!v.s) hole = min(hole, D); } } else if (v.simple && D > to + 400) { this.drop(v, 'simple'); if (v.slot) { this.names.give(v.slot); v.slot = undefined; } }
       if (D < this.near + 40) { if (!v.fine && !v.none) want.push([D + 60, v, true]); } else if (v.fine && D > this.near + 160) this.drop(v, 'fine');
       if (v.simple) { v.simple.visible = D < to; v.simple.castShadow = D < 600; v.simple.material = v.fine ? v.s ? this.wideFar : this.far : v.s ? this.wide : this.full; } if (v.fine) v.fine.visible = D < this.near;
     }
-    want.sort((a, b) => a[0] - b[0]); const start = performance.now(); for (const [k, [, v, fine]] of want.slice(0, budget).entries()) { if (k && budget < 9 && performance.now() - start > 5) break; const m = this.make(v, fine); if (!m) { v.none = true; continue; } v[fine ? 'fine' : 'simple'] = m; if (fine) m.material = this.close; }
+    want.sort((a, b) => a[0] - b[0]); const start = performance.now(); for (const [k, [, v, fine]] of want.slice(0, budget).entries()) { if (k && budget < 9 && performance.now() - start > 5) break; const m = this.make(v, fine); if (!m) { v.none = true; continue; } v[fine ? 'fine' : 'simple'] = m; this.live.add(v); if (fine) m.material = this.close; }
     this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy;
   }
 }
