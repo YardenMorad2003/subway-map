@@ -158,7 +158,7 @@ const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5
 /** The part of pave.json for one square, in metres from its corner. */
 function around(all, k, i, j) {
   const X = i * CELL, Y = j * CELL, near = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let q = 0; q < r.length; q += 2) { a = Math.min(a, r[q]); c = Math.max(c, r[q]); b = Math.min(b, r[q + 1]); d = Math.max(d, r[q + 1]); } return a < X + CELL && c > X && b < Y + CELL && d > Y; };
-  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [] };
+  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], at: [X, Y] };
 }
 
 export class Streets {

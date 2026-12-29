@@ -12,7 +12,8 @@ export const WINDOWS = `
   /** What glass reflects to somebody up in the air: the lower houses round about, dark where they are near and between their streets, hazy where they are far, and only then the sky. So towers get lighter toward their tops. */
   vec3 overlooked(vec3 r) {
     float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); vec2 q = (vWall.xz + r.xz * far_) / vec2(31., 23.); float roof = .65 * hash(vec3(floor(q), 4.)) + .35 * hash(vec3(floor(q * vec2(3., 4.)), 9.)); vec3 low = vec3(.034, .035, .038) + vec3(.095, .092, .089) * roof * mix(roof * roof, .42, calm());   // roofs and walls in the sun, and the dark between them
-    return mix(mix(low, uHaze * .50, 1. - exp(-far_ / 1500.)), mix(uHaze, uSkyTop, .5), smoothstep(-.03, .16, r.y)) * mix(.05, 1., uDay);
+    float off = smoothstep(700., 2500., distance(vWall, cameraPosition));   // a tower of the far skyline is seen from the side: what stands in its glass is the city round about, clear for kilometres, and hardly any sky
+    return mix(mix(low, uHaze * .50, 1. - exp(-far_ / mix(1500., 8000., off))), mix(uHaze, uSkyTop, .5), smoothstep(-.03 + .05 * off, .16 + .16 * off, r.y)) * mix(.05, 1., uDay);
   }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
