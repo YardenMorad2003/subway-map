@@ -5,9 +5,9 @@
 //
 // note() runs in the worker, as part of front-places.js, and keeps a few numbers for each front. trimmed() runs on the page when the camera comes near a house and lists its blocks, so that they take no room before.
 import { BARE, FRAMED, HOOD, KEY, LEDGE, styleOf } from './wall-styles.js';
-import { pane } from './walls-same.js';
+import { balcony, pane } from './walls-same.js';
 
-export const [BLOCK, FINE, BRACKET, COLUMN] = [46, 47, 48, 49];   // their numbers in KINDS of front-shapes.js, after the 16 kinds of front-places.js and the 30 of rowhouses.js; test/house-depth.test.mjs fails if kinds are added before them (not taken from there: that file is loaded after this one on some paths)
+export const [BLOCK, FINE, BRACKET, COLUMN, RAIL, PANEL] = [46, 47, 48, 49, 50, 51];   // their numbers in KINDS of front-shapes.js, after the 16 kinds of front-places.js and the 30 of rowhouses.js; test/house-depth.test.mjs fails if kinds are added before them (not taken from there: that file is loaded after this one on some paths)
 const pack = c => c.reduce((s, v, i) => s + Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)) * 256 ** i, 0);   // a linear colour as one number, as in rowhouses.js
 export const HOUSE = 16, HOUSE_FAR = 58;   // numbers for each front; metres to which its blocks are drawn
 /** Walls whose top is not level, under a gable: shapes.js names them here as it builds a square, note() asks in the same worker. A wall's 14 numbers have no room for it. */
@@ -22,8 +22,8 @@ const dim = (c, by = .97) => [0, 8, 16].reduce((s, q) => s + Math.round(((c >> q
 
 /** In the worker: a front's numbers, if it is a kind of house that gets blocks. `v` is what wallOf() found, `street` whether it looks on a street. */
 export function note(v, street, list) {
-  const { k } = v; if (k === 1 && !v.shops || k === 3 || k === 5 || k === 8 || v.n < .5 || v.long < 1.6 || v.high < 5) return;   // row houses have their own; glass, panels and wooden houses have nothing that stands out
-  list.push(v.x, v.y, v.turn, v.long, v.high, v.foot, v.n, v.cx, v.cy, v.last, v.seed, k, v.sub, pack(v.trim), (v.shops ? 1 : 0) + (street ? 2 : 0) + (gables.has(key(v.x, v.y, v.high)) ? 4 : 0), v.flag);
+  const { k } = v; if (k === 1 && !v.shops || (k === 3 || k === 8) && !(v.style.balcony > 1.5) || k === 5 || v.n < .5 || v.long < 1.6 || v.high < 5) return;   // row houses have their own; glass, panels and wooden houses have nothing that stands out, but for balconies
+  list.push(v.x, v.y, v.turn, v.long, v.high, v.foot, v.n, v.cx, v.cy, v.last, v.seed, k, v.sub, pack(v.trim), (v.shops ? 1 : 0) + (street ? 2 : 0) + (gables.has(key(v.x, v.y, v.high)) ? 4 : 0), pack(v.wall));
 }
 
 /** How many floors above the ground are of stone, and how many at the top: foundation() of masonry.js. */
@@ -31,12 +31,19 @@ const foundation = (stone, tall, last, shops, street, seed) => !stone || tall < 
 
 /** On the page: the rows of fronts.js for the house whose numbers begin at h[o]. */
 export function trimmed(h, o, ROW) {
-  const [x, y, turn, long, high, foot, n, cx, cy, last, seed, k, sub, trim, flags] = h.subarray(o, o + HOUSE), s = styleOf(k, sub, seed), nx = cos(turn), ny = sin(turn), tx = ny, ty = -nx, shops = flags & 1, street = flags & 2, out = [];
+  const [x, y, turn, long, high, foot, n, cx, cy, last, seed, k, sub, trim, flags, paint] = h.subarray(o, o + HOUSE), s = styleOf(k, sub, seed), nx = cos(turn), ny = sin(turn), tx = ny, ty = -nx, shops = flags & 1, street = flags & 2, out = [];
   const tall = floor(high * 2 + .46) / 2 + .13, own2 = fract(seed * 7.31), own3 = fract(seed * 29.3), [low, upper] = foundation(s.stone, tall, last, shops, street, seed), { over, sill } = s;
   /** A block on the wall: from a to b metres along it, from y0 to y1 up, `deep` metres out. */
   const tone = dim(trim), block = (kind, a, b, y0, y1, deep, colour = tone, from = 0) => { if (b - a < .02 || y1 - y0 < .01) return; const parts = Math.ceil((b - a) / 8), w = (b - a) / parts; for (let i = 0; i < parts; i++) { const m = a + (i + .5) * w; out.push(kind, x + tx * m + nx * from, y + ty * m + ny * from, y0, turn, deep, y1 - y0, w, 200, colour); } };   // long ones in pieces, each is kept or left out by its middle
   const arched = r => { if (!(s.arch > 0)) return 0; const top = r > last - 1.5; return s.where < .5 || (s.where < 2.5 ? top || s.where > 1.5 && r < .5 : tall > 17 && (top || low > .5 && abs(r - low + 1) < .1)); };
   const lobby = street && !shops && long > 8 && k !== 7 && k !== 6;   // a door of 2.2 m in the middle of the house, and no windows beside it
+
+  // Balconies: a slab 1.4 m out, and round it bars, a closed parapet or glass, as porches() of facade.js paints them.
+  if (s.balcony > 1.5) {
+    const two = cx < 2.2 ? 2 : 1, many = floor(n / two), lot = fract(seed * 71.3), wall = [0, 8, 16].map(q => ((paint >> q & 255) / 255) ** 2.2), grey = (wall[0] + wall[1] + wall[2]) / 3, slab = pack([.50, .49, .46].map(v => grey * .3 + v * .7)), rail = lot < .45 ? pack([.035, .035, .035]) : lot < .72 ? pack(wall.map(v => v * .65 + .45 * .35)) : pack([.22, .30, .32]);
+    for (let q = 0; q < many; q++) if (balcony(q, many, seed)) for (let r = 1; r < last; r++) { const a = (q * two + .06) * cx, b = (q * two + two - .06) * cx, up = foot + r * cy, m = (a + b) / 2; block(BLOCK, a, b, up - .16, up + .04, 1.4, slab); out.push(lot < .45 ? RAIL : PANEL, x + tx * m, y + ty * m, up + .04, turn, 1.4, 1.04, b - a, 200, rail); }
+  }
+  if (k === 3 || k === 8) return new Float32Array(out);
 
   // Windows: a sill under each, and over it what the style has.
   for (let r = 0; r < last; r++) for (let q = 0; q < n; q++) {

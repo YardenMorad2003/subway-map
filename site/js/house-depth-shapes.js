@@ -11,9 +11,13 @@ function bracket(k, fine) {
 }
 /** Half a round column against the wall: one metre tall and wide, half a metre out before it is stretched. */
 function column(k, fine) { const n = fine ? 8 : 4, at = i => { const a = Math.PI * i / n; return [Math.sin(a), -Math.cos(a) / 2]; }; for (let i = 0; i < n; i++) { const [x0, z0] = at(i), [x1, z1] = at(i + 1); k.face([[x0, 0, z0], [x0, 1, z0], [x1, 1, z1], [x1, 0, z1]], WHITE, TONE); } }
+/** What stands round a balcony: its front one metre out and its two sides, one metre tall and wide before it is stretched. Bars, or a closed parapet. */
+const round = made => k => { k.face([[1, 0, -.5], [1, 0, .5], [1, 1, .5], [1, 1, -.5]], WHITE, made); k.face([[0, 0, .5], [0, 1, .5], [1, 1, .5], [1, 0, .5]], WHITE, made); k.face([[0, 0, -.5], [1, 0, -.5], [1, 1, -.5], [0, 1, -.5]], WHITE, made); };
 export const HOUSE_KINDS = [
   { name: 'block', draw: block, flat: true, near: 0, far: 58, size: [1, 1, 1], hold: all },
   { name: 'small block', draw: block, flat: true, near: 0, far: 36, size: [1, 1, 1], hold: all },
   { name: 'cornice bracket', draw: bracket, flat: true, near: 24, far: 58, size: [1, 1, 1], hold: all },
   { name: 'half column', draw: column, flat: true, near: 22, far: 58, size: [1, 1, 1], hold: all },
+  { name: 'balcony bars', draw: round(MADE.BARS), flat: true, both: true, near: 0, far: 58, size: [1, 1, 1], hold: all },
+  { name: 'balcony parapet', draw: round(TONE), flat: true, both: true, near: 0, far: 58, size: [1, 1, 1], hold: all },
 ];
