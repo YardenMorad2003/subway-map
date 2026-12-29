@@ -123,6 +123,8 @@ export const FACADE = `
     if (faced > 1.5) m = 2; else if (faced > .5) m = at.y < foot + storeys.x * cell.y && fract(vSeed * 11.3) < (k == 2 ? .18 : .40) + sG.z ? 8 : k == 2 ? m : 1; vec3 c = wall; bool base = (k == 2 || k == 0 && faced > .5) && street && at.y < foot + max(storeys.x, 1.) * cell.y + .1 && !shops;
     if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * (1. - smoothstep(.02, .05, wide.y)) * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
     else if (k != 3) { bool rough = sG.z > .5 && k == 1 && faced < .5 && at.y < foot + cell.y * .96 && over; c = skin(wall, rough ? 8 : m, at, wide, face, rough ? 0. : m == 1 || m == 6 ? (base ? .045 : k == 1 ? .005 : .010) : m == 2 && own3 > .4 ? .006 : 0.); }
+    // A painted ground floor: about one brick walk-up in three has its first floor under a coat of grey, cream, oxblood, black or slate (job 205, after the tax photographs; which houses is by chance).
+    if (k == 0 && faced < .5 && street && !shops && tall > 9. && tall < 26. && fract(vSeed * 13.7) < .36 && at.y < foot + cell.y - .12) { float q = fract(vSeed * 41.3); vec3 coat = q < .3 ? vec3(.20, .20, .19) : q < .5 ? vec3(.42, .38, .30) : q < .7 ? vec3(.06, .035, .028) : q < .85 ? vec3(.03, .03, .032) : vec3(.10, .13, .16); c = mix(coat * (.9 + .2 * min(2., dot(c, vec3(.333)) / max(dot(wall, vec3(.333)), .01))), c, .08); }
     if (k == 8 && m == 5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .008, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .008, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .55 * max(d.x, d.y); }
     float dirt; vec3 worn = weather(at, wide, face, m, below, dirt); c *= mix(vec3(1.), worn, k == 3 || k == 8 ? .25 : k == 7 ? .5 : m == 1 ? .75 : 1.); if (k != 3) c = aged(c, m, at, wide, face, below, street, dirt);
     vec3 plain = c;
@@ -133,6 +135,7 @@ export const FACADE = `
     float doorBay = vFront > 2.2 && vFront < 3.5 ? -9. : own2 < .5 ? 0. : n - 1.;
     if (what == 1) {
       if (k == 1 && foot > 0. && id.y < .5) lo.y = .10 * cell.y;                                             // tall parlour windows
+      if (k == 1 && foot > 0. && last > 2.5 && id.y > last - 1.5) hi.y -= .07 * cell.y;                       // and lower ones under the cornice (rowhouses.js has the same sum)
       arch = arched(k, id.y, last, foot, hi.x - lo.x);
     }
     if (street && !shops && n > .5) {
@@ -227,17 +230,17 @@ export const FACADE = `
 
     c = mix(c, hung.rgb * (1. + dirt * .3), hung.a); tilt = mix(tilt, hungTurn, hung.a); shine *= 1. - hung.a; lamp *= 1. - hung.a; veil = max(veil, hungShade) * (1. - hung.a);
 
-    // The top: a cornice on brackets, or a plain coping.
+    // The top: a cornice on brackets, or a plain coping. On brick the cornice is painted dark nearly always (green, brown, oxblood, black), and its face is darker towards the slab that hangs over it: job 205, after the tax photographs.
     if (k != 8 && (k != 5 || sE.w > .5) && tall > 5. && below < 3.) {
-      bool stone = sE.w > 1.5 && sE.w < 2.5, wooden = sE.w > 3.5 && sE.w < 4.5, grand = over && (sE.w > .5 && sE.w < 2.5 || wooden) && below > -.5, edge = sE.w > 4.5; vec3 paint = k == 0 && !stone && own2 > .5 ? (own3 < .4 ? vec3(.17, .20, .16) : own3 < .7 ? vec3(.30, .26, .19) : vec3(.13, .08, .06)) : trim; paint *= 1. + dirt * .3; vec2 a = vec2(-1e4, high - .24), b = vec2(1e4, high + 9.);
+      bool stone = sE.w > 1.5 && sE.w < 2.5, wooden = sE.w > 3.5 && sE.w < 4.5, grand = over && (sE.w > .5 && sE.w < 2.5 || wooden) && below > -.5, edge = sE.w > 4.5; vec3 paint = k == 0 && !stone && own2 > .22 ? (own3 < .3 ? vec3(.030, .045, .032) : own3 < .55 ? vec3(.050, .034, .022) : own3 < .8 ? vec3(.045, .016, .012) : vec3(.016, .016, .018)) : trim; paint *= 1. + dirt * .3; vec2 a = vec2(-1e4, high - .24), b = vec2(1e4, high + 9.);
       if (sE.w > 2.5 && sE.w < 3.5 && over && tall > 6. && at.y > high - 1.15) {   // a parapet: a pattern of bricks between two courses, and here and there a raised stone
         float x = (run.y > 0. ? run.x : at.x) / cell.x, f = abs(fract(x) - .5) * cell.x, y = high - .66 - at.y, d = own3 < .4 ? f + abs(y) : own3 < .7 ? max(f, abs(y) * 1.6) : 9., mark = 1. - smoothstep(.26 - w.x, .26 + w.x, d); c = mix(c, trim * (1. + dirt * .3), max(mark * .85, line(at.y - high + 1.10, .05, w.y))); if (own3 >= .7) c *= 1. - .16 * fine * step(.5, fract(at.x / .134 + .5 * mod(floor(at.y / .067), 2.))) * step(abs(y), .3);
       }
       if (!grand) { a.y = high - (edge ? .14 : .24); float s = jut(at, slip, a, b, edge ? .02 : .05, w, turn, spot); c = mix(c, (edge ? mix(framed, vec3(.30), .4) : trim) * (1. + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(at, ray, a, b, .05, w) * (1. - s)); }
       else {
-        float out_ = stone ? .62 : wooden ? .24 : .48, each = stone ? .42 : wooden ? .30 : own < .5 ? .82 : cell.x * .5, step_ = run.y > 0. ? run.y / max(1., floor(run.y / each + .5)) : .8, thick = stone ? .20 : wooden ? .12 : .16, tall = stone ? .22 : wooden ? .12 : .50, i, f; a.y = high - .36; float low = wooden ? .62 : 1.02, frieze = inside(high - low, high + 9., at.y, w.y); c = mix(c, paint, frieze); tilt = mix(tilt, vec2(0.), frieze); shine *= 1. - frieze; lamp *= 1. - frieze; float dark = shade(at, ray, a, b, out_, w); c *= 1. - .38 * under(high - low - at.y, .55) * (1. - frieze);
+        float out_ = stone ? .62 : wooden ? .24 : .60, each = stone ? .42 : wooden ? .30 : own < .5 ? .82 : cell.x * .5, step_ = run.y > 0. ? run.y / max(1., floor(run.y / each + .5)) : .8, thick = stone ? .20 : wooden ? .12 : .16, tall = stone ? .22 : wooden ? .12 : .50, i, f; a.y = high - .36; float low = wooden ? .62 : stone ? 1.02 : 1.18, frieze = inside(high - low, high + 9., at.y, w.y); c = mix(c, paint * (.58 + .42 * smoothstep(.0, .75, high - .36 - at.y)), frieze); tilt = mix(tilt, vec2(0.), frieze); shine *= 1. - frieze; lamp *= 1. - frieze; float dark = shade(at, ray, a, b, out_, w); c *= 1. - .38 * under(high - low - at.y, .55) * (1. - frieze);
         vec2 e = vec2((run.y > 0. ? run.x : at.x), at.y); float back = e.x - slip.x * out_ * .8; i = floor(back / step_); e.x -= (i + .5) * step_; vec2 lo2 = vec2(-thick * .5, high - .36 - tall), hi2 = vec2(thick * .5, high - .34); float s = jut(e, slip, lo2, hi2, out_ * .8, w, turn, spot); c = mix(c, paint * 1.03, s); tilt = mix(tilt, turn == vec2(0.) ? vec2(0., (spot.y - high + .36 + tall * .5) / tall * 2.2) : turn, s); dark = max(dark, shade(e, ray, lo2, hi2, out_ * .8, w)) * (1. - s);   // brackets, or small teeth of stone
-        s = jut(at, slip, a, b, out_, w, turn, spot); f = spot.y - high + .36; c = mix(c, paint * (turn.y < 0. ? .85 : 1.05), s); tilt = mix(tilt, turn == vec2(0.) ? vec2(0., mix(-.9, .7, step(.5, fract(f / .24))) * (.4 + .6 * fine)) : turn, s); veil = max(veil * (1. - frieze), dark * (1. - s));
+        s = jut(at, slip, a, b, out_, w, turn, spot); f = spot.y - high + .36; c = mix(c, paint * (turn.y < 0. ? .5 : 1.05), s); tilt = mix(tilt, turn == vec2(0.) ? vec2(0., mix(-.9, .7, step(.5, fract(f / .24))) * (.4 + .6 * fine)) : turn, s); veil = max(veil * (1. - frieze), dark * (1. - s));
       }
     }
     c *= 1. - (street ? .22 * exp(-max(at.y, 0.) * 6.) : 0.);   // where wall and ground meet
