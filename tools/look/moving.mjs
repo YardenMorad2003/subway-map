@@ -1,7 +1,7 @@
 // What a view costs while somebody turns, moves or zooms it, in thousands of triangles and in draw calls for each picture, with everything counted: the view, the shadow maps and the mirror of the water. Nothing is painted, so it takes seconds; it says nothing about milliseconds.
-//   node tools/look/moving.mjs [--ways still,turn,move,zoom] [--parts] ADDRESS... '[x, y, h, D, az, polar]'...      addresses of served sites, http://localhost:8080 if none is given; --parts lists the largest parts of the first picture, which draws all there is
+//   node tools/look/moving.mjs [--ways still,turn,move,zoom | none] [--parts] ADDRESS... '[x, y, h, D, az, polar]'...      addresses of served sites, http://localhost:8080 if none is given; --parts lists the largest parts of the first picture, which draws all there is
 import { createRequire } from 'module'; const { chromium } = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : '/opt/')('playwright');
-const a = process.argv.slice(2), at = a.indexOf('--ways'), ways = at < 0 ? ['still', 'turn', 'move', 'zoom'] : a.splice(at, 2)[1].split(','), parts = a.includes('--parts'), views = a.filter(v => v[0] === '['), sites = a.filter(v => /^http/.test(v)); if (!sites.length) sites.push('http://localhost:8080');
+const a = process.argv.slice(2), at = a.indexOf('--ways'), ways = at < 0 ? ['still', 'turn', 'move', 'zoom'] : a.splice(at, 2)[1].split(',').filter(w => w !== 'none'), parts = a.includes('--parts'), views = a.filter(v => v[0] === '['), sites = a.filter(v => /^http/.test(v)); if (!sites.length) sites.push('http://localhost:8080');
 await Promise.all(sites.map(async site => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 1510, height: 812 } })).newPage(), said = []; p.on('pageerror', e => said.push('page error: ' + e.stack.slice(0, 300)));
   await p.addInitScript(() => { const real = performance.now.bind(performance); performance.now = () => window.clock || real();   // the clock goes by pictures while something is measured, or the map would take a slow test for a view at rest
@@ -21,6 +21,7 @@ await Promise.all(sites.map(async site => {
       await put(); const l = await p.evaluate(([v, way]) => { const s = subway; s.frame(clock += 400, true); const out = []; for (let i = 1; i <= 120; i++) { const q = i / 120; if (way !== 'still') s.look(v[0] + (way === 'move' ? q * .5 * v[3] : 0), v[1], v[3] * (way === 'zoom' ? 1 - q / 2 : 1), v[4] + (way === 'turn' ? q * Math.PI / 3 : 0), v[5], v[2]); sum.all.clear(); s.frame(clock += 1000 / 60); let c = 0, n = 0; for (const e of sum.all.values()) { c += e[0]; n += e[1]; } out.push([n / 1e3, c, [...sum.all].sort((x, y) => y[1][1] - x[1][1]).slice(0, 5).map(([k, e]) => `${k} ${Math.round(e[1] / 1e3)}k`).join(', ')]); } return out; }, [v, way]);
       const mean = k => Math.round(l.reduce((n, e) => n + e[k], 0) / l.length), most = k => Math.round(Math.max(...l.map(e => e[k]))); said.push(`  ${way.padEnd(5)} on average ${mean(0)}k ${mean(1)} calls, at the worst ${most(0)}k ${most(1)} calls`); if (parts) said.push('    worst: ' + l.sort((x, y) => y[0] - x[0])[0][2]);
     }
+    console.log(said.splice(0).join('\n'));
   }
-  console.log(said.join('\n')); await b.close();
+  if (said.length) console.log(said.join('\n')); await b.close();
 }));
