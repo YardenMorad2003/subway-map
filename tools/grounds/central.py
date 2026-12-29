@@ -341,3 +341,25 @@ def build():
     _third(); x, y, t = GATE; two('green-wood gate', greenwood, 500, 5000, x, y, t)
     for i, (box, h, cols) in enumerate(HALLS): v = [temple(box, h, cols, q) for q in (0, 1)]; part(f'snug harbor {i}', (v[0][0], 450), (v[1][0], 4000)); put(f'snug harbor {i}', *np.round(v[0][1], 1), seed=LEVEL); GONE.append([[round(a, 1), round(b, 1)] for a, b in box])
     GONE.append([[-3800.4, -7984.2], [-3747.1, -7974.2], [-3745.0, -7985.8], [-3798.3, -7995.8]])
+
+
+# ---- fourth part (job 209): the great stair of Fort Greene Park
+STAIR = (-2212.1, -4191.0, -43.25)   # the foot of the stair below the Prison Ship Martyrs' Monument, in the middle, and the way up (degrees from east); both from OpenStreetMap
+
+
+def martyrs_stair(q):
+    """The granite stair of 1908 up to the monument: 28 m wide, two flights of 34 and 33 steps (counts from OpenStreetMap) with a landing between, low walls at the sides and the door of the crypt at the foot.
+    It lies on the ground and leans with it: with hills the hill carries it up, so each step is only a low wedge here. Own axes: x across, y up the hill."""
+    s = Solid(); g, dark, wall_ = tone('aaa79f', 'blocks'), tone('8d8a83', 'stone'), tone('b5b2a9', 'stone'); half, run = 14., 13.5; flights = ((0., 34), (29.7, 33))
+    for y0, n in flights:
+        m = n if q < 1 else n // 3; d = run / m
+        for i in range(m): y = y0 + i * d; s.face([(-half, y, 0), (half, y, 0), (half, y, .13), (-half, y, .13)], dark); s.face([(-half, y, .13), (half, y, .13), (half, y + d, .02), (-half, y + d, .02)], g)
+    s.face([(-half, run, .03), (half, run, .03), (half, 29.7, .03), (-half, 29.7, .03)], g); s.face([(-half, 43.2, .03), (half, 43.2, .03), (half, 49., .03), (-half, 49., .03)], g)
+    for e in (-1, 1): s.box(*sorted((e * half, e * (half + 1.1))), -1., 49., 0, .75, wall_, 'd'); s.box(*sorted((e * (half - .2), e * (half + 1.6))), -2.4, -.6, 0, 1.5, wall_, 'd')
+    s.box(-2.3, 2.3, -5.6, -3.4, 0, 2.1, wall_, 'd'); s.sheet([(-.7, -5.62, 0), (.7, -5.62, 0), (.7, -5.62, 1.7), (-.7, -5.62, 1.7)], tone('3b4a3f', 'bronze'))   # the crypt's door (its place is real, its look is not)
+    out = Solid(); out.put(s, turn=STAIR[2] - 90); return out
+
+
+_fourth = build
+def build():
+    _fourth(); x, y, t = STAIR; two('martyrs stair', martyrs_stair, 300, 2500, x, y, 0., level=False); a = np.radians(t); TREES.append([round(x + 24 * np.cos(a), 1), round(y + 24 * np.sin(a), 1), 16., 27., round(t - 90, 1)])
