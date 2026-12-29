@@ -1,12 +1,12 @@
-// Step streets: where a street of the city goes up a hill as a stair, such as West 215th or West 230th Street. Only with hills (hills.js), on computers.
+// Step streets: where a street of the city goes up a hill as a stair, such as West 215th or West 230th Street, and stairs in parks. Only with hills (hills.js), on computers.
 //
-// data/steps.json (tools/streets/steps.py) says where they are, from the city's street centrelines, and how much room there is between the houses. How high they climb is the map's own ground.
-// Made up: how flights and landings follow each other (steps 16.5 cm high and 30 cm deep, up to 12 in a flight, then a landing until the ground has caught up), the low walls beside them, the rails, the hedge between two flights.
+// data/steps.json (tools/streets/steps.py) says where they are, from the city's street centrelines and, in parks and New Jersey, from OpenStreetMap's paths (through Overture Maps), and how much room there is between the houses. How high they climb is the map's own ground.
+// Made up: how flights and landings follow each other (steps 16.5 cm high and 30 cm deep, up to 12 in a flight or until it is .85 m over the ground, then a landing until the ground has caught up), the low walls beside them, the rails, the hedge between two flights.
 // Everything stands on or over the ground, never in it. Each corner is stored as its height less the ground's there, which hills.js adds again, so that steps are level.
 import * as THREE from 'three';
 import { NOISE } from './airfield.js';
 
-const { min, max, hypot, floor, ceil } = Math, FAR = 1500, NEAR = 320, RISE = .165, DEEP = .3, MOST = 12, STEP = 0, FRONT = 1, WALL = 2, RAIL = 3, HEDGE = 4;
+const { min, max, hypot, floor, ceil } = Math, FAR = 1200, NEAR = 320, RISE = .165, DEEP = .3, MOST = 12, HIGH = .85, STEP = 0, FRONT = 1, WALL = 2, RAIL = 3, HEDGE = 4;
 
 /** The levels of a stair on ground that is `G` high every `d` metres (never falling): a list of [from, to, level], landings and steps from the foot to the top. No step lies under the ground, and none higher than the top. */
 export function levels(G, d) {
@@ -17,7 +17,7 @@ export function levels(G, d) {
     if (s > 0 && t < s + 1.2) t = s + 1.2; t = min(t, end);
     if (t >= end - .05 || top < L + .03) { const k = min(ceil((top - L) / (RISE * 1.1) - .05), floor((end - s) / DEEP)), rest = end - max(0, k) * DEEP; let from = s; while (from < rest && ground(from + DEEP) < L + .02) from += .1; from = min(from, rest); if (from > s) out.push([s, from, L]); for (let i = 1; i <= k; i++) out.push([from + (i - 1) * DEEP, from + i * DEEP, L + (top - L) * i / k]); const at = from + max(0, k) * DEEP; if (at < end - .01) out.push([at, end, max(L, top)]); break; }
     if (t > s) out.push([s, t, L]); s = t;
-    for (let k = 0; k < MOST && L < top - .03 && s < end - .01; k++) { const to = min(end, s + DEEP); L = min(top, max(L + RISE, ground(to))); if (top - L < .03) L = top; out.push([s, to, L]); s = to; }
+    for (let k = 0; k < MOST && L < top - .03 && s < end - .01 && !(k > 2 && L > ground(s) + HIGH); k++) { const to = min(end, s + DEEP); L = min(top, max(L + RISE, ground(to))); if (top - L < .03) L = top; out.push([s, to, L]); s = to; }
   }
   return out;
 }
@@ -66,6 +66,12 @@ export function stair([, wide, flights, x0, y0, ...rest], at) {
   return { body, rails, list, long };
 }
 
+/** The ground under a stair as a flat mesh, for lawns.js: no bush or grass grows there. */
+export function under([, wide, , x0, y0, ...rest]) {
+  const P = [], I = [], W = wide / 20 + .2; let x = 0, y = 0; for (let i = 0; i < rest.length; i += 2) { const u = x + rest[i] / 10, v = y + rest[i + 1] / 10, l = hypot(u - x, v - y) || 1, a = -(v - y) / l * W, b = (u - x) / l * W, n = P.length / 3; P.push(x + a, 0, -y - b, u + a, 0, -v - b, u - a, 0, -v + b, x - a, 0, -y + b); I.push(n, n + 2, n + 1, n, n + 3, n + 2); x = u; y = v; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeBoundingSphere(); const m = new THREE.Mesh(g); m.position.set(x0 / 10, 0, -y0 / 10); return m;
+}
+
 export class StepStreets {
   constructor(shared, hills) {
     this.hills = hills; this.object = new THREE.Group(); this.object.visible = false; this.all = []; const m = this.material = new THREE.MeshLambertMaterial(), uniforms = { uDay: shared.uDay };
@@ -83,10 +89,11 @@ export class StepStreets {
           base = mix(vec3(.010, .019, .007), vec3(.044, .072, .022), lit) * (vAt.w > .5 ? 1.12 : .5 + .5 * smoothstep(-.9, 0., q.y)); }
         base *= mix(vec3(.065, .075, .105), vec3(1.), uDay * uDay); diffuseColor.rgb = base;`); }; m.customProgramCacheKey = () => 'step-streets';
   }
-  async start(base) { const r = await fetch(base + 'steps.json'); if (!r.ok) throw new Error('steps.json'); this.all = (await r.json()).map(v => ({ v, x: v[3] / 10, y: v[4] / 10, r: hypot(...[0, 1].map(k => v.slice(5).filter((_, i) => i % 2 === k).reduce((a, b) => a + b, 0) / 10)) })); this.changed = true; }
-  /** Stairs near the camera are made when they are first needed, one in each picture. */
+  async start(base) { const r = await fetch(base + 'steps.json'); if (!r.ok) throw new Error('steps.json'); this.all = (await r.json()).map(v => ({ v, x: v[3] / 10, y: v[4] / 10, r: hypot(...[0, 1].map(k => v.slice(5).filter((_, i) => i % 2 === k).reduce((a, b) => a + b, 0) / 10)) })); this.onplaces?.(this.all.map(s => under(s.v))); this.changed = true; }
+  /** Stairs near the camera are made when they are first needed, one in each picture, the nearest first. */
   update(camera, on) {
-    const { hills } = this; on = on && hills.grids && !hills.idle; if (on && !this.asked) { this.asked = true; this.start('data/').catch(e => console.warn('No step streets', e)); } if (this.object.visible !== !!on) { this.object.visible = !!on; this.changed = true; } if (!on) return; const { x, y, z } = camera.position; let made = 0;
-    for (const s of this.all) { const d = hypot(max(0, hypot(s.x - x, s.y + z) - s.r), y), see = d < FAR; if (see && !s.body && !made) { made = 1; const { body, rails } = stair(s.v, (a, b) => hills.at(a, b)); s.body = body.mesh(this.material, (a, b) => hills.at(a, b), s.x, s.y); s.rails = rails.mesh(this.material, (a, b) => hills.at(a, b), s.x, s.y); this.object.add(s.body, s.rails); this.changed = true; } else if (see && !s.body) this.changed = true; if (s.body) { s.body.visible = see; s.rails.visible = d < NEAR; } }
+    const { hills } = this; on = on && hills.grids && !hills.idle; if (on && !this.asked) { this.asked = true; this.start('data/').catch(e => console.warn('No step streets', e)); } if (this.object.visible !== !!on) { this.object.visible = !!on; this.changed = true; } if (!on) return; const { x, y, z } = camera.position;
+    let next = null, close = FAR; for (const s of this.all) { const d = hypot(max(0, hypot(s.x - x, s.y + z) - s.r), y), see = d < FAR; if (s.body) { s.body.visible = see; s.rails.visible = d < NEAR; } else if (see) { this.changed = true; if (d < close) { close = d; next = s; } } }
+    if (next) { const at = (a, b) => hills.at(a, b), { body, rails } = stair(next.v, at); next.body = body.mesh(this.material, at, next.x, next.y); next.rails = rails.mesh(this.material, at, next.x, next.y); next.rails.visible = close < NEAR; this.object.add(next.body, next.rails); }
   }
 }
