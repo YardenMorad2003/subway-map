@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { bullet, at, under } from './network.js';
 import { islands, moved, rows, RAMP } from './islands.js';
 
-const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14 };
-const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
+const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14, COAT: 15 };
+const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS, COAT } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
 const PIECE = 100, SPAN = 15, TIE = .6, FLOOR = 1.22;   // metres: length of a piece, from column to column, from tie to tie, and how high a platform lies above the rails
 const PAINT = { 7: '#7b8b85', N: '#aaa79b', W: '#aaa79b', J: '#869288', Z: '#869288', M: '#869288', 1: '#909087', 2: '#99968b', 5: '#99968b', 3: '#949890', 4: '#87918d', 6: '#969890', D: '#a1a198', F: '#8a968e', L: '#909894', A: '#939189', Q: '#999f9a', B: '#999f9a' };
 const railroad = route => /^(LI|MN|PA|NJ|AM)/.test(route);
@@ -117,13 +117,19 @@ function line(f, c, s0, s1, fine, shift) {
     }
     for (const s of frames) { const w = way.at(s), h = w[2]; if (h < 3.6) continue; const len = hypot(w[3], w[4]), rx = w[3] / len, rz = -w[4] / len, along = [-rz, 0, rx], bare = h > 36 || carried(w[0], w[1]);   // on the great bridges the bridge carries the tracks
       f.color(steel, STEEL, .93); if (fine) { f.bar(f.spot(0, -edge + .2, -.70, w), f.spot(0, edge - .2, -.70, w), .03, 1.0, along); for (const u of [-.22, -1.20]) f.bar(f.spot(0, -edge + .2, u, w), f.spot(0, edge - .2, u, w), .36, .05, along); } else f.bar(f.spot(0, -edge + .2, -.72, w), f.spot(0, edge - .2, -.72, w), .34, 1.02, along);
+      if (fine && h < 14 && !bare) for (const o of half > 6 ? [-4, 4] : [0]) { f.color('#3d4140', STEEL); f.bar(f.spot(0, o - .32, -1.33, w), f.spot(0, o + .32, -1.33, w), .3, .14, along, true); f.color('#fff6e0', LAMP); f.bar(f.spot(0, o - .27, -1.42, w), f.spot(0, o + .27, -1.42, w), .22, .05, along, true); }   // street lamps below the cross girder
       if (bare) continue; f.color(steel, STEEL);
       for (const q of [-1, 1]) {
         const x = q * foot; if (!fine) { f.post(s, x, 0, h - 1.2, .44, .44); f.bar(f.spot(0, x, -2.5, w), f.spot(0, x - q * 1.4, -1.2, w), .2, .2); f.bar(f.spot(0, x, -2.5, w), f.spot(0, x + q * .75, -1.2, w), .2, .2); continue; }
         for (const j of [-1, 1]) f.post(s + j * .20, x, .45, h - 1.2, .44, .04); f.post(s, x, .45, h - 1.2, .03, .38);   // an I, as seen from above
         for (let y = 1.2; y < h - 2.4; y += .62) for (const e of [-1, 1]) { const a = f.spot(s - .2, x + e * .2, 0), b = f.spot(s + .2, x + e * .2, 0), up = round(y / .62) % 2; a[1] = y + (up ? .5 : 0); b[1] = y + (up ? 0 : .5); f.bar(a, b, .07, .02, [0, 1, 0]); }   // lacing
         f.bar(f.spot(0, x - q * .2, -3.0, w), f.spot(0, x - q * 1.75, -1.24, w), .22, .10); f.bar(f.spot(0, x + q * .2, -2.4, w), f.spot(0, x + q * 1.0, -1.24, w), .22, .10); for (const j of [-1, 1]) f.bar(f.spot(s + j * .2, x, -2.7), f.spot(s + j * 1.7, x, -1.32), .18, .10);   // braces
-        f.color('#8d8a83', CONCRETE); f.post(s, x, -.2, .45, .78, .78, 31); f.color(steel, STEEL);
+        f.color('#8d8a83', CONCRETE); f.post(s, x, -.2, .45, .78, .78, 31);
+        const n = round(s / SPAN) + round(w[0] / 7), band = (y0, y1, c, g = 0) => { f.color(c, COAT); for (const j of [-1, 1]) f.post(s + j * .20, x, y0, y1, .46 + g, .055 + g); f.post(s, x, y0, y1, .045 + g, .37); };   // what hangs on a column in a street: warning paint, a rain pipe, a parking sign (all made up)
+        if (h < 14) { band(.46, 1.55, '#cfa81b'); if (n % 2) for (const y0 of [.72, 1.12]) band(y0, y0 + .2, '#1b1b1a', .012); }
+        if ((n + (q > 0)) % 2 === 0) { f.color('#4f5552', STEEL); f.post(s - .31, x - q * .1, .45, h - 1.25, .1, .1); }
+        if (n % 3 === 0 && q > 0 && h < 14) { const y0 = 2.2 - h, a = f.spot(s + .27, x - .2, y0), b = f.spot(s + .27, x + .2, y0), c = f.spot(s + .285, x - .2, y0), d = f.spot(s + .285, x + .2, y0); f.color('#e6e4dc', COAT); f.sheet(a, b, 0, .62); f.color(n % 2 ? '#b3261e' : '#1d6b3a', COAT); f.sheet(c, d, .44, .62); }
+        f.color(steel, STEEL);
       }
       if (h > 13) for (let y = 3; y < h - 5; y += 6) { const a = f.spot(0, -foot, 0, w), b = f.spot(0, foot, 0, w), at = (p, y) => [p[0], y, p[2]]; f.bar(at(a, y), at(b, y + 5.4), .16, .12, along); f.bar(at(b, y), at(a, y + 5.4), .16, .12, along); f.bar(at(a, y - .3), at(b, y - .3), .22, .2, along); }
     }
