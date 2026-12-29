@@ -1,5 +1,6 @@
 // The drawn buildings as one sees them from kilometres away: their heights in steps of a few metres, with the colours of the walls and roofs that cover most of them. Made in city-worker.js, tile by tile as tiling.js cut them. No three.js in here, which workers can't load.
 import { grid, houses, walls } from './casts.js';
+import { SECTORS, sector } from './bytes.js';
 
 const SIDE = 8, STEP = 8;
 /** The level parts of a grid of heights (see grid() in casts.js) as rectangles: [column, row, wide, deep, height, face]. */
@@ -25,16 +26,17 @@ function smooth({ nu, nw, W, H, by }) {
 const melt = s => { const glass = (s[5] - s[4]) * (s[7] - s[6]); return [0, 1, 2].map(k => Math.sqrt(s[8 + k] + (s[16 + k] - s[8 + k]) * glass)); }, apart = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k]))) > .06;
 /** `whose`: for each square its tiles, and for each of those the buildings in it, by their number in the list. Returns for each square { position, wall, look, spot, index } as icons() in city-worker.js does, or null where nothing stands. `starts` says where in the index each tile begins, with the end of the last. */
 export function skyline(list, v, last, styles, whose) {
-  const melted = styles.map(melt), shapes = whose.map(tiles => ({ P: [], W: [], L: [], A: [], I: tiles.map(() => []) })), where = list.map(() => new Map()); whose.forEach((tiles, t) => tiles.forEach((l, i) => { for (const k of l) { const m = where[k], s = shapes[t]; if (!m.has(s)) m.set(s, []); m.get(s).push(s.I[i]); } }));
+  const melted = styles.map(melt), shapes = whose.map(tiles => ({ P: [], W: [], L: [], A: [], I: tiles.map(() => Array.from({ length: SECTORS + 1 }, () => [])) })), where = list.map(() => new Map()); whose.forEach((tiles, t) => tiles.forEach((l, i) => { for (const k of l) { const m = where[k], s = shapes[t]; if (!m.has(s)) m.set(s, []); m.get(s).push(s.I[i]); } }));
   houses(list, v, last, ({ ox, oy, tall, F, faces, feet, k }) => {
     if (!where[k].size) return; const G = coarse(F, faces); if (G) smooth(G); const w = G ? walls(G, STEP) : []; let round = 0; for (let i = 0; i < w.length; i += 6) round += Math.hypot(w[i] - w[i + 2], w[i + 1] - w[i + 3]) * (w[i + 4] < tall * .5 ? .5 : 1);
     /** One flat face with its corners as [x, y, z], facing (nx, ny, nz), in style `id`: the same numbers as in icons(). */
-    const face = (id, c, nx, ny, nz) => {
+    const face = (id, c, nx, ny, nz, side = SECTORS) => {
       const l = Math.hypot(nx, nz) || 1, size = Math.hypot(nx, ny, nz), tx = -nz / l, tz = nx / l; let least = 1e9, most = -1e9, peak = 0; for (const [x, y, z] of c) { const u = (x - ox) * tx + (z + oy) * tz; least = Math.min(least, u); most = Math.max(most, u); peak = Math.max(peak, y); }
-      const s = styles[id], bay = s[0], bays = Math.max(1, Math.round((most - least) / bay)); let fit = (most - least) / bays / bay; if (fit < (s[19] > .5 ? .02 : .45)) fit = 0; fit = Math.min(3.98, fit); const wide = Math.floor(fit * 64), rest = Math.round((fit * 64 - wide) * 255), way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;
-      for (const [{ P, W, L, A }, lists] of where[k]) { const q = P.length / 3; for (const [x, y, z] of c) { P.push(x, y, z); A.push(ox + tx * least, -oy + tz * least); W.push(...id ? [wide, rest, way, 160] : [176, 171, 162, 144]); L.push(Math.abs(ny) > .97 * size ? 236 : 225, Math.min(255, (peak - y) / 2), id & 255, id >> 8); } for (const l of lists) for (let i = 2; i < c.length; i++) l.push(q, q + i - 1, q + i); }
+      const s = styles[id], bay = s[0], bays = Math.max(1, Math.round((most - least) / bay)); let fit = (most - least) / bays / bay; if (fit < (s[19] > .5 ? .02 : .45)) fit = 0; fit = Math.min(3.98, fit); const wide = Math.floor(fit * 64), rest = Math.min(63, Math.round((fit * 64 - wide) * 64)) * 4, way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;
+      for (const [{ P, W, L, A }, lists] of where[k]) { const q = P.length / 3; for (const [x, y, z] of c) { P.push(x, y, z); A.push(ox + tx * least, -oy + tz * least); W.push(...id ? [wide, rest, way, 160] : [176, 171, 162, 144]); L.push(Math.abs(ny) > .97 * size ? 236 : 225, Math.min(255, (peak - y) / 2), id & 255, id >> 8); } for (const l of lists) for (let i = 2; i < c.length; i++) l[side].push(q, q + i - 1, q + i); }
     }, corners = ([from, n]) => Array.from({ length: n }, (_, i) => [F[(from + i) * 3], F[(from + i) * 3 + 1], F[(from + i) * 3 + 2]]), whole = f => face(f[7], corners(f), f[2], f[3], f[4]);
     if (!G || !(feet > .3 * round)) { const l = faces.filter(f => f[6] > 60 && f[1] < 9); for (const f of l.length ? l : largest(faces, 200)) whole(f); return; }   // on legs, or no walls at all
+    if (tall > 200) { const l = faces.filter(f => f[6] > 40), area = l => l.reduce((n, f) => n + f[6], 0); if (l.reduce((n, f) => n + f[1] - 2, 0) < 2100 && area(l) > .75 * area(faces)) { for (const f of l) whole(f); return; } }   // the towers that everybody knows keep all but their small faces
     if (tall > 25) {   // squares make stairs of steep roofs and of large leaning walls: such a building keeps its large faces
       let cells = 0, steep = 0, area = 0, large = 0, walls = 0, lean = 0, n = 0; for (let q = 0; q < G.H.length; q++) if (G.H[q]) { cells++; const f = faces[G.by[q]]; if (Math.abs(f[3]) < .92 * f[6]) steep++; }
       for (const f of faces) { const up = Math.abs(f[3]) / f[6]; area += f[6]; if (up < .5) { walls += f[6]; if (up > .02 && f[6] > 300) lean += f[6]; } if (f[6] > 40 && f[1] < 12) { large += f[6]; n += f[1] - 2; } }
@@ -52,7 +54,7 @@ export function skyline(list, v, last, styles, whose) {
       let all = 0, most = 1e9, best = null; const mean = [0, 0, 0]; for (const [id, [n]] of sum) { all += n; melted[id].forEach((v, k) => mean[k] += n * v); } for (const [id, [n, foot]] of sum) if (n > .15 * all) { const far = Math.hypot(...melted[id].map((v, k) => v - mean[k] / all)); if (far < most) { most = far; best = [id, foot / n]; } } return best;   // of those that cover enough of it, the one nearest to the colour of the whole stretch
     }, most = hung.flat().reduce((p, q) => q[1] > p[1] ? q : p)[0];
     for (let i = 0; i < w.length; i += 6) {
-      const x = w[i], z = w[i + 1], X = w[i + 2], Z = w[i + 3], h = w[i + 4], way = w[i + 5], [c, d] = ways[way], out = x * c + z * d, u = z * c - x * d, U = Z * c - X * d, a = Math.min(u, U), b = Math.max(u, U), put = (id, low, high) => face(id, [[x, low, z], [X, low, Z], [X, high, Z], [x, high, z]], c, 0, d);
+      const x = w[i], z = w[i + 1], X = w[i + 2], Z = w[i + 3], h = w[i + 4], way = w[i + 5], [c, d] = ways[way], out = x * c + z * d, u = z * c - x * d, U = Z * c - X * d, a = Math.min(u, U), b = Math.max(u, U), put = (id, low, high) => face(id, [[x, low, z], [X, low, Z], [X, high, Z], [x, high, z]], c, 0, d, sector(c, d));
       const top = main(way, out, a, b, h - STEP, h), from = top?.[1] > 5 && h - top[1] > 5 ? top[1] : 0, rest = main(way, out, a, b, from ? from - 40 : h - 40, from || h) || top || [most];
       if (from && apart(melted[top[0]], melted[rest[0]])) { put(top[0], from, h); put(rest[0], 0, from); } else put(rest[0], 0, h);   // a crown or a steep roof of its own colour
     }
@@ -67,7 +69,7 @@ export function skyline(list, v, last, styles, whose) {
     } for (const f of largest(more, 24)) whole(f);
   });
   return shapes.map(({ P, W, L, A, I }) => {
-    if (!P.length) return null; const starts = [0]; for (const l of I) starts.push(starts[starts.length - 1] + l.length); const index = new (P.length < 196608 ? Uint16Array : Uint32Array)(starts[I.length]); I.forEach((l, i) => index.set(l, starts[i]));
+    if (!P.length) return null; let at = 0; const starts = I.map(t => { const own = t.map(l => (at += l.length) - l.length); own.push(at); return own; }), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(at); I.forEach((t, i) => t.forEach((l, k) => index.set(l, starts[i][k])));
     return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index, starts };
   });
 }
