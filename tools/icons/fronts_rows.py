@@ -775,3 +775,27 @@ G('124 East 40th Street', 'tan-grey brick, windows in pairs', '9c9482', '2/4.4*'
 G('123 East 15th Street', 'a cream brick apartment house with small single windows', 'c0b49c', '1/3.0*', win=1.2, y=(.3, .84), floor=2.8, tax=True)
 G('37 East 28th Street', 'a pale buff front, windows in pairs', 'b4ac96', '2/4.4*', tax=True, **PAIR)
 G('16 East 18th Street', 'a grey front with a great glazed bay, windows in threes', '9a9a92', '3/5.6*', tax=True, **LOFT)
+
+
+# ---- Job 253 (round six, night): the next real fronts in Manhattan, from the avenues between 59th and 125th Street on. All from the 1980s tax photograph of the lot
+# (looking only) unless a row says memory. Read from it: material and tone, whether windows stand in a grid, in upright strips or behind balconies. By eye: all sizes.
+APT = dict(win=1.8, y=(.3, .86), deep=.25, floor=2.9)                               # an apartment tower's wide windows in an even grid
+BALC = dict(y=(.34, .95), deep=.5, vary=.4, floor=2.9)                               # balconies across the front, floor after floor (layout b1.6*)
+STRIPE = dict(win=1.5, y=(.2, .98), deep=.3, floor=2.9)                              # upright strips of windows between piers
+G('60 East End Avenue', 'a pale grey brick tower with wide windows in an even grid', 'b8b4aa', '1/3.2*', tax=True, **APT)
+G('Ruppert Towers, 1779 Second Avenue', 'a dark brown brick tower with cut corners, windows in an even grid', '6a4e40', '1/3.2*', tax=True, **APT)
+G('Ruppert Towers, 1601 Third Avenue', 'a dark brown brick tower with cut corners, windows in an even grid', '5e463a', '1/3.2*', tax=True, **APT)
+G('The Stratford, 1385 York Avenue', 'brown-tan brick with stacks of balconies', '8a7460', '1/3.2*', tax=True, **APT)
+G('Normandie Court, 1703 Third Avenue', 'yellow-brown brick with wide windows in an even grid', '9a8058', '1/3.2*', tax=True, **APT)
+G('1659 Second Avenue', 'pale buff brick with stacks of balconies', 'b8ac98', '1/3.2*', tax=True, **APT)
+G('Gracie Plaza (East River Tower), 1725 York Avenue', 'white balconies across the stepped front floor after floor, brown brick behind', 'c0bcb0', 'b1.6*', sill='5a5048', tax=True, **BALC)
+for _n in ('Schomburg Plaza (The Heritage), 1295 Fifth Avenue', 'Schomburg Plaza (The Heritage), 1309 Fifth Avenue'):
+    G(_n, 'a dark brown eight-sided tower ringed by balconies', '5a463c', 'b1.6*', sill='2a2624', tax=True, **BALC)
+for _n in ('Taino Towers, 2383 Second Avenue', 'Taino Towers, 2253 Third Avenue'):
+    G(_n, 'a white concrete tower with balconies across the front, above a glass base several storeys high', 'c4c2ba', 'b1.6*', foot=lobby(12, 1.0, 5.0), sill='4a4c4e', tax=True, **BALC)
+G('733 Park Avenue', 'dark brown brick with balconies and wide windows', '5e5448', '1/3.2*', tax=True, **APT)
+G('The Andover, 1675 York Avenue', 'tan brick with wide windows in an even grid', '9c8a70', '1/3.2*', tax=True, **APT)
+G('Carlton Park, 1065 Park Avenue', 'a white brick tower with wide windows in an even grid', 'c4c2ba', '1/3.2*', tax=True, **APT)
+G('The Caldwell, 1520 York Avenue', 'pale buff brick with wide windows in an even grid', 'b8b0a0', '1/3.2*', tax=True, **APT)
+G('800 Fifth Avenue', 'pale buff brick and limestone with single windows', 'b8b09c', '1/3.0*', tax=True, **{**APT, 'win': 1.5, 'floor': 3.0})
+G('Maison East, 1438 Third Avenue', 'a dark brown brick tower with balconies', '5a4a40', '1/3.2*', tax=True, **APT)
