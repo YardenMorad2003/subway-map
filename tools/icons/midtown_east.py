@@ -321,7 +321,7 @@ def fuller():
 
 def french():
     """Russet brick, bands of coloured tile along every step, and the rising sun on the north and south of the water tower."""
-    brick, trim = wall('french', '7f523e', '1d1f22', '63392c', STONE, bay=2.2, floor=3.55), wall('french trim', 'a98350', '1f1b18', '7a3524', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
+    brick, trim = wall('french', '74574a', '1d1f22', '573c31', STONE, bay=2.2, floor=3.55), wall('french trim', '93795a', '1f1b18', '6b4236', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
     b = modelled('Fred F. French Building', 1035389, plain((14, wall('french foot', 'a79678', '1d1f22', None, STONE, bay=3.4, floor=7., x=(.2, .8), y=(.1, .85))), (116, brick), (999, solid('french slab', '96725a'))), cuts=[14, 116]); trimmed(b, 'east french', 'east french trim', 1.5, 3)
     for s, y in ((1, 2.95), (-1, -5.35)):
         m, low, w, h = -5.1, 117.6, 8.4, 9.8; at = lambda u, z, out: (m - s * u, y + s * out, z); b.face([at(-w, low, 0), at(w, low, 0), at(w, low + h, 0), at(-w, low + h, 0)], green); ray = np.radians(np.linspace(0, 180, 15)); far = [min(w * .97 / max(abs(np.cos(r)), 1e-6), h * .95 / max(np.sin(r), 1e-6)) for r in ray]
