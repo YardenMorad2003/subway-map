@@ -76,7 +76,7 @@ class Pile {
   }
 }
 
-const NEAR = `attribute vec2 spot; uniform float uNear; varying float vShown;`, GONE = `{ float gap = distance(cameraPosition.xz, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); vShown = 1. - smoothstep(uNear * .87, uNear, gap); if (gap > uNear) gl_Position = vec4(2., 2., 2., 1.); }`;
+const NEAR = `attribute vec2 spot; uniform float uNear; varying float vShown;`, GONE = `{ float gap = distance(cameraPosition.xz, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); vShown = 1. - smoothstep(uNear * .6, uNear, gap);   /* over two fifths of the way instead of an eighth: flying down, a ground floor that is lighter than the wall drawn from afar came all at once (job 218) */ if (gap > uNear) gl_Position = vec4(2., 2., 2., 1.); }`;
 const COVER = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // fades by covering part of a pixel's samples, as in fronts.js
 const MIRROR = `uniform vec3 uHaze, uSkyTop; vec3 reflected(vec3 r, float rough);`;
 
