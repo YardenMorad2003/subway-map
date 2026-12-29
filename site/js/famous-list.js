@@ -60,6 +60,7 @@ export const FAMOUS = [
   { name: 'Saks Fifth Avenue', file: 'uptown', draw: 'saks', x: -2276.3, y: 3112.3, turn: -29.24, r: 48, cut: 10.6 },
   { name: 'Tiffany & Co.', file: 'uptown', draw: 'tiffany', x: -2008.9, y: 3620.4, turn: -29.24, r: 28, cut: 10.4 },
   { name: "Bloomingdale's, 59th Street", file: 'uptown', draw: 'bloomingdales', x: -1451.3, y: 3577.2, turn: -29.24, r: 75, cut: 10 },
+  { name: 'Temple Emanu-El', file: 'uptown', draw: 'emanuEl', x: -1651.6, y: 4224.1, turn: -29.24, r: 50, takes: [[-39.6, -17.4, -1, -38.3, 4.5, 99]] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
