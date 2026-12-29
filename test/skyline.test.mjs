@@ -9,7 +9,7 @@ test('every drawn building keeps its height and its outline in the skyline', asy
     const g = at.get(k); if (g === undefined) return; if (!g) { lost.push(f.list[k][0] + ' is gone'); return; } const p = g.position; let top = 0, x0 = 1e9, x1 = -1e9, X0 = 1e9, X1 = -1e9;
     for (let i = 0; i < p.length; i += 3) { top = Math.max(top, p[i + 1]); x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); } for (const [from, n] of all) { before += n - 2; for (let i = from * 3; i < (from + n) * 3; i += 3) { X0 = Math.min(X0, F[i]); X1 = Math.max(X1, F[i]); } }
     after += g.index.length / 3; if (top < tall * .8 - 6) lost.push(`${f.list[k][0]}: ${Math.round(top)} of ${Math.round(tall)} m high`); if (x1 - x0 < (X1 - X0) * .7 - 8) lost.push(`${f.list[k][0]}: ${Math.round(x1 - x0)} of ${Math.round(X1 - X0)} m wide`);
-    assert.equal(g.starts.length, 3); assert.equal(g.starts[1], g.index.length); assert.equal(g.starts[2], g.index.length); assert.ok(g.index.every(i => i < p.length / 3)); assert.ok(p.every(Number.isFinite));
+    assert.equal(g.starts.length, 2); assert.equal(g.starts[0].at(-1), g.index.length); assert.equal(g.starts[1].at(-1), g.index.length); assert.ok(g.index.every(i => i < p.length / 3)); assert.ok(p.every(Number.isFinite));
   });
   assert.deepEqual(lost, []); assert.ok(after < before / 4, `${after} of ${before} triangles`);
 });
