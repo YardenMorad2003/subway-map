@@ -215,7 +215,138 @@ BROOKLYN = {
     'Brooklyn Point': (MEM, '', 'white frames, each round two floors of glass: from memory', masonry('c2c0b8', 3.6, None, x=(.08, .92), y=(.06, .94), glass='303a41', deep=.5, gloss=.85)),
 }
 
-TABLE = {**BROOKLYN}
+def apartments(wall, base=None, n=1, bay=None, cap=None, top=None, **k):
+    """An apartment house of brick: windows alone or in pairs, a stone foot of two floors where one was seen."""
+    return masonry(wall, bay, None, n=n, win=k.pop('win', None), x=k.pop('x', (.3, .7)), y=k.pop('y', (.26, .78)), deep=k.pop('deep', .22), base=(None, base, dict(x=(.24, .76), y=(.2, .82), deep=.3)) if base else None, top=top, cap=cap, **k)
+
+
+def loft(wall, n=3, bay=6., win=1.6, cap=None, **k):
+    """A factory or storehouse: a frame of concrete or brick piers filled with wide windows."""
+    return masonry(wall, bay, None, n=n, win=win, gap=k.pop('gap', .14), y=k.pop('y', (.28, .9)), glass=k.pop('glass', '3a4347'), deep=k.pop('deep', .25), cap=cap, **k)
+
+
+R9 = 'report LP-0155 (four lines) and ' + TAX
+BROOKLYN2 = {
+    # Grand Army Plaza, Prospect Park West, Eastern Parkway
+    'Brooklyn Museum': (R9, 'white limestone, tall pilasters all along with a high window and a small one above it between each two, a portico of six columns, a low dome', 'widths',
+        masonry('b9b5a9', 5.2, 9.5, x=(.3, .7), y=(.1, .8), sill='aeaa9e', glass='2b3034', deep=.7, base=(9., 'b0ac9f', dict(bay=5.2, floor=4.5, x=(.34, .66), y=(.25, .75))), top=(5., 'b9b5a9', dict(bay=5.2, floor=5., x=(.36, .64), y=(.25, .7))), cap=('c0bcb0', 1.6))),
+    'Central Library at Grand Army Plaza': ('report LP-1963', 'limestone slabs laid level, a front that follows the round of the plaza, tall narrow windows; the gilded entrance was drawn before', 'widths, floors',
+        masonry('b6b0a1', 4.2, 12., x=(.36, .64), y=(.12, .88), sill='3b3a34', glass='2a2e31', deep=.6, cap=('bdb7a8', 1.2))),
+    '1 Plaza Street West': (TAX, 'a tall house of buff brick over a stone foot', 'widths', apartments('a3916f', PALE, top=(7., 'ab9b7c'), cap=('b3a892', 1.2))),
+    '39 Plaza Street West': (TAX + "; the commission's list (Medieval Revival, brick and limestone)", 'grey-buff brick over two white floors', 'widths', apartments('8f8779', WHITE, cap=('aaa498', 1.))),
+    '47 Plaza Street West': ("the commission's list (Medieval Revival, brick and limestone); " + MEM, '', 'red-brown brick, a stone foot (the tax photograph is in the shade)', apartments('7b5544', PALE, cap=('a39a89', 1.))),
+    '1 Prospect Park West': (TAX, 'a pale grey front with a rusticated foot and a cornice', 'widths', apartments('aba698', 'a39e90', cap=('b4afa1', 1.4))),
+    'Turner Towers': (TAX, 'cream brick, very pale, single windows', 'the stone foot', apartments('b7af98', PALE, cap=('beb7a3', 1.))),
+    '41 Eastern Parkway': (TAX, 'dark grey-brown brick over a white foot', 'widths', apartments('6c6359', WHITE, cap=('9a9488', 1.))),
+    '90 Eighth Avenue': (TAX + "; the commission's list (limestone and buff brick)", 'buff brick over limestone', 'widths', apartments('a59474', PALE, cap=('b3a892', 1.))),
+    '36 Plaza Street East': (TAX, 'buff brick', 'the stone foot', apartments('a39272', PALE)),
+    '50 Plaza Street East': (TAX, 'buff brick', 'the stone foot', apartments('a59474', PALE)),
+    '10 Plaza Street East': (TAX, 'beige brick of 1959 with balconies at the corners', 'widths', apartments('ab9f86', x=(.2, .8), y=(.3, .82))),
+    '34 Plaza Street East': (TAX, 'grey-brown brick of 1956, wide windows, a wing with white balconies', 'widths', apartments('7d746a', x=(.2, .8), y=(.3, .82))),
+    '118 Eighth Avenue': ("the commission's list (neo-Georgian, red brick and stone)", '', 'windows', apartments(RED, PALE, cap=('b0a898', 1.))),
+    '17 Eastern Parkway (Union Temple House)': (TAX, 'a pale stone front', 'tall windows between pilasters', masonry('b0aa9b', 4.2, None, x=(.3, .7), y=(.18, .86), deep=.5, base=(9., 'a8a293'), cap=('b8b2a3', 1.4))),
+    'Tivoli Towers (49 Crown Street)': (TAX, 'a dark brown tower of 1973 with balconies one above the other', 'widths', apartments('5a4a3f', x=(.16, .84), y=(.3, .86), deep=.5)),
+    'Ebbets Field Apartments, 1720 Bedford Avenue': (TAX, 'buff brick towers with balconies', 'widths', apartments('a39474', x=(.2, .8), y=(.3, .84), deep=.4)),
+    # Fort Greene and the east of downtown
+    '67 Hanson Place': (TAX + "; the commission's list (neo-Romanesque, brick and stone)", 'red-brown brick with pale stone trim', 'widths', apartments('7c5646', PALE, top=(6., '84604f'), cap=('ab a290'.replace(' ', ''), 1.1))),
+    '55 Hanson Place': (TAX, 'red brick between white stone: two white floors at the foot, white bands, a white top floor', 'widths',
+        masonry('7f5545', None, None, x=(.28, .72), y=(.26, .78), sill='7f5545', base=(8.5, WHITE, dict(x=(.26, .74), y=(.2, .82), deep=.3)), top=(4., WHITE), cap=('c9c5b9', .9))),
+    'The Griffin (101 Lafayette Avenue)': (TAX, 'a plain tower of brown-buff brick', 'widths', apartments('8a765f', cap=('a09581', .9))),
+    '30 Third Avenue': (TAX, 'olive-tan brick over two white floors with round arches at the ground', 'widths', masonry('918667', None, None, x=(.28, .72), y=(.24, .8), base=(8., WHITE, dict(floor=8., x=(.22, .78), y=(.05, .8))), cap=('aaa28a', 1.))),
+    '41 Flatbush Avenue': (TAX, 'a dark brown brick loft over a stone foot', 'widths', masonry('5c4a3e', None, None, n=2, x=(.2, .8), base=(8., SOOT), cap=('7d7264', 1.))),
+    '240 Livingston Street': (TAX, 'tan brick piers from the foot to a strong cornice, windows in threes between them', 'widths', loft('9a8763', bay=5.4, win=1.4, cap=('a8996f', 1.4))),
+    '475 Carlton Avenue': (TAX, 'dark brown brick of 1974 with square windows far apart', 'widths', apartments('54463d', x=(.3, .66), y=(.3, .72))),
+    '173 South Elliott Place': (TAX, 'red brick slabs of 1974', 'widths', apartments('84584a')),
+    'Cumberland Hospital (39 Auburn Place)': (TAX, 'brown brick with white stone bands at each setback', 'widths', apartments('7a6350', cap=('c2beb2', .9))),
+    # Brooklyn Heights
+    '1 Pierrepont Street': (TAX, 'grey-brown brick', 'widths', apartments('756a5f', PALE, cap=('958c7e', 1.))),
+    '142 Joralemon Street': (TAX, 'pale cream brick', 'widths', apartments('b3ab96', PALE, cap=('bbb4a1', 1.))),
+    '129 Pierrepont Street (Saint Ann\'s School)': (TAX, 'a pale stone front with balconies and heavy window frames', 'widths', masonry('b2ad9f', None, None, x=(.28, .72), y=(.2, .8), deep=.45, base=(8., 'a9a496'), cap=('bab5a7', 1.5))),
+    '57 Montague Street (The Breukelen)': (TAX, 'white brick of 1949 with wide windows', 'widths', apartments('c0bdb3', x=(.2, .8), y=(.3, .78), deep=.12)),
+    '2 Pierrepont Street': (TAX, 'white brick of 1948', 'widths', apartments('bdbab0', x=(.22, .78), y=(.3, .78), deep=.12)),
+    '124 Columbia Heights': (TAX, 'dark brick, stepped', 'widths', apartments('62504a')),
+    '25 Columbia Heights': (TAX, 'cream concrete with level bands of windows (the tax photograph shows the Watchtower sign)', 'widths', loft('b9b29c', bay=5.2, win=1.5, y=(.32, .86))),
+    '22 Monroe Place': (TAX, 'dark red-brown brick', 'widths', apartments('6f4e40', PALE)),
+    '35 Pierrepont Street': (TAX, 'buff brick', 'widths', apartments('a39272', PALE, cap=('b0a58f', 1.))),
+    '80 Cranberry Street (The Cranlyn)': (TAX, 'tan brick with setbacks and lighter trim', 'widths', apartments('a08b6c', top=(6., 'a8957a'), cap=('b9ae98', 1.))),
+    '153 Henry Street': (TAX, 'red brick with much pale stone and a mansard roof', 'widths', apartments('84594a', PALE, cap=('b5ad9d', 1.4))),
+    'The Arlington (62 Montague Street)': (TAX, 'red-brown brick with a round corner tower and balconies', 'widths', apartments('7b5343', cap=('6c493c', 1.2))),
+    '107 Columbia Heights': (TAX, 'brown brick of 1959 with windows in a strict net', 'widths', apartments('6a5445', x=(.24, .76), y=(.3, .74))),
+    # Dumbo and Vinegar Hill: lofts of concrete
+    '70 Washington Street': (TAX + '; report LP-2279', 'a white concrete frame with large windows', 'widths', loft('b9b5a8')),
+    '20 Jay Street': (TAX, 'pale cream concrete, windows in threes', 'widths', loft('b8b2a0', bay=6.4, win=1.7)),
+    '10 Jay Street': (TAX, 'a pale front with wide windows', 'everything else', loft('b5b0a2', bay=5.6, win=1.5)),
+    '45 Washington Street': (TAX, 'white concrete with upright piers', 'widths', loft('bab6aa', bay=5.4, win=1.45)),
+    '68 Jay Street (Grand Union Tea Company)': (TAX, 'brown-buff brick piers with arched openings at the ground', 'widths', loft('8a745c', n=2, bay=4.6, win=1.5, base=(5.5, '826d56', dict(floor=5.5, y=(.05, .85))), cap=('958067', 1.))),
+    '117 Adams Street': (TAX, 'cream concrete with wide bands of windows (the tax photograph shows the Watchtower sign)', 'widths', loft('bab499', bay=6., win=1.7, y=(.3, .86))),
+    '6 MetroTech Center (333 Jay Street)': (TAX, 'a loft with windows in level bands', 'colour', loft('a9a69c', bay=6., win=1.8, gap=.08, y=(.34, .88))),
+    'Brooklyn Friends School (375 Pearl Street)': (TAX, 'pale concrete of 1970 with windows in level bands', 'widths', loft('b3afa3', bay=6., win=1.8, gap=.06, y=(.36, .86))),
+    # Williamsburg
+    'Domino Sugar Refinery': ('report LP-2268', 'red brick with tall round-arched openings one above the other (American round-arch style)', 'widths; the glass vault of 2023 was drawn before',
+        masonry('7d5344', 3.6, None, x=(.28, .72), y=(.14, .86), glass='272c30', deep=.6, cap=('704a3d', 1.4))),
+    'Gretsch Building (60 Broadway)': (TAX, 'a cream concrete frame with large windows', 'widths', loft('bbb6a6')),
+    'The Esquire (330 Wythe Avenue)': (TAX, 'a dark concrete loft with large windows', 'the tone', loft('77726a', glass='2f363a')),
+    '84 Humboldt Street': (TAX, 'orange-buff brick with balconies', 'widths', apartments('a98a62', x=(.2, .8), y=(.3, .82))),
+    'Weylin (Williamsburgh Savings Bank, 175 Broadway)': ('report LP-0164', 'limestone, sandstone and marble; the dome was drawn before', 'tall arched windows between pilasters',
+        masonry('aaa598', 4.4, 10., x=(.28, .72), y=(.1, .86), deep=.8, cap=('b3ae a1'.replace(' ', ''), 1.5))),
+    'Austin, Nichols and Company Warehouse (184 Kent Avenue)': (MEM, '', 'white concrete with narrow windows in pairs and a flaring cornice: from memory',
+        masonry('bdb9ad', 4.4, None, n=2, win=.95, gap=.35, y=(.26, .8), deep=.3, cap=('c4c0b4', 1.6))),
+    'One South First (Ten Grand)': (MEM, '', 'white concrete with deep, slanted frames round every window: from memory', masonry('c8c6bf', 3.3, None, x=(.14, .86), y=(.1, .9), glass='2c343a', deep=.8, gloss=.85)),
+    '325 Kent Avenue': (MEM, '', 'copper-coloured panels towards the river and grey ones elsewhere: from memory; drawn copper all round', masonry('7a5a45', 3.2, None, x=(.2, .8), y=(.14, .88), glass='2e353a', deep=.3, shine=.15)),
+    'The William Vale': (MEM, '', 'a white concrete frame with a balcony in every field: from memory', masonry('c6c4bd', 4., None, x=(.06, .94), y=(.1, .92), glass='30383d', deep=.9, gloss=.8)),
+}
+
+QUEENS = {
+    'Queens Plaza Clock Tower': ('report LP-2570 and its photographs', 'buff brick over two floors of limestone, upright piers with windows in pairs between them, a clock on each side under the stepped top', 'widths',
+        masonry('a08c6c', 4.2, None, n=2, win=1.05, gap=.3, y=(.22, .82), sill='8c7a5f', deep=.35, base=(8.5, PALE), top=(7., 'a8967a'), cap=('b3a892', 1.2))),
+    'Queens Supreme Court': ("the commission's list (Modern Classical, limestone and bronze)", '', 'tall windows between flat piers', masonry(LIME, 3.8, None, x=(.28, .72), y=(.12, .88), sill=BRONZE, deep=.5, cap=('aba495', 1.4))),
+    '43-70 Kissena Boulevard': (TAX, 'an orange-red brick tower of 1965 with white balconies in strips', 'widths', apartments('8f5f4a', x=(.16, .84), y=(.3, .86), deep=.5)),
+    '43-23 Colden Street': (TAX, 'an orange-red brick tower of 1965 with white balconies in strips', 'widths', apartments('8f5f4a', x=(.16, .84), y=(.3, .86), deep=.5)),
+    '90-75 Sutphin Boulevard': (TAX, 'dark brown brick with windows in level bands', 'widths', masonry('54463c', 5., None, n=3, win=1.5, gap=.06, y=(.34, .84), deep=.15)),
+    'Joseph P. Addabbo Federal Building': (MEM, '', 'red-brown brick with windows in level bands: from memory', masonry('7b5546', 4.8, None, n=3, win=1.45, gap=.06, y=(.34, .84), glass='2d3a44', deep=.15)),
+    'Citylights': (MEM, '', 'buff walls with blue-green glass: from memory', masonry('a89c84', 3.2, None, x=(.16, .84), y=(.26, .86), glass='2f4a4c', deep=.15)),
+}
+
+LOC = 'a photograph in the Library of Congress (Camilo Vergara or Carol Highsmith collection)'
+JERSEY = {
+    # Newark
+    'National Newark Building': (LOC, 'grey-buff brick in upright piers with single windows between them, several floors of limestone at the foot, a stepped top with columns', 'widths',
+        masonry('948a78', 2.5, None, x=(.24, .76), y=(.2, .84), sill='7f7666', deep=.4, base=(17., PALE, dict(bay=5., floor=5.6)), top=(14., 'a59d8c', dict(bay=2.5, floor=7., y=(.08, .9), deep=.8)), cap=('aea695', 1.6))),
+    'Eleven80': (LOC, 'yellow-buff brick with upright piers and darker spandrels, a limestone foot, lighter tops on the setbacks', 'widths',
+        masonry('a8966f', 2.5, None, x=(.24, .76), y=(.18, .86), sill='877659', deep=.4, base=(12., PALE, dict(bay=5., floor=6.)), top=(10., 'b3a584'), cap=('bdb298', 1.4))),
+    'Prudential Tower': (LOC, 'a curtain wall of blue mirror glass in a fine net, white frames at the edges', 'widths', curtain('3a5670', '6d7f8f', 1.5, None, y=(.2, .98), spandrel='34506a', shine=.4, base=(9., 'b5b5b0'))),
+    'Prudential Plaza': (LOC + ', from afar; ' + MEM, 'a white slab with fine upright lines', 'white marble piers with dark glass between them', curtain('2d3236', 'c4c2bb', 1.6, None, x=(.24, .76), y=(.0, 1.), spandrel='55595c', shine=.05, deep=.3)),
+    '80 Park Plaza': (MEM, '', 'dark bronze glass and metal in upright lines: from memory', curtain('2e2a26', '4a423a', 1.5, None, y=(.3, .98), spandrel='39332d')),
+    'One Gateway Center': (MEM, '', 'dark glass in a bronze net: from memory', curtain('2b2c2c', '4b443c', 1.5, None, y=(.3, .98), spandrel='35332f')),
+    'Two Gateway Center': (MEM, '', 'a pale concrete net with dark windows: from memory', masonry('b0ada3', 3., None, x=(.16, .84), y=(.2, .86), glass='2b3034', deep=.45)),
+    'Walker House (New Jersey Bell)': (MEM, '', 'buff brick in upright piers over a sandstone foot, in the manner of Ralph Walker: from memory',
+        masonry('a08b6a', 2.6, None, x=(.24, .76), y=(.18, .86), sill='8a775b', deep=.4, base=(9., 'a89a80'), top=(8., 'a8957a'), cap=('b3a58c', 1.2))),
+    'Military Park Building': (MEM, '', 'pale stone and brick with single windows and a cornice: from memory', masonry('a8a08c', 2.6, None, base=(9., PALE), top=(7., 'b0a894'), cap=('b8b09c', 1.3))),
+    'Firemen’s Insurance Building': (MEM, '', 'a pale classical front with columns at the foot and under the cornice: from memory', masonry('aca594', 2.6, None, base=(10., LIME, dict(floor=10., y=(.05, .88), deep=.9)), top=(8., 'b0a998', dict(floor=8., y=(.08, .9), deep=.8)), cap=('b8b1a0', 1.6))),
+    'Kinney Building': (MEM, '', 'brick with pale terra cotta: from memory', masonry('94806a', 2.6, None, base=(8., PALE), top=(7., 'b3ab98'), cap=('bab29f', 1.3))),
+    'Newark City Hall': (MEM, '', 'a limestone front with tall windows between columns (the dome was drawn before): from memory', masonry(LIME, 4.2, None, x=(.28, .72), y=(.12, .86), deep=.7, base=(6., SOOT), cap=('aea798', 1.6))),
+    '165 Halsey Street (Bamberger’s)': (MEM, '', 'a store of buff brick and terra cotta with wide windows in threes: from memory', loft('a8997c', bay=6.6, win=1.7, y=(.24, .84), base=(6., PALE), cap=('b5ab94', 1.4))),
+    # Jersey City
+    'Goldman Sachs Tower (30 Hudson Street)': (LOC, 'blue-green glass from the ground to the stepped top with a fine level band at every floor', 'widths',
+        curtain('3c5f66', '8fa3a5', 1.5, None, y=(.14, .98), spandrel='355860', kind='bands', shine=.4, gloss=.95)),
+    '99 Hudson Street': (MEM, '', 'a pale stone-coloured net with upright windows, glass at the corners: from memory', masonry('b3ad9e', 3.2, None, x=(.2, .8), y=(.1, .92), glass='2f3a42', deep=.35, gloss=.85)),
+    '101 Hudson Street': (MEM, '', 'tan stone with windows in upright strips and setbacks at the top: from memory', masonry('a89d8a', 3., None, x=(.22, .78), y=(.2, .96), sill='4a5258', glass='2f3940', deep=.25, base=(9., GRANITE))),
+    'Exchange Place Center': (MEM, '', 'red-brown granite with dark glass in upright strips: from memory', masonry('7d5b50', 3., None, x=(.2, .8), y=(.14, .98), sill='3a3f44', glass='262c31', deep=.2)),
+    'Newport Tower (525 Washington Boulevard)': (MEM, '', 'blue-grey mirror glass in level bands: from memory', curtain('40566a', '7d8d99', 1.5, None, y=(.3, .98), kind='bands', spandrel='4a6074', shine=.4)),
+    'Southampton': (MEM, '', 'tan brick with balconies: from memory', apartments('a3947a', x=(.18, .82), y=(.3, .86), deep=.4)),
+    'East Hampton': (MEM, '', 'tan brick with balconies: from memory', apartments('a3947a', x=(.18, .82), y=(.3, .86), deep=.4)),
+    'James Monroe': (MEM, '', 'tan brick with balconies: from memory', apartments('a3947a', x=(.18, .82), y=(.3, .86), deep=.4)),
+    '26 Journal Square': (MEM, '', 'the Labor Bank Building of 1928: pale stone and buff brick with a classical top: from memory', masonry('aa9f88', 2.6, None, base=(10., PALE), top=(8., 'b3ab98', dict(floor=8., y=(.1, .9))), cap=('bab29f', 1.5))),
+    'Loew’s Jersey Theatre': (MEM, '', 'a cream terra-cotta front: from memory', masonry('c0b89e', 3.4, None, x=(.3, .7), y=(.16, .84), deep=.5, cap=('c7bfa6', 1.4))),
+    # Hoboken
+    'Hudson Tea north': (MEM, '', 'a red-brown brick factory with wide windows: from memory', loft('7c5545', bay=5.4, win=1.45)),
+    'Hudson Tea south': (MEM, '', 'a red-brown brick factory with wide windows: from memory', loft('7c5545', bay=5.4, win=1.45)),
+    'Waterfront Corporate Center I': (MEM, '', 'red brick with pale bands and square windows: from memory', masonry('84594a', 3., None, x=(.2, .8), y=(.28, .84), sill='a79f90', glass='2d353a', deep=.2)),
+    'Waterfront Corporate Center II': (MEM, '', 'red brick with pale bands and square windows: from memory', masonry('84594a', 3., None, x=(.2, .8), y=(.28, .84), sill='a79f90', glass='2d353a', deep=.2)),
+    'Waterfront Corporate Center III': (MEM, '', 'red brick with pale bands and square windows: from memory', masonry('84594a', 3., None, x=(.2, .8), y=(.28, .84), sill='a79f90', glass='2d353a', deep=.2)),
+}
+
+TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY}
 
 
 def fronted(all_):
