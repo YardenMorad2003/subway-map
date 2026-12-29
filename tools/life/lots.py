@@ -133,6 +133,10 @@ def jersey(work,site):
         x,y=p.centroid.coords[0]
         if x<-3500 and f'{int(x//2000)}_{int(y//2000)}' in have and not len(near.query(p,'intersects')): out.append(p)
     return out
+def even(rgb):
+    """Colours without the blue of the shade: for each brightness the most common tint counts as grey. Black paint, which the air makes a dark grey in the photo, is black again."""
+    light=rgb.mean(1); steps=np.arange(0,256,12); at=[np.median((rgb-light[:,None])[(light>=s)&(light<s+24)],0) if ((light>=s)&(light<s+24)).sum()>50 else np.zeros(3) for s in steps]
+    return np.clip((rgb-np.stack([np.interp(light,steps+12,[a[c] for a in at]) for c in range(3)],1)-45)*1.158+15,0,255)
 def main(work,out,site=None):
     os.makedirs(work,exist_ok=True); src=work+('/nj19' if site else '/t19'); g=jersey(work,site) if site else city(work)
     want=set()
@@ -144,7 +148,7 @@ def main(work,out,site=None):
     for q,r in sorted(zip(i,j)):
         if q<r and not drop[q]: drop[r]=True
     a=a[~drop]; P=shapely.points(a[:,0],a[:,1]); w=shapely.STRtree(P[a[:,7]>0]); near=lambda m: np.bincount(w.query(P,'dwithin',distance=m)[0],minlength=len(a)); a=a[(near(3.)==0)&(near(14.)<3)]
-    np.savez_compressed(out,cars=a[:,:7].astype(np.float32)); print(len(a),'cars',round(time.time()-t),'s')
+    a[:,4:7]=even(a[:,4:7]); np.savez_compressed(out,cars=a[:,:7].astype(np.float32)); print(len(a),'cars',round(time.time()-t),'s')
 
 
 if __name__=='__main__': main(*sys.argv[1:4])
