@@ -126,7 +126,7 @@ ${ROOF}
             #ifdef CLOSE
             else real = vPaint * .8;   // roofs are left to the other programs: see tiles() above and pick(); without them this one is ready in half the time
             #else
-            else { bool own = vKind > 10.5, lid = abs(fn.y) > .985; real = roof(ddx, ddy, fn, own ? !lid : abs(fn.y) < .8 && vKind != 5.); if (own && lid) real = mix(real, vPaint, .7); real = vWall.y < 1. ? real * .8 : own ? mix(real, graded(real, .30, 1.18, 1.) * vec3(1.02, 1.01, 1.), above()) : roofAbove(real, vHouse); }
+            else { bool own = vKind > 10.5, lid = abs(fn.y) > .985; real = roof(ddx, ddy, fn, own ? !lid : abs(fn.y) < .8 && vKind != 5.); if (own && lid && vWall.y < 1.) real = mix(real, vPaint, .7); real = vWall.y < 1. ? real * .8 : own ? mix(real, graded(real, .30, 1.18, 1.) * vec3(1.02, 1.01, 1.), above()) : roofAbove(real, vHouse); }
             #endif
 
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
