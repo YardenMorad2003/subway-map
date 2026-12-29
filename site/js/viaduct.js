@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { bullet, at, under } from './network.js';
 import { islands, moved, rows, RAMP } from './islands.js';
+import { floored } from './railway.js';
 
 const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14, COAT: 15 };
 const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS, COAT } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
@@ -282,6 +283,16 @@ export class Viaduct {
     this.gone = { value: 0 };   // up to this distance from the camera the plain lines of railway.js leave the place to these
     const make = (from, to) => this.material(shared, { value: from }, { value: to }); this.full = make(0, this.reach); this.far = make(this.near, this.reach); this.close = make(0, this.near); this.wide = make(0, small ? 700 : 1300); this.wideFar = make(this.near, small ? 700 : 1300);
     islands(net); this.lines();
+    if (!small) this.dim(shared);
+  }
+  /** The street under the tracks is dimmer than beside them, whatever the sun does: less sky reaches it. One flat sheet for all lines, soft at its edges, laid over the ground like the shade of light.js. The amount is chosen by eye. */
+  dim(shared) {
+    const P = [], D = [], I = [];
+    for (const t of this.net.tracks) { const half = t.lanes === 4 ? 8.6 : 4.4; let run = []; const end = () => { if (run.length > 1) { const way = new Way(run), at = P.length / 3; run.forEach((p, i) => { const [sx, sy] = way.side[i], k = max(0, min(1, 1.6 - p[2] / 11)) * min(1, max(0, (p[2] - 2.5) / 2)) * (i === 0 || i === run.length - 1 ? 0 : 1); for (const [o, a] of [[-half - 3, 0], [-half + 1.2, 1], [half - 1.2, 1], [half + 3, 0]]) { P.push(p[0] + sx * o, .03, -(p[1] + sy * o)); D.push(a * k); } if (i) { const b = at + i * 4; for (let j = 0; j < 3; j++) I.push(b - 4 + j, b + j, b - 3 + j, b - 3 + j, b + j, b + 1 + j); } }); } run = []; };
+      for (const p of t.pts) { if (p[2] > 2.5 && p[2] < 26 && !p[3] && !carried(p[0], p[1])) { if (!run.length || hypot(p[0] - run.at(-1)[0], p[1] - run.at(-1)[1]) > .05) run.push(p); } else end(); } end(); }
+    if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('dim', new THREE.Float32BufferAttribute(D, 1)); g.setIndex(I);
+    const m = floored(new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay }, vertexShader: 'attribute float dim; varying float vDim; void main() { vDim = dim; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uDay; varying float vDim; void main() { float k = vDim * vDim * (3. - 2. * vDim); gl_FragColor = vec4(vec3(1. - k * mix(.10, .34, uDay)), 1.); }' }));
+    this.under = new THREE.Mesh(g, m); this.under.renderOrder = -10.4; this.under.frustumCulled = false; this.object.add(this.under);
   }
   material(shared, uIn, uOut) {
     const m = new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uIn, uOut, uNames: { value: this.names.texture } };
