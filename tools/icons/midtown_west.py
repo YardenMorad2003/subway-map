@@ -762,7 +762,7 @@ def loft(title, bin_, what, low=0, against=''):
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
         if level > 12: cornice(b, level, {NAMES[f'side {k}'] for k in SIDES if f'side {k}' in NAMES})
-    return b
+    b.thrifty = max(p[:, 2].max() for _, p in b.faces) < 60; return b   # thrifty() in build.py: lower ones share walls, ground floors and parapets with others that look the same
 
 
 HIGH = {   # new since the city's model of 2014: height by building number, on the outline of today; with a step where I know of one, how far it stands back is a guess
