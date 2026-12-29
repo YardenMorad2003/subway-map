@@ -5,7 +5,7 @@
 // NY-19 Queensboro, NY-129 George Washington, NY-303 Verrazzano-Narrows, NY-301 Triborough, NY-88 Hell Gate, NY-305 Bronx-Whitestone, NY-306 Throgs Neck) and in Carol Highsmith's colour
 // photographs of 2018 there: which parts a bridge has and how they are shaped. Sizes of the new parts are by eye from those pictures unless a line says otherwise; nothing here is measured.
 const { min, max, abs, hypot, sqrt, sin, cos, PI, ceil } = Math;
-let K, STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE;   // from bridge-shapes.js, which cannot be imported here: it imports this file
+let K, STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE, WOOD, RAILING, UNDER, BEACON;   // from bridge-shapes.js, which cannot be imported here: it imports this file
 
 /** What differs from the table: paint after colour photographs, and the colours of the main cables and of the ropes they carry. */
 const FIX = {
@@ -57,6 +57,28 @@ const TOWER = {
     const wave = [0, .5, -.25, .3], cloth = (from, to, a, c) => { for (let k = from; k < to; k++) { const p = (i, h) => g.spot(s + .1 + i * 2, wave[i], H + h - i * .12); for (const q of [-1, 1]) g.face([p(k, a), p(k + 1, a), p(k + 1, c), p(k, c)], g.O.map(v => v * q), [[0, 0], [2, 0], [2, c - a], [0, c - a]]); } };   // the flag
     for (let k = 0; k < 7; k++) { g.color(k % 2 ? '#d9d8d4' : '#a02a35', STEEL, 1.1); cloth(k < 4 ? 1 : 0, 3, 10.9 - k * .5 - .5, 10.9 - k * .5); } g.color('#2b3558', STEEL); cloth(0, 1, 8.9, 10.9);
   },
+  /** George Washington: the bare frame as the survey's photographs show it from the river. It is about 61 m wide where the table's tower had 41: the cables lie on the two inner columns, 32 m apart, and outside
+   *  each stands a bay of crossed bars as wide as half of that again. One round arch joins the inner columns high above the road, three rows of crosses fill the frame above it, and an open gallery of posts is the top. */
+  'George Washington'(g, s, H, deck, fine) {
+    const T = H - 4.5, n = 14, row = k => 4.5 + (T - 4.5) * k / n, out = h => 32.6 - 2.3 * h / T, D = h => 9.4 - 2.2 * h / T, I = 15.6, R = I - 1.3, crown = row(n - 3), low = deck - 12.5, paint = g.b.paint;
+    g.color('#8f8b82', CONCRETE); for (const q of [-1, 1]) g.block(s, q * 24, -2, 4.5, 27, 24, 25, 22.5); g.color(paint, STEEL);
+    for (let r = 1; r <= n; r++) { const a = row(r - 1), c = row(r);
+      for (const p of [-1, 1]) { const sa = s + p * D(a), sc = s + p * D(c); for (const q of [-1, 1]) {
+        g.beam([sa, q * out(a), a], [sc, q * out(c), c], 3.0, 1.7, g.S); g.beam([sa, q * I, a], [sc, q * I, c], 2.6, 1.7, g.S);   // the outer and the inner column
+        g.beam([sa, q * (I + 1.3), a], [sc, q * (out(c) - 1.5), c], .95, .8, g.S); g.beam([sa, q * (out(a) - 1.5), a], [sc, q * (I + 1.3), c], .95, .8, g.S); g.beam([sc, q * (I + 1.3), c], [sc, q * (out(c) - 1.5), c], 1.1, 1, g.S); }
+        if (r > n - 3) { const O = [-I + 1.3, -7.15, 0, 7.15, I - 1.3]; for (let i = 1; i < 5; i++) { g.beam([sa, O[i - 1], a], [sc, O[i], c], .7, .7, g.S); g.beam([sa, O[i], a], [sc, O[i - 1], c], .7, .7, g.S); if (i < 4) g.beam([sa, O[i], a], [sc, O[i], c], .9, .9, g.S); } g.beam([sc, -R, c], [sc, R, c], 1.2, 1, g.S); } }
+      for (const o of fine ? [-out((a + c) / 2), -I, I, out((a + c) / 2)] : [-out((a + c) / 2), out((a + c) / 2)]) { const k = abs(o) > I + 1 ? Math.sign(o) : 0, oa = k ? k * out(a) : o, oc = k ? k * out(c) : o; g.beam([s - D(a), oa, a], [s + D(c), oc, c], .6, .6, g.O); g.beam([s + D(a), oa, a], [s - D(c), oc, c], .6, .6, g.O); g.beam([s - D(c), oc, c], [s + D(c), oc, c], .9, .9, g.O); } }
+    for (const [top, foot] of [[crown, deck + 2], [low, 6]]) {   // the arch above the road and the one below it, each with the dark vault between the tower's two faces
+      const m = fine ? 16 : 10, at = k => { const v = PI * k / m; return [-R * cos(v), top - R + R * sin(v)]; }, d = D(top - R / 2);
+      for (const p of [-1, 1]) { for (let k = 1; k <= m; k++) g.beam([s + p * d, ...at(k - 1)], [s + p * d, ...at(k)], 1.5, 1.7, g.S); g.beam([s + p * d, -R, top], [s + p * d, R, top], 1.3, 1.1, g.S); for (const q of [-1, 1]) { g.beam([s + p * d, q * 7.15, top], [s + p * d, q * 7.15, top - R + R * sin(Math.acos(7.15 / R))], .8, .8, g.S); g.beam([s + p * d, q * R, top], [s + p * d, q * R * .72, top - R * .3], .7, .7, g.S); } }
+      g.color(paint, STEEL, .62); for (let k = 1; k <= m; k++) { const a = at(k - 1), c = at(k), v = PI * (k - .5) / m; g.face([g.spot(s - d, ...a), g.spot(s + d, ...a), g.spot(s + d, ...c), g.spot(s - d, ...c)], [0, 1, 2].map(i => g.O[i] * cos(v) - (i === 1 ? sin(v) : 0)), [[0, k], [2 * d, k], [2 * d, k + 1], [0, k + 1]], 3); } g.color(paint, STEEL);
+      if (top === low) for (const p of [-1, 1]) g.wall([[-R, low], [R, low], [R, low + 2.6], [-R, low + 2.6]], [], s + p * D(low), 1.1);
+    }
+    const w = out(T) + 1.5, d = D(T) + .9, posts = fine ? 16 : 8; g.color(paint, STEEL, 1.04); g.block(s, 0, T, T + 1.3, d * 2 + .8, w * 2 + .8); g.block(s, 0, T + 7.9, T + 9, d * 2 + .8, w * 2 + .8);   // the gallery
+    for (const p of [-1, 1]) { for (let k = 0; k <= posts; k++) { const o = -w + 2 * w * k / posts, broad = k % (posts / 4) === 0; g.block(s + p * (d - .5), o, T + 1.3, T + 7.9, 1, broad ? 2 : .8, 1, broad ? 2 : .8, false); } for (let k = 1; k < 4; k++) g.block(s - d + 2 * d * k / 4, p * (w - .5), T + 1.3, T + 7.9, .9, 1, .9, 1, false); }
+    g.color(paint, STEEL, .55); g.block(s, 0, T + 1.3, T + 7.9, d * 2 - 4, w * 2 - 4, d * 2 - 4, w * 2 - 4, false);   // what stands behind its openings, in shade
+    g.color('#c0392b', BEACON); for (const q of [-1, 1]) { g.block(s, q * I, T + 9, T + 10, .7, .7); g.lights.push(...g.spot(s, q * I, T + 10.4), 3); }
+  },
   /** Manhattan: four globes stand on the tower's top, not spires. */
   Manhattan(g, s, H, deck, fine) { K.TOWERS.steel(g, s, H, deck, fine); const top = H - 5; g.color(g.b.paint, STEEL, 1.1); for (const o of [-14.6, -6.1, 6.1, 14.6]) { ball(g, g.spot(s, o, top + 5.9), 1.15, fine ? 12 : 8, fine ? 7 : 5); } },
   /** Throgs Neck: the legs are joined by a straight beam at the top and one below the road, and stand on a long pier with round ends and a fender round it. */
@@ -67,9 +89,27 @@ const TOWER = {
   },
 };
 
+/** Brooklyn: where the promenade meets a tower it parts, passes through both arches round the middle pier and widens there into two balconies. BAY is how far from the tower's middle that goes, WIDE how far out. */
+const BAY = 19, WIDE = 6.5, edge = d => abs(d) >= BAY ? 2.6 : abs(d) <= 12.5 ? WIDE : 2.6 + (WIDE - 2.6) * (BAY - abs(d)) / (BAY - 12.5);
+/** A rail from a to c along the bridge, on the line o(s) across it, on a floor dh above the deck. */
+function rail(g, a, c, o, dh, tall = 1.25) {
+  const l = hypot(c - a, o(c) - o(a)), ha = g.high(a) + dh, hc = g.high(c) + dh, ns = -(o(c) - o(a)) / l, no = (c - a) / l; g.color('#7c868b', RAILING);
+  for (const e of [1, -1]) g.face([g.spot(a, o(a) + e * .01, ha), g.spot(c, o(c) + e * .01, hc), g.spot(c, o(c) + e * .01, hc + tall), g.spot(a, o(a) + e * .01, ha + tall)], [0, 1, 2].map(k => (g.S[k] * ns + g.O[k] * no) * e), [[a, 0], [a + l, 0], [a + l, tall], [a, tall]], tall);
+}
+function balcony(g, T) {
+  const { b } = g, dh = 4.2, cut = [-BAY, -12.5, -6.5, 0, 6.5, 12.5, BAY]; for (const q of [-1, 1]) for (let i = 1; i < cut.length; i++) {
+    const a = T + cut[i - 1], c = T + cut[i], ha = g.high(a) + dh, hc = g.high(c) + dh, oa = q * edge(cut[i - 1]), oc = q * edge(cut[i]), in_ = q * 2.5, l = hypot(c - a, oc - oa), n = [0, 1, 2].map(k => (g.S[k] * -(oc - oa) + g.O[k] * (c - a)) / l * q);
+    g.color('#81786b', WOOD); g.face([g.spot(a, in_, ha), g.spot(c, in_, hc), g.spot(c, oc, hc), g.spot(a, oa, ha)], [0, 1, 0], [[a, 0], [c, 0], [c, abs(oc - in_)], [a, abs(oa - in_)]], 100.04);
+    g.color(b.paint, UNDER, .8); g.face([g.spot(a, in_, ha - .3), g.spot(c, in_, hc - .3), g.spot(c, oc, hc - .3), g.spot(a, oa, ha - .3)], [0, -1, 0], [[a, 0], [c, 0], [c, 4], [a, 4]], 4);
+    g.color(b.paint, STEEL); g.face([g.spot(a, oa, ha - .3), g.spot(c, oc, hc - .3), g.spot(c, oc, hc), g.spot(a, oa, ha)], n, [[a, 0], [a + l, 0], [a + l, .3], [a, .3]], .3);
+    rail(g, a, c, s => q * edge(s - T), dh);
+    if (abs(cut[i]) <= 12.5 && abs(cut[i - 1]) <= 12.5) { g.color(b.paint, STEEL, .85); g.beam([c - 3, q * 2.6, hc - .55], [c - 3, oc, hc - .55], .22, .5, g.S, false); g.beam([c - 3, q * 2.6, hc - 2.6], [c - 3, oc - q * .3, hc - .6], .16, .16, g.S); }   // a beam under it, and its strut down to the truss
+  }
+}
+
 export const finer = {
   /** bridge-shapes.js hands over what it has: MADE, TOWERS, portal, crossed, steps, cable. */
-  set kit(k) { K = k; ({ STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE } = k.MADE); },
+  set kit(k) { K = k; ({ STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE, WOOD, RAILING, UNDER, BEACON } = k.MADE); },
   fix(b) { const f = FIX[b.name]; return f && !b.fixed ? { ...b, ...f, fixed: true } : b; },
   /** The tower of this bridge, if it has one of its own here. */
   tower: b => TOWER[b.name],
@@ -84,6 +124,11 @@ export const finer = {
       g.color(c, CONCRETE, .9); for (const e of [-1, 1]) for (let k = -2; k <= 2; k++) g.block(m + k * 7.6, e * (w / 2 + 1.5), -.3, h * .56 + 1.2, 1.6, .9); return true;
     }
     return false;
+  },
+  /** The rail of a walkway between a and c on its edge o, if this bridge has another one there than the plain one. True if it is drawn or left away. */
+  rail(g, a, c, o, dh, kind) {
+    const { b } = g; if (kind !== 2 || b.name !== 'Brooklyn' || g.coarse) return false; const T = b.towers.map(v => v[0]).find(v => a < v + BAY && c > v - BAY); if (T === undefined) return false;
+    if (a < T - BAY) rail(g, a, T - BAY, () => o, dh); if (c > T + BAY) rail(g, T + BAY, c, () => o, dh); return true;
   },
   /** Added to the frame of a bridge: seen from afar too, unless `fine` is asked. */
   more(g, fine) {
@@ -102,7 +147,8 @@ export const finer = {
   },
   /** Added along the decks between s0 and s1. */
   along(g, s0, s1, fine) {
-    const { b } = g; if (!fine) return;
+    const { b } = g; if (b.name === 'Brooklyn' && !g.coarse) for (const [T] of b.towers) if (T >= s0 && T < s1) balcony(g, T);
+    if (!fine) return;
     if (b.name === 'Brooklyn') for (let s = ceil(s0 / 27) * 27; s < s1; s += 27) {   // the lamps of the promenade: a post with a lantern under a flat hood
       if (abs(s) > 505 || b.towers.some(v => abs(v[0] - s) < 13)) continue; for (const q of [-1, 1]) { const o = q * 2.25, h = g.high(s) + 4.2; g.color('#5f5a52', STEEL); g.beam([s, o, h], [s, o, h + 3.1], .11, .11, g.S, false); g.block(s, o, h, h + .5, .24, .24, .14, .14, false); g.block(s, o, h + 3.75, h + 3.95, .78, .78, .2, .2); g.beam([s, o - .2, h + 3.1], [s, o - .2, h + 3.75], .03, .03, g.S); g.beam([s, o + .2, h + 3.1], [s, o + .2, h + 3.75], .03, .03, g.S);
         g.color('#f2e6c8', LAMP); ball(g, g.spot(s, o, h + 3.42), .2, 6, 4); g.lights.push(...g.spot(s, o, h + 3.4), 1); }
