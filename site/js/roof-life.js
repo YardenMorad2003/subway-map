@@ -11,7 +11,7 @@ import { unzip } from './shapes.js';
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, REACH = 600, TOP = 900, TILE = 125, BUDGET = 46e3;   // metres; triangles of all shapes that come from lists
 export const KIND = { SHRUB: 0, TREE: 1, PARASOL: 2, PERGOLA: 3, SKYLIGHT: 4, HATCH: 5, POOL: 6, SOLAR: 7, HELIPAD: 8, TABLE: 9, LOUNGER: 10 };
 //             up to which distance each is drawn finely, and at all
-const LEVELS = { [KIND.SHRUB]: [70, 190, 600], [KIND.TREE]: [90, 240, 600], [KIND.PARASOL]: [120, 0, 600], [KIND.PERGOLA]: [190, 0, 600], [KIND.SKYLIGHT]: [0, 0, 420], [KIND.HATCH]: [0, 0, 330], [KIND.POOL]: [0, 0, 600], [KIND.SOLAR]: [160, 0, 600], [KIND.HELIPAD]: [0, 0, 600], [KIND.TABLE]: [0, 0, 190], [KIND.LOUNGER]: [0, 0, 200] };
+const LEVELS = { [KIND.SHRUB]: [100, 300, 600], [KIND.TREE]: [130, 360, 600], [KIND.PARASOL]: [120, 0, 600], [KIND.PERGOLA]: [190, 0, 600], [KIND.SKYLIGHT]: [260, 0, 560], [KIND.HATCH]: [200, 0, 450], [KIND.POOL]: [0, 0, 600], [KIND.SOLAR]: [160, 0, 600], [KIND.HELIPAD]: [0, 0, 600], [KIND.TABLE]: [0, 0, 190], [KIND.LOUNGER]: [0, 0, 200] };
 const OF = { LEAF: 0, POT: 1, BARK: 2, CLOTH: 3, POLE: 4, BEAM: 5, GLASS: 6, CURB: 7, DOME: 8, WATER: 9, STONE: 10, PANEL: 11, STEEL: 12, PAD: 13, SEAT: 14 };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 
@@ -42,6 +42,7 @@ function shape(kind, level) {
     for (const x of [-1, 1]) for (const z of [-1, 1]) g.box([x, x > 0 ? -.14 : 0], [x, x > 0 ? 0 : .14], 0, 1, [z, z > 0 ? -.14 : 0], [z, z > 0 ? 0 : .14], OF.BEAM, null);
     if (level) return g.face(OF.CLOTH, [-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]); for (const z of [-1, 1]) g.box(-1, 1, [1, -.2], 1, [z, z > 0 ? -.1 : 0], [z, z > 0 ? 0 : .1], OF.BEAM); for (let i = 0; i < 9; i++) g.box([i / 4.5 - .9, -.04], [i / 4.5 - .9, .04], 1, [1, .13], [-1, -.2], [1, .2], OF.BEAM); return g;
   }
+  if (level && kind === K.SKYLIGHT) return g.face(OF.GLASS, [-1, 0, 1], [1, 0, 1], [.45, 1, 0], [-.45, 1, 0]).face(OF.GLASS, [1, 0, -1], [-1, 0, -1], [-.45, 1, 0], [.45, 1, 0]).face(OF.GLASS, [1, 0, 1], [1, 0, -1], [.45, 1, 0]).face(OF.GLASS, [-1, 0, -1], [-1, 0, 1], [-.45, 1, 0]);
   if (kind === K.SKYLIGHT) return g.box(-1, 1, 0, m(.34), -1, 1, OF.CURB, null).face(OF.GLASS, [-1, m(.34), 1], [1, m(.34), 1], [.45, 1, 0], [-.45, 1, 0]).face(OF.GLASS, [1, m(.34), -1], [-1, m(.34), -1], [-.45, 1, 0], [.45, 1, 0]).face(OF.GLASS, [1, m(.34), 1], [1, m(.34), -1], [.45, 1, 0]).face(OF.GLASS, [-1, m(.34), -1], [-1, m(.34), 1], [-.45, 1, 0]);
   if (kind === K.HATCH) return g.box(-1, 1, 0, 1, -1, 1, OF.CURB, OF.DOME);
   if (kind === K.POOL) return g.box([-1, -.45], [1, .45], 0, 1, [-1, -.45], [1, .45], OF.STONE, OF.WATER);
@@ -160,7 +161,7 @@ export class RoofLife {
   }
   /** The mesh that draws a kind at a level of detail. */
   mesh(kind, level) {
-    const key = kind * 4 + level; let m = this.kinds.get(key); if (m) return m; const s = shape(kind, level), g = new THREE.InstancedBufferGeometry(), most = kind < 2 ? level === 2 ? 9000 : 1600 : 1500; g.setAttribute('position', new THREE.Float32BufferAttribute(s.plus, 3)); g.setAttribute('share', new THREE.Float32BufferAttribute(s.share, 4)); g.setAttribute('plus', g.attributes.position);
+    const key = kind * 4 + level; let m = this.kinds.get(key); if (m) return m; const s = shape(kind, level), g = new THREE.InstancedBufferGeometry(), most = kind < 2 ? level === 2 ? 9000 : level ? 5000 : 1600 : kind === KIND.SKYLIGHT || kind === KIND.SOLAR ? 4500 : 1500; g.setAttribute('position', new THREE.Float32BufferAttribute(s.plus, 3)); g.setAttribute('share', new THREE.Float32BufferAttribute(s.share, 4)); g.setAttribute('plus', g.attributes.position);
     const lists = [['spot', 4], ['size', 4], ['tone', 3]].map(([name, n]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); g.instanceCount = 0;
     m = new THREE.Mesh(g, this.material); m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.castShadow = level < 2 && kind < KIND.SKYLIGHT; m.customDepthMaterial = this.cast; Object.assign(m, { lists, most, n: 0, faces: s.share.length / 12 }); this.object.add(m); this.kinds.set(key, m); return m;
   }
@@ -180,7 +181,7 @@ export class RoofLife {
       for (let i = lo(p.x - cx); i <= hi(p.x - cx); i++) for (let j = lo(-p.z - cy); j <= hi(-p.z - cy); j++) {
         const s = i * SIDE + j, from = v.start[s], to = v.start[s + 1]; if (from === to || !sees([cx + i * PATCH, cy + j * PATCH, cx + (i + 1) * PATCH, cy + (j + 1) * PATCH, v.high[s]])) continue;
         for (let q = from, o = from * 11; q < to; q++, o += 11) {
-          const r = v.rows, kind = r[o], X = cx + r[o + 1], Z = -cy - r[o + 2], up = r[o + 3], d = Math.hypot(X - p.x, up - p.y, Z - p.z), [fine, mid, far] = LEVELS[kind], size = kind < 2 ? Math.min(1, .45 + r[o + 4] * .5) : 1; if (d > far * fit * size && d > 260 * fit || d > reach || p.y < up - 1 && d > 60) continue;
+          const r = v.rows, kind = r[o], X = cx + r[o + 1], Z = -cy - r[o + 2], up = r[o + 3], d = Math.hypot(X - p.x, up - p.y, Z - p.z), [fine, mid, far] = LEVELS[kind], size = kind < 2 ? Math.min(1, .6 + r[o + 4] * .45) : 1; if (d > far * fit * size && d > 260 * fit || d > reach || p.y < up - 1 && d > 60) continue;
           const m = this.mesh(kind, d < fine * fit ? 0 : d < mid * fit ? 1 : 2), n = m.n; if (n >= m.most) continue; const [A, B, C] = m.lists, a = A.array, b = B.array, c = C.array; m.n++; faces += m.faces;
           a[n * 4] = X - ox; a[n * 4 + 1] = up; a[n * 4 + 2] = Z - oz; a[n * 4 + 3] = r[o + 6]; b[n * 4] = r[o + 4]; b[n * 4 + 1] = r[o + 5]; b[n * 4 + 2] = r[o + 7]; b[n * 4 + 3] = chance(r[o + 1], r[o + 2]); c[n * 3] = r[o + 8]; c[n * 3 + 1] = r[o + 9]; c[n * 3 + 2] = r[o + 10];
         }
