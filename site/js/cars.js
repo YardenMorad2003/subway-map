@@ -9,6 +9,7 @@ import { art, carMaterial } from './car-paint.js';
 import { made } from './maker.js';
 import { once } from './bytes.js';
 
+const SHADE = 260;   // metres: a parked car further away covers a few pixels, its shadow one or two; it throws none
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NAMES = Object.keys(MODELS), [SEDAN, SUV, VAN, TRUCK, TAXI] = [9, 10, 11, 12, 13], REACH = 430, ROOM = [40, 150, 1400];   // kinds as in the data; metres; how many of a model fit in each list
 /** Which models a kind of the data stands for, and how common each is, from 0 to 1: a guess from what one sees. How common the kinds are among parked cars (street-shapes.js) and the colours of private cars come from the state's list of the vehicles registered in the five boroughs (NYS Department of Motor Vehicles, only counted). */
 const MIX = { [SEDAN]: [[.66, 'sedan'], [.27, 'hatch'], [.07, 'minivan']], [SUV]: [[.64, 'cross'], [.15, 'large'], [.09, 'minivan'], [.114, 'hatch'], [.006, 'police']], [VAN]: [[.33, 'van'], [.14, 'oldvan'], [.10, 'steps'], [.43, 'pickup']], [TRUCK]: [[.76, 'box'], [.13, 'garbage'], [.11, 'school']], [TAXI]: [[.50, 'taxi'], [.28, 'taxivan'], [.22, 'taxisedan']] };
@@ -62,12 +63,14 @@ export class Fleet {
     const m = new THREE.Mesh(g, this.paint); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); Object.assign(m, { lists: all, most, n: 0, all: 0, faces: s.index.count / 3 });
     if (cast) { m.castShadow = true; m.customDepthMaterial = this.cast; m.onBeforeShadow = () => { g.instanceCount = m.all; }; m.onAfterShadow = () => { g.instanceCount = m.n; }; } return own[form] = m;
   }
-  start() { this.missing = false; this.late = []; for (const own of this.models) if (own) for (const m of own) if (m) m.n = m.all = 0; }
+  start() { this.missing = false; this.late = []; for (const own of this.models) if (own) for (const m of own) if (m) { m.n = m.all = 0; m.dim = undefined; } }
+  /** What comes after this throws no shadow. */
+  dark() { for (const own of this.models) if (own?.[2]) own[2].dim = own[2].n; }
   /** Put a car into the list of a form. `write` fills in its own numbers at a place of the list. */
   add(model, form, write) { let m = this.form(model, form); while (m && m.n >= m.most && form < 2) m = this.form(model, ++form); if (!m) return; if (m.n < m.most) write(m.lists, m.n++); if (m !== this.models[model][2]) this.late.push(model, write); }
   /** Send the lists off. The nearer cars come once more behind the rough ones, for their shadows. */
   end(ox, oz) {
-    let faces = 0; const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const own of this.models) if (own?.[2]) { own[2].all = own[2].n; if (!this.small) own[2].castShadow = !this.low; } for (let i = 0; i < this.late.length; i += 2) { const m = this.form(this.late[i], this.small || this.low ? 3 : 2); if (m && m.all < m.most) this.late[i + 1](m.lists, m.all++); }
+    let faces = 0; const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const own of this.models) if (own?.[2]) { own[2].all = own[2].dim ?? own[2].n; if (!this.small) own[2].castShadow = !this.low; } for (let i = 0; i < this.late.length; i += 2) { const m = this.form(this.late[i], this.small || this.low ? 3 : 2); if (m && m.all < m.most) this.late[i + 1](m.lists, m.all++); }
     for (const own of this.models) if (own) own.forEach((m, form) => { const n = Math.max(m.all, m.n); faces += m.n * m.faces; m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, -SUNK, oz); if (n) for (const [k, a] of Object.entries(m.lists)) send(a, n * (k === 'places' ? 16 : 4)); }); this.late = []; return this.faces = faces;
   }
 }
@@ -89,18 +92,19 @@ export class Parked {
   /** Write the lists anew, for a camera at p. `sees` tells whether a round place is in the picture. */
   place(p, ox, oz, sees) { for (let tries = 0; tries < 3; tries++) { const faces = this.list(p, ox, oz, sees), over = Math.max(faces / this.budget, this.count / this.most); if (over > 1) this.fit = Math.max(.35, this.fit * Math.min(.92, Math.sqrt(1 / over))); else { if (over < .7) this.fit = Math.min(1, this.fit * 1.06); break; } } }
   list(p, ox, oz, sees) {
-    const { things, fleet } = this, scale = this.fit * things.most * (things.small ? .72 : 1), reach = this.reach = REACH * scale, high = p.y * p.y, full = 16 * scale, plain = 66 * scale, spot = this.under.geometry.attributes.spot.array, half = this.under.geometry.attributes.half_.array; let spots = 0; this.count = 0; fleet.low = p.y < 6; fleet.start();
+    const { things, fleet } = this, scale = this.fit * things.most * (things.small ? .72 : 1), reach = this.reach = REACH * scale, high = p.y * p.y, full = 16 * scale, plain = 66 * scale, spot = this.under.geometry.attributes.spot.array, half = this.under.geometry.attributes.half_.array; let spots = 0; this.count = 0; fleet.low = p.y < 6; fleet.start(); const later = [];
     for (const c of things.cells.values()) {
       if (!c.n || !c.start) continue; const cx = c.i * CELL, cz = -c.j * CELL, x = p.x - cx, y = cz - p.z; if (x < -reach || y < -reach || x > CELL + reach || y > CELL + reach) continue; const lo = v => Math.max(0, Math.floor((v - reach) / PATCH)), hi = v => Math.min(SIDE - 1, Math.floor((v + reach) / PATCH));
       for (let a = lo(x); a <= hi(x); a++) for (let b = lo(y); b <= hi(y); b++) {
         const from = c.start[a * SIDE + b], to = c.start[a * SIDE + b + 1]; if (from === to) continue; const mx = cx + (a + .5) * PATCH, mz = cz - (b + .5) * PATCH, gap = Math.hypot(mx - p.x, mz - p.z); if (gap > reach + 71 || !sees(mx, mz, 80 + gap * .04)) continue;
         for (let q = from; q < to; q++) {
           const kind = c.kind[q]; if (kind < SEDAN || kind > TAXI) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high); if (d > reach || !sees(X, Z, 9 + d * .04)) continue; if (d < 5 && p.y < 3.6 && Math.hypot(X - p.x, Z - p.z) < 3) continue;   // nobody stands inside a car
-          this.count++; const seed = c.seed[q], own = make(kind, seed, true, things.small), turn = c.spot[q * 3 + 2], fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14))); fleet.add(own.model, d < full ? 0 : d < plain ? 1 : 2, (l, n) => { const o = n * 4, s = l.spot.array, t = l.tone.array; s[o] = X - ox; s[o + 1] = Z - oz; s[o + 2] = turn; s[o + 3] = seed; t[o] = own.rgb[0]; t[o + 1] = own.rgb[1]; t[o + 2] = own.rgb[2]; t[o + 3] = fade; });
+          this.count++; const seed = c.seed[q], own = make(kind, seed, true, things.small), turn = c.spot[q * 3 + 2], fade = Math.round(255 * Math.min(1, (reach - d) / (reach * .14))); const write = (l, n) => { const o = n * 4, s = l.spot.array, t = l.tone.array; s[o] = X - ox; s[o + 1] = Z - oz; s[o + 2] = turn; s[o + 3] = seed; t[o] = own.rgb[0]; t[o + 1] = own.rgb[1]; t[o + 2] = own.rgb[2]; t[o + 3] = fade; }; if (d < SHADE) fleet.add(own.model, d < full ? 0 : d < plain ? 1 : 2, write); else later.push(own.model, write);
           if (d < 260 * scale && spots < 900) { const o = spots * 4; spot[o] = X - ox; spot[o + 1] = Z - oz; spot[o + 2] = turn; spot[o + 3] = Math.min(1, (260 * scale - d) / (60 * scale)); half[o] = own.size[0] / 2; half[o + 1] = own.size[1]; half[o + 2] = own.axles[0]; half[o + 3] = own.axles[1]; spots++; }
         }
       }
     }
+    fleet.dark(); for (let i = 0; i < later.length; i += 2) fleet.add(later[i], 2, later[i + 1]);
     const u = this.under; u.position.set(0, 0, 0); u.position.set(ox, -SUNK, oz); u.geometry.instanceCount = spots; u.visible = spots > 0; for (const k of ['spot', 'half_']) { const a = u.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, spots * 4); a.needsUpdate = true; } return fleet.end(ox, oz);
   }
 }
