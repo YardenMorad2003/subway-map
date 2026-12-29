@@ -568,12 +568,11 @@ G('120 Park Avenue', 'grey granite; at the foot a portico of massive square pier
 G('330 Madison Avenue', 'the blue glass skin it got in 2012, from edge to edge', '6f8088', 'b1.5*', foot=lobby(9, .6, 4.5), sill='5a6a72', glass='34444c', y=(.12, .98), deep=.05, shine=.5)
 G('Two Grand Central Tower', 'level bands of silver metal and glass that run round a rounded corner; tall round columns at the foot', 'b4b6b6', 'b1.5*', foot=lobby(12, 1.4, 5.0), crown=(6, 'b4b6b6'), sill='8d9092', y=(.42, .9), deep=.1, tax=True)
 G('40 Broad Street', 'pale tan stone with level bands of glass', '9c9080', 'b1.5*', foot=lobby(9), crown=(5, '9c9080'), sill='2e3438', y=(.4, .93), deep=.1, tax=True)
-G('The Sheffield', 'a red-brown brick tower striped upright: brick piers and dark strips of windows from the base to the top', '7a4e3c', '2/5.0*', crown=(6, '7a4e3c'), win=1.5, gap=.2, sill='2a2c2e', y=(.2, .98), deep=.3, floor=2.9, tax=True)
+G('The Sheffield', 'a red-brown brick tower striped upright: brick piers and dark strips of windows from the base to the top', '7a4e3c', '1/3.4*', crown=(6, '7a4e3c'), win=1.7, sill='2a2c2e', y=(.2, .98), deep=.3, floor=2.9, tax=True)
 G('1 Battery Park Plaza', 'dark green-grey glass between bronze uprights', '55524b', '1/1.5*', foot=lobby(10, 1.0, 5.0), crown=(7, '4a4741'), sill='3c3a36', tax=True, **{**DARK, 'win': 1.15})
 G('45 Wall Street', 'white brick with single windows, plain', 'bdb9ae', '1/2.8*', foot=8, win=1.6, y=(.3, .82), deep=.2, floor=3.1, tax=True)
 G('1250 Broadway', 'pale metal uprights close together with dark glass between, a lower block with a wider grid at the foot', 'a9aaa6', '1/1.5*', foot=lobby(9), crown=(7, '9c9d99'), win=1.0, sill='2e3134', y=(.12, .98), deep=.3, tax=True)
-G('11 Wall Street', 'pale stone, single windows; tall arched windows at the foot and again under the cornice', 'b5b1a6', '1/2.6*', foot=(14, '1/5.2*', dict(win=2.6, floor=7, y=(.1, .9), deep=.6)), win=1.3, y=(.24, .84), tax=True)
-FRONTS[-1]['fronts'][0][1][-1:] = [(-11, '1/2.6*', dict(win=1.3, y=(.24, .84))), (999, '1/5.2*', dict(win=2.6, floor=11, y=(.1, .9), deep=.6))]
+G('11 Wall Street', 'pale stone, single windows; tall arched windows at the foot', 'b5b1a6', '1/2.6*', foot=(14, '1/5.2*', dict(win=2.6, floor=7, y=(.1, .9), deep=.6)), win=1.3, y=(.24, .84), tax=True)
 G('Madison Green (5 East 22nd Street)', 'a tan-pink brick apartment tower, windows in pairs', '9a7f6c', '2/4.2*', win=1.3, gap=.15, y=(.3, .86), floor=2.9)
 G('2 Broadway', 'the green glass skin of 1999 with level metal bands; the block steps back at the top', '6a7c76', 'b1.5*', foot=lobby(9), crown=(6, '8a9590'), sill='56665f', glass='324640', y=(.14, .97), deep=.05, shine=.4, floor=4.0)
 G('55 Broad Street', 'a dark slab of grey-black glass and metal', '3a3d3e', '1/1.5*', foot=lobby(9), crown=(6, '303233'), sill='2a2c2d', tax=True, **DARK)
@@ -592,7 +591,7 @@ G('One Western Union International Plaza', 'the Whitehall Building: a rusticated
 FRONTS[-1]['fronts'][0][1][-1:] = [(-14, '1/2.6*', dict(win=1.25, y=(.26, .84))), (999, '1/2.6*', dict(wall=LIME, win=1.4, y=(.2, .88), deep=.4))]
 G('Paramount Plaza (1633 Broadway)', 'a broad dark slab of bronze-black glass and metal behind a sunken plaza', '2a2b2c', '1/1.6*', foot=lobby(12, 1.4, 6.6), crown=(9, '222324'), sill='1c1d1e', **DARK)
 G('529 Fifth Avenue', 'a grid of grey metal with large dark panes', '8a8c8c', '1/1.5*', foot=lobby(8), win=1.2, y=(.3, .96), sill='3a3d40', deep=.15, tax=True)
-G('386 Park Avenue South', 'buff brick with single windows in an even grid, a white foot two storeys high with large windows', 'a89678', '1/2.6*', foot=lobby(8.5, .8, 4.4, 'c8c4b8'), win=1.3, y=(.26, .84), tax=True)
+G('386 Park Avenue South', 'buff brick with single windows in an even grid, a white foot two storeys high with large windows', 'a89678', '1/2.6*', foot=(8.5, '1/4.4*', dict(wall='c8c4b8', win=3.0, floor=4.25, y=(.12, .9), deep=.4)), win=1.3, y=(.26, .84), tax=True)
 G('274 Madison Avenue', 'tan brick with strong piers, windows in pairs with dark spandrels', '9c8c74', '2/4.4*', sill='6a5e50', tax=True, **PAIR)
 G('1345 Avenue of the Americas', 'a dark bronze glass slab, thin uprights, a tall glass foot behind the plaza', '2e2a28', '1/1.5*', foot=lobby(12, 1.2, 6.0), crown=(9, '262220'), sill='1c1a19', tax=True, **DARK)
 G('77 Fifth Avenue', 'level white slabs with green glass between, floor after floor', 'c0c0ba', 'b1.6*', sill='3a4a48', glass='2c403c', y=(.25, .97), deep=.3, floor=3.0, tax=True)
