@@ -81,7 +81,7 @@ export class Trees {
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
       const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, wood: 0, open: 1, t: new Float32Array(n * 4) });
       for (let i = 0, q = 0; i < n; i++, q = (q + hop) % n) {
-        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = width(((v & 15) + (q * .7548777) % 1 - .5) / 15) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998; if (high) p.t[e + 3] += 8 * Math.round(high(i0 + p.t[e], j0 + p.t[e + 1]) * 10);   // on a hill of Little Island, or on a roof: tenths of a metre, in eights
+        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = width(((v & 15) + (q * .7548777) % 1 - .5) / 15) * (v & 128 ? -1 : 1); p.t[e + 3] = ((v & 240) === 224 ? 3 : v >> 4 & 7) + own * .998;   /* a conifer in a pit in the sidewalk is drawn as a slim street tree: a dark fir before a shop window looked wrong */ if (high) p.t[e + 3] += 8 * Math.round(high(i0 + p.t[e], j0 + p.t[e + 1]) * 10);   // on a hill of Little Island, or on a roof: tenths of a metre, in eights
       }
       for (const p of parts) {
         if (!p) continue; for (let e = 2; e < p.t.length; e += 4) p.wood += p.t[e] ** 2; p.wood *= Math.PI * .77 / PART ** 2; p.open = 1 - THREE.MathUtils.smoothstep(p.wood, .35, .6); p.wood = this.small ? 0 : THREE.MathUtils.smoothstep(p.wood, .15, .4);   // how much of the ground is under leaves

@@ -119,5 +119,10 @@ function dock(k) {
 
 /** Its number in the data and lists. */
 export const DELIVERY = KINDS.length; KINDS.push({ name: 'delivery bike', draw: (k, fine) => { const from = k.list.length; if (fine) city(k, true); else KINDS[LOCKED].draw(k, false); if (fine) for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); } });
-const keep = kind => { const old = KINDS[kind].draw; return fresh => { KINDS[kind].draw = (k, fine) => fine ? fresh(k) : old(k, false); }; };
-keep(SHARED)(rental); keep(LOCKED)(k => { const from = k.list.length; city(k); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); lock(k); }); keep(DOCK)(dock);
+const keep = kind => { const old = KINDS[kind].draw; return (fresh, more) => { KINDS[kind].draw = (k, fine) => { if (fine) fresh(k); else { old(k, false); more?.(k); } }; }; };
+/** What the far form of a bike for rent needs so that it does not change when one comes near: the carrier, the skirt, the chain case. */
+function hint(k) {
+  const r = .33, fx = .18 + r, bx = fx + 1.10; k.box(fx - .33, fx + .04, .82, 1.0, -.15, .15, '#1b1c1e', MATT, 'Y'); k.both(() => { const p = arc(bx, r, r + .03, 0, 1.5, 3), q = arc(bx, r, .19, 1.5, 0, 2); k.face([...p, ...q].map(v => [...v, .04]), WHITE, PAINT, [bx, r, 0]); });
+  k.face([[fx + .56, .23, .07], [bx, .28, .07], [bx, .37, .07], [fx + .56, .37, .07]], WHITE, PAINT, [bx, r, 0]); k.box(bx + r + .03, bx + r + .045, r - .02, r + .05, -.028, .028, '#b0161a', LENS, 'x');
+}
+keep(SHARED)(rental, hint); keep(LOCKED)(k => { const from = k.list.length; city(k); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); lock(k); }); keep(DOCK)(dock);
