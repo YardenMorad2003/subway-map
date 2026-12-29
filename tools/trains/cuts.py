@@ -96,7 +96,7 @@ def crossings(way, more=()):
             tx, ty = b.x - a.x, b.y - a.y; l = math.hypot(tx, ty) or 1; tx /= l; ty /= l; sx, sy = r.x - q.x, r.y - q.y; l = math.hypot(sx, sy) or 1; sx /= l; sy /= l
             sin = tx * sy - ty * sx; cos = tx * sx + ty * sy
             if abs(sin) < .35: continue   # a street that runs along the line is no bridge
-            out.append((d, min(26, wide / abs(sin)), max(-1.2, min(1.2, cos / sin))))
+            out.append((d, min(26, wide / abs(sin)), max(-2.4, min(2.4, cos / sin))))
     out.sort(); kept = []
     for v in out:   # two halves of one avenue make one bridge
         if kept and v[0] - v[1] <= kept[-1][0] + kept[-1][1] + 6: a = min(kept[-1][0] - kept[-1][1], v[0] - v[1]); b = max(kept[-1][0] + kept[-1][1], v[0] + v[1]); kept[-1] = ((a + b) / 2, (b - a) / 2, (kept[-1][2] + v[2]) / 2)
@@ -150,8 +150,11 @@ def dig(way, P, on, prof, cross, cover=2):
     for q in range(n):
         if not ins[q]: continue
         if last is not None and 1 < q - last <= cover + 1 and all(on[last:q]):
+            # A long hole is a deck (a park, a plaza or houses over the road) only where the ground in it lies well above the line between the floors before and after it. Elsewhere the sides are merely low there, or the road comes up: the cut ends and begins anew.
+            z = [prof[e][0] - (prof[last][0] + (prof[q][0] - prof[last][0]) * (e - last) / (q - last)) for e in range(last + 1, q) if prof[e]] if prof[last] and prof[q] else []
+            if q - last > 3 and (not z or median(z) < 3): last = q; continue
             ins[last:q] = [True] * (q - last)
-            if q - last > 3: decks.append(((last + q) / 2 * STEP, (q - last) / 2 * STEP + 4, 0))
+            if q - last > 3: decks.append(((last + q) / 2 * STEP, (q - last) / 2 * STEP + 4, 0)); print(f'  a deck of {(q - last) * STEP} m near {P[(last + q) // 2][0]:.0f},{P[(last + q) // 2][1]:.0f}, ground {median(z):.1f} m above the floor')
         last = q
     if not any(ins): return None
     deep = [soft[q] if soft[q] >= LEAST else None for q in range(n)]
