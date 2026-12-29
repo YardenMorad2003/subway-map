@@ -124,9 +124,10 @@ export class Moves {
     this.close = min(1, max(.7, sqrt(most / max(want, 1)))); this.walk = full * this.close; this.share = min(1, most / max(this.close < 1 ? sum(this.walk) : want, 1)); if (!fresh || this.folk.length < most * .9) return;
     for (const b of all) for (const side of [1, -1]) { const here = this.folk.filter(p => p.b === b && p.side === side && !p.with && p.mode !== 'still'); for (let n = here.length - Math.ceil(this.wanted(b, side, stroll) * this.share); n > 0; n--) here[n - 1].spare = true; } this.folk = this.folk.filter(p => !(p.with || p).spare);
   }
-  /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come. */
+  /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come: at the rim, and 70 to 260 m from the camera where `hid(x, y)` says that houses stand in between (city.js sets it).
+   *  Without the second, cars joined 400 m away only, many were lost at dead ends on their way in, and the streets round the camera drained to a third of what they should hold (tools/life/near.mjs counts it). */
   fill(b, all) {
-    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
+    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => { if (all) return true; const d = hypot(px - x, py - y); return d > r || !!this.hid && d > 70 && d < 260 && this.hid(px, py); };
     if (this.reach) for (let i = 0; i < b.lanes.length && this.cars.length < room; i++) {
       const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
       const l = this.lane(b, i); let n = floor(want + random()) - l.list.length; if (!all && (n < 1 || random() > .35)) continue; if (!all) n = 1;
