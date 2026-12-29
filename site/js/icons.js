@@ -4,9 +4,13 @@ import { STYLES, WIDE } from './wall-styles.js';
 
 export const OWN = 10;   // the kind of wall that looks its pattern up in the table of styles
 
-/** The table of wall patterns as a texture: a row for each style, six texels of four numbers. tools/icons/kit.py says what they mean. Beside them, from the seventh texel on, those of all other buildings, from wall-styles.js. */
+/** The table of wall patterns as a texture: a row for each style, six texels of four numbers. tools/icons/kit.py says what they mean. Beside them, from the seventh texel on, those of all other buildings, from wall-styles.js.
+ * No graphics card must take a picture higher than 4,096, so the rows stand in columns of 4,096 side by side, each SPAN texels wide: row 4,096 is at the top of the second column. That gives room for 16,384 rows and more. */
+export const SPAN = 6 + WIDE, DEEP = 4096;
+/** Shader code for where texel k of row `id` (an int) lies in the table. */
+export const cell = (k, id) => `ivec2(${k} + (${id} >> 12) * ${SPAN}, ${id} & 4095)`;
 export function table(styles = []) {
-  const wide = 6 + WIDE, high = Math.max(styles.length, STYLES.length), v = new Float32Array(wide * high * 4); styles.forEach((s, i) => v.set(s, i * wide * 4)); STYLES.forEach((s, i) => v.set(s.numbers, (i * wide + 6) * 4));
+  const columns = Math.max(1, Math.ceil(styles.length / DEEP)), wide = SPAN * columns, high = Math.min(DEEP, Math.max(styles.length, STYLES.length)), v = new Float32Array(wide * high * 4); styles.forEach((s, i) => v.set(s, ((i % DEEP) * wide + Math.floor(i / DEEP) * SPAN) * 4)); STYLES.forEach((s, i) => v.set(s.numbers, (i * wide + 6) * 4));
   const t = new THREE.DataTexture(v, wide, high, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 
@@ -31,7 +35,7 @@ export const STYLED = `
     vec4 c = vec4(rail * (t2.y < 0. ? .5 : 1.), f); c.rgb = mix(c.rgb, slab * (turn.y < 0. ? .45 : 1.), s); c.a = max(c.a, s); return c;
   }
   vec3 styled(int id_, float fit, int by, vec2 at, vec2 wide, float face, vec3 fn) {
-    #define S(k) texelFetch(uStyle, ivec2(k, id_), 0)
+    #define S(k) texelFetch(uStyle, ${cell('k', 'id_')}, 0)
     vec4 a = S(0), b = S(1), wall = S(2), sill = S(3), glass = S(4), more = S(5); int kind = int(a.z + .5); vec2 cell = vec2(a.x * max(fit, .01), a.y), g = vec2(at.x, at.y - more.z) / cell, aa = max(wide / cell, .003);
     vec2 raw = g;
     if (by > 0) {   // windows in groups, see together() in city-worker.js: those of a group move together until only a narrow pier is left between them, and the space between the groups grows

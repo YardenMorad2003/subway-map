@@ -70,7 +70,7 @@ test('trains keep their identity through the whole second', () => {
 });
 
 /** Ordinary towers, as [building number of the city, metres on its record, x, y]: the plain shapes must have their real height. All stand in one square of the Bronx, and none has a taller neighbour. */
-const SQUARE = [1, 4], ORDINARY = [['2091989', 61.9, 3826, 9511], ['2091317', 63.5, 3392, 9459]];
+const SQUARE = [1, 4], ORDINARY = [['2091989', 61.9, 3826, 9511], ['2097050', 61.9, 2154, 9669]];
 const ordinary = () => { const drawn = json('icons.json').list, left = ORDINARY.filter(([, , x, y]) => !drawn.some(b => Math.hypot(b[1] - x, b[2] - y) < 95)); assert.ok(left.length > 1, 'choose other ordinary towers'); return left; };   // one near a drawn building may have been drawn itself
 
 test('packed buildings can be read, and well-known towers have their real height', async () => {
@@ -179,7 +179,7 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
 
 test('famous buildings are sound shapes with walls of their own, and stand nowhere twice', async () => {
   const drawn = json('icons.json'), { styles, list } = drawn, v = await unfold(drawn), names = new Map(list.map(r => [r[0], r])); let at = 0;
-  assert.ok(list.length > 120 && names.size === list.length && styles.length < 8192); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
+  assert.ok(list.length > 120 && names.size === list.length && styles.length <= 16384); for (const s of styles) assert.ok(s.length === 24 && s.every(Number.isFinite) && s[0] > 0 && s[1] > 0 && s[2] >= 0 && s[2] <= 3);
   for (const [name, x, y, high, faces] of list) {
     let top = 0, roofs = 0; assert.ok(Math.abs(x) < 21500 && Math.abs(y) < 20000 && faces > 4, name);
     for (let f = 0; f < faces; f++) { const id = v[at++], n = v[at++]; if (!(id >= 0 && id < styles.length && n > 2)) assert.fail(name); if (!id) roofs++; for (let i = 0; i < n; i++, at += 3) { if (Math.hypot(v[at], v[at + 1]) > 20 * 300 || v[at + 2] < -60) assert.fail(`${name} ${v[at] / 20} ${v[at + 1] / 20} ${v[at + 2] / 20}`); top = Math.max(top, v[at + 2] / 20); } }

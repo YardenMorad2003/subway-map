@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
 import { wet } from './above.js';
-import { OWN } from './icons.js';
+import { OWN, cell } from './icons.js';
 import { made } from './maker.js';
 import { aside, blank } from './ready.js';
 import { slopes } from './sheets.js';
@@ -68,7 +68,7 @@ const plainWalls = tint => new THREE.ShaderMaterial({ side: THREE.DoubleSide, un
       #ifdef TINT
         vec3 lies = position, n = normal; w = vec4(afloat(lies, n) + modelMatrix[3].xyz, 1.); int made = int(tint.a * 255. / 16.); vPaint = pow(made == 5 ? paint.rgb : tint.rgb, vec3(2.2)); vGlass = made == 7 || made == 8 ? 1. : 0.;
       #else
-        float kind = floor(wall.a * 255. / 16. + .5); if (kind == ${OWN}.) { int id = int(look.b * 255. + .5) + 256 * int(floor(look.a * 255. + .5)); vec4 a = texelFetch(uStyle, ivec2(2, id), 0), b = texelFetch(uStyle, ivec2(4, id), 0); vPaint = mix(a.rgb, b.rgb, .4); } else vPaint = pow(wall.rgb, vec3(2.2)) * (.72 + .28 * look.g) * .86; vGlass = position.y > 3. ? 1. : 0.;
+        float kind = floor(wall.a * 255. / 16. + .5); if (kind == ${OWN}.) { int id = int(look.b * 255. + .5) + 256 * int(floor(look.a * 255. + .5)); vec4 a = texelFetch(uStyle, ${cell(2, 'id')}, 0), b = texelFetch(uStyle, ${cell(4, 'id')}, 0); vPaint = mix(a.rgb, b.rgb, .4); } else vPaint = pow(wall.rgb, vec3(2.2)) * (.72 + .28 * look.g) * .86; vGlass = position.y > 3. ? 1. : 0.;
       #endif
       vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `${AIR} uniform vec3 uSunLight, uSkyLight, uHaze; uniform float uDay, uLow; varying vec3 vAt, vPaint; varying float vGlass;
