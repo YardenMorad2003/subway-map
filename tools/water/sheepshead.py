@@ -32,6 +32,7 @@ if __name__ == '__main__':
                 kind, wide = (WAY, 7.6); o = mid + t * s + m * side * (half + wide / 2 + .8); hull = shapely.LineString([o - t * 11, o + t * 11]).buffer(3.6)
                 if hull.intersects(block) or any(hull.distance(h) < 2 for h in hulls): continue
                 hulls.append(hull); tied.append([round(float(o[0]), 1), round(float(o[1]), 1), round(float((math.atan2(t[1], t[0]) + (math.pi if rand.random() < .4 else 0)) % (2 * math.pi)), 3), kind])
+    tied = [b for b in tied if math.hypot(b[0] - 745.5, b[1] + 16286.4) > 5]   # this one came to lie half on the quay
     w['tied'] = [int(v) if v == int(v) else v for b in tied for v in b]
     m = w['moored']; read = lambda k, t: np.frombuffer(base64.b64decode(m[k]), t); fine = read('fine', 'u1').reshape(-1, 2); all_ = np.c_[read('x', '<i2'), read('y', '<i2'), fine, read('turn', 'u1'), read('kind', 'u1')].astype(int); bay = shapely.Polygon(BAY)
     all_ = [r for r in all_.tolist() if not bay.contains(shapely.Point(r[0], r[1]))]; new = []
