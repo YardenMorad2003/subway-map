@@ -376,7 +376,7 @@ ${ROOF}
     const stand = (kind, file, more) => ++c.wait && Promise.resolve(more).then(more => this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL, ...more })).then(g => {
       c.wait--; if (kind === 'city') c.high = g[0]?.high; const low = kind === 'city' ? g[0]?.low : g.low; if (low) { c.low = both(c.low, low); raise(c.low, this.stands.get(k)); this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
-    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, this.small ? null : this.roads.then(all => ({ lanes: lanes(all, i, j, CELL) }), () => null));   // the streets, for the yards
+    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, this.small ? null : Promise.all([this.roads, this.rails ||= fetch(this.base + 'rails.json').then(r => r.json()).catch(() => ({}))]).then(all => ({ lanes: Float32Array.from(all.flatMap(v => [...lanes(v, i, j, CELL)])) }), () => null));   // the streets and railways, for the yards
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`, this.outside(i, j));   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;
