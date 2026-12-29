@@ -331,12 +331,12 @@ function frame(ms, force) {
   if (close) {
     shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300));
   } sun.position.copy(S.sun).multiplyScalar(2200);
-  if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; S.blocked = city.hidden(camera.position, controls.target.x, -controls.target.z, 0, true); }   // a wall in the way, down in the streets
+  if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; const x = controls.target.x, y = -controls.target.z; S.own = city.own(camera.position, x, y); S.blocked = city.hidden(camera.position, x, y, 0, Math.max(S.own, D * Math.sin(controls.getPolarAngle()) - 45), true); }   // a wall right in front of the camera; one farther off stays, as in any city seen from the air, and so do the house that one looks at and the famous ones
   tracks.sink(city.earth.amount, city.lanes.object.visible && D < 1500, D);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
   const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
-  city.blocked = S.blocked; city.see(S.solid, S.blocked && !one ? D * .96 : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid) * sun.shadow.intensity;
+  const clear = S.own ? Math.max(2, (D * Math.sin(controls.getPolarAngle()) - S.own - 2) / 1.25) : D * .96; city.blocked = S.blocked && clear * .94; city.see(S.solid, S.blocked && !one ? clear : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid) * sun.shadow.intensity;
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; surround(D); }
   for (const f of showing()) f.update(controls.target.x, -controls.target.z, D, S.hour, calm ? 0 : dt);
   S.walker?.draw(camera);

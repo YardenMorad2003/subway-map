@@ -263,9 +263,9 @@ ${ROOF}
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows; those of famous buildings step aside for the detail. `less`: 0 for all of it, 1 without what is too thin to be seen, 2 without small faces, 3 only the large ones. Shadows and the mirror leave out level roofs: light that comes in there meets a wall before it leaves the house, and from below nobody sees them. The picture from above, list 4, is of roofs, and of walls only where they lean. */
   dress(m, plain, sees, k = 1, less = this.afar(m.userData.box)) {
     const { parts, boxes, gone, leans } = m.geometry, B = boxes.length / 5, list = m.geometry.groups = m.userData.lists[k] ||= [], far = plain(m.userData.box), by = this.shown ||= []; let n = 0;
-    const put = (start, count, by) => { if (!count) return; const last = list[n - 1]; if (n && last.materialIndex === by && start - last.start - last.count < 900) { last.count = start + count - last.start; return; } const g = list[n++] ||= {}; g.start = start; g.count = count; g.materialIndex = by; };   // a few hundred triangles out of sight cost less than another call
-    for (let i = 0; i < B; i++) by[i] = B > 1 && !sees(boxes, i * 5) || k === 1 && gone?.[i]?.userData.away ? -1 : far || plain(boxes, i * 5) ? 1 : 0;
-    for (let q = less; q < 12 - 2 * less; q++) if (k === 1 || k === 4 || q !== 5 && q !== 6 && q !== 8 && q !== 11) for (let i = 0, at = q * 2; i < B; i++, at += 24) if (by[i] >= 0 && (k !== 4 || q > 3 || leans?.[i])) put(parts[at], parts[at + 1], q < 4 ? by[i] : 1);
+    let apart = false; const put = (start, count, by) => { if (!count) return; const last = list[n - 1]; if (n && !apart && last.materialIndex === by && start - last.start - last.count < 900) { last.count = start + count - last.start; return; } const g = list[n++] ||= {}; g.start = start; g.count = count; g.materialIndex = by; apart = false; };   // a few hundred triangles out of sight cost less than another call, but never those of a famous building that has stepped aside
+    for (let i = 0; i < B; i++) by[i] = k === 1 && gone?.[i]?.userData.away ? -2 : B > 1 && !sees(boxes, i * 5) ? -1 : far || plain(boxes, i * 5) ? 1 : 0;
+    for (let q = less; q < 12 - 2 * less; q++) if (k === 1 || k === 4 || q !== 5 && q !== 6 && q !== 8 && q !== 11) for (let i = 0, at = q * 2; i < B; i++, at += 24) if (by[i] >= 0 && (k !== 4 || q > 3 || leans?.[i])) put(parts[at], parts[at + 1], q < 4 ? by[i] : 1); else if (by[i] === -2 && parts[at + 1]) apart = true;
     list.length = n;
   }
   /** How little of what is in this box can be seen, as `less` for dress(): 1 where a pixel covers more than 70 cm of it, so that parapets and narrow strips don't show, 2 where it covers more than 2 m, 3 more than 4 m. `rough` is for pictures with larger pixels. */
@@ -342,7 +342,7 @@ ${ROOF}
   }
   update(x, y, reach, D, camera) {
     this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D); this.roofLife?.update(D);
-    this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
+    this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked || 0);
     this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
     if (!this.begun) { this.begun = true; this.hand(); }
@@ -400,12 +400,16 @@ ${ROOF}
     const { high } = this.at, X = Math.floor(x / STEP), Y = Math.floor(y / STEP); let top = high ? high[Math.floor((y - j * CELL) / STEP) * WIDE + Math.floor((x - i * CELL) / STEP)] * 2 : 0;
     for (const t of this.towers) { let a = 0, b = t.length / 3; while (a < b) { const m = a + b >> 1, k = m * 3; if (t[k] < X || t[k] === X && t[k + 1] < Y) a = m + 1; else b = m; } if (t[a * 3] === X && t[a * 3 + 1] === Y) top = Math.max(top, t[a * 3 + 2]); } return top;
   }
-  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? With `keep`, what people came to look at is not in the way: the building the place itself lies in, and the famous ones. */
-  hidden(from, x, y, foot = 0, keep = false) {
-    let dx = from.x - x, dy = -from.z - y, own = keep && this.over(x, y) > 0; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
-    for (let d = own ? STEP : STEP * 2; d < far; d += STEP) {
-      const h = foot + d * rise, X = x + dx * d, Y = y + dy * d; if (h > 420) return false; const top = this.over(X, Y);
-      if (own && top) continue; own = false; if (top > h + 3 && !(keep && FAMOUS.some(p => Math.hypot(p.x - X, p.y - Y) < p.r))) return true;
+  /** How far the house that stands at a place goes on toward the camera, with its neighbours unless they are much higher; 0 where there is none. */
+  own(from, x, y) {
+    let dx = from.x - x, dy = -from.z - y, d = 0; const far = Math.hypot(dx, dy), high = this.over(x, y); if (high < 4 || far < 1) return 0; dx /= far; dy /= far;
+    for (; d < far; d += STEP) { const h = this.over(x + dx * d, y + dy * d); if (h < 4 || h > high * 1.3 + 6) break; } return d;
+  }
+  /** Does a city building or landmark tower stand between the camera and a place on the ground, or `foot` metres above it? Looked for from `start` metres on, from there to the camera. With `keep` the famous buildings are not in the way: people came to look at them. */
+  hidden(from, x, y, foot = 0, start = STEP * 2, keep = false) {
+    let dx = from.x - x, dy = -from.z - y; const far = Math.hypot(dx, dy), rise = (from.y - foot) / Math.max(far, 1); dx /= far; dy /= far;
+    for (let d = Math.max(start, STEP * 2); d < far; d += STEP) {
+      const h = foot + d * rise, X = x + dx * d, Y = y + dy * d; if (h > 420) return false; if (this.over(X, Y) > h + 3 && !(keep && FAMOUS.some(p => Math.hypot(p.x - X, p.y - Y) < p.r))) return true;
     }
     return keep && this.over(from.x, -from.z) > from.y + 3;   // never from inside a house
   }
