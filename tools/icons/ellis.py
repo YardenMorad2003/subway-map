@@ -138,9 +138,9 @@ def hall():
     for v in np.linspace(v0 + .3, v1 - 1.5, 6):
         for u, s in ((a + .5, 1), (c - .5, -1)): b.box(u, v, .28, .28, 0, 6.6, L['steel'], False); b.beam((u, v, 6.4), (m, v, 8.0), .2, L['steel'])
     for u in (a, c, m): b.beam((u, v0, 6.6 if u != m else 8.3), (u, v1, 6.6 if u != m else 8.3), .22, L['steel'])
-    shrubs = kit.style('ellis shrubs', tone(.05, .115, .03), kind='solid')
+    shrubs = kit.style('ellis shrubs', tone(.06, .10, .035), kind='solid')
     for u in (-21.4, 2.6):   # six square beds of shrubs beside it, green on top too: the photo is from before the leaves
-        for v in (-27.7, -38.6, -49.6): box(b, u - 1.95, v - 1.95, u + 1.95, v + 1.95, 0, .7, shrubs, shrubs)
+        for v in (-27.7, -38.6, -49.6): box(b, u - 1.95, v - 1.95, u + 1.95, v + 1.95, 0, 1, shrubs, shrubs)
     return b
 
 
