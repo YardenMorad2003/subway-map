@@ -122,18 +122,19 @@ export class Fronts {
     m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
 
-  /** Load the squares around the camera, or around (x, y) until it is known; hide everything while `on` is false, and, if `from` is not 0, what is on walls nearer than that, which are see-through. `have` lists the squares there are, `roads` those with streets. */
+  /** Load the squares around the camera, or around (x, y) until it is known; hide everything while `on` is false, and, if `from` is not 0, what is on walls nearer than that, which are see-through. `have` lists the squares there are, `roads` those with streets; `outside` knows those beyond the city that have fronts. */
   update(x, y, D, on, have, roads, from = 0) {
     if (Math.abs(from - this.from) > 1 || this.shops.value !== this.awned) this.was.x = 1e9; this.from = from; this.awned = this.shops.value;
     this.object.visible = on && D < 2600; if (!this.object.visible) { this.iron.value = 0; return; } const e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], reach = e && e.y > 560 ? 0 : 520, ms = performance.now(); let ready = true;
     for (let i = Math.floor((u - reach) / CELL); i <= Math.floor((u + reach) / CELL); i++) for (let j = Math.floor((v - reach) / CELL); j <= Math.floor((v + reach) / CELL); j++) {
-      const k = i + '_' + j; if (!reach || !have.has(k) || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start;
+      if (!reach || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; const own = i + '_' + j;
+      for (const k of [have.has(own) && own, this.outside?.has(i, j) && own + '_m']) if (k) { let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start; }   // squares by the Hudson have houses on both shores
     }
     this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
   }
   load(k, i, j, roads) {
-    const c = { used: 0, i, j, n: 0 }, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
-    this.ask('fronts', 'd/' + file, { cell: k, roads: roads.has(k) ? 'g/' + file : null, real: 'fronts.json' }).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
+    const c = { used: 0, i, j, n: 0 }, own = i + '_' + j, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
+    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
   }
   /** Sort a square's things by patch, in each those seen from far first. */
   fill(c, list, homes) {

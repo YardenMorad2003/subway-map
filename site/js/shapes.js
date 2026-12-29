@@ -1,6 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
-import { apart, bytes, free } from './bytes.js';
+import { apart, facing, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
@@ -84,12 +84,12 @@ class Pile {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
     this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; for (let k = 0; k < 4; k++) this.wall[n * 4 + k] = b.rgb[k]; this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
-  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs. `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
+  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the walls of the tall ones once more, by the way they face, for shadows from afar (see facing() in bytes.js; `turned` says where each sector begins). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
   done() {
-    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close'])), about = new Float32Array(9 * 14), P = this.position; let at = 0;
+    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, { list: back, starts } = facing(P, tiles.map(t => t.tall)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close']) + back.length); let at = 0;
     const put = (...lists) => { const from = at; for (const l of lists) { index.set(l, at); at += l.length; } return [from, at - from]; }, split = (...lists) => { const [walls, roofs] = apart(P, ...lists); return [...put(walls, roofs), walls.length]; }, where = [...['tall', 'far', 'small'].map(k => tiles.map(t => put(t[k]))), tiles.map(t => split(t.fine, t.close))];
     tiles.forEach((t, k) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0; for (const l of [t.fine, t.close]) for (const v of l) { const x = P[v * 3], up = P[v * 3 + 1], y = -P[v * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (up > top) top = up; } about.set([x0, y0, x1, y1, top, ...where.flatMap(w => w[k])], k * 14); });
-    return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about };
+    index.set(back, at); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned: starts.map(v => v + index.length - back.length) };
   }
 }
 
