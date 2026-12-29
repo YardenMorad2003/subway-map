@@ -175,15 +175,17 @@ export class Water extends THREE.Mesh {
   /** How many pixels high the nearest water in view is at most. Water that houses hide doesn't count, as long as hidden.js looks from the same place. */
   extent(camera, D) {
     const w = this.wetness; if (!w) return 1e3; const { x, y, z } = camera.position, d = new THREE.Vector3(), { cover } = this.city, houses = cover.on && Math.abs(cover.x - x) + Math.abs(cover.y + z) + Math.abs(cover.h - y) < 1; camera.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1, dx = d.x / l, dz = d.z / l, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1, reach = Math.min(16000, 2500 + y * 12); let near = 1e9;
+    const fine = houses && w.dry, lim = innerHeight * (y - LEVEL) / (2 * Math.tan(camera.fov * Math.PI / 360)) / 20; this.span = fine ? 0 : 9;   // lim: water further off than this is under 20 pixels high; span: how wide the water in view is that is nearer, in radians
     const n = Math.ceil(reach / w.size), cx = Math.floor(x / w.size), cy = Math.floor(-z / w.size);
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const k = (j - w.y) * w.w + i - w.x; if (i < w.x || i >= w.x + w.w || j < w.y || j >= w.y + w.h || !(w.bits[k >> 3] >> (k & 7) & 1)) continue;
-      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= near) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; if (houses && cover.box(i * w.size, j * w.size, (i + 1) * w.size, (j + 1) * w.size, 0)) continue;
-      if (houses && w.dry && a < 1900) {   // near enough for hidden.js: ask square by square of 50 m where in it the water is, and whether houses hide that
-        const K = w.k, s = w.size / K, row = w.w * K, small = s * .71; let best = 1e9;
-        for (let q = 0; q < K; q++) for (let p = 0; p < K; p++) { if (w.dry[((j - w.y) * K + q) * row + (i - w.x) * K + p]) continue; const x0 = i * w.size + p * s, y0 = j * w.size + q * s, bx = x0 + s / 2 - x, bz = -(y0 + s / 2) - z, b = Math.hypot(bx, bz); if (b - small >= Math.min(near, best)) continue; if (b > small && Math.abs(Math.atan2(bx * dz - bz * dx, bx * dx + bz * dz)) > half + Math.asin(small / b)) continue; if (cover.box(x0, y0, x0 + s, y0 + s, 0)) continue; best = Math.max(1, b - small); }
-        if (best < near) near = best; continue;
+      const ax = (i + .5) * w.size - x, az = -(j + .5) * w.size - z, a = Math.hypot(ax, az), wide = w.size * .71; if (a - wide >= (fine ? lim : near)) continue; if (a > wide && Math.abs(Math.atan2(ax * dz - az * dx, ax * dx + az * dz)) > half + Math.asin(wide / a)) continue; if (houses && cover.box(i * w.size, j * w.size, (i + 1) * w.size, (j + 1) * w.size, 0)) continue;
+      if (fine && a < 1900) {   // near enough for hidden.js: ask square by square of 50 m where in it the water is, and whether houses hide that
+        const K = w.k, s = w.size / K, row = w.w * K, small = s * .71;
+        for (let q = 0; q < K; q++) for (let p = 0; p < K; p++) { if (w.dry[((j - w.y) * K + q) * row + (i - w.x) * K + p]) continue; const x0 = i * w.size + p * s, y0 = j * w.size + q * s, bx = x0 + s / 2 - x, bz = -(y0 + s / 2) - z, b = Math.hypot(bx, bz); if (b - small >= lim) continue; if (b > small && Math.abs(Math.atan2(bx * dz - bz * dx, bx * dx + bz * dz)) > half + Math.asin(small / b)) continue; if (cover.box(x0, y0, x0 + s, y0 + s, 0)) continue; this.span += s / Math.max(b, s); near = Math.min(near, Math.max(1, b - small)); }
+        continue;
       }
+      this.span = 9;
       near = Math.max(1, a - wide);
     }
     return innerHeight * (y - LEVEL) / near / (2 * Math.tan(camera.fov * Math.PI / 360));
@@ -205,8 +207,8 @@ export class Water extends THREE.Mesh {
     u.uSunLight.value.copy(sun).multiplyScalar(shared.uDay.value); u.uSmear.value = this.image.height / (camera.fov * Math.PI / 180) * 1.5;
     u.uLamps.value = this.city.share < 1 ? 0 : 1; /* a slow device gives up the lamps on the water, see pace.js */ u.uHigh.value = THREE.MathUtils.smoothstep(camera.position.y, 40, 190);   // from the air: calm, grey-green, and hardly a mirror
     const pitch = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(new THREE.Vector3()).y, -1, 1)) - camera.fov * Math.PI / 360, strong = (1 - THREE.MathUtils.smoothstep(camera.position.y, 260, 520)) * (1 - THREE.MathUtils.smoothstep(pitch, .5, .7));
-    if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const go = this.much > 20;   /* a strip of water under 20 pixels high shows no mirror worth 400,000 triangles (it was 10) */ this.beat++; if (!go) { u.uFlip.value = 0; return; }
-    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { if (!force && !([this.city.near, this.city.icons].some(g => g.visible && this.can(g, this.walls)) && this.can(this.city.earth.sky))) { u.uFlip.value = 0; return; } this.old = 0; this.reflect(camera, sun, sky, D, force); } u.uFlip.value = strong;   // not in the same picture as a shadow map, which costs as much
+    if (strong <= 0) { u.uFlip.value = 0; return; } if (force || !(this.beat % 10)) this.much = this.extent(camera, D); const want = this.much > 20 && this.span > .12 ? 1 : 0;   /* and less than 7 degrees wide, a glimpse down a street, neither */   /* a strip of water under 20 pixels high shows no mirror worth 400,000 triangles (it was 10) */ this.beat++; this.fade = force ? want : Math.max(0, Math.min(1, (this.fade ?? want) + (want ? .06 : -.06)));   /* comes and goes over a third of a second, never at once */ if (!this.fade) { u.uFlip.value = 0; return; }
+    this.old = (this.old || 0) + 1; if (force || !u.uFlip.value || this.old >= (this.small ? 4 : 3) && (!busy || this.old > 5)) { if (!force && !([this.city.near, this.city.icons].some(g => g.visible && this.can(g, this.walls)) && this.can(this.city.earth.sky))) { u.uFlip.value = 0; return; } this.old = 0; this.reflect(camera, sun, sky, D, force); } u.uFlip.value = strong * this.fade;   // not in the same picture as a shadow map, which costs as much
   }
   /** Is the program there that draws these things into the mirror? The first time it is ordered. */
   can(o, material = o.material) {
