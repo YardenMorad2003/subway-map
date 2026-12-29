@@ -234,3 +234,59 @@ def more():
 
 _first = build
 def build(): _first(); more()
+
+
+# ---- second part: the Mall's benches and lamps, Jane's Carousel in Brooklyn Bridge Park ----
+MALL = [(-1901, 4443), (-1876, 4529), (-1824, 4703), (-1813, 4740), (-1807, 4761), (-1793, 4807), (-1789, 4822)]   # the middle of the Mall's walk (OpenStreetMap), from the statues in the south to the stair above Bethesda Terrace
+MALL_WIDE, MALL_FROM, MALL_TO = 5.6, 95., 8.   # half the width of the walk; benches begin this far from the south end and stop this far before the north end
+LAMPGREEN, GLASS_, BENCHWOOD, BENCHIRON = tone('2f3a33', 'matt'), tone('f6e7bf', 'lamp'), tone('5f4a36', 'wood'), tone('2c2f2e', 'matt')
+
+
+def along(line, every, start=0., end=0.):
+    """Places every so many metres along a line, with the way the line runs there."""
+    l = shapely.LineString(line); n = int((l.length - start - end) / every); out = []
+    for i in range(n + 1): s_ = start + i * every; p = np.array(l.interpolate(s_).coords[0]); q = np.array(l.interpolate(min(s_ + 1, l.length)).coords[0]) - np.array(l.interpolate(max(s_ - 1, 0)).coords[0]); out.append((p, unit(q)))
+    return out
+
+
+def mall(q):
+    """The Mall: a row of benches along both edges of the walk, and the park's lamps between them. That benches line the Mall is real; where each one and each lamp stands is made up."""
+    s = Solid(); c = np.mean(MALL, 0)
+    for p, d in along(MALL, 2.3, MALL_FROM, MALL_TO):
+        e = np.array([-d[1], d[0]])
+        for g in (1, -1):
+            o = p - c + e * g * (MALL_WIDE - .45); f = -e * g; P = lambda u, v, z: (*(o + d * u + f * v), z)   # f: the way the bench looks
+            seat = [P(-.95, -.22, .43), P(.95, -.22, .43), P(.95, .24, .43), P(-.95, .24, .43)]; s.face(seat if g < 0 else seat[::-1], BENCHWOOD); back = [P(-.95, -.24, .45), P(.95, -.24, .45), P(.95, -.34, .88), P(-.95, -.34, .88)]; s.sheet(back, BENCHWOOD)
+            if q == 0:
+                front = [P(-.95, .24, .43), P(.95, .24, .43), P(.95, .24, .37), P(-.95, .24, .37)]; s.sheet(front, BENCHWOOD)
+                for u in (-.9, .9): s.sheet([P(u, .22, 0), P(u, .22, .43), P(u, -.24, .43), P(u, -.34, .88), P(u, -.3, 0)], BENCHIRON)
+    for i, (p, d) in enumerate(along(MALL, 24., 30., 6.)):
+        e = np.array([-d[1], d[0]])
+        for g in (1, -1):
+            x, y = p - c + e * g * (MALL_WIDE + .5) + d * (6 if g > 0 else -6); n = [6, 4][q]; s.turned([(.16, 0), (.13, .5), (.06, .7), (.05, 2.9), (.1, 3.0)], n, LAMPGREEN, x, y); s.turned([(.1, 3.0), (.24, 3.25), (.22, 3.55), (.05, 3.7)], n, GLASS_, x, y); s.turned([(.25, 3.55), (.03, 3.85)], n, LAMPGREEN, x, y, 'b')
+    return s
+
+
+def janes(q):
+    """Jane's Carousel under the Brooklyn Bridge: a carousel of 1922 in a square house of clear panes with a flat white roof (2011). Outline and height from OpenStreetMap; the horses are plain shapes."""
+    s = Solid(); w = 10.85; h = 7.; clear, frame, white = tone('b9cdd0', 'glass'), tone('d9dcda', 'metal'), tone('eceeed', 'matt'); n = [20, 10][q]
+    s.box(-w, w, -w, w, h - .45, h, white); s.box(-w, w, -w, w, 0, .12, tone('8f8c84', 'stone'))
+    for a, b in (((-w, -w), (w, -w)), ((w, -w), (w, w)), ((w, w), (-w, w)), ((-w, w), (-w, -w))):
+        a, b = np.array(a, float), np.array(b, float); m = [6, 2][q]
+        for i in range(m):
+            u, v = a + (b - a) * i / m, a + (b - a) * (i + 1) / m
+            if q == 0: s.beam((*u, .12), (*u, h - .45), .14, frame)
+            if not (q == 0 and i in (2, 3) and a[1] == -w and b[1] == -w): s.sheet([(*u, .12), (*v, .12), (*v, h - .45), (*u, h - .45)], clear)   # two panes stand open to the river walk
+    # the carousel: a round floor, a tent roof on a middle drum, horses in two rings
+    s.turned([(7.6, .12), (7.6, .4)], n, tone('7a5a3c', 'wood'), 0, 0, 'b'); s.turned([(1.5, .4), (1.5, 4.3)], 8, tone('c9b98f', 'matt')); s.turned([(7.9, 4.2), (7.9, 4.7)], n, tone('b5402f', 'matt')); s.turned([(7.9, 4.7), (.3, 6.1)], n, tone('d8c9a1', 'matt'), 0, 0, 'b')
+    horse = [tone(c_, 'matt') for c_ in ('e8e2d2', '6b4a33', '2f2c2a', 'b98a52')]
+    for r, k, off in ((6.6, [16, 8][q], 0.), (4.9, [12, 0][q], .25)):
+        for i in range(k):
+            v = (i + off) / k * 2 * np.pi; x, y = r * np.cos(v), r * np.sin(v); t = np.array([-np.sin(v), np.cos(v)]); z = 1.0 + .35 * (i % 2); s.beam((x, y, .4), (x, y, 4.3), .05, frame); s.beam((*(np.array([x, y]) - t * .75), z + .45), (*(np.array([x, y]) + t * .75), z + .45), .34, horse[i % 4], .5, True); s.beam((*(np.array([x, y]) + t * .7), z + .6), (*(np.array([x, y]) + t * 1.05), z + 1.15), .2, horse[i % 4], .26, True)
+    return s
+
+
+_second = build
+def build():
+    _second(); c = np.mean(MALL, 0); part('the mall', (mall(0), 260), (mall(1), 700), shade=False, step=.02); put('the mall', round(c[0], 1), round(c[1], 1))
+    two("jane's carousel", janes, 400, 4000, -3580.5, -2839.1, level=False); GONE.append([[-3591.4, -2828.2], [-3591.4, -2849.9], [-3569.7, -2850.0], [-3569.7, -2828.2]])
