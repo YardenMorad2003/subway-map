@@ -1,6 +1,6 @@
 // Fronts of the houses across the Hudson (site/js/street-walls.js), and whether what we know of the houses outside the city still fits their lists.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib'; import { STYLES } from '../site/js/wall-styles.js';
-const { FRONT, NO_DOOR, SHOPS, SIDE, Streets, curbs, dressed, known, lanes, level, steep } = await import('../site/js/street-walls.js'); const D = new URL('../site/data/', import.meta.url), json = f => JSON.parse(fs.readFileSync(new URL(f, D))), raw = t => zlib.inflateRawSync(Buffer.from(t, 'base64'));
+const { FRONT, NO_DOOR, SHOPS, SIDE, Streets, curbs, dressed, known, lanes, level, steep, towards } = await import('../site/js/street-walls.js'); const D = new URL('../site/data/', import.meta.url), json = f => JSON.parse(fs.readFileSync(new URL(f, D))), raw = t => zlib.inflateRawSync(Buffer.from(t, 'base64'));
 
 test('a row of houses has its doors on the street and none between neighbours or at the back', () => {
   const box = (x, y, w, d) => [x, y, x + w, y, x + w, y + d, x, y + d], rings = [box(100, 109, 6, 14), box(106, 109, 6, 14), box(112, 109, 6, 14), box(100, 140, 6, 12)], s = new Streets(rings, new Float32Array([0, 100, 118, 100, 3, 118, 100, 300, 100, 3, 126, 0, 126, 130, 3]));
@@ -28,4 +28,13 @@ test('there is a byte for each house: else the count of houses changed, see tool
   const about = { ...json('fronts-nj.json') }, roofs = {}; for (const f of fs.readdirSync(new URL('r/', D))) Object.assign(roofs, json('r/' + f)); let bad = [];
   for (const kind of 'mf') for (const f of fs.readdirSync(new URL(kind + '/', D))) for (const [k, v] of Object.entries(json(`${kind}/${f}`))) { const b = raw(v), n = b.readUInt32LE(0) + b.readUInt32LE(4), own = kind === 'f' ? k + 'f' : k; for (const list of [about, roofs]) if (list[own] && raw(list[own]).length !== n) bad.push(own); }
   assert.deepEqual(bad.slice(0, 8), []);
+});
+test('a house further out has its door on the side of its street', () => {
+  const house = [0, 0, 10, 0, 10, 14, 0, 14]; for (const [code, wall] of [[1, 1], [5, 2], [8, 3], [12, 0]]) assert.deepEqual([...towards(house, code).walls].map((v, i) => v === 128 ? i : -1).filter(i => i >= 0), [wall]);
+  assert.equal(towards(house, 0), null); assert.equal(towards(house, 5).walls.filter(v => v).length, 1);
+});
+test('each house further out has its four bits: else the count of houses changed, see tools/metro/doors.py', () => {
+  const sides = {}, bad = []; let some = 0, all = 0; for (const f of fs.readdirSync(new URL('e/', D))) Object.assign(sides, json('e/' + f));
+  for (const f of fs.readdirSync(new URL('m/', D))) for (const [k, v] of Object.entries(json('m/' + f))) { if (!sides[k]) continue; const b = raw(v), n = b.readUInt32LE(0) + b.readUInt32LE(4), own = raw(sides[k]); if (own.length !== n + 1 >> 1) bad.push(k); all += n; for (const c of own) some += (c & 15 ? 1 : 0) + (c > 15 ? 1 : 0); }
+  assert.deepEqual(bad.slice(0, 8), []); assert.ok(some > all * .8, `${some} of ${all}`);
 });

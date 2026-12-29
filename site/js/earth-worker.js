@@ -19,10 +19,15 @@ async function sheet(url) {
 const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile';
 const col = (x, z) => (x / KX + LON0 + 180) / 360 * 2 ** z, row = (y, z) => (1 - Math.asinh(Math.tan((y / KY + LAT0) * Math.PI / 180)) / Math.PI) / 2 * 2 ** z;
 const CURVE = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** .92);
+/** Tiles wait their turn here, not in the browser: a view asks for up to 250, New York State's server sends six at a time (three for each of our two workers), and the 15 seconds after which one counts as lost would run while it waits. From far away or on a slow line that once shut out whole suburbs. */
+const lines = {}; function turn(url, go) {
+  const host = url.split('/')[2], l = lines[host] ||= { free: /ny\.gov/.test(host) ? 3 : 24, wait: [] }, next = () => { const f = l.wait.shift(); if (f) f(); else l.free++; };
+  return new Promise(ok => { if (l.free) { l.free--; ok(); } else l.wait.push(ok); }).then(go).then(async r => { const b = r.ok ? await r.blob() : null; return { ok: r.ok, status: r.status, headers: r.headers, blob: () => b }; }).finally(next);
+}
 /** One of them, still packed; null where there is none. The last ones are kept, because pieces side by side share tiles: up to 15 MB on computers, 1 MB on phones. */
 const kept = new Map(); let most = 900;
 function tile(url) {
-  let t = kept.get(url); if (t) { kept.delete(url); kept.set(url, t); return t; } t = fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
+  let t = kept.get(url); if (t) { kept.delete(url); kept.set(url, t); return t; } t = turn(url, () => fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) })).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
   t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > most) kept.delete(kept.keys().next().value); return t;
 }
 /** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out; `box`: only those that touch it. */

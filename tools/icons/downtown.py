@@ -1,5 +1,6 @@
 """Lower Manhattan: the World Trade Center, Brookfield Place, Gehry's rippling tower, the stacked boxes of Leonard Street."""
 import numpy as np
+import shapely
 
 from kit import Building, circle, drawn, modelled, place, plain, rect, style
 
@@ -10,9 +11,22 @@ def one_wtc():
     for i in range(4):   # square at the foot, a square turned by 45 degrees at the top, eight tall triangles between
         j = (i + 1) % 4; b.face([(*low[i], 57), (*low[j], 57), (*high[i], 413)], glass); b.face([(*low[j], 57), (*high[j], 413), (*high[i], 413)], glass)
         for p, q in ((low[i], high[i]), (low[j], high[i])): b.beam((*p, 57), (*q, 413), .7, edge)
-    b.prism(high, 413, 417, edge); b.prism(circle(0, 0, 17, 28), 419, 421.5, ring, ring, floor=ring); b.prism(circle(0, 0, 11, 20), 424, 426, ring, ring, floor=ring)
-    for a in range(0, 360, 60): x, y = np.cos(np.radians(a)), np.sin(np.radians(a)); b.beam((16 * x, 16 * y, 417), (10 * x, 10 * y, 425), .5, mast); b.beam((10 * x, 10 * y, 426), (0, 0, 462), .35, mast)
-    b.loft([(417, circle(0, 0, 2.6, 10)), (455, circle(0, 0, 2.2, 10)), (456, circle(0, 0, 1.7, 10)), (495, circle(0, 0, 1.3, 10)), (496, circle(0, 0, .9, 10)), (530, circle(0, 0, .5, 10)), (541.3, circle(0, 0, .1, 10))], mast); return b
+    # the roof as the laser scan of 2017 has it: open to a floor 10 m down, four blocks of cooling fans (crowns.txt), over them a steel ring in three steps, four piers with cables to the mast
+    q = lambda p: np.asarray(p, float) @ np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]]); t = np.radians(18.1); deep = style('wtc1 pit', '55585a', kind='solid'); hole = circle(0, 0, 16, 24)
+    b.prism(high, 413, 417, edge, False); b.flat(high, 417, None, [hole]); b.flat(hole, 406.6)
+    for u, v in zip(hole, np.roll(hole, -1, 0)): b.wall(v, u, 406.6, 417, deep)
+    for (x0, y0), (x1, y1) in (((4.1, 10.8), (11.2, 4.1)), ((-1.7, 11.6), (-9.1, 4.1)), ((-1.7, -9.9), (-10.3, -2.5)), ((3.7, -9.9), (10.3, -1.2))):
+        m, n = np.sign(x1) * 17, np.sign(y0) * 17; g = shapely.Polygon([(x0, y0), (x1, y1), (m, y1), (m, n), (x0, n)]).intersection(shapely.Polygon(circle(0, 0, 15.9, 24))); b.prism(q(np.array(g.exterior.coords)[:-1]), 406.6, 415.8, deep)
+    for r, s, z in ((16, 16.5, 426.6), (18.9, 19.4, 426.6), (19.2, 20.5, 423.3), (20.3, 21.7, 419.9)):
+        i, o = circle(0, 0, r, 32), circle(0, 0, s, 32)
+        for k in range(32): m = (k + 1) % 32; b.flat([i[k], o[k], o[m], i[m]], z, ring); b.wall(o[k], o[m], z - .7, z, ring); b.wall(i[m], i[k], z - .7, z, ring)
+    for u in circle(0, 0, 1, 64): v = np.array([-u[1], u[0]]) * .2; b.flat([u * 16.4 - v, u * 19 - v, u * 19 + v, u * 16.4 + v], 426.5, ring)
+    for p, i, o in zip(circle(0, 0, 1, 24), circle(0, 0, 17.4, 24), circle(0, 0, 21, 24)): b.beam((*o, 417), (*i, 426), .3, ring, up=(*p, 0))
+    for k in range(4):
+        u = circle(0, 0, 1, 4, 18.1)[k]; v = np.array([-u[1], u[0]]); b.prism([u * 10.8 - v * 2.4, u * 16.6 - v * 2.4, u * 16.6 + v * 2.4, u * 10.8 + v * 2.4], 426, 427, ring, ring)
+        for w in (-2, 2): b.beam((*(u * 11.2 + v * w), 406.6), (*(u * 11.2 + v * w), 426), .5, mast)
+        b.beam((*(u * 11.5), 427), (*(u * 2), 457), .3, mast)
+    b.loft([(z, circle(0, 0, r, 10)) for r, z in ((2.6, 406.6), (2.2, 456.4), (3.2, 456.5), (3.2, 458.8), (2.3, 458.9), (2.2, 483), (1.9, 484), (1.9, 495), (1.4, 496), (1.3, 520), (.8, 521), (.6, 538), (.1, 541.3))], mast); return b
 
 
 def three_wtc():

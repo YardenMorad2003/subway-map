@@ -1,8 +1,9 @@
 """Parks cars along the streets of New Jersey, for the cars seen from the air: adds squares to site/data/v/ and lists them as `v` in site/data/index.json.
 
-usage: python3 tools/life/jersey.py site/data        (after tools/streets/jersey.py; again after tools/life/far.mjs, which writes site/data/v/ anew)
+usage: python3 tools/life/jersey.py site/data [CARS-NJ.npz]        (after tools/streets/jersey.py; again after tools/life/far.mjs, which writes site/data/v/ anew)
 All of it is made up: which places are taken (about four of five in Hoboken, Jersey City and Union City, two of five further out), and the cars, which are drawn by lot from those that stand in Queens.
 The packed form is the one of site/js/far-cars-data.js. 64 is added to the look of these cars: no better shapes take over close by (cars.js knows only the streets of the city), so far-cars.js draws them down to 45 m.
+CARS-NJ.npz: the cars that tools/life/lots.py found in the parking lots there; those are real places, and colours about right. Without it the lots stay as empty as the ground's photo shows them.
 """
 import base64
 import collections
@@ -47,12 +48,18 @@ for n, (k, kind, p) in enumerate(all_):
             P.append(np.stack([ax + u * s + v * off * side, ay + v * s - u * off * side, np.full(len(s), np.arctan2(v, u)), np.full(len(s), float(side)), s], 1)); K.append(np.full(len(s), row)); L.append(np.full(len(s), n)); row += 1
 P, K, L = np.concatenate(P), np.concatenate(K), np.concatenate(L); C = np.array([f'{i}_{j}' for i, j in np.floor(P[:, :2] / CELL).astype(int)])   # main streets run on beyond their square
 a, b = tree.query(shapely.points(P[:, :2]), predicate='dwithin', distance=8.5); bad = np.isin(C, [*city]); bad[a[b != L[a]]] = True   # not at a corner
-P, K, C = P[~bad], K[~bad], C[~bad]; files = collections.defaultdict(dict); total = 0
+P, K, C = P[~bad], K[~bad], C[~bad]; own_look = np.full(len(P), -1)
+if len(sys.argv) > 2:
+    TINTS = np.array([[int(t[i:i + 2], 16) for i in (0, 2, 4)] for t in 'e4e6e5 101114 4c5156 a2a7aa 1f3f6c 4c6d92 7f1a1c 2b4a3c 9a8f7c'.split()], float)   # as in site/js/far-cars-data.js
+    q = np.load(sys.argv[2])['cars'].astype(float); c = np.array([f'{i}_{j}' for i, j in np.floor(q[:, :2] / CELL).astype(int)]); here = np.isin(c, C) & ~np.isin(c, [*city]); q, c = q[here], c[here]
+    grey = q[:, 4:7].mean(1, keepdims=True); tint = (np.linalg.norm(TINTS[None] - (grey + (q[:, 4:7] - grey) * 1.5)[:, None], axis=2) + luck.random((len(q), len(TINTS))) * 14).argmin(1); shape_ = luck.choice(3, len(q), p=[.46, .47, .07])
+    P = np.concatenate([P, np.stack([*q[:, :3].T, np.where(luck.random(len(q)) < .5, 1., -1.), np.zeros(len(q))], 1)]); K = np.concatenate([K, row + np.arange(len(q))]); C = np.concatenate([C, c]); own_look = np.concatenate([own_look, tint + 12 * shape_]); print(len(q), 'cars in parking lots')
+files = collections.defaultdict(dict); total = 0
 two = lambda v: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.asarray(v).astype(int)); one = lambda v: np.asarray(v).astype(np.uint8).tobytes()
 for k in np.unique(C):
     i, j = map(int, k.split('_')); q = C == k; p, r = P[q], K[q]; new = np.r_[True, (np.diff(r) != 0) | (np.diff(p[:, 4]) > 50)]; first = np.flatnonzero(new); many = np.diff(np.r_[first, len(p)]); w = np.repeat(np.arange(len(first)), many); place = np.arange(len(p)) - first[w]
     split = place // 250; new = new | (split != np.r_[0, split[:-1]]); first = np.flatnonzero(new); many = np.diff(np.r_[first, len(p)]); w = np.repeat(np.arange(len(first)), many); gap = np.where(new, 0, np.round(np.r_[0, np.diff(p[:, 4])] * 5))
-    look = luck.choice(kinds, len(p)) + ALONE + np.where((p[:, 3] < 0) ^ (luck.random(len(p)) < .06), 128, 0); x, y = (p[first, 0] - i * CELL) * 16, (p[first, 1] - j * CELL) * 16
+    o = own_look[q]; look = np.where(o < 0, luck.choice(kinds, len(p)), o) + ALONE + np.where((p[:, 3] < 0) ^ (luck.random(len(p)) < .06), 128, 0); x, y = (p[first, 0] - i * CELL) * 16, (p[first, 1] - j * CELL) * 16
     raw = np.array([len(first), len(p), 0, 0], '<u4').tobytes() + two(np.clip(np.round(x), 0, 65535)) + two(np.clip(np.round(y), 0, 65535)) + two(np.round((p[first, 2] / 2 / np.pi + 2) * 4096).astype(int) & 4095) + one(many) + one(gap) + one(look)
     z = zlib.compressobj(9, zlib.DEFLATED, -15); files[f'{i // FILES}_{j // FILES}'][k] = base64.b64encode(z.compress(raw) + z.flush()).decode(); total += len(p)
 index['v'] = sorted(set(C.tolist())); old = 0

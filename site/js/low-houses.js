@@ -46,7 +46,8 @@ export function pitched(r, h, seed, sign, size) {
   else { const w = wings(t, size); if (w) ({ list, left } = w); else { const b = [Math.min(...t.U), Math.max(...t.U), Math.min(...t.V), Math.max(...t.V)]; if (size < (b[1] - b[0]) * (b[3] - b[2]) * .86) return null; list = [b]; left = size * .1; } }
   if (!list.length) return null; const [a, b, c, d] = list[0], wide = Math.min(b - a, d - c), long = Math.max(b - a, d - c); if (wide > 17) return null;
   const across = sign === 2 && wide > long * .62 || !sign && wide > long * .8 && one < .5, half = (across ? long : wide) / 2, hipped = !across && (sign === 3 ? .75 : wide > long * .86 ? .4 : .22) > two;
-  const steep = Math.min((size < 45 ? .42 : hipped ? .5 : .62) + .22 * three, h * .62 / half), eaves = Math.max(h - steep * half * .55, 2.1), slopes = [], gables = [], xyz = (u, v, z) => [u * t.c - v * t.s, u * t.s + v * t.c, z];
+  let steep = Math.min((size < 45 ? .42 : hipped ? .5 : .62) + .22 * three, h * .62 / half), eaves = Math.max(h - steep * half * .55, 2.1); const lift = size > 50 ? Math.min(2.75 - eaves, (steep - .22) * half) : 0; if (lift > 0) { eaves += lift; steep -= lift / half; }   // walls under 2.7 m have no room for a window: the ridge stays where it is, the roof gets flatter
+  const slopes = [], gables = [], xyz = (u, v, z) => [u * t.c - v * t.s, u * t.s + v * t.c, z];
   list.forEach(([a, b, c, d], k) => {
     let turn = b - a < d - c; if (!k && across) turn = !turn; const half = (turn ? b - a : d - c) / 2, top = eaves + steep * half, mid = turn ? (a + b) / 2 : (c + d) / 2, [from, to] = turn ? [c, d] : [a, b], o = OVER, drop = eaves - steep * o, at = (along, off, z) => turn ? xyz(mid - off, along, z) : xyz(along, mid + off, z);
     const hip = hipped && to - from > half * 1.7 ? half : 0, e0 = from - (hip ? o : o * .6), e1 = to + (hip ? o : o * .6), r0 = hip ? Math.min(from + hip, (from + to) / 2) : e0, r1 = hip ? Math.max(to - hip, (from + to) / 2) : e1, w = half + o;

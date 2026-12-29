@@ -448,6 +448,9 @@ export function garden(m) {
   m.solid(() => circle(63.5).forEach(w => w.quad([[0, 36, 0], [w.L, 36, 0], [w.L, 40, 0], [0, 40, 0]], [0, 0, 1], k.high, { uv: [[0, 0], [2, 0], [2, 1], [0, 1]], seed: 1 + Math.floor(m.random() * 250), open: .8 }))); disc(63.4, 66.02, 40, rim, false);
   circle(66).forEach(w => { const L = w.L; m.solid(() => w.mould(0, L, 40, [[0, 0], [.05, .02], [.05, .5], [0, .56], [0, 3.3], [.06, 3.36], [.06, 3.98], [-.6, 4.03]], rim, { lid: false })); if (m.fine) w.block(-.04, .04, 40.6, 43.3, .012, k.steel, { shade: false }); });
 
+  // The walls between the steps of the roof, up to where the simple building goes on (halls.py has their radii and heights): rim, disc and hub.
+  for (const [r, n, z, out] of [[61.9, 48, 42.5, 0], [48.4, 48, 42.5, 1], [9, 12, 41.4, 0], [6.8, 12, 41.4, 1]]) { const at = i => [CX + r * Math.cos(i / n * 2 * Math.PI), CY + r * Math.sin(i / n * 2 * Math.PI)]; for (let i = 0; i < n; i++) { const a = at(out ? i : i + 1), b = at(out ? i + 1 : i); m.poly([[...a, z], [...b, z], [...b, 44.03], [...a, 44.03]], rim); } }
+
   /** Panels with ribs on their joints; one face for each, because a face is shaded as a whole. */
   const ribbed = (w, z0, z1) => { const n = Math.max(1, Math.round(w.L / 2.13)), g = w.L / n, us = [0, ...Array.from({ length: n }, (_, i) => (i + .5) * g), w.L]; for (let i = 0; i < us.length - 1; i++) w.panel(us[i], us[i + 1], z0, z1, cast); if (m.fine) for (const u of us.slice(1, -1)) w.block(u - .15, u + .15, z0 + .5, z1 - 1, .2, rib, { skip: 'tb' }); };
 

@@ -1,10 +1,13 @@
 """Finds the cars in the city's parking lots, one by one, in the city's photo of 2024 (22 cm a pixel).
 
-usage: python3 tools/life/lots.py WORK CARS.npz      about 900 MB and half an hour on four cores; needs numpy, shapely and opencv; then tools/life/lots_put.py
-Sources: the outlines of the lots, "NYC Planimetric Database: Parking Lot" (data.cityofnewyork.us, 7cgt-uhhz), and the tiles of NYC_Orthos_2024, both by the NYC Office of Technology and Innovation.
+usage: python3 tools/life/lots.py WORK CARS.npz                  the city: about 900 MB and half an hour on four cores; needs numpy, shapely and opencv; then tools/life/lots_put.py
+       python3 tools/life/lots.py WORK CARS-NJ.npz site/data     New Jersey's lots on OpenStreetMap, in the state's photo of 2020 (needs osmium, too)
+Sources: the outlines of the lots, "NYC Planimetric Database: Parking Lot" (data.cityofnewyork.us, 7cgt-uhhz), and the tiles of NYC_Orthos_2024, both by the NYC Office of Technology and Innovation; for New Jersey OpenStreetMap (ODbL) and
+Orthos_Natural_2020 by the NJ Office of GIS, taken in the spring of 2020, when many lots stood empty.
 How: each lot's photo is turned so that the main lines of the lot stand upright. A car is where both long sides and both ends show an edge, as far apart as a car is long and wide, and what lies between them differs from the
 asphalt. Checked by eye in some thirty lots: most cars are found, few in deep shade; a row of trash containers or a wall may pass for a car. Buses and trailers, whose roofs are even over more than 7.6 m, are left out, and what stands among three of them.
 Holds for each car: x, y (map metres), the line it stands along (radians, 0 = east), how sure, red, green, blue of its roof."""
+import json
 import math
 import os
 import subprocess
@@ -110,21 +113,42 @@ def one(a):
     return out
 
 
-def main(work,out):
-    os.makedirs(work,exist_ok=True); lots=work+'/lots.geojson'; src=work+'/t19'
-    if not os.path.exists(lots): urllib.request.urlretrieve('https://data.cityofnewyork.us/resource/7cgt-uhhz.geojson?$limit=60000',lots)
-    g=[]
-    for s in shapely.from_geojson(open(lots).read()).geoms: g+=[p for p in shapely.get_parts(shapely.make_valid(shapely.transform(s,lambda c:np.c_[(c[:,0]+73.95)*84478,(c[:,1]-40.73)*111049]))) if p.area>300 and p.buffer(-2.5).area>60]
+def flat(shapes): return [p for s in shapes for p in shapely.get_parts(shapely.make_valid(shapely.transform(s,lambda c:np.c_[(c[:,0]+73.95)*84478,(c[:,1]-40.73)*111049]))) if p.geom_type=='Polygon' and p.area>300 and p.buffer(-2.5).area>60]
+def city(work):
+    f=work+'/lots.geojson'
+    if not os.path.exists(f): urllib.request.urlretrieve('https://data.cityofnewyork.us/resource/7cgt-uhhz.geojson?$limit=60000',f)
+    return flat(shapely.from_geojson(open(f).read()).geoms)
+def jersey(work,site):
+    """parking lots on OpenStreetMap, in the squares of New Jersey whose streets we have"""
+    import osmium
+    f=work+'/ny.osm.pbf'; found=[]; wkb=osmium.geom.WKBFactory()
+    if not os.path.exists(f): urllib.request.urlretrieve('https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf',f)
+    class Read(osmium.SimpleHandler):
+        def area(self,a):
+            if a.tags.get('amenity')=='parking' and a.tags.get('parking','surface') in ('surface','yes') or a.tags.get('landuse')=='vehicle_storage':
+                try: found.append(shapely.from_wkb(bytes.fromhex(wkb.create_multipolygon(a))))
+                except RuntimeError: pass   # an outline that does not close
+    Read().apply_file(f,locations=True); index=json.load(open(site+'/index.json')); have=set(index['o'])|set(index['v'])|set(index['g']); near=shapely.STRtree(city(work)); out=[]
+    for p in flat(found):
+        x,y=p.centroid.coords[0]
+        if x<-3500 and f'{int(x//2000)}_{int(y//2000)}' in have and not len(near.query(p,'intersects')): out.append(p)
+    return out
+def even(rgb):
+    """Colours without the blue of the shade: for each brightness the most common tint counts as grey. Black paint, which the air makes a dark grey in the photo, is black again."""
+    light=rgb.mean(1); steps=np.arange(0,256,12); at=[np.median((rgb-light[:,None])[(light>=s)&(light<s+24)],0) if ((light>=s)&(light<s+24)).sum()>50 else np.zeros(3) for s in steps]
+    return np.clip((rgb-np.stack([np.interp(light,steps+12,[a[c] for a in at]) for c in range(3)],1)-45)*1.158+15,0,255)
+def main(work,out,site=None):
+    os.makedirs(work,exist_ok=True); src=work+('/nj19' if site else '/t19'); g=jersey(work,site) if site else city(work)
     want=set()
     for p,_ in (q for p in g for q in parts(p)): x0,y0,x1,y1=p.bounds; a,b=px(x0-4,y1+4); c,d=px(x1+4,y0-4); want|={(i,j) for i in range(int(a//256),int(c//256)+1) for j in range(int(b//256),int(d//256)+1)}
-    subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','photo','tiles.py'),'nyc','19',src],input='\n'.join(f'{a},{b}' for a,b in sorted(want)),text=True,check=True)
+    subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','photo','tiles.py'),'nj' if site else 'nyc','19',src],input='\n'.join(f'{a},{b}' for a,b in sorted(want)),text=True,check=True)
     cv2.setNumThreads(1); t=time.time()
     with Pool() as pool: found=[q for r in pool.imap_unordered(one,[(*a,src) for p in g for a in parts(p)],chunksize=20) for q in r if q[0]!='bad']
     a=np.array(found); a=a[np.argsort(-a[:,3])]; P=shapely.points(a[:,0],a[:,1]); i,j=shapely.STRtree(P).query(P,'dwithin',distance=1.75); drop=np.zeros(len(a),bool)
     for q,r in sorted(zip(i,j)):
         if q<r and not drop[q]: drop[r]=True
     a=a[~drop]; P=shapely.points(a[:,0],a[:,1]); w=shapely.STRtree(P[a[:,7]>0]); near=lambda m: np.bincount(w.query(P,'dwithin',distance=m)[0],minlength=len(a)); a=a[(near(3.)==0)&(near(14.)<3)]
-    np.savez_compressed(out,cars=a[:,:7].astype(np.float32)); print(len(a),'cars',round(time.time()-t),'s')
+    a[:,4:7]=even(a[:,4:7]); np.savez_compressed(out,cars=a[:,:7].astype(np.float32)); print(len(a),'cars',round(time.time()-t),'s')
 
 
-if __name__=='__main__': main(*sys.argv[1:3])
+if __name__=='__main__': main(*sys.argv[1:4])

@@ -26,13 +26,14 @@ export function walls({ nu, nw, W, H, put: place }, step) {
   }
   return out;
 }
-/** Goes through the buildings of icons.json: each({ ox, oy, tall, F, faces, feet, k }), with `F` and `faces` as grid() wants them and the style of each face as its last number; `feet`: how many metres of its walls stand on the ground. From style `last` on come parapets and small things on roofs, which nobody misses from afar. */
+const broad = (v, at, n) => { let low = 1e9, high = -1e9, size = 0; for (let i = 0, a = at + n * 3 - 3; i < n; i++) { const b = at + i * 3; low = Math.min(low, v[b + 2]); high = Math.max(high, v[b + 2]); size += v[a] * v[b + 1] - v[b] * v[a + 1]; a = b; } return high - low < 40 && Math.abs(size) > 80 * 400; };
+/** Goes through the buildings of icons.json: each({ ox, oy, tall, F, faces, feet, k }), with `F` and `faces` as grid() wants them and the style of each face as its last number; `feet`: how many metres of its walls stand on the ground. From style `last` on come parapets and small things on roofs, which nobody misses from afar, but also the roofs of newer buildings, which the photo does not show yet: what is level there and larger than 40 m2 counts as a roof. */
 export function houses(list, v, last, each) {
   let at = 0, F = new Float64Array(9e3);
   list.forEach(([, ox, oy, tall, many], k) => {
     const faces = []; let q = 0, feet = 0;
     for (let f = 0; f < many; f++) {
-      const id = v[at++], n = v[at++], from = q; if (id >= last) { at += n * 3; continue; } if ((q + n) * 3 > F.length) { const w = new Float64Array(F.length * 2 + n * 3); w.set(F); F = w; } let low = 1e9; for (let i = 0; i < n; i++, at += 3, q++) { F[q * 3] = ox + v[at] / 20; low = Math.min(low, F[q * 3 + 1] = v[at + 2] / 20); F[q * 3 + 2] = -oy - v[at + 1] / 20; }
+      const own = v[at++], n = v[at++], from = q, id = own < last ? own : 0; if (id < own && !(n > 2 && broad(v, at, n))) { at += n * 3; continue; } if ((q + n) * 3 > F.length) { const w = new Float64Array(F.length * 2 + n * 3); w.set(F); F = w; } let low = 1e9; for (let i = 0; i < n; i++, at += 3, q++) { F[q * 3] = ox + v[at] / 20; low = Math.min(low, F[q * 3 + 1] = v[at + 2] / 20); F[q * 3 + 2] = -oy - v[at + 1] / 20; }
       let nx = 0, ny = 0, nz = 0, long = 0; for (let i = 0; i < n; i++) { const a = (from + i) * 3, b = (from + (i + 1) % n) * 3; nx += (F[a + 1] - F[b + 1]) * (F[a + 2] + F[b + 2]); ny += (F[a + 2] - F[b + 2]) * (F[a] + F[b]); nz += (F[a] - F[b]) * (F[a + 1] + F[b + 1]); if (F[a + 1] < 3 && F[b + 1] < 3) long += Math.hypot(F[a] - F[b], F[a + 2] - F[b + 2]); }
       const all = Math.hypot(nx, ny, nz); if (all > 0) faces.push([from, n, nx, ny, nz, Math.abs(ny) > .9 * all, all, id]); if (low < 3 && Math.abs(ny) < .3 * all) feet += long;
     }
