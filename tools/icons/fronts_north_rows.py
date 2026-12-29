@@ -4,6 +4,8 @@ P = 'LP 2547, text and photograph: '
 BAYS = 'number of bays'
 U = 'LP 1051: '
 C = 'LP 1834: '
+W = 'LP 1647: '
+G = 'bays, the height of the stone base'
 ROWS = [
     # Central Park West
     ('The Century', {'e': 'w*', 'sn': 'w*'}, 19, 'tan', '2 cream | band brown | 19 . | 99 .',
@@ -209,4 +211,38 @@ ROWS = [
     ('1148 Fifth Avenue', {'w': 'q 1* q', 'n': 'q 1* q'}, 13, 'red', '1 lime | 3 . | band lime | 4 . | band lime | 6 . | band lime | 8 . | band lime | 10 . | band lime | 12 . | band lime | 13 . | cornice lime', C + '13 floors and a penthouse: red brick on one floor of smooth limestone; cornices over the third and fourth floor, courses every two floors above, brick quoins at the corners, a balustrade at the top', BAYS, dict(f=3.6)),
     ('1158 Fifth Avenue', {'w': 'q 1* q', 'n': 'q 1* q'}, 15, 'tan', '3 lime | band lime | 14 . | cornice lime | 99 .', C + 'three floors of limestone under a bold course, tan brick in blended shades above with brick quoins, a limestone cornice over the fourteenth floor and an attic floor', BAYS),
     ('1170 Fifth Avenue', {'w': 'q 1* q', 's': 'q 1* q'}, 15, None, '3 lime | band lime | 15 . | cornice lime', C + '15 floors and a penthouse: brick on three floors of limestone, limestone quoins and courses, a cornice with a balustrade', BAYS),
+    # more of Central Park West: Upper West Side / Central Park West Historic District (LP 1647), whose entries give floors, materials and the kind of windows, no more
+    ('Harperley Hall (41 Central Park West)', {'e': '1*', 's': '1*'}, 12, None, '2 lime | band lime | 12 . | cornice lime', W + '12 floors; brick, limestone, terra cotta', G),
+    ('The Prasada (50 Central Park West)', {'e': '1*', 'n': '1*'}, 12, None, '2 lime | band lime | 11 . | band lime | 12 .', W + '12 floors; brick, limestone, terra cotta; the mansard roof was replaced by a masonry parapet in 1919', G),
+    ('65 Central Park West', {'e': '1*', 's': '1*'}, 15, None, '2 lime | band lime | 13 . | band terra | 15 . | cornice terra', W + '15 floors; brick, limestone and terra cotta', G + ', the course under the top floors'),
+    ('70 Central Park West', {'e': 'w*', 'n': 'w*'}, 15, None, '2 terra | band terra | 99 .', W + '15 floors; brick and terra cotta; grouped casement windows (a studio building)', G),
+    ('75 Central Park West', {'e': '1*', 's': '1*'}, 15, None, '3 lime | band lime | 14 . | band terra | 15 . | cornice terra', W + '15 floors; brick, limestone and terra cotta', G + ', the course under the top floor'),
+    ('The Brentmore (88 Central Park West)', {'e': 't*', 'n': 't*'}, 12, None, '2 lime | band lime | 12 . | cornice lime', W + '12 floors; brick, stone, terra cotta; windows of three parts', G),
+    ('91 Central Park West', {'e': '1*', 's': '1*'}, 15, None, '3 lime | band lime | 99 .', W + '15 floors; brick, stone and terra cotta', G),
+    ('101 Central Park West', {'e': '1*', 'sn': '1*'}, 17, None, '3 lime | band lime | 15 . | band terra | 17 . | cornice terra', W + '17 floors; brick, stone and terra cotta', G + ', the course under the top floors'),
+    ('The Alden (225 Central Park West)', {'e': '1*', 's': '1*'}, 15, None, '3 lime | band lime | 99 .', W + '15 floors; brick, limestone, terra cotta', G),
+    ('239 Central Park West', {'e': '1*', 'n': '1*'}, 15, None, '3 lime | band lime | 14 . | band terra | 15 . | cornice terra', W + '15 floors; brick, stone, terra cotta; arched windows of three parts', G + ', the course under the top floor'),
+    ('241 Central Park West', {'e': 'w*', 's': 'w*'}, 19, None, '2 brownstone | band lime | 99 .', W + '19 floors (1930); brick, brownstone, limestone; steel casement windows', 'bays, where the brownstone and limestone are'),
+    ('Rossleigh Court (251 Central Park West)', {'e': '1 t*', 's': '1 t*'}, 12, None, '2 lime | band lime | 11 . | band lime | 12 . | cornice lime', W + '12 floors; brick, limestone, terra cotta; single windows and windows of three parts', G + ', where the wide windows stand'),
+    ('Orwell House (257 Central Park West)', {'e': '1 t*', 'n': '1 t*'}, 12, None, '2 lime | band lime | 11 . | band lime | 12 .', W + '12 floors; brick, limestone, terra cotta; single windows and windows of three parts; the cornice was removed', G + ', where the wide windows stand'),
+    ('The White House (262 Central Park West)', {'e': '1*', 'sn': '1*'}, 14, None, '2 lime | band lime | 99 .', W + '14 floors; brick, limestone, granite and terra cotta', G),
+    ('295 Central Park West', {'e': 'w*', 'n': 'w*'}, 19, None, '99 .', W + '19 floors; steel casement windows, in threes and round the corners', 'bays; the corner windows are not drawn'),
+    ('The Brookford (315 Central Park West)', {'e': 't*'}, 12, None, '2 lime | band lime | 12 . | cornice lime', W + '12 floors; brick, stone and terra cotta; windows of three parts', G),
+    ('The Turin (333 Central Park West)', {'e': '1*', 's': '1*'}, 12, None, '2 lime | band lime | 12 . | cornice lime', W + '12 floors; brick, limestone and ironwork', G),
+    ('336 Central Park West', {'e': 'w*', 'n': 'w*'}, 16, None, '2 lime | band lime | 99 .', W + '16 floors; brick and stone, Art Deco with Egyptian ornament', G),
+    # landmarks with a report of their own, and five houses of the Morningside Heights Historic District (LP 2584). Outside Manhattan's grid a side is given as the direction its wall faces, in degrees (0 east, 90 north)
+    ('The Barbizon', {'w': 10, 'n': 11}, 23, 'rose', '2 arcade cream | 3 . | band cream | 99 .', 'LP 2495: 10 bays on Lexington Avenue, 11 on 63rd Street; a base of three floors, the two lowest an arcade of brick and stone bands between tall stone pilasters; 15 floors above up to a deep setback at the 18th, a tower of five more; clinker brick trimmed with beige sandstone and terra cotta', 'the shade of the brick; the bands of the base are drawn as plain stone', dict(f=3.5)),
+    ('The Beaumont, 730 Riverside Drive', {165: '1*', 's': '1*'}, 11, 'brown', '2 lime | band terra | 99 .', 'LP 2545: 11 floors; red, brown and beige patterned brick above two floors of limestone, terra cotta courses, patterned brick and tile at the top in place of a cornice', BAYS + ', one shade for the mixed brick'),
+    ('Harlem YMCA', {'n': '1*', 'ew': '1*'}, 11, 'red', '4 . | band lime | 99 .', 'LP 1973: eleven floors and a tower, red brick in Flemish bond, a base of four floors, C-shaped above it, setbacks', BAYS + ', the course above the base'),
+    ('Washington Apartments', {'e': '1*', 'sn': 5}, 8, 'red', '1 sooty | band lime | 3 . | band lime | 5 . | band lime | 8 . | cornice iron', 'LP 1842: eight floors of red brick on one floor of rusticated stone; stone courses above the first, third and fifth floor; a sheet metal cornice; five bays on 122nd Street', 'bays on the boulevard'),
+    ('Noonan Plaza', {155: '1*', 65: '1*', 260: '1*', 335: '1*'}, 7, 'tan', '6 . | band dark | 99 .', 'LP 2400: six to eight floors of tan ironspot brick, piers running up between spandrels of brown and black brick, black brick patterns on the top floor', BAYS + ', seven floors taken for all wings', dict(trim='brown')),
+    ('Andrew Freedman Home', {155: 13, 335: '1*'}, 3, 'lime', '1 sooty | band lime | 3 . | cornice lime', 'LP 1796: three floors of pale limestone after the Palazzo Farnese, the middle part thirteen bays wide, a rusticated ground floor, smooth stone above, quoins; wings of six bays each', 'bays of the wings and the back'),
+    ('Concourse Plaza Hotel', {155: '1*', 245: '1*', 65: '1*'}, 12, 'red', '2 cream | band cream | 10 . | band terra | 12 . | cornice terra', 'LP 2403: eleven floors and a mezzanine; red brick on a masonry base of one floor and mezzanine under a small cornice; the two top floors bound together by terra cotta window frames and bands; a shaped parapet', BAYS),
+    ('Executive Towers (1020 Grand Concourse)', {150: 'w*', 335: 'w*', 80: 'w*', 230: 'w*'}, 20, 'white', '1 marble | 99 .', 'LP 2403: 20 floors of white brick (1959-63), a front that curves in a little, curved balconies, marble at the entrance', BAYS + '; the balconies are not drawn'),
+    ('Casa Italiana, Columbia', {'e': 'q 1* q', 'sn': '1*'}, 6, 'lime', '1 sooty | band lime | 2 . | band lime | 4 . | band lime | 6 . | cornice lime', 'LP 0991: six floors of smooth limestone on a rusticated base, quoins at the end bays, courses that set the third and fourth floor apart, a large entablature', BAYS),
+    ('1020 Amsterdam Avenue', {'s': '1*', 'e': '1*'}, 10, 'red', '2 lime | band lime | 99 .', 'LP 2584 (501 Cathedral Parkway): 10 floors; red brick in Flemish bond on a stone base with a rusticated floor between', BAYS + ', the base taken as two floors'),
+    ('514 Cathedral Parkway', {'n': '1*'}, 12, None, '2 lime | band lime | 99 .', 'LP 2584: 12 floors; brick on a stone base, piers and bands of patterned brick', BAYS + ', the base taken as two floors; its bay windows are not drawn'),
+    ('The Prince Humbert (520 Cathedral Parkway)', {'n': '1*'}, 12, None, '2 lime | band lime | 99 .', 'LP 2584: 12 floors, a near twin of 514 Cathedral Parkway; brick on a stone base', BAYS + ', the base taken as two floors; its bay windows are not drawn'),
+    ('610 Cathedral Parkway', {'n': '1*'}, 14, None, '2 lime | 3 . | band terra | 99 .', 'LP 2584: 14 floors and a penthouse; a stone base of two floors, a brick floor with terra cotta panels above it, terra cotta courses', BAYS),
+    ('370 Riverside Drive', {'w': '1*', 's': '1*'}, 14, 'red', '99 .', 'LP 2584: 14 floors of red brick in Flemish bond, terra cotta window frames two floors high', BAYS),
 ]
