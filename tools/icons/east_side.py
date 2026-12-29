@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GRID = -29.24
 # ---- a small set of walls that all share: colours are the true share of light, as everywhere in tools/icons ----
 
 STONE = ['c4beb1', 'b0aa9f', '9b958b']   # limestone, clean to sooty
-BRICK = ['cecbc5', 'b1ada5', '908c85', 'b5ada0', '9a9084', '82786b', '8c7c70', '826150', '6f4f44', '5b4a42']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
+BRICK = ['cecbc5', 'b1ada5', '908c85', 'b5ada0', '9a9084', '82786b', '8c7c70', '816155', '6e5047', '5a4a43']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
 BACKS = ['a09a8f', '807970', '6a6057', '595149', 'b9b5ac']   # common brick of yards and lot lines
 GLASS = ['3b4348', '2c3033']   # frames of glass fronts
 
