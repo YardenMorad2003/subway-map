@@ -28,4 +28,7 @@ def secaucus():
     x, y = -10616 - c[0], 3489 - c[1]; r = lambda q: circle(x, y, q, 8, 8); b.loft([(19, r(21)), (24, r(20))], glass); b.loft([(24, r(20.6)), (24.8, r(20.6))], trim); b.loft([(24.8, r(20)), (30.5, r(7))], glass); b.loft([(30.5, r(7)), (33, r(5))], glass, trim); return b
 
 
-def buildings(): return [newark(), secaucus()]
+def buildings():
+    out = [newark(), secaucus()]
+    for b in out: b.thrifty = True   # they may share rows of the table of walls, see build.py
+    return out
