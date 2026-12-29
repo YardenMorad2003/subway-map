@@ -21,19 +21,19 @@ const plain = { bay: 2.7, floor: 3.1, deep: .2, pane: [.29, .71, .28, .80], sash
 /** An entry with two values, as [KEY, FLAT], has the second on some of the houses. `stone`: floors of stone at the foot, -1: more of them the taller the house. `low`: a row house without a high stoop. `escape`: how many have a fire escape on the front. */
 const list = [
   // 0: apartments and lofts of brick
-  [0, 'old tenement', { bay: 1.88, floor: 3.05, pane: [.25, .75, .19, .80], sash: [TWO, ONE], over: [HOOD, LEDGE, KEY], sill: .10, crown: BRACKETS, escape: .9, deep: .22 }],
-  [0, 'tenement with arches', { bay: 2.0, floor: 3.15, pane: [.23, .77, .18, .82], arch: ROUND, where: UPPERMOST, over: ROUGH, courses: SILLS, crown: BRACKETS, escape: .8, deep: .26, trim: [BROWN, USUAL] }],
-  [0, 'new law tenement', { bay: 2.35, floor: 2.95, pane: [.26, .74, .24, .80], rhythm: MIXED, by: .06, over: [KEY, FLAT, FRAMED], courses: BASE + TOP, quoins: .3, crown: BRACKETS, stone: 1, escape: .75, trim: PALE }],
+  [0, 'old tenement', { bay: 1.88, floor: 3.05, pane: [.25, .75, .19, .80], sash: [TWO, ONE], over: [HOOD, LEDGE, KEY], sill: .10, crown: BRACKETS, escape: .92, deep: .22 }],
+  [0, 'tenement with arches', { bay: 2.0, floor: 3.15, pane: [.23, .77, .18, .82], arch: ROUND, where: UPPERMOST, over: ROUGH, courses: SILLS, crown: BRACKETS, escape: .88, deep: .26, trim: [BROWN, USUAL] }],
+  [0, 'new law tenement', { bay: 2.35, floor: 2.95, pane: [.28, .72, .19, .82], rhythm: MIXED, by: .06, over: [KEY, FLAT, FRAMED], courses: BASE + TOP, quoins: .3, crown: BRACKETS, stone: 1, escape: .88, trim: PALE }],
   [0, 'grand apartment house', { bay: 2.55, floor: 3.25, pane: [.25, .75, .19, .83], rhythm: PAIRS, by: .13, arch: ROUND, where: EDGES, over: [FRAMED, KEY], courses: BASE + TOP, quoins: .85, crown: STONE, stone: -1, trim: PALE, deep: .28, balcony: 1, frame: CREAM }],
   [0, 'Georgian apartment house', { bay: 2.95, floor: 3.1, pane: [.30, .70, .22, .81], sash: SIX, over: [KEY, SOLDIERS], courses: BASE + TOP, quoins: .3, crown: [STONE, PARAPET], stone: -1, trim: PALE, frame: CREAM }],
-  [0, 'six storeys, 1920s', { bay: 2.45, floor: 2.95, pane: [.27, .73, .27, .80], sash: [SIX, ONE], rhythm: MIXED, by: .12, over: [SOLDIERS, FLAT, BARE], crown: PARAPET, stone: 1, escape: .35, courses: BASE }],
+  [0, 'six storeys, 1920s', { bay: 2.45, floor: 2.95, pane: [.28, .72, .24, .81], sash: [SIX, ONE], rhythm: MIXED, by: .12, over: [SOLDIERS, FLAT, BARE], crown: PARAPET, stone: 1, escape: .8, courses: BASE }],
   [0, 'Tudor apartment house', { bay: 2.8, floor: 2.95, pane: [.20, .80, .28, .81], sash: CASEMENT, rhythm: TURNS, by: .12, over: [FLAT, FRAMED], quoins: .7, crown: PARAPET, stone: 1, frame: DARK, trim: PALE }],
   [0, 'Art Deco apartment house', { bay: 2.9, floor: 2.9, pane: [.17, .83, .29, .82], sash: [CASEMENT, PICTURE], rhythm: CORNERS, by: .1, over: BARE, sill: .04, panel: .58, pier: .07, crown: PARAPET, stone: 1, frame: [DARK, METAL], trim: PALE }],
   [0, 'garden apartments', { bay: 3.05, floor: 2.75, pane: [.24, .76, .30, .80], sash: [SIX, ACROSS], rhythm: TURNS, by: .10, over: [SOLDIERS, FLAT], crown: COPING, frame: WHITE, deep: .12 }],
   [0, 'brick loft', { bay: 1.62, floor: 3.85, pane: [.09, .91, .19, .84], rhythm: THREES, by: .05, arch: LOW, where: ALL, over: [SOLDIERS, ROUGH], courses: BASE + TOP, crown: BRACKETS, stone: 1, deep: .34, pier: .16, panel: .86, escape: .3 }],
   [0, 'recent brick house', { bay: 3.5, floor: 2.9, pane: [.17, .83, .24, .83], sash: SLIDE, rhythm: ENDS, by: -.10, over: BARE, sill: .03, crown: EDGE, balcony: 2, frame: [BRONZE, WHITE, METAL], deep: .12 }],
   [0, 'school', { bay: 1.75, floor: 4.1, pane: [.07, .93, .22, .84], sash: NINE, rhythm: THREES, by: .04, over: FRAMED, courses: BASE + TOP, quoins: .8, crown: PARAPET, stone: 1, trim: PALE, frame: [WHITE, BRONZE], pier: .10 }],
-  [0, 'plain brick', { bay: 2.65, floor: 2.95, pane: [.30, .70, .27, .79], sash: ONE, over: [FLAT, SOLDIERS], crown: COPING, escape: .15 }],
+  [0, 'plain brick', { bay: 2.65, floor: 2.95, pane: [.31, .69, .22, .81], sash: ONE, over: [FLAT, SOLDIERS], crown: COPING, escape: .4 }],
   // 1: row houses
   [1, 'Federal house', { bay: 2.0, floor: 2.9, pane: [.27, .73, .24, .79], sash: SIX, over: [FLAT, LEDGE], sill: .06, crown: WOODEN, attic: 1, deep: .16, frame: [CREAM, DARK], trim: [BROWN, PALE] }],
   [1, 'Greek Revival house', { bay: 2.1, floor: 3.25, pane: [.26, .74, .20, .81], sash: SIX, over: FLAT, sill: .07, crown: WOODEN, attic: 1, frame: [DARK, CREAM], trim: BROWN }],

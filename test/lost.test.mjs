@@ -4,7 +4,7 @@ const root = new URL('../site/', import.meta.url); register('data:text/javascrip
 const { Shops } = await import(root + 'js/shops.js'), { ways } = await import(root + 'js/life-ways.js'), { SOLID, DASH } = await import(root + 'js/street-shapes.js');
 
 test('ground floors of drawn buildings stay when a further part of them arrives', async () => {
-  const part = (x, name) => [new Float32Array([x, 0, 1, 0, 10, .5, .5, .5]), new Float32Array([x, 0, 1, 0, 10, .5, .5, .5, 4, 3, 0, 0]), [name]], shops = { cells: new Map() }, ground = Shops.prototype.ground;
+  const part = (x, name) => [new Float32Array([x, 0, 1, 0, 10, .5, .5, .5]), new Float32Array([x, 0, 1, 0, 10, .5, .5, .5, 4, 3, 0, 0]), [name]], shops = Object.assign(Object.create(Shops.prototype), { cells: new Map(), small: false }), ground = Shops.prototype.ground;
   await Promise.all([ground.apply(shops, part(10, '1 First Street')), ground.apply(shops, part(30, '2 Second Street')), ground.apply(shops, part(50, '3 Third Street'))]);
   const { v, lobby, names, rows } = shops.walls; assert.equal(v.length, 24); assert.deepEqual(names, ['1 First Street', '2 Second Street', '3 Third Street']); assert.deepEqual([11, 23, 35].map(i => names[lobby[i]]), names); assert.equal(rows.get('0_0').length, 9);
 });
