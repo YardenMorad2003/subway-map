@@ -25,15 +25,16 @@ function tile(url) {
   let t = kept.get(url); if (t) { kept.delete(url); kept.set(url, t); return t; } t = fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(15000) }).then(r => { if (r.status === 404) return null; if (!r.ok || /json|text/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); return r.blob(); });
   t.catch(() => kept.delete(url)); kept.set(url, t); if (kept.size > most) kept.delete(kept.keys().next().value); return t;
 }
-/** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out. */
-function tiles(from, [west, north, size, z], some) {
+/** The web map tiles for a piece, each with where it goes in the piece. `some`: where there is none, leave it out; `box`: only those that touch it. */
+function tiles(from, [west, north, size, z], some, box) {
   const a = col(west, z), b = col(west + size, z), c = row(north, z), d = row(north - size, z), kx = SIDE / (b - a), ky = SIDE / (d - c), jobs = [];
-  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) jobs.push(tile(`${from}/${z}/${j}/${i}`).then(blob => { if (blob) return [blob, (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; if (some) return null; throw new Error('HTTP 404'); }));
+  for (let i = Math.floor(a); i < b; i++) for (let j = Math.floor(c); j < d; j++) if (!box || (i - a) * kx < box[2] && (i + 1 - a) * kx > box[0] && (j - c) * ky < box[3] && (j + 1 - c) * ky > box[1]) jobs.push(tile(`${from}/${z}/${j}/${i}`).then(blob => { if (blob) return [blob, (i - a) * kx, (j - c) * ky, kx + .6, ky + .6]; if (some) return null; throw new Error('HTTP 404'); }));
   return Promise.all(jobs);
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
 const board = side => new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true }), one = board(SIDE), two = board(SIDE);
-async function mosaic(list) { one.clearRect(0, 0, SIDE, SIDE); for (const [blob, ...at] of list.filter(Boolean)) { const t = await createImageBitmap(blob); one.drawImage(t, ...at); t.close(); } return one.getImageData(0, 0, SIDE, SIDE); }
+const outline = (on, shapes) => { on.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) on[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); on.closePath(); } };
+async function mosaic(list) { one.clearRect(0, 0, SIDE, SIDE); for (const [blob, x, y, w, h, roofs] of list.filter(Boolean)) { const t = await createImageBitmap(blob); if (roofs) { one.save(); outline(one, roofs); one.clip(); } one.drawImage(t, x, y, w, h); if (roofs) one.restore(); t.close(); } return one.getImageData(0, 0, SIDE, SIDE); }
 async function outside(list, gain = [1, 1, 1]) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) { const R = CURVE[v[k]], G = CURVE[v[k + 1]], B = CURVE[v[k + 2]], L = .3 * R + .59 * G + .11 * B; v[k] = (L + (R - L) * 1.22) * 1.02 * gain[0]; v[k + 1] = (L + (G - L) * 1.22) * gain[1]; v[k + 2] = (L + (B - L) * 1.22) * .95 * gain[2]; }
@@ -83,22 +84,26 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   }
   free(ours); if (!over?.length) return im;
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
-  const around = shapes => { two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } };
   for (const { year, list, shapes } of over) {
-    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py)
+    if (year > 90) { two.save(); two.putImageData(done, 0, 0); outline(two, shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
       const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
     }
-    two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); around(shapes); two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
+    two.putImageData(done, 0, 0); one.putImageData(im, 0, 0); free(w); two.save(); outline(two, shapes); two.clip(); two.drawImage(one.canvas, 0, 0); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data);
   }
   return done;
 }
 /** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. 84 is 2024 too, for the tiled roofs of Ellis Island, which are paler in it than in 2016 (tools/places/ellis_data.py). */
-const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20] }; let fresh = null;
-async function newer(root, [west, north, size, z]) {
-  const all = await (fresh ||= fetch(root + 'new.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
+const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20] }, fresh = {};
+/** The same for New Jersey from tools/photo/lean.py, with [east, north] instead of a year: tall houses lean in the state's photo (`from`), and this roof lies so many metres beside its place there. */
+async function newer(file, [west, north, size, z], from) {
+  const all = await (fresh[file] ||= fetch(file).then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
   for (const [year, ...q] of all[i + '_' + j] || []) { if (year === 96) Object.assign(q, { seed: q[0] * 13 + q[1] * 7 + i * 31 + j * 17, k }); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
-  return Promise.all(Object.entries(by).map(async ([year, shapes]) => ({ year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true) })));
+  return Promise.all(Object.entries(by).map(async ([year, shapes]) => {
+    const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true) };
+    const box = [1e9, 1e9, -1e9, -1e9]; for (const q of shapes) for (let n = 0; n < q.length; n++) { const c = n % 2; box[c] = Math.min(box[c], q[n]); box[c + 2] = Math.max(box[c + 2], q[n]); }
+    return { moved: (await tiles(from, [west + e, north + n, size, z], true, box)).filter(Boolean).map(t => [...t, shapes]) };
+  }));
 }
 
 /** A piece of an open picture, packed for the graphics card. */
@@ -111,8 +116,8 @@ async function work() {
     const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight, state }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
       let piece; if (live) {
-        const abroad = async list => best(list, (await outside(under, gain)).data, null, STATES[photo][1]), beyond = state && (await abroad(state)).data;
-        const im = url ? await best(list, await part(url, sx, sy, side), over, undefined, beyond) : under ? await abroad(list) : await outside(list, gain); if (beyond) free(beyond); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+        const abroad = async (list, over) => best(list, (await outside(under, gain)).data, over, STATES[photo][1]), beyond = state && (await abroad(state)).data;
+        const im = url ? await best(list, await part(url, sx, sy, side), over, undefined, beyond) : under ? await abroad(list, over) : await outside(list, gain); if (beyond) free(beyond); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
@@ -123,8 +128,9 @@ async function work() {
 onmessage = async ({ data: j }) => {
   if (j.tight === 'etc') most = 90;
   try {
-    const { live, under: zoom, url, photo } = j, below = () => tiles(TILES, [...live.slice(0, 3), zoom]);
-    [j.list, , j.over, j.under] = await Promise.all([live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url), url && file(url), url && live && newer(url.replace(/0\/[^/]*$/, ''), live), !url && zoom && below()]);
+    const { live, under: zoom, url, photo, lean } = j, below = () => tiles(TILES, [...live.slice(0, 3), zoom]);
+    [j.list, , j.over, j.under] = await Promise.all([live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url), url && file(url), live && (url ? newer(url.replace(/0\/[^/]*$/, 'new.json'), live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
+    if (lean) { for (const o of j.over) if (o.moved) j.list.push(...o.moved); j.over = j.over.filter(o => !o.moved); }
     // Where the city's photo ends, its tiles are PNG files with clear parts, all others JPEG. The state's photo goes on from there; it has no level as fine as the city's finest, where the next one shows instead.
     if (url && photo && (await Promise.all(j.list.map(async t => !t || new Uint8Array(await t[0].slice(0, 1).arrayBuffer())[0] === 137))).includes(true)) { if (!zoom) return postMessage({ id: j.id, error: 'the photo ends here' }); [j.state, j.under] = await Promise.all([tiles(STATES[photo][0], live, true), below()]); }
   } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
