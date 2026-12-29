@@ -182,10 +182,15 @@ def waterline_3():
 
 
 def easton():
-    b = start('The Easton'); (_, base), (_, w) = walls(b.name)[0]; g = look('easton glass', wall='939a9b', glass='76868c', kind='bands', bay=1.6, floor=3.2, x=(.03, .97), y=(.16, .96), shine=.25, gloss=.95); b.prism(b.lot, 0, 20, base); b.prism([(15, -27.6), (14.6, 25.3), (-4.1, 24.7), (-3.9, -27.7)], 20, 104, w)
-    p = [(15.6, -17.5), (15.9, -9), (15.4, 0), (14.6, 9), (13.2, 17), (-1.5, 17), (-4.9, 10), (-5.4, 0), (-5.2, -9), (-4, -17.5)]; tip = [118, 121, 124, 127, 129.2, 129.2, 127, 124, 121, 118]
-    for i in range(10): j = (i + 1) % 10; b.face([(*p[i], 20), (*p[j], 20), (*p[j], tip[j]), (*p[i], tip[i])], g)
-    for i in range(4): b.face([(*p[i], tip[i]), (*p[i + 1], tip[i + 1]), (*p[8 - i], tip[8 - i]), (*p[9 - i], tip[9 - i])], solid('8a9092'))
+    # two curved screens of glass cross the long house from corner to corner; between them the roof is open, with tanks and fans (crowns.txt) in its deep north end, and a terrace lies outside each. Heights from the laser scan of 2017
+    b = start('The Easton'); (_, base), (_, w) = walls(b.name)[0]; g = look('easton glass', wall='939a9b', glass='76868c', kind='bands', bay=1.6, floor=3.2, x=(.03, .97), y=(.16, .96), shine=.25, gloss=.95); b.prism(b.lot, 0, 20, base); b.prism([(15, -27.6), (14.6, 25.3), (-4.1, 24.7), (-3.9, -27.7)], 20, 96.6, w)
+    p = [(3, -26.8), (9.7, -26.8), (9.7, -7.1), (9.3, -2.1), (8, 2.9), (7.2, 5.2), (6, 9.4), (2.5, 14.9), (-1.5, 20.4), (-6, 26.5), (-9.8, 26.5), (-9.8, 5.2), (-9, -.1), (-6.5, -10.1), (-2.5, -19.1)]; at = lambda q: np.asarray(q, float) + (5.4, -1.2); s, floor = solid(dull('a9aba8')), solid(dull('8f8d87'))
+    b.prism(at(p), 20, 105, g, False)
+    for part, low in ((p[:6] + p[11:], 104.2), (p[5:12], 96.7)):
+        b.flat(at(part), low, floor); q = at(part)
+        for u, v in zip(q, np.roll(q, -1, 0)):
+            if abs(u[1] - v[1]) > .01 or abs(u[1] - at((0, 5.2))[1]) > .01: b.wall(v, u, low, 105, s)
+            elif low < 100: b.wall(v, u, low, 104.2, s)
     return b
 
 
