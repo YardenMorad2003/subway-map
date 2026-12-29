@@ -203,4 +203,6 @@ ROWS = [
     ('One New York Plaza', dict(rows=[(999, S(bay=1.8, floor=3.9, x=(.2, .8), y=(.26, .82), deep=1.1))])),
     # Narrow windows between upright ribs of concrete.
     ('55 Water Street', dict(rows=[(999, S(bay=1.6, floor=3.9, x=(.3, .7), y=(.03, .99), sill=.7, deep=.7))])),
+    # From memory, not checked: a grid of raw concrete with one large window deep in each field, four fields to a front. By eye: 6 m fields; the windowless end walls are not told apart.
+    *[(n, dict(rows=[(999, S(bay=6., x=(.1, .9), y=(.16, .9), wall='9c9486', deep=1.3))])) for n in ('Silver Tower, 100 Bleecker', 'Silver Tower, 110 Bleecker', '505 LaGuardia Place')],
 ]
