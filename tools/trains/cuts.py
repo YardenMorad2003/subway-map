@@ -101,6 +101,9 @@ def crossings(way, more=()):
     for v in out:   # two halves of one avenue make one bridge
         if kept and v[0] - v[1] <= kept[-1][0] + kept[-1][1] + 6: a = min(kept[-1][0] - kept[-1][1], v[0] - v[1]); b = max(kept[-1][0] + kept[-1][1], v[0] + v[1]); kept[-1] = ((a + b) / 2, (b - a) / 2, (kept[-1][2] + v[2]) / 2)
         else: kept.append(v)
+    for i in range(len(kept) - 1):   # two bridges close together that cross at different angles would run into each other over the cut, and leave a wedge: both take the angle between
+        (d, g, k), (e, h, m) = kept[i], kept[i + 1]
+        if (e - h) - (d + g) - abs(m - k) * 28 < 2: kept[i] = (d, g, (k + m) / 2); kept[i + 1] = (e, h, (k + m) / 2)
     return kept
 
 
