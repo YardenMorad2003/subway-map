@@ -111,7 +111,7 @@ if __name__ == '__main__':
             if all(len(r) < 256 for r in v[3]): cells[sq(*v[3][0].min(0))][1].append(v)
         for x, y in o.get('gone', []): i, j = sq(x, y); gone[f'{i}_{j}'].append((x - i * CELL, y - j * CELL))
         count.update(p[0] for p in P); count.update('floor %d' % s[0] for s in S)
-    for f in sorted(glob.glob(f'{found}/summer/*.pkl')): i, j = (int(v) // 4 for v in os.path.basename(f)[:-4].split('_')); was = [len(v) for v in cells[i, j]]; cells[i, j] = added(*cells[i, j], pickle.load(open(f, 'rb')), box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)); count['plants from the summer photo'] += len(cells[i, j][0]) - was[0]; count['lawns from the summer photo'] += len(cells[i, j][1]) - was[1]
+    for f in sorted(glob.glob(f'{found}/summer/*.pkl')): i, j = (int(v) // 4 for v in os.path.basename(f)[:-4].split('_')); was = [len(v) for v in cells[i, j]]; cells[i, j] = added(*cells[i, j], pickle.load(open(f, 'rb')), box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL), (i, j) in CORE); count['plants from the summer photo'] += len(cells[i, j][0]) - was[0]; count['lawns from the summer photo'] += len(cells[i, j][1]) - was[1]
     files = collections.defaultdict(dict); os.makedirs(f'{site}/u', exist_ok=True)
     for (i, j), (P, S) in sorted(cells.items()):
         S = [s for s in S if len(s[3]) < 256 and all(len(r) < 256 for r in s[3])]
