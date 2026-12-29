@@ -120,7 +120,9 @@ const made = new Map(); export const forget = () => made.clear();
 export function shape(kind, fine) {
   const name = kind * 2 + fine; if (!made.has(name)) made.set(name, draw(kind, fine)); return made.get(name);
 }
+/** Parasols stand on the beaches from May to September, by the month in New York (our rule; `?at=` counts). */
+const beachDays = () => { try { const at = +new URLSearchParams(location.search).get('at') || Date.now() / 1000, m = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric' }).format(new Date(at * 1000)); return m >= 5 && m <= 9; } catch { return true; } };
 function draw(kind, fine) {
-  const k = new Bed(); DRAW[kind](k, fine); return k.done(kind === BOULDER ? 20 : 44);
+  const k = new Bed(); if (kind !== PARASOL || beachDays()) DRAW[kind](k, fine); return k.done(kind === BOULDER ? 20 : 44);
 }
 export { KINDS };

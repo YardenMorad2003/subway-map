@@ -97,6 +97,9 @@ function placed(m, uniforms) {
 /** Stands in for the materials of facade.js. */
 const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 200]), 1, 1, 1); t.needsUpdate = true; return t; };
 
+/** What each thing holds on to where the ground slopes, for hills.js: ALONG, it runs along with the ground; WALL, with the house; ALONE, it stands upright on the ground at its middle; a height: from the ground below up to the house's level at that height. */
+const ALONG = 0, WALL = -1, ALONE = -2, HELD = { step: .3, 'iron stoop': 2.2, 'stone stoop': 2.2, 'side stoop': 2.2, porch: .3, canopy: 2.2, shed: ALONG, 'cellar doors': ALONG, 'iron fence': ALONG, 'flower bed': ALONG, paving: ALONG, plant: ALONE, bags: ALONE, bin: ALONE, table: ALONE, pot: ALONE };
+
 export class Fronts {
   /** `ask` is City.ask. `shops` is how far shops.js draws shops, with awnings of their own. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
   constructor(base, small, ask, walls) {
@@ -111,6 +114,7 @@ export class Fronts {
     const make = (s, most) => {
       const g = geometry(s, new THREE.InstancedBufferGeometry());
       for (const [name, List, unit] of [['spot', Float32Array, false], ['size', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
+      g.setAttribute('held', new THREE.InstancedBufferAttribute(new Float32Array([HELD[KINDS[q].name] ?? WALL]), 1, false, 1e6));   // one number for all
       g.instanceCount = 0; const m = new THREE.Mesh(g, KINDS[q].mirror || KINDS[q].both ? this.both : this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
     }, k = this.kinds[q] = { near: make(fine, MOST.near), far: make(rough, MOST.far) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = !KINDS[q].flat;
     k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.was.x = 1e9; this.changed = true;   // near things throw the shadow of their cheap shape, kept at the end of the list
@@ -121,7 +125,7 @@ export class Fronts {
     const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uDay: shared.uDay },
       vertexShader: 'attribute vec4 spot, half_; varying vec2 vAt, vHalf; varying float vDark, vLit; void main() { vLit = spot.y; vHalf = half_.xy; vDark = half_.w; vAt = position.xz * (vHalf + .5); vec2 p = vAt + vec2(half_.z, 0.); float c = cos(spot.w), s = sin(spot.w); gl_Position = projectionMatrix * modelViewMatrix * vec4(p.x * c + p.y * s + spot.x, .03, p.y * c - p.x * s + spot.z, 1.); }'.replaceAll('half_', 'half0'),
       fragmentShader: 'uniform float uDay; varying vec2 vAt, vHalf; varying float vDark, vLit; void main() { vec2 q = abs(vAt) - vHalf + .25; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(vec3(.50, .37, .21) * vLit * (1. - uDay), vDark * (1. - smoothstep(-.2, .7, d))); }' })); g.setAttribute('half0', g.attributes.half); g.deleteAttribute('half');
-    m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
+    m.material.grounded = true; m.frustumCulled = false; m.renderOrder = 1; m.onBeforeRender = (r, s, camera) => { this.eye = camera; }; this.object.add(m);
   }
 
   /** Load the squares around the camera, or around (x, y) until it is known; hide everything while `on` is false, and, if `from` is not 0, what is on walls nearer than that, which are see-through. `have` lists the squares there are, `roads` those with streets; `outside` knows those beyond the city that have fronts. */

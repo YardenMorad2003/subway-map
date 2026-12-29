@@ -17,3 +17,6 @@ export function spare(share) { material.visible = share >= 1; }
 export function grounds(bytes) {
   return shapes(read(bytes)).filter(q => q.P.length).map(q => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.C, 3)); const m = new THREE.Mesh(g, material); m.userData.ball = [(q.x0 + q.x1) / 2, -(q.y0 + q.y1) / 2, Math.hypot(q.x1 - q.x0, q.y1 - q.y0) / 2 + 120]; m.dispose = () => g.dispose(); return m; });
 }
+
+/** By night these plain things keep a sixth of their brightness, a little blue: three.js's own lights don't know the map's night. */
+export function dim(day) { const k = .15 + .85 * day; material.color.setRGB(k * (.86 + .14 * day), k * (.93 + .07 * day), k); }
