@@ -4,6 +4,7 @@
 // The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
+import { mailboxes } from './suburb-things.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { OVER, wet } from './above.js';
@@ -181,15 +182,18 @@ export class Streets {
   update(x, y, h, on, amount, pixel, D) {
     const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && this.amount.value > .02; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
-      const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (!this.have.has(k) || gap > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; if (c.wait && gap < 1200) { c.along = c.wait.along; c.ways = c.wait.ways; c.wait = null; this.onalong?.(k, c.along); }
+      const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > reach) continue;
+      for (const sub of [false, true]) {   // the city's drawn streets, and those of the suburbs (`more`, suburb-streets.js); a square on the border has both
+      const both = this.have.has(k); if (!(sub ? this.more?.has(k) : both)) continue; const id = sub && both ? k + 's' : k; let c = this.cells.get(id); if (!c) this.cells.set(id, c = this.load(k, i, j, sub, id)); c.used = now; if (c.wait && gap < 1200) { c.along = c.wait.along; c.ways = c.wait.ways; c.wait = null; if (id === k) this.onalong?.(k, c.along); }
       for (const q of c.far) q.whole = Math.hypot(Math.max(q.x - x, 0, x - q.x - CELL / 2), Math.max(q.y - y, 0, y - q.y - CELL / 2), h) > few;   // a quarter of the square all at once
       for (const m of c.meshes) if (m.userData.ball) { const [bx, by, r] = m.userData.ball, { near, flat, q } = m.userData, away = Math.hypot(bx + i * CELL - x, -by + j * CELL - y) - r; m.visible = m.userData.whole ? c.far[q].whole && away < reach : !(flat && c.far[q]?.whole) && (flat ? away < reach : Math.hypot(Math.max(away, 0), h) < Math.min(sharp, near)); }
+      }
     }
-    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 2 : 16)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.geometry.dispose(); } } }
+    for (const [k, c] of this.cells) { const old = c.used < now; for (const m of c.meshes) if (old || !m.userData.ball) m.visible = !old; if (old && this.cells.size > (this.small ? 2 : 16)) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { this.object.remove(m); m.userData.kept ? m.dispose?.() : m.geometry.dispose(); } } }
   }
-  load(k, i, j) {
+  load(k, i, j, sub = false, id = k) {
     const c = { used: 0, meshes: [], far: this.small ? [] : [0, 1, 2, 3].map(q => ({ x: i * CELL + (q & 1) * CELL / 2, y: j * CELL + (q >> 1) * CELL / 2 })), wait: null }, add = (g, mat, order, ball, near = 1e9, flat = false, q = -1, whole = false) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; Object.assign(m.userData, { near, flat, q, whole }); if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };
-    this.old().then(all => this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
+    this.old().then(all => sub ? this.ask('suburb', `w/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, { cell: k, pave: { at: [i * CELL, j * CELL] } }) : this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
       for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball, 1e9, q < 2, quarter(t.t)); lean(g); });
       const marks = (layer, from, n, ball, near, ...more) => { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, near, ...more); };
@@ -197,7 +201,8 @@ export class Streets {
       if (!this.small) for (let q = 0; q < 4; q++) {   // for far off: sidewalks with roads, and lines, of a quarter of the square at once
         const ball = [((q & 1) + .5) * CELL / 2, -((q >> 1) + .5) * CELL / 2, 780], [from, n] = v.quarters[q]; if (n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[0], ball, 1e9, false, q, true); lean(g); } if (v.far[q][1]) marks(1, ...v.far[q], ball, 1e9, false, q, true);
       }
+      for (let t = 0; v.boxes && t < 16; t++) { const own = []; for (let q = 0; q < v.boxes.length; q += 4) if (Math.min(3, Math.max(0, Math.floor(v.boxes[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.boxes[q + 1] / 500))) === t) own.push(...v.boxes.subarray(q, q + 4)); const m = mailboxes(own); if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near: 170, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } }   // mailboxes of the suburbs, by quarter kilometre
       c.wait = { along: v.along, ways: v.ways }; this.changed = true;
-    }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(k); }); return c;
+    }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(id); }); return c;
   }
 }
