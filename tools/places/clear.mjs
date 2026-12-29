@@ -18,7 +18,7 @@ for (const [file, squares] of files) {
       for (const e = t + d.many[b]; t < e; t++) for (const n of ['on', 'tx', 'ty', 'w', 'd', 'turn', 'h']) put(n, t);
       if (!drop) { lx = bx; ly = by; }
     }
-    if (!out) continue; if (!o.roofs.length) { delete all[k]; changed = true; continue; }   // nothing is left there
+    if (!out) continue; if (!o.roofs.length) { delete all[k]; changed = true; const list = JSON.parse(fs.readFileSync(`${site}/index.json`)); list.d = list.d.filter(q => q !== k); fs.writeFileSync(`${site}/index.json`, JSON.stringify(list)); continue; }   // nothing is left there
     const packed = new Uint8Array(Math.ceil(edge.length / 4)); edge.forEach((w, i) => packed[i >> 2] |= w << (i & 3) * 2); const head = new Uint32Array(raw.slice(0, 28).buffer); head.set([o.roofs.length, o.n.length, o.x.length, o.eaves.length, o.foot.length, o.on.length, d.style.length ? o.row.length + 1 : 0]); const u = Uint8Array.from;
     const bytes = Buffer.concat([new Uint8Array(head.buffer), ...['roofs', 'wall', 'face', 'many', 'small'].map(n => u.call(Uint8Array, o[n])), two(o.n), two(o.top), u.call(Uint8Array, o.kind), signed(o.x), signed(o.y), packed, two(o.foot), two(o.eaves), u.call(Uint8Array, o.rise), u.call(Uint8Array, o.on), signed(o.tx), signed(o.ty), ...['w', 'd', 'turn', 'h', 'style', 'row'].map(n => u.call(Uint8Array, o[n]))]);
     const again = read(new Uint8Array(bytes)); if (again.roofs.length !== d.roofs.length - out) throw new Error(k + ' was not packed as expected'); all[k] = zlib.deflateRawSync(bytes, { level: 9 }).toString('base64'); changed = true;
