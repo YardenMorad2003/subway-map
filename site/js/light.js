@@ -45,7 +45,7 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
   // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= pow(free, 1. + 1.3 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - .55 * uAirFrom.z * (1. - free);
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= pow(free, 1. + .7 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - .55 * uAirFrom.z * (1. - free);
         if (uFilm.y > 0.) {
           irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
           #if NUM_DIR_LIGHTS > 0
@@ -99,7 +99,7 @@ export function groundShade(over = '', wet = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own, wet); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN} ${over}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { float free = openAt(vGround); free = pow(free, 1. + 1.3 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+      if (uAmount > 0.) { float free = openAt(vGround); free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;
