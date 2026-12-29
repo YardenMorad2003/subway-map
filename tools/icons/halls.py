@@ -41,9 +41,21 @@ def guggenheim():
 
 def garden():
     b = Building('Madison Square Garden', *place(40.7505, -73.9934), GRID); wall = style('msg', '9b8f7f', '564d42', bay=4.3, floor=40, x=(.46, .54), y=(0, 1), gloss=0, vary=0, deep=.3); band = style('msg glass', '605950', '2e373e', bay=4.3, floor=4.4, x=(.05, .95), y=(.1, .9), gloss=.7, night=.4); rim = style('msg rim', 'a89f8f', kind='solid'); x, y = -5.4, -.6; c = lambda r: circle(x, y, r, 96)
-    b.prism(c(63), 0, 9.5, band, False); b.prism(c(65.5), 9.5, 36, wall, False, floor=rim); b.prism(c(63.5), 36, 40, band, False); b.prism(c(66), 40, 44, rim, False, floor=rim); b.flat(c(66), 44); b.flat(c(65.5), 36, rim)
+    b.prism(c(63), 0, 9.5, band, False); b.prism(c(65.5), 9.5, 36, wall, False, floor=rim); b.prism(c(63.5), 36, 40, band, False); b.prism(c(66), 40, 44, rim, False, floor=rim); b.flat(c(65.5), 36, rim)
+    # The roof: a raised rim, a gutter with the machines in it (tops.json), a flat disc and a sunken hub. Heights of gutter, disc and hub: the city's 3-D model; of the rim: the laser scan of 2017; how wide the rim is: by eye.
+    white = style('msg roof rim', 'b9b5aa', kind='solid'); r = lambda q, n=48: circle(x, y, q, n)
+    b.prism(c(66), 44, 46.5, rim, False); b.flat(c(66), 46.5, white, holes=[r(61.9)]); b.prism(r(61.9), 42.5, 46.5, white, False); b.flat(r(61.9), 42.5, None, holes=[r(48.4)]); b.prism(r(48.4), 42.5, 45.3, white, False); b.flat(r(48.4), 45.3, None, holes=[r(9, 12)]); b.prism(r(9, 12), 41.4, 45.3, white, False); b.flat(r(9, 12), 41.4); b.prism(r(6.8, 12), 41.4, 44.3, white)
     low = modelled('', 1082908, lambda z, n, c, lo, hi, a: False if hi > 31 else None if abs(n[2]) > .6 else band); m = b.R @ (low.x - b.x, low.y - b.y)   # the halls and stairs around it
-    for s, p in low.faces: q = np.c_[p[:, :2] @ b.R.T + m, p[:, 2]]; b.face(q, 'msg glass' if s else None) if np.hypot(*(q[:, :2].mean(0) - (x, y))) > 60 else None
+    for s, p in low.faces:
+        q = np.c_[p[:, :2] @ b.R.T + m, p[:, 2]]; lo, hi = q[:, 2].min(), q[:, 2].max()
+        if np.hypot(*(q[:, :2].mean(0) - (x, y))) <= 60: continue
+        if not s or q[:, 0].mean() > 50 or hi < 6: b.face(q, 'msg glass' if s else None); continue   # towards Seventh Avenue it is a glazed bridge
+        b.face(np.c_[q[:, :2], np.maximum(q[:, 2], 5.4)], wall)   # concrete panels on a dark foot, as in site/js/famous-brooklyn.js
+        if lo < 5: b.face(np.c_[q[:, :2], np.minimum(q[:, 2], 5.4)], 'msg glass')
+    # The escalator towers at the four corners with their screens, sized as in famous-brooklyn.js.
+    metal, screen = style('msg metal', '7f7f7c', kind='solid'), style('msg screen', '1f5fa8', kind='solid', night=1.6)
+    for a in np.radians([45, 135, 225, 315]):
+        at = lambda r, t: (x + np.cos(a) * r - np.sin(a) * t, y + np.sin(a) * r + np.cos(a) * t); o = [at(60, -8.5), at(72.5, -8.5), at(72.5, 8.5), at(60, 8.5)]; b.prism(o, 5, 33.2, wall, metal); b.prism(o, 0, 5, band, False); u, v = at(72.58, -6.7), at(72.58, 6.7); b.wall(u, v, 9.2, 22.6, screen)
     return b
 
 
