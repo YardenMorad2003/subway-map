@@ -118,7 +118,7 @@ export class Cuts {
           if (kind == ${WALL} && vRoad.x > .5) {   // a highway's wall: courses of rough grey stone, as along the parkways and the expressways of the 1940s and 50s (made up for all of them)
             float row = floor(q.y / .46), u = q.x / .92 + mod(row, 2.) * .5 + fract(sin(row * 12.9898) * 43758.5) * .3, block = fract(sin(dot(vec2(floor(u), row), vec2(127.1, 311.7))) * 43758.5);
             vec2 in_ = vec2(fract(u) * .92, mod(q.y, .46)); float joint = min(min(in_.x, .92 - in_.x), min(in_.y, .46 - in_.y));
-            base = mix(vec3(.30, .29, .27), vec3(.44, .41, .37), block) * (.85 + .3 * grain) * mix(.55, 1., min(1., smoothstep(.0, .035, joint) + smoothstep(.05, .5, a)));
+            base = mix(vec3(.30, .29, .27), vec3(.44, .41, .37), mix(block, .5, smoothstep(.06, .22, a))) * (.85 + .3 * grain) * mix(.55, 1., min(1., smoothstep(.0, .035, joint) + smoothstep(.03, .14, a)));   // from far off single stones would flicker and make patterns
             base = mix(base, vec3(.20, .22, .16), smoothstep(1.4 + damp, .1, q.y) * .45);
           } else if (kind == ${WALL}) { base *= 1. - .30 * line(mod(q.x, 6.) - 3., .012, a) * step(a, .1); base = mix(base, vec3(.22, .24, .17), smoothstep(1.6 + damp, .1, q.y) * .5); base = mix(base, vec3(.30, .26, .21), .35 * smoothstep(vAt.w - .5 - damp, vAt.w, q.y)); }   // joints, the damp green foot, rust from the rim
           if (kind == ${PARAPET}) base *= 1.06 - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1);
@@ -136,6 +136,9 @@ export class Cuts {
           float both = step(.5, vRoad.w), mid = (vRoad.x + vRoad.z) * .5; vec3 white = vec3(.62, .62, .58), yellow = vec3(.62, .46, .07); float seen = 1. - smoothstep(.5, 1.6, fw.x);
           for (int k = 0; k < 2; k++) { float o = k == 0 ? vRoad.x : vRoad.z, w = k == 0 ? vRoad.y : vRoad.w, n = max(1., k == 0 ? lanes1 : lanes2); if (w < .5) continue; float lane = min(3.65, (w - 1.) / n), e = n * lane * .5, u = q.x - o, inner = both > .5 ? sign(mid - o) : 1.;
             base = mix(base, base * .8, (1. - smoothstep(.2, .7, abs(abs(mod(u + e, lane) - lane * .5) - lane * .26))) * step(abs(u), e) * .5);   // darker where the wheels run
+            if (abs(u) > e + .12) base = mix(base, vec3(.13, .13, .128) * (.85 + .3 * grain), .7 * (1. - smoothstep(e + 3.2, e + 3.6, abs(u))));   // the shoulder: paler, less worn
+            base *= 1. - .22 * line(mod(q.y, 14.) - 7., .03, fw.y) * step(abs(u), e + 3.4) * (1. - smoothstep(.15, .6, fw.y));   // joints across the road
+            base = mix(base, base * .62, (1. - smoothstep(.0, .5, abs(u - (mod(floor(q.y / 37.), 3.) - 1.) * lane * .5))) * step(abs(u), e) * step(.82, fract(sin(floor(q.y / 37.) * 91.7 + o) * 43758.5)) * smoothstep(0., 3., mod(q.y, 37.)) * (1. - smoothstep(9., 16., mod(q.y, 37.))) * .6);   // a patch of new asphalt now and then
             base = mix(base, white, line(u + inner * e, .07, a) * seen * .9); base = mix(base, yellow, line(u - inner * e, .07, a) * seen * .9);
             float dash = step(mod(q.y, 12.), 3.) * (1. - smoothstep(1.5, 4., fw.y)) + .3 * smoothstep(1.5, 4., fw.y); if (abs(u) < e - .5) base = mix(base, white, line(mod(u + e + lane * .5, lane) - lane * .5, .06, a) * dash * seen * .9); }
         } else if (kind == ${TOP}) {   // a street on a bridge. q: metres along the street, metres across it; w: its width
@@ -187,13 +190,15 @@ export class Cuts {
           }
         } else {
           hole.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
+          { const z = [[0, 0], [0, 0], [0, 0], [0, 0]], lo = -max(A.d, B.d) - .6, o = .35;   // a dark tub behind the walls and below the floor: wherever two pieces do not quite meet one sees it, not the sky below the ground
+            f.face([A.spot(A.L + o, .02), B.spot(B.L + o, .02), B.spot(B.L + o, lo), A.spot(A.L + o, lo)], A.right, z, UNDER); f.face([A.spot(-A.R - o, .02), B.spot(-B.R - o, .02), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], A.left, z, UNDER); f.face([A.spot(A.L + o, lo), B.spot(B.L + o, lo), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], up, z, UNDER); }
           if (A.tl && B.tl && min(A.ll, B.ll) > 0) lidded(A.tl + A.ll, B.tl + B.ll, B.tl, A.tl); if (A.tr && B.tr && min(A.lr, B.lr) > 0) lidded(-A.tr, -B.tr, -B.tr - B.lr, -A.tr - A.lr);
         }
       }
       for (const [k, E, to, way] of [[0, cross[0], cross[0].on, -1], [1, cross.at(-1), cross.at(-1).back, 1]]) {   // the two ends: a tunnel's mouth is a wall, and the ground beyond hides the trains that go on below
         if (r.ends[k] === 2) continue; const far = (off, h) => { const p = E.spot(off, h); return [p[0] + E.tx * way * 250, p[1] + E.ty * way * 250, h]; };
         lid.face([E.spot(E.L + E.ll, LID), E.spot(-E.R - E.lr, LID), far(-E.R - E.lr, LID), far(E.L + E.ll, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
-        if (r.ends[k] === 1 && E.d > 2) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
+        if (r.ends[k] === 1 && E.d > 2 || r.ends[k] === 0 && E.d > .3) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
       }
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };

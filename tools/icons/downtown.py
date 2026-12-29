@@ -8,6 +8,11 @@ from kit import Building, circle, drawn, modelled, place, plain, rect, style
 def one_wtc():
     b = Building('One World Trade Center', -5335.6, -1887.2); glass = style('wtc1', '4c585f', '45535d', '46535b', bay=1.52, floor=4.05, x=(.03, .97), y=(.12, 1), shine=.8, gloss=1, vary=.18); base = style('wtc1 base', '5e6466', '4e585d', bay=1.2, floor=19, x=(.2, .8), y=(.02, .98), shine=.4, gloss=.8, vary=.3, night=.15); edge = style('wtc1 edge', '747779', kind='solid', shine=.5); mast = style('wtc1 mast', 'b9bcbd', kind='solid', shine=.3, night=.5); ring = style('wtc1 ring', 'a1a5a7', kind='solid', shine=.2)
     c = lambda r, start: np.array([(r * np.cos(np.radians(start + 90 * k)), r * np.sin(np.radians(start + 90 * k))) for k in range(4)]); low, high = c(44.2, 18), c(31.1, 63); b.prism(low, 0, 57, base, False)
+    # the foot: no shops (b.foot), a blind base of glass fins 57 m high, and in the middle of each side a wall of clear glass 15 m high over the doors, with a flat steel canopy. Sizes of these by eye
+    b.foot = False; lobby = style('wtc1 lobby', '6f7578', '2a3136', '8a8f92', bay=1.56, floor=5.2, x=(.03, .97), y=(.0, .975), shine=.6, gloss=1, vary=.08, night=.7)
+    for i in range(4):
+        p, q = low[i], low[(i + 1) % 4]; t = (q - p) / np.hypot(*(q - p)); n = np.array([t[1], -t[0]]); m, w = (p + q) / 2, 13.5
+        b.prism([m - t * w, m - t * w + n * .3, m + t * w + n * .3, m + t * w], 0, 15.6, lobby, edge); b.prism([m - t * (w - 2), m - t * (w - 2) + n * 3.2, m + t * (w - 2) + n * 3.2, m + t * (w - 2)], 4.7, 4.95, edge, edge)
     for i in range(4):   # square at the foot, a square turned by 45 degrees at the top, eight tall triangles between
         j = (i + 1) % 4; b.face([(*low[i], 57), (*low[j], 57), (*high[i], 413)], glass); b.face([(*low[j], 57), (*high[j], 413), (*high[i], 413)], glass)
         for p, q in ((low[i], high[i]), (low[j], high[i])): b.beam((*p, 57), (*q, 413), .7, edge)
@@ -30,7 +35,7 @@ def one_wtc():
 
 
 def three_wtc():
-    glass = style('wtc3', '4e575c', '404d55', '465156', bay=1.5, floor=4.1, x=(.04, .96), y=(.14, .98), shine=.5, gloss=1, vary=.25); brace = style('wtc3 braces', 'a8adaf', kind='solid', shine=.35); b = drawn('3 World Trade Center', plain(glass), turn=-25.6)
+    glass = style('wtc3', '4e575c', '404d55', '465156', bay=1.5, floor=4.1, x=(.04, .96), y=(.14, .98), shine=.5, gloss=1, vary=.25); brace = style('wtc3 braces', 'a8adaf', kind='solid', shine=.35); b = blind(drawn('3 World Trade Center', plain(glass), turn=-25.6))
     q = np.concatenate([p for _, p in b.faces if p[:, 2].max() > 300]); q = np.c_[q[:, :2] @ b.R.T, q[:, 2]]; x0, x1, y0, y1 = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
     for x, y, u, v in ((x0, None, y0, y1), (x1, None, y0, y1)):   # steel braces stand out on the two short sides
         out = .5 * np.sign(x - (x0 + x1) / 2)
@@ -38,12 +43,15 @@ def three_wtc():
     return b
 
 
-def four_wtc(): return drawn('4 World Trade Center', plain(style('wtc4', '545d62', '49565d', '4e595e', bay=1.52, floor=4.1, x=(.03, .97), y=(.05, 1), shine=.8, gloss=1, vary=.12)), turn=29)
-def seven_wtc(): return drawn('7 World Trade Center', plain((22, style('wtc7 base', '5c5f60', '4c5153', bay=.6, floor=22, x=(.3, .7), y=(.02, .98), shine=.5, gloss=.6, night=.2)), (999, style('wtc7', '525b60', '45535a', '4e585d', bay=1.52, floor=4.1, x=(.03, .97), y=(.16, 1), shine=.7, gloss=1, vary=.2))), cuts=[22])
+def blind(b): b.foot = False; return b   # no shops with awnings in its foot: the tower's own glass runs down to the sidewalk
+
+
+def four_wtc(): return blind(drawn('4 World Trade Center', plain(style('wtc4', '545d62', '49565d', '4e595e', bay=1.52, floor=4.1, x=(.03, .97), y=(.05, 1), shine=.8, gloss=1, vary=.12)), turn=29))
+def seven_wtc(): return blind(drawn('7 World Trade Center', plain((22, style('wtc7 base', '5c5f60', '4c5153', bay=.6, floor=22, x=(.3, .7), y=(.02, .98), shine=.5, gloss=.6, night=.2)), (999, style('wtc7', '525b60', '45535a', '4e585d', bay=1.52, floor=4.1, x=(.03, .97), y=(.16, 1), shine=.7, gloss=1, vary=.2))), cuts=[22]))
 
 
 def oculus():
-    b = Building('Oculus', *place(40.7115, -74.0113), -39.8); white, skin, light = style('oculus', 'd3d4d3', kind='solid', shine=.08, night=.35), style('oculus skin', 'a7adaf', '465055', bay=2, floor=60, x=(.2, .8), y=(0, 1), shine=.2, gloss=.7, night=.3), style('oculus glass', '4e585d', kind='solid', shine=.9, night=.5)
+    b = Building('Oculus', *place(40.7115, -74.0113), -39.8); white, skin, light = style('oculus', 'd3d4d3', kind='solid', shine=.3, night=.35), style('oculus skin', 'a7adaf', '465055', bay=2, floor=60, x=(.2, .8), y=(0, 1), shine=.2, gloss=.7, night=.3), style('oculus glass', '4e585d', kind='solid', shine=.9, night=.5)
     ridge = lambda u: 20 + 16.5 * np.cos(np.clip((u + 8) / 52, -1, 1) * np.pi / 2) ** .8; rise = lambda v: .62 * v + .003 * v * v   # both read from the laser scan of 2017
     us = np.arange(-54, 38.1, 2.); half = lambda u: 17.5 * np.sqrt(max(1 - ((u + 8) / 49) ** 2, .02)); north = lambda u: np.interp(u, [-54, -40, -20, 10, 32, 38], [9, 19, 30, 47, 44, 28]); south = lambda u: np.interp(u, [-54, -50, -18, 4, 38], [27, 37, 35, 29, 9])
     for s, reach in ((1, north), (-1, south)):
