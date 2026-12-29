@@ -160,7 +160,7 @@ export class Cuts {
           if (A.c[3] && alike(A, B) && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
         } else quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
         for (const [q, fl, tl, to] of [[1, 'fl', 'tl', A.right], [-1, 'fr', 'tr', A.left]]) {
-          if (!(A[tl] && B[tl])) continue; const slope = (A[tl] - A[fl] + B[tl] - B[fl]) / 2 > 2.2, lean = [to[0], to[1], .6];
+          if (!(A[tl] && B[tl])) continue; const run = (A[tl] - A[fl] + B[tl] - B[fl]) / 2, slope = run > (r.kind === HIGHWAY ? max(2.2, 1.5 * (A.d + B.d) / 2) : 2.2), lean = [to[0], to[1], .6];
           quad(lean, covered ? UNDER : slope ? SLOPE : WALL, (A.d + B.d) / 2, [A, q * A[fl], -A.d, [s0, 0]], [B, q * B[fl], -B.d, [s1, 0]], [B, q * B[tl], 0, [s1, B.d]], [A, q * A[tl], 0, [s0, A.d]]);
           if (covered) continue;
           if (!slope && min(A.d, B.d) > 1.2) {   // the low wall on the rim
