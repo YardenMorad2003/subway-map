@@ -43,7 +43,7 @@ test('a highway with a ramp gets lanes, a barrier, a board, and no curb', () => 
   const b = packed({ streets: [{ a: 6 | 8, wide: 14.4, p: [200, 500, 900, 500] }, { a: 6 | 8, wide: 14.4, p: [900, 500, 1700, 500] }, { a: 7 | 8, wide: 6.6, p: [900, 500, 1100, 480, 1300, 420] }], masts: [[300, 300, 64]], boards: [[914, 489, 128, 'EXIT 9|NJ 18|New Brunswick']] });
   const v = read(b); assert.deepEqual(v.masts, [[300, 300, Math.PI / 2]]); assert.equal(v.boards[0][3], 'EXIT 9|NJ 18|New Brunswick');
   const out = suburb(b, { at: [0, 0] }), A = out.about; assert.ok(out.position.every(Number.isFinite)); for (let i = 0; i < A.length; i += 4) assert.notEqual(A[i], FACE, 'no curb stone on a highway');
-  assert.ok(out.walls.length >= 8, 'a barrier along both pieces of the highway'); assert.equal(out.boards.length, 1); const kinds = []; for (let i = 0; i < out.sort.length; i += 4) kinds.push(out.sort[i]);
+  assert.ok(out.walls.length >= 8, 'a barrier along both pieces of the highway'); assert.equal(out.poles.length, 0, 'no wooden poles along a highway'); assert.equal(out.boards.length, 1); const kinds = []; for (let i = 0; i < out.sort.length; i += 4) kinds.push(out.sort[i]);
   assert.ok(kinds.filter(k => k === 1).length >= 4, 'dashes between three lanes'); assert.ok(kinds.includes(0), 'a white line before the shoulder'); assert.ok(kinds.includes(2), 'a yellow line on the left');
   const things = []; for (let i = 0; i < out.along.length; i += 5) things.push(out.along[i]); assert.ok(things.includes(1), 'the signal mast'); assert.ok(!things.includes(0), 'no lamps'); assert.ok(out.ways.length >= 2, 'lanes for cars');
 });

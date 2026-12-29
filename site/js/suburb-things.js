@@ -73,3 +73,21 @@ export function boards(list) {
   const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); h.setAttribute('normal', new THREE.Float32BufferAttribute(QN, 3)); h.setAttribute('color', new THREE.Float32BufferAttribute(QC, 3));
   const ball = [(x0 + x1) / 2, -(y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 5], out = [done(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map }))), done(new THREE.Mesh(h, material))]; for (const m of out) m.userData.ball = ball; return out;
 }
+
+const WOOD = [.2, .15, .11], CAN = [.33, .35, .36], wire = new THREE.LineBasicMaterial({ color: 0x1b1b1d, transparent: true, opacity: .85 });
+/** Wooden poles of the power company with a cross arm and wires that hang from pole to pole; made up (suburb-streets.js). @param list x, y, turn of the street, and 1 where wires come from the pole before; @returns [poles, wires], each a mesh with userData.ball, or null */
+export function poles(list) {
+  const n = list.length / 4; if (!n) return null; const P = [], N = [], C = [], W = [], TALL = 9.6, ARM = 8.9, LOW = 6.7; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const tube = (x, y, low, high, r0, r1, rgb, sides = 6) => { for (let i = 0; i < sides; i++) { const a = i / sides * 2 * Math.PI, b = (i + 1) / sides * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), q = [[x + ca * r0, low, -(y + sa * r0), ca, sa], [x + cb * r0, low, -(y + sb * r0), cb, sb], [x + cb * r1, high, -(y + sb * r1), cb, sb], [x + ca * r1, high, -(y + sa * r1), ca, sa]]; for (const k of [0, 1, 2, 0, 2, 3]) { P.push(q[k][0], q[k][1], q[k][2]); N.push(q[k][3], .1, -q[k][4]); C.push(...rgb); } } };
+  const bar = (ax, ay, bx, by, h, r, rgb) => { const d = Math.hypot(bx - ax, by - ay) || 1, ux = -(by - ay) / d * r, uy = (bx - ax) / d * r, faces = [[[ax + ux, h - r, ay + uy], [bx + ux, h - r, by + uy], [bx + ux, h + r, by + uy], [ax + ux, h + r, ay + uy], ux, 0, uy], [[bx - ux, h - r, by - uy], [ax - ux, h - r, ay - uy], [ax - ux, h + r, ay - uy], [bx - ux, h + r, by - uy], -ux, 0, -uy], [[ax + ux, h + r, ay + uy], [bx + ux, h + r, by + uy], [bx - ux, h + r, by - uy], [ax - ux, h + r, ay - uy], 0, 1, 0]]; for (const [a, b, c, e, nx, ny, nz] of faces) for (const p of [a, b, c, a, c, e]) { P.push(p[0], p[1], -p[2]); N.push(nx / r || 0, ny, -nz / r || 0); C.push(...rgb); } };
+  const hang = (ax, ay, ah, bx, by, bh, sag) => { const m = 6; for (let i = 0; i < m; i++) for (const t of [i / m, (i + 1) / m]) W.push(ax + (bx - ax) * t, ah + (bh - ah) * t - sag * 4 * t * (1 - t), -(ay + (by - ay) * t)); };
+  for (let i = 0; i < n; i++) {
+    const x = list[i * 4], y = list[i * 4 + 1], turn = list[i * 4 + 2], cx = -Math.sin(turn), cy = Math.cos(turn), seed = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1, lean = (seed - .5) * .16;
+    tube(x, y, 0, TALL, .15, .1, WOOD.map(v => v * (.85 + .3 * seed))); bar(x - cx * 1.2, y - cy * 1.2, x + cx * 1.2, y + cy * 1.2, ARM, .06, WOOD); if (seed < .22) tube(x + cx * .34, y + cy * .34, 7.2, 8.1, .26, .26, CAN, 8);   // a transformer on about every fifth pole
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    if (list[i * 4 + 3] && i) { const px = list[i * 4 - 4], py = list[i * 4 - 3], pt = list[i * 4 - 2], qx = -Math.sin(pt), qy = Math.cos(pt), long = Math.hypot(x - px, y - py); for (const o of [-1.1, .4, 1.1]) hang(px + qx * o, py + qy * o, ARM + .12, x + cx * o, y + cy * o, ARM + .12, long * .018 + lean); hang(px, py, LOW, x, y, LOW, long * .028); hang(px, py, LOW - .5, x, y, LOW - .5, long * .034); }
+  }
+  const ball = [(x0 + x1) / 2, -(y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 12], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = new THREE.Mesh(g, material); m.userData.ball = ball; m.dispose = () => g.dispose(); if (!W.length) return [m, null];
+  const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(W, 3)); const l = new THREE.LineSegments(h, wire); l.userData.ball = ball; l.dispose = () => h.dispose(); return [m, l];
+}
