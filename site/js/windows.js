@@ -3,6 +3,7 @@
 // All of it is made up to fit the kind of building; which windows are in pairs, how they are divided and what hangs in them comes from the building's own number.
 
 export const WINDOWS = `
+  float towerKey = 0.;   // a number of its own for each drawn building, 0 to 1
   float downtown = 0.;   // 1 for the towers of icons.js: they mirror stone and glass, not brick houses
   vec3 reflected(vec3 r, float rough); uniform vec3 uSunTint, uSkyTint;   // see light.js and sky.js
   /** 0 on the street, 1 for somebody who looks down on the houses. */
