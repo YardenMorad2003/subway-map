@@ -12,7 +12,7 @@ import numpy as np
 
 from common import CELL, Roofs, columns, one, packed, two, unzip
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__)); BARE = [(-2130, -5262, 48)]   # Barclays Center: the laser saw the curve of its green roof as boxes
 
 
 def fewer(raw, gone):
@@ -52,6 +52,9 @@ if __name__ == '__main__':
             if k in gone and len(gone[k]): raw, n = fewer(unzip(d[k]), gone[k]); lost += n; d[k] = packed(raw) if n else d[k]
         if lost > was: json.dump(d, open(f, 'w'), separators=(',', ':'))
     tops = json.load(open(f'{site}/tops.json')); was = lost
+    for a, b, r in BARE:
+        k = f'{a // CELL}_{b // CELL}'; raw = unzip(tops.get(k, packed(bytes(4)))); n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n or 1).astype(int); p = np.stack([u[2] | u[3] << 8, u[4] | u[5] << 8], 1) / 10 if n else np.zeros((0, 2))
+        gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), p[np.hypot(p[:, 0] - a % CELL, p[:, 1] - b % CELL) < r]])
     for k in tops:
         if k in gone and len(gone[k]): raw, n = fewer_tops(unzip(tops[k]), gone[k]); lost += n; tops[k] = packed(raw) if n else tops[k]
     if lost > was: json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':'))
@@ -60,15 +63,17 @@ if __name__ == '__main__':
         d = json.load(open(f)); changed = False
         for k, v in d.items():
             i, j = map(int, k.split('_')); raw = unzip(v); c = columns(raw); own, fit = R.square(i, j); P, S = c['P'], c['S']
-            def roof(x, y): r = own[np.clip((y / .5).astype(int), 0, CELL * 2 - 1), np.clip((x / .5).astype(int), 0, CELL * 2 - 1)]; return np.where(fit[r, 0] > 0, fit[r, 0] + fit[r, 1] * x + fit[r, 2] * y, 0)
-            z = roof(c['x'] / 10, c['y'] / 10); keep = z > 4; up = np.where(c['kind'] >= 9, .16, 0); new = z + up; shift = np.abs(new * 10 - c['z']); moved += int((keep & (shift > .6)).sum()); left += int((~keep).sum()); all_ += P
-            corner = np.r_[0, np.cumsum(c['ring'])]; first = np.r_[0, np.cumsum(c['rings'])]; sz, sk = [], []
+            def which(x, y): return own[np.clip((y / .5).astype(int), 0, CELL * 2 - 1), np.clip((x / .5).astype(int), 0, CELL * 2 - 1)]
+            def roof(x, y, r): return np.where(fit[r, 0] != 0, fit[r, 0] + fit[r, 1] * x + fit[r, 2] * y, 0)
+            x, y = c['x'] / 10, c['y'] / 10; r = which(x, y); z = roof(x, y, r); keep = (z > 4) & (np.abs(fit[r, 1:]).max(1) < .36); up = np.where(c['kind'] >= 9, .16, 0); new = z + up; shift = np.abs(new * 10 - c['z']); moved += int((keep & (shift > .6)).sum()); left += int((~keep).sum()); all_ += P
+            corner = np.r_[0, np.cumsum(c['ring'])]; first = np.r_[0, np.cumsum(c['rings'])]; sz, sk, lean = [], [], []
             for s in range(S):
-                a, b = corner[first[s]], corner[first[s] + 1]; x, y = c['X'][a:b] / 10, c['Y'][a:b] / 10; X, Y = np.r_[x * .8 + x.mean() * .2, x.mean()], np.r_[y * .8 + y.mean() * .2, y.mean()]; h = roof(X, Y); q = np.sort(h)[len(h) // 2]; q = h[np.abs(h - q) < .8].max() if q > 4 else 0; sz.append(q); sk.append(q > 4)   # on a roof that falls a little it lies level, at the height of the upper end
+                a, b = corner[first[s]], corner[first[s] + 1]; x, y = c['X'][a:b] / 10, c['Y'][a:b] / 10; X, Y = np.r_[x * .8 + x.mean() * .2, x.mean()], np.r_[y * .8 + y.mean() * .2, y.mean()]; r = which(X, Y); h = roof(X, Y, r); q = int(np.argsort(h)[len(h) // 2]); g = fit[r[q], 1:]; g = g if np.abs(g).max() < .62 else np.zeros(2); sz.append(h[q] + g[0] * (x[0] - X[q]) + g[1] * (y[0] - Y[q])); sk.append(h[q] > 4); lean.append(np.round(g * 200 + 128))   # it lies on the roof under the middle one of its corners, and falls with it
+            lean = np.array(lean).reshape(-1, 2)
             sz, sk = np.array(sz), np.array(sk, bool); moved += int((np.abs(sz * 10 - c['Z']) > .6).sum()) if S else 0; left += int((~sk).sum()); all_ += S
-            if keep.all() and sk.all() and (shift <= .6).all() and (not S or (np.abs(sz * 10 - c['Z']) <= .6).all()): continue
+            if keep.all() and sk.all() and (shift <= .6).all() and (not S or (np.abs(sz * 10 - c['Z']) <= .6).all() and (lean[:, 0] == c['Gx']).all() and (lean[:, 1] == c['Gy']).all()): continue
             changed = True; e = c['bytes']; rk = np.repeat(sk, c['rings']) if S else np.zeros(0, bool); ck = np.repeat(rk, c['ring']) if S else np.zeros(0, bool)
             d[k] = packed(np.array([keep.sum(), sk.sum(), rk.sum(), ck.sum()], '<u4').tobytes() + b''.join(e[n][:, keep].tobytes() if n != 'z' else two(new[keep] * 10) for n in ('kind', 'x', 'y', 'z', 'a', 'b', 'turn', 'h')) + e['tone'][keep].tobytes()
-                + (b''.join(e[n][:, sk].tobytes() if n != 'Z' else two(sz[sk] * 10) for n in ('Kind', 'Z', 'Turn', 'rings')) + e['Tone'][sk].tobytes() + e['ring'][:, rk].tobytes() + e['X'][:, ck].tobytes() + e['Y'][:, ck].tobytes() if S else b''))
+                + (b''.join(e[n][:, sk].tobytes() if n != 'Z' else two(sz[sk] * 10) for n in ('Kind', 'Z', 'Turn', 'rings')) + e['Tone'][sk].tobytes() + one(lean[sk, 0]) + one(lean[sk, 1]) + e['ring'][:, rk].tobytes() + e['X'][:, ck].tobytes() + e['Y'][:, ck].tobytes() if S else b''))
         if changed: json.dump(d, open(f, 'w'), separators=(',', ':'))
     print(all_, 'things on roofs,', moved, 'got another height,', left, 'no longer stand on a roof and are left out')
