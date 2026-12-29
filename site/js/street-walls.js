@@ -49,6 +49,13 @@ export class Streets {
   }
 }
 
+/** The same for a house further out, of which only the side towards its street is known, see tools/metro/doors.py: the door is in the longest wall that looks there. `code`: 0, or 1 + the direction in steps of 24 degrees. */
+export function towards(r, code) {
+  if (!code) return null; const u = Math.cos((code - 1) * Math.PI / 7.5), v = Math.sin((code - 1) * Math.PI / 7.5), n = r.length / 2, walls = new Uint8Array(n); let best = -1, most = 2.4;
+  for (let q = 0; q < n; q++) { const e = (q + 1) % n, dx = r[e * 2] - r[q * 2], dy = r[e * 2 + 1] - r[q * 2 + 1], l = hypot(dx, dy); if (dy * u - dx * v < .7 * l || l < 2.4) continue; walls[q] = NO_DOOR; if (l > most) { most = l; best = q; } }
+  if (best < 0) return null; walls[best] = FRONT; return { walls };
+}
+
 /** The share of brick among the houses of a square, for those without a record. */
 export function brick(facts) { let brick = 1, wood = 1; for (const v of facts) if ((v & 3) === 1) brick++; else if ((v & 3) === 2) wood++; return brick / (brick + wood); }
 
