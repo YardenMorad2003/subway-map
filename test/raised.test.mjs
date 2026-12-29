@@ -15,3 +15,9 @@ test('streets cross the water outside the city on strips of land', () => {
   const { land, parks } = JSON.parse(fs.readFileSync(new URL('data/crossings.json', root))); assert.ok(land.length > 500); assert.deepEqual(parks, []);
   for (const [r] of land) { let x = 0, y = 0, area = 0; const p = []; for (let i = 0; i < r.length; i += 2) p.push([x += r[i], y += r[i + 1]]); p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length]; area += (a * d - c * b) / 200; }); assert.ok(p.length > 2 && Math.abs(area) > 10, `an empty strip at ${p[0]}`); assert.ok(outside(p[0][0] / 10, p[0][1] / 10), `a strip inside the city at ${p[0]}`); }
 });
+
+test('cars on the city\'s highways and bridges follow the traffic counts', async () => {
+  const { Flow } = await import(root + 'js/bridge-traffic.js'), f = {}, near = []; Flow.prototype.learn.call(f, JSON.parse(fs.readFileSync(new URL('data/flows.json', root)))); let known = 0, all = 0;
+  for (const [key, roads] of Object.entries(JSON.parse(fs.readFileSync(new URL('data/highways.json', root))))) { const [i, j] = key.split('_').map(Number); for (const [lanes, , ...p] of roads) { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (path.length < 6 || outside(i * 2000 + path[0], j * 2000 + path[1])) continue; const v = Flow.prototype.load.call(f, { x: i * 2000, y: j * 2000 }, { lanes, way: 1, path }, 1); all++; if (v) { known++; near.push(v); } } }
+  assert.ok(known > all * .75, `${known} of ${all} roads`); for (const [gap, pace] of near) assert.ok(gap >= 10.5 && pace > 3 && pace < 30, `a car every ${gap} m at ${pace} m a second`);
+});

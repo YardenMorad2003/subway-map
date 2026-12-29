@@ -1,0 +1,66 @@
+// Fronts for the houses of Hudson County and Newark: which wall looks onto a street, and what the house is made of. Runs in city-worker.js, on computers only.
+//
+// In the city the building file knows both. Out here there is an outline, a height, a byte from the state's tax maps (site/data/fronts-nj.json, tools/metro/fronts.py) and the middle lines of the streets.
+// Real: brick or wood, a shop downstairs or not, how old, for how many families, where those are known; which way a house faces, from its outline and the street. Made up: colours, the kind of front that goes with it, stoops, bays, cornices, and everything about the shops.
+import { Net } from './front-places.js';
+export const SIDE = 32, FRONT = 128, NO_DOOR = 160, SHOPS = 255;   // what a wall is, as `front` in shapes.js; SIDE is one between neighbours
+const [BRICK, ROW, SLAB, HOUSE, PANEL] = [0, 1, 4, 5, 8], FAR = 25, HALF = [7.5, 6, 4.6, 4.6], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json
+
+/** Is there anything known about this square? The box of the squares in fronts-nj.json. */
+export const known = (i, j) => i >= -13 && i <= -2 && j >= -5 && j <= 5;
+
+/** Which numbers of `look` in city-worker.js stand for which kind of wall, see city.js. */
+export const PLACE = { 0: 0, 32: 1, 64: 2, 128: 3, 160: 4, 255: 5 };
+
+/** The pieces of street near a square, from site/data/streets.json: [x0, y0, x1, y1, class] over and over, in metres from its corner. */
+export function lanes(all, i, j, size) {
+  const out = [], ox = i * size, oy = j * size, on = (a, b) => max(a, b) > -40 && min(a, b) < size + 40;
+  for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [kind, , ...v] of all[(i + a) + '_' + (j + b)] || []) {
+    let x = v[0] / 10 - ox, y = v[1] / 10 - oy; for (let q = 2; q < v.length; q += 2) { const X = x + v[q] / 10, Y = y + v[q + 1] / 10; if (on(x, X) && on(y, Y) && (x !== X || y !== Y)) out.push(x, y, X, Y, kind); x = X; y = Y; }
+  }
+  return new Float32Array(out);
+}
+
+/** Curbs to both sides of the streets, for places() in front-places.js where no plan of the sidewalks is at hand. The road lies to the right of each line. */
+export function curbs(lanes) {
+  const net = new Net(); for (let q = 0; q < lanes.length; q += 5) { const [a, b, c, d, kind] = lanes.subarray(q, q + 5), l = hypot(c - a, d - b), h = HALF[kind] ?? 4.6, x = -(d - b) / l * h, y = (c - a) / l * h; net.add(a + x, b + y, c + x, d + y); net.add(c - x, d - y, a - x, b - y); } return net;
+}
+
+/** The houses of a square and its streets. `rings`: outlines in metres, against the clock. */
+export class Streets {
+  constructor(rings, lanes) {
+    this.roads = new Net(); this.solid = new Net(); for (let q = 0; q < lanes.length; q += 5) this.roads.add(...lanes.subarray(q, q + 4));
+    for (const r of rings) for (let i = 0, n = r.length; i < n; i += 2) this.solid.add(r[i], r[i + 1], r[(i + 2) % n], r[(i + 3) % n]);
+  }
+  /** What each wall of an outline is, and how wide its front is; null if none of them looks onto a street. */
+  of(r) {
+    const n = r.length / 2, walls = [], out = new Uint8Array(n); let shared = null;
+    for (let q = 0; q < n; q++) {
+      const e = (q + 1) % n, dx = r[e * 2] - r[q * 2], dy = r[e * 2 + 1] - r[q * 2 + 1], l = hypot(dx, dy); if (l < .3) continue; const u = dy / l, v = -dx / l, w = { q, l, u, v, x: (r[q * 2] + r[e * 2]) / 2, y: (r[q * 2 + 1] + r[e * 2 + 1]) / 2, d: FAR, next: false }; walls.push(w); if (l < 1.2) continue;
+      if (l > 4) { const near = s => this.solid.hit(w.x + dx * s + u * .03, w.y + dy * s + v * .03, u, v, .9) < .9; if (near(-.3) && near(.3)) { w.next = true; shared ||= w; continue; } }
+      const d = this.roads.hit(w.x, w.y, u, v, FAR); if (d >= FAR) continue; const o = this.roads.which, L = this.roads.lines, a = L[o + 2] - L[o], b = L[o + 3] - L[o + 1]; if (abs(a * u + b * v) > .5 * hypot(a, b)) continue;   // it must run along the wall
+      if (this.solid.hit(w.x + u * .15, w.y + v * .15, u, v, d) >= d - 1) w.d = d;
+    }
+    const open = walls.filter(w => w.d < FAR); if (!open.length) return null; const short = min(...open.filter(w => w.l > 3).map(w => w.l), 99);
+    // The door is in the wall across from none of the neighbours, near the street, and rather in the narrow end of a house; of several that look the same way in the widest.
+    const good = w => -w.d * .12 - (w.l > short * 1.35 && w.l > 9 ? 1.6 : 0) + (shared && abs(w.u * shared.u + w.v * shared.v) < .4 ? 2 : 0) + min(w.l, 8) * .25; let best = open[0]; for (const w of open) if (good(w) > good(best)) best = w;
+    for (const w of walls) { if (w.d < FAR) out[w.q] = w === best ? FRONT : NO_DOOR; else if (w.next || open.some(o => abs(o.u * w.u + o.v * w.v) < .4)) out[w.q] = SIDE; }
+    let wide = 0; for (const w of open) if (w.u * best.u + w.v * best.v > .9) wide += w.l; return { walls: out, wide };
+  }
+}
+
+/** The share of brick among the houses of a square, for those without a record. */
+export function brick(facts) { let brick = 1, wood = 1; for (const v of facts) if ((v & 3) === 1) brick++; else if ((v & 3) === 2) wood++; return brick / (brick + wood); }
+
+/** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
+export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
+  const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 4 || size > 1500) return null;
+  const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), red = p => p[0] < 150 && p[0] > p[2] * 1.18, clad = p => p[0] < p[2] * 1.45;
+  if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : of([0, 0, 1, 6]), clad];
+  if (made === 1 || made === 2) {
+    if (h < 17 && wide < 9.6 && size < 260 && homes < 3) return [ROW, age === 3 ? of([10, 10, 8]) : age === 2 ? of([9, 8, 7]) : h < 7.5 ? of([8, 7, 0]) : of([2, 3, 7, 5, 2, 8, 1]), a < .74 ? red : a < .9 ? p => p[0] < 150 : () => true];
+    if (!homes && !shop) return null;
+    return [BRICK, age === 3 ? 10 : age === 2 ? of([8, 12]) : h < 20 ? of([0, 2, 5, 12, 0, 1]) : of([2, 5, 4]), a < .8 ? p => p[0] < 140 : () => true];
+  }
+  return wall === 3 && homes ? [SLAB, age === 3 ? 6 : 3, p => p[0] > 150] : null;
+}

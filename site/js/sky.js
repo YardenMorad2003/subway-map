@@ -14,11 +14,11 @@ function noise() {
 }
 
 /** Shader code: skyAt(direction) is the sky there without the sun itself; it also sets `open`, how much of the sun its clouds let through. */
-export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; float open;
+export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; float open, deep = 3.1;
   float heap(vec2 p) { return texture2D(uNoise, p).r * .84 + texture2D(uNoise, p * 3.7 + .31).g * .16; }
   vec3 skyAt(vec3 d) {
     float h = max(d.y, 0.), s = max(dot(d, uSunWay), 0.), s2 = s * s, s8 = s2 * s2 * s2 * s2; open = 1.;
-    vec3 c = mix(uHaze, uSkyTop, 1. - exp(-h * 3.1)); c += uAirSun.rgb * s8 * (1. - .6 * h);
+    vec3 c = mix(uHaze, uSkyTop, 1. - exp(-max(h - .012, 0.) * deep)); c += uAirSun.rgb * s8 * (1. - .6 * h);
     if (d.y > .015 && uReal > 0.) {
       vec2 way = d.xz / (h + .16), p = way * .115 + uWind * vec2(.00011, .00005), sun = uSunWay.xz * .016;
       float n = heap(p), ahead = heap(p + sun), body = smoothstep(.65, .82, n), thick = smoothstep(.66, .98, n), lit = clamp(.62 + (n - ahead) * 4.2 - thick * .38, 0., 1.);
@@ -35,7 +35,7 @@ export function sky(wind) {
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .999; }',
     fragmentShader: `${SKY} uniform vec4 uFilm; uniform vec3 uFrame; varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame.xy - .5;
+        deep += 2.4 * uFrame.z; vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame.xy - .5;
         c += uSunTint * (pow(s, 1400.) * 2.2 * open + (pow(s, 90.) * .16 + pow(s, 14.) * .10) * (.35 + .65 * open)) * uDay; c *= 1. - .6 * uFilm.z * smoothstep(.12, .62, dot(q, q));
         gl_FragColor = vec4(mix(uHaze, min(c, vec3(1.)), uReal), 1.);
         #include <colorspace_fragment>
