@@ -278,11 +278,11 @@ test('the squares have whole shapes, and everything stands somewhere in the area
 });
 
 test('cars seen from the air stand and drive on their own squares', async () => {
-  const { CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), have = new Set(json('index.json').g); let parked = 0, stretches = 0;
+  const { ALONE, CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), { g, v: more } = json('index.json'), have = new Set([...g, ...more]), alone = new Set(more); let parked = 0, stretches = 0;   // `v`: squares outside the city, where no better shapes take over close by
   for (const f of fs.readdirSync(new URL('../site/data/v/', import.meta.url))) for (const [k, text] of Object.entries(json('v/' + f))) {
     const [i, j] = k.split('_').map(Number), v = farCars(await unzip(text), i * CELL, j * CELL); assert(have.has(k)); assert.equal(`${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, f); have.delete(k);
     assert.equal(v.parked[SIDE * SIDE] * 4, v.still.length); assert.equal(v.driven[SIDE * SIDE] * 8, v.going.length); parked += v.still.length / 4;
-    for (let q = 0; q < v.still.length; q += 4) assert(v.still[q] > i * CELL - 60 && v.still[q] < (i + 1) * CELL + 60 && -v.still[q + 1] > j * CELL - 60 && -v.still[q + 1] < (j + 1) * CELL + 60 && v.still[q + 3] < MANY * 5, `${k}: car ${q / 4}`);
+    for (let q = 0; q < v.still.length; q += 4) assert(v.still[q] > i * CELL - 60 && v.still[q] < (i + 1) * CELL + 60 && -v.still[q + 1] > j * CELL - 60 && -v.still[q + 1] < (j + 1) * CELL + 60 && v.still[q + 3] - (alone.has(k) ? ALONE : 0) >= 0 && v.still[q + 3] - (alone.has(k) ? ALONE : 0) < MANY * 5, `${k}: car ${q / 4}`);
     for (let q = 0; q < v.going.length; q += 8) { if (!v.going[q + 3]) stretches++; assert(v.going[q + 4] > 0 && v.going[q + 4] < 482 && v.going[q + 3] < v.going[q + 6], `${k}: lane ${q / 8}`); }
   }
   assert.equal(have.size, 0); assert(parked > 9e5 && stretches > 9e4, `${parked} ${stretches}`);

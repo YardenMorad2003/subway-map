@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { SUNK } from './street-shapes.js';
 import { drive } from './life-moves.js';
-import { BOX, BUS, CAR, CELL, COACH, FIRST, LAST, MANY, PACE, PATCH, SIDE, SLOT, SUV, TINTS, TOWN, VAN } from './far-cars-data.js';
+import { ALONE, BOX, BUS, CAR, CELL, COACH, FIRST, LAST, MANY, PACE, PATCH, SIDE, SLOT, SUV, TINTS, TOWN, VAN } from './far-cars-data.js';
 
 const FILES = 6, { min, max, floor, hypot } = Math;
+const LEAST = 45;   // metres: how near the cars come that nobody else draws, see ALONE
 /** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and places in the traffic, fit in the list of each form. cells: how many squares are kept. Phones get half of it, 0.6 megabytes of lists. */
 const WIDE = { top: 1900, near: 560, middle: 1250, far: 2700, room: [[2600, 1100], [9000, 5200], [22000, 18000]], cells: 14 }, SLIM = { top: 1400, near: 260, middle: 800, far: 2200, room: [[700, 400], [4000, 2400], [11000, 9000]], cells: 6 };
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
@@ -30,14 +31,14 @@ function body(form) {
 const VERTEX = `#include <common>
   attribute vec4 spot, lane; attribute float part; uniform vec4 uSize[5], uCabin[5]; uniform vec3 uTint[${MANY}]; uniform float uPick[${PICKS * 2}], uNow, uBusy, uFar, uDay; uniform vec2 uNear; varying vec3 vPaint; varying vec4 vOn; varying float vShow, vKind;
   float luck(float n) { return fract(sin(n * 12.9898) * 43758.5453); }`;
-const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 + spot.y * .73), show = 1., glide = 0.; vec2 on = vec2(cos(spot.z), -sin(spot.z)); bool goes = lane.x > 0.;
+const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 + spot.y * .73), show = 1., glide = 0.; vec2 on = vec2(cos(spot.z), -sin(spot.z)); bool goes = lane.x > 0., alone = !goes && look > ${ALONE - .5}; if (alone) look -= ${ALONE}.;
   if (goes) {   // which car this place holds just now, and where: the lane slides on, and a place that has left the stretch comes back at its beginning with the next car
     float sort = floor(lane.w / 256.), busy = mod(lane.w, 256.) / 255., slot = ${SLOT[0]}., pace = ${PACE[0].toFixed(1)}; bool coach = mod(floor(sort / ${COACH}.), 2.) > .5; if (coach) { slot = ${SLOT[2]}.; pace = ${PACE[2].toFixed(1)}; } else if (mod(sort, 2.) > .5) { slot = ${SLOT[1]}.; pace = ${PACE[1].toFixed(1)}; }
     float s = spot.w * slot + uNow * pace - lane.y, all = lane.z * slot, round_ = floor((s + slot) / all), n = spot.w - round_ * lane.z; s += (luck(n) - .5) * slot * .55 - round_ * all; one = luck(n + 31.7); show = step(0., s) * step(s, lane.x) * step(luck(n + 7.3), busy * uBusy);
     if (mod(floor(sort / ${FIRST}.), 2.) > .5) show *= smoothstep(0., 12., s); if (mod(floor(sort / ${LAST}.), 2.) > .5) show *= smoothstep(0., 12., lane.x - s); at += on * s;
     look = coach ? ${look(BUS, 0)}. : uPick[int(floor(luck(n + 3.1) * ${PICKS - .01}) + (mod(floor(sort / ${TOWN}.), 2.) > .5 ? 0. : ${PICKS}.))]; glide = 1.;
   }
-  float kind = floor(look / ${MANY}. + .001); vec4 size = uSize[int(kind)], cabin = uCabin[int(kind)]; vec3 mid = vec3(at.x, 0., at.y); float away = distance(mid, cameraPosition), limit = goes ? uNear.y : uNear.x; show *= smoothstep(limit * (goes ? .94 : .90), limit * (goes ? .99 : .98) + .01, away) * (1. - smoothstep(uFar * .8, uFar, away));
+  float kind = floor(look / ${MANY}. + .001); vec4 size = uSize[int(kind)], cabin = uCabin[int(kind)]; vec3 mid = vec3(at.x, 0., at.y); float away = distance(mid, cameraPosition), limit = goes ? uNear.y : alone ? ${LEAST}. : uNear.x; show *= smoothstep(limit * (goes ? .94 : .90), limit * (goes ? .99 : .98) + .01, away) * (1. - smoothstep(uFar * .8, uFar, away));
   float ring = position.y, wide = size.y * .5, x = position.x * .5, y = ring < -.5 ? .03 : ring < .5 ? .20 : ring < 2.5 ? size.z : ring < 3.5 ? size.w : ring < 4.5 ? mix(size.z, size.w, kind < 1.5 ? .45 : 1.) : size.z, dark = part == ${SHADE}. ? 1. : 0.;
   if (ring > 1.5 && ring < 2.5) { x = position.x < 0. ? cabin.x : cabin.y; wide *= .95; } else if (ring > 2.5 && ring < 3.5) { x = position.x < 0. ? cabin.z : cabin.w; wide *= kind < 1.5 ? .76 : .97; } else if (ring > 4.5) wide *= 1.12;
   vec3 own = vec3(x * size.x, y, position.z * wide); vOn = vec4(x, position.z, y / size.w, part + .5 + (goes ? 16. : 0.));
@@ -77,7 +78,7 @@ export class FarCars {
     const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.z * z + constant < -r) return false; } return true; }, x = p.x, y = -p.z, side = v => floor(v / CELL); for (const l of this.lists.flat()) l.n = 0;
     for (let i = side(x - far); i <= side(x + far); i++) for (let j = side(y - far); j <= side(y + far); j++) {
       const k = i + '_' + j, gap = hypot(max(i * CELL - x, 0, x - (i + 1) * CELL), max(j * CELL - y, 0, y - (j + 1) * CELL), p.y); if (!this.have.has(k) || gap > far || !sees((i + .5) * CELL, -(j + .5) * CELL, CELL * .75)) continue;
-      let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.still) this.gather(c, i, j, p, far, up > .5 ? NEAR * most : 0, MIDDLE * most, parked, driven, sees, cover);
+      let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.still) this.gather(c, i, j, p, far, up > .5 || c.alone ? NEAR * most : 0, MIDDLE * most, c.alone ? LEAST : parked, driven, sees, cover);
     }
     if (this.cells.size > cells) for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > cells) this.cells.delete(k);
     this.count = this.faces = 0; for (const { mesh, g, spot, lane, n, faces } of this.lists.flat()) { mesh.visible = n > 0; g.instanceCount = n; this.count += n; this.faces += n * faces; if (n) for (const a of [spot, lane]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }
@@ -93,6 +94,6 @@ export class FarCars {
     }
   }
   load(k, i, j) {
-    const c = { used: 0 }; this.ask('far', `v/${floor(i / FILES)}_${floor(j / FILES)}.json`, { cell: k, ox: i * CELL, oy: j * CELL }).then(v => { Object.assign(c, v); this.fresh = this.changed = true; }).catch(e => { console.warn('No cars from above', e); }); return c;
+    const c = { used: 0 }; this.ask('far', `v/${floor(i / FILES)}_${floor(j / FILES)}.json`, { cell: k, ox: i * CELL, oy: j * CELL }).then(v => { Object.assign(c, v); c.alone = v.still?.[3] >= ALONE; this.fresh = this.changed = true; }).catch(e => { console.warn('No cars from above', e); }); return c;
   }
 }

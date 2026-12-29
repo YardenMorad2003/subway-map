@@ -8,6 +8,8 @@ export const [MAIN, COACH, TOWN, FIRST, LAST, ON] = [1, 2, 4, 8, 16, 32];   // t
 /** Metres between the places for cars on a lane, and metres a second: side streets, main streets, bus lanes. */
 export const SLOT = [30, 20, 60], PACE = [5.5, 8, 7];
 export const [CAR, SUV, VAN, BOX, BUS] = [0, 1, 2, 3, 4];
+/** Added to the look of a parked car in New Jersey (tools/life/jersey.py), where cars.js has no better shapes for close by. */
+export const ALONE = 64;
 /** Colours. A look is one of these and 12 times a shape. */
 export const TINTS = ['#e4e6e5', '#101114', '#4c5156', '#a2a7aa', '#1f3f6c', '#4c6d92', '#7f1a1c', '#2b4a3c', '#9a8f7c', '#f2ae0c', '#6ea83a', '#c99a1c'], MANY = TINTS.length;
 
