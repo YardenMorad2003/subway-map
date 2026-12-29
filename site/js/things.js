@@ -5,6 +5,8 @@
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { opening, sunk } from './cuts.js';
+import { risen } from './junctions.js';
 import { unzip } from './shapes.js';
 import { SUNK } from './street-shapes.js';
 import { geometry, made } from './maker.js';
@@ -114,6 +116,7 @@ function unpack(kind, x, y, turn, v, zone, put, keep) {
 export class Things {
   constructor(base, small) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.extra = new Map(); this.most = 1;   // `most`: how much of the usual distance to use, 1 to 0
+    Promise.all([sunk, risen]).then(() => { if (opening.has || opening.below) for (const [k, c] of this.cells) if (c.bytes) this.fill(c, c.bytes, this.extra.get(k)); });   // squares that came before the cuts were known
     this.budget = small ? 110000 : 240000; this.prints = new Prints(small); this.fit = 1; this.now = { value: 0 }; this.kinds = []; this.wanted = []; this.lights = new THREE.Group(); this.object.add(this.lights); const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
     // Glass and things fading out cover only some of each pixel's samples, so nothing needs sorting. The canvas itself stays solid, as with the walls.
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), { ...uniforms, uPrints: { value: this.prints.texture } }); this.material.defines = { PRINTED: 1 }; this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
@@ -183,6 +186,7 @@ export class Things {
   fill(c, b, more = []) {
     c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, stops = new Map(), lights = [], net = new Map(); let door = 0, n = 0, { rows, before } = room;   // the records are stored byte by byte
     const put = (kind, x, y, turn, v) => {   // `before`: the one put into the same 8 m before it
+      if (opening.has?.(c.i * CELL + x, c.j * CELL + y) || opening.below?.(c.i * CELL + x, c.j * CELL + y)) return;   // what stood on the old flat road would hang over a cut, or come up through a raised road
       if (n === before.length) { const old = room; rows = new Float64Array(n * 10); before = new Int32Array(n * 2); rows.set(old.rows); before.set(old.before); room = { rows, before }; }
       const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8), o = n * 5; rows[o] = kind; rows[o + 1] = x; rows[o + 2] = y; rows[o + 3] = turn; rows[o + 4] = v; before[n] = net.get(at) ?? -1; net.set(at, n++);
     }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;

@@ -22,8 +22,8 @@ const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1.,
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
-/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js). */
-export const opening = { has: null };
+/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js, things.js). `below(x, y)`: whether it lies under a raised junction or within a metre of one (junctions.js). */
+export const opening = { has: null, below: null };
 let known, live = null; export const sunk = new Promise(r => { known = r; });
 /** A ramp that comes down a bank: a strip of asphalt under its cars. `pts`: [x, y, height] on the map, `wide` in metres. From bridges.js, once it has asked `sunk` for the heights. */
 export function ramp(pts, wide) {
@@ -52,6 +52,9 @@ class Run {
     this.half = half; this.ends = ends; this.kind = kind; const n = this.n = v.length / 9; this.p = []; this.cum = [0];
     if (lanes) lanes = steady(lanes);
     for (let i = 0; i < n; i++) { const o = i * 9; this.p.push({ c: lanes ? [0, 1, 3, 4].map(k => lanes[i * 6 + k] / 10) : [0, 0, 0, 0], n: lanes ? lanes[i * 6 + 2] + 10 * lanes[i * 6 + 5] : 0, x: v[o] / 10, y: v[o + 1] / 10, d: v[o + 2] / 10, fl: v[o + 3] / 10, tl: v[o + 4] / 10, fr: v[o + 5] / 10, tr: v[o + 6] / 10, ll: v[o + 7], lr: v[o + 8] }); if (i) this.cum.push(this.cum[i - 1] + hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y)); }
+    if (lanes) for (const [f, t, q] of [['fl', 'tl', 1], ['fr', 'tr', -1]]) for (const way of [1, -1]) for (let i = way > 0 ? 1 : n - 2; i >= 0 && i < n; i += way) {   // a floor that is suddenly twice as wide, where a ramp joins, made a wedge of its wall: it widens by 6 m every 20 m, but never leaves out a lane
+      const p = this.p[i], [a, w, b, v] = p.c, most = max(this.p[i - way][f] + 6, w ? q * a + w / 2 + .9 : 0, v ? q * b + v / 2 + .9 : 0), less = p[f] - most; if (less > 0) { p[f] = most; if (p[t]) p[t] -= less; } if (p[t] && this.p[i - way][t]) p[t] = min(p[t], p[f] + this.p[i - way][t] - this.p[i - way][f] + 4);   // and a wall turns into a bank bit by bit
+    }
     this.length = this.cum[n - 1]; this.bridges = []; for (let k = 0; k < bridges.length; k += 3) this.bridges.push([max(.5, bridges[k] - bridges[k + 1]), min(this.length - .5, bridges[k] + bridges[k + 1]), bridges[k + 2]]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of this.p) { x0 = min(x0, p.x); y0 = min(y0, p.y); x1 = max(x1, p.x); y1 = max(y1, p.y); } this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2; this.r = hypot(x1 - x0, y1 - y0) / 2 + 60;
   }
