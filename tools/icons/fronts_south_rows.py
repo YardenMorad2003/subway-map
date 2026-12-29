@@ -19,6 +19,20 @@ def old(base, crown, shaft, foot, cap, band=1.07):
 
 
 
+def classic(base=11., crown=8., pair=False):
+    """By type: an office building of 1895 to 1925, on the building's own bays and storeys. A base with wide windows, a shaft (windows in pairs if `pair`), a top under a cornice."""
+    g = dict(group=2, gap=.3, x=(.2, .8)) if pair else dict(x=(.27, .73))
+    return old(base, crown, S(y=(.22, .8), deep=.4, **g), S(wide=2, n=max(2, round(base / 3.8)), x=(.18, .82), y=(.12, .86), wall=.95, deep=.6), S(n=2, x=(.26, .74), y=(.1, .92), deep=.8))
+
+
+def deco(base=8., crown=7.):
+    """By type: an office building of 1926 to 1933. A base with wide windows, then windows in upright rows between unbroken piers, the top a little lighter."""
+    return dict(rel=True, rows=[(base, S(wide=2, n=max(2, round(base / 3.8)), x=(.16, .84), y=(.1, .88), wall=.93, deep=.6)), (base + .9, P(1.06)), (-crown, S(x=(.27, .73), y=(.14, .94), sill=.85, deep=.5)), (999, S(x=(.3, .7), y=(.1, .96), wall=1.06, deep=.6))])
+
+
+def ribbon(): return dict(rows=[(999, S(x=(.02, .98), y=(.3, .8), deep=.2))])   # by type: an office building of 1955 to 1965 with windows in unbroken bands
+
+
 ROWS = [
     # LP-1512: marble; long sides in bays of paired square-headed windows between pilasters, 9 + 3 + 7 bays; a three-storey base under a heavy cornice; more cornices up the shaft;
     # the two top storeys held together by arches under a rich cornice, round-arched windows at the top storey. By eye: all sizes.
@@ -205,4 +219,39 @@ ROWS = [
     ('55 Water Street', dict(rows=[(999, S(bay=1.6, floor=3.9, x=(.3, .7), y=(.03, .99), sill=.7, deep=.7))])),
     # From memory, not checked: a grid of raw concrete with one large window deep in each field, four fields to a front. By eye: 6 m fields; the windowless end walls are not told apart.
     *[(n, dict(rows=[(999, S(bay=6., x=(.1, .9), y=(.16, .9), wall='9c9486', deep=1.3))])) for n in ('Silver Tower, 100 Bleecker', 'Silver Tower, 110 Bleecker', '505 LaGuardia Place')],
+    # By type and decade, from memory, not looked up one by one: only that the building is of this kind is known. Bays, storeys and colours are the building's own from before.
+    ('67 Wall Street', classic(pair=True)),
+    ('80 Maiden Lane', classic(base=15.)),
+    ('3 Hanover Square', classic()),
+    ('40 Exchange Place', classic()),
+    ('52 William Street', classic(base=8.)),
+    ('42 Broadway', classic(pair=True, base=14.)),
+    ('55 Fifth Avenue', classic()),
+    ('291 Broadway', classic(pair=True)),
+    ('15 Maiden Lane', classic(base=8.)),
+    ('170 Broadway', classic()),
+    ('84 William Street', classic(base=8.)),
+    ('71 West Street', classic()),
+    ('40 Rector Street', classic(pair=True)),
+    ('26 Beaver Street', classic()),
+    ('299 Broadway', classic(base=8.)),
+    ('80 Fifth Avenue', classic(pair=True)),
+    ('43 Exchange Place', classic(base=14.)),
+    ('76 Beaver Street', classic(base=8.)),
+    ('99 John Street', deco()),
+    ('2 Wall Street', deco(base=11.)),
+    ('90 Broad Street', deco()),
+    ('100 Maiden Lane', deco()),
+    ('80 John Street', deco()),
+    ('11 Park Place', deco()),
+    ('40 Worth Street', deco(base=11.)),
+    ('2 Lafayette Street (Court Square Building)', deco(base=11.)),
+    ('99 Wall Street', deco()),
+    ('60 Walker Street', deco(base=11.)),
+    ('80 Pine Street', ribbon()),
+    ('110 William Street', ribbon()),
+    ('100 Church Street', ribbon()),
+    ('20 Broad Street', ribbon()),
+    ('250 Broadway', ribbon()),
+    ('222 Broadway', ribbon()),
 ]

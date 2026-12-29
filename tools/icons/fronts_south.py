@@ -26,7 +26,7 @@ def hexed(c): return ''.join(f'{int(round(min(max(float(v), 0), 1) ** (1 / 2.2) 
 
 class S:
     """A pattern of windows for a zone or a column. Whatever is not given comes from the building's own wall.
-    wall, glass, sill: a colour as hex, or a number, so many times as light as the wall's own.   n: floors in the zone (else floor=metres)   bays: how many on a wall of `on` metres (else bay=metres)
+    wall, glass, sill: a colour as hex, or a number, so many times as light as the wall's own.   n: floors in the zone (else floor=metres)   bays: how many on a wall of `on` metres (else bay=metres)   wide: so many of the wall's own bays
     group=2 or 3 with gap=metres: windows in pairs or threes, a narrow pier between them.   every, thick: a thicker pier every so many bays (kit.style)."""
     def __init__(self, **k): self.k = k
 
@@ -60,6 +60,7 @@ class Maker:
     def window(self, s, z0, z1):
         r, k = self.row, dict(s.k); wall = self.colour(k.pop('wall', None), r[8:11]); glass = self.colour(k.pop('glass', None), r[16:19]); sill = k.pop('sill', None); sill = self.colour(sill, r[12:15]) if sill is not None else None
         if 'n' in k: k['floor'] = round((z1 - z0) / k.pop('n'), 3)
+        if 'wide' in k: k['bay'] = round(r[0] * k.pop('wide'), 3)
         if 'bays' in k: k['bay'] = round(k.pop('on') / k.pop('bays'), 3)
         k.setdefault('bay', r[0]); k.setdefault('floor', r[1]); k.setdefault('x', (r[4], r[5])); k.setdefault('y', (r[6], r[7])); k.setdefault('shine', r[11]); k.setdefault('gloss', r[19]); k.setdefault('vary', r[20]); k.setdefault('deep', r[21]); k.setdefault('night', r[23]); k.setdefault('start', round(z0 % k['floor'], 2)); name = self.name()   # floors counted from the zone's foot; as a rest, so that zones on the same grid of floors share a row
         if 'group' in k:
