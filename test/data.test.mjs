@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
+import { bytes } from '../site/js/bytes.js'; import { prepared } from '../site/js/cut.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, faces as unfold, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
@@ -69,8 +69,8 @@ test('trains keep their identity through the whole second', () => {
   const keys = t => tt.runs(t).map(r => r.key).sort(); assert.deepEqual(keys(now + .9), keys(now + .1));
 });
 
-/** Ordinary towers, as [address, metres, x, y]: the plain shapes must have their real height. All stand in the square -1_1, and none has a taller neighbour. */
-const ORDINARY = [['305 East 51st Street', 109.7, -1482, 2824], ['1153 First Avenue', 103, -868, 3619], ['329 East 68th Street', 66.2, -743, 3982], ['25 Sutton Place South', 73, -941, 2899], ['1 East Loop Road', 87, -444, 2857], ['430 Main Street', 93, -197, 3117]];
+/** Ordinary towers, as [building number of the city, metres on its record, x, y]: the plain shapes must have their real height. All stand in one square of the Bronx, and none has a taller neighbour. */
+const SQUARE = [1, 4], ORDINARY = [['2091989', 61.9, 3826, 9511], ['2091317', 63.5, 3392, 9459]];
 const ordinary = () => { const drawn = json('icons.json').list, left = ORDINARY.filter(([, , x, y]) => !drawn.some(b => Math.hypot(b[1] - x, b[2] - y) < 95)); assert.ok(left.length > 1, 'choose other ordinary towers'); return left; };   // one near a drawn building may have been drawn itself
 
 test('packed buildings can be read, and well-known towers have their real height', async () => {
@@ -165,9 +165,9 @@ test('the city\'s buildings unpack into sound shapes with known walls', async ()
     for (const w of [...v.wall, ...v.face]) if (w >= palette.length) assert.fail(k); for (const s of v.small) if (s & 2) count.shops++; for (const e of v.edge) for (let q = 0; q < 8; q += 2) if ((e >> q & 3) === 3) count.streets++; for (const t of v.top) assert.ok(t < 5500, `${k} ${t}`);
   }
   assert.ok(count.buildings > 1e6 && count.sloping > 4e5 && count.shops > 5e4 && count.shops < 1.2e5 && count.streets > 1e6, JSON.stringify(count));
-  for (const [k, there] of [['-2_1', []], ['-1_1', ordinary()], ['-3_-1', []], ['-4_-6', []], ['9_-2', []]]) {   // the last two are mostly houses
+  for (const [k, there] of [['-2_1', []], ['-1_1', []], [SQUARE.join('_'), ordinary()], ['-3_-1', []], ['-4_-6', []], ['9_-2', []]]) {   // the last two are mostly houses
     const parts = city(read(await unzip(files.get(block(k, 3))[k])), palette, 2000);
-    for (const [name, h, x, y] of there) { let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x - 2000, p[i + 2] + y - 2000) < 60) top = Math.max(top, p[i + 1]); assert.ok(Math.abs(top - h) < 8, `${name} ${top}`); }
+    for (const [name, h, x, y] of there) { let top = 0; for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x + SQUARE[0] * 2000, p[i + 2] + y - SQUARE[1] * 2000) < 60) top = Math.max(top, p[i + 1]); assert.ok(Math.abs(top - h) < 8, `${name} ${top}`); }
     for (const g of parts) {
       const corners = g.position.length / 3; assert.equal(g.index.length % 3, 0); assert.ok(g.tall <= g.far && g.far <= g.index.length); for (const i of g.index) if (i >= corners) assert.fail(k);
       let walls = 0, ended = 0; for (let i = g.far; i < g.index.length; i += 3) { const v = [0, 1, 2].map(q => g.index[i + q]), [a, b, c] = v.map(q => g.position.subarray(q * 3, q * 3 + 3)), upright = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) < 1e-3, way = v.map(q => g.wall[q * 4 + 3] % 16); assert.ok(Math.max(...way) < 8, k); if (g.wall[v[0] * 4 + 3] >> 4 < 9 && upright) { walls++; if (Math.min(...way) > 0 && Math.max(...way) > Math.min(...way)) ended++; } }
@@ -255,6 +255,10 @@ test('the denser text for the Claude page reads back as the same bytes', () => {
   for (let n = 0; n < 600; n++) { const b = Uint8Array.from({ length: n % 211 }, (_, i) => n % 5 === 0 ? 0 : n % 5 === 1 ? 255 : (i * 2654435761 + n * 97) >>> 13 & 255), t = dense(b); assert.deepEqual(bytes(t), b); assert.equal(JSON.stringify(t).length, t.length + 2); assert.deepEqual(bytes(Buffer.from(b).toString('base64')), b); }
 });
 
+test('the land around the city is cut into triangles as its outlines stand', () => {
+  const { land } = json('wide.json'), cut = json('wide-cut.json'), made = prepared(land, 1000), read = t => [...zlib.inflateRawSync(bytes(t))]; assert.deepEqual(Object.keys(cut), Object.keys(made), 'run node tools/metro/cut.mjs site/data');
+  for (const k in made) assert.deepEqual(read(cut[k]), [...made[k]]);
+});
 test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
   const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };

@@ -377,7 +377,7 @@ def fresh(b):
 
 TRUE = {   # height as the city's model has it (above the lowest ground by the building, or before it was finished), height above the street in the laser scan of 2017
     'One Riverside Park': [(0, 0), (29.3, 23.5), (53, 48.6), (66, 61), (100, 116.8), (110, 126)], 'American Museum of Natural History, Rose Center': [(0, 0), (14, 9.5), (36, 29.2), (45.5, 38.2), (52.4, 44.6)], 'American Museum of Natural History, 77th Street': [(0, 0), (17.9, 11.8), (35.5, 28.9), (41.9, 35), (54.4, 47)],
-    'Kingsbridge Armory': [(0, 0), (18.3, 14.4), (38.9, 32.4), (44.9, 39.2), (47.5, 41.4)], 'Yeshiva University, Zysman Hall': [(0, 0), (15.7, 8.8), (29.1, 21.4), (33.4, 25.7), (37.5, 29.7)], '1214 Fifth Avenue': [(0, 0), (141.3, 133), (159.4, 151.6), (167, 158.4)], 'Ruppert Towers, 235 East 92nd Street': [(0, 0), (118, 113.4), (128, 124.4)],
+    'Kingsbridge Armory': [(0, 0), (18.3, 14.4), (38.9, 32.4), (44.9, 39.2), (47.5, 41.4)], 'Gottesman Library, Yeshiva University': [(0, 0), (15.7, 8.8), (29.1, 21.4), (33.4, 25.7), (37.5, 29.7)], '1214 Fifth Avenue': [(0, 0), (141.3, 133), (159.4, 151.6), (167, 158.4)], 'Ruppert Towers, 235 East 92nd Street': [(0, 0), (118, 113.4), (128, 124.4)],
     'The Columbia': [(0, 0), (17.6, 12.4), (47, 41.8), (96.9, 91.8), (104, 99)], 'The Chatsworth': [(0, 0), (53.5, 49.6)]}
 
 

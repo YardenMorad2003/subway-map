@@ -1,9 +1,11 @@
 """Parapets for drawn buildings: a low wall round each level roof, with a lighter rim and the dark of its shaded foot, so that a roof lies in its building instead of on top of it. build.py calls rimmed() for all of them.
 
 usage: python3 tools/icons/rims.py site/data      measures how high they are in the city's laser scan of 2017 ($PHOTO_WORK/shapes/scan, fetched with --fetch) and writes rims.json, which rimmed() uses from then on
+       python3 tools/icons/rims.py site/data --only upper_west      the same for the buildings of one file, into rims-upper_west.json
 
 Measured: the height, to about 20 cm, for buildings that the scan knows. All others get one metre. Their colours follow the wall and are by eye.
 """
+import glob
 import json
 import os
 import re
@@ -95,7 +97,7 @@ def famous():
 
 
 def rimmed(all_):
-    f = f'{HERE}/rims.json'; known = json.load(open(f)) if os.path.exists(f) else {}; skip, styles, n, done = famous(), {}, 0, 0
+    known = {}; [known.update(json.load(open(f))) for f in sorted(glob.glob(f'{HERE}/rims*.json'))]; skip, styles, n, done = famous(), {}, 0, 0
     def solid(colour, shine):
         c = shared(colour); k = (*c, shine)
         if k not in styles: styles[k] = len(STYLES); STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, *c, shine, *c, 0, *c, 0, 0, 0, 0, 0])
@@ -122,7 +124,7 @@ class Scan:
 if __name__ == '__main__':
     import importlib
     sys.path.insert(0, HERE); from build import PARTS, single
-    all_ = single([b for p in PARTS if os.path.exists(f'{HERE}/{p}.py') for b in importlib.import_module(p).buildings()])
+    only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None; all_ = single([b for p in PARTS if (not only or p == only) and os.path.exists(f'{HERE}/{p}.py') for b in importlib.import_module(p).buildings()])
     if '--fetch' in sys.argv:
         sys.path.insert(0, HERE + '/../shapes'); import scan; from concurrent.futures import ThreadPoolExecutor
         os.makedirs(scan.OUT, exist_ok=True); todo = sorted({(int((b.x + a) // 500), int((b.y + c) // 500)) for b in all_ for a in (-70, 70) for c in (-70, 70)}); part, parts = map(int, sys.argv[-2:])
@@ -131,4 +133,4 @@ if __name__ == '__main__':
                 try: scan.tile(threads, x, y, 9)
                 except Exception as e: print('failed', x, y, repr(e)[:150], flush=True)
         sys.exit()
-    look = Scan(os.environ.get('PHOTO_WORK', '/tmp/w') + '/shapes/scan'); out = {b.name: f for b in all_ if (f := measure(b, look))}; json.dump(out, open(f'{HERE}/rims.json', 'w'), separators=(',', ':')); print(len(out), 'of', len(all_), 'measured')
+    look = Scan(os.environ.get('PHOTO_WORK', '/tmp/w') + '/shapes/scan'); out = {b.name: f for b in all_ if (f := measure(b, look))}; json.dump(out, open(f'{HERE}/rims{"-" + only if only else ""}.json', 'w'), separators=(',', ':')); print(len(out), 'of', len(all_), 'measured')

@@ -23,13 +23,15 @@ LINES = dict(kind='bands', bay=1.5, floor=3.9, x=(.05, .95), y=(.42, .96), gloss
 
 
 def calm(colour):
-    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter. As bright as before."""
-    c = np.array([int(colour[i:i + 2], 16) for i in (0, 2, 4)], float); grey = c @ (.3, .59, .11); return ''.join(f'{int(round(v)):02x}' for v in np.clip(grey + (c - grey) * (.5 if c[0] >= c[1] > c[2] and c[1] - c[2] > .8 * (c[0] - c[1]) else 1.), 0, 255))
+    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green. Blue glass keeps two thirds of its blue: the sky that it mirrors adds the rest. As bright as before."""
+    red, green, blue = v = np.array([int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2
+    if red > .05 and 1.7 < red / max(green, .001) < 5: new = np.array([red, red / (1.7 + (red / green - 1.7) * .35), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
+    c = np.array([int(colour[i:i + 2], 16) for i in (0, 2, 4)], float); grey = c @ (.3, .59, .11); return ''.join(f'{int(round(v)):02x}' for v in np.clip(grey + (c - grey) * (.5 if c[0] >= c[1] > c[2] and c[1] - c[2] > .8 * (c[0] - c[1]) else .65 if c[2] > c[0] and c[2] >= c[1] else .85 if c[1] > c[0] else 1.), 0, 255))
 
 
 def wall(name, colour, glass='2c3034', sill=None, *more, **own):
     """A style, or the one that looks the same already."""
-    colour, sill, k = calm(colour), sill and calm(sill), {}
+    colour, sill, glass, k = calm(colour), sill and calm(sill), calm(glass) if glass[4:] > glass[:2] else glass, {}
     for m in more: k.update(m)
     k.update(own); key = (colour, glass, sill, *sorted(k.items()))
     if key not in SEEN: SEEN[key] = style('east ' + name, colour, glass, sill, **k)
@@ -44,6 +46,12 @@ def tower(name, bin_, main, foot=None, top=None, crown=None, roof=None, cuts=())
     tiers = ([foot] if foot else []) + ([(top[0], main), (999, top[1])] if top else [(999, main)]); return modelled(name, bin_, plain(*tiers, slope=crown, roof=roof), cuts=[*([foot[0]] if foot else []), *([top[0]] if top else []), *cuts])
 
 
+def hatted(b):
+    """461 Fifth Avenue ends in a pyramid of green copper with a lantern on it; the city's model has two boxes there, and the pyramid stands between them."""
+    b.faces = [(s, p) for s, p in b.faces if p[:, 2].min() < 105.3]; green = solid('461 copper', '54827a'); rib = solid('461 lantern', '3f5552'); ring = lambda h: np.array([(-1.95 - h, 2.8 - h), (-1.95 + h, 2.8 - h), (-1.95 + h, 2.8 + h), (-1.95 - h, 2.8 + h)]) @ np.array([[np.cos(np.radians(GRID)), np.sin(np.radians(GRID))], [-np.sin(np.radians(GRID)), np.cos(np.radians(GRID))]]) @ b.R.T
+    b.loft([(105.4, ring(6.7)), (112.4, ring(2.7))], green); b.prism(ring(2.6), 112.4, 114.6, rib, None, rib); return b
+
+
 def offices():
     """Glass, steel and stone after 1945. Closest to a guess: the colours of 600, 605, 777 and 800 Third Avenue, 330 Madison, 505 Fifth and the Alexandria towers."""
     w = wall; white = w('280 park', 'a39f95', '1f262b', None, bay=1.75, floor=3.7, x=(.2, .8), y=(.22, .86), gloss=.7, vary=.4, deep=.55); granite = w('450 lex', '857870', '2a3a42', '6e635c', bay=1.6, floor=3.9, x=(.18, .82), y=(.26, .92), gloss=.85, vary=.4, deep=.2)
@@ -56,7 +64,7 @@ def offices():
         tower('41 Madison Avenue', 1016749, w('41 madison', '2b2826', '20262a', '262422', DARK, x=(.05, .95))),
         tower('450 Lexington Avenue', 1085671, granite, (23, w('450 lex foot', 'aca390', '1d2226', None, bay=5.6, floor=17, x=(.26, .74), y=(.16, .86), gloss=.4, deep=.8)), (143, w('450 lex top', '857870', '3f5560', None, bay=1.6, floor=5, x=(.1, .9), y=(.1, .95), gloss=.9, night=.16))),
         tower('Swiss Bank Tower', 1082746, w('swiss', 'aea690', '262f36', '8d8570', STONE, floor=3.9, bay=2.9)),
-        tower('300 Madison Avenue', 1085972, w('300 madison', '7c9096', '2f4a57', '4d656d', GLASS, floor=4.1, y=(.2, .98))),
+        tower('300 Madison Avenue', 1085972, w('300 madison', '8a9090', '2c3a42', None, LINES, floor=4.1, y=(.38, .95), shine=.2)),
         tower('280 Park Avenue West', 1035440, white), tower('280 Park Avenue', 1035441, white),
         tower('3 Park Avenue', 1087537, w('3 park', '6b4035', '1b1b1c', '55352c', bay=1.7, floor=3.75, x=(.32, .8), y=(.24, .94), gloss=.7, vary=.4, deep=.5), top=(153, w('3 park top', '6b4035', '2e2724', None, bay=1.7, floor=16, x=(.3, .7), y=(.06, .92), gloss=.2, deep=.5, night=.27))),
         tower('800 Third Avenue', 1036446, w('800 third', '45464a', '1c2024', '38393c', DARK)),
@@ -90,10 +98,10 @@ def offices():
         tower('Grand Hyatt New York', 1035383, w('hyatt', '64737a', '4a5a62', '505e65', GLASS, floor=3., x=(.05, .95), y=(.1, .96), shine=.6, gloss=1., vary=.12)),
         tower('Colgate-Palmolive Building', 1081146, w('colgate', '727e79', '293b39', '44524e', GLASS, y=(.4, .97), shine=.25)),
         tower('99 Park Avenue', 1019460, w('99 park', '7f8888', '232f34', None, bay=1.75, floor=3.7, x=(.2, .8), y=(.34, .84), shine=.3, gloss=.7, vary=.5)),
-        tower('505 Fifth Avenue', 1035344, w('505 fifth', '75888f', '36505c', '566a72', GLASS, floor=4.1)),
+        tower('505 Fifth Avenue', 1035344, w('505 fifth', '4c5a56', '27413d', '3c4b47', GLASS, floor=4.1, y=(.16, .98))),
         tower('489 Fifth Avenue', 1076266, w('489 fifth', '302b28', '1f2326', '2a2623', DARK, shine=.25)),
-        tower('461 Fifth Avenue', 1071438, w('461 fifth', 'a8a193', '25313a', '8d8677', bay=1.6, floor=3.8, x=(.16, .84), y=(.26, .84), gloss=.85, vary=.4, deep=.15)),
-        tower('Alexandria Center East Tower', 1091695, w('alexandria', '6f818b', '324750', '4d606a', GLASS, floor=4.3)), tower('Alexandria Center West Tower', 1091697, 'east alexandria'),
+        hatted(tower('461 Fifth Avenue', 1071438, w('461 fifth', 'a8a193', '25313a', '8d8677', bay=1.6, floor=3.8, x=(.16, .84), y=(.26, .84), gloss=.85, vary=.4, deep=.15))),
+        tower('Alexandria Center East Tower', 1091695, w('alexandria', 'a1aaac', '2f4655', '8b979b', GLASS, floor=4.3, y=(.33, .96), shine=.25)), tower('Alexandria Center West Tower', 1091697, 'east alexandria'),
         tower('Newman Vertical Campus', 1086514, w('baruch', '744c3b', '222b31', None, bay=3., floor=4.2, x=(.18, .82), y=(.3, .8), gloss=.7, vary=.5, deep=.15), crown=solid('baruch roof', '8d9396', shine=.35)),
     ]
 
@@ -424,7 +432,7 @@ def park_120():
 
 def kimmel():
     """NYU Langone's Kimmel Pavilion on First Avenue, in glass. Blocks from OpenStreetMap."""
-    glass = wall('kimmel', '73868d', '355058', '5b6f77', GLASS, bay=1.5, floor=4.6); return parted('Kimmel Pavilion', lambda z, n, c, lo, hi, a, tag, roof: glass if roof or abs(n[2]) < .5 else None, AREA)
+    glass = wall('kimmel', '8fa0a5', '3a5563', '77898f', GLASS, bay=1.5, floor=4.6, y=(.3, .97)); return parted('Kimmel Pavilion', lambda z, n, c, lo, hi, a, tag, roof: glass if roof or abs(n[2]) < .5 else None, AREA)
 
 
 def rest():
@@ -610,7 +618,7 @@ def band_(kind, c):
 
 def raised(name, bin_, look, *tiers):
     """A house younger than the city's model: its outline on the ground, drawn up. tiers are (height, metres in from the edge); the steps are by eye."""
-    _, g, c = Model.read(bin_); b = Building(name, *c, turn=-29.24); g = shapely.make_valid(g); g = shapely.transform(g, lambda p: p - np.array(c)) if np.hypot(*(np.array(g.centroid.coords[0]) - c)) < 200 else g; low = 0.
+    look = glazed(name, look[5:]); _, g, c = Model.read(bin_); b = Building(name, *c, turn=-29.24); g = shapely.make_valid(g); g = shapely.transform(g, lambda p: p - np.array(c)) if np.hypot(*(np.array(g.centroid.coords[0]) - c)) < 200 else g; low = 0.
     for high, in_ in tiers:
         q = max(shapely.get_parts(shapely.simplify(shapely.buffer(g, -in_, join_style='mitre'), .3)), key=shapely.area); p = np.array(q.exterior.coords)[:-1] @ b.R.T; b.prism(p, low, high, look); low = high
     return b
@@ -624,11 +632,16 @@ def third():
     for name, colour in dict(buff='917e64', straw='a08d70', grey='8d8371', rose='7b5a47', red='6d4437', brown='65503f').items(): w(f'{name} brick', colour, '1d2124', None, BRICK, bay=2.35 + len(name) * .06)
     for name, colour in dict(white='aca693', lime='a39a85', buff='94836a', rose='85684f').items(): w(f'{name} loft', colour, '1d2225', None, LOFT)
     w('ward', '9d937f', '232a2f', None, BRICK, floor=3.9, bay=2.9, x=(.22, .78)); w('ward red', '74493b', '1f2529', None, BRICK, floor=3.9, bay=2.7); w('store', '9b8f79', '1c2023', None, BRICK, bay=4.6, floor=5.1, x=(.3, .7), y=(.34, .74)); w('altman', 'a89f8c', '1e2327', None, STONE, bay=4.6, floor=5.2, x=(.26, .74), y=(.2, .78)); w('steel', '7f8789', '27333a', '596366', GLASS, bay=1.5, y=(.36, .97), shine=.3)
-    w('blue glass', '51656f', '2d4552', '3c515d', GLASS, shine=.4); w('green glass', '52675f', '2d4640', '3f554d', GLASS, shine=.35); w('ink', '27282b', '1b2024', '222326', DARK, x=(.06, .94)); w('bronze', '3f342b', '221d19', '372d25', DARK); w('pink granite', '80695f', '23292d', None, LINES, y=(.4, .9), shine=.12); w('grey granite', '77746e', '252d32', None, bay=1.6, floor=3.8, x=(.18, .82), y=(.24, .86), gloss=.8, vary=.4, deep=.2, shine=.1); w('terra', '64503f', '243038', '4b3d32', GLASS, bay=2.8, floor=3.2, y=(.1, .95))
-    new = """steel: 1035473 350 Park Avenue; 1036195 730 Third Avenue; 1037986 757 Third Avenue (Harcourt Brace Building); 1037596 733 Third Avenue; 1036149 630 Third Avenue; 1037568 711 Third Avenue; 1035775 555 Madison Avenue; 1088713 325 Lexington Avenue; 1040115 404 East 51st Street; 1040116 400 East 51st Street (Grand Beekman); 1076275 Nigeria House (828 Second Avenue); 1035312 5 East 40th Street; 1035731 45 East 53rd Street; 1035710 Austrian Cultural Forum
+    w('blue glass', '62767f', '2f4856', '4d626d', GLASS, shine=.4); w('green glass', '52675f', '2d4640', '3f554d', GLASS, shine=.35); w('ink', '27282b', '1b2024', '222326', DARK, x=(.06, .94)); w('bronze', '3f342b', '221d19', '372d25', DARK); w('pink granite', '80695f', '23292d', None, LINES, y=(.4, .9), shine=.12); w('grey granite', '77746e', '252d32', None, bay=1.6, floor=3.8, x=(.18, .82), y=(.24, .86), gloss=.8, vary=.4, deep=.2, shine=.1); w('terra', '64503f', '243038', '4b3d32', GLASS, bay=2.8, floor=3.2, y=(.1, .95))
+    w('silver glass', '9aa0a0', '2c414f', '868e90', GLASS, bay=1.55, x=(.1, .9), y=(.3, .97), shine=.25); w('pale glass', '7e9096', '40596a', '6d8087', GLASS, bay=1.5, floor=3.7, y=(.2, .98), shine=.45); w('sea glass', '5f7673', '2b4a4e', '8a9592', GLASS, bay=1.4, floor=3.8, y=(.3, .97), shine=.35)
+    w('bright steel', 'a3a5a1', '28343b', '8b8f8e', GLASS, bay=1.5, x=(.14, .86), y=(.34, .95), shine=.25); w('steel bands', '8b9192', '2a3a43', None, LINES, floor=3.75, y=(.36, .94), shine=.25)
+    w('ink piers', '5b5a57', '1b2024', '2a2b2d', DARK, bay=1.6, x=(.2, .8), y=(.26, .98)); w('ink bands', '3c3d3f', '1a2025', None, LINES, y=(.38, .94), shine=.15); w('smoke', '45413c', '29292a', '36322e', DARK, x=(.08, .92))
+    w('slate brick', '514d4c', '39434a', None, HOMES, bay=3.4, floor=3.5, x=(.22, .78), y=(.34, .8))
+    new = """slate brick: 1035347 5 East 42nd Street (Emigrant Savings Bank)
+steel: 1035473 350 Park Avenue; 1036195 730 Third Avenue; 1037986 757 Third Avenue (Harcourt Brace Building); 1037596 733 Third Avenue; 1036149 630 Third Avenue; 1037568 711 Third Avenue; 1035775 555 Madison Avenue; 1088713 325 Lexington Avenue; 1040115 404 East 51st Street; 1040116 400 East 51st Street (Grand Beekman); 1076275 Nigeria House (828 Second Avenue); 1035312 5 East 40th Street; 1035731 45 East 53rd Street; 1035710 Austrian Cultural Forum
 blue glass: 1035403 380 Madison Avenue; 1040753 650 Madison Avenue; 1037549 675 Third Avenue; 1087267 130 East 59th Street; 1087939 421 East 26th Street; 1038658 800 Second Avenue; 1087297 522 First Avenue; 1087747 The Veneto (250 East 53rd Street); 1087513 310 East 53rd Street; 1087902 161 East 23rd Street; 1088542 414 Park Avenue South; 1038040 The Alexander (250 East 49th Street); 1087632 222 East 41st Street; 1087770 39 East 29th Street; 1087269 Place 57 (207 East 57th Street); 1081175 205 East 45th Street; 1087103 205 East 59th Street; 1091658 447 Lexington Avenue; 1080795 49 East 33rd Street; 1080794 45 East 33rd Street; 1090523 517 Lexington Avenue; 1045285 1133 York Avenue
 green glass: 1035751 400 Park Avenue; 1035752 410 Park Avenue; 1036145 360 Lexington Avenue; 1086068 360 Madison Avenue; 1035357 340 Madison Avenue
-ink: 1036186 237 Park Avenue; 1037165 110 East 59th Street; 1038464 845 Third Avenue; 1035347 5 East 42nd Street (Emigrant Savings Bank); 1036462 850 Third Avenue; 1035365 529 Fifth Avenue; 1038650 300 East 42nd Street; 1036067 460 Park Avenue; 1036076 600 Madison Avenue; 1040762 645 Madison Avenue; 1088581 16 East 46th Street; 1035758 545 Madison Avenue
+ink: 1036186 237 Park Avenue; 1037165 110 East 59th Street; 1038464 845 Third Avenue; 1036462 850 Third Avenue; 1035365 529 Fifth Avenue; 1038650 300 East 42nd Street; 1036067 460 Park Avenue; 1036076 600 Madison Avenue; 1040762 645 Madison Avenue; 1088581 16 East 46th Street; 1035758 545 Madison Avenue
 bronze: 1035772 430 Park Avenue; 1035401 555 Fifth Avenue; 1038623 979 Third Avenue (D&D Building); 1087101 Park Avenue Place (60 East 55th Street); 1038917 309 East 48th Street
 pink granite: 1035360 335 Madison Avenue; 1036466 600 Lexington Avenue; 1035734 527 Madison Avenue; 1036451 560 Lexington Avenue; 1035742 693 Fifth Avenue; 1084824 235 East 43rd Street (Mission of India)
 grey granite: 1035402 565 Fifth Avenue; 1076267 40 East 52nd Street; 1040766 55 East 59th Street; 1038670 Three United Nations Plaza (UNICEF House); 1017603 445 Fifth Avenue; 1040808 660 Madison Avenue; 1016884 241 Fifth Avenue
@@ -656,22 +669,88 @@ buff loft: 1018473 New York Design Center (200 Lexington Avenue), 9; 1017077 16 
 rose loft: 1087263 The Brunswick Building (225 Fifth Avenue), 10; 1018203 401 Park Avenue South, 9; 1018162 387 Park Avenue South, 9; 1018032 120 East 23rd Street, 9; 1019951 224 East 31st Street, 5; 1017114 193 Madison Avenue, 9; 1016934 432 Park Avenue South, 11
 store: 1041904 Bloomingdale's, 7
 altman: 1017097 B. Altman Building (365 Fifth Avenue), 11"""
-    out = []
-    for line in new.split('\n'):
-        look, rest = line.split(': ', 1); out += [tower(name, int(bin_), 'east ' + look) for bin_, name in (v.split(' ', 1) for v in rest.split('; '))]
+    out = listed(new, old)
     out += [raised('160 Madison Avenue', 1017014, 'east blue glass', (8, 0), (126, 9), (137, 13)), raised('435 East 30th Street', 1090955, 'east blue glass', (95, 0)), raised('The Halcyon (305 East 51st Street)', 1089775, 'east blue glass', (32, 0), (110, 2.5)), raised('433 First Avenue', 1090494, 'east blue glass', (51, 0)),
             raised('12 East 48th Street', 1090691, 'east ink', (22, 0), (115, 2)), raised('121 East 22nd Street', 1018013, 'east ink', (44, 0), (62, 9)), raised('126 East 57th Street', 1091817, 'east terra', (20, 0), (105, 2)), raised('Monogram New York (135 East 47th Street)', 1090706, 'east terra', (20, 0), (133, 2.5)),
             raised('232 East 54th Street', 1038564, 'east tan homes', (14, 0), (118, 2.5)), raised('209 East 49th Street', 1088785, 'east ink', (116, 0)), raised('200 East 34th Street', 1091631, 'east sand homes', (22, 0), (107, 2)), raised('The Sutton (959 First Avenue)', 1090147, 'east sand homes', (18, 0), (102, 2)), raised('Arlo NoMad (11 East 31st Street)', 1088871, 'east blue glass', (92, 0)),
             raised('23 East 39th Street', 1017592, 'east steel', (76, 0)), raised('1022 Third Avenue', 1091872, 'east sand homes', (12, 0), (109, 2)), raised('145 East 47th Street', 1089688, 'east ink', (73, 0)), raised('16 East 39th Street', 1089811, 'east steel', (15, 0), (73, 2)), raised('591 Third Avenue', 1090414, 'east rust homes', (15, 0), (73, 2))]
+    return out
+
+
+def fourth():
+    """Big ordinary houses between 40 and 72 m, 40th to 59th Street and east of Third Avenue below that. The city's shape; the wall is the nearest one here to the colour the aerial photo gives and to the year, so no more than a guess for most of them.
+    Known: Lapidus's Summit Hotel in green glazed brick, the Beaux-Arts Apartments' bands of dark and light brick, Peter Cooper Village's red brick."""
+    w = wall; w('summit green', '6b8076', '222b2c', '56695f', bay=1.9, floor=2.75, x=(.16, .84), y=(.3, .84), gloss=.6, vary=.7, deep=.15); w('beaux arts', '9b927f', '1d2226', '4d4238', kind='bands', bay=2.2, floor=2.9, x=(.2, .8), y=(.3, .8), gloss=.6, vary=.7, deep=.15); w('village', '71483a', '20262b', None, BRICK, bay=2.7, floor=2.75, x=(.24, .76))
+    new = """summit green: 1036458 Summit Hotel (569 Lexington Avenue)
+beaux arts: 1038671 Beaux-Arts Apartments (310 East 44th Street); 1038755 Beaux-Arts Apartments (307 East 44th Street)
+village: 1083690 Peter Cooper Village (440 East 23rd Street); 1083692 Peter Cooper Village (510 East 23rd Street); 1083686 Peter Cooper Village (420 East 23rd Street); 1083682 Peter Cooper Village (390 First Avenue); 1083695 Peter Cooper Village (530 East 23rd Street)
+white1 homes: 1036911 153 East 57th Street; 1038044 249 East 48th Street; 1076271 The Blair House (200 East 58th Street); 1020204 The Parker Crescent (225 East 36th Street); 1020092 251 East 32nd Street; 1038777 330 East 46th Street; 1019877 225 East 27th Street; 1038613 210 East 58th Street; 1038591 209 East 56th Street; 1086869 420 East 55th Street
+white2 homes: 1036528 134 East 56th Street; 1020214 201 East 36th Street; 1082730 470 Second Avenue; 1038594 220 East 57th Street; 1039661 350 East 52nd Street; 1039970 333 East 55th Street; 1040536 411 East 57th Street; 1037565 230 East 44th Street; 1020345 200 East 38th Street; 1040468 433 East 56th Street; 1036912 157 East 57th Street; 1078270 425 East 54th Street
+white3 homes: 1021903 333 East 34th Street; 1036487 140 East 55th Street; 1040114 420 East 51st Street; 1019821 201 East 25th Street; 1038779 300 East 46th Street; 1040355 400 East 55th Street; 1040084 422 East 50th Street; 1020194 236 East 36th Street; 1020201 200 East 36th Street; 1040014 357 East 57th Street; 1039794 345 East 52nd Street
+tan homes: 1036897 110 East 57th Street; 1038550 The Hawthorne (211 East 53rd Street); 1087841 305 East 33rd Street; 1078835 Phipps Plaza South (330 East 26th Street); 1038901 333 East 46th Street; 1021916 308 East 38th Street; 1040471 440 East 57th Street; 1071719 225 East 46th Street
+red homes: 1036456 155 East 50th Street; 1039992 300 East 57th Street; 1082736 520 Second Avenue; 1038567 220 East 54th Street; 1019831 245 East 25th Street; 1040463 20 Sutton Place South; 1020359 250 East 39th Street; 1040544 16 Sutton Place
+rust homes: 1020580 320 East 23rd Street; 1040467 405 East 56th Street; 1038472 251 East 51st Street; 1086501 377 East 33rd Street; 1019782 Chrystal House (200 East 24th Street); 1039628 300 East 51st Street; 1082732 484 Second Avenue; 1019791 Tracy Towers (245 East 24th Street); 1019898 247 East 28th Street; 1038598 235 East 57th Street; 1040012 320 East 58th Street; 1020333 201 East 37th Street
+brown homes: 1020616 331 East 29th Street; 1020612 Renwick Gardens (332 East 29th Street); 1040462 36 Sutton Place South; 1084710 311 East 23rd Street; 1078824 377 East 23rd Street; 1071461 133 East 54th Street; 1036625 140 East 56th Street
+dark homes: 1022053 Office of Chief Medical Examiner (520 First Avenue); 1021891 340 East 34th Street
+steel: 1088892 High School of Art and Design (233 East 56th Street); 1020579 338 East 23rd Street; 1086124 352 East 23rd Street; 1036457 830 Third Avenue
+ink: 1035427 589 Fifth Avenue; 1038775 809 United Nations Plaza; 1038896 Two Dag Hammarskjold Plaza; 1020600 Schwartz Hall of Dental Science (345 East 24th Street)
+white bands: 1036473 880 Third Avenue; 1038673 820 Second Avenue; 1036515 155 East 55th Street
+grey granite: 1037561 The Episcopal Church Center (815 Second Avenue); 1088172 335 East 45th Street"""
+    old = """buff brick: 1038906 305 East 47th Street, 9; 1040537 419 East 57th Street, 8; 1040474 410 East 57th Street, 8; 1040638 30 Sutton Place, 8; 1036068 470 Park Avenue, 10; 1038652 Essex House (325 East 41st Street), 6; 1038665 The Cloister (321 East 43rd Street), 6; 1040475 444 East 57th Street, 8; 1040472 430 East 57th Street, 8; 1036208 501 Lexington Avenue, 9
+straw brick: 1036447 San Carlos Hotel (150 East 50th Street), 9; 1037166 133 East 58th Street, 9; 1038597 227 East 57th Street, 7; 1040001 333 East 57th Street, 8; 1039974 330 East 56th Street, 6; 1035475 16 East 52nd Street, 9
+grey brick: 1037605 224 East 47th Street (YMCA), 7; 1040555 1060 First Avenue, 7; 1039641 319 East 50th Street, 6; 1037551 219 East 42nd Street, 8
+rose brick: 1035380 545 Fifth Avenue, 11; 1040469 14 Sutton Place South, 8; 1036200 The Guilford (140 East 46th Street), 8; 1040640 400 East 59th Street, 8; 1021921 The Mango (301 East 38th Street), 6
+red brick: 1040145 400 East 52nd Street, 8; 1039951 360 East 55th Street, 8; 1037588 227 East 45th Street, 8; 1036218 148 East 48th Street, 9; 1038666 The Manor (333 East 43rd Street), 6; 1036890 130 East 57th Street, 10; 1020543 301 East 21st Street, 6; 1040078 2 Beekman Place, 7; 1078261 404 East 55th Street, 7; 1036921 475 Park Avenue, 9; 1039991 320 East 57th Street, 8; 1040137 433 East 51st Street, 7; 1040143 424 East 52nd Street, 7; 1040144 414 East 52nd Street, 7
+brown brick: 1035370 346 Madison Avenue (Brooks Brothers), 10; 1036182 132 East 45th Street, 8; 1036060 598 Madison Avenue, 9; 1020567 Gramercy Medical Arts Building (310 East 22nd Street), 7
+white loft: 1038897 Albano Building (305 East 46th Street), 8; 1035770 551 Madison Avenue, 11; 1035394 366 Madison Avenue, 11
+lime loft: 1035741 Aeolian Building (689 Fifth Avenue), 14; 1040763 14 East 60th Street, 10; 1035320 Dylan Hotel (52 East 41st Street), 10; 1040759 30 East 60th Street, 9; 1081683 351 East 34th Street, 7; 1021900 321 East 34th Street, 7"""
+    return listed(new, old) + [raised('Cooper Gramercy (225 East 23rd Street)', 1087220, 'east grey granite', (70, 0)), raised('315 East 46th Street', 1090641, 'east steel', (45, 0)), raised('685 Lexington Avenue', 1036876, 'east silver glass', (65, 0)), raised('200 East 39th Street', 1090415, 'east ink piers', (49, 0), (65, 3))]
+
+
+def racquet_club():
+    """The Racquet and Tennis Club, McKim, Mead & White, 1918: a Florentine palace; stone below, light brick above, a loggia of three arches, a frieze of blind arches and a wide cornice. The outline is from OpenStreetMap, the height 38 m; the levels are by eye."""
+    b = Building('Racquet and Tennis Club', -1961.1, 3209.5, GRID); stone = wall('racquet stone', 'a49c8a', '1e2225', None, STONE, bay=5.6, floor=9.4, x=(.27, .73), y=(.06, .78), deep=.5); brick = wall('racquet brick', '9a8d78', '1c2023', 'a49c8a', STONE, bay=5.6, floor=6.6, x=(.33, .67), y=(.18, .72), deep=.4); blind = wall('racquet frieze', '9a8d78', '7d715f', None, STONE, bay=2.8, floor=6.2, x=(.18, .82), y=(.12, .86), gloss=.1, deep=.4); lime = solid('racquet cornice', 'aaa391'); shade = wall('racquet loggia', '37322b', '191a1b', None, STONE, bay=5.6, floor=9, x=(.25, .75), y=(.05, .7), deep=.2)
+    p = block(-15.4, 15.4, -31.1, 31.1); b.prism(p, 0, 9.4, stone, False); b.prism(grown(p, 1.012), 9.4, 10.2, lime, lime); b.prism(p, 10.2, 16.8, brick, False); b.prism(p, 16.8, 23.4, brick, False); b.prism(p, 23.4, 29.6, blind, False); b.prism(p, 29.6, 36, brick, None); b.prism(grown(p, 1.05), 36, 37.6, lime, None, lime)
+    b.wall((15.45, -8.6), (15.45, 8.6), 10.4, 20.6, shade)
+    for y in (-8.6, -2.9, 2.9, 8.6): b.box(15.5, y, .9, .9, 10.2, 18, lime, False)
+    for y0, y1 in ((-29, 4.4), (11.6, 28.5)): b.box(-7, (y0 + y1) / 2, 11.5, y1 - y0, 37.6, 39.6, lime); b.box(7.5, (y0 + y1) / 2, 11.5, y1 - y0, 37.6, 39.6, lime)
+    return b
+
+
+def vartan():
+    """St. Vartan, the Armenian cathedral on Second Avenue, 1968, with its hall and offices: a cross with gables, a round drum with slits and a golden cone. Every height and place is read from the laser scan of 2017 (two metres apart); the walls and the slits are by eye."""
+    b = Building('St. Vartan Armenian Cathedral', -2130.8, 1665, GRID); c = 'ada693'; plain_ = wall('vartan', c, '26282a', None, bay=6.2, floor=20, x=(.45, .55), y=(.3, .8), gloss=.4, deep=.6); lime = solid('vartan stone', c); drum = wall('vartan drum', c, '1f2224', None, bay=1.55, floor=9.5, x=(.34, .66), y=(.1, .84), gloss=.4, deep=.5); gold = solid('vartan gold', 'a67a28', shine=.3, night=.12); roof = solid('vartan roof', '9a9382'); low = wall('vartan hall', '9d9683', '20262a', None, STONE, bay=3.4, floor=4.6)
+    b.prism(block(-22.5, 3, -1, 28.5), 0, 16.5, plain_, None)
+    for along, mid, half, ends in ((0, 15.6, 6.4, (-23.2, 3.6)), (1, -10, 6.6, (-1.6, 29.2))):
+        f = (lambda u, v: (v, u)) if along else (lambda u, v: (u, v)); lo, hi = ends; q = block(lo, hi, mid - half, mid + half) if not along else block(mid - half, mid + half, lo, hi); b.prism(q, 0, 20.2, plain_, False)
+        for e in ends: b.face([(*f(e, mid - half), 20.2), (*f(e, mid + half), 20.2), (*f(e, mid), 23.4)], lime)
+        for s in (-1, 1): b.face([(*f(lo, mid + s * half), 20.2), (*f(hi, mid + s * half), 20.2), (*f(hi, mid), 23.4), (*f(lo, mid), 23.4)], roof)
+    b.prism(circle(-9.4, 15.6, 7, 16), 20, 30.2, drum, False); wide = circle(-9.4, 15.6, 7.5, 16); b.prism(wide, 30.2, 30.8, lime, False, lime)
+    for i in range(16): b.face([(*wide[i], 30.8), (*wide[(i + 1) % 16], 30.8), (-9.4, 15.6, 40)], gold)
+    b.prism(block(3, 20, 4, 28.5), 0, 10.4, low, None); b.prism(block(4, 11, 13, 21), 10.4, 18.6, low, None); b.prism(block(-.5, 20, -32, 3), 0, 14.4, low, None); b.prism(block(8, 13.5, -9, -3.5), 14.4, 18.3, lime, None); b.prism(block(-23, -.5, -31.5, -1), 0, 3.1, low, None)
+    return b
+
+
+def glazed(name, look):
+    """No two glass towers next to each other wear the same glass: four kinds of blue, three of steel and four of black, by the letters of the name. Made up."""
+    if name == '522 First Avenue': return 'east pale glass'
+    kinds = {'blue glass': ('blue glass', 'silver glass', 'pale glass', 'sea glass'), 'steel': ('steel', 'bright steel', 'steel bands'), 'ink': ('ink', 'ink piers', 'ink bands', 'smoke'), 'green glass': ('green glass', 'sea glass')}.get(look, (look,)); return 'east ' + kinds[sum(k * ord(v) for k, v in enumerate(name, 1)) % len(kinds)]
+
+
+def listed(new, old):
+    """Buildings from lines of a wall and what wears it. `old` gives the height of the stone foot too, and gets side walls of its own."""
+    out = []; lime = 'east lime foot'
+    for line in new.split('\n'):
+        look, rest = line.split(': ', 1); out += [tower(name, int(bin_), glazed(name, look)) for bin_, name in (v.split(' ', 1) for v in rest.split('; '))]
     for line in old.split('\n'):
         look, rest = line.split(': ', 1); out += [sided(tower(name, int(bin_), 'east ' + look, (int(foot), lime))) for v in rest.split('; ') for bin_, name, foot in [(*v.rsplit(', ', 1)[0].split(' ', 1), v.rsplit(', ', 1)[1])]]
     return out
 
 
-PLAIN, OLD = {'Citigroup Center', 'Summit (222 East 44th Street)', '665 Fifth Avenue (Rolex Building)'}, set()
+PLAIN, OLD = {'Racquet and Tennis Club', 'St. Vartan Armenian Cathedral', 'Citigroup Center', 'Summit (222 East 44th Street)', '665 Fifth Avenue (Rolex Building)'}, set()
 
 
 def buildings():
-    before = old(); late = offices() + homes() + special() + second() + third() + [rolex()]
+    before = old(); late = offices() + homes() + special() + second() + third() + fourth() + [rolex(), racquet_club(), vartan()]
     OLD.update(s for b in before for s, p in b.faces if s and np.ptp(p[:, 2]) > 8); OLD.update(NAMES[f'east {k}'] for k in ('buff brick', 'straw brick', 'grey brick', 'rose brick', 'red brick', 'brown brick', 'white loft', 'lime loft', 'buff loft', 'rose loft'))
     return [ledged(b) for b in [sided(b) for b in before] + late]

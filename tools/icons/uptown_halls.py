@@ -62,11 +62,6 @@ def juilliard():
 
 # ---- museums ----
 
-def natural_history():
-    """The castle on 77th Street."""
-    c = '9d8779'; w = look('amnh', wall=c, glass='34383b', sill='8a7264', bay=4.6, floor=7.4, x=(.27, .73), y=(.16, .84), gloss=.5, deep=.6); roof = solid('5d5450', 0, .01); return city('Natural History', plain(w, slope=roof), title='American Museum of Natural History, 77th Street', least=.8)
-
-
 def rose_center():
     """A white ball in a cube of glass, and the great arch of the Roosevelt Memorial on Central Park West."""
     c = 'c4b2a0'; w = look('amnh park', wall=c, glass='3a4044', sill='ab9a89', bay=5.2, floor=7.6, x=(.3, .7), y=(.18, .8), gloss=.5, deep=.6); stone = solid('d2c4b2', 0, .05); roof = solid('6d716f'); steel = solid('aeb6bb', .3, .04); granite = solid('6f6c69'); dark = solid('2f3539', .4, .08)
@@ -138,10 +133,6 @@ def butler():
     s = solid(COL, 0, .05); w = windows('butler', COL, sill='b7ad9a', bay=4.4, floor=5.2, x=(.3, .7), y=(.2, .8)); b = city('Butler Library', plain(w), title='Butler Library'); y = side(b, 'n', .5, 14)[1]; b.face([(29, y + .1, 7), (-29, y + .1, 7), (-29, y + .1, 20.5), (29, y + .1, 20.5)], look('butler glass', wall='8f8778', glass='353c40', bay=4.4, floor=13.5, x=(.24, .76), y=(.06, .9), gloss=.5, night=.1)); colonnade(b, (-28.6, y + 1.3), (28.6, y + 1.3), 14, .78, 7, 20.5, s); b.box(0, y + 1, 61, 3, 20.5, 24, s, s); b.box(0, y + 1, 61, 3, 0, 7, look('butler foot', wall=COL, glass='3b4145', bay=4.4, floor=7, x=(.36, .64), y=(.2, .7), deep=.4), s); return b
 
 
-def chapel():
-    brick = dull('946b59', .62); return city("St Paul's Chapel", plain(windows('columbia chapel', brick, sill='c4b79f', bay=5, floor=10, x=(.34, .66), y=(.3, .78), deep=.5), slope=solid('7e8f82', 0, .01)), title="St. Paul's Chapel, Columbia")
-
-
 def riverside():
     """The tower is 120 m high: buttresses at the corners, three tall lancets on every side, a small copper spire."""
     c = 'c9bfab'; s = solid(c, 0, .04); w = look('riverside', wall=c, glass='3e444c', sill='b9af9c', bay=5.2, floor=26, x=(.32, .68), y=(.2, .78), gloss=.4, deep=.9, night=.05); t = look('riverside tower', wall=c, glass='4a4b4b', bay=3.0, floor=5.2, x=(.38, .62), y=(.25, .75), gloss=.3, deep=.5, night=.04); dark = solid('3b3c3f', 0, .05); lead = solid('7a8580')
@@ -207,10 +198,8 @@ def st_ignatius(): return city('St Ignatius', plain(windows('st ignatius', 'bdb4
 # ---- old apartment houses ----
 
 OLD = [   # name, model, brick or stone, trim below, trim's height, roof, crown from (0 none), the rest
-    ('The Ansonia', 'Ansonia', 'cfc6b4', 'c6bca8', 12, '676b6d', 0, dict(bay=2.9, floor=3.75, x=(.29, .71), y=(.14, .8), sill='a9a295', deep=.4)),
-    ('The Dorilton', 'Dorilton', '915d4d', 'cabfab', 10, '66706c', 37, dict(bay=2.9, floor=3.7, x=(.3, .7), y=(.18, .8), sill='c2b6a2', deep=.4)),
     ('The Belnord', 'Belnord', 'c8bda8', 'bdb29e', 10, '7a7a74', 0, dict(bay=2.9, floor=3.8, x=(.31, .69), y=(.18, .78))),
-    ('Yeshiva University, Zysman Hall', 'Zysman Hall', 'a78a69', '9c8a72', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
+    ('Gottesman Library, Yeshiva University', 'Zysman Hall', '8c6a57', '6f5547', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
 ]
 
 
@@ -233,4 +222,4 @@ def apthorp():
 
 
 def buildings():
-    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, natural_history, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, chapel, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
+    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
