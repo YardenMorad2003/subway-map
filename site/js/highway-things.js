@@ -81,6 +81,9 @@ export class HighwayThings {
       let best = 0, whose = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [o, i] of grid.get(key(q.x - q.ty * 14 + a * 32, q.y + q.tx * 14 + b * 32)) || []) { if (o === r) continue; const e = o.p[i]; if (e.tx * q.tx + e.ty * q.ty > -.8 || abs(e.z - q.z) > 1.5) continue;
         const along = (e.x - q.x) * q.tx + (e.y - q.y) * q.ty, off = -(e.x - q.x) * q.ty + (e.y - q.y) * q.tx; if (abs(along) <= STEP * .6 && off > (r.wide + o.wide) / 2 + .3 && off < (r.wide + o.wide) / 2 + 14 && (!best || off < best)) { best = off; whose = o; } }
       q.mid = best / 2; q.mate = whose; }
+    const every = new Map(); for (const r of roads) r.p.forEach(q => { const k = key(q.x, q.y); if (!every.has(k)) every.set(k, []); every.get(k).push([r, q]); });
+    const clear = (r, x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [o, e] of every.get(key(x + a * 32, y + b * 32)) || []) if (o !== r && hypot(e.x - x, e.y - y) < o.wide / 2 + 2.6) return false; return true; };   // no other lane or ramp runs here
+    const RAIL = [.56, .58, .59];
     const lamp = (x, y, z, tx, ty, high, arms) => {   // a mast with one arm over the road on its left, or two
       heap.box(x, y, z, z + high, tx, ty, .13, .13, STEEL, .55);
       for (const s of arms) { const ax = -ty * s, ay = tx * s; heap.box(x + ax * 1.2, y + ay * 1.2, z + high - .1, z + high + .02, ax, ay, 1.25, .05, STEEL); heap.box(x + ax * 2.55, y + ay * 2.55, z + high - .16, z + high + .06, ax, ay, .42, .16, DARK);
@@ -94,8 +97,10 @@ export class HighwayThings {
       const paired = q.mate && r.k < q.mate.k, n = r.p[i + 1];
       if (r.lanes < 2) { if (i % 4 === 2) lamp(q.x + q.ty * (r.wide / 2 + 1.1), q.y - q.tx * (r.wide / 2 + 1.1), q.z, q.tx, q.ty, 9, [1]); return; }
       if (q.mate) { if (paired && i % 3 === 1) lamp(q.x - q.ty * q.mid, q.y + q.tx * q.mid, q.z + (q.z > -.5 ? .8 : 0), q.tx, q.ty, 11.5, [1, -1]); }
-      else if (i % 3 === 1) lamp(q.x + q.ty * (r.wide / 2 + 1.4), q.y - q.tx * (r.wide / 2 + 1.4), q.z, q.tx, q.ty, 11, [1]);
-      if (paired && n && n.mate === q.mate && q.z > -.5 && n.z > -.5) {   // the wall between the two directions; in a cut cuts.js has built it
+      else if (i % 3 === 1 && clear(r, q.x + q.ty * (r.wide / 2 + 1.4), q.y - q.tx * (r.wide / 2 + 1.4))) lamp(q.x + q.ty * (r.wide / 2 + 1.4), q.y - q.tx * (r.wide / 2 + 1.4), q.z, q.tx, q.ty, 11, [1]);
+      if (n && q.z > -.5 && q.z < .5 && n.z > -.5 && n.z < .5) { const o = r.wide / 2 + .95, a = [q.x + q.ty * o, q.y - q.tx * o], b = [n.x + n.ty * o, n.y - n.tx * o];   // a steel guard rail along the right edge, with a gap where a ramp leaves or joins
+        if (clear(r, ...a) && clear(r, ...b) && clear(r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { heap.quad([[...a, q.z + .42], [...b, n.z + .42], [...b, n.z + .74], [...a, q.z + .74]], RAIL); for (const t of [0, .5]) heap.box(a[0] + (b[0] - a[0]) * t - q.ty * .08, a[1] + (b[1] - a[1]) * t + q.tx * .08, q.z, q.z + .7, q.tx, q.ty, .05, .05, DARK); } }
+      if (paired && n && n.mate === q.mate && abs(n.mid - q.mid) < 1.2 && q.z > -.5 && n.z > -.5) {   // the wall between the two directions; in a cut cuts.js has built it
         const at = (e, o, z) => [e.x - e.ty * (e.mid + o), e.y + e.tx * (e.mid + o), e.z + z];
         heap.quad([at(q, -.3, 0), at(n, -.3, 0), at(n, -.1, .82), at(q, -.1, .82)], CONCRETE); heap.quad([at(n, .3, 0), at(q, .3, 0), at(q, .1, .82), at(n, .1, .82)], CONCRETE); heap.quad([at(q, -.1, .82), at(n, -.1, .82), at(n, .1, .82), at(q, .1, .82)], CONCRETE); }
     });
