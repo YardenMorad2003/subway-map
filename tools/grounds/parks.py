@@ -12,7 +12,7 @@ import shapely
 from stands import APRON, CLOTH, COURT, CONCRETE, DARK, GREY, LAMP, LINE, PALE, ROWS, STEEL, WHITE, Bowl, Solid, at, bleacher, ccw, circle, mast, part, put, rounded, strip, tone, turned, unit
 
 OUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outlines.json')))
-SCHIST, SLATE, LEAD, BRICK, LIME, BUFF, TILE, WOOD, PLANKS = tone('86847c', 'blocks'), tone('5d625f', 'matt'), tone('a3a8a6', 'matt'), tone('8a4d3d', 'blocks'), tone('d5cfbf', 'stone'), tone('c9b48c', 'stone'), tone('a4513a', 'matt'), tone('8a6a4a', 'wood'), tone('9a7f60', 'wood')
+SCHIST, SLATE, LEAD, BRICK, LIME, BUFF, TILE, WOOD, PLANKS = tone('86847c', 'blocks'), tone('5d625f', 'matt'), tone('a3a8a6', 'matt'), tone('8a4d3d', 'blocks'), tone('d5cfbf', 'stone'), tone('c9b48c', 'stone'), tone('a4513a', 'matt'), tone('716455', 'wood'), tone('9a7f60', 'wood')
 IRON, CREAM, WATER, POOL, JET, BASIN, SEDUM, GRASS, BLUE, GREEN, HOLE = tone('b7ad98', 'matt'), tone('ddd8ca', 'stone'), tone('4c6a68', 'water'), tone('4fa3b8', 'water'), tone('ffffff', 'spray'), tone('aaa59a', 'stone'), tone('5d5a42', 'lawn'), tone('47552f', 'lawn'), tone('3f6c9c', 'matt'), tone('4f7f5c', 'matt'), tone('2a2c2c', 'matt')
 SEAM, HEDGE = tone('dfe3e2', 'matt'), tone('33492a', 'leaf')
 FLOWERS = [(tone('4b6a35', 'leaf'), tone(c, 'leaf')) for c in ('86564f', '58743a', '94823c', '4f6d38', '6a5f68', '9a9a80', '5d783e', '8c6239')]
@@ -290,6 +290,37 @@ def bed(s, kind, p, q, seed):
         if g.geom_type == 'Polygon' and g.area > 2 and not len(g.interiors): prism(s, shapely.get_coordinates(g), .4, .62, FLOWERS[i][1])
 
 
+HILLS = [(-6293, -4788, -6309, -4801, 18.3), (-6359, -4865, -6352, -4862, 9.2), (-6167, -4870, -6202, -4858, 9.2), (-6166, -4800, -6191, -4782, 6.5), (-6100, -4798, -6086, -4794, 4.6), (-6034, -4692, -6034, -4692, 1.6), (-6077, -4752, -6077, -4752, 2.)]   # middle, summit, height above the ground round it
+
+
+def hills(q):
+    """The Hills of Governors Island, opened in 2016: grass and brush over heaps of old barracks. Heights are the published ones and, for the lower ones, those of the federal elevation model; the slopes are made up."""
+    s = Solid(); c = np.array(HILLS[0][:2], float); step = [5., 10.][q]; brush, lawn, path = tone('4c5a34', 'leaf'), tone('5a6a3a', 'lawn'), tone('b0a894', 'matt')
+    for o in OUT['hills']:
+        p = ccw(o['ring']); P = shapely.Polygon(p); m = np.array(P.centroid.coords[0]); H = min(HILLS, key=lambda h: np.hypot(h[0] - m[0], h[1] - m[1])); top = np.array(H[2:4], float); edge = shapely.LinearRing(p); wood = shapely.union_all([shapely.make_valid(shapely.Polygon(b)) for b in o['brush']]) if o['brush'] else shapely.Point(0, 0)
+        def high(v): v = np.atleast_2d(v); d = shapely.distance(edge, shapely.points(v)); r = np.hypot(*(v - top).T); f = np.where(d > .05, d / (d + r + 1e-6), 0.); return .06 + H[4] * (1 - (1 - f) ** 1.5) * np.clip(d / 3, 0, 1) ** .5
+        a, b = p.min(0), p.max(0); g = np.stack(np.meshgrid(np.arange(a[0], b[0], step), np.arange(a[1], b[1], step)), -1).reshape(-1, 2); g = g + (g[:, 1:] // step % 2) * (step / 2, 0); g = g[shapely.contains(shapely.buffer(P, -step * .45), shapely.points(g))]; rim = np.array([edge.interpolate(i / k, normalized=True).coords[0] for k in [int(edge.length / step)] for i in range(k)]); pts = np.round(np.r_[g, rim, [top]], 2)
+        for t in shapely.get_parts(shapely.delaunay_triangles(shapely.MultiPoint(pts))):
+            if not shapely.contains(P.buffer(.8), t.centroid): continue
+            v = ccw(shapely.get_coordinates(t)[:3]); z = high(v); s.face([(*v[i], z[i]) for i in range(3)], brush if shapely.contains(wood, t.centroid) else lawn)
+        if q == 0:
+            for l in o['paths']:
+                l = shapely.LineString(l); n = max(2, int(l.length / 3)); r = np.array([l.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]); d = unit(np.gradient(r, axis=0)); e = np.c_[-d[:, 1], d[:, 0]] * .9; A, B = r - e, r + e; za = zb = high(r) + .28
+                for i in range(n): s.face([(*A[i], za[i]), (*A[i + 1], za[i + 1]), (*B[i + 1], zb[i + 1]), (*B[i], zb[i])], path)
+    s.l = [(f - (*c, 0), t) for f, t in s.l]; return s
+
+
+def baker(q):
+    """The two stands of Columbia's football field at the top of Manhattan, the higher one with a press box."""
+    s = Solid(); c = np.array(centre('baker west')); mid = np.array([2834., 15907.]) - c
+    for k, low, high, seat in (('baker west', 2.2, 17., tone('979a98', 'seats')), ('baker east', 1.2, 7., ROWS)):
+        b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of(k))))) + centre(k) - c; bleacher(s, b, mid, low, seat, high, CONCRETE); n0 = min(range(4), key=lambda i: np.hypot(*((b[i] + b[(i + 1) % 4]) / 2 - mid))); a, d, e_, f = (b[(n0 + i) % 4] for i in range(4))
+        for u in np.linspace(.08, .92, 9 if q == 0 else 0): p0, p1 = a + (d - a) * u, f + (e_ - f) * u; w = unit(d - a) * .7; s.face([(*(p0 - w), low + .05), (*(p0 + w), low + .05), (*(p1 + w), high + .05), (*(p1 - w), high + .05)], PALE)
+        if k == 'baker west':
+            m = b.mean(0); away = unit(m - mid); e = np.array([-away[1], away[0]]); w = [m + away * y + e * x for x, y in ((-26, 14), (26, 14), (26, 21), (-26, 21))]; prism(s, w, 8., 22., tone('5e7f9e', 'matt'), LEAD)
+    return s
+
+
 def fountain(o, q):
     s = Solid(); p = ccw(o['ring']); c = p.mean(0); p = p - c; area = shapely.Polygon(p).area; box = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(p)))); u, v = box[1] - box[0], box[2] - box[1]; u, v = (u, v) if np.hypot(*u) > np.hypot(*v) else (v, u); long_ = np.hypot(*u) / max(np.hypot(*v), .1); H = o['high']; n = o['jets'] if q == 0 else max(4, o['jets'] // 3)
     prism(s, p, 0, .5, BASIN, BASIN); w = p + (0 - p) * min(.5, .45 / np.sqrt(area / np.pi)); s.face(at(w, .52), WATER)
@@ -326,6 +357,7 @@ def build():
     v = [fountain(o['fountains'][0], q) for q in (0, 1)]; part('bosque fountain', (v[0][0], 500), (v[1][0], 2500), shade=False); put('bosque fountain', *np.round(v[0][1], 1)); part('met fountain', (met(0), 600), (met(1), 3000)); [put('met fountain', x, y) for x, y in ((-1077.7, 5413.4), (-1040.2, 5480.8))]
     for k in ('bubble 1', 'bubble 2', 'bubble 3'): two('tennis hall ' + k[-1], bubble(k), 600, 8000, *centre(k), shade=False)
     two('sportime', sportime, 700, 8000, *centre('sportime'), shade=False); two('amphitheater', amphitheater, 700, 8000, *centre('amphitheater')); two('forest hills stadium', forest_hills, 700, 8000, *centre('forest hills'), reach=8.); two('central park zoo', zoo, 600, 3000, *centre('sea lions'), shade=False)
+    part('governors hills', (hills(0), 900), (hills(1), 9000), shade=False, soft=60., step=(.02, .05)); put('governors hills', *HILLS[0][:2]); two('baker field', baker, 900, 8000, *centre('baker west'), shade=False)
     part('aviary', (aviary(0), 350), (aviary(1), 1000), (aviary(2), 4000), shade=False); put('aviary', *centre('aviary'))
     left = list(o['beds']); i = 0
     while left:
@@ -339,4 +371,4 @@ def build():
 
 
 def outline(k): return [[round(OUT[k]['x'] + x, 1), round(OUT[k]['y'] + y, 1)] for x, y in OUT[k]['ring']]
-GONE = [outline(k) for k in ('belvedere', 'belvedere pavilion', 'belvedere hut', 'delacorte', 'bandshell', 'carousel', 'davis center', 'gottesman pool', 'boathouse', 'prospect carousel', 'concert pavilion', 'peristyle', 'icahn stand', 'lakeside roof', 'lakeside round rink', 'aviary', 'amphitheater', 'forest hills', 'bubble 1', 'bubble 2')] + [[[2543, 7010], [2560, 7092], [2645, 7050], [2752, 6955], [2712, 6876], [2590, 6930], [2522, 6990]]] + [np.round(circle(10.5, 12, -5491., -3092.), 1).tolist()]
+GONE = [outline(k) for k in ('belvedere', 'belvedere pavilion', 'belvedere hut', 'delacorte', 'bandshell', 'carousel', 'davis center', 'gottesman pool', 'boathouse', 'prospect carousel', 'concert pavilion', 'peristyle', 'icahn stand', 'lakeside roof', 'lakeside round rink', 'aviary', 'amphitheater', 'forest hills', 'baker west', 'baker east', 'bubble 1', 'bubble 2')] + [[[2543, 7010], [2560, 7092], [2645, 7050], [2752, 6955], [2712, 6876], [2590, 6930], [2522, 6990]]] + [np.round(circle(10.5, 12, -5491., -3092.), 1).tolist()]
