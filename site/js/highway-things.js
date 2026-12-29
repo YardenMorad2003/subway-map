@@ -16,6 +16,8 @@ class Heap {
     const [a, b, c] = q, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = hypot(nx, ny, nz) || 1, k = this.p.length / 3;
     q.forEach((v, j) => { this.p.push(v[0], v[2], -v[1]); this.n.push(nx / l, nz / l, -ny / l); this.c.push(...color); this.u.push(...(uv ? uv[j] : [-1, -1])); }); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
+  /** Four corners with a colour each. */
+  fade(q, colors) { const k = this.p.length / 3; q.forEach((v, j) => { this.p.push(v[0], v[2], -v[1]); this.n.push(0, 1, 0); this.c.push(...colors[j]); this.u.push(-1, -1); }); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   /** A box: its middle on the ground plan, from z0 to z1, along (ux, uy) half as long as `long`, half as wide as `wide`; `top`: how much narrower it is above. */
   box(x, y, z0, z1, ux, uy, long, wide, color, top = 1) {
     const at = (s, t, z, k) => [x + ux * s * long * k - uy * t * wide * k, y + uy * s * long * k + ux * t * wide * k, z], ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -47,7 +49,7 @@ export class HighwayThings {
         if (vWord.x >= 0.) { float ink = texture2D(uWords, vWord).r; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92), ink); diffuseColor.rgb *= mix(vec3(.55, .58, .62), vec3(1.), uDay * uDay); }   // signs mirror the headlights at night
         else diffuseColor.rgb *= mix(vec3(.10, .11, .14), vec3(1.), uDay * uDay);`); };
     m.customProgramCacheKey = () => 'highway-things';
-    this.glow = new THREE.MeshBasicMaterial({ color: 0xffd7a0, side: THREE.DoubleSide }); this.day = shared.uDay;
+    this.glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }); this.day = shared.uDay;   // glow: what shines at night adds its colour to what is there
   }
   /** The sheet of words for the signs, drawn once: one row for each place of AHEAD. */
   sheet() {
@@ -82,7 +84,11 @@ export class HighwayThings {
     const lamp = (x, y, z, tx, ty, high, arms) => {   // a mast with one arm over the road on its left, or two
       heap.box(x, y, z, z + high, tx, ty, .13, .13, STEEL, .55);
       for (const s of arms) { const ax = -ty * s, ay = tx * s; heap.box(x + ax * 1.2, y + ay * 1.2, z + high - .1, z + high + .02, ax, ay, 1.25, .05, STEEL); heap.box(x + ax * 2.55, y + ay * 2.55, z + high - .16, z + high + .06, ax, ay, .42, .16, DARK);
-        const u = z + high - .17; lights.quad([[x + ax * 2.2 - tx * .13, y + ay * 2.2 - ty * .13, u], [x + ax * 2.9 - tx * .13, y + ay * 2.9 - ty * .13, u], [x + ax * 2.9 + tx * .13, y + ay * 2.9 + ty * .13, u], [x + ax * 2.2 + tx * .13, y + ay * 2.2 + ty * .13, u]], [1, 1, 1]); }
+        const hx = x + ax * 2.55, hy = y + ay * 2.55, u = z + high - .18, lit = [1, .84, .58], pool = [.085, .064, .034], none = [0, 0, 0], R = 19, r0 = 2.5, N = 10, g = z + .14;
+        lights.quad([[hx - ax * .4 - tx * .16, hy - ay * .4 - ty * .16, u], [hx + ax * .4 - tx * .16, hy + ay * .4 - ty * .16, u], [hx + ax * .4 + tx * .16, hy + ay * .4 + ty * .16, u], [hx - ax * .4 + tx * .16, hy - ay * .4 + ty * .16, u]], lit);   // the lit glass, a small glow round it, and the pool of light on the road
+        lights.quad([[hx - ax * .5, hy - ay * .5, u - .25], [hx + ax * .5, hy + ay * .5, u - .25], [hx + ax * .5, hy + ay * .5, u + .25], [hx - ax * .5, hy - ay * .5, u + .25]], lit); lights.quad([[hx - tx * .5, hy - ty * .5, u - .25], [hx + tx * .5, hy + ty * .5, u - .25], [hx + tx * .5, hy + ty * .5, u + .25], [hx - tx * .5, hy - ty * .5, u + .25]], lit);
+        const px = x + ax * 3.6, py = y + ay * 3.6, ring = (k, r) => [px + Math.cos(k / N * 2 * PI) * r, py + Math.sin(k / N * 2 * PI) * r, g];
+        for (let k = 0; k < N; k++) { lights.quad([[px, py, g], ring(k, r0), ring(k + 1, r0), [px, py, g]], pool); lights.fade([ring(k, r0), ring(k + 1, r0), ring(k + 1, R), ring(k, R)], [pool, pool, none, none]); } }
     };
     for (const r of roads) r.p.forEach((q, i) => {
       const paired = q.mate && r.k < q.mate.k, n = r.p[i + 1];

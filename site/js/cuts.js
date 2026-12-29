@@ -133,6 +133,9 @@ export class Cuts {
           float both = step(.5, vRoad.w), mid = (vRoad.x + vRoad.z) * .5; vec3 white = vec3(.62, .62, .58), yellow = vec3(.62, .46, .07); float seen = 1. - smoothstep(.5, 1.6, fw.x);
           for (int k = 0; k < 2; k++) { float o = k == 0 ? vRoad.x : vRoad.z, w = k == 0 ? vRoad.y : vRoad.w, n = max(1., k == 0 ? lanes1 : lanes2); if (w < .5) continue; float lane = min(3.65, (w - 1.) / n), e = n * lane * .5, u = q.x - o, inner = both > .5 ? sign(mid - o) : 1.;
             base = mix(base, base * .8, (1. - smoothstep(.2, .7, abs(abs(mod(u + e, lane) - lane * .5) - lane * .26))) * step(abs(u), e) * .5);   // darker where the wheels run
+            if (abs(u) > e + .12) base = mix(base, vec3(.13, .13, .128) * (.85 + .3 * grain), .7 * (1. - smoothstep(e + 3.2, e + 3.6, abs(u))));   // the shoulder: paler, less worn
+            base *= 1. - .22 * line(mod(q.y, 14.) - 7., .03, fw.y) * step(abs(u), e + 3.4) * (1. - smoothstep(.15, .6, fw.y));   // joints across the road
+            base = mix(base, base * .62, (1. - smoothstep(.0, .5, abs(u - (mod(floor(q.y / 37.), 3.) - 1.) * lane * .5))) * step(abs(u), e) * step(.82, fract(sin(floor(q.y / 37.) * 91.7 + o) * 43758.5)) * smoothstep(0., 3., mod(q.y, 37.)) * (1. - smoothstep(9., 16., mod(q.y, 37.))) * .6);   // a patch of new asphalt now and then
             base = mix(base, white, line(u + inner * e, .07, a) * seen * .9); base = mix(base, yellow, line(u - inner * e, .07, a) * seen * .9);
             float dash = step(mod(q.y, 12.), 3.) * (1. - smoothstep(1.5, 4., fw.y)) + .3 * smoothstep(1.5, 4., fw.y); if (abs(u) < e - .5) base = mix(base, white, line(mod(u + e + lane * .5, lane) - lane * .5, .06, a) * dash * seen * .9); }
         } else if (kind == ${TOP}) {   // a street on a bridge. q: metres along the street, metres across it; w: its width
