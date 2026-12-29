@@ -24,13 +24,24 @@ export function paved({ position: P, about: A, index: I }) {
 export function ways(marks, curbs, ground) {
   const net = new Map(), key = (x, y) => floor(x / NET) * 1000 + floor(y / NET), put = (x, y, v) => { const k = key(x, y); let l = net.get(k); if (!l) net.set(k, l = []); l.push(v); };
   const near = function* (x, y) { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) yield* net.get(key(x + i * NET, y + j * NET)) || []; };
-  const lines = [], rights = []; for (let i = 0; i < marks.length; i += 7) { const m = { kind: marks[i], x: marks[i + 1], y: marks[i + 2], a: marks[i + 3], l: marks[i + 4], w: marks[i + 5] }; lines.push(m); put(m.x, m.y, m); }
-  for (let i = 0; i < curbs.length; i += 5) { const c = { curb: true, x: curbs[i], y: curbs[i + 1], a: curbs[i + 2], l: curbs[i + 3], f: curbs[i + 4] }; if (c.f & 4) put(c.x, c.y, c); else rights.push(c); }
-  const pieces = [];
+  const lines = [], rights = [], lefts = [], rims = []; for (let i = 0; i < marks.length; i += 7) { const m = { kind: marks[i], x: marks[i + 1], y: marks[i + 2], a: marks[i + 3], l: marks[i + 4], w: marks[i + 5] }; lines.push(m); put(m.x, m.y, m); if (m.kind === SOLID && marks[i + 6] > 11.9) rims.push(m); }
+  for (let i = 0; i < curbs.length; i += 5) { const c = { curb: true, x: curbs[i], y: curbs[i + 1], a: curbs[i + 2], l: curbs[i + 3], f: curbs[i + 4] }; if (c.f & 4) { put(c.x, c.y, c); lefts.push(c); } else rights.push(c); }
+  // Where a painted median or the buffer of a bike lane lies along the lanes there is no curb (tools/streets/painted.py took it away), but the line around the paint ends the lanes as well. For a curb without a partner:
+  // how far off the nearest such line runs beside it for half its length, and that line as a curb (not if it is nearer than 5.9 m: between curb and buffer lies a bike lane). Without this whole avenues stood empty. Two ways where a double line lies in between, else one, and nobody parks there.
+  const rim = c => {
+    const u = cos(c.a), v = sin(c.a), side = c.f & 4 ? -1 : 1, found = []; for (const m of rims) { if (abs(m.x - c.x) + abs(m.y - c.y) > 160 || abs(sin(m.a - c.a)) > .08) continue; const dx = m.x - c.x, dy = m.y - c.y, off = (dy * u - dx * v) * side, s = dx * u + dy * v, long = min(s + m.l / 2, c.l / 2) - max(s - m.l / 2, -c.l / 2); if (off > 3.5 && off < 36 && long > 0) found.push([off, long]); }
+    found.sort((a, b) => a[0] - b[0]); const hit = found.find(([off]) => found.reduce((s, q) => s + (abs(q[0] - off) < .8 ? q[1] : 0), 0) > c.l * .5); if (!hit || hit[0] < 5.9) return null; const off = hit[0], double = lines.some(m => m.kind === DOUBLE && abs((m.x - c.x) * u + (m.y - c.y) * v) < (c.l + m.l) / 2 && (w => w > 1 && w < off - 1)(((m.y - c.y) * u - (m.x - c.x) * v) * side));
+    return [{ curb: true, x: c.x - v * off * side, y: c.y + u * off * side, a: c.a, l: c.l, f: ((c.f ^ 4) & ~17) ^ (double ? 8 : 0) }, off];
+  };
+  const pieces = [], taken = new Set(), pairs = [];
   for (const r of rights) {
     const u = cos(r.a), v = sin(r.a); let best = null, gap = 1e9;   // the left curb of the same stretch
     for (const o of [0, 20]) for (const c of near(r.x - v * o, r.y + u * o)) { if (!c.curb || abs(turnBy(c.a, r.a)) > .08 || abs(c.l - r.l) > .6 + r.l * .12) continue; const dx = c.x - r.x, dy = c.y - r.y, off = dy * u - dx * v; if (abs(dx * u + dy * v) < 1.6 && off > 3.5 && off < 36 && off < gap) { best = c; gap = off; } }
-    if (!best) continue; const x = (r.x + best.x) / 2, y = (r.y + best.y) / 2, half = gap / 2, inside = new Set(); for (const o of [-13, 0, 13]) for (const m of near(x - v * o, y + u * o)) if (!m.curb && m.l > 0) { const dx = m.x - x, dy = m.y - y, off = dy * u - dx * v, s = dx * u + dy * v; if (abs(off) < half && (m.kind === BIKE || m.kind === BUS ? abs(s) < r.l / 2 : abs(turnBy(m.a, r.a)) < .08 && abs(s) < 1.6 && abs(m.l - r.l) < .6 + r.l * .12)) { m.off = off; inside.add(m); } }
+    if (best) taken.add(best); else [best, gap] = rim(r) || []; if (best) pairs.push([r, best, gap]);
+  }
+  if (rims.length) for (const c of lefts) if (!taken.has(c)) { const [r, gap] = rim(c) || []; if (r) pairs.push([r, c, gap]); }
+  for (const [r, best, gap] of pairs) {
+    const u = cos(r.a), v = sin(r.a), x = (r.x + best.x) / 2, y = (r.y + best.y) / 2, half = gap / 2, inside = new Set(); for (const o of [-13, 0, 13]) for (const m of near(x - v * o, y + u * o)) if (!m.curb && m.l > 0) { const dx = m.x - x, dy = m.y - y, off = dy * u - dx * v, s = dx * u + dy * v; if (abs(off) < half && (m.kind === BIKE || m.kind === BUS ? abs(s) < r.l / 2 : abs(turnBy(m.a, r.a)) < .08 && abs(s) < 1.6 && abs(m.l - r.l) < .6 + r.l * .12)) { m.off = off; inside.add(m); } }
     pieces.push({ x0: x - u * r.l / 2, y0: y - v * r.l / 2, x1: x + u * r.l / 2, y1: y + v * r.l / 2, a: r.a, l: r.l, wide: gap, from: r.f >> 5 & 1, to: r.f >> 6 & 1, lanes: between([...inside].map(m => ({ ...m })), half, best.f, r.f, r.a) });
   }
   // Join the stretches of a bent street.
@@ -52,7 +63,9 @@ export function ways(marks, curbs, ground) {
     out.push({ p, wide: main.wide, room, edge, lanes: main.lanes, halt, zebra, long });
   }
   // Squares without cars, as a grid of places 3 m apart that have room on all sides.
-  out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4)) out.plaza.push(i * SQUARE + j); }
+  // Paving for people that the data calls a walk counts too where it is wide and away from the cars: paved for 6 m all round, no road within 12 m. That is the middle of Washington Square or Union Square's south end, not a sidewalk.
+  const RING = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [cos(k * Math.PI / 4), sin(k * Math.PI / 4)]), court = (x, y) => { if (what(x, y) !== 1) return false; for (const [u, v] of RING) { if (what(x + u * 6, y + v * 6) !== 1 && !square(x + u * 6, y + v * 6) || what(x + u * 12, y + v * 12) & 4) return false; } return true; };
+  out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4) || court(x, y)) out.plaza.push(i * SQUARE + j); }
   return out;
 }
 

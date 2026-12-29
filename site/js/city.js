@@ -12,6 +12,7 @@ import { STEP, WIDE } from './shapes.js';
 import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
 import { Lettering } from './lettering.js';
+import { Public } from './public.js';
 import { OWN, STYLED, cell, table } from './icons.js';
 import { ROOM, Relief } from './relief.js';
 import { Trees } from './trees.js';
@@ -61,7 +62,7 @@ export class City {
   constructor(base, small, renderer) {
     this.built = small ? null : new Promise(ok => this.up = ok); /* on computers what the first picture does not show waits until the drawn buildings in it stand */ this.base = new URL(base, location.href).href; this.small = small; this.modest = false; this.object = new THREE.Group();
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.stands = new Map(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = []; this.towns = []; this.counties = [];
-    this.trees = new Trees(this.base, small, renderer); this.trees.near.cover = this.cover; if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.lettering = new Lettering(this.base, this.signs, small); this.things = new Things(this.base, small); this.things.cover = this.cover;
+    this.trees = new Trees(this.base, small, renderer); this.trees.near.cover = this.cover; if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.lettering = new Lettering(this.base, this.signs, small); this.public = new Public(this.base, this.signs, this.lettering, small, () => this.shops); this.things = new Things(this.base, small); this.things.cover = this.cover;
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
     const near = surfaces(this.base, this.trees.near.wind, this.built), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.fronts.cover = this.cover; this.life.moves.fronts = this.fronts; if (!small) this.fronts.outside = { has: (i, j) => (known(i, j) || this.shopped?.has(i + '_' + j)) && this.have.m.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`), about: (i, j) => this.outside(i, j) };
     this.shops = new Shops(this.base, small, this.signs, this.fronts); this.shops.open = (x, y) => this.over(x, y) < 4; this.shops.queue = (...q) => this.life.moves.queue(...q); this.life.moves.hid = (x, y) => this.cover.box(x - 4, y - 4, x + 4, y + 4, 3.5);   // may a car join the traffic here without being seen to appear? Only behind houses
@@ -73,7 +74,7 @@ export class City {
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.shore = new Shore(this); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade(OVER, rivers)));
-    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.life.moves.lawns = this.lawns; this.trees.raised = this.lawns.island; this.lawns.paved = this.fronts.paved; if (!small) this.newParks = new NewParks(this.base, real, this.lawns.close); this.lawns.cover = this.cover; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
+    this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.life.moves.lawns = this.lawns; this.trees.raised = this.lawns.island; this.lawns.paved = this.fronts.paved; this.fronts.onyards = (c, v) => this.lawns.yard(c, v); if (!small) this.newParks = new NewParks(this.base, real, this.lawns.close); this.lawns.cover = this.cover; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
     { const { water } = this; Object.assign(this.lawns.edge.uniforms, { uShoreBox: water.uniforms.uShoreBox, uCoast: { get value() { return water.plan?.texture || null; } } }); }   // which land lies off a beach: a pier
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat); this.streetMat.uniforms.uLate = shared.uLate;
@@ -87,21 +88,22 @@ export class City {
     this.wallPlain = this.wallMat.clone(); this.wallPlain.defines = {}; this.wallPlain.color = this.wallMat.color; this.instead = new Map([[this.wallNew, this.wallOwn], [this.wallMat, this.wallFar], [this.wallOwn, this.wallPlain], [this.wallFar, this.wallPlain]]);   // see ready.js
     this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
       s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.glass, this.styles, real);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec4 vPlain; varying vec3 vWall; varying float vShade; uniform highp sampler2D uStyle;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : kindOf > 10.5 ? -1. : .22); vWall = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec4 vPlain; varying vec3 vWallAt; varying vec2 vFoot; varying float vShade; uniform highp sampler2D uStyle;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFoot = vec2(0.); float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : kindOf > 10.5 ? -1. : .22); vWallAt = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
         if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ${cell(1, 'id_')}, 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ${cell(2, 'id_')}, 0).rgb, texelFetch(uStyle, ${cell(4, 'id_')}, 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWall; varying float vShade; ' + ABOVE + WALLS_ABOVE)
-        .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level && vPlain.a > -.5 ? vec3(.30, .29, .28) : vPlain.rgb * (1. - max(vPlain.a, 0.) * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWallAt; varying vec2 vFoot; varying float vShade; vec3 vWall; ' + ABOVE + WALLS_ABOVE)
+        .replace('#include <color_fragment>', `vWall = vWallAt; vWall.y += vFoot.x; diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level && vPlain.a > -.5 ? vec3(.30, .29, .28) : vPlain.rgb * (1. - max(vPlain.a, 0.) * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.)); if (uHole > 0. && diffuseColor.a < 1.) diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * min(.25, min(1. - diffuseColor.a, diffuseColor.a - uSolid) * 2.);\n#include <opaque_fragment>`);
     };
     const unit = small ? ' * modelMatrix[0][0]' : '';   // phones keep the corners of drawn buildings in steps of 5 cm, see tiling.js
     this.wallMat.onBeforeCompile = this.wallFar.onBeforeCompile = this.wallOwn.onBeforeCompile = this.wallNew.onBeforeCompile = s => {
       s.uniforms.uDay = shared.uDay; s.uniforms.uLate = shared.uLate; s.uniforms.uHaze = shared.uHaze; s.uniforms.uSkyTop = shared.uSkyTop; Object.assign(s.uniforms, this.tint, this.glass, this.styles, real, near, this.roofs.uniforms, { uIron: this.fronts.iron });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWall, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
-        vWall = vec3(modelMatrix * vec4(position, 1.)); vWall.y = position.y${unit}; vBy = (position - vec3(spot.x, 0., spot.y))${unit}; vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec3 vBy, vFrom; varying vec3 vWallAt, vPaint; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt, vFoot; uniform vec4 uTidy;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vFoot = vec2(0.); vWallAt = vec3(modelMatrix * vec4(position, 1.)); vWallAt.y = position.y${unit}; vBy = (position - vec3(spot.x, 0., spot.y))${unit}; vKindAt = floor(wall.a * 255. / 16. + .5); vWay = wall.a * 255. - vKindAt * 16.; vFrom = vec3(vBy.xz * step(vWay, 1.5), step(1.5, vWay) * step(vWay, 6.5)); vPaint = vKindAt == ${OWN}. ? wall.rgb : pow(wall.rgb, vec3(2.2)); bool drawn = vKindAt == ${OWN}. || vKindAt == 9. && vWay < .5; vTone = drawn ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g); vAxis = drawn ? .675 : look.r; ${TIDY} vTop = look.g; vSeedAt = look.b;
         float place = floor(look.a * 255. + .5), kindOfHouse = floor(place / 6. + .01), house = floor(dot(spot, vec2(37., 101.))${unit} + .5); place -= kindOfHouse * 6.; vFrontAt = vKindAt == ${OWN}. ? look.a : place > 4.5 ? 1. : (place + step(2.5, place)) * 32. / 255.; vOwnAt = vec2(vKindAt == ${OWN}. ? 0. : kindOfHouse, (house - 251. * floor((house + .5) / 251.)) / 255.);`);   // both are the same all over a building; "flat" would say so, but is slow on Windows
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWall, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt; float vKind, vSeed, vFront, vStyle, vHouse, glow, shine;
+        uniform float uTintOn, uSolid, uGlassTo, uHole; uniform vec3 uHaze, uSkyTop; uniform sampler2D uTint; uniform vec4 uTintBox; varying vec3 vWallAt, vPaint, vBy, vFrom; varying float vTop, vKindAt, vSeedAt, vTone, vFrontAt, vWay, vAxis; varying vec2 vOwnAt, vFoot; vec3 vWall;   // vWallAt: as stored; vWall: with hills the foot of a wall reaches below its own ground floor, by vFoot.x; vFoot.y: how high the ground lies there (hills.js)
+        float vKind, vSeed, vFront, vStyle, vHouse, glow, shine;
         float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         ${PHOTO} ${WALLS_ABOVE} ${FACADE} ${STYLED}
 #ifndef CLOSE
@@ -109,7 +111,7 @@ ${ROOF}
 #endif
 `)
         .replace('#include <color_fragment>', `
-          vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.; vStyle = floor(vOwnAt.x + .5); vHouse = floor(vOwnAt.y * 255. + .5) / 255.;
+          vWall = vWallAt; vWall.y += vFoot.x; vKind = floor(vKindAt + .5); vSeed = floor(vSeedAt * 255. + .5) / 255.; vFront = floor(vFrontAt * 255. + .5) / 64.; vStyle = floor(vOwnAt.x + .5); vHouse = floor(vOwnAt.y * 255. + .5) / 255.;
           diffuseColor.rgb *= pow(vTone, 1.);
           glow = 0.; shine = 0.; vec3 ddx = dFdx(vBy), ddy = dFdy(vBy),   // measured from the building itself: far from the map's middle there are too few digits left
             fn = normalize(cross(ddx, ddy)); bool upright = abs(fn.y) < .5; vec2 run = measure(fn, ddx, ddy);
@@ -120,10 +122,10 @@ ${ROOF}
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
             #ifdef OWN
-            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(floor(vPaint.g * 255. + .5) / 4.) / 4096., int(vPaint.g * 255. + .5) & 3, own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
+            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(floor(vPaint.g * 255. + .5) / 4.) / 4096., int(vPaint.g * 255. + .5) & 3, own, fwidth(own), face, fn); if (upright && own.y < 0.) { vec4 w_ = texelFetch(uStyle, ${cell(2, '(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5))')}, 0); glow = 0.; real = cellar(own, fwidth(own), vec2(0.), w_.a < .3 && w_.g > .06 ? w_.rgb : vec3(.27, .265, .25)); } real = upright ? wallAbove(real, .8, true) : real; }
             else if (upright) real = wallAbove(vPaint, vHouse, false);
             #else
-            if (upright) real = wallAbove(facade(at, wide, face, fn, run), vHouse, vKind == 3.);
+            if (upright) real = wallAbove(at.y < 0. ? cellar(at, wide, run, vKind == 3. || vKind > 5.5 ? vec3(.27, .265, .25) : vPaint) : facade(at, wide, face, fn, run), vHouse, vKind == 3.);
             #endif
             
             #ifdef CLOSE
@@ -140,15 +142,15 @@ ${ROOF}
             diffuseColor.rgb *= 1. - .26 * pane * sharp * uDay;
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, real, uReal); shine *= uReal;
-          if (upright && vKind < 8.5) lights(at, wide, face);
+          if (upright && vKind < 8.5 && at.y > 0.) lights(at, wide, face);
           if (uTintOn > 0.) { vec4 t = texture2D(uTint, vec2(vWall.x - uTintBox.x, -vWall.z - uTintBox.y) / uTintBox.z); diffuseColor.rgb = mix(diffuseColor.rgb, pow(t.rgb, vec3(2.2)) * (.7 + .3 * vTone), .8 * t.a * uTintOn); }`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bend * uReal);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1. - veil * uReal; reflectedLight.indirectDiffuse *= shadeAbove();')
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.)); if (uHole > 0. && diffuseColor.a < 1.) diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * min(.25, min(1. - diffuseColor.a, diffuseColor.a - uSolid) * 2.);
           if (shine > 0.) { vec3 v = normalize(vWall - cameraPosition), n = normalize((dot(fn, v) > 0. ? -fn : fn) + warp * (1. - .8 * smoothstep(.5, .9, shine) * uReal * uDay)), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 3.); vec3 mir = mirrored(r), old_ = mix(outgoingLight, mir, shine * (.34 + .5 * edge)); float glassy = smoothstep(.5, .9, shine) * uReal * uDay; if (shine > .2 && uReal * uDay > 0.) { float l = max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .02), low_ = 1. - aloft(), f = .44 + (.56 - .40 * low_) * edge; vec3 tint = mix(vec3(1.), clamp(diffuseColor.rgb / l, .55, 1.45), .75 - .22 * aloft());
             mir = mix(mir, uHaze * .15 + vec3(.018, .019, .021), .85 * low_ * (1. - smoothstep(16., 52., vWall.y))); mir = mix(mir, min(mir, uSkyTop * .85), .8 * low_ * smoothstep(.25, .7, r.y));
             float dark_ = 1. - smoothstep(.02, .04, l), wy = fwidth(vWall.y / 3.9), band = smoothstep(.80 - wy, .80 + wy, fract(vWall.y / 3.9)) * (1. - smoothstep(.25, .7, wy)); mir += mix(uHaze, uSkyTop, .5) * dark_ * (.11 + .10 * band) * (1. - low_); glassy = max(glassy, dark_ * smoothstep(.2, .5, shine) * uReal * uDay);
-            mir = mix(mir, vec3(dot(mir, vec3(.3, .59, .11))) * vec3(.99, 1., 1.03), .52 * aloft());   // from the air real glass is greyer than the sky it mirrors: it is coated, and hazy air lies between
-            { float by_ = near * low_; f = mix(f, clamp(.09 + warp.x * 1.1 + .7 * edge, .04, .9), by_); old_ = mix(old_, outgoingLight * mix(.32, .92, by_) * (1. - f) + mir * tint * f, glassy); } }   // from the street and close by a pane shows what is behind it, and mirrors more or less from pane to pane (job 203)   // glass by day: what lies behind it is dark, and most of what one sees is the mirror image, in the tint of the pane
+            mir = mix(mir, vec3(dot(mir, vec3(.3, .59, .11))) * vec3(.99, 1., 1.03), .66 * aloft());   // from the air real glass is greyer than the sky it mirrors: it is coated, and hazy air lies between
+            { float by_ = near * low_; f = mix(f, clamp(.09 + warp.x * 1.1 + .7 * edge, .04, .9), by_); old_ = mix(old_, outgoingLight * mix(.32, .92, by_) * (1. - f) + mir * tint * f, glassy * (1. - .5 * aloft())); } }   // from the street and close by a pane shows what is behind it, and mirrors more or less from pane to pane (job 203), from the air only half of it, or whole towers become one flat blue without their panes   // glass by day: what lies behind it is dark, and most of what one sees is the mirror image, in the tint of the pane
             outgoingLight = old_ + sunOn(r) * shine * (1. - .85 * glassy * (1. - aloft())); }
           outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + lampTone * glow * .9;\n#include <opaque_fragment>`);
     };
@@ -196,7 +198,7 @@ ${ROOF}
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
     this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r) }; this.lanes.have = new Set(this.index.g); if (!this.small) fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : {}).then(v => { this.lanes.more = new Set(v.cells || []); this.lanes.yards = new Set(v.yards || []); this.lanes.grounds = new Set(v.grounds || []); this.shopped = new Set(v.shops || []); /* squares of the suburbs with shops, tools/suburbs/shops.py */ }).catch(() => {}); /* streets of the suburbs, see suburb-streets.js */ this.farCars.have = new Set([...this.index.g, ...this.index.v || []]); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
-    const put = async (g, own) => { const cut = await stand(g, own); if (g.high) this.towers.push(g.high); if (g.ground) await this.shops.ground(g.ground, g.lobby, g.names, g.plain); return cut; };
+    const put = async (g, own) => { const cut = await stand(g, own); if (g.high) this.towers.push(g.high); if (g.feet) (this.feet ||= []).push(g.feet); if (g.ground) await this.shops.ground(g.ground, g.lobby, g.names, g.plain); return cut; };
     const next = file => this.ask('solids', file).then(({ solid, high }) => { this.towers.push(...high); for (const q of solid) { const k = q.i + '_' + q.j; this.stands.set(k, q); raise(this.cells.get(k)?.low, q); } this.version++; }).catch(() => {}).then(() => this.small ? this.brief.end() : this.ask('casts', file).then(l => this.thrown(l)).catch(e => console.warn(e))), there = () => { this.drawn = true; this.up?.(); this.hand(); };   // what needs all drawn buildings; what waits until those of the first view stand
     const drawn = (kind, file) => this.ask(kind, file).then(g => put(g, kind === 'icons')).catch(() => {}).then(() => { if (kind === 'icons') { there(); this.whole = true; return next(file); } });
     if (!this.index.icons || this.small) drawn('icons', 'icons.json');
@@ -236,13 +238,13 @@ ${ROOF}
   }
   solid({ position, wall, look, spot, home, index }, material = this.wallFar) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true);
-    g.setAttribute('position', new THREE.BufferAttribute(position, position.length / wall.length * 4)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); if (home) g.setAttribute('home', new THREE.BufferAttribute(home, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));   // home: only drawn buildings on computers, for hills.js
+    g.setAttribute('position', new THREE.BufferAttribute(position, position.length / wall.length * 4)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); if (home) g.setAttribute('home', new THREE.BufferAttribute(home, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
     const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
   /** Once the graphics card has a part of a square, forget its numbers here: 140 of 170 MB. lend() can still ask for its shape. */
   lighten(m) {
-    const { gl } = this.earth, { attributes: { position, wall, look, spot }, index } = m.geometry; for (const a of [wall, look, spot]) once(a);
+    const { gl } = this.earth, { attributes: { position, wall, look, spot, home }, index } = m.geometry; for (const a of [wall, look, spot, home]) if (a) once(a);
     for (const [a, bound] of [[position, gl.ARRAY_BUFFER_BINDING], [index, gl.ELEMENT_ARRAY_BUFFER_BINDING]]) a.onUpload(function () { this.there = gl.getParameter(bound); this.type = this.array.constructor; free(this.array); this.array = null; });
     return m;
   }
