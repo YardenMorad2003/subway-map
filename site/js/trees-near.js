@@ -5,6 +5,7 @@
 // Everything in a model has a rank. Up to `whole` metres from the camera a tree shows all of it. Further away the high ranks shrink away one by one while the rest grow into their place, so nothing pops, and trees further off cost little.
 // Further out, at `far`, the model gives way to the flat card of trees.js, pixel by pixel.
 // Autumn: shared.uFall goes from 0, summer, to 1. Each kind has its own colours, and each tree its own time to turn and to lose leaves.
+import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { inTurn } from './unpack.js';
@@ -174,7 +175,7 @@ export class NearTrees {
   }
   level(d) { const t = d / this.full.value; return t < LEVELS[1] ? 0 : t < LEVELS[2] ? 1 : t < LEVELS[3] ? 2 : 3; }
   pick(far, on) {
-    const { trees, frustum, rings = this.rings = new Float32Array(RINGS + 1), lists } = this, p = this.at, X = Math.round(p.x / 64) * 64, Z = Math.round(p.z / 64) * 64, limit = far + 5, full = this.close.value + 4, last = LEVELS.length * 8; let n = 0; rings.fill(0);
+    const { trees, frustum, rings = this.rings = new Float32Array(RINGS + 1), lists } = this, p = this.at, X = Math.round(p.x / 64) * 64, Z = Math.round(p.z / 64) * 64, limit = far + 5, full = this.close.value + 4, last = LEVELS.length * 8, hid = behind(this.cover, this.memo ||= new Map(), p.x, -p.z, p.y, 9, 45); let n = 0; rings.fill(0);   // `cover` (hidden.js, set by city.js): what houses hide from the camera. Trees behind them are left out, square by square of 16 m; the far cards throw the shadows, so those stay
     if (on && far > 1) {
       frustum.setFromProjectionMatrix(this.view.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); const [A, B, C, D] = frustum.planes, half = this.half = trees.size.value * .88;
       for (const c of trees.cells.values()) for (const t of c.parts) {
@@ -182,6 +183,7 @@ export class NearTrees {
         for (let i = 0; i < many; i++) {
           const x = a[i * 4] + mx, z = a[i * 4 + 1] + mz, dx = x - p.x, dz = z - p.z; if (dx > limit || dx < -limit || dz > limit || dz < -limit) continue; const w = a[i * 4 + 3], big = abs(a[i * 4 + 2]) * half, y = big * table[w & 7][2] + 1.2 + (w >> 3) * .1, d = Math.hypot(dx, y - p.y, dz); if (d > limit) continue;
           const room = -(big * 2.1 + 3 + d * .035); if (A.normal.x * x + A.normal.y * y + A.normal.z * z + A.constant < room || B.normal.x * x + B.normal.y * y + B.normal.z * z + B.constant < room || C.normal.x * x + C.normal.y * y + C.normal.z * z + C.constant < room || D.normal.x * x + D.normal.y * y + D.normal.z * z + D.constant < room) continue;
+          if (hid && d > 30 && hid(x, -z)) continue;
           if ((n + 1) * 6 > this.found.length) { const more = new Float32Array(this.found.length * 2); more.set(this.found); this.found = more; }
           const o = n++ * 6, f = this.found; f[o] = d; f[o + 1] = x - X; f[o + 2] = z - Z; f[o + 3] = a[i * 4 + 2]; f[o + 4] = w; f[o + 5] = a[i * 4 + 2] < 0 && d < full ? 1 : 0; rings[min(d / RING | 0, RINGS - 1)]++; if (f[o + 5]) { t.turn ||= new Float32Array(t.n).fill(9); if (t.turn[i] === 9) t.turn[i] = this.street(t.cell, a[i * 4], -a[i * 4 + 1]); f[o + 5] = 1 + t.turn[i] + PI; }
         }
