@@ -551,7 +551,7 @@ FINLEY = [(347, 4645), (434, 4738), (573, 4938), (600, 4984), (622, 5039), (636,
 def finley(q, line=None, half=11., high=5.5):
     """John Finley Walk: the promenade that covers the FDR Drive along Carl Schurz Park, so that the highway doesn't lie open beside the park. The line is mapped; the width (22 m), the height (5.5 m),
     the openings to the river and the paving are by eye. On the flat map the park doesn't climb to it: its side to the park is a plain wall."""
-    line = FINLEY if line is None else line; s = Solid(); o = np.array(line, float).mean(0); l = shapely.LineString(np.array(line, float) - o); wall, top, dark, rail = tone('8d8a84', 'stone'), tone('a39f96', 'stone'), tone('1c1d1f', 'matt'), tone('3a3d40', 'metal')
+    line = FINLEY if line is None else line; s = Solid(); o = np.array(line, float).mean(0); l = shapely.LineString(np.array(line, float) - o); wall, top, dark, rail = tone('7b7872', 'stone'), tone('605f5b', 'stone'), tone('1c1d1f', 'matt'), tone('3a3d40', 'metal')
     ring = shapely.get_coordinates(l.buffer(half, cap_style='flat', join_style='mitre').simplify(.3).exterior)[:-1]; prism(s, ring, 0, high, wall, top)
     for side, h in ((-half - .02, .0), (half + .02, 0.)):   # a railing along both edges, and on the river's side (the right, going north) the openings through which the cars see the river
         e = l.offset_curve(side * (1 - .03)); n = int(e.length / (4. if q else 2.))
