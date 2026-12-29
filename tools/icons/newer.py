@@ -10,7 +10,7 @@ import os
 import shapely
 
 from boroughs import W, bands, bare, brick, grid, panes, piers
-from kit import Building
+from kit import NAMES, Building
 from parts import stacked
 
 LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'newer.json')))
