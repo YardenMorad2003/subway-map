@@ -18,10 +18,23 @@ export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
 let known; export const sunk = new Promise(r => { known = r; });
 
+/** The carriageways of a sunken highway, measured every 20 m: six numbers each time, of two carriageways the place, the width and the lanes. Now and then a ramp comes closer than the other carriageway, or the measuring misses one;
+ *  up to 320 m of that is filled with what lies before and after, or the painted lines would run across the road. */
+export function steady(lanes) {
+  const out = lanes.slice(), n = lanes.length / 6, good = i => lanes[i * 6 + 2] > 1 && lanes[i * 6 + 5] > 1; let last = -1;
+  for (let i = 0; i < n; i++) { if (!good(i)) continue;
+    if (last >= 0 && i - last > 1 && i - last <= 16 && abs(lanes[last * 6 + 3] - lanes[i * 6 + 3]) < 80 && abs(lanes[last * 6] - lanes[i * 6]) < 80) for (let j = last + 1; j < i; j++) for (let k = 0; k < 6; k++) { const a = lanes[last * 6 + k], b = lanes[i * 6 + k]; out[j * 6 + k] = k % 3 === 2 ? a : a + (b - a) * (j - last) / (i - last); }
+    last = i; }
+  return out;
+}
+/** Whether lines may run on from one place to the next, or have to start anew there. */
+const alike = (a, b) => a.n === b.n && [0, 1, 2, 3].every(k => abs(a.c[k] - b.c[k]) < 3);
+
 /** One cut: its line and what was measured every 20 m. */
 class Run {
   constructor([half, v, bridges, ends, kind = RAIL, lanes = null]) {
     this.half = half; this.ends = ends; this.kind = kind; const n = this.n = v.length / 9; this.p = []; this.cum = [0];
+    if (lanes) lanes = steady(lanes);
     for (let i = 0; i < n; i++) { const o = i * 9; this.p.push({ c: lanes ? [0, 1, 3, 4].map(k => lanes[i * 6 + k] / 10) : [0, 0, 0, 0], n: lanes ? lanes[i * 6 + 2] + 10 * lanes[i * 6 + 5] : 0, x: v[o] / 10, y: v[o + 1] / 10, d: v[o + 2] / 10, fl: v[o + 3] / 10, tl: v[o + 4] / 10, fr: v[o + 5] / 10, tr: v[o + 6] / 10, ll: v[o + 7], lr: v[o + 8] }); if (i) this.cum.push(this.cum[i - 1] + hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y)); }
     this.length = this.cum[n - 1]; this.bridges = []; for (let k = 0; k < bridges.length; k += 3) this.bridges.push([max(.5, bridges[k] - bridges[k + 1]), min(this.length - .5, bridges[k] + bridges[k + 1]), bridges[k + 2]]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of this.p) { x0 = min(x0, p.x); y0 = min(y0, p.y); x1 = max(x1, p.x); y1 = max(y1, p.y); } this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2; this.r = hypot(x1 - x0, y1 - y0) / 2 + 60;
@@ -114,11 +127,13 @@ export class Cuts {
     const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
       const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
-      const cross = S.map(({ s, k }) => { const c = r.at(s), spot = (off, h, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off, h]; }; return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
+      const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
+        if (k) { const l = c.tl || c.fl, w = l + (c.tr || c.fr), a = way(l), b = way(l - w), ux = (a[0] - b[0]) / w, uy = (a[1] - b[1]) / w; spot = (off, h, shift = 0) => [a[0] + ux * (off - l) + c.tx * shift, a[1] + uy * (off - l) + c.ty * shift, h]; }   // a street is straight also where the cut bends below it
+        return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
       for (let i = 0; i + 1 < S.length; i++) {
         const A = cross[i], B = cross[i + 1], covered = !!S[i].covered, s0 = A.s, s1 = B.s, quad = (to, kind, w, ...c) => f.face(c.map(([e, off, h]) => e.spot(off, h)), to, c.map(v => v[3]), kind, w);
-        if (r.kind === HIGHWAY) { f.face([A.spot(A.fl, -A.d), B.spot(B.fl, -B.d), B.spot(-B.fr, -B.d), A.spot(-A.fr, -A.d)], up, [[A.fl, s0], [B.fl, s1], [-B.fr, s1], [-A.fr, s0]], ROAD, A.n, [A.c, B.c, B.c, A.c]);
-          if (A.c[3] && B.c[3] && A.n === B.n && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
+        if (r.kind === HIGHWAY) { f.face([A.spot(A.fl, -A.d), B.spot(B.fl, -B.d), B.spot(-B.fr, -B.d), A.spot(-A.fr, -A.d)], up, [[A.fl, s0], [B.fl, s1], [-B.fr, s1], [-A.fr, s0]], ROAD, A.n, alike(A, B) ? [A.c, B.c, B.c, A.c] : [A.c, A.c, A.c, A.c]);
+          if (A.c[3] && alike(A, B) && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
         } else quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
         for (const [q, fl, tl, to] of [[1, 'fl', 'tl', A.right], [-1, 'fr', 'tr', A.left]]) {
           if (!(A[tl] && B[tl])) continue; const slope = (A[tl] - A[fl] + B[tl] - B[fl]) / 2 > 2.2, lean = [to[0], to[1], .6];

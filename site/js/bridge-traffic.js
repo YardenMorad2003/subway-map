@@ -53,7 +53,7 @@ export class Flow {
     const real = [0, 1].map(form => { const q = carMaterial(new THREE.MeshLambertMaterial(), { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uPath: { value: this.map }, uTime: this.time }, form ? NEARBY : ROUGH), looks = q.onBeforeCompile; q.defines = { ...q.defines, SPAN: 1 }; q.customProgramCacheKey = () => 'car on a bridge' + form;
       q.onBeforeCompile = s => { looks(s); s.vertexShader = s.vertexShader.replaceAll('vec3(spot.x, 0., spot.y)', 'vec3(spot.x, rise, spot.y)').replace('vec3 transformed = turned(own)', 'vec3 transformed = shown * turned(own + vec3(0., own.x * lean, 0.))'); }; return q; });
     this.small = small; this.real = small ? [real[0]] : real; this.rest(); others.add(this);
-    for (const g of this.shapes) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -37; this.object.add(mesh); } this.object.visible = false;
+    for (const g of this.shapes) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -.3; this.object.add(mesh); } this.object.visible = false;
   }
   /** Give back the lists of the real shapes; they are made again when needed. */
   rest() { for (const own of this.near || []) for (const m of own) if (m) { this.object.remove(m); m.geometry.dispose(); } this.near = this.real.map(() => MODELS.map(() => null)); this.missing = false; this.key = ''; }
@@ -61,7 +61,7 @@ export class Flow {
   car(form, model) {
     const own = this.near[form]; if (!own) return null; if (own[model]) return own[model]; const s = shapeOf(keyOf(MODELS[model], 2 - form), this.small); if (!s) { this.missing = true; return null; }
     art.ready(this.small); const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'shade', 'tint', 'art', 'spin']) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); g.boundingSphere = ROUND; for (const k of ['ride', 'tone']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM[form] * 4), 4)); g.instanceCount = 0;
-    const q = new THREE.Mesh(g, this.real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -37; this.object.add(q); return own[model] = q;
+    const q = new THREE.Mesh(g, this.real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -.3; this.object.add(q); return own[model] = q;   // after the lid of the cuts (cuts.js), or cars below a bridge would show on it
   }
   /** Take in flows.json. */
   learn({ count: n, data }) {
