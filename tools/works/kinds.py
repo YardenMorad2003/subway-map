@@ -11,7 +11,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 
-from by_eye import CRANES, HEAPS, TRAM
+from by_eye import CRANES, HEAPS, RACKS, SPOTS, TRAM
 from photo import Photo
 from plain import boxes, shapes
 from trains import A_LINES, KIND, source
@@ -164,7 +164,10 @@ def flyers(osm):
         if g is None or not 40 < g.area < 1600: continue
         x, y, h, l, w = oblong(g); s = min(l, w); k = chance(x, y); pads.append((x, y, h, s, 1, s, 0, '#5d6164' if k < .6 else '#8f8f88', k)); busy = -5000 < x < -4700 or -1900 < x < -1800 or -14300 < x < -14000
         if busy and k < .75 or k < .2: copters.append((x, y, h + (math.pi if k < .4 else 0) + .3 * (k - .4), 1, 1, 1, .08, ('#20252b', '#c9ccce', '#23406e', '#7c1f22')[int(k * 97) % 4], k))
-    return pads, copters
+    copters += [(x, y, 1.05 + .4 * (chance(x, y) - .5) + (math.pi if chance(y, x) < .5 else 0), 1, 1, 1, .1, ('#20252b', '#c9ccce', '#23406e', '#7c1f22')[int(chance(x, y) * 97) % 4], chance(x, y)) for x, y in SPOTS if chance(x, y, 4) < .7]; return pads, copters
+
+
+def racks(): return [((a + c) / 2, (b + d) / 2, math.atan2(d - b, c - a), math.dist((a, b), (c, d)) + 1.6, 5.2, 2.2, 0, '#5a4c3e', chance(a, b)) for l in RACKS for (a, b), (c, d) in zip(l, l[1:])]
 
 
 def service(fields):
@@ -193,6 +196,6 @@ def write(items):
 
 def kinds(osm, fields, stacked, found, buses, site):
     stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); pylons, wires, bulbs = lines(osm); carts = service(fields)
-    all_ = dict(crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
+    all_ = dict(crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
     return {k: write(v) for k, v in all_.items() if v}, dict(at=TRAM[0], high=TRAM[1])

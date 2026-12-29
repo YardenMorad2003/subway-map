@@ -34,8 +34,8 @@ class Sheet {
 const inside = (r, x, y) => { let yes = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) yes = !yes; return yes; };
 /** `fields`: from works.json, `airports`: from planes.json. */
 export function airfield(fields, airports) {
-  const s = new Sheet();
-  for (const [code, f] of Object.entries(fields)) {
+  const all = new THREE.Group(); all.material = material();
+  for (const [code, f] of Object.entries(fields)) { const s = new Sheet();
     const lines = f.lines.map(([kind, hard, d]) => [kind, hard, pairs(d)]), runs = Object.entries(airports[code].runways), stands = f.stands.map(([size, d]) => [size, pairs(d)]);
     for (const [kind, hard, p] of lines) if (kind === 1) s.strip(p, 21, SHOULDER, hard);
     f.aprons.forEach((r, i) => s.area(r.map(pairs), (i * .37 + .1) % 1));
@@ -53,9 +53,9 @@ export function airfield(fields, airports) {
     }
     for (const [, , p] of lines) s.strip(p, .6, CENTRE); for (const b of f.bars) s.strip(pairs(b), 2.2, BAR);
     for (const [size, p] of stands) { s.strip(p, .5, LEAD); const [x, y] = p.at(-1), q = p.at(-2), l = Math.hypot(x - q[0], y - q[1]), hx = (x - q[0]) / l, hy = (y - q[1]) / l, w = [17, 21, 33][size], b = [30, 38, 62][size], at = (u, v) => [x + hx * u - hy * v, y + hy * u + hx * v]; for (const e of [-1, 1]) s.strip([at(6, 4 * e), at(5, 9 * e), at(-b * .45, w * e), at(-b * .86, w * e)], .35, BOX); s.strip([at(0, -1.6), at(0, 1.6)], .35, LEAD); }
-  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.P, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(s.S, 2)); g.setAttribute('on', new THREE.Float32BufferAttribute(s.O, 4)); g.setAttribute('kind', new THREE.Float32BufferAttribute(s.K, 2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(s.I), 1));
-  const m = new THREE.Mesh(g, material()); m.frustumCulled = false; m.renderOrder = -12; return m;
+  const m = new THREE.Mesh(g, all.material); g.computeBoundingSphere(); m.renderOrder = -12; all.add(m);
+  } return all;
 }
 
 function material() {

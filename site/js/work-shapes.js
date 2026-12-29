@@ -3,7 +3,7 @@
 // Every corner has a colour, what it is MADE of, and its place on its face (metres along, metres up), from which the shader draws ribs, windows, rungs and lattices, so that a crane costs a few hundred triangles.
 import { list, rgb } from './lists.js';
 
-export const MADE = { PAINT: 0, OWN: 1, GLASS: 2, STACK: 3, LATTICE: 4, TANK: 5, LID: 6, WATER: 7, CAR: 8, CARTOP: 9, BUS: 10, BUSTOP: 11, HEAP: 12, WINDOWS: 13, TUNNEL: 14, LAMP: 15, CONCRETE: 16, RED: 17, GRID: 18, PAD: 19, BANDS: 20, WIRE: 21 };
+export const MADE = { PAINT: 0, OWN: 1, GLASS: 2, STACK: 3, LATTICE: 4, TANK: 5, LID: 6, WATER: 7, CAR: 8, CARTOP: 9, BUS: 10, BUSTOP: 11, HEAP: 12, WINDOWS: 13, TUNNEL: 14, LAMP: 15, CONCRETE: 16, RED: 17, GRID: 18, PAD: 19, BANDS: 20, WIRE: 21, WOOD: 22 };
 const M = MADE, { cos, sin, PI, hypot, abs, max, min } = Math, minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = hypot(...a) || 1; return a.map(v => v / l); };
 
 export class Kit {
@@ -106,6 +106,8 @@ const SHAPES = {
   },
   /** Six wires from mast to mast, one metre long, hanging one metre; how much higher than the lowest two each pair is stands in `own`, since the sag is stretched. */
   wire(k) { const n = k.fine ? 10 : 5; for (const [y, w] of [[0, 7.6], [4, 6.4], [8, 5.2]]) for (const z of [-w, w]) for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(j => { const t = j / n; return [t - .5, 1 - 4 * t * (1 - t), z]; }); k.quad([a[0], a[1], a[2] - .06], [b[0], b[1], b[2] - .06], [b[0], b[1], b[2] + .06], [a[0], a[1], a[2] + .06], '#33373a', M.WIRE, [y, 0, y, 0, y, 0, y, 0]); } },
+  /** A wall of wooden piles at a ferry slip, one metre long, high and wide. */
+  rack(k) { k.box(-.5, .5, 0, 1, -.5, .5, '#ffffff', M.WOOD); },
   /** A water tower: a ball on a stem that widens at the foot; one metre in radius and height. */
   ball(k) { k.round(0, 0, [[0, .55], [.10, .28], [.55, .22], [.62, .5], [.70, .86], [.81, 1], [.90, .86], [.97, .5], [1, .02]], '#ffffff', M.OWN, k.fine ? 20 : 10); },
   /** A cabin of the tramway, red, hung from its trolley 7 m above. */
