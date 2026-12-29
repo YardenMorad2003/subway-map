@@ -9,9 +9,11 @@ import os
 
 import mass
 from boroughs import W, bands, bare, brick, grid, panes, piers
+from kit import Building
 from midrise import KINDS, house
+from newark import ridge
 from newer import raised
-from ornament import parapets
+from ornament import circle, dome, parapets
 
 HERE = os.path.dirname(os.path.abspath(__file__)); LIST = json.load(open(HERE + '/stepped.json'))
 
@@ -34,11 +36,93 @@ def younger():
     return out
 
 
+def risen():
+    """Houses built since the scan. The plan is read by eye off the photo of 2024, the height of the high parts is the map's or, marked FLOORS, the city's number of floors times 3.05 m. GUESS: walls, windows and the height of the low parts."""
+    draw = lambda name, *blocks: raised(name, name, *blocks, held=LIST); out = []
+    new = lambda c, glass='46525a', **k: grid(c, glass, **{**dict(floor=3.05, bay=3.4, x=(.2, .8), y=(.18, .88), deep=.25), **k}); base = grid('a9a59b', '46525a', floor=4.6, bay=5, x=(.1, .9), y=(.12, .82), deep=.3); shed = bare('8d8c87')
+    row = lambda name, low, high, wall, *bars, foot=None: out.append(draw(name, *(((low, 'lot', foot or base),) if low else ()), *((high, w, wall) for w in bars)))
+    # Queens
+    row('88-31 55th Avenue', 18, 58.5, new('d8d2c1'), (-38, -6, 0, 11), (-12, -31, 3, -6))
+    row('11-28 30th Drive', 5, 24.4, new('a78860'), (-47, 8, 38, 30), (17, -37, 37, 8))
+    row('11-37 31st Avenue', 5, 24.4, new('8f7a63'), (-29, -28, 30, -5), (-29, -28, -7, 24))
+    row('89-46 164th Street', 6, 38.1, new('8d5d4d'), [(-42, -42), (42, -42), (42, 8), (-28, 8), (-28, 42), (-42, 42)], (14, 8, 42, 42), (-42, 20, 42, 42))
+    row('19-15 Nameoke Avenue', 5, 29, new('704b42'), (-30, -4, 29, 20), (-30, -23, -12, -4))
+    row('583 Emerald Street', 4.5, 30.5, new('ad8c68'), (-30, -19, 26, -2))
+    row('131-11 Fowler Avenue', 5, 29.9, panes('304b5b', '4c6675', floor=3.3), (-33, -17, 33, 3))
+    out.append(draw('166-20 90th Avenue', (5, 'lot', base), (30.5, (-36.5, -10, -29, 36), new('d2cab6')), *((37.5, w, new('d2cab6')) for w in ((-44, 36, 38, 50.5), (-29, -12, -9, 36), (22, -28, 36, 17.5), (-37.5, -42.5, 36, -26)))))   # FLOORS
+    row('133-25 37th Avenue', 12.7, 52, new('afa99b', floor=3.1), [(-7.7, 14.8), (11.9, 19.7), (23, -20.4), (4, -26.7)])   # FLOORS
+    lot = LIST['51-19 Beach Channel Drive'][4]; out.append(draw('51-19 Beach Channel Drive', *((h, {i}, new('debe8a')) for i, (h, _) in reversed(list(enumerate(lot))))))
+    # Brooklyn
+    row('6 Vital Avenue', 6, 48.2, new('d7b782'), (-60, -25, 40, -8), (-60, -8, -43, 16), (22, -8, 42, 16))
+    row('498 Sackett Street', 20, 68.6, new('b7976b'), (4, -16, 22, 33), foot=new('b7976b'))
+    row('2840 Atlantic Avenue', 6, 44.2, new('704b42'), (-14, -27, 38, -9), (-1, -9, 14, 28), (14, -9, 38, 2))
+    lot = LIST['504 8th Avenue'][4]; out.append(draw('504 8th Avenue', *((h, {i}, shed if h > 32.5 else grid('c9c4b8', '56707e', floor=4.4, bay=2.6, x=(.08, .92), y=(.14, .92), deep=.3)) for i, (h, _) in reversed(list(enumerate(lot))))))
+    row('2932 West 16th Street', 5, 33.5, new('70777c'), (-46, 19, 30, 36), (12, -20, 30, 19), (-46, -36, 30, -20))
+    row('971 Dean Street', 5, 29, new('a78860'), (-40, -28, 28, -7), (-12, 19, 22, 38))
+    row('1325 Broadway', 0, 61, new('b6866c'), 'lot')   # FLOORS
+    row('1702 East 9th Street', 0, 58, new('b8b2a5'), 'lot')   # FLOORS; still being built in the photo
+    out.append(draw('1515 Surf Avenue', (6, 'lot', base), (49, [(-5, 60), (13, 60), (20.5, -9), (3.7, -11)], new('d5d2c8')), (79.5, [(-1, -14), (18.5, -11.5), (21.5, -37), (2, -39)], new('d5d2c8')), (82.5, (4, -33, 14, -20), shed)))   # FLOORS: 16 and 26
+    # the Bronx
+    row('4511 Third Avenue', 6, 35.7, new('c1b9ab'), (-34, 22, 20, 41), (-34, -34, 31, -14))
+    row('1755 Watson Avenue', 5, 27.4, new('9b9587'), [(-60, -60), (60, -60), (60, -8), (-60, -8)], (-60, 10, 60, 60), (-60, -8, -27, 10), (20, -8, 60, 10))
+    row('2044 Westchester Avenue', 5, 34.4, new('775146'), (-30, -17, 30, 0))
+    row('2519 Creston Avenue', 5, 35.1, new('afa99b'), (-27, -21, 26, -3), (8, -3, 27, 22))
+    row('1769 Jerome Avenue', 5, 54.6, new('70777c'), (-23, -16, 23, 8))
+    # Smaller ones, the same way
+    row('51-35 Reeder Street', 5, 27.7, new('775146'), (-31, -26, 31, -4), (9, -5, 31, 27))
+    row('62-11 108th Street', 38, 50.3, new('70777c'), (-26, -19, 20, -1), (2, -1, 20, 15), foot=new('70777c'))
+    row('Tower on Archer Avenue, Jamaica', 44, 51.5, new('bd9c73'), (-28, -4, 28, 15), foot=new('bd9c73'))
+    row('House on Beach 116th Street', 5, 29, new('d7b782'), (-37, 0, 27, 22), (2, -35, 27, -20))
+    row('House on Beach 20th Street', 4, 32, new('9b9587'), [(-28, 32), (-8, 32), (4, -2), (32, -2), (32, -21), (-14, -21)])
+    row('975 Nostrand Avenue', 6, 29, new('8f5b4a'), [(-27, -28), (52, -28), (18, 34), (-8, 38), (-17, 38), (-17, 14), (0, 14), (0, -3), (-27, -6)])
+    row('House at the Bedford Union Armory', 14, 54.9, new('a49e92'), (-38, -10, 38, 9), (-39, -17, -28, 21), (24, -17, 37, 21))
+    row('House near 197 Vernon Avenue', 5, 35.1, new('caa879'), (-26, -33, -2, 25), (-3, 14, 36, 25), (15, -5, 36, 15))
+    row('489 State Street', 6, 36.6, new('afa99b'), [(-23, -29), (20, -29), (25, -9), (-11, -7), (-11, -12), (-23, -12)], (-11, -8, 0, 12), (-33, 8, -10, 31))
+    row('585 Union Street', 5, 29, new('bb9a71'), (-31, -21, 33, 0), (18, -21, 33, 31), (-4, 16, 19, 31))
+    row('62 Pennsylvania Avenue', 5, 30.5, new('8d5d4d'), [(-26, -33), (-2, -33), (-9, 9), (40, 9), (40, 24), (-26, 24)])
+    row('House near 282 Hinsdale Street', 4, 28, new('bd9c73'), (-32, -23, -9, 14), (-10, 2, 10, 14), (9, -23, 32, 25))
+    row('963 Atlantic Avenue', 5, 34.1, new('5e4138'), (-29, -21, 28, 9))
+    row('1134 Fulton Street', 5, 25.6, new('d7b782'), [(-33, 23), (-33, 17), (-7, -32), (7, -26), (-3, 2), (25, 2), (25, 23)])
+    row('57 Caton Place', 5, 29, new('ad8c68'), (-27, -16, -9, 17), (9, -16, 28, 17), (-10, -16, 10, -11))
+    row('150 Van Cortlandt Avenue East', 5, 38.7, new('644239'), (-26, -2, 24, 15))
+    row('2720 Jerome Avenue', 8, 25.9, new('865045'), (-26, -4, 28, 22))
+    for name, c, up in (('Warehouse on Cooper Avenue, Glendale', 'd2cab6', 99), ('House near 584 4th Avenue', 'd8d2c1', 37), ('House near 230 Clarkson Avenue', 'b7976b', 27), ('House near 325 Herkimer Street', '604138', 40), ('204 4th Avenue', 'd7b782', 48.5), ('230 Huntington Street', 'ad8c68', 29), ('House near 184 4th Avenue', 'a78860', 56), ('House near 484 President Street', '775146', 28), ('325 Lafayette Avenue', '735f48', 26), ('555 Waverly Avenue', 'caa879', 26), ('605 4th Avenue', 'e8e2d6', 38.5), ('House near 1119 Foster Avenue', '9b6d5a', 21)):
+        w = grid(c, '5a666c', floor=4.5, bay=6, x=(.3, .7), y=(.3, .7)) if up == 99 else new(c); out.append(draw(name, *((h, {i}, shed if h > up else w) for i, (h, _) in reversed(list(enumerate(LIST[name][4]))))))
+    # Liggett Hall on Governors Island, 1930: red brick, the slate as the photo shows it. The outline is the city's; GUESS: 11 m to the eaves, 16 to the ridge, windows
+    old = brick('9b6d5a', '3a4146', floor=3.6, bay=3.2, x=(.32, .68), y=(.22, .78), deep=.25); b = draw('Liggett Hall', (11, 'lot', old))
+    ridge(b, -163, 146, 12, 28, 11, 16.5, old, None)
+    for x0, x1, y1 in ((-161.5, -145, 20), (67, 84, 20), (128, 145, 20)): ridge(b, x0, x1, -66, y1, 11, 16.3, old, None, along=False)
+    b.prism([(-18, 1), (1, 1), (1, 33), (-18, 33)], 11, 17, old); ridge(b, -18, 1, 1, 33, 17, 24, old, None, along=False); out.append(b)
+    # The white dome of the cement works by the Whitestone Expressway. The circle is read off the photo; GUESS: height of the wall below it
+    b = Building('Cement dome, Whitestone Expressway', 9094.8, 4053, -2.1); white = bare('dcdad2'); b.prism(circle(-.5, -3, 17.6, 24), 0, 7, white); dome(b, -.5, -3, 17.6, 7, 14.5, None, 24, 5); out.append(b)
+    for b in out: b.thrifty = True
+    return out
+
+
 # name, kind of windows, wall, floors, height of the main roof. The colour is the one the map already had for the house (from the materials in tools/photo), written as lower.py wants it
 ROWS = [
+    # Far taller than the map had them, found by laying the scan over all bigger low houses. GUESS: colours
+    ('3900 Bailey Avenue', 'towers', '8f5d4e', 19, 52.0),
+    ('614 Sheepshead Bay Road', 'bands', 'b3ada0', 7, 32.0),
+    ('Steinway Street works', 'works', 'b4b1a8', 6, 31.0),
+    ('House on Beach 54th Street', 'towers', '9a6b5a', 8, 25.0),
+    ('42-15 Crescent Street', 'towers', 'cfc9b8', 12, 38.0),
+    ('Mount Sinai Queens (25-10 30th Avenue)', 'white', 'cdbb98', 7, 30.0),
+    ('36-17 Parsons Boulevard', 'towers', 'b99a78', 10, 29.0),
+    ('509 Pacific Street', 'new', 'a78860', 8, 25.0),
+    ('902 Quentin Road', 'new', 'd8d0bc', 10, 35.0),
+    ('344 Bay 41st Street', 'works', '98a2a6', 6, 25.0),
+    ('355 Kingsland Avenue', 'white', 'a5785f', 7, 25.0),
+    ('200 Baychester Avenue', 'works', 'b7a78c', 4, 17.0),
+    ('41-42 College Point Boulevard', 'new', 'b9b2a4', 8, 26.0),
+    ('139-01 Archer Avenue', 'new', 'cbbfa6', 6, 20.0),
+    ('50-51 98th Street', 'school', 'c9ab84', 5, 19.0),
     # Queens
     ('The Alexander (61-55 Junction Boulevard)', 'new', 'c9b394', 27, 84.0),   # GUESS: colour
     ('42-23 Union Street', 'new', 'c4bcae', 18, 74.6),   # GUESS: colour
+    ('1776 Eastchester Road', 'white', 'afa99b', 7, 30.0),
+    ('1809 East 19th Street', 'new', 'c4bcae', 9, 30.0),   # GUESS: colour
+    ('3556 Webster Avenue', 'new', 'c4bcae', 8, 31.0),   # GUESS: colour
     ('Roy Reuther House', 'towers', '7b4b40', 26, 73.6),
     ('The Moda', 'new', 'cab68c', 12, 39.4),
     ('Kiely Hall, Queens College', 'white', 'bd9c73', 13, 50.8),
@@ -135,6 +219,7 @@ ROWS = [
     ('224 Richmond Terrace', 'new', 'e4e0d0', 11, 35.7),
 ]
 KINDS['new'] = dict(shaft=dict(bay=3.4, x=(.18, .82), y=(.2, .86), glass='46525a', gloss=.75, vary=.55, deep=.22))   # apartment houses since 1990
+KINDS['works'] = dict(shaft=dict(bay=6.4, x=(.42, .58), y=(.5, .72), glass='434d52', gloss=.5, vary=.6, deep=.2))   # halls and stores with hardly a window
 KINDS['school'] = dict(shaft=dict(bay=3.2, x=(.12, .88), y=(.24, .84), glass='434d52', gloss=.6, vary=.5, deep=.3))
 
 
@@ -145,4 +230,4 @@ def older():
     return out
 
 
-def buildings(): return younger() + older()
+def buildings(): return younger() + risen() + older()

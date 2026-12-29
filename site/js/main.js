@@ -292,7 +292,7 @@ const pixels = v => { sharp = v; renderer.setPixelRatio(v); renderer.setSize(inn
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 /** Behind the loading screen nobody sees the pictures. They are drawn all the same, since programs and shapes get to the graphics card with them, but until the drawn buildings stand the building of the city gets twice the time that each has taken. */
 let covered = true, rest = 0;
-const drive = ms => { if (!covered) return frame(ms); const from = performance.now(); if (from < rest && !city.drawn) return; frame(ms); const now = performance.now(); rest = now + 2 * (now - from); };
+const drive = ms => { if (!covered) return frame(ms); const from = performance.now(); if (from < rest && !city.drawn) return; frame(ms); const now = performance.now(); rest = now + 6 * (now - from); };
 function frame(ms, force) {
   if (!force && !covered) pace(ms);
   const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
@@ -622,7 +622,7 @@ async function start() {
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (params.has('test')) import('./phone-test.js').then(m => m.tour({ look, renderer, careful, S }));
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
-  for (let i = 0; i < 80 && !params.has('still') && (i < 2 || ready.lack || city.bare); i++) await new Promise(ok => setTimeout(ok, 100));   // until there is something to see
+  for (let i = 0, from = performance.now(), stands = 0; !params.has('still') && performance.now() - from < 10000 && (i < 2 || city.bare || ready.lack && performance.now() - (stands ||= performance.now()) < 2000); i++) await new Promise(ok => setTimeout(ok, 100));   // until there is something to see; what has no program two seconds after the city stands appears a moment later
   covered = false; $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
 }
 start().catch(e => { console.error(e); $('loading').querySelector('p').textContent = 'The map couldn’t load. Check your connection and reload the page.'; });

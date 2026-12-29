@@ -186,7 +186,7 @@ def village():
         f = Front(b, a, c)
         for u0, z0, u1, z1 in l: f.panel([(u0, z0 - 2), (u1, z1 - 2), (u1, z1 + 2), (u0, z0 + 2)] if u1 > u0 else [], glass, .14)
     out.append(b)
-    sand = S('a5735e', '3b3834', bay=4.75, floor=13.6, x=(.2, .8), y=(.06, .94), gloss=.5, deep=1.3, start=2, vary=.4); out.append(osm('Bobst Library', [(400, sand)], change=lambda bl: [q for q in bl if q[2] > 1])); conc = S('c1b69d', '30383d', bay=6.4, floor=2.86, x=(.06, .94), y=(.2, .97), gloss=.7, vary=.6, deep=1.2)
+    sand = S('a5735e', '3b3834', bay=4.75, floor=13.6, x=(.2, .8), y=(.06, .94), gloss=.5, deep=1.3, start=2, vary=.4); out.append(osm('Bobst Library', [(400, sand)], change=lambda bl: [q for q in bl if q[2] > 1])); conc = S('cdb899', '3d3d3a', bay=3.2, floor=2.86, x=(.15, .85), y=(.3, .9), gloss=.7, vary=.6, deep=.7)   # buff concrete, a deep grid
     for n in ('Silver Tower, 100 Bleecker', 'Silver Tower, 110 Bleecker', '505 LaGuardia Place'): out.append(osm(n, conc, turn=-33))
     out.append(city('Brown Building (Triangle Shirtwaist)', 1008823, stone('c3ad8d', bay=2.6, floor=4.2, x=(.2, .8), y=(.2, .82)), least=1.5)); return out
 
