@@ -14,6 +14,7 @@ const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7.,
   uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; ${AIR}
   float die(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float smoke(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(die(i), die(i + vec2(1., 0.)), f.x), mix(die(i + vec2(0., 1.)), die(i + 1.), f.x), f.y); }
+  float strip(float x, float every, float wide, float w) { float d = abs(x - floor(x / every + .5) * every); return clamp((wide * .5 - d) / w + .5, 0., 1.) * clamp(wide / w, 0., 1.); }
   vec3 hue(float h, float s, float v) { return v * mix(vec3(1.), clamp(abs(fract(h + vec3(1., .667, .333)) * 6. - 3.) - 1., 0., 1.), s); }
   /** A cell of the sheet; q runs from 0 to 1 over it, w is the width of a pixel in that measure. */
   vec4 cell(vec2 from, vec2 size, vec2 q, vec2 w) { if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec4(0.); return textureLod(uSheet, from + size * vec2(q.x, 1. - q.y), max(0., log2(max(w.x * size.x, w.y * size.y) * 2048.))); }
@@ -48,7 +49,7 @@ function hung(rows, thick) {
     quad([at(0, 0, 0), at(w, 0, 0), at(w, h, 0), at(0, h, 0)], [[from, 0], [from + w, 0], [from + w, h], [from, h]], [W, h], [seed, kind, 0]);
     for (const [u, U, v, V] of rim ? [[-rim, w + rim, h, h + rim], [-rim, w + rim, -rim, 0], [-rim, 0, 0, h], [w, w + rim, 0, h]] : []) quad([at(u, v, .06), at(U, v, .06), at(U, V, .06), at(u, V, .06)], none, [1, 1], f);
     /** Four sides of a box from u to U along the board, v to V up and o to O outwards; a board has a lid, a floor and a back too. */
-    const box = (u, U, v, V, o, O, all) => { quad([at(u, v, o), at(u, v, O), at(u, V, O), at(u, V, o)], none, [1, 1], f); quad([at(U, v, O), at(U, v, o), at(U, V, o), at(U, V, O)], none, [1, 1], f); quad([at(U, v, o), at(u, v, o), at(u, V, o), at(U, V, o)], none, [1, 1], f); if (all) { quad([at(u, V, O), at(U, V, O), at(U, V, o), at(u, V, o)], none, [1, 1], f); quad([at(u, v, o), at(U, v, o), at(U, v, O), at(u, v, O)], none, [1, 1], f); } else quad([at(u, v, O), at(U, v, O), at(U, V, O), at(u, V, O)], none, [1, 1], f); };
+    const box = (u, U, v, V, o, O, all) => { quad([at(u, v, o), at(u, v, O), at(u, V, O), at(u, V, o)], none, [1, 1], f); quad([at(U, v, O), at(U, v, o), at(U, V, o), at(U, V, O)], none, [1, 1], f); quad([at(U, v, o), at(u, v, o), at(u, V, o), at(U, V, o)], all ? [[0, 0], [U - u, 0], [U - u, V - v], [0, V - v]] : none, [1, 1], all && kind !== 2 && w > 2 ? [seed, kind, 2] : f); if (all) { quad([at(u, V, O), at(U, V, O), at(U, V, o), at(u, V, o)], none, [1, 1], f); quad([at(u, v, o), at(U, v, o), at(U, v, O), at(u, v, O)], none, [1, 1], f); } else quad([at(u, v, O), at(U, v, O), at(U, V, O), at(u, V, O)], none, [1, 1], f); };
     box(-rim, w + rim, -rim, h + rim, -deep, .06, true);
     if (roof) for (let n = Math.max(2, Math.round(w / 3.5)), i = 0; i < n; i++) { const u = w * (i + .5) / n; box(u - .09, u + .09, roof - low - .3, h * .8, -.55, -.35); box(u - .07, u + .07, roof - low - .3, .3, -2.3, -2.15); }
   }
@@ -63,7 +64,11 @@ export class Screens {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: `attribute vec2 at, size; attribute vec3 about; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; void main() { vAt = at; vSize = size; vAbout = about; vec4 p = modelMatrix * vec4(position, 1.); vRay = p.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * p; }`,
       fragmentShader: `${SHOW} void main() {
         vec3 c; bool print = vAbout.y > 1.5; float id = floor(vAbout.x + .5), w = max(length(dFdx(vAt)), length(dFdy(vAt))) * .8;   // rounded: a varying is never quite whole, and the dice below would fall differently in every pixel
-        if (vAbout.z > .5) c = vec3(.012, .013, .015) * (1. + 4. * uDay);
+        if (vAbout.z > .5 && vAbout.z < 1.5) c = vec3(.012, .013, .015) * (1. + 4. * uDay);
+        else if (vAbout.z > .5) {   // the back of a screen: cabinets in a frame of steel, and a gangway for every other row of them
+          vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); vec2 i = floor(vAt / 1.92); float post = strip(vAt.x, 1.92, .12, w), beam = strip(vAt.y, 1.92, .10, w), way = strip(vAt.y - 1.92, 3.84, .20, w), up = fract(vAt.y / 3.84 - .5);
+          c = vec3(.066, .069, .074) * (.72 + .56 * die(i + vAbout.x)); c = mix(c, vec3(.19, .195, .20), max(post, beam) * .85); c = mix(c, vec3(.30, .30, .29), way) * (1. - .38 * smoothstep(.62, .97, up) * (1. - way)); c *= mix(.16, .62 + .60 * max(dot(n, uSunWay), 0.), uDay);
+        }
         else if (print) {   // paper or cloth: the sun lights it by day, a row of lamps along its foot at night
           vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); vec2 e = min(vAt, vSize - vAt); c = advert(id * 3., vAt, vSize, 3. + id * 7., w); c = mix(vec3(.80, .79, .76), c, smoothstep(.10, .10 + max(w, .01), min(e.x, e.y))) * .82;
           c *= mix((.20 + .42 * exp(-vAt.y * .22)) * vec3(1., .93, .80), vec3(.40 + .62 * max(dot(n, uSunWay), 0.)), uDay); c = film(c);

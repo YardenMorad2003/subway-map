@@ -537,12 +537,41 @@ def arch(b, x, y, half, low, spring, look):
     a = np.linspace(0, np.pi, 9); b.face([(x, y - half, low), (x, y + half, low), *[(x, y + half * np.cos(t), spring + half * np.sin(t)) for t in a]], look)
 
 
+def low_roofs(b, brown):
+    """The library's roofs below the reading room: sloping edges of brown metal behind the parapet, grey sheets inside them, small hipped roofs over the entrance hall and in the southeast. Plan by eye from the city's photos of 2018 and 2024, ridges from the laser scan of 2017 (within half a metre); slopes between them, hatches, green boxes and the cooler with its two fans are simplified. x and y as in site/js/famous-fifth.js, which leaves these roofs to us (`tops` in famous-list.js); what stands on them tapers a little, because upright walls would step aside there."""
+    lead = style('nypl lead', '9a9487', '837e74', twin=True, bay=2.4, floor=40, x=(0, .06), y=(0, 1), shine=.31, gloss=.15, vary=.1, night=0); green = style('nypl hatch', '6f9488', twin=True, kind='solid', night=0); box_ = style('nypl hatch brown', '766350', twin=True, kind='solid', shine=.31, night=0); dark = style('nypl skylight', '33352f', twin=True, kind='solid', shine=.31, night=.1)
+    keep = []; ring = lambda z: abs(z - 26.1) < .06
+    for s, p in b.faces:
+        lo, hi = p[:, 2].min(), p[:, 2].max(); x, y = (p[:, :2] @ b.R.T).mean(0)
+        if lo > 23 and (ring(hi) or hi < 29.4 and lo > 24.1 and not (3 < x < 9 and -36 < y < -30)) and hi < 29.4: continue   # all but the little house on the southern court's roof
+        if ring(lo): p = np.c_[p[:, :2], np.where(ring(p[:, 2]), 23.9, p[:, 2])]
+        keep.append((s, p))
+    b.faces = keep
+    def up(look, *l):
+        q = np.array([(x + 1.77, y - .5, z) for x, y, z in l]); n = np.cross(q - q[0], np.roll(q - q[0], -1, 0)).sum(0); b.face(q if n[2] > 0 else q[::-1], look)
+    def hatch(x, y, w, d, z0, z1, look, top=None): b.loft([(z0, rect(x + 1.77, y - .5, w, d)), (z1, rect(x + 1.77, y - .5, w * .93, d * .93))], look, top or look)
+    def hip(x0, y0, x1, y1, z0, z1):
+        k = (x1 - x0) / 2; r, s = (x0 + k, y0 + k, z1), (x0 + k, y1 - k, z1); up(brown, (x0, y0, z0), (x1, y0, z0), r); up(brown, (x1, y1, z0), (x0, y1, z0), s); up(brown, (x1, y0, z0), (x1, y1, z0), s, r); up(brown, (x0, y1, z0), (x0, y0, z0), r, s)
+    E, X, I, low, top, flat = 36.2, 28.6, 20.2, 23.1, 25.9, 24.2
+    for out, r, inn, end, wall, x0, xw, xi, zi, court in ((57.3, 50.5, 45.3, 46.35, 19.1, -45.1, -38.6, -41.76, 24.54, [(-15.4, 45.3), (I, 45.3), (I, 19.1), (8.25, 19.1), (8.25, 37.55), (-15.4, 37.55)]), (-60.6, -53.3, -48.35, -50.03, -22.6, -44.66, -38.2, -40.79, 24.777, [(-15.4, -48.35), (I, -48.35), (I, -22.6), (8.45, -22.6), (8.45, -40.8), (-15.4, -40.8)])):
+        up(brown, (x0, end, low), (x0, out, low), (xw, r, top), (xi, end, zi)); up(brown, (x0, out, low), (E, out, low), (X, r, top), (xw, r, top)); up(brown, (E, out, low), (E, wall, low), (X, wall, top), (X, r, top))
+        up(lead, (xw, r, top), (X, r, top), (I, inn, flat), (-15.4, inn, flat), (-15.4, end, zi), (xi, end, zi)); up(lead, (X, r, top), (X, wall, top), (I, wall, flat), (I, inn, flat)); up(lead, *[(x, y, flat) for x, y in court])
+    up(lead, *[(x, y, 27.4) for x, y in ((7.8, -22.6), (36.75, -22.6), (36.75, -15.75), (42.1, -15.75), (42.1, 12.95), (36.75, 12.95), (36.75, 19.1), (7.8, 19.1))])
+    hip(22.8, -20.7, 34.7, 17.65, 27.42, 29.3); hip(10.6, -48.6, 25.2, -23.6, 27.1, 29.5)
+    for x, y in ((38.6, 7.3), (38.6, -1.4), (38.6, -10.2)): hatch(x, y, 3, 3.8, 27.4, 28.2, box_)
+    for x, y in ((-10.8, 46.5), (1.9, 46.5), (12.5, 46.5), (11.4, 36)): hatch(x, y, 2.2, 2.2, 24.2, 25.7, box_)
+    hatch(4.1, 41.4, 7.4, 3.6, 24.2, 25.2, lead, dark)
+    for x, y in ((23.1, 48.1), (26.2, 45), (25, 32.6), (25, 26.3), (-27.4, -52.4), (-2.5, -52.3), (22.4, -52.7)): hatch(x, y, 1.3, 1.3, 24.6, 26.4, green)
+    hatch(1.3, -44.8, 15.5, 5.4, 24.2, 26.6, lead)
+    for x in (-2.5, 4.8): b.flat(circle(x + 1.77, -45.3, 1.8, 10), 26.75, dark); b.flat(circle(x + 1.77, -45.3, .45, 6), 26.8, lead)
+
+
 def public_library():
     """The New York Public Library, Carrere & Hastings, 1911: white marble; on Fifth Avenue a porch with three great arches between coupled Corinthian columns, five arched windows and columns on either side, and a small temple front at each end; toward Bryant Park tall narrow windows for the book stacks (landmark reports LP-0246 and LP-0880)."""
-    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '7d6f61', '5b4f45', twin=True, bay=1.15, floor=40, x=(0, .16), y=(0, 1), shine=.31, gloss=.02, vary=.05); hall = style('nypl reading room', '4a4a46', twin=True, kind='solid', night=.3); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
+    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '86705a', '5f4e3f', twin=True, bay=1.15, floor=40, x=(0, .16), y=(0, 1), shine=.31, gloss=.02, vary=.05); hall = style('nypl reading room', '4a4a46', twin=True, kind='solid', night=.3); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
     b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); b.faces = [(s, p) for s, p in b.faces if p[:, 2].max() < 35.6 and p[:, 2].min() < 35.2]   # the city's model has the hipped roofs as steps; they are drawn as slopes below, to the same height
     f = 43.4; m = -2.3; held = len(b.faces)
-    b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, marble); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
+    b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, False); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
     for k in (-1, 0, 1): arch(b, f + .1, m + 9.6 * k, 2.9, 3.7, 11.6, dark)
     for y in (-14.4, -5.6, -4., 4., 5.6, 14.4): column(b, f + 1.6, m + y, 3.6, 16.6, .72, marble)
     for s, y0 in ((1, 21.), (-1, -25.6)):
@@ -552,9 +581,10 @@ def public_library():
         b.box(37.6, y, 1.4, 12.4, 0, 17.6, marble, marble); b.prism([(36.9, y - 6.6), (39.2, y - 6.6), (39.2, y + 6.6), (36.9, y + 6.6)], 17.6, 19.4, marble, marble); b.face([(39.2, y - 6.6, 19.4), (39.2, y + 6.6, 19.4), (39.2, y, 22.6)], marble)
         for s in (-1, 1): b.face([(39.2, y + 6.6 * s, 19.4), (39.2, y, 22.6), (34, y, 22.6), (34, y + 6.6 * s, 19.4)], roof)
         for k in (-4.8, -1.6, 1.6, 4.8): column(b, 39., y + k, 2.6, 17.6, .55, marble, 6)
-    b.faces[held:] = [(look, np.c_[p[:, :2], np.interp(p[:, 2], [0, 3.6, 16.6, 20, 24.4], [0, 5.6, 17.8, 21, 29.3])]) for look, p in b.faces[held:]]   # porch and columns were drawn for a lower body than the one the city measured (parts-measured.json, which site/js/famous-fifth.js stands on)
+    b.faces[held:] = [(look, np.c_[p[:, :2], np.interp(p[:, 2], [0, 3.6, 16.6, 20, 24.4], [0, 5.6, 17.8, 21, 27.39])]) for look, p in b.faces[held:]]   # porch and columns were drawn for a lower body than the one the city measured (parts-measured.json, which site/js/famous-fifth.js stands on)
     b.loft([(35.44, [(-44.1, -50.5), (-13.8, -50.5), (-13.8, 45.9), (-44.1, 45.9)]), (39.7, [(-28.95, -35.4), (-28.95, -35.4), (-28.95, 30.8), (-28.95, 30.8)])], roof)   # over the reading room; above 35.38 m these stay when the model of famous-fifth.js stands here
     x0, x1, s, r, n = -29, 24.6, -17.5, -2.1, 13.2; b.face([(x0, s, 35.44), (x1, s, 35.44), (x1, r, 39.2), (x0, r, 39.2)], roof); b.face([(x1, n, 35.44), (x0, n, 35.44), (x0, r, 39.2), (x1, r, 39.2)], roof); b.face([(x1, s, 35.4), (x1, n, 35.4), (x1, r, 39.2)], marble); b.face([(x1, s, 27.4), (x1, n, 27.4), (x1, n, 35.4), (x1, s, 35.4)], marble)
+    low_roofs(b, roof)
     for y in (31.3, 22.9, 14.6, -19.2, -27.5, -35.9): arch(b, -14.02, y, 2.05, 22.1, 26.2, hall)   # the reading room looks into the courts through the same great windows as towards the park
     for x in (-10.4, -2.7, 5): b.wall((x + 1.4, 12.72), (x - 1.4, 12.72), 26.5, 31.5, hall); b.wall((x - 1.4, -17.02), (x + 1.4, -17.02), 26.5, 31.5, hall)   # made up
     return b

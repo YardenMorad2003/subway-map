@@ -45,7 +45,7 @@ def bundles(b):
 def bound(v):
     v.sort(key=lambda g: g[0]); each = [q for g in v for q in g[5]]; sorts = [s for s, _ in collections.Counter(q[0] for q in each).most_common()]; place = {s: i for i, s in enumerate(sorts)}
     if len(sorts) > 255: raise SystemExit('more than 255 sorts of line in one square')
-    two = lambda q: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.array(q, int) & 65535); x, y, a, l, p, ls = zip(*v)
+    two = lambda q: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.array(q, int) & 65535); x, y, a, l, p, ls = zip(*v) if v else ((),) * 6
     return np.array([len(v), len(each), len(sorts)], '<u4').tobytes() + bytes(q for s in sorts for q in s) + two(np.diff(x, prepend=0)) + two(y) + two(a) + two(l) + bytes(p) + bytes(len(q) for q in ls) + bytes(place[s] for s, _ in each) + two([o for _, o in each])
 
 

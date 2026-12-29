@@ -556,6 +556,8 @@ def build():
     for a in np.radians([-50, -25, 0, 25, 50]): seat(-56.8 + 17 * np.cos(a), -4.4 + 17 * np.sin(a))
     for u in (48.4, 53.8): [seat(u, v, True) for v in (9, 4.2, -.6, -5.4, -10.2)]   # the umbrellas behind the library and west of the fountain stand where the photos of 2016 and 2018 show them; chairs are set by chance
     for u, v in ((-80, -1), (-73.6, 6), (-73.6, -1.4), (-73.6, -8), (-80, -8), (-73.6, -14.6)): seat(u, v, True)
+    for v in (42.7, 31.3, 26.4, -28.3, -35.1, -42.6):   # on the terrace before the library's wings, which lies 1.25 m high (site/js/famous-fifth.js)
+        x, y = on_grid((-2720, 2576), 44.6, v); put('umbrella sand', x, y, 0, 1.25, 1.3); [put('chairs green', *on_grid((-2720, 2576), 44.6 + e, v + h.uniform(-.8, .8)), h.uniform(0, 360), 1.25) for e in (-1.6, 1.6)]
     P('stone urn', urn, 49, 400, use=(1, 2)); [put('stone urn', *on_grid(park, u, v), UP, seed=i) for i, (u, v) in enumerate(((-51.6, 26.4), (42.2, 26.4), (42.2, -35), (-51.6, -35)))]
     # The Library's lions belong to the building: site/js/famous-fifth.js.
     # Herald and Greeley Squares

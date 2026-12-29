@@ -2,7 +2,7 @@
 import numpy as np
 
 from kit import modelled, plain, style
-from rhythm import ruled
+from rhythm import grouped, ruled
 
 
 def empire_state():
@@ -53,8 +53,29 @@ def chrysler():
 
 
 def woolworth():
-    c = 'afa898'; wall = style('woolworth', c, '2c3033', '898172', bay=2.35, floor=3.75, x=(.3, .7), y=(.25, .85), deep=.45); green = style('woolworth roof', '648072', '655a3b', '648072', bay=2.6, floor=7, x=(.38, .62), y=(.2, .6), gloss=.2, night=.4); top = style('woolworth top', c, '2c3033', '898172', bay=2.35, floor=5, x=(.32, .68), y=(.1, .85), deep=.6, night=.45)
-    return modelled('Woolworth Building', 1087167, plain((175, wall), (205, top), (999, green), slope=green), cuts=[175, 205])
+    """Windows as the landmark report counts them (LP-1273). On Broadway, from south to north, 3, 2, 3, 2 and 3 between wide piers (the outer ones have two half windows more), on the sides three times three and then pairs to the back; the tower 2, 3, 2 up to its first setback and 1, 3, 1 above. Four floors of limestone,
+    then cream terra cotta in groups of five floors, each closed by a band of buff; under the windows blue and gold, which from afar make a dull grey. How wide windows and piers are, and all colours, are by eye."""
+    c, stone = 'ccc5b4', 'a9a396'; g = dict(glass='2a2e32', floor=3.75, gloss=.7, vary=.6, deep=.5); look = dict(sill='8d8a7c', y=(.27, .9), **g); cap = dict(sill='b6ab92', y=(.2, .74), **g); foot = dict(sill='5f5d57', y=(.1, .93), **{**g, 'floor': 5.}); lit = dict(night=.4)
+    wall = style('woolworth', c, '2c3033', '8d8a7c', bay=2.6, floor=3.75, x=(.2, .8), y=(.27, .9), deep=.5); green = style('woolworth roof', '648072', '655a3b', '648072', bay=2.6, floor=7, x=(.38, .62), y=(.2, .6), gloss=.2, night=.4)
+    top = style('woolworth top', c, '2c3033', '898172', bay=2.35, floor=5, x=(.32, .68), y=(.1, .85), deep=.6, night=.45)
+    b = modelled('Woolworth Building', 1087167, plain((175, wall), (205, top), (999, green), slope=green), cuts=[175, 205])
+    def looks(tag, wall, **o): return {n: grouped(f'woolworth {tag}{n}', w, k, v, .65, wall, **o) for n, w, k, v in (('outer', 9., 3, 1.9), ('two', 8., 2, 2.), ('three', 9.8, 3, 2.), ('pair', 5.55, 2, 1.65), ('side', 8.2, 3, 1.75))}
+    shaft, band, base, high = looks('', c, **look), looks('band ', c, **cap), looks('foot ', stone, **foot), looks('top ', c, **look, **lit); one = style('woolworth one', c, '2a2e32', '8d8a7c', bay=5., x=(.32, .68), y=(.27, .9), floor=3.75, gloss=.7, vary=.6, deep=.5, night=.4)
+    def broadway(k):
+        def columns(w):
+            if w > 40: return [(9., k['outer']), (8., k['two']), (9.8, k['three']), (8., k['two']), (9., k['outer'])]
+            if w > 23: return [(8., k['two']), (9.8, k['three']), (8., k['two'])]
+            if w > 19: return [(5., one), (11., k['three']), (5., one)]
+            return k['outer'] if 7.5 < w < 11 else k['two'] if w > 6 else wall
+        return columns
+    def street(k, turn):
+        def columns(w):
+            if w > 50: v = [(8.2, k['side'])] * 3 + [(33.3, k['pair'])]; return v[::turn]
+            return broadway(k)(w)
+        return columns
+    z = [(19.6, base)] + [v for i in range(4) for v in ((19.6 + 18.9 * i + 15.1, shaft), (19.6 + 18.9 * i + 18.9, band))] + [(117.9, shaft), (136., shaft), (139.8, band), (154.8, shaft), (158.6, band), (174.9, high)]
+    for way, f in ((0, broadway), (180, broadway), (90, lambda k: street(k, 1)), (270, lambda k: street(k, -1))): b = ruled(b, lambda d, n, way=way: n == 'woolworth' and abs((d - way + 180) % 360 - 180) < 20, [(t, f(k)) for t, k in z] + [(999, wall)])
+    return b
 
 
 def wall40():
@@ -66,7 +87,7 @@ def pine70():
     return modelled('70 Pine Street', 1001007, plain((205, wall), (238, top), (999, lamp), slope=lamp), cuts=[205, 238])
 
 
-def exchange20(): return modelled('20 Exchange Place', 1000830, plain(style('exchange', 'a39b8c', '2b2e30', '8b8474', bay=2.5, floor=3.7, x=(.3, .7), y=(.25, .85), deep=.35)))
+def exchange20(): return modelled('20 Exchange Place', 1000830, plain(style('exchange', 'a39b8c', '2b2e30', '8b8474', bay=2.4, floor=3.7, x=(.22, .78), y=(.25, .85), deep=.35, every=-3, thick=.45)))   # paired windows between broader and slenderer piers: landmark report LP-1941
 
 
 def municipal():
