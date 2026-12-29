@@ -16,7 +16,7 @@ export class Riders {
     }
   }
   /** Riders per train on each stretch of line, by hour of the week. */
-  loads(rows) { this.load = new Map([...this.load || [], ...rows.map(([r, d, a, b, v]) => [`${r}|${d}|${this.net.byId.get(a).i}|${this.net.byId.get(b).i}`, v])]); }
+  loads(rows) { this.load = new Map([...this.load || [], ...rows.map(([r, d, a, b, v]) => [`${r}|${d}|${this.net.byId.get(a).i}|${this.net.byId.get(b).i}`, Float32Array.from(v)])]); }
   /** The railroads. Their loads come as three days of 24 hours; one row per stretch, in the same order as above. */
   rail(raw) {
     const week = ([work, sat, sun]) => [...Array(5).fill(work), sat, sun].flat(), sum = v => v.reduce((a, b) => a + b, 0);

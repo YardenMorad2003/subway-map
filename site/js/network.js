@@ -44,7 +44,7 @@ export class Network {
       const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
       before.push(old); return { name, pts, cum, narrow, length: cum[cum.length - 1] };
     });
-    this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(i => [...this.node(i), bank.has(i)]) }));
+    const node = this.node; this.tracks = raw.tracks.map(([lanes, routes, ids]) => { const own = Uint32Array.from(ids); return { lanes, routes: routes.split(','), get pts() { return Array.from(own, i => [...node(i), bank.has(i)]); } }; });   // made anew each time it is read, which is seldom: kept ready, these 42,000 corners took 6 MB
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
       const [cars, carLength] = consist(route), { cum } = this.shapes[shape], old = before[shape]; let k = 0;
