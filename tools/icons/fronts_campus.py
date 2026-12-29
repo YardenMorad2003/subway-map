@@ -41,7 +41,9 @@ COLUMBIA.update({
 })
 
 G = (LIST + ' (stone and terra cotta, 1897 to 1907)', '', 'dark Manhattan schist with white terra cotta round every opening, as the college is known: the widths')
-CCNY = {n + ', City College': (*G, gothic()) for n in ('Shepard Hall', 'Compton-Goethals Hall', 'Wingate Hall', 'Baskerville Hall', 'Townsend Harris Hall')}
+CCNY = {n + ', City College': (*G, gothic()) for n in ('Compton-Goethals Hall', 'Wingate Hall', 'Baskerville Hall', 'Townsend Harris Hall')}
+# Shepard Hall is a Gothic hall, not a house of flats: tall pointed windows in pairs between piers of dark schist, white terra cotta round them and as a line under the roof. The heights and widths are by eye (job of the eleventh helping).
+CCNY['Shepard Hall, City College'] = (LIST + ' (stone and terra cotta, 1897 to 1907)', '', 'tall windows in pairs between dark piers, as the hall is known from memory: their number, widths and heights', masonry('4f4c48', 4.8, 7.2, n=2, gap=.3, x=(.27, .73), y=(.12, .8), sill=WHITE, glass='2b3035', deep=.6, gloss=.15, shine=.1, base=(3.6, '56534e', dict(bay=4.4, floor=3.6, x=(.32, .68), y=(.3, .78), deep=.5, glass='2b3035')), cap=(WHITE, .7)))
 
 HOSPITALS = {
     'NewYork-Presbyterian Weill Cornell': (MEM, '', 'the New York Hospital of 1932: pale grey brick, narrow windows between piers that run from foot to roof and end in pointed arches: from memory', piers('b1aea5', sill='9c9990')),
