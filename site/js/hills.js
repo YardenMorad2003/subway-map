@@ -29,6 +29,7 @@ vec2 padAt(vec2 w) { vec2 q = (w - hPad.xy) * hPad.z, e = min(q, 1. - q); if (hP
  *  What belongs to a house but knows nothing of it (things on roofs, shops, signs, stoops: ON_HOUSE) asks the picture of levels, see pads(). Further out than that picture reaches these lean with the ground, as all else does that stands on it. */
 const KINDS = {
   ground: 'float h_ = hillAt(w_.xz, false);', span: 'float h_ = hillAt(w_.xz, true);',
+  deck: 'float h_ = hillAt(w_.xz, DECKED);',   // walk.js: some of its lines and figures are on a bridge, the others on the ground; DECKED says which
   wall: 'vec2 o_ = home.z > .5 ? home.xy : spot; float h_ = levelAt((modelMatrix * vec4(o_.x, 0., o_.y, 1.)).xz); if (position.y <= .01) h_ = min(h_, hillAt(w_.xz, false));',   // `home`: drawn buildings (icons() in city-worker.js) keep the start of each wall in `spot`, for its pattern, so they say in `home` where the whole building is, with a 1 behind it; without it every wall and piece of roof would take a level of its own and the building tear on a slope. Other houses have no `home`, and the graphics card then reads zeros
   house: 'float h_ = hillAt(w_.xz, false); vec2 p_ = padAt(w_.xz); if (p_.y > 0.) h_ = mix(h_, w_.y <= .06 ? min(p_.x, h_) : p_.x, p_.y);',
   words: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h_ = hillAt(s_, false); vec2 p_ = padAt(s_); if (p_.y > 0.) h_ = mix(h_, p_.x, p_.y);',   // lettering.js: a whole line of words takes the level of one spot inside its house, or its letters would bend where they reach past the wall
@@ -64,7 +65,7 @@ export class Hills {
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text) && !text.includes('#define SPAN'); return text.slice(0, main) + HEIGHT + (wall ? 'attribute vec3 home;\n' : '') + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground') + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text) && !text.includes('#define SPAN'); return text.slice(0, main) + HEIGHT + (wall ? 'attribute vec3 home;\n' : '') + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : text.includes('#define DECKED') ? 'deck' : WALL.test(text) ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground') + text.slice(end);
   }
   /** The half of a program that colours the pixels: what a hill shades is darker. */
   dimmed(text) {
@@ -107,6 +108,16 @@ export class Hills {
   bend(ray) {
     const { origin: o, direction: d } = ray; let a = 0; if (this.idle) return false; const under = t => o.y + d.y * t < this.lift(o.x + d.x * t, -o.z - d.z * t);
     for (let t = 2; t < 6e4; t *= 1.02) { if (!under(t)) { a = t; continue; } let b = t; for (let k = 0; k < 20; k++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; } d.set(o.x + d.x * a, 0, o.z + d.z * a).sub(o).normalize(); return true; } return false;
+  }
+  /** The first house under a ray that has not been bent, as `city.struck` tells it. A house stands as high as the ground at its feet, which may be well above or below the ground behind it that bend() goes by:
+   *  so the ray is sent through the flat map once for each height the ground has under it, two metres at a time, and only houses at about that height count. */
+  struck(ray, city) {
+    const { origin: o, direction: d } = ray.ray, from = o.y, levels = new Map(), up = h => this.lift(h.point.x, -h.point.z); if (this.idle) return city.struck(ray)[0];
+    for (let t = 2, over; t < 6e4 && (over = o.y + d.y * t - this.lift(o.x + d.x * t, -o.z - d.z * t)) > -1; t += Math.max(4, Math.min(12, over / 8))) if (over < 450) { const l = Math.round(this.lift(o.x + d.x * t, -o.z - d.z * t) / 2) * 2; if (!levels.has(l)) levels.set(l, t); } else if (d.y > -.01) break;
+    let best; for (const [l, t] of levels) {
+      if (best && t > best.distance) break; o.y = from - l; let hit = city.struck(ray).find(h => Math.abs(up(h) - l) < 1.6); if (!hit) continue;
+      o.y = from - up(hit); hit = city.struck(ray).find(h => Math.abs(h.distance - hit.distance) < 25) || hit; if (!(best?.distance < hit.distance)) best = hit;
+    } o.y = from; return best;
   }
   say(on) { const { gl } = this; this.on = on; this.data[25] = on ? 1 : 0; gl.bindBuffer(gl.UNIFORM_BUFFER, this.block); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data); }
   /** The ground: a fan of triangles from the foot of the camera to the horizon. */
@@ -184,10 +195,10 @@ export class Hills {
     const { city } = this, known = this.marked ||= new WeakSet(); if (!city) return;
     for (const part of [city.roofs, city.roofLife, city.shops, city.signs, city.fronts, city.famous]) part?.object?.traverse(o => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !known.has(m)) { known.add(m); m.defines = { ...m.defines, ON_HOUSE: 1 }; m.needsUpdate = true; } });
   }
-  /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
-  look(camera, x, y, D) {
+  /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. `aloft`, 0 to 1: how far the visitor is on the way to the deck of a great bridge, which stands as high above the sea as it is, whatever the ground below; there the sea is what counts as nothing. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
+  look(camera, x, y, D, aloft = 0) {
     this.mark(); this.idle = this.off || this.dead || !this.grids; if (this.city) this.city.cover.ground = this.idle ? null : this.rise; if (this.idle) { this.flat = true; return camera; } this.pads(x, y, D, camera); this.shades(x, y, D, camera);
-    const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)); this.zero = up;
+    const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)) * (1 - aloft); this.zero = up;
     // Whether anything moves on the screen at all: where all in sight is as flat as before, the map is drawn as before. And what a hill brings into the picture from below its lower edge, or a valley from above its upper one.
     camera.updateMatrixWorld(); const d = camera.getWorldDirection(this.way ||= new THREE.Vector3()), mid = Math.atan2(d.z, d.x), P = camera.projectionMatrix.elements, half = d.y < -.8 ? Math.PI : Math.atan(1 / P[0]) * 1.4, M = camera.matrixWorldInverse.elements; let below = 0, above = 0, aside = 0, moved = 0, low = up;
     for (let i = -7; i <= 7; i++) for (let k = 0; k < 26; k++) {
