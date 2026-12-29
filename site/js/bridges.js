@@ -37,13 +37,13 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
     Object.assign(s.uniforms, earth || {}, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, fat; attribute vec3 at; uniform float uPixel; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vec3 off = fat.xyz / 2048.; float thick = length(off); vThin = 1.;
-        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .6); } }
+        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, tint.a * 255. > ${MADE.WIRE - .5} ? .4 : .6); } }
         vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n if (abs(tint.a * 255. - ${MARKS}.) < .5) { vec4 near = projectionMatrix * (mvPosition + vec4(0., 0., min(.9 + .012 * -mvPosition.z, -mvPosition.z * .3), 0.)); gl_Position.z = near.z / near.w * gl_Position.w; }`);   // lane lines lie on the deck, however roughly its surface was cut into triangles
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${earth ? PHOTO : 'uniform float uDay, uReal;'}\n${PARS}`).replace('#include <color_fragment>', `
       int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = max(fwidth(q), 1e-4); float a = max(fw.x, fw.y), solid = vThin, night = 1. - uDay, shine = 0.; vec3 up = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float pixel = length(fwidth(vPlace));
       vec3 lampLight = vec3(1., .70, .40); float seen = distance(vPlace, cameraPosition);
-      if (made == ${STEEL} || made == ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
+      if (made == ${STEEL} || made >= ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
         if (pixel < .03 && vAt.z > .3 && made == ${STEEL}) { vec2 r = vec2(mod(q.x, .20) - .10, min(q.y, vAt.z - q.y) - .06); base *= 1. - .35 * (1. - smoothstep(.014, .026, length(r))) * (1. - smoothstep(.012, .03, pixel)); } glow = base * lampLight * night * .11; }
       else if (made == ${CONCRETE}) { float grime = pixel < 2. ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.30, .30)) : .5, streak = pixel < .4 ? cloud(vec2((vPlace.x + vPlace.z) * 1.4, vPlace.y * .16)) : .5; base *= .84 + .26 * grime; base *= 1. - .34 * smoothstep(.55, .95, streak); base *= 1. - .30 * span(-.02, .02, mod(q.x + 3., 6.) - 3., max(fw.x, .01)) * step(fw.x, .3); if (vAt.z < 1.) base *= mix(.72, 1., smoothstep(0., .35, q.y)); }
       else if (made == ${STONE}) {   // courses of cut stone
@@ -117,6 +117,8 @@ export class Bridges {
   constructor(small, ask, uReal, base, earth) {
     this.small = small; this.ask = ask; this.base = base; this.level = []; this.object = new THREE.Group(); this.items = []; this.all = this.items; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small, !small && earth); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
   }
+  /** A slow device (pace.js, through city.spare) sees the fine shapes of the great bridges from a shorter way off: a share of the usual distance. */
+  set most(share) { for (const v of this.items) if (v.always) v.near = (this.small ? 140 : GREAT) * share; }
   /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
   async start() {
     if (!this.small) return this.wake(); const p = await this.ask('bridges', 'bridges-far.json', { what: { far: 1 } }); this.great = p.great;

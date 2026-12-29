@@ -420,7 +420,7 @@ ${ROOF}
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await ready.prepare(o); }
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
-  spare(share) { this.share = share; if (this.relief) this.relief.most = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; if (this.grounds) this.grounds.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
+  spare(share) { this.share = share; this.bridges.most = share; if (this.relief) this.relief.most = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; if (this.grounds) this.grounds.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };
