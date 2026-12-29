@@ -487,7 +487,6 @@ ROWS = [
     ('60 Thompson Street', 1087362, 'white', 'd0bd99', 14, 38, 'W'),
     ('10 Avenue D, second house', 1078046, 'white', '96624f', 10, 32, 'NESW'),
     ('223 East Sixth Street', 1084755, 'white', 'a88468', 6, 20, 'NS'),
-    ('709 East Sixth Street', 1075828, 'white', 'dcd7c9', 8, 22, 'NS'),
     ('772 Greenwich Street', 1011938, 'towers', '96624f', 6, 19, 'NES'),
     ('327 West 13th Street', 1011719, 'loft', 'b99970', 5, 23, 'S'),
     ('1 Chatham Square', 1001682, 'glass', '7d8a8c', 9, 33, 'SW'),
