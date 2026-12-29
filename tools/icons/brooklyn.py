@@ -213,6 +213,14 @@ TABLE = {
     3321770: 'slab b38c70 2914 West 31st Street (3)', 3322051: 'nycha a06a52 3021 West 25th Street (2)', 3322052: 'nycha a06a52 3021 West 25th Street (3)', 3336071: 'nycha 9c5d49 229 Hoyt Street (3)',
     3321978: 'wide 7d4a3b 475 Carlton Avenue (3)', 3321975: 'slab b27f60 173 South Elliott Place (2)', 3321615: 'slab 9e7259 3202 Neptune Avenue (2)', 3033791: 'bands b5876a Medgar Evers College (115 Crown Street)',
     3000249: 'frame 9aa0a2 125 Flatbush Avenue Extension', 3063291: 'frame b59a7c 185 South 4th Street', 3063406: 'frame 8f8b84 367 Wythe Avenue', 3059903: 'wide a08268 55 Ross Street',
+    # large low storehouses and stores by the water
+    3336715: 'few b8a27c 568 Hamilton Avenue', 3337075: 'few c9c2b2 Costco (976 Third Avenue)', 3194998: 'school a89a86 John Dewey High School (50 Avenue X)',
+    3196378: 'school c0b8a8 William E. Grady High School (25 Brighton 4th Road)', 3009123: 'mill b5a486 80 21st Street', 3013459: 'mill 96704f 5112 Second Avenue', 3258482: 'few 9a5f4c 4564 Second Avenue',
+    3337139: 'mill b9b0a0 Bush Terminal, 4201 First Avenue', 3014133: 'mill b09c7c 5301 First Avenue', 3008886: 'few b09c7c 744 Clinton Street', 3008887: 'few b8a98c 784 Henry Street',
+    3397192: 'few 8f5a46 Whole Foods Market (214 Third Street)', 3013145: 'few b8a98c 129 51st Street', 3009633: 'few 9a5f4c 112 26th Street', 3350246: 'few 9a5f4c 4902 Second Avenue', 3014853: 'mill 9a8d7c 5706 First Avenue',
+    3000080: 'few b09c80 11 Front Street', 3345583: 'few 9a5f4c 4802 Second Avenue', 3063635: 'few 9a5f4c 390 Kent Avenue', 3323423: 'few a08a70 4422 Second Avenue', 3339489: 'few 9a5f4c 142 44th Street',
+    3320131: 'few b09c7c 149 47th Street', 3021556: 'few a89a86 415 Third Avenue', 3320135: 'few 9a5f4c 4473 First Avenue', 3338794: 'mill 9c7f62 235 Park Avenue', 3337111: 'mill 9a5f4c 3913 Second Avenue',
+    3350248: 'few 9a8d7c 102 49th Street', 3189655: 'court dcd6c8 Childs Restaurant building (3052 West 21st Street)', 3008840: 'few a0664f 61 Otsego Street',
 }
 KINDS |= {
     'stores': dict(look=dict(bay=4.6, x=(.3, .7), y=(.3, .74), glass='34393b', deep=.4), floor=4.4),   # warehouses by the water, small openings in thick walls
