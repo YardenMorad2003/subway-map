@@ -66,6 +66,7 @@ const SWING = [
   { name: 'Ninth Street, Gowanus Canal', a: [-3942.6, -6195.8], b: [-3909.4, -6215.7], h: 3.2, half: 8, top: [1.3, 1.3], lift: 21, deck: 1, paint: '#7d8f96' },   // under the subway's viaduct; the street is flat in the data, so the span's deck is drawn here (`deck`). Place read off a top view of the map
   { name: 'Third Street, Gowanus Canal', tile: '-4_-7', a: [-3324.2, -5753], b: [-3292.1, -5765.3], h: 3.4, half: 7.5, top: [1.2, 1.2], plain: 1, deck: 1, paint: '#5d7a66' },   // `tile`: its own square has no raised road, so a neighbour's draws it; `plain`: low girders only
   { name: 'Carroll Street, Gowanus Canal', tile: '-4_-7', a: [-3254.7, -5610], b: [-3226.1, -5621.9], h: 3.2, half: 5.5, top: [1.2, 1.2], plain: 1, deck: 1, wood: 1, paint: '#3f6f8a' },   // the old sliding bridge: a wooden deck between low blue girders
+  { name: 'Union Street, Gowanus Canal', tile: '-4_-7', a: [-3182.9, -5447.7], b: [-3151, -5462.8], h: 3.3, half: 7, top: [1.2, 1.2], plain: 1, deck: 1, paint: '#4f7f6a' },
   { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, clear: 1, paint: '#737d78' },
   // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
   { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
@@ -74,6 +75,8 @@ const SWING = [
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
+  if (g.lights) { for (let s = 6; s < L - 3; s += 22) for (const q of [-1, 1]) g.lights.push(...spot(s, q * (r.half - .6), r.h + 6.5), 1);   // lamps at night, and red lights on top of lift towers
+    if (r.lift) for (const s of [-5, L + 5]) g.lights.push(...spot(s, 0, r.lift + 6), 3); }
   if (r.deck) { g.color(r.wood ? '#6e5a44' : '#4b4b49', CONCRETE); g.bar(spot(-3, 0, r.h - .4), spot(L + 3, 0, r.h - .4), r.half * 2, .7, null, true, false); }
   if (r.leaf) {
     const box = (s, o, lo, hi, w, d, c, made, shade) => { g.color(c, made, shade); g.bar(spot(s, o, lo), spot(s, o, hi), w, d, fwd, true, false); };

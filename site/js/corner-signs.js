@@ -52,7 +52,7 @@ export function unpack(text, { groups, first }) {
     if (level === 2 * HALF) { while (n--) show(x, y); return; } const k = n === 1 ? c.bit(20000 + level) : n < 16 ? c.tree(21000 + 16 * (n + 16 * level), 32 - Math.clz32(n)) : c.even(32 - Math.clz32(n)), bit = 1 << HALF - 1 - (level >> 1);
     if (k) split(k, level + 1, x, y); if (n - k) level % 2 ? split(n - k, level + 1, x, y + bit) : split(n - k, level + 1, x + bit, y);
   };
-  const n = c.even(16); if (n) split(n, 0, 0, 0); return out;
+  const n = c.even(16); if (n) split(n, 0, 0, 0); for (const v of [c.b, c.quick, c.slow]) v.buffer.transfer?.(0); return out;
 }
 
 /** Where the signs of a pole hang: the height of the pole, and for each sign [face, arrow, angle its front faces, height of its middle, metres along it from the pole, metres in front of the pole]. */
@@ -106,7 +106,7 @@ export class CornerSigns {
   hung(c, k, city) {
     const west = c.i < 1 && this.west !== null && (this.west ||= fetch(this.base + 'nj-signs.json').then(r => r.ok ? r.json() : null).then(async v => v && { book: await open(v), cells: v.cells })); if (west) west.catch(() => this.west = undefined);
     const file = `${Math.floor(c.i / 6)}_${Math.floor(c.j / 6)}`, out = !this.small && this.out !== null && (this.out ||= fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : null).then(v => new Set(v?.signs || []))).then(have => { if (!have.has(file)) return null; let p = this.outs.get(file); if (!p) { p = fetch(`${this.base}w/s_${file}.json`).then(r => r.json()).then(async v => ({ book: await open(v), cells: v.cells })); p.catch(() => this.outs.delete(file)); this.outs.set(file, p); if (this.outs.size > 4) this.outs.delete(this.outs.keys().next().value); } return p; }); if (out) out.catch(() => { if (!this.outs.size) this.out = undefined; });   // the suburbs: tools/suburbs/signs.py, a file for 6 x 6 squares
-    Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w?.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
+    Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w && w.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
   }
   /** Sort a square's poles by patch, so that those near the camera are found at once. */
   fill(c, list) {
