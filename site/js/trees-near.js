@@ -15,8 +15,8 @@ import { breath } from './helper.js';
 import { BARE, BLOCKS, BLOOM, FENCE, GROWN, HOOPS, IVY, LEAST, LITTER, NEEDLE, PLANTS, ROUGH, SHEETS, SMOOTH } from './tree-shapes.js';
 
 export { IVY, LITTER, NEEDLE };
-const table = [   // width, height and middle of the crown (in half crowns), and its green
-  [1.08, .95, 1.62, .092, .134, .043], [1.08, 1.3, 1.92, .080, .120, .042], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .090, .134, .042], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
+const table = [   // width, height and middle of the crown (in half crowns), and its green; height and middle together must stay what tools/trees/canopy.py has (HIGH), or measured trees change their height
+  [1.18, .85, 1.72, .092, .134, .043], [1.12, 1.3, 1.92, .080, .120, .042], [.80, 1.28, 1.54, .066, .118, .036], [.60, 1.5, 1.85, .090, .134, .042], [1.2, 1.08, 1.68, .082, .137, .040], [.98, 1.22, 1.45, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary
 /** 0 for someone in the street, 1 for a camera high above the trees. */
 export const ALOFT = 'float aloft() { return smoothstep(8., 55., cameraPosition.y); }';
