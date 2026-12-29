@@ -1,0 +1,56 @@
+// The drawn buildings as one sees them from kilometres away: their heights in steps of a few metres, with the colours of the walls and roofs that cover most of them. Made in city-worker.js, tile by tile as tiling.js cut them. No three.js in here, which workers can't load.
+import { grid, houses, walls } from './casts.js';
+
+const SIDE = 8, STEP = 8;
+/** The level parts of a grid of heights (see grid() in casts.js) as rectangles: [column, row, wide, deep, height, face]. */
+function lids({ nu, nw, W, H, by }, faces) {
+  const out = [], done = new Uint8Array(H.length); for (let j = 1; j <= nw; j++) for (let i = 1; i <= nu; i++) {
+    const k = j * W + i, h = H[k]; if (done[k] || !h) continue; const id = faces[by[k]][7], same = q => !done[q] && Math.abs(H[q] - h) <= STEP && H[q] && faces[by[q]][7] === id; let wide = 1, deep = 1, top = h; while (i + wide <= nu && same(k + wide)) wide++;
+    more: while (j + deep <= nw) { for (let q = 0; q < wide; q++) if (!same(k + deep * W + q)) break more; deep++; } for (let r = 0; r < deep; r++) for (let q = 0; q < wide; q++) { done[k + r * W + q] = 1; top = Math.max(top, H[k + r * W + q]); } out.push([i - 1, j - 1, wide, deep, top, by[k]]);
+  } return out;
+}
+/** Fills what is one square wide between higher parts, such as light courts, and takes off single squares that stand out a little. */
+function smooth({ nu, nw, W, H, by }) {
+  for (const [a, b, of, on] of [[1, W, nu, nw], [W, 1, nw, nu]]) for (let j = 1; j <= on; j++) for (let i = 2; i < of; i++) { const k = i * a + j * b, l = H[k - a] < H[k + a] ? k - a : k + a; if (H[l] - H[k] > STEP) { H[k] = H[l]; by[k] = by[l]; } }
+  for (let j = 1; j <= nw; j++) for (let i = 1; i <= nu; i++) { const k = j * W + i, l = [k - 1, k + 1, k - W, k + W].reduce((a, b) => H[b] > H[a] ? b : a); if (H[l] && H[k] > H[l] && H[k] - H[l] < 15) { H[k] = H[l]; by[k] = by[l]; } }
+}
+/** Whether two styles look different from so far away, where walls and windows melt into one colour. */
+const melt = s => { const glass = (s[5] - s[4]) * (s[7] - s[6]); return [0, 1, 2].map(k => Math.sqrt(s[8 + k] + (s[16 + k] - s[8 + k]) * glass)); }, apart = (s, t) => { if (s === t) return false; const a = melt(s), b = melt(t); return Math.max(...a.map((v, k) => Math.abs(v - b[k]))) > .06; };
+/** `whose`: for each tile the buildings in it, by their number in the list. Returns for each tile { position, wall, look, spot, index } as icons() in city-worker.js does, or null where nothing stands. */
+export function skyline(list, v, last, styles, whose) {
+  const shapes = whose.map(() => ({ P: [], W: [], L: [], A: [], I: [] })), where = list.map(() => []); whose.forEach((l, t) => { for (const k of l) where[k].push(shapes[t]); });
+  houses(list, v, last, ({ ox, oy, tall, F, faces, feet, k }) => {
+    if (!where[k].length) return; const G = grid(F, faces, SIDE); if (G) smooth(G); const w = G ? walls(G, STEP) : []; let round = 0; for (let i = 0; i < w.length; i += 6) round += Math.hypot(w[i] - w[i + 2], w[i + 1] - w[i + 3]) * (w[i + 4] < tall * .5 ? .5 : 1);
+    /** One flat face with its corners as [x, y, z], facing (nx, ny, nz), in style `id`: the same numbers as in icons(). */
+    const face = (id, c, nx, ny, nz) => {
+      const l = Math.hypot(nx, nz) || 1, size = Math.hypot(nx, ny, nz), tx = -nz / l, tz = nx / l; let least = 1e9, most = -1e9, peak = 0; for (const [x, y, z] of c) { const u = (x - ox) * tx + (z + oy) * tz; least = Math.min(least, u); most = Math.max(most, u); peak = Math.max(peak, y); }
+      const s = styles[id], bay = s[0], bays = Math.max(1, Math.round((most - least) / bay)); let fit = (most - least) / bays / bay; if (fit < (s[19] > .5 ? .02 : .45)) fit = 0; fit = Math.min(3.98, fit); const wide = Math.floor(fit * 64), rest = Math.round((fit * 64 - wide) * 255), way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;
+      for (const { P, W, L, A, I } of where[k]) { const q = P.length / 3; for (const [x, y, z] of c) { P.push(x, y, z); A.push(ox + tx * least, -oy + tz * least); W.push(...id ? [wide, rest, way, 160] : [176, 171, 162, 144]); L.push(Math.abs(ny) > .97 * size ? 236 : 225, Math.min(255, (peak - y) / 2), id & 255, id >> 8); } for (let i = 2; i < c.length; i++) I.push(q, q + i - 1, q + i); }
+    }, corners = ([from, n]) => Array.from({ length: n }, (_, i) => [F[(from + i) * 3], F[(from + i) * 3 + 1], F[(from + i) * 3 + 2]]), whole = f => face(f[7], corners(f), f[2], f[3], f[4]);
+    let slant = 0, big = 0; for (const f of faces) if (f[6] > 60 && f[1] < 9) { big += f[1] - 2; const up = Math.abs(f[3]) / f[6]; if (up > .15 && up < .95 && f[6] > 250) slant += f[6]; }
+    if (!G || !(feet > .3 * round) || slant && big < 500 && tall > 30) { for (const f of faces) if (f[6] > 60 && f[1] < 9) whole(f); return; }   // on legs, no walls at all, or with a large slanting roof
+    const [x0, z0] = G.put(0, 0), [x1, z1] = G.put(1, 0), side = [x1 - x0, z1 - z0].map(q => q / Math.hypot(x1 - x0, z1 - z0)), ways = [side, side.map(q => -q), [-side[1], side[0]], [side[1], -side[0]]], hung = [[], [], [], []];
+    for (const f of faces) if (f[7] && Math.abs(f[3]) < .95 * f[6]) {   // the walls and steep roofs on each side: [style, how much wall, how far out, from, to, foot, top]
+      const a = f[2] * side[0] + f[4] * side[1], b = f[4] * side[0] - f[2] * side[1], way = Math.abs(a) > Math.abs(b) ? a > 0 ? 0 : 1 : b > 0 ? 2 : 3, [c, d] = ways[way], at = [0, 1e9, -1e9, 1e9, -1e9]; for (let i = f[0] * 3; i < (f[0] + f[1]) * 3; i += 3) { const x = F[i], y = F[i + 1], z = F[i + 2], u = z * c - x * d; at[0] += (x * c + z * d) / f[1]; at[1] = Math.min(at[1], u); at[2] = Math.max(at[2], u); at[3] = Math.min(at[3], y); at[4] = Math.max(at[4], y); }
+      if (at[4] - at[3] > 1) hung[way].push([f[7], Math.hypot(f[2], f[4]), ...at]);
+    }
+    if (!hung.some(l => l.length)) { for (const f of faces) whole(f); return; }
+    /** Which style covers most of a stretch of wall between two heights, and how far down its faces there reach: [style, foot], or null. */
+    const sum = new Map(), main = (way, out, a, b, low, high) => {
+      sum.clear(); for (const [id, size, at, from, to, foot, top] of hung[way]) { const up = Math.min(high, top) - Math.max(low, foot); if (up <= 0) continue; const off = (at - out) / SIDE, n = size * up / (top - foot) * Math.max(.02, (Math.min(b, to) - Math.max(a, from)) / Math.max(1, to - from)) / (1 + off * off), l = sum.get(id); if (l) { l[0] += n; l[1] += n * foot; } else sum.set(id, [n, n * foot]); }
+      let best = null, most = 0; for (const [id, [n, foot]] of sum) if (n > most) { most = n; best = [id, foot / n]; } return best;
+    }, most = hung.flat().reduce((p, q) => q[1] > p[1] ? q : p)[0];
+    for (let i = 0; i < w.length; i += 6) {
+      const x = w[i], z = w[i + 1], X = w[i + 2], Z = w[i + 3], h = w[i + 4], way = w[i + 5], [c, d] = ways[way], out = x * c + z * d, u = z * c - x * d, U = Z * c - X * d, a = Math.min(u, U), b = Math.max(u, U), put = (id, low, high) => face(id, [[x, low, z], [X, low, Z], [X, high, Z], [x, high, z]], c, 0, d);
+      const top = main(way, out, a, b, h - STEP, h), from = top?.[1] > 5 && h - top[1] > 5 ? top[1] : 0, rest = main(way, out, a, b, from ? from - 40 : h - 40, from || h) || top || [most];
+      if (from && apart(styles[top[0]], styles[rest[0]])) { put(top[0], from, h); put(rest[0], 0, from); } else put(rest[0], 0, h);   // a crown or a steep roof of its own colour
+    }
+    for (const [i, j, wide, deep, h, f] of lids(G, faces)) face(faces[f][7], [[i, j], [i, j + deep], [i + wide, j + deep], [i + wide, j]].map(q => { const [x, z] = G.put(...q); return [x, h, z]; }), 0, 1, 0);
+    const { nu, nw, W, H, du, dw } = G, under = (x, z) => { const i = Math.floor(((x - x0) * side[0] + (z - z0) * side[1]) / du), j = Math.floor(((z - z0) * side[0] - (x - x0) * side[1]) / dw); return i < 0 || j < 0 || i >= nu || j >= nw ? 0 : H[(j + 1) * W + i + 1]; };
+    if (tall >= 45) for (const f of faces) if (!f[5]) {   // spires and masts are too thin for the grid
+      let a = 1e9, b = -1e9, d = 1e9, e = -1e9, g = 1e9, h = -1e9; for (let i = f[0] * 3; i < (f[0] + f[1]) * 3; i += 3) { a = Math.min(a, F[i]); b = Math.max(b, F[i]); d = Math.min(d, F[i + 1]); e = Math.max(e, F[i + 1]); g = Math.min(g, F[i + 2]); h = Math.max(h, F[i + 2]); }
+      if (e > .88 * tall && e > under((a + b) / 2, (g + h) / 2) + STEP && (Math.hypot(b - a, h - g) < 9 ? e - d > 10 : f[6] > 40)) whole(f);
+    }
+  });
+  return shapes.map(({ P, W, L, A, I }) => I.length ? { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index: new (P.length < 196608 ? Uint16Array : Uint32Array)(I) } : null);
+}
