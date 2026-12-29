@@ -3,9 +3,10 @@
 // Two kinds: the great bridges, each made from a row of numbers (towers, cables, trusses, arches) along a straight line, in pieces of about 150 m with a plain and a detailed form;
 // and all other raised decks, which follow the city's outlines, in squares of 1000 m. Heights are measured; members, columns, lamps and lanes are ours, after photographs and published sizes.
 import earcut from '../vendor/earcut.js';
+import { finer } from './great-bridges.js';
 
 /** What a face is made of. The shader in bridges.js looks at this. */
-export const MADE = { STEEL: 0, CONCRETE: 1, STONE: 2, ROAD: 3, WOOD: 4, PATH: 5, RAILING: 6, TRUSS: 7, LAMP: 8, UNDER: 9, SIGN: 10, LACE: 11, FENCE: 12, MARKS: 13, GREEN: 14, TRACK: 15, BEACON: 16, CABLE: 17 };
+export const MADE = { STEEL: 0, CONCRETE: 1, STONE: 2, ROAD: 3, WOOD: 4, PATH: 5, RAILING: 6, TRUSS: 7, LAMP: 8, UNDER: 9, SIGN: 10, LACE: 11, FENCE: 12, MARKS: 13, GREEN: 14, TRACK: 15, BEACON: 16, CABLE: 17, WIRE: 18 };   // WIRE: hangers and stays, which may fade more than a cable from afar
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { min, max, abs, hypot, floor, ceil, round, sqrt, sign, cos, sin, PI } = Math;
 export const TILE = 1000;
 const chance = (x, y) => { const v = sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - floor(v); }, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(...v) || 1; return v.map(q => q / l); };
@@ -179,18 +180,20 @@ const TOWERS = {
   smooth(g, s, H, deck) { g.color('#99968f', CONCRETE); g.block(s, 0, -1, 7, 15, 38, 13, 36); const o = max(...g.b.cables), top = H - 1.5; portal(g, s, 7, top, [o + .9, o, 4.6, 6.4, 4.8], [[top - 9, top - 1.6, 9], [deck - (g.b.truss || 3) - 8.5, deck - (g.b.truss || 3) - 3, 5]], STEEL, { cap: 1.6 }); },
 };
 
+finer.kit = { MADE, TOWERS, portal, crossed, steps, cable };   // great-bridges.js builds with these
 /** The big parts of a great bridge, always drawn: towers, piers, cables, hangers and anchorages. */
 function frame(g, fine) {
   const { b } = g, deck = s => g.high(s), low = b.truss ? b.truss * (1 - (b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0)) : 3.4;
+  finer.more(g, fine);
   if (b.kind === 'hung') {
-    for (const [s, H] of b.towers) TOWERS[b.tower](g, s, H, deck(s), fine); const at = cable(b, g), [e0, e1] = b.ends;
-    for (const o of b.cables) { g.color(b.tower === 'stone' ? '#9b8f86' : b.paint, CABLE, 1.02); for (const [a, c] of [[e0, b.towers[0][0]], [b.towers[0][0], b.towers[1][0]], [b.towers[1][0], e1]]) g.rope(steps(a, c, fine ? 9 : 20).map(s => g.spot(s, o, at(s))), b.thick / 2, fine ? 8 : 5); }
-    const every = b.every < 5 && !fine ? b.every * 2 : b.every; g.color(b.tower === 'stone' ? '#a5968b' : '#8d9291', CABLE); for (const o of b.cables) for (let s = ceil(e0 / every) * every; s < e1; s += every) {
+    for (const [s, H] of b.towers) (finer.tower(b) || TOWERS[b.tower])(g, s, H, deck(s), fine); const at = cable(b, g), [e0, e1] = b.ends;
+    for (const o of b.cables) { g.color(b.rope?.[0] || (b.tower === 'stone' ? '#9b8f86' : b.paint), CABLE, 1.02); for (const [a, c] of [[e0, b.towers[0][0]], [b.towers[0][0], b.towers[1][0]], [b.towers[1][0], e1]]) g.rope(steps(a, c, fine ? 9 : 20).map(s => g.spot(s, o, at(s))), b.thick / 2, fine ? 8 : 5); }
+    const every = b.every < 5 && !fine ? b.every * 2 : b.every; g.color(b.rope?.[1] || (b.tower === 'stone' ? '#a5968b' : '#8d9291'), MADE.WIRE); for (const o of b.cables) for (let s = ceil(e0 / every) * every; s < e1; s += every) {
       if (b.straight && (s < b.towers[0][0] || s > b.towers[1][0]) || b.towers.some(t => abs(t[0] - s) < 5)) continue; const h = at(s), d = deck(s) + (b.truss ? b.truss - low : 0) - .2; if (h === null || h < d + .6) continue; g.beam([s, o, d], [s, o, h], fine ? .07 : .09, fine ? .07 : .09, g.O); }
     if (b.stays) for (const [t, H] of b.towers) for (const o of b.cables) for (const q of [-1, 1]) for (let k = 2; k < 27; k += fine ? 1 : 2) { const s = t + q * k * 4.6; g.beam([t + q * 5, o, H - 4.5 - k * .1], [s, o, deck(s) + 1.5], .06, .06, g.O); }
     if (b.slant) for (const [t, H] of b.towers) for (const o of b.cables) for (const q of [-1, 1]) g.beam([t, o, H - 4], [t + q * 95, o, deck(t + q * 95) + .5], .16, .16, g.O);
     for (const o of [b.cables[0], b.cables.at(-1)]) for (let s = e0 + 8; s < e1; s += 13) { const h = at(s); if (h !== null) g.lights.push(...g.spot(s, o, h + .5), 2); }
-    const rock = b.tower === 'stone' || b.tower === 'steel' || b.tower === 'lattice'; for (const [s, q] of [[b.s[0], -1], [b.s[1], 1]]) { const h = deck(s) - low - .3; if (h < 6) continue; g.color(rock ? '#8c8780' : '#a5a198', rock ? STONE : CONCRETE); const L = b.tower === 'stone' ? 34 : 46, m = s + q * (L / 2 - 14), w = b.half * 2 + 5; if (rock) for (const e of [-1, 1]) { const arches = [-1, 1].map(k => g.arch(m + k * L * .24, L * .13, 0, h * .42, h * .62)); g.wall([[m - L / 2, 0], [m + L / 2, 0], [m + L / 2, h], [m - L / 2, h]], arches, e * (w / 2 - 2), 4, false); }
+    const rock = b.tower === 'stone' || b.tower === 'steel' || b.tower === 'lattice'; for (const [s, q] of [[b.s[0], -1], [b.s[1], 1]]) { const h = deck(s) - low - .3; if (h < 6 || finer.anchor(g, s, q, h)) continue; g.color(rock ? '#8c8780' : '#a5a198', rock ? STONE : CONCRETE); const L = b.tower === 'stone' ? 34 : 46, m = s + q * (L / 2 - 14), w = b.half * 2 + 5; if (rock) for (const e of [-1, 1]) { const arches = [-1, 1].map(k => g.arch(m + k * L * .24, L * .13, 0, h * .42, h * .62)); g.wall([[m - L / 2, 0], [m + L / 2, 0], [m + L / 2, h], [m - L / 2, h]], arches, e * (w / 2 - 2), 4, false); }
       g.block(m, 0, -.2, h, L - (rock ? 1 : 0), w - (rock ? 8 : 0), L - (rock ? 1 : 0), w - (rock ? 8 : 0)); if (rock) { g.color('#a09a90', STONE); g.block(m, 0, h - 1.4, h - .1, L + 1.4, w + 1.4); } }
     for (const s of b.piers || []) { const h = deck(s) - low; g.color(b.paint, STEEL); for (const q of [-1, 1]) for (const e of [-1, 1]) g.beam([s + e * 2.4, q * 10, 0], [s + e * 1.5, q * 9.4, h], .9, .9, g.O); for (let k = 0; k < 3; k++) { crossed(g, s, -9.7, 9.7, k * h / 3, (k + 1) * h / 3, .4); for (const q of [-1, 1]) g.beam([s - 2.2, q * 9.8, k * h / 3], [s + 1.8, q * 9.8, (k + 1) * h / 3], .35, .35, g.O); } }
   }
@@ -226,7 +229,7 @@ function frame(g, fine) {
 
 /** The long parts of a great bridge between s0 and s1: decks and trusses. */
 function stretch(g, s0, s1, fine) {
-  const { b } = g, deck = s => g.high(s); if (!g.coarse) lanes(g, s0, s1, fine);
+  const { b } = g, deck = s => g.high(s); if (!g.coarse) { lanes(g, s0, s1, fine); finer.along(g, s0, s1, fine); }
   if (s1 <= b.s[0] || s0 >= b.s[1]) {   // the made-up way down
     const w = max(...b.decks.map(d => d[1])) - 1, v = min(...b.decks.map(d => d[0])) + 1, m = (v + w) / 2; for (const s of steps(s0, s1, 37.5).slice(0, -1)) { const h = deck(s) - 1.6; if (h < 5) continue; g.color('#a19d94', CONCRETE); g.block(s, m, h - 1.7, h, 2, w - v); for (const o of w - v > 16 ? [v + 3, m, w - 3] : [v + 2.5, w - 2.5]) g.block(s, o, -.3, h - 1.7, 1.7, 1.9); }
     g.color('#a19c91', CONCRETE); for (let s = s0; s < s1; s += 10) { const h = min(deck(s), deck(s + 10)); if (h > .8 && h < 7) g.block(s + 5, m, -.3, h - .6, 10, w - v + 1.4); }
@@ -270,7 +273,7 @@ function afar(b) {
   }
   if (b.kind !== 'hung') { frame(g, false); stretch(g, ...b.s, false); return g.geometry(); } stretch(g, ...b.s, false); const at = cable(b, g), [e0, e1] = b.ends, wide = max(...b.cables.map(abs));
   for (const [s, H] of b.towers) {
-    const h = deck(s); if (b.tower === 'stone') { g.color('#86878a', STONE); g.block(s, 0, -1, h - .5, 18, 43); g.wall([[-20.3, h - .5], [20.3, h - .5], [20, H], [-20, H]], [-8.05, 8.05].map(o => g.arch(o, 5.15, h - .4, h + 19.5, h + 35.2, true, 6)), s, 14); continue; }
+    const h = deck(s); if (b.tower === 'stone') { g.color(b.stone?.[0] || '#86878a', STONE); g.block(s, 0, -1, h - .5, 18, 43); g.wall([[-20.3, h - .5], [20.3, h - .5], [20, H], [-20, H]], [-8.05, 8.05].map(o => g.arch(o, 5.15, h - .4, h + 19.5, h + 35.2, true, 6)), s, 14); continue; }
     const w = { steel: 8.5, lattice: 4, gwb: 10, triborough: 4 }[b.tower] || 5, o = b.tower === 'gwb' ? 19 : b.tower === 'steel' ? 10.3 : wide, deep = b.tower === 'gwb' ? 15 : 7, t = H - 4; g.color('#99968f', CONCRETE); g.block(s, 0, -1, 6, deep * 1.8, o * 2 + w * 1.6);
     g.color(b.paint, STEEL); for (const q of [-1, 1]) g.block(s, q * o, 6, t, deep, w, deep * .75, w * .9); for (const [y, d] of [[t, 7], [(t + h) / 2 + 6, 4], [h - 4, 5], [h / 2, 3]]) g.block(s, 0, y - d, y, deep * .6, o * 2);
   }
@@ -278,7 +281,7 @@ function afar(b) {
   return g.geometry();
 }
 /** The great bridges for phones, from site/data/bridges-far.json: what plan() says, and the shape of each. */
-export function distant(file) { return { ...plan({ ...file, tiles: {}, signs: [] }), shapes: file.great.map(afar) }; }
+export function distant(file) { return { ...plan({ ...file, tiles: {}, signs: [] }), shapes: file.great.map(b => afar(finer.fix(b))) }; }
 
 /** Where someone can stand on a great bridge, as [from, to, height above the deck] across it: its walkways, else the edges of its upper road. */
 function ledges(b) {
@@ -290,7 +293,7 @@ export function plan(file) { return { great: file.great.map(b => { const [a, c] 
 /** How far a deck goes. */
 const span = ({ s: [a, c], out }, dh) => out && dh >= 0 ? out[0] < 0 ? [a - out[1], c] : [a, c + out[1]] : [a, c];
 export function great(file, k, piece, fine) {
-  const g = new Bridge(file.great[k]); if (piece) { stretch(g, ...piece, fine); return g.geometry(); } frame(g, fine);
+  const g = new Bridge(finer.fix(file.great[k])); if (piece) { stretch(g, ...piece, fine); return g.geometry(); } frame(g, fine);
   const traffic = g.b.decks.filter(d => d[2] === 0).map(([o0, o1, , dh, lanes, way]) => ({ lanes, wide: o1 - o0, way, path: steps(...span(g.b, dh), 20).flatMap(s => { const [x, h, z] = g.spot(s, (o0 + o1) / 2, g.high(s) + dh); return [x, -z, h]; }) })); return Object.assign(g.geometry(), { traffic });
 }
 
