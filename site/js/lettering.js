@@ -4,6 +4,7 @@
 // Where the drawn wall has windows behind the words, the file gives a colour for a plain panel behind them (a stone tablet, a dark fascia).
 // The words are drawn with the letters and the material of the shop signs (signs.js) and hang in their group, so they come and go with them. Without the file nothing is drawn.
 import * as THREE from 'three';
+import { hushed } from './famous-list.js';
 import { Flat } from './flat.js';
 
 const PART = 400, IN = 2.5, [BOLD, NARROW, SERIF, , FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6];
@@ -32,6 +33,7 @@ export class Lettering {
   read(list) {
     const parts = new Map();
     for (const [x, y, z, turn, wide, tall, kind, face, colour, night, text, panel] of list) {
+      if (hushed(x, y)) continue;   // a famous building says it in stone itself (`quiet` in famous-list.js)
       const a = Math.floor(x / PART), b = Math.floor(y / PART), key = a + '_' + b; let p = parts.get(key); if (!p) parts.set(key, p = { x: a * PART, y: b * PART, list: [] });
       p.list.push({ x: x - p.x, y: y - p.y, z, turn: turn * Math.PI / 180, wide, tall, kind, face, colour: new THREE.Color('#' + colour), night, text, panel: panel && new THREE.Color('#' + panel) });
     }

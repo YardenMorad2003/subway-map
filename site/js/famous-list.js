@@ -4,7 +4,7 @@
 // cut: the detail replaces the simple walls up to this height (m); above it the simple ones stay. Whatever build() draws must close up with them there.
 // tops: roofs of the simple building that begin above this height (m) stay, too; upright walls don't.
 // bins: houses of the city's own shapes (data/d/) whose walls step aside for it, each as its first corner [x, y] in metres.
-// quiet: [x0, y0, x1, y1] in the building's own axes: shop signs in there are left out, because they would hang in a portico or say what the detail says in stone.
+// quiet: [x0, y0, x1, y1] in the building's own axes: shop signs and the words of lettering.js in there are left out, because they would hang in a portico or say what the detail says in stone.
 // takes: boxes [x0, y0, z0, x1, y1, z1] in the building's own axes, for a house of which only one side is drawn in detail: walls outside of them stay.
 // bare: what must go whatever it is and however high: roofs too: true for all of them, or boxes [x0, y0, z0, x1, y1, z1] in the building's own axes.
 export const FAMOUS = [
@@ -42,6 +42,25 @@ export const FAMOUS = [
   { name: 'Statue of Liberty', file: 'brooklyn', draw: 'libertyPedestal', x: -7989.9, y: -4524.2, turn: 32.7, r: 66, cut: 47 },
   { name: 'Seagram Building', file: 'brooklyn', draw: 'seagram', x: -1858.9, y: 3153.4, turn: -28.66, r: 66, cut: 147 },
   { name: 'Lever House', file: 'brooklyn', draw: 'leverHouse', x: -1935.5, y: 3287.1, turn: -29.03, r: 44, quiet: [24, 0, 34, 16] },
+  { name: 'Apollo Theater', file: 'uptown', draw: 'apollo', x: 11.5, y: 8901.7, turn: -29.24, r: 44, takes: [[-14.3, -41.5, -1, 1.8, -36.6, 99]] },
+  { name: 'The Ansonia', file: 'uptown', draw: 'ansonia', x: -2716.7, y: 5568.5, turn: -29.24, r: 52, cut: 9.3 },
+  { name: 'Cathedral of St. John the Divine', file: 'uptown', draw: 'stJohn', x: -983.4, y: 8196, turn: -29.24, r: 100, takes: [[-89.5, -38, -1, -85.4, 20, 99]] },
+  { name: 'James A. Farley Building (Moynihan Train Hall)', file: 'uptown', draw: 'farley', x: -3876.4, y: 2391.8, turn: -29.24, r: 135, takes: [[112.6, -59.6, -1, 128, 60, 99]], quiet: [112, -60, 130, 60] },
+  { name: 'New York County Courthouse', file: 'uptown', draw: 'countyCourt', x: -4354.3, y: -1741.4, turn: -15.67, r: 72, takes: [[-63.5, -25.5, -1, -38.2, 20.7, 99]], quiet: [-64, -25, -38, 20] },
+  { name: 'Tweed Courthouse', file: 'uptown', draw: 'tweed', x: -4694.3, y: -1847.3, turn: -119.24, r: 62, takes: [[-39, -10, -1, -27.3, 10.2, 99]], quiet: [-39, -10, -27, 10] },
+  { name: 'Low Library', file: 'uptown', draw: 'low', x: -1000, y: 8687.3, turn: 60.76, r: 60, takes: [[-43.5, -20.6, -1, -29.3, 20.6, 99]], quiet: [-43.5, -20, -29, 20] },
+  { name: 'Brooklyn Museum', file: 'uptown', draw: 'brooklynMuseum', x: -1160, y: -6558.4, turn: -105.14, r: 110, takes: [[-53.8, -24.2, -1, -45.9, 7, 99]] },
+  { name: 'New-York Historical Society', file: 'uptown', draw: 'historical', x: -2050, y: 5475.9, turn: 150.76, r: 50, takes: [[-29.6, -14.2, -1, -26.9, 14.2, 99]] },
+  { name: 'Metropolitan Opera House', file: 'uptown', draw: 'opera', x: -2932.2, y: 4755, turn: -29.24, r: 90, takes: [[67.6, -21.6, -1, 69.6, 31.8, 99]] },
+  { name: 'Bowery Savings Bank (Capitale)', file: 'uptown', draw: 'bowerySavings', x: -3818.8, y: -1236.2, turn: 163.06, r: 45, cut: 15.6, takes: [[-34.5, -11.2, -1, -31, 4.8, 99]], quiet: [-35, -11, -31, 4.5] },
+  { name: 'Gould Memorial Library', file: 'uptown', draw: 'gould', x: 3051.2, y: 14293.3, turn: 154.06, r: 45, takes: [[-29.5, -10, -1, -23.5, 8.3, 99]] },
+  { name: "Macy's Herald Square", file: 'uptown', draw: 'macys', x: -3300.6, y: 2311.6, turn: -29.24, r: 125, cut: 10.8 },
+  { name: 'Federal Reserve Bank of New York', file: 'uptown', draw: 'fed', x: -4948.6, y: -2401.9, turn: -29.24, r: 80, cut: 13.9 },
+  { name: 'Cooper Union Foundation Building', file: 'uptown', draw: 'cooperUnion', x: -3422.4, y: -66.7, turn: -29.24, r: 40, cut: 10.2 },
+  { name: 'Saks Fifth Avenue', file: 'uptown', draw: 'saks', x: -2276.3, y: 3112.3, turn: -29.24, r: 48, cut: 10.6 },
+  { name: 'Tiffany & Co.', file: 'uptown', draw: 'tiffany', x: -2008.9, y: 3620.4, turn: -29.24, r: 28, cut: 10.4 },
+  { name: "Bloomingdale's, 59th Street", file: 'uptown', draw: 'bloomingdales', x: -1451.3, y: 3577.2, turn: -29.24, r: 75, cut: 10 },
+  { name: 'Temple Emanu-El', file: 'uptown', draw: 'emanuEl', x: -1651.6, y: 4224.1, turn: -29.24, r: 50, takes: [[-39.6, -17.4, -1, -38.3, 4.5, 99]] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
