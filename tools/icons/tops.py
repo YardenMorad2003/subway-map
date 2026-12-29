@@ -35,7 +35,7 @@ def walls(b):
 
 def dress(all_):
     """Puts the tops on; build.py calls it for all drawn buildings together."""
-    f = HERE + '/tops.json'; g = HERE + '/machines-lower.json'; held = {k: v for q in (f, g) if os.path.exists(q) and os.environ.get('TOPS') != '0' for k, v in json.load(open(q)).items()}; boxes = 0   # the second one from heights.py
+    f = HERE + '/tops.json'; g = HERE + '/machines-lower.json'; h = HERE + '/machines-uptown.json'; held = {k: v for q in (f, g, h) if os.path.exists(q) and os.environ.get('TOPS') != '0' for k, v in json.load(open(q)).items()}; boxes = 0   # the second one from heights.py, the third from uptown_tops.py
     for b in all_:
         t = held.get(b.name)
         if not t or b.name in BY_HAND or np.hypot(b.x - t['at'][0], b.y - t['at'][1]) > 1: continue
