@@ -328,9 +328,11 @@ export class Trains {
       if (!seen && D > shady + p.length) { if (!force && t !== chosen) { const r = p.length + 60; t.rest = 4 + p.i % 4; t.box = [a.x - r, a.y - r, a.x + r, a.y + r, top]; } continue; }   // it rests for a few pictures, unless the view turns to it
       const far = D > 5500, simple = D > shady + p.length, cars = far ? 3 : p.cars, len = p.length / cars, gap = far ? 0 : .55, col = this.colors.get(t.run.route) || this.colors.get(p.route), look = this.real && D < this.reach + p.length;
       if (look) { const ms = performance.now(), i = t.info || t, stop = i.state === 'station' && !(i.left > 1.5); t.open = Math.max(0, Math.min(1, (t.open || 0) + (stop ? 1 : -1) * Math.min(.3, (ms - (t.opened || ms)) / 1500))); t.opened = ms; const isle = stop && this.net.stations[p.stops[i.next]]?.island; t.left = isle && leftSide(isle, laneAt(p, t.d)) ? 1 : stop ? 0 : t.left || 0; } else { t.open = 0; t.opened = 0; }   // doors slide open at a platform
+      const at = t.info || t, parked = at.state === 'station' && (at.next === 0 || at.next === p.stops.length - 1);   // waiting at its first or last stop
       for (let c = 0; c < cars && n < this.max && f < this.max; c++) {
         this.place(p, t.d - c * len - gap / 2, ls, a); this.place(p, t.d - (c + 1) * len + gap / 2, ls, b);
-        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, up = rise < 1 && t !== chosen && under(p, t.d - (c + .5) * len) ? rise : 1, h = (1 + (w - 1) * .7) * up, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
+        // A train that waits under the street at its first or last stop, shown from high up beside real streets, is a low and quiet shape in its line's colour, not a loud bar lying on the road.
+        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, below = (rise < 1 || this.real) && t !== chosen && under(p, t.d - (c + .5) * len), up = below ? rise : 1, faint = below && this.real && parked ? .4 : 0, h = (1 + (w - 1) * .7) * up * (faint ? .4 : 1), kr = col.r + (.2 - col.r) * faint, kg = col.g + (.2 - col.g) * faint, kb = col.b + (.21 - col.b) * faint, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
         if (up < .03) continue;   // in its tunnel, and the visitor stands in the street above; from higher up the map shows every train
         if (dark && D < 3000) { if (ends & 1) lamp(a.x, a.h, -a.y, dx, dz, w, true); if (ends & 2) lamp(b.x, b.h, -b.y, -dx, -dz, w, false); }
         // A car close by goes into the lists of its kind, and waits to be added to the plain ones for its shadow.
@@ -340,11 +342,11 @@ export class Trains {
         T[o + 4] = 0; T[o + 5] = h; T[o + 6] = 0; T[o + 7] = 0;
         T[o + 8] = dx; T[o + 9] = dy; T[o + 10] = dz; T[o + 11] = 0;
         T[o + 12] = b.x; T[o + 13] = b.h + .1; T[o + 14] = -b.y; T[o + 15] = 1;
-        if (T === FM) { FC[f * 3] = col.r; FC[f * 3 + 1] = col.g; FC[f * 3 + 2] = col.b; FE[f++] = ends; continue; }
-        if (!late) { C[n * 3] = col.r; C[n * 3 + 1] = col.g; C[n * 3 + 2] = col.b; E[n++] = ends; continue; }
-        T[o + 16] = col.r; T[o + 17] = col.g; T[o + 18] = col.b; T[o + 19] = ends; if (!own || !seen || -(mx * e[8] + my * e[9] + mz * e[10]) < -16) continue;   // behind the camera: only its shadow
+        if (T === FM) { FC[f * 3] = kr; FC[f * 3 + 1] = kg; FC[f * 3 + 2] = kb; FE[f++] = ends; continue; }
+        if (!late) { C[n * 3] = kr; C[n * 3 + 1] = kg; C[n * 3 + 2] = kb; E[n++] = ends; continue; }
+        T[o + 16] = kr; T[o + 17] = kg; T[o + 18] = kb; T[o + 19] = ends; if (!own || !seen || -(mx * e[8] + my * e[9] + mz * e[10]) < -16) continue;   // behind the camera: only its shadow
         const q = this.kind(kindOf(t.run.route, p.carLength, c)), m = d < this.fine && q[0].count < q[0].most ? q[0] : q[1], i = m.count; if (i >= m.most) continue; m.count++;
-        for (let k = 0; k < 16; k++) m.instanceMatrix.array[i * 16 + k] = T[o + k]; m.instanceColor.array[i * 3] = col.r; m.instanceColor.array[i * 3 + 1] = col.g; m.instanceColor.array[i * 3 + 2] = col.b;
+        for (let k = 0; k < 16; k++) m.instanceMatrix.array[i * 16 + k] = T[o + k]; m.instanceColor.array[i * 3] = kr; m.instanceColor.array[i * 3 + 1] = kg; m.instanceColor.array[i * 3 + 2] = kb;
         const O = m.own.array; O[i * 4] = ends; O[i * 4 + 1] = this.signs.bullet(t.run.route); O[i * 4 + 2] = d < 220 ? this.signs.name(p.head) : 0; O[i * 4 + 3] = ((p.i * 7 + (t.run.dep?.[0] || 0) / 30 + c * 13) % 200 | 0) + 256 * Math.round((t.open || 0) * 15) + 4096 * (t.left || 0);
       }
     }
