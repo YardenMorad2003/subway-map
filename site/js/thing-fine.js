@@ -148,6 +148,14 @@ export const BINS = KINDS.length; KINDS.push({ name: 'wheeled bins', draw: (k, f
   });
   bin(-.36, 0, .06, '#2c2e30', '#2c2e30'); bin(.34, .03, -.09, '#2f3133', '#1f4f8f', true); bin(1.02, -.02, .2, '#4a3524', '#5a3d26');
 } });
+/** Steel barriers of the kind that line a busy curb for a parade or a queue: two hooked together, the second a little out of line. 2.3 m long and 1.1 m high as they commonly are; where they stand is made up. */
+export const CROWD = KINDS.length; KINDS.push({ name: 'crowd barriers', draw: (k, fine) => {
+  const steel = '#9da2a5', L = 1.15, one = () => { if (!fine) { for (const y of [.20, 1.09]) k.box(-.02, .02, y - .02, y + .02, -L, L, steel, METAL, 'zZ'); for (let i = 0; i < 5; i++) { const z = -L + i * L / 2; k.box(-.015, .015, i % 4 ? .2 : 0, 1.09, z - .015, z + .015, steel, METAL, 'yY'); } return; }   /* from afar the frame and a few bars: a whole sheet would be a wall */
+    k.pipe([[0, .16, -L], [0, 1.08, -L], [0, 1.1, -L + .03], [0, 1.1, L - .03], [0, 1.08, L], [0, .16, L]], .019, 5, steel, METAL); k.pipe([[0, .20, -L], [0, .20, L]], .016, 4, steel, METAL);
+    for (let i = 1; i < 16; i++) { const z = -L + i * 2 * L / 16; k.box(-.007, .007, .20, 1.09, z - .007, z + .007, steel, METAL, 'yY'); }
+    for (const z of [-L + .28, L - .28]) { k.box(-.28, .28, 0, .012, z - .03, z + .03, '#7d8285', METAL, 'y'); k.box(-.012, .012, .012, .2, z - .02, z + .02, '#7d8285', METAL, 'yY'); } k.box(-.004, .004, .62, .80, -.16, .16, '#e8e5d8', SIGN); };
+  k.put(0, 0, -1.19, 0, one); k.put(.05, 0, 1.17, -.07, one);
+} });
 /** Is a place, in the map's metres, in New Jersey, and not in the middle of Hoboken, Jersey City or Newark, where the wires lie under the street? The line follows the middle of the Hudson, the Kill van Kull and the Arthur Kill roughly. */
 export function wired(x, y) {
   const lon = -73.95 + x / 84478, lat = 40.73 + y / 111049, line = [[40.5, -74.25], [40.64, -74.2], [40.645, -74.045], [40.7, -74.045], [40.7, -74.027], [40.75, -74.015], [40.8, -73.984], [40.85, -73.954], [41., -73.89]]; let west = -74.3;
