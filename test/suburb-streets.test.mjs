@@ -43,7 +43,7 @@ test('a highway with a ramp gets lanes, a barrier, a board, and no curb', () => 
   const b = packed({ streets: [{ a: 6 | 8, wide: 14.4, p: [200, 500, 900, 500] }, { a: 6 | 8, wide: 14.4, p: [900, 500, 1700, 500] }, { a: 7 | 8, wide: 6.6, p: [900, 500, 1100, 480, 1300, 420] }], masts: [[300, 300, 64]], boards: [[914, 489, 128, 'EXIT 9|NJ 18|New Brunswick']] });
   const v = read(b); assert.deepEqual(v.masts, [[300, 300, Math.PI / 2]]); assert.equal(v.boards[0][3], 'EXIT 9|NJ 18|New Brunswick');
   const out = suburb(b, { at: [0, 0] }), A = out.about; assert.ok(out.position.every(Number.isFinite)); for (let i = 0; i < A.length; i += 4) assert.notEqual(A[i], FACE, 'no curb stone on a highway');
-  assert.ok(out.walls.length >= 8, 'a barrier along both pieces of the highway'); assert.equal(out.boards.length, 1); const kinds = []; for (let i = 0; i < out.sort.length; i += 4) kinds.push(out.sort[i]);
+  assert.ok(out.walls.length >= 8, 'a barrier along both pieces of the highway'); assert.equal(out.poles.length, 0, 'no wooden poles along a highway'); assert.equal(out.boards.length, 1); const kinds = []; for (let i = 0; i < out.sort.length; i += 4) kinds.push(out.sort[i]);
   assert.ok(kinds.filter(k => k === 1).length >= 4, 'dashes between three lanes'); assert.ok(kinds.includes(0), 'a white line before the shoulder'); assert.ok(kinds.includes(2), 'a yellow line on the left');
   const things = []; for (let i = 0; i < out.along.length; i += 5) things.push(out.along[i]); assert.ok(things.includes(1), 'the signal mast'); assert.ok(!things.includes(0), 'no lamps'); assert.ok(out.ways.length >= 2, 'lanes for cars');
 });
@@ -55,7 +55,7 @@ test('the roof of a mall gets rows of machines, all of them on the roof', async 
 test('a back yard: a fence along the back, one side and a shed, all within the yard', async () => {
   const { shapes } = await import('../site/js/suburb-yard-shapes.js'), yard = (x, y, turn, lb, ls, bits) => [x * 32 & 255, x * 32 >> 8, y * 32 & 255, y * 32 >> 8, turn, lb * 4, ls * 4, bits];
   const out = shapes(new Uint8Array([...yard(500, 400, 0, 20, 10, 0 | 4 | 8 | 32), ...yard(1500, 1400, 64, 16, 8, 2 | 4 | 16)]));
-  assert.equal(out.length, 4); const [a, , , d] = out; assert.equal(a.P.length, (2 * 6 + 5 * 6) * 3, 'two sheets and a shed'); assert.equal(d.P.length, 2 * 5 * 6 * 3, 'two hedges'); assert.equal(a.P.length, a.N.length); assert.equal(a.P.length, a.C.length);
+  assert.equal(out.length, 4); const [a, , , d] = out; assert.equal(a.P.length, ((8 + 4) * 6 + 5 * 6) * 3, 'panels of two fences and a shed'); assert.equal(d.P.length, ((7 + 4) * 3 + 2 * 2) * 6 * 3, 'two hedges of bushes'); assert.equal(a.P.length, a.N.length); assert.equal(a.P.length, a.C.length);
   for (let i = 0; i < a.P.length; i += 3) { assert.ok(a.P[i] >= 499.9 && a.P[i] <= 520.1 && -a.P[i + 2] >= 399.9 && -a.P[i + 2] <= 410.1, 'the house side is to the left of the back line'); assert.ok(a.P[i + 1] >= 0 && a.P[i + 1] < 3); }
   for (let i = 0; i < d.P.length; i += 3) assert.ok(d.P[i] > 1490 && d.P[i] < 1501 && -d.P[i + 2] > 1399 && -d.P[i + 2] < 1417);
 });

@@ -119,6 +119,13 @@ function dock(k) {
 
 /** Its number in the data and lists. */
 export const DELIVERY = KINDS.length; KINDS.push({ name: 'delivery bike', draw: (k, fine) => { const from = k.list.length; if (fine === 2) { city(k, true); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); } else KINDS[LOCKED].draw(k, fine ? 1 : 0); } });
+const chance = i => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+/** What stands on the sidewalk where goods are moved: a stack of empty pallets and one with a wrapped load (its tone is the thing's own). Made up. Its number in the data and lists. */
+export const PALLETS = KINDS.length; KINDS.push({ name: 'pallets', draw: (k, fine) => {
+  const W = ['#9c8a6c', '#8d7b5c', '#a8987c', '#80705a'], one = (y, tone) => { if (!fine) return; k.box(-.5, .5, y + .118, y + .142, -.6, .6, tone, MATT, 'y'); k.box(-.5, .5, y, y + .02, -.6, .6, tone, MATT, 'Y'); for (const z of [-.55, 0, .55]) k.box(-.5, .5, y + .02, y + .118, z - .045, z + .045, '#756650', MATT, 'yY'); };
+  const n = 6; if (!fine) k.box(-.5, .5, 0, n * .144, -1.33, -.13, W[0], MATT, 'y'); else for (let i = 0; i < n; i++) k.put((chance(i) - .5) * .07, 0, -.73 + (chance(i + 7) - .5) * .08, (chance(i + 3) - .5) * .12, () => one(i * .144, W[i % 4]));
+  k.put(.02, 0, .68, .05, () => { one(0, W[1]); if (!fine) k.box(-.5, .5, 0, .142, -.6, .6, W[1], MATT, 'y'); k.box(-.47, .47, .142, 1.12, -.56, .56, WHITE, PAINT, 'y'); if (fine) { k.box(-.42, .42, 1.12, 1.36, -.50, .34, WHITE, PAINT, 'y'); for (const z of [-.3, .3]) k.box(-.478, .478, .142, 1.125, z - .012, z + .012, '#1c1d1f', MATT, 'y'); k.box(-.475, -.47, .62, .86, -.2, .2, '#f1eee2', SIGN, 'X'); } });
+} });
 /** A wooden utility pole, as along nearly every street of New Jersey: a crossarm with three wires on top, two thicker cables lower down, a grey can on some, and the street's lamp on an arm.
  *  The wires hang from the pole half a lamp's distance to either side (LAMPS in street-shapes.js is 38 m), so those of one pole meet those of the next. All made up: no list says where poles stand. */
 export const WOOD = KINDS.length; KINDS.push({ name: 'wooden pole', draw: (k, fine) => {

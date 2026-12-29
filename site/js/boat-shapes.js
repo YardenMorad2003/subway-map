@@ -3,7 +3,7 @@
 // Every corner has a colour, what it is MADE of, and its place on its wall (metres along, metres up), from which the shader draws windows, railings and containers, so that a deck house costs a few triangles.
 import * as THREE from 'three';
 
-export const MADE = { PAINT: 0, GLASS: 1, WHITE: 2, RED: 3, GREEN: 4, OWN: 5, RAIL: 6, PANES: 7, TALL: 8, SAIL: 9, BOXES: 10, DECK: 11, RUBBER: 12, HULL: 13, PORTS: 14 };
+export const MADE = { PAINT: 0, GLASS: 1, WHITE: 2, RED: 3, GREEN: 4, OWN: 5, RAIL: 6, PANES: 7, TALL: 8, SAIL: 9, BOXES: 10, DECK: 11, RUBBER: 12, HULL: 13, PORTS: 14, NET: 15 };
 const M = MADE, rgb = c => { const v = parseInt(c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), 16); return [v >> 16, v >> 8 & 255, v & 255]; };
 
 class Kit {
@@ -138,6 +138,14 @@ const SHAPES = {
     for (const z of [6.5, -6.5]) { k.box(2.8, 9.5, T + 3.6, T + 4.2, z - .25, z + .25, B); k.bar([9.2, T + 3.8, z], [2.8, T + .3, z], .12, B); if (k.fine) { k.bar([9.2, T + 3.6, z], [9.2, 4.2, z], .05, '#2c2c2c'); k.bar([5.5, T + 3.6, z], [5.5, 4.2, z], .05, '#2c2c2c'); } }   // the arms out over the water, and the cables that held the bridge
     k.box(2.5, 11, 3.6, 4.2, -7.5, 7.5, '#3a352f', M.DECK);
   },
+  /** The golf range on its pier at Chelsea Piers: turf, the stalls one hits from, and the tall nets around it. By eye; x runs out along the pier. */
+  range(k) {
+    const G = 1.75, T = G + 43, S = '#2b2e30', X0 = -79, X1 = 89, Z = 17; k.box(X0, X1, G - .4, G + .45, -Z, Z, '#35592e', M.DECK); for (let x = X0 + 30; x < X1 - 10; x += 34) k.box(x, x + .8, G + .45, G + .48, -Z + 1, Z - 1, '#6d8f62');   /* turf, and pale lines every so many yards */
+    for (const [x, z, r] of [[-30, 6, 3.2], [8, -7, 3.6], [48, 4, 4]]) { k.box(x - r, x + r, G + .45, G + .5, z - r, z + r, '#b9b5a2'); k.box(x - r * .55, x + r * .55, G + .5, G + .53, z - r * .55, z + r * .55, '#9c3628'); }   /* targets */
+    for (let f = 0; f < 4; f++) { const y = G + f * 3.4; k.box(-91, X0, y + 3.1, y + 3.4, -Z - 1, Z + 1, '#8d8f8d'); if (k.fine) for (let z = -Z; z <= Z; z += 3.4) k.box(X0 - .5, X0 - .35, y, y + 3.1, z - .08, z + .08, '#55585a'); k.box(-91, -90.6, y, y + 3.1, -Z - 1, Z + 1, '#6c6f70'); } k.box(-91, X0, G + 13.6, G + 14.4, -Z - 1.5, Z + 1.5, '#3b4a63');
+    const posts = []; for (let x = X0; x <= X1 + .1; x += (X1 - X0) / 8) posts.push([x, Z], [x, -Z]); posts.push([X1, 0]); for (const [x, z] of posts) k.box(x - .28, x + .28, G, T, z - .28, z + .28, S);
+    for (const z of [Z, -Z]) { k.quad([X0, G + 1, z], [X1, G + 1, z], [X1, T, z], [X0, T, z], '#565c5a', M.NET); k.box(X0, X1, T - .15, T + .15, z - .12, z + .12, S); } k.quad([X1, G + 1, -Z], [X1, G + 1, Z], [X1, T, Z], [X1, T, -Z], '#565c5a', M.NET); k.box(X1 - .12, X1 + .12, T - .15, T + .15, -Z, Z, S);
+  },
   /** A tanker of 180 m, at anchor. */
   tanker(k) {
     const h = 8; k.hull([[-90, 5, 13, h], [-74, 13, 16, h], [55, 16, 16, h], [74, 9, 14, h + 1], [90, .3, 3, h + 3]], '#7c2f28', { deck: '#8c4a40' }); k.box(-84, -66, h, h + 17, -13, 13, '#eceeec', M.PANES); k.box(-80, -70, h + 17, h + 20, -16, 16, '#eceeec', M.PANES); k.box(-88, -82, h, h + 21, -4, 4, '#2b3038'); k.box(-60, 62, h + 1.4, h + 2.4, -2, 2, '#a9998c'); for (const x of [-30, 6]) k.bar([x, h, 0], [x, h + 14, 0], .5, '#d9d4c8'); if (k.fine) for (let x = -56; x < 60; x += 14) k.box(x, x + .6, h + 1, h + 1.9, -14, 14, '#a9998c'); k.lamps(-72, h + 18, 16, [-75, h + 24]); k.bar([-75, h + 20, 0], [-75, h + 24, 0], .3, '#ddd');
@@ -163,7 +171,7 @@ function sheet(k, a, b, top, belly, colour) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) k.I.push(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j][i], rows[j + 1][i + 1], rows[j + 1][i]);
 }
 /** Half length and half width of each, for wakes. */
-export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], cruise: [146, 19], gantry: [16, 14], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
+export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], cruise: [146, 19], gantry: [16, 14], range: [91, 19], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
 /** @param fine with railings, seats and small parts */
 export function boat(kind, fine) { const k = new Kit(fine); SHAPES[kind](k); return k.done(); }
 /** A floating landing with its roof, bridge to the shore and posts: x along the quay, the bridge runs to -z, `out` metres long. */
