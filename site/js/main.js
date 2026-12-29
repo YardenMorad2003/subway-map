@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from '../vendor/MapControls.js';
-import { Network, toXY, bullet, serves, tunnels } from './network.js';
+import { Network, toXY, bullet, serves, tunnelsGently } from './network.js';
 import { Timetable, newYork } from './timetable.js';
 import { join, isRail } from './rail.js';
 import { Live } from './live.js';
@@ -32,6 +32,7 @@ import { Careful } from './careful.js';
 import { LADDER, Pace } from './pace.js';
 import { Night } from './night.js';
 import { Sooner } from './sooner.js';
+import { art } from './car-paint.js';
 import { Ready } from './ready.js';
 import { breath } from './helper.js';
 import { touch, small } from './small.js';
@@ -294,11 +295,11 @@ const moving = ms => !!(S.fly || S.ride || fingers.active || keys.active || week
 const pixels = v => { sharp = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight, false); };
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 /** Behind the loading screen nobody sees the pictures. They are drawn all the same, since programs and shapes get to the graphics card with them, but until the drawn buildings stand the building of the city gets twice the time that each has taken. */
-let covered = true, rest = 0;
-const drive = ms => { if (!covered) return frame(ms); const from = performance.now(); if (from < rest && !city.drawn) return; frame(ms); const now = performance.now(); rest = now + 6 * (now - from); };
+let covered = true, rest = 0, gate = null, aheadAt = 0, shown = 0; const SLOW = 150;
+const drive = ms => { if (!covered) return frame(ms); gate?.(); const from = performance.now(); if (from < rest && !city.drawn) { if (rest > 1e8 && from > aheadAt) { ready.ahead(); aheadAt = performance.now() + 400; } return; } frame(ms); shown++; const now = performance.now(); rest = now + (now - from > SLOW && !small ? 1e9 : 6 * (now - from)); };   // where a picture takes that long, without a graphics card for instance, it takes the processors from the workers: none then until the drawn buildings stand
 function frame(ms, force) {
   if (!force && !covered) pace.beat(ms, moving(ms));
-  const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
+  const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return; if (!force) ready.collect();   // first of all, see there
   const dt = Math.max(0, Math.min(.25, (ms - last) / 1000)); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
   if (sec !== ticked) { ticked = sec; sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
   S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600;
@@ -372,7 +373,7 @@ function frame(ms, force) {
 function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
-  city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); city.signs.letters.send(renderer); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); cuts.update(camera, real); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
   platformLife(city.life.moves, tracks?.viaduct); city.life.update(camera, fine, sunny() ? 11 : S.hour);
   city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : city.modest ? 40 : 0, city.life.object.visible ? city.life.moves.far : city.modest ? 40 : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -437,8 +438,9 @@ function top(kind, on) {
 async function flights() {
   const lost = e => console.warn('The airports did not load', e);
   try {
-    const [raw, v] = await Promise.all([fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); }), small ? null : city.harbours.then(w => w.file).catch(lost)]), p = new Planes(raw);
-    if (v) { for (const [code, f] of Object.entries(v.fields)) p.settle(code, f); p.park(); } planes = await p.prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); ready.minor.add(planes.object); if (v) planes.dress(v.fields).then(() => { S.still = performance.now(); }).catch(lost);
+    while (covered) await new Promise(ok => setTimeout(ok, 150));   // the city first: planes are small, and making them holds the page for a moment
+    const [raw, v] = await Promise.all([fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); }), small ? null : city.harbours.then(w => w.file).catch(lost)]), p = new Planes(raw); await breath();
+    if (v) { for (const [code, f] of Object.entries(v.fields)) p.settle(code, f); p.park(); } await breath(); planes = await p.prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); ready.minor.add(planes.object); if (v) planes.dress(v.fields).then(() => { S.still = performance.now(); }).catch(lost);
     $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now();
   } catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
 }
@@ -617,11 +619,10 @@ function input() {
 async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }).catch(e => { e.missing = f; throw e; });
   if (params.get('hills') !== '0' && !small) { const { Hills } = await import('./hills.js'); hills = new Hills(renderer, scene); if (hills.broken) hills = null; else hills.load('data/hills.bin').then(() => { S.still = performance.now(); }, e => console.warn('Hills did not load', e)); }   // a trial, see hills.js; before any drawing program is made
-  city = new City('data/', small, renderer); if (hills) { hills.city = city; city.water.hills = hills; } pace.skip = step => !hills && step === LADDER.findIndex(s => !s.hills); city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
+  city = new City('data/', small, renderer); if (hills) { hills.city = city; city.water.hills = hills; } pace.skip = step => !hills && step === LADDER.findIndex(s => !s.hills); city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); city.earth.hold = () => covered && !small && !city.drawn && performance.now() < 12000; /* the sharper pieces of the photo wait for the drawn buildings: unpacking them takes the processors those need */ if (hills) hills.sent = g => ready.sent.has(g); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
-  await breath(); net = new Network(a); get('data/under.json').then(v => tunnels(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); get('data/cuts.json').then(v => { cuts.build(v, net); city.lawns?.paved.push(...cuts.runs.map(r => r.hole));   // no grass blades or shrubs of the old flat ground in the openings
-    S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
+  await breath(); net = new Network(a); get('data/under.json').then(v => tunnelsGently(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
+  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); if (!small) art.early(false).then(() => { if (art.value) renderer.initTexture(art.value); }).catch(() => {}); if (!small) ready.early([cuts.material, cuts.topMaterial, cuts.lidMaterial, cuts.holeMaterial].filter(Boolean)).catch(() => {}); get('data/cuts.json').then(v => cuts.build(v, net)).then(() => { city.lawns?.paved.push(...cuts.runs.map(r => r.hole)); /* no grass blades or shrubs of the old flat ground in the openings */ S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.object, cuts.object); night = new Night(city.earth.uniforms.uReal, small); scene.add(night.object); ready.minor = new Set([city.shore, city.boats, city.farCars, city.places, city.grounds].map(v => v?.object)); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;
@@ -638,8 +639,9 @@ async function start() {
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
-  for (let i = 0, from = performance.now(), stands = 0; !params.has('still') && performance.now() - from < 10000 && (i < 2 || city.bare || ready.lack && performance.now() - (stands ||= performance.now()) < 2000); i++) await new Promise(ok => setTimeout(ok, 100));   // until there is something to see; what has no program two seconds after the city stands appears a moment later
-  covered = false; $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
+  if (!params.has('still')) await new Promise(ok => { const from = performance.now(); let n = 0, stands = 0; gate = () => { const now = performance.now(); if (!stands && !city.bare) { stands = now; shown = 0; ready.rush = !small; } if (now - from < 10000 && (++n < 3 || !stands || (!shown || ready.lack || ready.queue) && now - stands < 2000)) return; ready.rush = false; gate = null; clearInterval(also); ok(); }; const also = setInterval(() => gate?.(), 1000); });   // until there is something to see; what has no program two seconds after the city stands appears a moment later. Asked before every picture, drawn or not (`drive`), so that a busy page does not keep the loading screen longer than needed. Once the city stands, pictures are drawn behind the screen until one has left nothing out, and on a computer all shapes go to the graphics card with the first, so that nothing pops up afterwards
+  covered = false; S.still = performance.now();
+  $('loading').classList.add('done'); setTimeout(() => $('loading').remove(), 600);
   if (params.has('test')) import('./phone-test.js').then(m => m.tour({ look, renderer, careful, S }));
 }
 start().catch(e => { console.error(e); if (!e.missing && careful.leave('error: ' + String(e?.message).slice(0, 120))) return; $('loading').querySelector('p').textContent = 'The map couldn’t load. Check your connection and reload the page.'; });

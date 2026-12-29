@@ -23,14 +23,21 @@ class Letters {
   constructor(side) {
     this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = this.side = side; this.g = this.canvas.getContext('2d', { willReadFrequently: false }); this.g.textBaseline = 'alphabetic'; this.g.fillStyle = '#fff';
     this.at = new Map(); this.em = side > 1024 ? 48 : 34; this.x = PAD; this.y = 0; this.row = Math.ceil(this.em * 1.34) + PAD; this.g.fillRect(0, 0, 4, 4); this.x = 12;   // a white corner, for the boards
-    this.texture = new THREE.CanvasTexture(this.canvas); this.texture.generateMipmaps = true; this.texture.minFilter = THREE.LinearMipmapLinearFilter; this.texture.anisotropy = 8; this.texture.flipY = false;
+    this.texture = new THREE.CanvasTexture(this.canvas); this.texture.generateMipmaps = true; this.texture.minFilter = THREE.LinearMipmapLinearFilter; this.texture.anisotropy = 8; this.texture.flipY = false; this.source = new THREE.CanvasTexture(this.canvas); this.low = Infinity; this.high = 0;
+  }
+  /** Before a picture: new letters go to the graphics card, and only their rows. The whole picture of 2,048 points a side, sent for every new letter, held the map for a moment each time while flying over streets with shops. */
+  send(renderer) {
+    if (!this.begun && this.side > 1024) { this.begun = true; renderer.initTexture(this.texture); }   // on a computer the empty sheet goes at once, behind the loading screen
+    if (this.high <= this.low) return; const { low, high } = this; this.low = Infinity; this.high = 0;
+    if (!renderer.properties.get(this.texture).__webglTexture) { this.texture.needsUpdate = true; return; }   // not there yet: it goes whole with its first use
+    try { renderer.copyTextureToTexture(this.source, this.texture, new THREE.Box2(new THREE.Vector2(0, low), new THREE.Vector2(this.side, high)), new THREE.Vector2(0, low)); } catch { this.texture.needsUpdate = true; }
   }
   /** Where a letter is in the picture, and how wide it is, 1 being its full height. */
   get(c, face = 0) {
     const key = c + face; let l = this.at.get(key); if (l) return l; this.g.font = FACES[face][0].replace('#', this.em + 'px'); const wide = this.g.measureText(c).width, w = Math.ceil(wide) + PAD * 2; if (this.x + w > this.side) { this.x = 0; this.y += this.row; }
     if (this.y + this.row > this.side) return this.at.get('?0') || { u: 0, v: 0, w: 0, h: 0, wide: .5, pad: 0 };
     if (c.trim()) this.g.fillText(c, this.x + PAD, this.y + this.em + PAD / 2); l = { u: this.x / this.side, v: this.y / this.side, w: w / this.side, h: this.row / this.side, wide: wide / this.em, pad: PAD / this.em, blank: !c.trim() };
-    this.at.set(key, l); this.x += w; this.texture.needsUpdate = true; return l;
+    this.at.set(key, l); this.x += w; this.low = Math.min(this.low, this.y); this.high = Math.max(this.high, Math.min(this.side, this.y + this.row + PAD)); return l;
   }
 }
 

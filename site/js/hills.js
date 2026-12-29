@@ -140,13 +140,14 @@ export class Hills {
       const all = new THREE.Scene(), one = new THREE.Scene(); all.matrixWorldAutoUpdate = one.matrixWorldAutoUpdate = false; const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wider); whole.frustumCulled = false; one.add(whole);
       this.pad = { first: target(), last: target(), paint, wider, all, one, dots, levels, points, dotted: [], eye: new THREE.Camera(), spare: [], x: 1e9, y: 1e9, side: 0, sign: '', due: 0 };
     }
+    // Only houses whose shapes the graphics card has already: this picture must not send them all at once, ready.js does that a few at a time (`sent`, from main.js). As more arrive the picture is made again.
     const p = this.pad, side = D < 260 ? 1024 : D < 620 ? 2048 : 4096, groups = [city.near, city.mid, city.icons], now = performance.now();
-    let sign = ''; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false) on++; sign += g.children.length + '.' + on + ' '; }
+    let sign = ''; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false && (!this.sent || this.sent(m.geometry))) on++; sign += g.children.length + '.' + on + ' '; }
     { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, ahead = side * .22 * Math.min(1, l * 3); x -= e[8] / l * ahead; y += e[10] / l * ahead; }   // more of it lies ahead than behind
     const moved = side !== p.side || Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > side * .2; if (!moved && (sign === p.sign || now < p.due)) return; p.due = now + 400; p.sign = sign; const step = side / 32; p.x = Math.round(x / step) * step; p.y = Math.round(y / step) * step; p.side = side;
     const x0 = p.x - side / 2, z0 = -p.y - side / 2; p.paint.uniforms.uPad.value.set(x0, z0, 1 / side, 1); let n = 0; p.all.children.length = 0;
     for (const g of groups) for (const m of g.children) {
-      const b = m.userData.box, a = m.geometry?.attributes; if (m.userData.on === false || !a?.spot || !b || b[0] > p.x + side / 2 || b[2] < p.x - side / 2 || b[1] > p.y + side / 2 || b[3] < p.y - side / 2) continue;
+      const b = m.userData.box, a = m.geometry?.attributes; if (m.userData.on === false || !a?.spot || !b || this.sent && !this.sent(m.geometry) || b[0] > p.x + side / 2 || b[2] < p.x - side / 2 || b[1] > p.y + side / 2 || b[3] < p.y - side / 2) continue;
       const c = p.spare[n] ||= Object.assign(new THREE.Mesh(m.geometry, p.paint), { frustumCulled: false, matrixAutoUpdate: false }), d = p.dotted[n] ||= Object.assign(new THREE.Points(m.geometry, p.dots), { frustumCulled: false, matrixAutoUpdate: false }); n++; c.geometry = d.geometry = m.geometry; m.updateWorldMatrix(true, false); c.matrixWorld.copy(m.matrixWorld); c.matrixWorld.elements[5] = 1; d.matrixWorld.copy(c.matrixWorld); p.all.children.push(c); p.points.children.push(d);
     }
     const target = r.getRenderTarget(), color = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), auto = r.autoClear, shade = r.shadowMap.autoUpdate, fresh = r.shadowMap.needsUpdate; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.autoClear = true; r.setClearColor(0, 0); this.say(false); this.grids.forEach((g, k) => this.bound(k, () => gl.bindTexture(gl.TEXTURE_2D, g.texture)));

@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { floored } from './railway.js';
 import { lean } from './bytes.js';
+import { pieces } from './helper.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
@@ -147,8 +148,9 @@ export class Cuts {
   }
   /** Without the file nobody has to wait for it. */
   none() { known(null); }
-  build(data, net) {
-    const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
+  /** In pieces of a few milliseconds, so that the page does not stand still while it opens. */
+  async build(data, net) {
+    const rest = pieces(); const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
       const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
       const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
@@ -160,7 +162,7 @@ export class Cuts {
           if (A.c[3] && alike(A, B) && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
         } else quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
         for (const [q, fl, tl, to] of [[1, 'fl', 'tl', A.right], [-1, 'fr', 'tr', A.left]]) {
-          if (!(A[tl] && B[tl])) continue; const slope = (A[tl] - A[fl] + B[tl] - B[fl]) / 2 > 2.2, lean = [to[0], to[1], .6];
+          if (!(A[tl] && B[tl])) continue; const run = (A[tl] - A[fl] + B[tl] - B[fl]) / 2, slope = run > (r.kind === HIGHWAY ? max(2.2, 1.5 * (A.d + B.d) / 2) : 2.2), lean = [to[0], to[1], .6];
           quad(lean, covered ? UNDER : slope ? SLOPE : WALL, (A.d + B.d) / 2, [A, q * A[fl], -A.d, [s0, 0]], [B, q * B[fl], -B.d, [s1, 0]], [B, q * B[tl], 0, [s1, B.d]], [A, q * A[tl], 0, [s0, A.d]]);
           if (covered) continue;
           if (!slope && min(A.d, B.d) > 1.2) {   // the low wall on the rim
@@ -191,7 +193,7 @@ export class Cuts {
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
       r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.topMaterial, -.9); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
-      this.runs.push(r);
+      this.runs.push(r); await rest();
     }
     const all = new Map(); for (const r of this.runs) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!all.has(k)) all.set(k, []); all.get(k).push([r, i]); });
     opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
