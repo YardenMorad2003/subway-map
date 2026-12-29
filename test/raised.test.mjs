@@ -12,8 +12,9 @@ test('every square of raised highways builds, with cars above the ground and out
 test('the great bridges among them build', () => { const p = plan(file); assert.equal(p.great.length, file.great.length); file.great.forEach((b, k) => { const g = great(file, k, null, false); assert.ok(g.index.length > 300, b.name); assert.equal(b.high.length, (b.s[1] - b.s[0]) / 20 + 1); }); });
 
 test('streets cross the water outside the city on strips of land', () => {
-  const { land, parks } = JSON.parse(fs.readFileSync(new URL('data/crossings.json', root))); assert.ok(land.length > 500); assert.deepEqual(parks, []);
-  for (const [r] of land) { let x = 0, y = 0, area = 0; const p = []; for (let i = 0; i < r.length; i += 2) p.push([x += r[i], y += r[i + 1]]); p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length]; area += (a * d - c * b) / 200; }); assert.ok(p.length > 2 && Math.abs(area) > 10, `an empty strip at ${p[0]}`); assert.ok(outside(p[0][0] / 10, p[0][1] / 10), `a strip inside the city at ${p[0]}`); }
+  const { land, parks } = JSON.parse(fs.readFileSync(new URL('data/crossings.json', root))); assert.ok(land.length > 500); assert.deepEqual(parks, []); let city = 0;
+  for (const [r] of land) { let x = 0, y = 0, area = 0; const p = []; for (let i = 0; i < r.length; i += 2) p.push([x += r[i], y += r[i + 1]]); p.forEach(([a, b], i) => { const [c, d] = p[(i + 1) % p.length]; area += (a * d - c * b) / 200; }); assert.ok(p.length > 2 && Math.abs(area) > 10, `an empty strip at ${p[0]}`); if (!outside(p[0][0] / 10, p[0][1] / 10)) city += Math.abs(area); }
+  assert.ok(city < 40000, `${city} square metres inside the city, where only freight railways need them`);
 });
 
 test('cars on the city\'s highways and bridges follow the traffic counts', async () => {
