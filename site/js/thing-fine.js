@@ -21,18 +21,18 @@ function plate(k, points, z, t, colour, made) {
 const arc = (cx, cy, r, from, to, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n; return [cx + r * cos(a), cy + r * sin(a)]; });
 
 /** A wheel in the plane z = 0: a tyre with a pale band on its side, a rim, spokes that cross, a hub. `hub`: its radius; `fat`: half the width of the tyre. */
-function wheel(k, x, y, r, fat, hub, spokes = 18, N = 26) {
+function wheel(k, x, y, r, fat, hub, spokes = 16, N = 22) {
   const t = fat, h = t * 1.7;   // the tyre: flat on the tread, round on the shoulders
-  ring(k, x, y, [[r, t * .5], [r - h * .34, t], [r - h * .8, t * .84], [r - h, t * .5], [r - h, -t * .5], [r - h * .8, -t * .84], [r - h * .34, -t], [r, -t * .5]], N, [BLACK, '#8d9092', '#1b1c1d', BLACK, '#1b1c1d', '#8d9092', BLACK, '#202122'], RUBBER);
-  const q = r - h; ring(k, x, y, [[q + .004, t * .56], [q - .022, t * .46], [q - .022, -t * .46], [q + .004, -t * .56]], N, STEEL, CHROME);
+  ring(k, x, y, [[r, t * .5], [r - h * .34, t], [r - h * .85, t * .8], [r - h * .85, -t * .8], [r - h * .34, -t], [r, -t * .5]], N, [BLACK, '#8d9092', BLACK, '#8d9092', BLACK, '#202122'], RUBBER);
+  const q = r - h; ring(k, x, y, [[q + .008, t * .7], [q - .022, t * .46], [q - .022, -t * .46], [q + .008, -t * .7]], N, STEEL, CHROME);
   for (let i = 0; i < spokes; i++) {   // from the flange of the hub, leaving it sideways, to the rim
     const side = i % 2 ? 1 : -1, a = i / spokes * 2 * PI, lean = (i % 4 < 2 ? 1 : -1) * 1.05, f = [x + hub * .9 * cos(a + lean), y + hub * .9 * sin(a + lean), side * (hub * .9 + .012)], e = [x + (q - .022) * cos(a), y + (q - .022) * sin(a), 0], d = [e[0] - f[0], e[1] - f[1]], l = hypot(...d), w = .0016, u = [-d[1] / l * w, d[0] / l * w];
     k.sheet([[f[0] - u[0], f[1] - u[1], f[2]], [f[0] + u[0], f[1] + u[1], f[2]], [e[0] + u[0], e[1] + u[1], 0], [e[0] - u[0], e[1] - u[1], 0]], '#c9cdd0', CHROME);
   }
-  k.pipe([[x, y, -hub - .022], [x, y, -hub * .9 - .012], [x, y, -hub * .5], [x, y, hub * .5], [x, y, hub * .9 + .012], [x, y, hub + .022]], [.008, hub, hub * .72, hub * .72, hub, .008], 10, '#a4a9ac', CHROME, 'ab');
+  k.pipe([[x, y, -hub - .022], [x, y, -hub * .9 - .012], [x, y, hub * .9 + .012], [x, y, hub + .022]], [.008, hub, hub, .008], 7, '#a4a9ac', CHROME, 'ab');
 }
 /** A mudguard: a curved strip with its edges rolled in. */
-function guard(k, x, y, r, half, from, to, n, colour, made) { ring(k, x, y, [[r, half * .6], [r - .012, half], [r - .03, half], [r - .03, half - .004], [r - .012, half - .004], [r - .006, half * .5], [r - .006, -half * .5], [r - .012, -half + .004], [r - .03, -half + .004], [r - .03, -half], [r - .012, -half], [r, -half * .6]], n, colour, made, from, to); }
+function guard(k, x, y, r, half, from, to, n, colour, made) { ring(k, x, y, [[r, half * .55], [r - .016, half], [r - .03, half], [r - .008, 0], [r - .03, -half], [r - .016, -half], [r, -half * .55]], n, colour, made, from, to); }
 /** A saddle: nose to the front (-x), wide at the back, on two rails. */
 function saddle(k, x, y, wide, long, colour = BLACK) {
   const cut = (s, w, up, deep) => [[x + s, y + up, w * .55], [x + s, y + up - deep * .35, w], [x + s, y + up - deep, w * .7], [x + s, y + up - deep, -w * .7], [x + s, y + up - deep * .35, -w], [x + s, y + up, -w * .55]].reverse();
@@ -41,30 +41,30 @@ function saddle(k, x, y, wide, long, colour = BLACK) {
 }
 /** Cranks, pedals and a chainwheel about (x, y); the chain runs back to (bx, by) on the side `d`. */
 function drive(k, x, y, bx, by, d, cover) {
-  const turn = .9, arm = .165; k.pipe([[x, y, -.062], [x, y, .062]], .028, 10, '#55595c', METAL, 'ab');
+  const turn = .9, arm = .165; k.pipe([[x, y, -.062], [x, y, .062]], .028, 7, '#55595c', METAL, 'ab');
   for (const s of [-1, 1]) { const ex = x + s * arm * cos(turn), ey = y - s * arm * sin(turn), z = s * .085; k.pipe([[x, y, s * .066], [x + s * .03 * cos(turn), y - s * .03 * sin(turn), z], [ex, ey, z + s * .004]], [.016, .013, .011], 6, '#9da2a5', CHROME, 'ab');
     k.box(ex - .045, ex + .045, ey - .011, ey + .011, z + s * .012 - (s < 0 ? .085 : 0), z + s * .012 + (s > 0 ? .085 : 0), '#1c1d1e', RUBBER); for (const e of [-1, 1]) k.box(ex + e * .046, ex + e * .0465, ey - .008, ey + .008, z + s * .03, z + s * .08, '#e39a1c', LENS, e > 0 ? 'x' : 'X'); }
-  if (cover) return; const R = .092, r = .034, z = d * .052; ring(k, x, y, [[R, z + .002], [R - .016, z + .002], [R - .016, z - .002], [R, z - .002]], 20, '#8f9497', CHROME); for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + .3; k.sheet([[x + .02 * cos(a - .5), y + .02 * sin(a - .5), z], [x + .02 * cos(a + .5), y + .02 * sin(a + .5), z], [x + (R - .012) * cos(a + .09), y + (R - .012) * sin(a + .09), z], [x + (R - .012) * cos(a - .09), y + (R - .012) * sin(a - .09), z]], '#8f9497', CHROME); }
+  if (cover) return; const R = .092, r = .034, z = d * .052; ring(k, x, y, [[R, z + .002], [R - .016, z + .002], [R - .016, z - .002], [R, z - .002]], 14, '#8f9497', CHROME); for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + .3; k.sheet([[x + .02 * cos(a - .5), y + .02 * sin(a - .5), z], [x + .02 * cos(a + .5), y + .02 * sin(a + .5), z], [x + (R - .012) * cos(a + .09), y + (R - .012) * sin(a + .09), z], [x + (R - .012) * cos(a - .09), y + (R - .012) * sin(a - .09), z]], '#8f9497', CHROME); }
   ring(k, bx, by, [[r, z + .006], [r - .02, z + .006], [r - .02, z - .006], [r, z - .006]], 10, '#7d8285', CHROME);
   for (const s of [-1, 1]) k.sheet([[x, y + s * R - .004, z], [bx, by + s * r - .004, z], [bx, by + s * r + .004, z], [x, y + s * R + .004, z]], '#3d4042', METAL);
 }
 
 /** The heavy bike for rent: one thick bent beam to step through, mudguards, a skirt over the back wheel, a carrier in front. Its paint takes the colour of each bike. */
 function rental(k) {
-  const r = .33, fx = .18 + r, bx = fx + 1.10, X = x => fx + x, bb = [X(.60), .29], crown = [X(.072), .705], top = [X(.132), .945], bars = [X(.165), 1.075], frame = (p, w, n = 8, c = WHITE, m = PAINT, lids = '') => k.pipe(p.map(v => v.length < 3 ? [...v, 0] : v), w, n, c, m, lids);
+  const r = .33, fx = .18 + r, bx = fx + 1.10, X = x => fx + x, bb = [X(.60), .29], crown = [X(.072), .705], top = [X(.132), .945], bars = [X(.165), 1.075], frame = (p, w, n = 7, c = WHITE, m = PAINT, lids = '') => k.pipe(p.map(v => v.length < 3 ? [...v, 0] : v), w, n, c, m, lids);
   wheel(k, fx, r, r, .026, .036); wheel(k, bx, r, r, .026, .052);
   // fork, head, stem
   k.both(() => frame([[fx, r, .062], [X(.012), .44, .060], [X(.045), .62, .052], [crown[0], crown[1], .034]], [.013, .015, .017, .019], 6, '#1d1f21', METAL, 'a')); frame([[crown[0] - .012, crown[1] - .03, -.05], [crown[0] - .012, crown[1] - .03, .05]], .021, 6, '#1d1f21', METAL, 'ab');
-  frame([[crown[0] - .006, crown[1] - .02], [crown[0] + .004, crown[1] + .02], top, [top[0] + .006, top[1] + .025]], [.028, .037, .037, .030], 10, WHITE, PAINT, 'ab'); frame([top, [X(.150), 1.02], bars], [.021, .020, .022], 8, '#232527', METAL, 'b');
+  frame([[crown[0] - .006, crown[1] - .02], [crown[0] + .004, crown[1] + .02], top, [top[0] + .006, top[1] + .025]], [.028, .037, .037, .030], 8, WHITE, PAINT, 'ab'); frame([top, [X(.150), 1.02], bars], [.021, .020, .022], 8, '#232527', METAL, 'b');
   // the beam, and what carries the back wheel
-  frame([[X(.118), .885], [X(.150), .80], [X(.205), .655], [X(.290), .50], [X(.400), .385], [X(.510), .320], bb], [.040, .044, .046, .046, .046, .046, .044], 10); frame([[X(.108), .80], [X(.17), .70], [X(.26), .58]], [.02, .03, .02], 6);
-  frame([[bb[0] - .01, bb[1] - .01], [X(.66), .50], [X(.735), .755]], [.034, .031, .028], 10, WHITE, PAINT, 'b'); frame([[X(.726), .725], [X(.742), .78]], .034, 10, '#1d1f21', METAL, 'ab'); frame([[X(.738), .765], [X(.792), .95]], .0155, 8, STEEL, CHROME);
+  frame([[X(.118), .885], [X(.150), .80], [X(.205), .655], [X(.290), .50], [X(.400), .385], [X(.510), .320], bb], [.040, .044, .046, .046, .046, .046, .044], 8); frame([[X(.108), .80], [X(.17), .70], [X(.26), .58]], [.02, .03, .02], 6);
+  frame([[bb[0] - .01, bb[1] - .01], [X(.66), .50], [X(.735), .755]], [.034, .031, .028], 7, WHITE, PAINT, 'b'); frame([[X(.726), .725], [X(.742), .78]], .034, 7, '#1d1f21', METAL, 'ab'); frame([[X(.738), .765], [X(.792), .95]], .0155, 8, STEEL, CHROME);
   k.both(() => { frame([[bb[0], bb[1], .05], [X(.80), .30, .068], [bx, r, .074]], [.024, .021, .017], 6, WHITE, PAINT, 'b'); frame([[X(.715), .70, .03], [X(.90), .50, .066], [bx, r, .074]], [.016, .014, .012], 6, WHITE, PAINT, 'b'); });
   // the chain in its case, on the right
   plate(k, [...arc(bb[0], bb[1], .082, PI * .52, PI * 1.48, 6), ...arc(bx, r, .05, -PI * .48, PI * .48, 5)], .074, .02, WHITE, PAINT); drive(k, bb[0], bb[1], bx, r, 1, true);
   // mudguards, and the skirt on both sides of the back wheel
-  guard(k, fx, r, r + .036, .034, .42, 2.62, 12, '#1a1b1c', MATT); guard(k, bx, r, r + .036, .036, -.30, 2.72, 14, '#1a1b1c', MATT); k.both(() => frame([[fx, r, .066], [fx + (r + .03) * cos(.5), r + (r + .03) * sin(.5), .036]], .004, 4, STEEL, CHROME));
-  k.both(() => { const a0 = -.02, a1 = 1.50, n = 12; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, p = (q, t, z) => [bx + q * cos(t), r + q * sin(t), z], lo = () => .19; k.face([p(lo(a), a, .041), p(r + .034, a, .039), p(r + .034, b, .039), p(lo(b), b, .041)], WHITE, PAINT, [bx, r, 0]); } });
+  guard(k, fx, r, r + .036, .034, .42, 2.62, 8, '#1a1b1c', MATT); guard(k, bx, r, r + .036, .036, -.30, 2.72, 9, '#1a1b1c', MATT); k.both(() => frame([[fx, r, .066], [fx + (r + .03) * cos(.5), r + (r + .03) * sin(.5), .036]], .004, 4, STEEL, CHROME));
+  k.both(() => { const a0 = -.02, a1 = 1.50, n = 8; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, p = (q, t, z) => [bx + q * cos(t), r + q * sin(t), z], lo = () => .19; k.face([p(lo(a), a, .041), p(r + .034, a, .039), p(r + .034, b, .039), p(lo(b), b, .041)], WHITE, PAINT, [bx, r, 0]); } });
   k.box(bx + r + .034, bx + r + .05, r - .02, r + .05, -.028, .028, '#b0161a', LENS, 'x'); k.box(bx + r + .028, bx + r + .036, r - .035, r + .065, -.034, .034, BLACK, MATT);
   // the carrier in front: a tray, a wall towards the bars with a lamp, two bent rails and a strap
   const fy = .835; k.box(X(-.285), X(.045), fy - .022, fy, -.135, .135, '#1b1c1e', MATT); k.loft([[[X(-.30), fy - .02, .15], [X(-.30), fy - .02, -.15], [X(-.275), fy - .02, -.15], [X(-.275), fy - .02, .15]], [[X(-.335), fy + .17, .165], [X(-.335), fy + .17, -.165], [X(-.31), fy + .17, -.165], [X(-.31), fy + .17, .165]]], '#1b1c1e', MATT, 'ab', false, [X(-.30), fy + .08, 0]);
