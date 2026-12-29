@@ -63,7 +63,7 @@ export class NearTrees {
     this.at = new THREE.Vector3(1e9, 0, 0); this.turn = new THREE.Quaternion(); this.view = new THREE.Matrix4(); this.frustum = new THREE.Frustum(); this.visit = 0; this.empty();
     renderer?.domElement.addEventListener('webglcontextrestored', () => this.release());
   }
-  empty() { this.found = new Float32Array(1024 * 6); this.order = null; this.lists = []; this.models = this.pits = this.target = null; this.about = {}; }
+  empty() { this.found = new Float32Array(1024 * 6); this.order = null; this.lists = []; this.models = this.pits = this.feet = this.target = null; this.about = {}; }
   /** The pictures: a dozen layers, each with its own smaller copies. Phones get a file of half the size. */
   async load() {
     const { visit } = this, side = this.small ? 256 : 512, own = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, tiles = [];
@@ -78,7 +78,7 @@ export class NearTrees {
   /** Give the pictures, models and lists back. start() makes them anew. */
   release() {
     this.visit++; this.asked = this.ready = false; const t = this.sheet.value.sourceTexture; if (t) this.renderer.getContext().deleteTexture(t); this.sheet.value.sourceTexture = this.pictures.value = null; this.target?.dispose();
-    if (this.pits) for (const l of [...this.lists, this.pits]) l.mesh.geometry.dispose(); this.object.clear(); this.empty(); this.out = 0;
+    if (this.pits) for (const l of [...this.lists, this.pits, ...(this.feet ? [this.feet] : [])]) l.mesh.geometry.dispose(); this.object.clear(); this.empty(); this.out = 0;
   }
   build(models, bed) {
     if (!this.material) this.paint(); const mat = this.material, soil = this.soil;
@@ -89,6 +89,11 @@ export class NearTrees {
     }));
     this.cost = LEVELS.map((_, i) => this.lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.tris / 8, 0));   // triangles to a tree at each level
     const g = new THREE.InstancedBufferGeometry(), p = geometry(bed); Object.assign(g.attributes, p.attributes); g.setIndex(p.index); g.boundingSphere = AROUND; this.pits = { mesh: new THREE.Mesh(g, soil), tris: p.index.count / 3, n: 0, room: 0 }; this.pits.mesh.frustumCulled = false; this.pits.mesh.receiveShadow = true; this.object.add(this.pits.mesh);
+    // A dark spot on the ground round the foot of each trunk nearby: the trunk keeps the sky off it, in the sun and all the more in the shade. One quad a tree, drawn in one go.
+    if (!this.small) { const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); q.boundingSphere = AROUND;
+      this.feet = { mesh: new THREE.Mesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+        vertexShader: 'attribute vec4 tree; varying vec2 vAt; varying float vFade; void main() { vAt = position.xz; vFade = tree.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * tree.z + tree.x, .10, position.z * tree.z + tree.y, 1.); }',
+        fragmentShader: 'varying vec2 vAt; varying float vFade; void main() { float r = length(vAt), dark = .40 * exp(-r * r * 7.) + .22 * (1. - smoothstep(.0, 1., r)); gl_FragColor = vec4(vec3(.12), vFade * dark); }' })), tris: 2, n: 0, room: 0 }; this.feet.mesh.frustumCulled = false; this.feet.mesh.renderOrder = 3.5; this.object.add(this.feet.mesh); }
   }
   paint() {
     const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
@@ -171,7 +176,7 @@ export class NearTrees {
   pick(far, on) {
     const { trees, frustum, rings = this.rings = new Float32Array(RINGS + 1), lists } = this, p = this.at, X = Math.round(p.x / 64) * 64, Z = Math.round(p.z / 64) * 64, limit = far + 5, full = this.close.value + 4, last = LEVELS.length * 8; let n = 0; rings.fill(0);
     if (on && far > 1) {
-      frustum.setFromProjectionMatrix(this.view.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); const [A, B, C, D] = frustum.planes, half = trees.size.value * .88;
+      frustum.setFromProjectionMatrix(this.view.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); const [A, B, C, D] = frustum.planes, half = this.half = trees.size.value * .88;
       for (const c of trees.cells.values()) for (const t of c.parts) {
         if (!t.mesh.visible || Math.hypot(max(t.x - p.x, 0, p.x - t.x - t.side), max(t.y + p.z, 0, -p.z - t.y - t.side)) > limit) continue; const mx = t.mesh.position.x, mz = t.mesh.position.z, many = min(Math.ceil(t.n * trees.share), t.n), a = t.t;
         for (let i = 0; i < many; i++) {
@@ -185,12 +190,13 @@ export class NearTrees {
     // Nearest ring first.
     const f = this.found, order = this.order?.length >= n ? this.order : this.order = new Uint32Array(n * 2 + 64), start = new Uint32Array(RINGS + 1), count = new Uint32Array(last + 1); for (let i = 0; i < n; i++) start[min(f[i * 6] / RING | 0, RINGS - 1) + 1]++; for (let r = 0; r < RINGS; r++) start[r + 1] += start[r];
     for (let i = 0; i < n; i++) { const d = f[i * 6]; order[start[min(d / RING | 0, RINGS - 1)]++] = i; count[this.level(d) * 8 + (f[i * 6 + 4] & 7)]++; if (f[i * 6 + 5]) count[last]++; }
-    lists.forEach((l, i) => this.fit(l, count[i])); this.fit(this.pits, count[last]);
+    lists.forEach((l, i) => this.fit(l, count[i])); this.fit(this.pits, count[last]); if (this.feet) this.fit(this.feet, Math.min(n, 400));
     for (let q = 0; q < n; q++) {
       const o = order[q] * 6, l = lists[this.level(f[o]) * 8 + (f[o + 4] & 7)], at = l.n++ * 4, a = l.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 3]; a[at + 3] = f[o + 4];
+      if (this.feet && f[o] < 75 && this.feet.n < 400) { const at = this.feet.n++ * 4, a = this.feet.data.array, big = abs(f[o + 3]) * this.half; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = min(2.2, .75 + big * .22); a[at + 3] = min(1, (75 - f[o]) / 20); }
       if (f[o + 5]) { const at = this.pits.n++ * 4, a = this.pits.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 5] - 1 - PI; a[at + 3] = f[o + 4] % 1; }
     }
-    let tris = 0; for (const l of [...lists, this.pits]) { l.mesh.visible = l.n > 0; l.mesh.position.set(X, 0, Z); l.mesh.geometry.instanceCount = l.n; tris += l.n * l.tris; if (l.n) { l.data.clearUpdateRanges(); l.data.addUpdateRange(0, l.n * 4); l.data.needsUpdate = true; } } this.about = { trees: n, levels: LEVELS.map((_, i) => lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.n, 0)), pits: this.pits.n, tris, far: Math.round(far) };
+    let tris = 0; for (const l of [...lists, this.pits, ...(this.feet ? [this.feet] : [])]) { l.mesh.visible = l.n > 0; l.mesh.position.set(X, 0, Z); l.mesh.geometry.instanceCount = l.n; tris += l.n * l.tris; if (l.n) { l.data.clearUpdateRanges(); l.data.addUpdateRange(0, l.n * 4); l.data.needsUpdate = true; } } this.about = { trees: n, levels: LEVELS.map((_, i) => lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.n, 0)), pits: this.pits.n, tris, far: Math.round(far) };
   }
   /** Which way the nearest street runs, for the pit of a tree at (x, y) in square c: the open side looks at the curb. */
   street(c, x, y) {
