@@ -4,7 +4,7 @@
 usage: python3 tools/shapes/doors.py site/data      (needs numpy, opencv and shapely; after pack.py, missing.py, clear.py and whatever else writes d/, and after the streets in g/; safe to run again; half a minute on four cores)
 
 tools/walls/streets.py asks for the middle line of a street within 42 m of a wall with nothing in between. That left out about one house in eleven, and it found a second front, with a door and a stoop, where the next street can be
-seen across the gardens. Here each wall on the ground looks straight ahead over the city's own drawing of sidewalks and roadways. Where a house looks onto a street is real; the doors are made up, as before."""
+seen across the gardens. Here each wall on the ground looks straight ahead over the city's own drawing of sidewalks and roadways. Of two fronts back to back a small house keeps the one nearer to its street, if that makes 5 m or more. Where a house looks onto a street is real; the doors are made up, as before."""
 import json
 import os
 import sys
@@ -19,7 +19,7 @@ sys.path[:0] = [os.path.join(HERE, '..', 'roofs'), HERE]
 from common import CELL, Roofs, packed, unzip  # noqa: E402
 from on_roofs import unpack  # noqa: E402
 
-SITE, EDGE, NEAR, FAR = sys.argv[1], 50, 22, 26   # EDGE: metres around a square that count too; NEAR: how far a house may stand from the sidewalk; FAR: from there on a second front is one of the garden side
+SITE, EDGE, NEAR = sys.argv[1], 50, 22   # EDGE: metres around a square that count too; NEAR: how far a house may stand from the sidewalk
 SIZE = (CELL + 2 * EDGE) * 2; roofs, streets = None, {}
 
 
@@ -68,7 +68,7 @@ def square(i, j):
     was = code[k] == 3; new = was.copy(); best = np.full(B, 99.); wide = long[k] > 2.4; np.minimum.at(best, own[wide], sees[wide]); has = np.bincount(own, was, B) > 0
     lead = np.full(B, -1); o = np.lexsort((-long[k], sees)); o = o[wide[o]]; u, at_ = np.unique(own[o], return_index=True); lead[u] = o[at_]; same = (out * out[lead[own]]).sum(1)   # which way the wall looks that is nearest to a street
     house = (area >= 40) & (high >= 4) & ~has & (best < NEAR); new |= house[own] & wide & (sees < np.minimum(best[own] + 8, NEAR)) & ((same > .8) | (area[own] > 300))
-    garden = was & (area[own] < 300) & (best[own] < 14) & (sees > FAR) & (same < -.7) & was[lead[own]]; new &= ~garden
+    garden = was & (area[own] < 300) & (best[own] < 14) & (sees > best[own] + 5) & (same < -.7) & was[lead[own]]; new &= ~garden
     code[k] = np.where(new, 3, 0); c = code.reshape(-1, 4); raw[at:at - (-C // 4)] = (c[:, 0] | c[:, 1] << 2 | c[:, 2] << 4 | c[:, 3] << 6).astype(np.uint8).tobytes()
     return packed(bytes(raw)), int(house.sum()), int((np.bincount(own, garden, B) > 0).sum())
 
