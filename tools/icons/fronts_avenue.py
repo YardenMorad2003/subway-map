@@ -7,10 +7,11 @@ The number of floors is the city's record. Made up: the number of windows side b
 import fronts_north
 import fronts_north_rows
 from fronts_avenue_rows import ROWS
+from fronts_avenue_more import ROWS as MORE   # job 261: the Bronx, Upper Manhattan, Staten Island
 
 
 def front(all_):
-    keep = fronts_north_rows.ROWS; fronts_north_rows.ROWS = ROWS
+    keep = fronts_north_rows.ROWS; fronts_north_rows.ROWS = ROWS + MORE
     try: fronts_north.front(all_)
     finally: fronts_north_rows.ROWS = keep
 
@@ -18,4 +19,4 @@ def front(all_):
 def buildings(): return []
 
 
-if __name__ == '__main__': print('\n'.join(f'- **{r[0]}**. Seen: {r[5]}. Guessed: {r[6]}.' for r in ROWS))
+if __name__ == '__main__': print('\n'.join(f'- **{r[0]}**. Seen: {r[5]}. Guessed: {r[6]}.' for r in ROWS + MORE))
