@@ -10,6 +10,7 @@ import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
 import { lean } from './bytes.js';
+import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
 /** The pictures in shops.webp, in the order of tools/shops/pack.py. */
@@ -77,12 +78,21 @@ export class Shops {
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
-  /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js; `lobby` are the ground floors that tools/icons/ground.py cut off, `names` the buildings. */
-  ground(v, lobby = [], names = []) {
-    this.walls = new Map(); const put = (x, y, tx, ty, long, high, tone, more) => { const i = floor((x + tx * long / 2) / CELL), j = floor((y + ty * long / 2) / CELL), k = i + '_' + j; let l = this.walls.get(k); if (!l) this.walls.set(k, l = []); l.push([x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more]); };
-    for (let q = 0; q < v.length; q += 8) { const [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); put(x, y, tx, ty, long, 9, [r, g, b]); put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]); }
-    for (let q = 0; q < lobby.length; q += 12) { const [x, y, tx, ty, long, r, g, b, high, bay, what, who] = lobby.subarray(q, q + 12); put(x, y, tx, ty, long, high, [r, g, b], { high, bay, home: what & 1, clear: what & 2, who, number: /(?:^|\()(\d+(?:-\d+)?) [A-Z]/.exec(names[who])?.[1] }); }
-    for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
+  /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js; `lobby` are the ground floors that tools/icons/ground.py cut off, `names` the buildings. Both stay as they are: here only the numbers of the rows are sorted by square, first two for each wall, one from either side, then the ground floors. */
+  async ground(v, lobby = new Float32Array(0), names = []) {
+    const rows = new Map(), two = v.length / 4, all = two + lobby.length / 12; for (let n = 0; n < all; n++) {
+      if (n % 16000 === 15999) await breath(); const a = n < two ? v : lobby, q = n < two ? (n >> 1) * 8 : (n - two) * 12, turn = n < two && n & 1, long = a[q + 4], tx = turn ? -a[q + 2] : a[q + 2], ty = turn ? -a[q + 3] : a[q + 3], x = turn ? a[q] + a[q + 2] * long : a[q], y = turn ? a[q + 1] + a[q + 3] * long : a[q + 1];
+      const k = floor((x + tx * long / 2) / CELL) + '_' + floor((y + ty * long / 2) / CELL), l = rows.get(k); if (l) l.push(n); else rows.set(k, [n]);
+    }
+    this.walls = { v, lobby, names, rows }; for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
+  }
+  /** The walls of drawn buildings in square i, j. */
+  drawn(i, j) {
+    const { v, lobby, names, rows } = this.walls || {}, two = v?.length / 4, put = (x, y, tx, ty, long, high, tone, more) => [x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more];
+    return (rows?.get(i + '_' + j) || []).map(n => {
+      if (n < two) { const q = (n >> 1) * 8, [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); return n & 1 ? put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]) : put(x, y, tx, ty, long, 9, [r, g, b]); }
+      const q = (n - two) * 12, [x, y, tx, ty, long, r, g, b, high, bay, what, who] = lobby.subarray(q, q + 12); return put(x, y, tx, ty, long, high, [r, g, b], { high, bay, home: what & 1, clear: what & 2, who, number: /(?:^|\()(\d+(?:-\d+)?) [A-Z]/.exec(names[who])?.[1] });
+    });
   }
   /** Unpack shops.webp: colours, and how far in things are, or what is clear, in alpha. */
   async load() {
@@ -167,7 +177,7 @@ export class Shops {
   sort(c, names) {
     const near = new Map(), key = (x, y) => floor(x / 20) * 1e5 + floor(y / 20), patches = c.patches = new Map(), used = new Set(); for (const s of names) if (s.size < 2 && s.z < 5.5 && !this.signs.colours[s.colour]?.[0].equals(this.signs.colours[s.colour][1])) { const k = key(s.x, s.y); let l = near.get(k); if (!l) near.set(k, l = []); l.push(s); }
     const put = (x, y, v) => { const k = floor(x / PATCH) + '_' + floor(y / PATCH); let p = patches.get(k); if (!p) patches.set(k, p = { x: (floor(x / PATCH) + .5) * PATCH, y: (floor(y / PATCH) + .5) * PATCH, shops: [], signs: [] }); (v.text ? p.signs : p.shops).push(v); }, ox = c.i * CELL, oy = c.j * CELL;
-    const own = this.walls?.get(c.i + '_' + c.j) || [], many = c.rows.length / SHOP;   // walls of the buildings in icons.json, each taken once from either side: they have shops only where a name hangs, and the name says which side is out
+    const own = this.drawn(c.i, c.j), many = c.rows.length / SHOP;   // walls of the buildings in icons.json, each taken once from either side: they have shops only where a name hangs, and the name says which side is out
     const doors = new Map(); for (const [x, y, tx, ty, long, , , , , , , , , , , , , l] of own) if (l && this.open?.(x + ox + tx * long / 2 - ty * 6.5, y + oy + ty * long / 2 + tx * 6.5) !== false && long > (doors.get(l.who)?.[0] || 3)) doors.set(l.who, [long, l]);   // the main entrance is on the longest wall with free space before it
     for (let q = 0; q < many + own.length; q++) {
       const drawn = q >= many, [x, y, tx, ty, long, foot, high, face, seed, kind, r, g, b, C, shed, free, tables, lobby] = drawn ? own[q - many] : c.rows.subarray(q * SHOP, q * SHOP + SHOP), only = drawn && !lobby, X = x + ox, Y = y + oy, nx = -ty, ny = tx, mine = []; if (long < 1.5) continue;

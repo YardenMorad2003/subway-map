@@ -24,7 +24,7 @@ function split(g) {
 /** Triangles that show from far away, and those that don't. */
 function coarse(list, fine) {
   if (!fine) return [list, new Uint32Array(0)]; let n = 0, a = 0, b = 0; for (let i = 0; i < list.length; i += 3) if (fine[list[i]]) n += 3; const large = new Uint32Array(list.length - n), small = new Uint32Array(n);
-  for (let i = 0; i < list.length; i += 3) for (let k = 0, f = fine[list[i]]; k < 3; k++) if (f) small[b++] = list[i + k]; else large[a++] = list[i + k]; return [large, small];
+  for (let i = 0; i < list.length; i += 3) for (let k = 0, f = fine[list[i]]; k < 3; k++) if (f) small[b++] = list[i + k]; else large[a++] = list[i + k]; free(list); return [large, small];
 }
 /** Cuts a shape { position, wall, look, spot, index } into tiles of `size` metres with corners of their own, so that tiles out of view are skipped: a list of the same, each with its box (see boxOf) and a ball around it as [x, y, z, radius]. `ends` says where in the list of triangles each building ends. In each tile all walls come first, and its `runs` say whose they are; then follow the roofs, and at the end what is too small to see from far away, by the corners marked in `fine`.
  *  The simple walls of famous buildings become pieces of their own, with `famous` as their number in FAMOUS. `tight`: corners as whole numbers of 16 bits, counted in steps of `unit` metres from `at`, the tile's middle [x, z]. */
@@ -36,12 +36,12 @@ export function tiles(g, size, tight) {
   const made = [...lists.values()]; for (const l of made) { l.list = new Uint32Array(l.n); l.n = 0; } for (let i = 0; i < all.length; i += 3) { const l = made[mine[i / 3]]; for (let q = 0; q < 3; q++) l.list[l.n++] = all[i + q]; }
   const piece = (list, begins, fine) => {
     const sorted = new Uint32Array(list.length), each = begins.map((from, i) => apart(p, list.subarray(from, begins[i + 1])).flatMap(l => coarse(l, fine))), runs = begins.map((from, i) => ({ box: boxOf(p, list.subarray(from, begins[i + 1])) })); let start = 0;
-    for (const [k, at, many] of [[0, 'start', 'count'], [2, 'roof', 'roofs'], [1, 'ledge', 'ledges'], [3, 'rim', 'rims']]) each.forEach((v, i) => { sorted.set(v[k], start); runs[i][at] = start; runs[i][many] = v[k].length; start += v[k].length; });
+    for (const [k, at, many] of [[0, 'start', 'count'], [2, 'roof', 'roofs'], [1, 'ledge', 'ledges'], [3, 'rim', 'rims']]) each.forEach((v, i) => { sorted.set(v[k], start); runs[i][at] = start; runs[i][many] = v[k].length; start += v[k].length; free(v[k]); });
     let n = 0; const from = new Uint32Array(sorted.length), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < sorted.length; i++) { const v = sorted[i]; if (to[v] < 0) { to[v] = n; from[n++] = v; for (let k = 0; k < 3; k++) { const c = p[v * 3 + k]; if (c < lo[k]) lo[k] = c; if (c > hi[k]) hi[k] = c; } } sorted[i] = to[v]; }
     const x = tight ? Math.round((lo[0] + hi[0]) / 2) : 0, z = tight ? Math.round((lo[2] + hi[2]) / 2) : 0, unit = tight ? UNIT : 1, wide = tight ? 4 : 3, t = { runs, box: boxOf(p, list), ball: [...lo.map((v, k) => ((v + hi[k]) / 2 - [x, 0, z][k]) / unit), Math.hypot(...lo.map((v, k) => hi[k] - v)) / 2 / unit], position: new (tight ? Int16Array : Float32Array)(n * wide), wall: new Uint8Array(n * 4), look: new Uint8Array(n * 4), spot: new (tight ? Int16Array : spot.constructor)(n * 2), index: n < 65535 ? new Uint16Array(sorted) : sorted }; if (tight) { t.at = [x, z]; t.unit = unit; }
     for (let i = 0; i < n; i++) { const v = from[i]; to[v] = -1; for (let k = 0; k < 4; k++) { t.wall[i * 4 + k] = wall[v * 4 + k]; t.look[i * 4 + k] = look[v * 4 + k]; }
       if (tight) { t.position[i * 4] = Math.round((p[v * 3] - x) / UNIT); t.position[i * 4 + 1] = Math.round(p[v * 3 + 1] / UNIT); t.position[i * 4 + 2] = Math.round((p[v * 3 + 2] - z) / UNIT); t.spot[i * 2] = Math.round((spot[v * 2] - x) / UNIT); t.spot[i * 2 + 1] = Math.round((spot[v * 2 + 1] - z) / UNIT); }
-      else { for (let k = 0; k < 3; k++) t.position[i * 3 + k] = p[v * 3 + k]; t.spot[i * 2] = spot[v * 2]; t.spot[i * 2 + 1] = spot[v * 2 + 1]; } } return t;
+      else { for (let k = 0; k < 3; k++) t.position[i * 3 + k] = p[v * 3 + k]; t.spot[i * 2] = spot[v * 2]; t.spot[i * 2 + 1] = spot[v * 2 + 1]; } } free(from); free(list); if (t.index !== sorted) free(sorted); return t;
   };
-  const out = [...own.map(([famous, l]) => ({ ...piece(l, [0]), famous })), ...made.map(({ list, runs = [0] }) => piece(list, runs, fine))]; for (const a of [p, wall, look, spot, all]) free(a); return out;
+  const out = [...own.map(([famous, l]) => ({ ...piece(l, [0]), famous })), ...made.map(({ list, runs = [0] }) => piece(list, runs, fine))]; for (const a of [p, wall, look, spot, all, fine, mine, to]) free(a); return out;   // at once, or the waste of 200 MB would wait for the next clearing up
 }

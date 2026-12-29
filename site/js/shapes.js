@@ -1,8 +1,8 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
-import { apart, bytes } from './bytes.js';
+import { apart, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
-import { FINE, fill, lows } from './hidden.js';
+import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
 import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 
@@ -22,7 +22,7 @@ export async function faces({ list, faces }) {
       const back = b[ago + c] | b[ago + C + c] << 8; let p = (u - back) * 3; if (!back) { P[p] = x += step(X, u); P[p + 1] = y += step(Y, u); P[p + 2] = z += step(Z, u); u++; } out[at++] = P[p]; out[at++] = P[p + 1]; out[at++] = P[p + 2];
     }
   } }
-  return out;
+  free(b); free(P); return out;
 }
 
 /** The houses of a square as tools/tight.py packs them: for each its height in dm, 0, x and y of the first corner in dm from the square's corner, then steps from corner to corner. */
@@ -82,7 +82,7 @@ class Pile {
   /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
   corner(x, y, up, share, way = 0) {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
-    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; this.wall.set(b.rgb, n * 4); this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
+    this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; for (let k = 0; k < 4; k++) this.wall[n * 4 + k] = b.rgb[k]; this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
   /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs. `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
   done() {
@@ -193,10 +193,10 @@ function thing(pile, x, y, up, w, d, turn, h) {
 /** Marks a roof on a coarse map of heights, 5 m to a step and 2 m to a number, which tells what hides behind what. */
 export const STEP = 5, WIDE = 400;
 function mark(high, X, Y, top) {
-  const m = X.length, k = STEP * 10, h = Math.min(255, Math.ceil(top / 20)); let y0 = Infinity, y1 = -Infinity; for (const y of Y) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const k = STEP * 10, h = Math.min(255, Math.ceil(top / 20)); let y0 = Infinity, y1 = -Infinity; for (const y of Y) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
   for (let r = Math.max(0, Math.ceil(y0 / k - .5)); r < WIDE && (r + .5) * k <= y1; r++) {
-    const y = (r + .5) * k, cuts = []; for (let q = 0; q < m; q++) { const e = (q + 1) % m; if (Y[q] > y !== Y[e] > y) cuts.push(X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])); } cuts.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < cuts.length; i += 2) for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)); c < WIDE && (c + .5) * k <= cuts[i + 1]; c++) if (high[r * WIDE + c] < h) high[r * WIDE + c] = h;
+    const n = crossed(X, Y, (r + .5) * k), cuts = CUTS;
+    for (let i = 0; i + 1 < n; i += 2) for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)); c < WIDE && (c + .5) * k <= cuts[i + 1]; c++) if (high[r * WIDE + c] < h) high[r * WIDE + c] = h;
   }
 }
 
