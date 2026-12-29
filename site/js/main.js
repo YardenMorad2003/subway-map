@@ -35,7 +35,7 @@ import { Flow, Followed, Docks, Gates, FEET, BIKES, CARS } from './walk.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SIDE = matchMedia('(min-width: 800px), (max-height: 500px) and (orientation: landscape)');   // SIDE: panels sit beside the map, not under it
 const params = new URLSearchParams(location.search), shift = params.has('at') ? +params.get('at') - Date.now() / 1000 : 0;   // ?at=<epoch> replays a moment
-const careful = new Careful(small);
+const careful = new Careful(touch);
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -470,28 +470,38 @@ function tapStreet(px, py) {
 const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
 const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools', 'public_schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
 const learn = (raw, open) => { if (!schools) { schools = new Schools(raw, open, renderer); scene.add(schools.object); } };
-/** Switch a layer (feet, bikes or cars) on or off, loading it the first time. */
-async function layer(kind, on) {
+/** Switch a layer on or off. */
+async function layer(kind, on, back) { doze(kind); await switched(kind, on, back); doze(kind); }
+const idle = {}, lit = kind => $(kind).getAttribute('aria-pressed') === 'true', doze = kind => { clearTimeout(idle[kind]); if (small && !lit(kind)) idle[kind] = setTimeout(drop, 20000, kind); };
+/** Phones let go of a layer that has been off for a while; the next time it comes from the browser's cache. Those that only wait until the visitor is back up from the street stay: to read them again would take more than it saves. */
+function drop(kind) {
+  const rid = o => { scene.remove(o); o.traverse(q => { q.geometry?.dispose(); for (const m of [q.material].flat()) m?.dispose(); }); }, f = flows[kind], off = p => { if (city.tint.uTint.value === p.map.texture) city.tint.uTint.value = null; p.map.dispose(); p.flat.children[0].material.dispose(); rid(p.object); };
+  const wanted = k => lit(k) || S.waiting?.includes(k); if (wanted(kind)) return; if (f) { rid(f.object); f.uniforms.uShapes.value.dispose(); delete flows[kind]; if (kind === 'bikes') docks = null; if (kind === 'cars') gates = null; }
+  if (kind === 'firms' && firms) { S.sorted = [firms.size.key, firms.trade]; rid(firms.object); firms = null; }
+  if (people && !wanted('people') && !wanted('homes')) { off(people); people = homes = null; } if (schools && !wanted('schools') && !wanted('homes')) { off(schools); schools = null; }
+}
+/** The same, loading it the first time. `back`: it was on before, and nothing needs to be said or moved. */
+async function switched(kind, on, back) {
   const b = $(kind), get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }).catch(e => { e.missing = f; throw e; }); b.setAttribute('aria-pressed', String(on)); S.still = performance.now();
-  if (on && !(kind === 'homes' ? homes : kind === 'people' ? people : kind === 'firms' ? firms : kind === 'schools' ? schools : kind === 'employers' ? employers : flows[kind])) {
+  if (on && !(kind === 'homes' ? homes && people : kind === 'people' ? people : kind === 'firms' ? firms : kind === 'schools' ? schools : kind === 'employers' ? employers : flows[kind])) {
     b.classList.add('busy');
     try {
-      waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => get(`data/${f}.json`)));
-      const [v, d, own] = await waiting[kind]; if (kind === 'people' || kind === 'homes') { if (own && !homes) homes = new Homes(own); if (!people) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && !people.census) people.addHomes(own); }
+      waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => people && f.startsWith('people') ? null : get(`data/${f}.json`)));
+      const [v, d, own] = await waiting[kind]; delete waiting[kind]; if (kind === 'people' || kind === 'homes') { if (own && !homes) homes = new Homes(own); if (!people && v) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && people && !people.census) people.addHomes(homes.raw); }
       else if (kind === 'schools') learn(v, d);
       else if (kind === 'employers') employers ||= new Employers(v);
-      else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); } }
+      else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); if (S.sorted) firms.choose(...S.sorted); } }
       else if (!flows[kind]) {
         flows[kind] = new Flow(v, LAYERS[kind].style, small); scene.add(flows[kind].object);
         if (kind === 'bikes') docks = new Docks(d); if (kind === 'cars') gates = new Gates(d); if (d) flows[kind].object.add((kind === 'bikes' ? docks : gates).mesh);
       }
     } catch (e) { console.warn(e); delete waiting[kind]; b.setAttribute('aria-pressed', 'false'); toast(`${LAYERS[kind].name} couldn’t load. Check your connection and try again.`); return; }
     finally { b.classList.remove('busy'); }
-    on = b.getAttribute('aria-pressed') === 'true';
+    on = lit(kind);
   }
-  if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all(LAYERS.schools.files.map(f => get(`data/${f}.json`)))).then(([v, d]) => { learn(v, d); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
-  if (PAINTS.includes(kind)) return colours(kind, on); if (kind === 'employers') { if (employers) hiring(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
-  if (!flows[kind]) return; if (on && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
+  if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all(LAYERS.schools.files.map(f => get(`data/${f}.json`)))).then(([v, d]) => { delete waiting.schools; if (lit('homes') || lit('schools')) learn(v, d); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
+  if (PAINTS.includes(kind)) { S.back = back; colours(kind, on); S.back = false; return; } if (kind === 'employers') { if (employers) hiring(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !back && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
+  if (!flows[kind]) return; if (on && !back && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
 }
 
 /** Census figures, home prices and school districts colour the same ground, so only one of them shows at a time. */
@@ -499,7 +509,7 @@ function colours(kind, on) {
   const p = painter(kind), now = painted(); if (!p || !on && now !== kind) return;
   if (on && now !== kind) {
     if (S.area || S.home || S.district || S.school) act.clear(); S.last ??= {};
-    if (now) { S.last[now] = painter(now).measure.key; painter(now).object.visible = false; $(now).setAttribute('aria-pressed', 'false'); }
+    if (now) { S.last[now] = painter(now).measure.key; painter(now).object.visible = false; $(now).setAttribute('aria-pressed', 'false'); doze(now); }
     p.choose(S.last[kind] || (kind === 'homes' ? homes.raw : p).measures[0].key);
   }
   paint(kind, on);
@@ -507,8 +517,8 @@ function colours(kind, on) {
 
 /** Someone who stands in the street sees the street: the list of layers folds away, and layers that are on wait until the visitor is back up. */
 function aside(on) {
-  document.documentElement.classList.toggle('low', on); if (on) { S.waiting = Object.keys(LAYERS).filter(k => $(k).getAttribute('aria-pressed') === 'true'); for (const k of S.waiting) layer(k, false); return; }
-  const list = S.waiting || []; S.waiting = null; S.back = true; for (const k of list) layer(k, true); S.back = false;
+  document.documentElement.classList.toggle('low', on); if (on) { S.waiting = Object.keys(LAYERS).filter(k => $(k).getAttribute('aria-pressed') === 'true'); const now = painted(); if (now) (S.last ??= {})[now] = painter(now).measure.key; for (const k of S.waiting) layer(k, false); return; }
+  const list = S.waiting || []; S.waiting = null; for (const k of list) layer(k, true, true);
 }
 
 /** Drag the bottom panel by its title: down closes it, up shows more. */

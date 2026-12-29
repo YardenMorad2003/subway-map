@@ -2,7 +2,7 @@
 import numpy as np
 
 from kit import NAMES, circle, modelled, plain, rect, style
-from rhythm import ruled
+from rhythm import grouped, ruled
 
 
 def metlife():
@@ -37,7 +37,7 @@ def madison550():
     streets four groups of three; 28 floors of them, and three-storey ones under the pediment. How wide each is, is by eye from those photographs; 647 feet, the arch of 116 by 50 by 20 feet and the openings of 60 feet are the report's."""
     c, sill, glass = 'a0958f', '91837c', '262c33'; g = dict(floor=3.95, y=(.34, .94), gloss=1, deep=.55, vary=.45, start=1.95); stone = style('madison top', c, kind='solid'); one, two = style('madison one', c, glass, sill, bay=5.5, x=(.385, .705), **g), style('madison one right', c, glass, sill, bay=5.5, x=(.295, .615), **g)
     left, right = style('madison left', c, glass, sill, bay=1.6, x=(.5, .93), **g), style('madison right', c, glass, sill, bay=1.6, x=(.07, .5), **g); pair, eight = style('madison pair', c, glass, sill, bay=1.54, x=(.07, .93), **g), style('madison eight', c, glass, sill, bay=1.475, x=(.07, .93), **g)
-    h = dict(floor=3.83, y=(.3, 1), gloss=1, vary=.4, start=2.35); dark = '31343a'; tall, tall2 = style('madison tall', c, glass, dark, bay=5.5, x=(.385, .705), deep=.8, **h), style('madison tall right', c, glass, dark, bay=5.5, x=(.295, .615), deep=.8, **h)
+    h = dict(floor=3.83, y=(.3, .985), gloss=1, vary=.4, start=2.35); dark = '31343a'; tall, tall2 = style('madison tall', c, glass, dark, bay=5.5, x=(.385, .705), deep=.8, **h), style('madison tall right', c, glass, dark, bay=5.5, x=(.295, .615), deep=.8, **h)
     grand, middle, side = style('madison grand', c, glass, dark, bay=1.12, x=(.05, .95), every=5, thick=.2, deep=1.2, **h), style('madison middle', c, glass, dark, bay=1.475, x=(.09, .91), deep=.5, **h), style('madison side', c, glass, dark, bay=.92, x=(.06, .94), every=6, thick=.36, deep=.5, **h)
     hall, coffer, net = style('madison hall', '241f1b', '171b1e', bay=1.15, floor=1.55, x=(.05, .95), y=(.05, .95), gloss=1, vary=.3), style('madison coffer', '7d736e', '1d1a19', bay=1.25, floor=1.25, kind='bands', x=(.12, .88), y=(.12, .88), gloss=.1, vary=.1), style('madison net', 'a69b95', kind='solid')
     b = modelled('550 Madison Avenue', 1035769, lambda z, n, c, lo, hi, a: False if z > 176 else None if abs(n[2]) > .6 else stone if c[0] > -2 else one, cuts=[176]); x0, x1, y = -1.7, 29., 30.7   # its broken pediment, as the laser scan of 2017 shows it
@@ -66,7 +66,12 @@ def madison550():
 
 
 def rockefeller():
-    c = 'a9a18f'; wall = style('rock', c, '272b2e', '777165', bay=2.75, floor=3.75, x=(.3, .7), y=(.3, .95), gloss=.6, deep=.4); return modelled('30 Rockefeller Plaza', 1076262, plain(wall, steep=.7))
+    """The slab has the same upright strips all round. The lower building on Sixth Avenue has them in twos and threes: three pairs, a group of three, three pairs, and groups of three on the side streets (landmark report LP-1446)."""
+    c = 'a9a18f'; more = dict(floor=3.75, y=(.3, .95), gloss=.6, deep=.4); wall = style('rock', c, '272b2e', '777165', bay=2.75, x=(.3, .7), **more); b = modelled('30 Rockefeller Plaza', 1076262, plain(wall, steep=.7))
+    more = dict(glass='272b2e', sill='777165', **more); west = style('rock west', c, bay=2.75, x=(.3, .7), **more); two, three, side = grouped('rock two', 7.2, 2, 1.7, .75, c, **more), grouped('rock three', 9.9, 3, 1.7, .75, c, **more), grouped('rock side', 10.6, 3, 1.7, .75, c, **more)
+    for k, (s, p) in enumerate(b.faces):
+        if (p[:, :2] @ b.R[0]).min() < -56 and p[:, 2].max() < 64 and s == NAMES[wall]: b.faces[k] = NAMES[west], p
+    return ruled(ruled(b, lambda d, n: n == west and abs(d - 180) < 20, [(999, [(7.2, two)] * 3 + [(9.9, three)] + [(7.2, two)] * 3)], 40.), lambda d, n: n == west and abs(d % 180 - 90) < 20, [(999, lambda w: [(10.6, side)] * max(1, round(w / 10.6)) if w > 9 else west)])
 
 
 def lincoln(): return modelled('Lincoln Building', 1035335, plain(style('lincoln', '9b917e', '2a2d2f', bay=2.6, floor=3.6, x=(.28, .72), y=(.25, .78), deep=.3)))
@@ -106,7 +111,8 @@ def new_york_life():
 
 
 def metropolitan_life():
-    c = 'b6b1a6'; wall = style('metlife tower', c, '2c3033', bay=2.7, floor=3.8, x=(.28, .72), y=(.24, .78), deep=.4); arches = style('metlife arches', c, '23282c', bay=4.4, floor=15, x=(.2, .8), y=(.1, .85), deep=1.4, night=.35); stone = style('metlife tower stone', c, '33383c', bay=3., floor=6., x=(.4, .6), y=(.35, .7), gloss=.3, night=.4); gold = style('metlife tower gold', 'bb9943', kind='solid', shine=.3, night=1.); plain_ = style('metlife band', c, kind='solid', night=.1)
+    """Every side of the shaft has three bays of three windows, as the landmark report says (LP-1530); their width is by eye."""
+    c = 'b6b1a6'; wall = style('metlife tower', c, '2c3033', bay=2.7, floor=3.8, x=(.24, .76), y=(.24, .78), deep=.4, every=-4, thick=.55); arches = style('metlife arches', c, '23282c', bay=4.4, floor=15, x=(.2, .8), y=(.1, .85), deep=1.4, night=.35); stone = style('metlife tower stone', c, '33383c', bay=3., floor=6., x=(.4, .6), y=(.35, .7), gloss=.3, night=.4); gold = style('metlife tower gold', 'bb9943', kind='solid', shine=.3, night=1.); plain_ = style('metlife band', c, kind='solid', night=.1)
     b = modelled('Metropolitan Life Tower', 1016741, lambda z, n, c, lo, hi, a: False if z > 98 else None if abs(n[2]) > .6 else wall, cuts=[98]); b.x, b.y = b.x, b.y; r = lambda w, d: rect(0, 0, w, d)
     b.prism(r(26.4, 21.9), 98, 113, wall, False); b.prism(r(27.4, 22.9), 113, 115, plain_, plain_, floor=plain_); b.prism(r(25.4, 20.9), 115, 130, arches, False); b.prism(r(28, 23.5), 130, 132, plain_, plain_, floor=plain_); b.prism(r(24.6, 20.2), 132, 139, wall, plain_)
     b.loft([(139, r(24, 19.6)), (170, r(9.6, 8.4))], stone); b.prism(r(10.6, 9.4), 170, 171.2, plain_, plain_); o = lambda q: circle(0, 0, q, 8, 22.5); b.prism(o(4.4), 171, 183, arches, plain_); b.prism(o(3.2), 183, 192, stone, plain_); b.loft([(192, o(3.6)), (196, o(2.7)), (199, o(1.4)), (205, o(1.)), (213, o(.1))], gold)

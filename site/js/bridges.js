@@ -151,7 +151,7 @@ export class Bridges {
   solid(g) {
     const geo = new THREE.BufferGeometry(), put = (n, a, size, norm) => geo.setAttribute(n, new THREE.BufferAttribute(a, size, norm)); put('position', g.position, 3); put('normal', g.normal, 4, true); put('tint', g.tint, 4, true); put('at', g.at, 3); put('fat', g.fat, 4); geo.setIndex(new THREE.BufferAttribute(g.index, 1)); geo.computeBoundingBox(); geo.computeBoundingSphere();
     if (this.small) for (const a of [geo.index, ...Object.values(geo.attributes)]) once(a);
-    const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; return m;
+    const m = new THREE.Mesh(geo, this.material); m.renderOrder = -38; m.castShadow = true; m.receiveShadow = !this.small; m.userData.light = g.light; return m;
   }
   make(v, fine) {
     const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
@@ -209,7 +209,7 @@ export class Bridges {
       const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]), fine = show && d < v.near;
       if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; if (v.shade) { this.object.remove(v.shade); this.casters.delete(v.shade); v.shade.geometry.dispose(); v.shade = null; } }
       const own = v.shade ? d < SHADE[1] : v.always && light ? !(light[v.of] >= SHADE[0] && this.shade[v.of]) : d < 1600; if (v.shade) v.shade.on = show && !own && d < 2600;
-      const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = own; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
+      const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = own; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp); if (v.box && v.plain?.mesh) v.plain.mesh.geometry.setDrawRange(0, d * pixel > 2 ? v.plain.mesh.userData.light : Infinity);   // far off, parapets, undersides and columns are smaller than a pixel
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
     this.flow.update(this.all, p, cars && this.low, time, hour);

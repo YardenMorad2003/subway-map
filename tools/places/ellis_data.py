@@ -1,8 +1,8 @@
 """Puts right what the map's data has wrong about Ellis Island (and Liberty Island's shore, and what is new there). The houses themselves are drawn in tools/icons/ellis.py.
 
-usage: python3 tools/places/ellis_data.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, tools/photo/newer.py and tools/places/build.py; running it again changes nothing)
+usage: python3 tools/places/ellis_data.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, tools/photo/newer.py, tools/photo/sites.py and tools/places/build.py; running it again changes nothing)
 
-p/new.json    the roofs show the city's photo of 2024 instead of 2016, in which they lean by up to 4 m, so that lawn lay on the tiles. The ground beside them keeps the greener photo of 2016, but for the strip over which its roofs leaned.
+p/new.json    the roofs show the city's photo of 2024 instead of 2016, in which they lean by up to 4 m, so that lawn lay on the tiles. The ground beside them keeps the greener photo of 2016, but for the strip over which its roofs leaned. Pavement (95) under the glass roof before the hall, which the map took for a lawn.
 l/            the city's plan has the sea wall as five strips of rock, two metres off, with boulders on them: they go, as ellis.py draws the wall. Three brown flower beds on the shore opposite are lawns, and so are three places beside the first hospital.
 t/            no trees where Liberty Island's museum of 2019 stands.
 base.json     the island's 15 corners move by up to 2 m, to the wall in the photo.
@@ -57,11 +57,12 @@ def roofs(tiled):
 
 
 def photo():
-    all_ = read('p/new.json'); n = 0; mine = lambda k, q: q[0] < 90 and any(all(abs(int(v) * C + np.mean(q[i::2]) - m) < r for v, i, m in zip(k.split('_'), (1, 2), at)) for at, r in (((-7650, 3480), 330), ((-8080, 4440), 160)))
+    all_ = read('p/new.json'); n = 0; mine = lambda k, q: (q[0] < 90 or q[0] == 95) and any(all(abs(int(v) * C + np.mean(q[i::2]) - m) < r for v, i, m in zip(k.split('_'), (1, 2), at)) for at, r in (((-7650, 3480), 330), ((-8080, 4440), 160)))
+    under = shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-15.5, -49, -3.5, -13.8), ellis.TURN, origin=(0, 0)), *ellis.AT)
     for k in list(all_):
         all_[k] = [q for q in all_[k] if not mine(k, q)]
         if not all_[k]: del all_[k]
-    for year, l in ((24, roofs(False)), (84, roofs(True)), (22, liberty()[:2]), (24, liberty()[2:])):
+    for year, l in ((24, roofs(False)), (84, roofs(True)), (22, liberty()[:2]), (24, liberty()[2:]), (95, [under])):   # 95 is pavement: the photo has the green glass roof before the hall there, and the map took it for a lawn
         for g in l:
             g = shapely.affinity.scale(g, 1, -1, origin=(0, 0)); x0, y0, x1, y1 = g.bounds
             for i in range(int(x0 // C), int(x1 // C) + 1):

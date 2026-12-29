@@ -234,3 +234,4 @@ if __name__ == '__main__':
     for f, d in files.items(): json.dump(d, open(f, 'w'), separators=(',', ':'))
     json.dump(dict(sorted(tops.items())), open(f'{site}/tops.json', 'w'), separators=(',', ':')); print('things before, now, on drawn buildings, water tanks:', *total, '|', before >> 10, 'KB before,', sum(map(os.path.getsize, files)) >> 10, 'KB now, tops.json', os.path.getsize(f'{site}/tops.json') >> 10, 'KB')
     from columns import clean; clean(site)
+    from crowns import clear; clear(site)

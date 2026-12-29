@@ -2,6 +2,7 @@
 //
 // name: as in data/icons.json, if it stands there. file: the module famous-<file>.js, and draw: its function that draws this one, if it isn't called like the file. x, y: its middle on the map, m; turn: how far its own x axis points north of east, in degrees; r: how far it reaches from there.
 // cut: the detail replaces the simple walls up to this height (m); above it the simple ones stay. Whatever build() draws must close up with them there.
+// tops: roofs of the simple building that begin above this height (m) stay, too; upright walls don't.
 // bins: houses of the city's own shapes (data/d/) whose walls step aside for it, each as its first corner [x, y] in metres.
 // quiet: [x0, y0, x1, y1] in the building's own axes: shop signs in there are left out, because they would hang in a portico or say what the detail says in stone.
 // takes: boxes [x0, y0, z0, x1, y1, z1] in the building's own axes, for a house of which only one side is drawn in detail: walls outside of them stay.
@@ -12,7 +13,7 @@ export const FAMOUS = [
   { name: 'Chrysler Building', file: 'midtown', draw: 'chrysler', x: -2141.2, y: 2401.2, turn: -29.24, r: 46, cut: 100.65 },
   { name: 'Helmsley Building', file: 'midtown', draw: 'helmsleyOpen', x: -2205.2, y: 2709.5, turn: -29.24, r: 62, cut: 62.1, bare: [[-18.5, 23.5, 20, 31, 31, 24]] },
   { name: 'Chanin Building', file: 'midtown', draw: 'chanin', x: -2256.1, y: 2360.7, turn: -29.24, r: 42, cut: 55.15 },
-  { name: 'New York Public Library', file: 'fifth', draw: 'library', x: -2720, y: 2576, turn: -29.24, r: 86, cut: 35.38, bins: [[-2689.5, 2572]] },
+  { name: 'New York Public Library', file: 'fifth', draw: 'library', x: -2720, y: 2576, turn: -29.24, r: 86, cut: 35.38, tops: 23.05, bins: [[-2689.5, 2572]] },
   { name: 'Empire State Building', file: 'fifth', draw: 'empireState', x: -3021.1, y: 2052.8, turn: -29.24, r: 84, cut: 80.8 },
   { name: 'Metropolitan Life Tower', file: 'fifth', draw: 'metLife', x: -3155.8, y: 1252.2, turn: -29.24, r: 24, cut: 132 },
   { name: 'New York Life Building', file: 'fifth', draw: 'newYorkLife', x: -3006, y: 1416.4, turn: -29.24, r: 74, cut: 59.6 },

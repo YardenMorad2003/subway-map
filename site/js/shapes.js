@@ -84,12 +84,12 @@ class Pile {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
     this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; for (let k = 0; k < 4; k++) this.wall[n * 4 + k] = b.rgb[k]; this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
-  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the walls of the tall ones once more, by the way they face, for shadows from afar (see facing() in bytes.js; `turned` says where each sector begins). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
+  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the tall ones once more, their walls by the way they face, for shadows and views from afar (see facing() in bytes.js; `turned` says where each sector begins, where the roofs begin and where they end). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
   done() {
-    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, { list: back, starts } = facing(P, tiles.map(t => t.tall)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close']) + back.length); let at = 0;
+    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, { list: back, starts, rest } = facing(P, tiles.map(t => t.tall)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close']) + back.length + rest.length); let at = 0;
     const put = (...lists) => { const from = at; for (const l of lists) { index.set(l, at); at += l.length; } return [from, at - from]; }, split = (...lists) => { const [walls, roofs] = apart(P, ...lists); return [...put(walls, roofs), walls.length]; }, where = [...['tall', 'far', 'small'].map(k => tiles.map(t => put(t[k]))), tiles.map(t => split(t.fine, t.close))];
     tiles.forEach((t, k) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0; for (const l of [t.fine, t.close]) for (const v of l) { const x = P[v * 3], up = P[v * 3 + 1], y = -P[v * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (up > top) top = up; } about.set([x0, y0, x1, y1, top, ...where.flatMap(w => w[k])], k * 14); });
-    index.set(back, at); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned: starts.map(v => v + index.length - back.length) };
+    index.set(back, at); index.set(rest, at + back.length); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned: [...starts, back.length + rest.length].map(v => v + at) };
   }
 }
 
@@ -252,4 +252,23 @@ export function city(d, palette, side, more = [], behind = null) {
     return [pile.close, (x, y, up, rgb) => { b.rgb = [...rgb, SHINGLE * 16]; return pile.corner(x * 10, y * 10, up, 1); }];
   });
   const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls); } return parts;
+}
+/** The walls of a drawn building are cut into pieces, one above the other. For every piece how high the whole wall goes that it belongs to, in steps of 5 cm, or 0 if nothing of the same colour stands right on it: rain, soot and the ledge at the top in styled() go by that. */
+export function wholly(v, at, faces, styles, W) {
+  const from = new Map(); let n = 0;
+  for (let f = 0; f < faces; f++) {
+    const s = styles[v[at]], c = v[at + 1], end = at + 2 + c * 3; W[f] = 0; if (!s || s[11] >= .3 || c < 3) { at = end; continue; }
+    let nx = 0, ny = 0, nz = 0, foot = 1e9, peak = -1e9; for (let i = at + 2, j = end - 3; i < end; j = i, i += 3) { const x = v[i], y = v[i + 1], z = v[i + 2], X = v[j], Y = v[j + 1], Z = v[j + 2]; nx += (Y - y) * (z + Z); ny += (Z - z) * (x + X); nz += (X - x) * (y + Y); if (z < foot) foot = z; if (z > peak) peak = z; }
+    const l = Math.hypot(nx, ny); if (l > 0 && Math.abs(nz) < .1 * l) { const tx = -ny / l, ty = nx / l; let a = 1e9, b = -1e9; for (let i = at + 2; i < end; i += 3) { const u = v[i] * tx + v[i + 1] * ty; if (u < a) a = u; if (u > b) b = u; } const w = { f, foot, peak, tx, ty, a, b, o: v[at + 2] * ty - v[at + 3] * tx, s }; n++; if (from.has(foot)) from.get(foot).push(w); else from.set(foot, [w]); }
+    at = end;
+  }
+  if (n < 2) return; const all = [...from.values()].flat().sort((p, q) => q.peak - p.peak);
+  for (const p of all) {
+    const over = from.get(p.peak); if (!over) continue; let part = 0, top = 0;
+    for (const q of over) {
+      if (p.tx * q.tx + p.ty * q.ty < .99 || Math.abs(p.s[8] - q.s[8]) + Math.abs(p.s[9] - q.s[9]) + Math.abs(p.s[10] - q.s[10]) > .1) continue; const mid = (q.a + q.b) / 2, x = mid * q.tx + q.o * q.ty, y = mid * q.ty - q.o * q.tx; if (Math.abs(x * p.ty - y * p.tx - p.o) > 5) continue;   // in the same plane, to 25 cm
+      const m = x * p.tx + y * p.ty, h = (q.b - q.a) / 2, both = Math.min(m + h, p.b) - Math.max(m - h, p.a); if (both > 0) { part += both; top = Math.max(top, W[q.f] || q.peak); }
+    }
+    if (part > .5 * (p.b - p.a)) W[p.f] = top;
+  }
 }
