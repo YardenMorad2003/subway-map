@@ -4,7 +4,7 @@ export class Helper {
   /** @param rest after how many idle milliseconds it ends; 0 for never */
   constructor(url, rest, onmessage) { this.url = url; this.rest = rest; this.onmessage = onmessage; this.busy = 0; this.real = null; }
   send(data) {
-    clearTimeout(this.idle); this.busy++; if (!this.real) { this.real = new Worker(this.url, { type: 'module' }); this.real.onmessage = e => { this.busy--; if (!this.busy && this.rest) this.idle = setTimeout(() => this.end(), this.rest); this.onmessage(e); }; }
+    clearTimeout(this.idle); this.busy++; if (!this.real) { this.real = new Worker(this.url, { type: 'module' }); this.real.onmessage = e => { if (e.data.part) return this.onmessage(e); this.busy--; if (!this.busy && this.rest) this.idle = setTimeout(() => this.end(), this.rest); this.onmessage(e); }; }
     this.real.postMessage(data);
   }
   end() { clearTimeout(this.idle); this.real?.terminate(); this.real = null; this.busy = 0; }

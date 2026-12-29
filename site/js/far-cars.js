@@ -1,4 +1,4 @@
-// Cars seen from the air: every parked row and the traffic between them, from where the real shapes of cars.js end to about 2.5 km away (1.7 on phones).
+// Cars seen from the air: every parked row and the traffic between them, from where the real shapes of cars.js end to about 2.5 km away (2.2 on phones).
 //
 // Which car stands where is what one meets close by (tools/life/far.mjs), so a row stays the same on the way down. The traffic is invented: cars stand a fixed distance apart on their lane, moved a little by chance, and the
 // shader moves the whole lane along, so a frame costs no JavaScript. Three forms: a body with a cabin, a box with windows painted on, and one flat piece. The lists are put together anew when the camera has moved some way.
@@ -9,8 +9,8 @@ import { drive } from './life-moves.js';
 import { BOX, BUS, CAR, CELL, COACH, FIRST, LAST, MANY, PACE, PATCH, SIDE, SLOT, SUV, TINTS, TOWN, VAN } from './far-cars-data.js';
 
 const FILES = 6, { min, max, floor, hypot } = Math;
-/** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and places in the traffic, fit in the list of each form. cells: how many squares are kept. Phones get a third of it, half a megabyte of lists. */
-const WIDE = { top: 1900, near: 560, middle: 1250, far: 2700, room: [[2600, 1100], [9000, 5200], [22000, 18000]], cells: 14 }, SLIM = { top: 1100, near: 260, middle: 800, far: 1700, room: [[700, 400], [4000, 2400], [8000, 6600]], cells: 4 };
+/** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and places in the traffic, fit in the list of each form. cells: how many squares are kept. Phones get half of it, 0.6 megabytes of lists. */
+const WIDE = { top: 1900, near: 560, middle: 1250, far: 2700, room: [[2600, 1100], [9000, 5200], [22000, 18000]], cells: 14 }, SLIM = { top: 1400, near: 260, middle: 800, far: 2200, room: [[700, 400], [4000, 2400], [11000, 9000]], cells: 6 };
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
 const SHAPES = { [CAR]: [4.75, 1.84, .98, 1.46, -.41, .21, -.26, .05], [SUV]: [4.75, 1.96, 1.10, 1.74, -.485, .23, -.42, .06], [VAN]: [5.8, 2.06, 1.30, 2.45, -.5, .33, -.495, .21], [BOX]: [7.5, 2.5, 1.95, 3.35, -.5, .20, -.5, .20], [BUS]: [12.1, 2.6, 1.25, 3.1, -.5, .5, -.495, .492] };
 /** What drives by: shares in Manhattan and elsewhere, as [share, look]. */
