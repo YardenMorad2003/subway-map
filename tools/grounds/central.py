@@ -401,3 +401,26 @@ def solid_box(w, d, h, t, front):
 _fifth = build
 def build():
     _fifth(); two('van cortlandt house', manor, 450, 4000, *MANOR); GONE.append(MANOR_RING); TREES.append([MANOR[0], MANOR[1], 13., 19., 0])
+
+
+# ---- the East Coast Memorial in the Battery (1963): eight granite pylons, 5.8 m high, with the names of those lost in the Atlantic
+PYLONS = [[[-5594.8, -3101.9], [-5597.1, -3097.3], [-5596.4, -3096.9], [-5594.1, -3101.5]], [[-5588.9, -3093.5], [-5586.6, -3098.0], [-5587.3, -3098.4], [-5589.7, -3093.8]], [[-5581.9, -3089.7], [-5579.6, -3094.3], [-5580.3, -3094.7], [-5582.7, -3090.1]], [[-5575.5, -3086.4], [-5574.7, -3086.0], [-5572.4, -3090.6], [-5573.1, -3090.9]], [[-5563.0, -3107.8], [-5565.9, -3103.6], [-5565.2, -3103.1], [-5562.3, -3107.3]], [[-5569.6, -3112.4], [-5572.5, -3108.2], [-5571.8, -3107.7], [-5568.9, -3111.9]], [[-5576.1, -3116.8], [-5579.0, -3112.6], [-5578.3, -3112.2], [-5575.4, -3116.3]], [[-5585.0, -3116.7], [-5582.1, -3120.9], [-5582.8, -3121.4], [-5585.7, -3117.2]]]   # OpenStreetMap, with their height
+
+
+def pylons(q):
+    """Outlines and height are real. The lines of names are only hinted at, as fine dark rows."""
+    s = Solid(); o = np.array(PYLONS[0]).mean(0) * 0 + np.array([-5580., -3103.]); g, rows = tone('b9b6ae', 'stone'), tone('8f8c85', 'stone')
+    for r in PYLONS:
+        p = ccw(np.array(r) - o); prism(s, grown(p, .12), 0, .25, g); prism(s, p, .25, 5.8, g)
+        if q: continue
+        for i in range(4):
+            a, b = p[i], p[(i + 1) % 4]; l = np.hypot(*(b - a))
+            if l < 2: continue
+            d = (b - a) / l; out = np.array([d[1], -d[0]]) * .02
+            for z in np.arange(.9, 5.3, .22): u, v = a + d * .3 + out, b - d * .3 + out; s.face([(*u, z), (*v, z), (*v, z + .09), (*u, z + .09)], rows)
+    return s
+
+
+_sixth = build
+def build():
+    _sixth(); two('east coast memorial', pylons, 300, 2500, -5580., -3103.)
