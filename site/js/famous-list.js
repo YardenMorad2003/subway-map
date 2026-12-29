@@ -4,7 +4,7 @@
 // cut: the detail replaces the simple walls up to this height (m); above it the simple ones stay. Whatever build() draws must close up with them there.
 // tops: roofs of the simple building that begin above this height (m) stay, too; upright walls don't.
 // bins: houses of the city's own shapes (data/d/) whose walls step aside for it, each as its first corner [x, y] in metres.
-// quiet: [x0, y0, x1, y1] in the building's own axes: shop signs in there are left out, because they would hang in a portico or say what the detail says in stone.
+// quiet: [x0, y0, x1, y1] in the building's own axes: shop signs and the words of lettering.js in there are left out, because they would hang in a portico or say what the detail says in stone.
 // takes: boxes [x0, y0, z0, x1, y1, z1] in the building's own axes, for a house of which only one side is drawn in detail: walls outside of them stay.
 // bare: what must go whatever it is and however high: roofs too: true for all of them, or boxes [x0, y0, z0, x1, y1, z1] in the building's own axes.
 export const FAMOUS = [
@@ -45,7 +45,8 @@ export const FAMOUS = [
   { name: 'Apollo Theater', file: 'uptown', draw: 'apollo', x: 11.5, y: 8901.7, turn: -29.24, r: 44, takes: [[-14.3, -41.5, -1, 1.8, -36.6, 99]] },
   { name: 'The Ansonia', file: 'uptown', draw: 'ansonia', x: -2716.7, y: 5568.5, turn: -29.24, r: 52, cut: 9.3 },
   { name: 'Cathedral of St. John the Divine', file: 'uptown', draw: 'stJohn', x: -983.4, y: 8196, turn: -29.24, r: 100, takes: [[-89.5, -38, -1, -85.4, 20, 99]] },
-  { name: 'James A. Farley Building (Moynihan Train Hall)', file: 'uptown', draw: 'farley', x: -3876.4, y: 2391.8, turn: -29.24, r: 135, takes: [[112.6, -59.6, -1, 128, 60, 99]] },
+  { name: 'James A. Farley Building (Moynihan Train Hall)', file: 'uptown', draw: 'farley', x: -3876.4, y: 2391.8, turn: -29.24, r: 135, takes: [[112.6, -59.6, -1, 128, 60, 99]], quiet: [112, -60, 130, 60] },
+  { name: 'New York County Courthouse', file: 'uptown', draw: 'countyCourt', x: -4354.3, y: -1741.4, turn: -15.67, r: 72, takes: [[-63.5, -25.5, -1, -38.2, 20.7, 99]], quiet: [-64, -25, -38, 20] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
