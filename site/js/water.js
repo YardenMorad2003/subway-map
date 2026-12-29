@@ -71,7 +71,7 @@ const SHADE = `if (uReal > 0.) {
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep = mix(deep, vec3(.060, .082, .058), thin * .5) * mix(1.10, .80, channel); deep *= (.90 + .22 * gust) * (.96 + .08 * lane);   // greener over the flats, darker over the channels
       float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55 + thin * .55, 0., 1.)) * (.94 + .12 * gust) * mix(1.12, .78, channel) * (.95 + .10 * lane), uHigh); deep = mix(deep, vec3(.098, .094, .068), .55 * exp(-depth / .9) * uHigh);   // the bottom shows through the last metre   // the harbour's grey-green, with paler clouds of silt
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
-      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
+      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above * mix(1. - .45 * (1. - uFlip), 1., uDay), edge);
       #ifndef FEW
         if (uDay < .98 && uLamps > 0.) c += lamps(vSpot.xz, -back, low / sqrt(max(1. - low * low, .0004)), s) * (1. - uDay) * (.05 + .45 * edge) * 2.2 * (1. - .5 * uFlip);
       #endif
