@@ -49,7 +49,7 @@ function painted(uniforms) {
         else if (made == ${MADE.SAIL}) { base *= 1. - .10 * among(fract(vOwn.y / 1.6) * 1.6, 0., .05, w.y); gloss = 0.; }
         else if (made == ${MADE.HULL}) { base = mix(base, base * vec3(.62, .56, .46), .5 * smoothstep(.55, .85, cloudy(vec2(vOwn.x * .9 + seed, vOwn.y * .22))) * (1. - smoothstep(.4, 2., fine))); base = mix(vec3(.050, .022, .018), base, smoothstep(-w.y, w.y, vOwn.y - .28)); base = mix(vec3(.018, .024, .016), base, smoothstep(0., .5, vOwn.y + .25)); gloss = .16; }
         if (glass > 0.) { base = mix(base, vec3(.018, .024, .028), glass); float lit = step(.18, dice(vec2(floor(vOwn.x / 4.6), floor(vShape.y / 2.6)) + seed)); glow += vec3(1., .82, .55) * glass * night * lit * .85; }
-        gloss = mix(gloss, 1., glass); diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = solid;`)
+        gloss = mix(gloss, 1., glass); diffuseColor.rgb = base * mix(vec3(.075, .09, .125), vec3(1.), uDay); diffuseColor.a = solid;`)
       .replace('#include <opaque_fragment>', `if (gloss > 0.) { vec3 v = normalize(vWhere - cameraPosition), n = normalize(normal * mat3(viewMatrix)), r = reflect(v, n); float edge = .04 + .96 * pow(1. - max(dot(-v, n), 0.), 5.); outgoingLight = mix(outgoingLight, reflected(r, .15 * (1. - glass)), gloss * edge * (1. - .6 * night) + glass * .22 * uDay); }
         #ifdef DOUBLE_SIDED
           if (made == ${MADE.SAIL}) outgoingLight += diffuseColor.rgb * .22 * uDay;   // light through the cloth
