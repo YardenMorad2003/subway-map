@@ -22,7 +22,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/public_list.json'
-KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post', 'worship']   # the order public.js knows
+KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post', 'worship', 'stage', 'home']   # the order public.js knows
 TYPES = {'ELEMENTARY SCHOOL - PUBLIC': 0, 'HIGH SCHOOL - PUBLIC': 0, 'JUNIOR HIGH-INTERMEDIATE-MIDDLE SCHOOL - PUBLIC': 0, 'K-8 SCHOOL - PUBLIC': 0, 'SECONDARY SCHOOL - PUBLIC': 0, 'K-12 ALL GRADES SCHOOL - PUBLIC': 0,
          'PUBLIC LIBRARY': 1, 'FIREHOUSE': 2, 'POLICE STATION': 3, 'HOSPITAL': 4, 'COURTHOUSE': 5, 'MUSEUM': 6, 'PUBLIC MUSEUMS AND SITES': 6}
 CELL, SHOP = 2000, 3.2   # metres: a square of the data; half the room a shop's sign is given along a wall
@@ -99,17 +99,19 @@ def squares(site):
     return out
 
 
-def on_house(ring, street, x, y):
-    """The longest street wall of an ordinary house: (one end, other end, where it looks) or None."""
+def on_house(ring, street, x, y, want=None):
+    """The longest street wall of an ordinary house: (one end, other end, where it looks) or None. `want`: degrees from east; then the wall that looks most that way, if one looks within 50 degrees of it."""
     q = np.roll(ring, -1, 0); d = q - ring; long = np.hypot(*d.T); ok = street & (long >= 5)
     if not ok.any(): ok = long >= 6
     if not ok.any(): return None
     # walls in one line count as one: add up neighbours that turn less than 8 degrees
     a = np.arctan2(d[:, 1], d[:, 0]); best = None
+    out = 1 if ((ring[:, 0] * q[:, 1] - q[:, 0] * ring[:, 1]).sum() > 0) else -1
     for i in np.flatnonzero(ok):
         j, k, total = i, i, long[i]
         while ok[(k + 1) % len(ring)] and (k + 1) % len(ring) != i and abs((a[(k + 1) % len(ring)] - a[i] + np.pi) % (2 * np.pi) - np.pi) < .14: k += 1; total += long[k % len(ring)]
         mid = (ring[i] + q[k % len(ring)]) / 2; score = total - .15 * math.hypot(mid[0] - x, mid[1] - y)
+        if want is not None: c = math.cos(math.atan2(-d[i, 0] * out, d[i, 1] * out) - math.radians(want)); score = score * .2 + 200 * c if c > .64 else score - 1000
         if best is None or score > best[0]: best = (score, ring[i], q[k % len(ring)], total)
     _, p0, p1, total = best; t = (p1 - p0) / max(np.hypot(*(p1 - p0)), 1e-6); sign = 1 if ((ring[:, 0] * q[:, 1] - q[:, 0] * ring[:, 1]).sum() > 0) else -1; nrm = np.array([t[1], -t[0]]) * sign   # outwards: to the right of a ring that runs against the clock
     return p0, p1, math.degrees(math.atan2(nrm[1], nrm[0])) % 360
@@ -117,6 +119,18 @@ def on_house(ring, street, x, y):
 
 WORSHIP = r'Church|Cathedral|Synagogue|Temple|Chapel|Mosque|Basilica|Meeting House|Shul|Masjid|Tabernacle'
 NOT = r'(Church|Chapel|Cathedral|Temple) (Street|Avenue|Parkway|Place|Court)|Hotel|Hospital|School|Tower|Building|Apartments|Terminal|Theat|Library|Academy|College|Residence|Ferry|Square|Park\b|Hall\b|House\b(?<!Meeting House)|Rectory|Convent|Parish|Center|Centre|Enclave'
+
+
+HOME = re.compile(r"\b(Apartments?|Towers?|Houses?|Court|Arms|Gardens|Terrace|Manor|Village|Condominiums?|Lofts|Residences?|Cooperative|Mews|Chambers|Dwellings|Homes)\b|^The \w")
+NOT_HOME = re.compile(r"Hotel|Inn\b|Suites|Church|Chapel|Cathedral|Synagogue|Temple|Mosque|School|Academy|Hospital|Medical|Station|Terminal|Library|Museum|College|University|Cent(er|re)|Bank|Building|Courthouse|Court House|(Supreme|County|Criminal|Family|Civil|Federal|District|Municipal) Court|Hall\b|Theat|Opera|Stadium|Arena|Mall|Market|Garage|Office|Club|Factory|Warehouse|Exchange|Custom|Fire|Police|Prison|Jail|Pier|Armory|Institute|Foundation|Society|Company|Headquarters|Studios?\b|Tower$|Plaza|Dorm|Nursing|Clinic|Shelter|Department|Store|Park\b|^The (High Line|Shed|Vessel|Cloisters|Met|Frick|Battery|Oculus|Edge|Morgan|Spiral)\b", re.I)
+
+
+def home(name):
+    """The name of an apartment house or estate among the names of the drawn buildings (icons.json), or None. 'The Brevard (245 East 54th Street)' gives THE BREVARD, 'Baruch Houses (7)' BARUCH HOUSES.
+    Names that are an address, that we made up ('House of 9 floors, Hoboken') or that say another use (hotel, church, offices) give None."""
+    n = re.sub(r'\s*\(\d+\)$', '', name); n = re.split(r' \(|, ', n)[0].strip(); n = re.sub(r'\s+\d+[A-Z]?$', '', n)
+    if re.match(r'\d', n) or re.match(r'(House|Building|Office building|Tower|Block|Hall|Loft)s? (of|near|on|at) ', n) or NOT_HOME.search(n) or not HOME.search(n) or not 5 <= len(n) <= 30: return None
+    return n.upper()
 
 
 def worship(name):
@@ -159,7 +173,7 @@ def without(files, all_, gone):
 
 
 # A shop sign that says what a public building is (they came from registers of businesses and got a shop front): the name over the door replaces it.
-SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL', r'CHURCH|CATHEDRAL|SYNAGOGUE|TEMPLE|CHAPEL|MOSQUE']
+SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL', r'CHURCH|CATHEDRAL|SYNAGOGUE|TEMPLE|CHAPEL|MOSQUE', r'THEAT|PLAYHOUSE|CINEMA|MUSIC HALL|OPERA|BALLROOM', r'$^']
 
 
 def free(p0, p1, near, need):
@@ -180,6 +194,10 @@ def main(a):
         s = said(name, kind, boro)
         if s is None: continue
         x, y = place(lat, lon); say.append((float(np.hypot(seen[:, 0] - x, seen[:, 1] - y).min()), kind != 0, len(s[0]), x, y, kind, s[0], s[1], bin_))
+    stages = HERE + '/stage_list.json'   # theatres and halls known by name (tools/signs/stages.py)
+    wants = {}
+    for name, kind, lat, lon, boro, bin_, *faces in (json.load(open(stages))['list'] if os.path.exists(stages) else []):
+        x, y = place(lat, lon); wants.update({(round(x), round(y)): faces[0]} if faces and faces[0] >= 0 else {}); say.append((float(np.hypot(seen[:, 0] - x, seen[:, 1] - y).min()), True, len(name), x, y, kind, name, '', bin_))
     say.sort(); one = []
     for rank, _, _, x, y, kind, text, sub, bin_ in say:   # one sign per building and kind: schools that share a house are named by the nearest to the middle of things, then the shortest name
         key = (bin_ or (round(x / 30), round(y / 30)), kind)
@@ -198,22 +216,28 @@ def main(a):
     for k, b in enumerate(all_):
         w = worship(b.name)
         if w: one.append((float(np.hypot(seen[:, 0] - b.x, seen[:, 1] - b.y).min()), b.x, b.y, 8, w, '', k))
+    homes = {}   # an estate of many houses says its name once, on the house nearest to where people look
+    for k, b in enumerate(all_):
+        h = None if worship(b.name) else home(b.name)
+        if h: r = (float(np.hypot(seen[:, 0] - b.x, seen[:, 1] - b.y).min()), b.x, b.y, 10, h, '', k); homes[h] = min(homes.get(h, r), r)
+    one += homes.values()
     one.sort(key=lambda r: r[0])
     for rank, x, y, kind, text, sub, *which in one:
-        pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 3.7; got = None
+        pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 4.5 if kind == 9 else 3.9 if kind == 10 else 3.7; got = None; drawn_one = False
         i = which or drawn.query(pt, predicate='dwithin', distance=4.); shape = None
         if len(i):
-            k = min(i, key=lambda k: shapely.distance(hulls[k], pt) - (2 if shapely.contains(hulls[k], pt) else 0)); got = on_drawn(all_[k], styles, z, open_); shape = hulls[k]
+            k = min(i, key=lambda k: shapely.distance(hulls[k], pt) - (2 if shapely.contains(hulls[k], pt) else 0)); got = on_drawn(all_[k], styles, z, open_); shape = hulls[k]; drawn_one = True
         else:
             i = tree.query_nearest(pt, max_distance=30, all_matches=False)
-            if len(i) and houses[i[0]][2] >= z + 1.2: got = on_house(houses[i[0]][0], houses[i[0]][1], x, y); shape = rings[i[0]]
+            if len(i) and houses[i[0]][2] >= z + 1.2: got = on_house(houses[i[0]][0], houses[i[0]][1], x, y, wants.get((round(x), round(y))) if kind == 9 else None); shape = rings[i[0]]
         if got is None: lost += 1; continue
-        p0, p1, turn = got; need = 7. if kind == 2 else 5.5; own = [j for j in (hangs.query(shape, predicate='dwithin', distance=3.) if hangs is not None else []) if not gone[j] and re.search(SAME[kind], texts[j].upper())]; gone[own] = True
+        p0, p1, turn = got; need = 7. if kind in (2, 9) else 5.5; own = [j for j in (hangs.query(shape, predicate='dwithin', distance=3.) if hangs is not None else []) if not gone[j] and re.search(SAME[kind], texts[j].upper())]; gone[own] = True
         j = hangs.query(shapely.LineString([p0, p1]), predicate='dwithin', distance=2.5) if hangs is not None else []; near = hung[[q for q in j if low[q] and not gone[q]]][:, :2] if len(j) else np.zeros((0, 2))
         u, long, clear = free(p0, p1, near, need); (X, Y) = p0 + (p1 - p0) * u / max(float(np.hypot(*(p1 - p0))), 1e-6)
         if not clear: z = 5.6; high += 1   # shops all along the wall: the name goes above their signs, without a door of its own
         if any(math.hypot(X - mx, Y - my) < 9 for mx, my in marks): lost += 1; continue
-        if any(math.hypot(X - r[0], Y - r[1]) < 60 and re.search(SAME[kind], r[10].upper()) for r in known): lost += 1; continue   # its name is cut into its front already   # two kinds in one house share a door: the first keeps it
+        if any(math.hypot(X - r[0], Y - r[1]) < 60 and (re.search(SAME[kind], r[10].upper()) or kind == 10 and text.removeprefix('THE ') in r[10].upper()) for r in known): lost += 1; continue   # its name is cut into its front already   # two kinds in one house share a door: the first keeps it
+        if kind == 9 and len(i) and shape is not None and got is not None and drawn_one: z += .01   # a drawn building has an entrance of its own (ground-floors.js): public.js then draws no doors under the marquee
         marks.append((X, Y)); row = [round(X, 1), round(Y, 1), z, round(turn) % 360, round(min(long - 1.5, 16), 1), kind, text]
         if sub: row.append(sub)
         out.append(row)
