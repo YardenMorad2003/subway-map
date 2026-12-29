@@ -75,21 +75,59 @@ def rockefeller():
 
 
 def lincoln(): return modelled('Lincoln Building', 1035335, plain(style('lincoln', '9b917e', '2a2d2f', bay=2.6, floor=3.6, x=(.28, .72), y=(.25, .78), deep=.3)))
-def paramount(): return modelled('Paramount Building', 1024706, plain(style('paramount', '978976', '2a2d2f', bay=2.6, floor=3.6, x=(.28, .72), y=(.25, .78), deep=.3)))
+def trimmed(b, *more): from midtown_east import trimmed as it; return it(b, *more)   # loaded only when needed
+
+
+def paramount():
+    """The Paramount Building, 1927. Known (landmark report LP-1566): five storeys of rusticated limestone with large windows in threes, brick above with one window after the other between plain and rusticated piers in pairs, stone parapets and tapering stone points on every setback, on all four sides a clock, those to the sides a little smaller and a storey lower, and a glass globe 19 feet wide on a copper foot. By eye: colours, widths, how many points, the height of each clock."""
+    c = '978b7a'; wall = style('paramount', c, '26292c', '6f6455', bay=2.55, floor=3.6, x=(.2, .8), y=(.2, .8), deep=.4, every=2, thick=.52); pale = style('paramount stone', 'b3a897', kind='solid', night=.06); base = grouped('paramount base', 7.6, 3, 1.75, .3, 'aea391', glass='23272a', sill='34322d', floor=4.6, y=(.12, .86), deep=.7, gloss=.7)
+    b = modelled('Paramount Building', 1024706, lambda z, n, q, lo, hi, a: False if z > 129.2 else None if abs(n[2]) > .6 else wall); edges = [(p[:, :2] @ b.R.T, p[:, 2]) for s, p in b.faces if s == NAMES['paramount']]
+    ruled(b, 'paramount', [(5.5, wall), (21., lambda w: [(w, 'paramount base')] if w > 7 else 'paramount stone'), (999, wall)]); trimmed(b, 'paramount', 'paramount stone', 1.3, 4.)
+    seen = []   # the points stand on the outer walls, where these end and an open roof lies behind
+    for p, z in edges:
+        top = z.max(); q = p[z > top - .1]
+        if len(q) < 2 or top < 48 or top > 118 or np.ptp(z) < 6: continue
+        i = int(np.ptp(q[:, 1]) > np.ptp(q[:, 0])); u0, u1, w = q[:, i].min(), q[:, i].max(), q[:, 1 - i].mean(); inside = np.sign(w - (17 if i else 0)); w -= inside * .55
+        for u in np.linspace(u0 + 1, u1 - 1, max(1, round((u1 - u0) / 7.6)) + 1) if u1 - u0 > 6 else [(u0 + u1) / 2] if u1 - u0 > 2.5 else []:
+            at = (w, u) if i else (u, w)
+            if all(np.hypot(at[0] - x, at[1] - y) > 3.4 or abs(top - h) > 1 for x, y, h in seen): seen.append((*at, top)); b.loft([(top - 1.4, rect(*at, 1.5, 1.5)), (top + 1.6, rect(*at, 1.1, 1.1)), (top + 2.7, rect(*at, .5, .5))], pale)
+    x, dial, rim, hand = 18.1, style('paramount dial', 'cfcabb', kind='solid', night=.9), style('paramount rim', '5d5445', kind='solid'), style('paramount hand', '1c1c1e', kind='solid'); glass, copper = style('paramount globe', 'a9b4b2', '66756b', bay=1.8, floor=1.6, x=(0, .12), y=(0, 1), shine=.35, night=.75), style('paramount copper', '66756b', kind='solid', shine=.31)
+    for way, out, z, r in ((0, 4.15, 122.4, 3.7), (180, 4.15, 122.4, 3.7), (90, 7.15, 120.6, 3.2), (270, 7.15, 120.6, 3.2)): clock(b, out, way, z, r, dial, rim, hand, (x, 0))
+    b.prism(rect(x, 0, 6.6, 8.6), 129, 131.6, pale, pale); [b.loft([(129, rect(x + s * 3.4, 0 + e * 6, 1.4, 1.4)), (133, rect(x + s * 3.4, 0 + e * 6, .4, .4))], pale) for s in (1, -1) for e in (1, -1)]
+    ball = lambda k: (136.1 + 2.9 * np.sin(k), circle(x, 0, max(2.9 * np.cos(k), .05), 12)); b.loft([(131.6, circle(x, 0, 2.6, 12)), (133.5, circle(x, 0, 1.6, 12))], copper); b.loft([ball(k) for k in np.radians([-64, -35, -8, 20, 48, 74, 89])], glass)
+    return b
 
 
 def helmsley():
-    c = 'a39985'; wall = style('helmsley', c, '2a2e30', '8a806e', bay=2.7, floor=3.6, x=(.3, .7), y=(.25, .85), deep=.35); copper = style('helmsley roof', '4f6656', '5a4f30', '4f6656', bay=4.4, floor=7, x=(.42, .58), y=(.15, .5), gloss=.1, night=.15); gold = style('helmsley gold', 'bb9844', kind='solid', shine=.3, night=.6); stone = style('helmsley top', 'a39985', '2a2e30', bay=2.4, floor=8, x=(.28, .72), y=(.1, .8), deep=.5, night=.4)
-    b = modelled('Helmsley Building', 1036185, lambda z, n, c, lo, hi, a: False if z > 125.5 else None if abs(n[2]) > .6 else wall, cuts=[125.2]); x, y = 6.4, 2.25; r = lambda w, d: rect(x, y, w, d)
-    b.prism(r(39.4, 44.4), 123.5, 126.5, stone, copper); b.loft([(126.5, r(37.5, 42.5)), (133, r(34, 38)), (141.5, r(12, 12))], copper); b.prism(r(11, 11), 139, 150, stone, copper); b.prism(circle(x, y, 4, 8), 150, 158, stone); b.loft([(158, circle(x, y, 4.4, 8)), (162, circle(x, y, 3, 8)), (165, circle(x, y, 1.2, 8)), (172, circle(x, y, .15, 8))], gold); return b
+    """The Helmsley (New York Central) Building, 1929. Known (landmark report LP-1297): all windows in pairs with metal spandrels between the storeys, a tower alike on all four sides, three storeys of engaged columns below the 32nd floor, a balustrade above the 33rd, three pairs of windows between two dormers on each side of the roof, a tall chimney at each corner, three rows of framed oval windows in the roof, smaller and smaller, and a lantern under a copper dome. By eye: colours, widths, the exact heights of those parts, the size of dormers and ovals."""
+    c = 'a39680'; pair = grouped('helmsley', 4.95, 2, 1.15, .45, c, glass='2c3032', sill='837a68', floor=3.62, y=(.2, .84), deep=.5); order = style('helmsley columns', 'b3a792', '2b2e2e', '5b574c', bay=2.47, floor=3.62, x=(.24, .76), y=(.06, .97), deep=1.1, night=.12); lime = style('helmsley limestone', 'b3a792', kind='solid', night=.06); copper = style('helmsley roof', '607864', '4c604f', bay=1.5, floor=30, x=(0, .14), y=(0, 1), shine=.31, gloss=.05); gold = style('helmsley gold', 'b08f45', kind='solid', shine=.31, night=.6); dark = style('helmsley oval', '26282a', kind='solid', shine=.31); stone = style('helmsley top', 'aa9e88', '2a2e30', bay=2.4, floor=8, x=(.28, .72), y=(.1, .8), deep=.5, night=.4)
+    b = modelled('Helmsley Building', 1036185, lambda z, n, q, lo, hi, a: False if z > 125.5 else None if abs(n[2]) > .6 else pair, cuts=[125.2]); x, y = 6.4, 2.25; r = lambda w, d: rect(x, y, w, d)
+    ruled(b, 'helmsley', [(106.2, pair), (107.6, lime), (118.5, order), (120.4, lime), (999, pair)], 1.)
+    b.prism(r(40.4, 45.4), 124.6, 126.5, lime, copper); b.loft([(126.5, r(37.5, 42.5)), (133, r(34, 38)), (141.5, r(12, 12))], copper); b.prism(r(11, 11), 139, 150, stone, copper); b.prism(circle(x, y, 4, 8), 150, 158, stone); b.loft([(158, circle(x, y, 4.4, 8)), (162, circle(x, y, 3, 8)), (165, circle(x, y, 1.2, 8)), (172, circle(x, y, .15, 8))], gold)
+    for s in (1, -1):
+        for e in (1, -1): b.prism(rect(x + s * 16.6, y + e * 18.9, 2., 2.4), 126, 137.5, lime, lime)
+    slope = lambda z: (17 - (z - 133) / 8.5 * 11, 19 - (z - 133) / 8.5 * 13)
+    for way in range(4):   # each side of the roof: a house of windows with two dormers, then ovals that lie on the slope
+        side = way % 2; s = 1 if way < 2 else -1; at = lambda u, out, z: (x + s * out, y + u, z) if not side else (x + u, y + s * out, z); far = (18.75, 21.25)[side]
+        if side: b.prism(rect(x, y + s * (far - 1.9), 13., 2.6), 126.4, 131.6, pair, copper); [b.prism(rect(x + u, y + s * (far - 1.9), 2.6, 3.), 126.4, 131., lime, copper) for u in (-10.4, 10.4)]
+        else: b.prism(rect(x + s * (far - 1.9), y, 2.6, 15.), 126.4, 131.6, pair, copper); [b.prism(rect(x + s * (far - 1.9), y + u, 3., 2.6), 126.4, 131., lime, copper) for u in (-12., 12.)]
+        for z, half, us in ((134.3, 1.05, (-9.6, -4.8, 0, 4.8, 9.6)), (136.8, .8, (-5.2, 0, 5.2)), (138.9, .55, (0,))):
+            for u in us:
+                for k, look, off in ((1.4, gold, .12), (1., dark, .2)): b.face([at(u + np.cos(g) * half * .8 * k, slope(z + np.sin(g) * half * k)[side] + off, z + np.sin(g) * half * k + off) for g in np.radians(np.arange(0, 360, 45))], look)
+    return b
 
 
 def waldorf():
-    c = '9f9789'; wall = style('waldorf', c, '2a2d30', '837b6e', bay=2.7, floor=3.5, x=(.3, .7), y=(.25, .82), deep=.35); dome = style('waldorf dome', '6c8171', kind='solid', shine=.1)
-    return modelled('Waldorf Astoria', 1084771, plain((176, wall), (999, dome), slope=dome), cuts=[176])
+    """The Waldorf-Astoria, 1931. Known (landmark report LP-1812): grey limestone below, grey brick made to match it above, upright bays of recessed windows with ornamented spandrels between plain piers, twin towers with simple pinnacles. By eye: colours, widths, where the stone ends, the plain corners with their single windows."""
+    c = '9b958b'; bays = style('waldorf', c, '24282c', '5f5b55', bay=2.9, floor=3.35, x=(.27, .73), y=(.2, .8), deep=.6); corner = style('waldorf corner', c, '272b2f', bay=3.8, floor=3.35, x=(.36, .64), y=(.28, .74), deep=.35); foot = style('waldorf foot', 'ada699', '24282b', '6b665e', bay=4.4, floor=4.9, x=(.24, .76), y=(.12, .84), deep=.7); crest = style('waldorf crest', 'b0a99d', '7d776d', bay=1.45, floor=30, x=(.0, .4), y=(0, 1), gloss=.05); dome = style('waldorf dome', '6a786f', '55645b', bay=1.6, floor=30, x=(0, .2), y=(0, 1), shine=.31, gloss=.05)
+    b = modelled('Waldorf Astoria', 1084771, plain((176, bays), (999, dome), slope=dome), cuts=[176]); wide = lambda w: [(3.8, corner), (w - 7.6, bays), (3.8, corner)] if w > 13 else bays
+    ruled(b, 'waldorf', [(20.5, foot), (999, wide)]); return trimmed(trimmed(b, 'waldorf', 'waldorf crest', 1.7, 3.), 'waldorf corner', 'waldorf crest', 1.7, 3.)
 
 
-def chanin(): c = '928370'; return modelled('Chanin Building', 1036152, plain((165, style('chanin', c, '2a2b2c', '756857', bay=2.5, floor=3.5, x=(.3, .7), y=(.25, .85), deep=.35)), (999, style('chanin top', c, '2a2b2c', '5c5144', bay=3.4, floor=16, x=(.25, .75), y=(0, .9), deep=1.4, night=.3))))
+def chanin():
+    """The Chanin Building, 1929. Known (landmark report LP-0993): a buff brick tower whose corners are buttresses from the 30th to the 49th floor, and a crown of buttresses from the 52nd on. By eye: colours, window widths, how thick a buttress is."""
+    c = 'a39781'; wall = style('chanin', c, '24272a', '756b5b', bay=2.5, floor=3.5, x=(.24, .76), y=(.22, .82), deep=.4, every=3, thick=.3); buttress = style('chanin buttress', c, '6b6253', bay=1.25, floor=40, x=(0, .3), y=(0, 1), gloss=.05); top = style('chanin top', 'aa9f8a', '232527', '5c5144', bay=3.4, floor=16, x=(.25, .75), y=(0, .9), deep=1.4, night=.3); band = style('chanin band', 'b3a893', '7d7261', bay=1.1, floor=30, x=(0, .4), y=(0, 1), gloss=.05)
+    b = modelled('Chanin Building', 1036152, plain((165, wall), (999, top))); ruled(b, 'chanin', [(100, wall), (999, lambda w: [(3.75, buttress), (w - 7.5, wall), (3.75, buttress)] if w > 14 else buttress if w < 5 else wall)]); return trimmed(b, 'chanin', 'chanin band', 1.6, 3.)
 
 
 def radiator():
@@ -103,10 +141,16 @@ def plaza():
 
 
 def new_york_life():
-    wall = style('nylife', 'a79f91', '2a2d30', bay=2.6, floor=3.7, x=(.28, .72), y=(.25, .8), deep=.35); gold = style('nylife roof', '978668', '5b4b26', '978668', bay=2.6, floor=8, x=(.42, .58), y=(.2, .45), shine=.25, gloss=.3, night=.6); stone = style('nylife top', 'a79f91', '2a2d30', bay=2.4, floor=5, x=(.3, .7), y=(.1, .8), deep=.6, night=.35)
-    b = modelled('New York Life Building', 1016880, lambda z, n, c, lo, hi, a: False if z > 141.8 else None if abs(n[2]) > .6 else wall); o = lambda r: circle(-.4, 0, r * 1.05, 8, 22.5)
-    b.prism(o(12.5), 141, 146, stone, gold); b.loft([(146, o(12.3)), (156, o(9.2)), (167, o(5.4)), (174, o(3.4))], gold); b.prism(o(2.6), 174, 181, stone); b.loft([(181, o(3)), (184, o(1.3)), (190, o(.1))], gold)
-    for x, y in ((-14, -14), (13.4, -14), (13.4, 14), (-14, 14)): b.prism(rect(x, y, 3, 3), 141, 146, stone, False); b.loft([(146, rect(x, y, 3, 3)), (152, rect(x, y, .2, .2))], stone)
+    """The New York Life Building, 1928. Known (landmark report LP-2067): Indiana limestone over granite; above the arcade seven bays towards Madison Avenue, the middle five with paired windows and the two at the ends with single ones, tall piers between them and a wide band under the twelfth storey; wings with paired windows; parapets of solid and pierced pieces in turn; an eight-sided roof of six storeys, since 1994 of gold-coloured tiles, with corner turrets and a bronze lantern. By eye: colours, widths, the dormers and ribs of the roof."""
+    c = 'aaa294'; pair = grouped('nylife', 6.3, 2, 1.6, .5, c, glass='272b2e', sill='837b6c', floor=3.75, y=(.2, .84), deep=.55); one = style('nylife single', c, '272b2e', '978f80', bay=4.6, floor=3.75, x=(.34, .66), y=(.22, .8), deep=.45); band = style('nylife band', 'b4ac9e', kind='solid', night=.05); crest = style('nylife crest', 'b4ac9e', '6d675b', bay=2.1, floor=30, x=(.0, .42), y=(0, 1), gloss=.05); arcade = style('nylife arcade', 'b0a89a', '25282a', bay=6.6, floor=9., x=(.17, .83), y=(.06, .8), deep=1., night=.14)
+    gold = style('nylife roof', '9d7d4c', '765e39', bay=1.35, floor=30, x=(0, .16), y=(0, 1), shine=.34, gloss=.05, night=.6); bronze = style('nylife bronze', '8a713f', kind='solid', shine=.31, night=.6); stone = style('nylife top', 'b0a89a', '2a2d30', bay=2.4, floor=5, x=(.3, .7), y=(.1, .8), deep=.6, night=.35)
+    b = modelled('New York Life Building', 1016880, lambda z, n, q, lo, hi, a: False if z > 141.8 else None if abs(n[2]) > .6 else pair); o = lambda r: circle(-.4, 0, r * 1.05, 8, 22.5); ends = lambda w: [(4.6, one), (w - 9.2, pair), (4.6, one)] if w > 26 else pair if w > 5.5 else one
+    ruled(b, 'nylife', [(8.8, arcade), (22.2, pair), (52., ends), (53.1, band), (999, ends)]); [trimmed(b, k, 'nylife crest', 2., 3.) for k in ('nylife', 'nylife single')]
+    b.prism(o(12.5), 141, 146, stone, gold); b.loft([(146, o(12.3)), (156, o(9.2)), (167, o(5.4)), (174, o(3.4))], gold); b.prism(o(2.6), 174, 181, stone); b.loft([(181, o(3)), (184, o(1.3)), (190, o(.1))], bronze)
+    for k in range(4):   # one dormer above the other on the four main slopes
+        g = np.radians(90 * k); n = np.array([np.cos(g), np.sin(g)])
+        for z, d in ((147.6, 11.2), (157.4, 7.9)): b.prism(rect(-.4 + n[0] * d, n[1] * d, 2. if k % 2 == 0 else 1.8, 1.8 if k % 2 == 0 else 2.), z, z + 3.2, stone, gold)
+    for x, y in ((-14, -14), (13.4, -14), (13.4, 14), (-14, 14)): b.prism(rect(x, y, 3, 3), 141, 146, stone, False); b.loft([(146, rect(x, y, 3, 3)), (152, rect(x, y, .2, .2))], band)
     return b
 
 
