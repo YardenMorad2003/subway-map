@@ -12,7 +12,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(1, str(Path(__file__).parent.parent / 'walls'))
-from kit import NAMES, STYLES, Building, Model, circle, dressed, modelled, plain, rect, sliced
+from kit import NAMES, STYLES, Building, Model, circle, dressed, modelled, plain, rect, rgb, sliced
 from kit import style as strong
 from parts import parted
 from true import true
@@ -42,7 +42,7 @@ def real(c, kind=1): return ''.join(f'{round(v):02x}' for v in true([[int(c[i:i 
 CASTS = dict(charcoal=((1., 1., 1.06), .72, .5), bronze=((1.3, .95, .68), .66, .45), teal=((.68, 1.08, 1.02), .85, .75), grey=((.96, 1., 1.05), .92, .66), silver=((.95, 1., 1.06), 1.3, .8))   # the colour a glass has of its own: red, green and blue against each other, how light, how much it mirrors. Without it all glass takes the blue of the sky, and the towers look alike from the air
 CAST = {name: c for c, names in dict(   # by what I know of each tower, not measured
     charcoal='b1633, six1155, roche, stevens, ts11, sky, macklowe, yards55, random, six1325', bronze='six1166, b888, the set, fifth650, moxy, museum tower', teal='orion, atelier, mima, b785, random high',
-    grey='ts5, ts4 glass, eugene, six1285, ts11 glass, javits, eventi, cassa, aro, helena, b745', silver='gem, fifth660, bryant7, mw5, baccarat').items() for name in names.split(', ')}
+    grey='ts5, ts4 glass, eugene, six1285, ts11 glass, javits, eventi, cassa, aro, helena, b745', silver='penn2, gem, fifth660, bryant7, mw5, baccarat').items() for name in names.split(', ')}
 
 
 def cast(name, c, much=1.):
@@ -340,7 +340,7 @@ def four_times_square():
 
 def one_penn():
     """One Penn Plaza, Kahn & Jacobs, 1972: 57 floors of solar grey glass and dark bronze aluminium, nearly black from afar, tapering in two steps, with a big light figure 1 near the top. On which sides the figure stands is a guess."""
-    wall = strong('penn1', '2b2826', '181b1e', '211f1e', bay=1.45, floor=3.72, kind='bands', x=(.08, .92), y=(.40, .97), gloss=.35, vary=.7); figure = strong('penn1 figure', 'cfe6ee', kind='solid', night=1.2)
+    wall = strong('penn1', '3a332f', '1b1d1f', '2b2623', bay=1.45, floor=3.72, kind='bands', x=(.08, .92), y=(.40, .97), gloss=.35, vary=.7); figure = strong('penn1 figure', 'cfe6ee', kind='solid', night=1.2)
     b = modelled('One Penn Plaza', 1014387, plain(wall), least=1.5)
     write(b, '1', (13.4, -16.1), (1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (-54.5, 16.5), (-1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (23.1, -3), (0, 1), 200.8, 7.5, figure, 1.3); return b
 
@@ -498,8 +498,8 @@ def virgin_hotel():
 
 
 def penn_2():
-    """PENN 2, 1968, reclad by MdeAS in 2023: pale blue glass, and along Seventh Avenue a long glass box held up over the sidewalk."""
-    wall = style('penn2', 'b7c7cf', '6d8fa1', '94abb7', bay=1.52, floor=3.9, x=(.05, .95), y=(.16, .97), shine=.5, gloss=1, vary=.25); under = look('pale stone', 'cfc3aa', kind='solid', night=.2)
+    """PENN 2, 1968, reclad by MdeAS in 2023: pale grey glass, and along Seventh Avenue a long glass box held up over the sidewalk."""
+    wall = style('penn2', 'a9b5b9', '67777f', '8b989d', bay=1.52, floor=3.9, x=(.06, .94), y=(.2, .95), shine=.4, gloss=.94, vary=.6); under = look('pale stone', 'cfc3aa', kind='solid', night=.2)
     b = parted('PENN 2', lambda z, n, c, lo, hi, a, tag, slope: (under if tag == 'under' else None) if up(n) else wall, AREA, change=same)
     for y in range(-60, 61, 15): b.beam((37.5, y, 0), (37.5, y, 15), 1.3, under)
     return b
@@ -559,7 +559,21 @@ def farley():
     x = 114.7; b.face([(x, -44, 4.4), (x, 45, 4.4), (x, 45, 21), (x, -44, 21)], dark); b.box(x + 2, .5, 4, 91, 20.6, 26.6, stone, stone)
     for k in range(4): b.box(x + 6 - 1.3 * k, .5, 12 - 2.6 * k, 90, 1.1 * k, 1.1 * k + 1.1, stone, stone)
     for k in range(20): b.prism(circle(x + 2.2, -42.3 + 4.505 * k, .78, 6), 4.4, 20.6, stone, False)
+    glass = style('moynihan glass', '50585a', kind='solid', shine=.03); truss = style('moynihan truss', '8e9391', kind='solid')   # where the glass roofs lie: the city's aerial photo of 2024; their curve and height by eye (the hall is 92 feet high)
+    pillow(b, 38.2, 84.6, -34, 34, 21, 7.4, 4, glass, truss); pillow(b, -7, 11.2, -13, 44.6, 20, 7, 1, glass, truss, long=False); pillow(b, -80.2, -44.8, -7.2, 7, 36.2, 1.4, 1, glass, truss)
     return b
+
+
+def pillow(b, x0, x1, y0, y1, z, rise, vaults, glass, truss, long=True):
+    """Vaults of glass side by side, higher in the middle than at their ends, with a steel arch between two."""
+    u = np.array((0, .12, .3, .5, .7, .88, 1.)); v = np.array((0, .22, .5, .78, 1.)); h = lambda s, t: z + rise * (1 - (2 * s - 1) ** 2) ** .7 * (.62 + .38 * (1 - (2 * t - 1) ** 2)); wide = ((y1 - y0) if long else (x1 - x0)) / vaults
+    def at(s, t, k): a, c = (x0 + (x1 - x0) * s, y0 + (k + t) * wide) if long else (x0 + (k + t) * wide, y0 + (y1 - y0) * s); return (a, c, h(s, t))
+    for k in range(vaults):
+        for s0, s1 in zip(u, u[1:]):
+            for t0, t1 in zip(v, v[1:]):
+                q = [at(s0, t0, k), at(s1, t0, k), at(s1, t1, k), at(s0, t1, k)]; q = q if long else q[::-1]; b.face(q[:3], glass); b.face([q[0], q[2], q[3]], glass)
+        if k:
+            for s0, s1 in zip(u, u[1:]): p, q = at(s0, 0, k), at(s1, 0, k); b.face([(p[0], p[1] - .45, p[2] + .25), (q[0], q[1] - .45, q[2] + .25), (q[0], q[1] + .45, q[2] + .25), (p[0], p[1] + .45, p[2] + .25)], truss)
 
 
 def javits():
@@ -688,7 +702,7 @@ def one_high_line():
 
 # ---- the lofts, hotels, housing and warehouses between the towers ----
 
-TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='7d5a4e', orange='9a7058', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
+TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='775b50', rust='82695a', orange='a5826a', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
 PLANS = dict(   # how the windows sit in the wall. sill: how light the wall between two floors is against the piers
     loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.27, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.86),   # Garment District, 1920s: three windows between piers
     store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.2, .84), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.9),   # stores and lofts before 1915: wide panes
@@ -702,13 +716,14 @@ PLANS = dict(   # how the windows sit in the wall. sill: how light the wall betw
     ribbon=dict(bay=1.55, floor=3.7, kind='bands', x=(.05, .95), y=(.40, .90), deep=.12, gloss=.8, vary=.9, sill=.35),   # offices of the fifties and sixties
 )
 SOOT = dict(loft=.64, pier=.68, store=.74, works=.78, flat=.76, punched=.8, house=.9)   # a hundred years of city air: from above the Garment District is brown and grey rather than cream
-SIDES = ('75675a', '73584e', '8b8479', '6b5f55', '948a78')   # common brick on walls that stand against a neighbour
+SHADES = dict(a=(.79, .77, .74), b=(1.13, 1.14, 1.16))   # the same brick, but dirtier and warmer, or cleaned
+SIDES = ('6f6252', '685446', '7d7363', '61564a', '877b68')   # common brick on walls that stand against a neighbour
 
 
 def masonry(what):
     """A wall from the two tables above, as 'tone plan'."""
     if what in NAMES: return what
-    tone, plan = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = shone(TONES[tone], lambda m: m * SOOT.get(plan, 1)); return strong(what, c, '1b2024', shone(c, lambda m: m * s) if s < 1 else None, **k)
+    tone, plan, *own = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = shone(TONES[tone], lambda m: m * SOOT.get(plan, 1) * np.array(SHADES.get(''.join(own), (1, 1, 1)))); return strong(what, c, '1b2024', shone(c, lambda m: m * s) if s < 1 else None, **k)
 
 
 OWN_WALLS = {
@@ -770,9 +785,31 @@ def ringed(faces):
     return out
 
 
+ARCADES = (1014402, 1015174)   # on record or on photos of the state's report: tall arched windows over two floors near the top
+
+
+def stage(b, wall, what, bin_):
+    """The top of an old loft house, and of each of its steps: one floor with taller windows and more stone in the wall, or an arcade over two floors. That the houses of the twenties end like this is on record for many (state and city reports); which one has what is made up."""
+    k = 9 if bin_ in ARCADES else bin_ * 13 % 10
+    if k < 3: return
+    tone, plan, *_ = what.split(); own = PLANS[plan]; high = own['floor'] * (2 if k > 7 else 1); name = f'{tone} {plan} ' + ('arcade' if k > 7 else f'top {int(k > 5)}')
+    if name not in NAMES:
+        c = np.array(rgb(shone(TONES[tone], lambda m: m * SOOT[plan]))); stone = np.array(rgb('b7ab97')) * .8; mix = lambda t: ''.join(f'{round(255 * v ** (1 / 2.2)):02x}' for v in c + (stone - c) * t); t = .35 if 5 >= k else .7
+        strong(name, mix(t), '1b2024', mix(min(t + .2, .9)), **{**{q: v for q, v in own.items() if q != 'sill'}, **(dict(bay=2.6, floor=high, x=(.2, .8), y=(.14, .84), every=0, thick=0., deep=.5) if k > 7 else dict(y=(.12, .82)))})
+    id_, faces = NAMES[wall], []
+    for s, p in b.faces:
+        top = p[:, 2].max()
+        if s == id_ and np.ptp(p[:, 2]) > high + 9 and top > 24 and np.hypot(*np.ptp(p[:, :2], 0)) > 4:
+            for q in sliced(p, top - high): faces.append((NAMES[name] if q[:, 2].min() > top - high - .01 else s, q))
+        else: faces.append((s, p))
+    b.faces = faces
+
+
 def loft(title, bin_, what, low=0, against=''):
     """One of the many: outline, steps and height are the city's (3-D model of 2014), tone and plan by hand after the colour the map read from the air, the year and what I know of it. against: the sides (n, e, s, w in the building's own axes) that stand against a neighbour, worked out from the outlines next door; there the wall is common brick with a few odd windows."""
-    wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; plan = what.split()[-1]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_); faces = ringed(faces)
+    plan = what.split()[-1]
+    if what[0] != '=' and what not in OWN_WALLS and plan in SOOT and len(what.split()) == 2: what += ('', '', ' a', ' a', ' b')[bin_ * 7 % 5]   # made up: no two bricks from the same kiln
+    wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_); faces = ringed(faces)
     if bin_ in HIGH:
         faces, z = [], 0
         for k, h in HIGH[bin_]:
@@ -784,6 +821,7 @@ def loft(title, bin_, what, low=0, against=''):
         if blank not in NAMES: strong(blank, k, '1f2326', bay=6.8, floor=3.7, x=(.40, .57), y=(.3, .72), deep=.2, gloss=.45, vary=1.)
     def side(n, m): return any(w in against and v for w, v in (('e', n[0] ** 2 > .9 and m[0] > hi_[0] - 1.6), ('w', n[0] ** 2 > .9 and m[0] < lo_[0] + 1.6), ('n', n[1] ** 2 > .9 and m[1] > hi_[1] - 1.6), ('s', n[1] ** 2 > .9 and m[1] < lo_[1] + 1.6)))
     b = dressed(title, faces, c, lambda z, n, m, lo, hi, a: None if abs(n[2]) > .6 else blank if blank and side(n, m) else base if low and hi < low + .2 else wall, GRID, 5 if bin_ == 1085873 else 1.5, [low] if low else [])   # the Sofitel's round front comes in 1,900 triangles, too many
+    if (plan in ('loft', 'store', 'pier') or bin_ in ARCADES) and what[0] != '=' and what not in OWN_WALLS: stage(b, wall, what, bin_)
     b = topped(b)
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
@@ -814,6 +852,36 @@ def west_52nd_525():
     return b
 
 
+PITCHED = {   # sloping roofs, whose colour is on the city's aerial photo of 2016: green copper, slate, tiles
+    '260 West 37th Street': '84a89e', 'Warwick Hotel': '7c988f', 'Candler Building': '67807a', 'Fisk Building': '7b8c86', 'Park Central Hotel': '7d8985', '875 Avenue of the Americas': '484b50', 'Ritz-Carlton Central Park (St. Moritz)': '8a6a5c'}
+
+
+def pitched(b):
+    if b.name in PITCHED:
+        id_ = NAMES[look('pitched ' + PITCHED[b.name], PITCHED[b.name], kind='solid')]
+        for i, (s, p) in enumerate(b.faces):
+            n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2; l = np.linalg.norm(n)
+            if not s and l > 1 and .3 * l < abs(n[2]) < .985 * l and p[:, 2].min() > 12: b.faces[i] = (id_, p)
+    return b
+
+
+def mcalpin(b):
+    """Red tiles along the light courts and 33rd Street on the roof of the Hotel McAlpin; their places are on the city's aerial photo of 2016, their slope is a guess."""
+    if not b.name.startswith('Herald Towers'): return b
+    tile = look('pitched 8f5140', '8f5140', kind='solid'); z = max(p[:, 2].max() for _, p in b.faces if np.ptp(p[:, 2]) < .2 and shapely.Polygon(p[:, :2]).area > 300)
+    for (x0, y0), (x1, y1), side in (((-3187., 2165.3), (-3161.1, 2150.8), 1), ((-3192.6, 2154.1), (-3164.6, 2138.4), -1), ((-3198.9, 2117.7), (-3175.1, 2104.4), 1)):
+        a, c = ((np.array(v) - (b.x, b.y)) @ b.R.T for v in ((x0, y0), (x1, y1))); u = (c - a) / np.hypot(*(c - a)); n = np.array([-u[1], u[0]]) * side; e, f = a + n * 2.6, c + n * 2.6
+        b.face([(*a, z + .3), (*c, z + .3), (*f, z + 3), (*e, z + 3)][::side], tile); b.face([(*e, z + 3), (*f, z + 3), (*f, z), (*e, z)][::side], tile)
+    return b
+
+
+def west_34th_255():
+    """The hotel at 255 West 34th Street, Stonehill Taylor, topped out in 2023: a slim slab whose upper part reaches out over its neighbour, with windows in frames that stand out from the wall. Outline and height are the city's and volunteers'; the grey of the frames, the pale blank side in the west and where the overhang begins are guesses."""
+    wall = strong('west 34th 255', '6e6c69', '1d2327', '5a5855', bay=3.4, floor=3.3, x=(.12, .88), y=(.1, .88), deep=.45, gloss=.8, vary=.9); blank = strong('west 34th 255 side', '8f8b84', kind='solid'); b = Building('255 West 34th Street', -3580., 2450., GRID)
+    b.prism([(8.3, 13.4), (-9.5, 13.4), (-9.5, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 0, 30, wall); b.prism([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 30, 121, lambda a: blank if 170 < a < 190 else wall, floor=blank)
+    b.box(-6, 4, 9, 9, 121, 125.5, blank); return b
+
+
 def the_cortland():
     """The Cortland, 555 West 22nd Street, Robert A. M. Stern, 2022: orange-red brick with wide dark windows, a tower toward the river and a lower house on 23rd Street, both with steps at the top. Outline and height are the city's; where the steps are is read from pictures."""
     wall = strong('cortland', '98604a', '1d2225', '8a7a6c', bay=3.3, floor=3.45, x=(.13, .87), y=(.13, .86), deep=.4, gloss=.7, vary=1.); b = Building('The Cortland', *Model.read(1012322)[2], GRID)
@@ -825,9 +893,9 @@ LOFTS = [
     ('Terminal Warehouse', 1079184, 'stores', 0), ('CBS Broadcast Center (524 West 57th Street)', 1076216, 'brown works', 0, 'e'), ('Manhattan Mall (Gimbels)', 1015190, '=hsbc', 0, 'e'),
     ('229 West 43rd Street', 1088760, 'lime pier', 14, 'e'), ('1120 Avenue of the Americas (Hippodrome)', 1034202, 'grey ribbon', 0, 'e'), ('Emerald Green', 1087840, 'sand grid', 8, 'e'),
     ('555 West 57th Street', 1027072, 'greybrown ribbon', 0), ('312 West 43rd Street', 1024945, 'grey grid', 0, 'e'), ('Chelsea Mercantile', 1014176, 'lime store', 0),
-    ('Herald Towers (Hotel McAlpin)', 1015859, 'buff flat', 14, 'w'), ('498 Seventh Avenue (Garment Center Capitol)', 1014445, 'buff loft', 14), ('135 West 50th Street', 1022708, 'steel ribbon', 0, 'ew'),
+    ('Herald Towers (Hotel McAlpin)', 1015859, 'orange flat', 14, 'w'), ('498 Seventh Avenue (Garment Center Capitol)', 1014445, 'buff loft', 14), ('135 West 50th Street', 1022708, 'steel ribbon', 0, 'ew'),
     ('112 West 34th Street', 1015201, 'steel ribbon', 0, 'ew'), ('200 Fifth Avenue', 1015583, 'lime store', 0), ('424 Fifth Avenue (Lord & Taylor)', 1016004, 'grey store', 0), ('1440 Broadway', 1022563, 'sand pier', 14, 'e'),
-    ('Gotham West', 1083785, 'white grid', 0, 'e'), ('3 Columbus Circle', 1024900, '=w250', 0), ('260 West 37th Street', 1083624, 'sand loft', 14, 'e'), ('330 West 34th Street', 1013553, 'lime store', 0, 'e'),
+    ('Gotham West', 1083785, 'white grid', 0, 'e'), ('3 Columbus Circle', 1024900, '=w250', 0), ('260 West 37th Street', 1083624, 'sand loft', 14, 'e'), ('330 West 34th Street', 1013553, 'tan store', 12, 'e'),
     ('InterContinental Times Square', 1088460, '=b785', 0, 'ew'), ('The Caroline', 1086050, 'sand house', 9, 'e'), ('522 Fifth Avenue', 1034212, 'lime punched', 14, 'ws'), ('200 Central Park South', 1024918, 'sand house', 0),
     ('530 Fifth Avenue', 1034227, 'grey ribbon', 0), ('515 West 52nd Street (Clinton Park)', 1087777, 'greybrown grid', 0, 'w'), ('500 Seventh Avenue', 1014459, 'brown loft', 14),
     ('50 Rockefeller Plaza (Associated Press Building)', 1083859, '=rock', 0, 'w'), ('1350 Avenue of the Americas', 1034815, 'fins', 0), ('410 Tenth Avenue', 1012843, 'greybrown store', 0),
@@ -835,18 +903,18 @@ LOFTS = [
     ('5 Penn Plaza', 1013547, 'buff loft', 14, 'w'), ('736 Avenue of the Americas', 1085951, '=columbus place', 9, 'e'), ('275 Seventh Avenue', 1015000, 'buff pier', 14),
     ('Fashion Institute of Technology, west', 1014250, 'greybrown works', 0, 'e'), ('500 West 56th Street', 1087635, 'greybrown house', 0), ('240 Central Park South', 1024922, 'orange house', 9),
     ('Hotel Edison', 1076192, 'sand flat', 12, 'e'), ('High School of Fashion Industries', 1014174, 'buff works', 0), ('230 West 41st Street', 1080830, 'sand loft', 14, 'ew'),
-    ('1330 Avenue of the Americas', 1034522, '=six1166', 0, 'e'), ('The Watson Hotel', 1026863, 'white house', 0), ('125 West 57th Street', 1091067, '=w250', 0, 'ew'), ('14 Penn Plaza', 1014402, 'red loft', 14),
-    ('Stewart Hotel', 1015174, 'buff flat', 14), ('Stella Tower', 1026676, 'brown pier', 10), ('534 West 24th Street', 1012345, 'sand grid', 0, 'e'), ('148 West 51st Street', 1022710, 'tan flat', 14, 'e'),
+    ('1330 Avenue of the Americas', 1034522, '=six1166', 0, 'e'), ('The Watson Hotel', 1026863, 'white house', 0), ('125 West 57th Street', 1091067, '=w250', 0, 'ew'), ('14 Penn Plaza', 1014402, 'tan loft', 14),
+    ('Stewart Hotel', 1015174, 'tan flat', 14), ('Stella Tower', 1026676, 'brown pier', 10), ('534 West 24th Street', 1012345, 'sand grid', 0, 'e'), ('148 West 51st Street', 1022710, 'tan flat', 14, 'e'),
     ('520 West 24th Street', 1012347, 'red house', 0, 'ew'), ('7 West 34th Street', 1082920, 'grey store', 0, 'e'), ('1350 Broadway (Herald Square Building)', 1080606, 'buff pier', 14),
     ('301 West 50th Street', 1085727, 'tan house', 9), ('149 West 37th Street', 1015253, 'greybrown loft', 14, 'e'), ('10 Madison Square West', 1015602, 'lime store', 0, 'n'), ('301 West 53rd Street', 1025400, 'grey house', 9),
-    ('525 Seventh Avenue', 1015264, 'red loft', 14, 'en'), ('520 Twelfth Avenue', 1027087, 'greybrown ribbon', 0, 'e'), ('Masonic Hall (71 West 23rd Street)', 1015575, 'lime store', 0, 'e'),
+    ('525 Seventh Avenue', 1015264, 'buff loft', 14, 'en'), ('520 Twelfth Avenue', 1027087, 'greybrown ribbon', 0, 'e'), ('Masonic Hall (71 West 23rd Street)', 1015575, 'lime store', 0, 'e'),
     ('1385 Broadway', 1015262, 'buff loft', 14, 's'), ('406 West 31st Street', 1012834, 'brown works', 0, 'e'), ('Fashion Institute of Technology, east', 1014251, 'dark ribbon', 0, 'ew'),
     ('70 West 37th Street', 1015919, 'sand house', 9, 'e'), ('1375 Broadway', 1015254, 'tan loft', 14, 'nw'), ('636 Eleventh Avenue', 1083796, 'sand works', 0), ('The Strand (500 West 43rd Street)', 1085659, 'sand house', 9, 'w'),
-    ('Carnegie House (100 West 57th Street)', 1023456, 'sand house', 7, 'w'), ('319 Seventh Avenue', 1015097, 'sand loft', 14), ('463 Seventh Avenue', 1015222, 'tan loft', 14, 'n'),
+    ('Carnegie House (100 West 57th Street)', 1023456, 'sand house', 7, 'w'), ('319 Seventh Avenue', 1015097, 'tan loft', 14), ('463 Seventh Avenue', 1015222, 'tan loft', 14, 'n'),
     ('1359 Broadway', 1015240, 'greybrown loft', 14, 'w'), ('1180 Avenue of the Americas', 1034313, '=six1166', 0, 'en'), ('Marbridge Building', 1015867, 'sand store', 0, 'ew'), ('132 West 31st Street', 1015171, 'buff loft', 14),
-    ('122 West 36th Street', 1015226, 'greybrown loft', 8, 'w'), ('360 West 31st Street', 1013540, 'red loft', 14), ('333 West 34th Street', 1013558, 'tan ribbon', 0, 'w'), ('Parc Vendome, south', 1083734, 'sand flat', 14, 's'),
+    ('122 West 36th Street', 1015226, 'greybrown loft', 8, 'w'), ('360 West 31st Street', 1013540, 'tan loft', 14), ('333 West 34th Street', 1013558, 'tan ribbon', 0, 'w'), ('Parc Vendome, south', 1083734, 'sand flat', 14, 's'),
     ('Parc Vendome, north', 1087148, 'sand flat', 10), ('25 West 43rd Street', 1034206, 'white store', 14, 'ew'), ('640 Fifth Avenue', 1034516, 'lime ribbon', 0, 'nw'), ('1430 Broadway', 1015281, 'tan ribbon', 0, 's'),
-    ('440 Ninth Avenue', 1013562, 'brown loft', 14, 'e'), ('424 West 33rd Street', 1012841, 'sand works', 0), ('521 West 57th Street', 1027074, 'dark works', 0, 'w'), ('362 Seventh Avenue', 1014343, 'tan loft', 14),
+    ('440 Ninth Avenue', 1013562, 'brown loft', 14, 'e'), ('424 West 33rd Street', 1012841, 'sand works', 0), ('521 West 57th Street', 1027074, 'dark works', 0, 'w'), ('362 Seventh Avenue', 1014343, 'brown loft', 14),
     ('539 West 46th Street', 1083798, 'buff works', 0), ('Martinique New York on Broadway', 1083630, 'sand flat', 16, 'e'), ('100 West 26th Street', 1085978, 'sand house', 0),
     ('475 Tenth Avenue', 1012493, 'white works', 0, 'w'), ('1245 Broadway', 1090786, '=b1633', 0), ('Sofitel New York', 1085873, 'lime punched', 14, 'w'), ('33 West 42nd Street (Aeolian Hall)', 1034197, 'white store', 14, 'ew'),
     ('519 Eighth Avenue', 1013576, 'tan loft', 14, 's'), ('315 West 38th Street', 1013643, 'greybrown loft', 14, 'e'), ('777 Avenue of the Americas', 1015043, 'greybrown house', 9),
@@ -856,65 +924,65 @@ LOFTS = [
     ('Penn South 2', 1082794, 'penn south', 0), ('Penn South 3', 1082795, 'penn south', 0, 'n'), ('Penn South 4', 1082796, 'penn south', 0, 's'), ('Penn South 5', 1083596, 'penn south', 0),
     ('Penn South 6', 1083598, 'penn south', 0), ('Penn South 7', 1083599, 'penn south', 0), ('Penn South 8', 1083604, 'penn south', 0), ('Penn South 9', 1083605, 'penn south', 0), ('Penn South 10', 1078541, 'penn south', 0),
     ('28 West 23rd Street', 1080672, 'lime store', 0, 'e'), ('451 Twelfth Avenue', 1012262, 'tan works', 0), ('400 West 55th Street', 1026797, 'sand house', 7), ('1600 Broadway', 1087187, '=b1717', 0),
-    ('423 West 55th Street', 1026842, 'red works', 0), ('230 West 36th Street', 1083622, 'brown pier', 10, 'ews'), ('510 West 52nd Street', 1087481, 'red house', 7),
-    ('360 West 34th Street (Sloane House)', 1013554, 'buff flat', 10), ('247 West 37th Street', 1014454, 'buff loft', 14, 'enw'), ('315 West 36th Street', 1013595, 'greybrown loft', 14, 'enw'),
+    ('423 West 55th Street', 1026842, 'red works', 0), ('230 West 36th Street', 1083622, 'tan pier', 10, 'ews'), ('510 West 52nd Street', 1087481, 'red house', 7),
+    ('360 West 34th Street (Sloane House)', 1013554, 'red flat', 10), ('247 West 37th Street', 1014454, 'buff loft', 14, 'enw'), ('315 West 36th Street', 1013595, 'greybrown loft', 14, 'enw'),
     ('330 West 56th Street', 1025442, 'brown house', 0), ('619 West 54th Street', 1027155, 'sand works', 0), ('530 West 45th Street', 1088825, '=link', 0), ('Manhattan Center', 1013560, 'sand store', 0, 'e'),
-    ('515 West 36th Street', 1089736, '=link', 0), ('350 West 37th Street', 1013606, '=orion', 0, 'es'), ('875 Avenue of the Americas', 1015182, 'brown loft', 14, 'enw'), ('554 Eighth Avenue', 1014469, 'red loft', 14, 'es'),
-    ('306 West 37th Street', 1013596, 'red loft', 14, 'ew'), ('541 West 29th Street', 1080331, 'grey works', 0, 'en'), ('101 West 55th Street', 1023394, 'brown flat', 10), ('Film Center Building', 1024982, 'orange loft', 10),
+    ('515 West 36th Street', 1089736, '=link', 0), ('350 West 37th Street', 1013606, '=orion', 0, 'es'), ('875 Avenue of the Americas', 1015182, 'brown loft', 14, 'enw'), ('554 Eighth Avenue', 1014469, 'rust loft', 14, 'es'),
+    ('306 West 37th Street', 1013596, 'rust loft', 14, 'ew'), ('541 West 29th Street', 1080331, 'grey works', 0, 'en'), ('101 West 55th Street', 1023394, 'brown flat', 10), ('Film Center Building', 1024982, 'orange loft', 10),
     ('104 West 40th Street (Springs Mills Building)', 1015277, 'springs', 0, 'ew'), ('300 West 55th Street', 1025416, 'white house', 0), ('1790 Broadway', 1024909, 'white flat', 14, 'es'),
-    ('Bergdorf Goodman', 1081142, 'white flat', 12, 'nw'), ('119 West 31st Street', 1015181, 'sand loft', 14, 'w'), ('1115 Broadway', 1015604, 'lime store', 0, 'w'), ('505 Eighth Avenue', 1013575, 'red loft', 14, 'n'),
-    ('33 West 34th Street', 1083639, 'white store', 0), ('1212 Avenue of the Americas', 1034502, '=six1285', 0, 'e'), ('144 West 30th Street', 1015152, 'buff loft', 14, 'ews'),
-    ('112 West 38th Street', 1080610, 'sand loft', 14, 'ews'), ('19 West 44th Street', 1034224, 'white store', 14, 'ew'), ('1723 Broadway', 1078860, '=link', 0, 's'), ('201 West 39th Street', 1014501, 'greybrown loft', 14, 'w'),
+    ('Bergdorf Goodman', 1081142, 'white flat', 12, 'nw'), ('119 West 31st Street', 1015181, 'rust loft', 14, 'w'), ('1115 Broadway', 1015604, 'lime store', 0, 'w'), ('505 Eighth Avenue', 1013575, 'rust loft', 14, 'n'),
+    ('33 West 34th Street', 1083639, 'white store', 0), ('1212 Avenue of the Americas', 1034502, '=six1285', 0, 'e'), ('144 West 30th Street', 1015152, 'orange loft', 14, 'ews'),
+    ('112 West 38th Street', 1080610, 'tan loft', 14, 'ews'), ('19 West 44th Street', 1034224, 'white store', 14, 'ew'), ('1723 Broadway', 1078860, '=link', 0, 's'), ('201 West 39th Street', 1014501, 'greybrown loft', 14, 'w'),
     ('Times Square Hotel', 1024703, 'sand flat', 12, 'nw'), ('546 Fifth Avenue', 1082895, '=b888', 0, 'nw'), ('259 Tenth Avenue', 1012384, 'grey works', 0), ('7 West 55th Street', 1034827, 'red flat', 10, 'n'),
-    ('500 Eighth Avenue', 1014421, 'sand loft', 14, 'e'), ('330 West 38th Street', 1013627, 'sand loft', 14, 'ews'), ('1040 Avenue of the Americas', 1016034, 'tan loft', 14, 'en'),
+    ('500 Eighth Avenue', 1014421, 'brown loft', 14, 'e'), ('330 West 38th Street', 1013627, 'sand loft', 14, 'ews'), ('1040 Avenue of the Americas', 1016034, 'tan loft', 14, 'en'),
     ('Paramount Hotel', 1024737, 'tan flat', 14, 'ew'), ('10 West 55th Street', 1091728, '=w250', 0, 'ew'), ('250 West 39th Street', 1014489, 'greybrown loft', 14, 'ews'), ('559 West 26th Street', 1012389, 'sand works', 0, 'e'),
     ('1001 Avenue of the Americas', 1015255, 'greybrown loft', 14, 'nw'), ('The Osborne', 1024903, 'dark flat', 12, 'w'), ('136 West 42nd Street', 1022578, '=orion', 0, 'ew'),
-    ('239 West 39th Street', 1014499, 'buff works', 0, 'enw'), ('160 West 36th Street', 1015234, 'dark grid', 0, 's'), ('550 Eighth Avenue', 1014453, 'greybrown loft', 14, 'en'), ('1697 Broadway', 1024838, 'brown loft', 14, 'nw'),
-    ('526 West 26th Street', 1012386, 'buff works', 0, 'e'), ('338 West 36th Street', 1090378, 'brown grid', 0, 's'), ('204 West 36th Street', 1083621, 'brown pier', 10, 'ews'), ('237 West 54th Street', 1089437, '=link', 0, 'ew'),
-    ('575 Eighth Avenue', 1013644, 'red loft', 14, 'w'), ('330 Seventh Avenue', 1014264, 'grey loft', 14), ('19 West 34th Street', 1015873, 'buff store', 0), ('40 Central Park South', 1080443, 'white house', 7, 'ew'),
-    ('1370 Broadway', 1015244, 'grey loft', 14, 'es'), ('205 West 39th Street', 1080570, 'tan loft', 14, 'ew'), ('318 West 39th Street', 1013650, 'sand loft', 14, 'ws'), ('330 West 30th Street', 1013499, 'tan flat', 10),
+    ('239 West 39th Street', 1014499, 'rust works', 0, 'enw'), ('160 West 36th Street', 1015234, 'dark grid', 0, 's'), ('550 Eighth Avenue', 1014453, 'greybrown loft', 14, 'en'), ('1697 Broadway', 1024838, 'brown loft', 14, 'nw'),
+    ('526 West 26th Street', 1012386, 'buff works', 0, 'e'), ('338 West 36th Street', 1090378, 'brown grid', 0, 's'), ('204 West 36th Street', 1083621, 'tan pier', 10, 'ews'), ('237 West 54th Street', 1089437, '=link', 0, 'ew'),
+    ('575 Eighth Avenue', 1013644, 'red loft', 14, 'w'), ('330 Seventh Avenue', 1014264, 'greybrown loft', 14), ('19 West 34th Street', 1015873, 'buff store', 0), ('40 Central Park South', 1080443, 'white house', 7, 'ew'),
+    ('1370 Broadway', 1015244, 'grey loft', 14, 'es'), ('205 West 39th Street', 1080570, 'tan loft', 14, 'ew'), ('318 West 39th Street', 1013650, 'sand loft', 14, 'ws'), ('330 West 30th Street', 1013499, 'brown flat', 10),
     ('840 Eighth Avenue', 1024813, 'red flat', 10, 'e'), ('590 Ninth Avenue', 1024935, 'tan house', 0, 'e'), ('1384 Broadway', 1015261, 'buff loft', 14, 'es'), ('1140 Avenue of the Americas', 1034217, '=w250', 0, 'e'),
     ('729 Seventh Avenue', 1022699, 'buff loft', 14), ('212 Fifth Avenue', 1015624, 'white pier', 14, 's'), ('436 West 27th Drive', 1012827, 'brown tower', 0), ('249 Ninth Avenue', 1089398, 'white grid', 0, 'n'),
     ('25 West 39th Street', 1016041, 'lime store', 14), ('608 Fifth Avenue', 1034508, 'white pier', 8, 's'), ('653 Eleventh Avenue', 1027122, 'tan works', 0, 's'), ('322 Eighth Avenue', 1014225, 'buff loft', 14),
-    ('110 West 56th Street', 1023398, 'brown house', 0, 'ws'), ('57 West 57th Street', 1035062, 'sand loft', 14, 'en'), ('545 Eighth Avenue', 1013622, 'red loft', 14, 'n'), ('15 West 47th Street', 1034483, 'tan loft', 14, 'en'),
-    ('358 Fifth Avenue', 1015877, 'sand loft', 14, 'nw'), ('237 West 35th Street', 1014425, 'red loft', 14, 'enw'), ('1133 Broadway (St. James Building)', 1015625, 'pink flat', 14, 's'),
+    ('110 West 56th Street', 1023398, 'brown house', 0, 'ws'), ('57 West 57th Street', 1035062, 'sand loft', 14, 'en'), ('545 Eighth Avenue', 1013622, 'rust loft', 14, 'n'), ('15 West 47th Street', 1034483, 'tan loft', 14, 'en'),
+    ('358 Fifth Avenue', 1015877, 'sand loft', 14, 'nw'), ('237 West 35th Street', 1014425, 'rust loft', 14, 'enw'), ('1133 Broadway (St. James Building)', 1015625, 'pink flat', 14, 's'),
     ('260 West 52nd Street', 1076198, 'red house', 7), ('62 West 47th Street', 1034356, 'tan loft', 14, 'ws'), ('42 West 39th Street', 1016014, 'buff loft', 14), ('224 West 57th Street', 1024898, 'white pier', 0, 'es'),
-    ('102 West 57th Street', 1089420, '=b1633', 0, 'ews'), ('345 Seventh Avenue', 1015137, 'sand loft', 14, 'ns'), ('462 Seventh Avenue', 1014429, 'tan loft', 14, 'nw'), ('305 Seventh Avenue', 1015060, 'tan loft', 14, 'en'),
+    ('102 West 57th Street', 1089420, '=b1633', 0, 'ews'), ('345 Seventh Avenue', 1015137, 'tan loft', 14, 'ns'), ('462 Seventh Avenue', 1014429, 'tan loft', 14, 'nw'), ('305 Seventh Avenue', 1015060, 'tan loft', 14, 'en'),
     ('307 Seventh Avenue', 1015061, 'buff loft', 14, 'es'), ('218 West 35th Street', 1014413, '=eventi', 0, 'ew'), ('Brill Building', 1024793, 'white pier', 10, 'w'), ('70 West 36th Street', 1015916, 'brown loft', 14, 'es'),
     ('231 West 29th Street', 1014283, 'tan loft', 14, 'enw'), ('London Terrace, Tenth Avenue tower', 1067979, 'terrace flat', 8), ('London Terrace, Ninth Avenue tower', 1077236, 'terrace flat', 8),
     ('London Terrace 425', 1082708, 'terrace flat', 8, 'ew'), ('London Terrace 435', 1082709, 'terrace flat', 8, 'ew'), ('London Terrace 445', 1082710, 'terrace flat', 8, 'ew'),
     ('London Terrace 455', 1082711, 'terrace flat', 8, 'ew'), ('London Terrace 420', 1082712, 'terrace flat', 8, 'ew'), ('London Terrace 430', 1082713, 'terrace flat', 8, 'ew'),
     ('London Terrace 440', 1082714, 'terrace flat', 8, 'ews'), ('London Terrace 450', 1082715, 'terrace flat', 8, 'ew'), ('London Terrace 460', 1082716, 'terrace flat', 8, 'ew'),
     ('London Terrace 415', 1082717, 'terrace flat', 8, 'ew'), ('Chelsea Houses, north', 1083581, 'brown tower', 0), ('Chelsea Houses, south', 1083580, 'brown tower', 0), ('570 Seventh Avenue', 1024649, 'buff loft', 14, 'enw'),
-    ('315 Seventh Avenue', 1015096, 'sand loft', 14, 'es'), ('130 West 30th Street', 1015150, 'pink pier', 14), ('24 West 40th Street', 1016053, 'lime loft', 14, 'e'), ('475 West 57th Street', 1026878, 'red house', 0),
+    ('315 Seventh Avenue', 1015096, 'tan loft', 14, 'es'), ('130 West 30th Street', 1015150, 'tan pier', 14), ('24 West 40th Street', 1016053, 'lime loft', 14, 'e'), ('475 West 57th Street', 1026878, 'red house', 0),
     ('368 Tenth Avenue', 1089695, '=orion', 0), ('145 West 57th Street', 1023723, 'grey ribbon', 0, 'ew'), ('25 West 51st Street', 1034511, 'lime ribbon', 0, 'w'), ('448 West 37th Street', 1012896, 'brown works', 0, 'w'),
     ('207 West 25th Street', 1014211, 'tan store', 0, 'e'), ('36 West 44th Street', 1034205, 'buff loft', 10, 'e'), ('Windsor Park (100 West 58th Street)', 1023732, 'sand flat', 10, 'w'),
     ('Quin Hotel (101 West 57th Street)', 1023730, 'sand flat', 10, 'w'), ('1366 Avenue of the Americas', 1034856, 'white house', 0, 'n'), ('350 West 51st Street', 1025183, 'red house', 0),
     ('11 West 30th Street', 1015781, 'buff loft', 8, 'e'), ('241 West 28th Street', 1014254, 'sand grid', 0, 'e'), ('39 West 23rd Street', 1091569, 'white grid', 0, 'w'), ('461 West 34th Street', 1012856, '=eventi', 0),
     ('319 Tenth Avenue', 1090202, '=link', 0), ('350 West 39th Street', 1090150, 'grey grid', 0, 'e'), ('535 West 43rd Street', 1090461, 'brown grid', 0, 'ew'), ('1150 Broadway (Victoria Building)', 1015654, 'sand loft', 12, 's'),
-    ('305 West 46th Street', 1089717, '=orion', 0, 'n'), ('32 West 48th Street', 1091781, 'sand grid', 0, 'w'), ('154 West 37th Street', 1015236, 'lime loft', 10, 'e'), ('340 West 40th Street', 1013693, 'dark grid', 0, 'ew'),
-    ('555 Eighth Avenue', 1013623, 'red loft', 10, 'w'), ('50 West 30th Street', 1089969, '=six1166', 0, 'e'), ('109 West 24th Street', 1014982, 'brown grid', 0, 'ew'), ('535 Eighth Avenue', 1013599, 'red loft', 10, 'ws'),
-    ('320 West 36th Street', 1090332, '=w250', 0, 'w'), ('63 West 35th Street', 1015885, 'red house', 0, 'e'), ('350 Seventh Avenue', 1014290, 'buff loft', 10, 'nw'), ('250 West 49th Street', 1091090, 'dark grid', 0, 'ew'),
+    ('305 West 46th Street', 1089717, '=orion', 0, 'n'), ('32 West 48th Street', 1091781, 'sand grid', 0, 'w'), ('154 West 37th Street', 1015236, 'buff loft', 10, 'e'), ('340 West 40th Street', 1013693, 'dark grid', 0, 'ew'),
+    ('555 Eighth Avenue', 1013623, 'rust loft', 10, 'w'), ('50 West 30th Street', 1089969, '=six1166', 0, 'e'), ('109 West 24th Street', 1014982, 'brown grid', 0, 'ew'), ('535 Eighth Avenue', 1013599, 'rust loft', 10, 'ws'),
+    ('320 West 36th Street', 1090332, '=w250', 0, 'w'), ('63 West 35th Street', 1015885, 'rust house', 0, 'e'), ('350 Seventh Avenue', 1014290, 'brown loft', 10, 'nw'), ('250 West 49th Street', 1091090, 'dark grid', 0, 'ew'),
     ('545 West 25th Street', 1087496, 'grey ribbon', 0, 'w'), ('220 Fifth Avenue', 1015650, 'lime store', 0, 'w'), ('509 West 55th Street', 1077358, 'red house', 0), ('135 West 36th Street', 1015239, 'terrace loft', 10, 'enw'),
     ('590 Fifth Avenue', 1034485, '=link', 0, 'nws'), ('8 West 40th Street', 1016048, 'lime loft', 0, 'ew'), ('37 West 47th Street', 1034477, 'lime loft', 0, 'n'), ('106 West 56th Street', 1023395, 'tan grid', 0, 'w'),
     ('30 West 39th Street', 1090669, '=continental', 0, 'w'), ('1776 Broadway', 1024901, 'red loft', 10, 'en'), ('141 West 36th Street', 1015238, 'sand store', 0, 'e'), ('264 West 40th Street', 1014511, 'lime loft', 10, 'e'),
-    ('World Tower (110 West 40th Street)', 1080614, 'terrace store', 0), ('494 Eighth Avenue', 1014419, 'buff loft', 10, 'es'), ('305 West 48th Street', 1090721, 'grey grid', 0, 'e'),
-    ('594 Eighth Avenue', 1014491, 'lime loft', 10, 'e'), ('114 West 40th Street', 1087857, 'red house', 0, 'ew'), ('589 Eighth Avenue', 1013646, 'lime loft', 10, 'ws'), ('Wellington Hotel', 1083722, 'terrace flat', 8, 'e'),
+    ('World Tower (110 West 40th Street)', 1080614, 'buff store', 0), ('494 Eighth Avenue', 1014419, 'buff loft', 10, 'es'), ('305 West 48th Street', 1090721, 'grey grid', 0, 'e'),
+    ('594 Eighth Avenue', 1014491, 'buff loft', 10, 'e'), ('114 West 40th Street', 1087857, 'red house', 0, 'ew'), ('589 Eighth Avenue', 1013646, 'lime loft', 10, 'ws'), ('Wellington Hotel', 1083722, 'terrace flat', 8, 'e'),
     ('133 West 44th Street', 1022628, 'dark ribbon', 0, 'ew'), ('325 West 33rd Street', 1080469, '=six1166', 0, 'w'), ('523 Eighth Avenue', 1091895, 'tan grid', 0, 'nws'), ('307 West 37th Street', 1090456, 'red house', 0, 'w'),
     ('52 West 36th Street', 1015913, '=orion', 0, 'e'), ('132 West 28th Street', 1015090, '=link', 0), ('8 Herald Square', 1083641, 'buff flat', 8, 'e'), ('10 West 46th Street', 1076258, '=six1166', 0, 'ew'),
     ('200 Eleventh Avenue', 1087613, 'steel ribbon', 0), ('12 West 27th Street', 1015658, 'white store', 0, 'ews'), ('342 West 40th Street', 1088524, 'sand house', 0, 'ew'), ('120 West 57th Street', 1023460, 'brown grid', 0, 'e'),
     ('341 West 36th Street', 1013592, 'buff grid', 0, 'ew'), ('815 Avenue of the Americas', 1088896, '=orion', 0, 'w'), ('339 West 39th Street', 1087500, 'red house', 0, 'ew'), ('45 West 38th Street', 1090630, 'brown grid', 0, 'enw'),
     ('120 West 41st Street', 1090597, '=continental', 0, 'ew'), ('218 West 50th Street', 1024805, '=orion', 0), ('337 West 39th Street', 1087499, 'sand house', 0, 'w'), ('303 West 46th Street', 1089716, '=link', 0),
-    ('363 Seventh Avenue', 1015154, 'lime loft', 0, 'e'), ('3 West 36th Street', 1080727, '=six1166', 0, 'ew'), ('343 West 39th Street', 1087498, 'terrace house', 0, 'ew'), ('128 West 29th Street', 1015127, 'tan house', 0, 'w'),
-    ('561 Seventh Avenue', 1022558, 'lime loft', 10), ('326 West 40th Street', 1087259, 'tan grid', 0, 'w'), ('1050 Avenue of the Americas', 1090451, '=link', 0, 'ns'), ('330 West 40th Street', 1087265, 'buff grid', 0, 'ew'),
-    ('580 Eighth Avenue', 1014471, 'sand loft', 10, 'en'), ('321 West 35th Street', 1090836, 'grey grid', 0, 'w'), ('317 West 35th Street', 1013572, 'sand grid', 0, 'ew'), ('25 West 38th Street', 1090631, '=continental', 0, 'ew'),
+    ('363 Seventh Avenue', 1015154, 'buff loft', 0, 'e'), ('3 West 36th Street', 1080727, '=six1166', 0, 'ew'), ('343 West 39th Street', 1087498, 'terrace house', 0, 'ew'), ('128 West 29th Street', 1015127, 'tan house', 0, 'w'),
+    ('561 Seventh Avenue', 1022558, 'buff loft', 10), ('326 West 40th Street', 1087259, 'tan grid', 0, 'w'), ('1050 Avenue of the Americas', 1090451, '=link', 0, 'ns'), ('330 West 40th Street', 1087265, 'buff grid', 0, 'ew'),
+    ('580 Eighth Avenue', 1014471, 'tan loft', 10, 'en'), ('321 West 35th Street', 1090836, 'grey grid', 0, 'w'), ('317 West 35th Street', 1013572, 'sand grid', 0, 'ew'), ('25 West 38th Street', 1090631, '=continental', 0, 'ew'),
     ('4 West 37th Street', 1090636, '=link', 0, 'ew'), ('210 West 35th Street', 1014411, 'steel ribbon', 0, 'ews'), ('333 West 38th Street', 1090648, 'grey grid', 0, 'w'), ('1656 Broadway', 1024818, 'red house', 0),
     ('233 West 42nd Street', 1087142, 'greybrown grid', 0, 'enw'), ('440 Twelfth Avenue', 1083197, 'brown ribbon', 0, 'ens'), ('200 West 26th Street', 1082532, 'buff grid', 0, 'w'),
     ('258 West 26th Street', 1088709, 'steel ribbon', 0), ('343 West 58th Street', 1082934, 'terrace house', 0), ('606 West 30th Street', 1012275, 'greybrown grid', 0, 'es'), ('330 West 58th Street', 1082494, 'red house', 0),
     ('510 West 45th Street', 1088816, 'sand grid', 0), ('513 West 56th Street', 1027065, 'lime ribbon', 0, 'w'), ('251 West 48th Street', 1024771, 'steel ribbon', 0), ('116 Central Park South', 1076843, 'sand house', 0, 'ew'),
     ('249 Eighth Avenue', 1013429, 'buff pier', 0), ('524 West 23rd Street', 1012336, 'greybrown works', 10, 'ew'), ('315 West 57th Street', 1082493, 'sand house', 0, 'n'), ('520 West 56th Street', 1027061, 'greybrown house', 0),
     ('240 West 40th Street', 1014508, 'tan loft', 10, 'ws'), ('218 West 40th Street', 1014506, 'tan loft', 10, 's'), ('213 West 35th Street', 1014428, 'buff loft', 10, 'enw'),
-    ('225 West 37th Street', 1014457, 'buff loft', 10, 'nw'), ('256 West 39th Street', 1014490, 'buff loft', 10, 'ews'), ('229 West 36th Street', 1014441, 'lime loft', 0, 'nw'),
+    ('225 West 37th Street', 1014457, 'buff loft', 10, 'nw'), ('256 West 39th Street', 1014490, 'buff loft', 10, 'ews'), ('229 West 36th Street', 1014441, 'tan loft', 0, 'nw'),
     ('351 West 38th Street', 1090149, '=continental', 0, 'en'), ('257 West 39th Street', 1014497, 'greybrown loft', 10, 'e'), ('158 West 55th Street', 1023388, 'grey flat', 0, 's'),
     ('252 West 40th Street', 1090450, '=continental', 0, 'ew'), ('1460 Broadway', 1022573, 'buff loft', 0, 'en'), ('229 West 28th Street', 1014255, 'red loft', 0, 'w'), ('500 West 23rd Street', 1087591, '=orion', 0, 's'),
     ('208 West 23rd Street', 1014129, 'grey flat', 0, 'w'), ('240 West 37th Street', 1014451, 'lime store', 0, 'ews'), ('214 West 29th Street', 1014267, 'greybrown loft', 0, 'w'),
@@ -922,22 +990,22 @@ LOFTS = [
     ('224 West 35th Street', 1014414, 'buff loft', 0, 'ew'), ('450 West 31st Street', 1012836, 'red loft', 0), ('33 West 56th Street', 1035044, 'greybrown grid', 0, 'enw'), ('529 West 29th Street', 1089360, 'grey grid', 0, 'n'),
     ('435 West 57th Street', 1026883, 'tan house', 0), ('263 West 38th Street', 1014474, 'buff loft', 0, 'enw'), ('242 West 36th Street', 1014434, 'buff loft', 10, 'es'), ('508 West 26th Street', 1012385, 'red loft', 0, 'ws'),
     ('25 West 45th Street', 1034245, 'lime store', 10, 'w'), ('311 West 43rd Street', 1024965, 'tan loft', 0, 'e'), ('244 West 54th Street', 1024842, 'red store', 0, 'w'), ('419 West 34th Street', 1012859, 'tan loft', 0),
-    ('224 West 30th Street', 1014300, 'grey loft', 0, 's'), ('2 West 46th Street', 1034254, 'greybrown loft', 10, 'ew'), ('230 West 38th Street', 1014462, 'lime loft', 0),
+    ('224 West 30th Street', 1014300, 'grey loft', 0, 's'), ('2 West 46th Street', 1034254, 'greybrown loft', 10, 'ew'), ('230 West 38th Street', 1014462, 'buff loft', 0),
     ('253 West 35th Street', 1014423, 'terrace loft', 0, 'enw'), ('420 West 25th Street', 1087713, 'lime store', 0), ('315 West 39th Street', 1013683, 'lime loft', 10, 'ew'),
     ('200 West 57th Street', 1024896, 'terrace loft', 0, 's'), ('431 West 37th Street', 1088593, 'steel store', 0), ('214 West 39th Street', 1080568, 'terrace store', 0, 'e'), ('404 West 39th Street', 1089889, '=six1166', 0),
     ('365 West 25th Street', 1013458, 'greybrown house', 0), ('20 West 47th Street', 1034341, 'buff loft', 10, 'w'), ('127 West 43rd Street', 1022613, 'sand flat', 0, 'n'), ('48 West 48th Street', 1034498, 'sand loft', 10, 'e'),
     ('301 West 45th Street', 1025011, 'tan house', 0, 'n'), ('180 West 58th Street', 1023740, 'lime flat', 0, 'e'), ('225 West 35th Street', 1014427, 'grey loft', 10, 'enw'), ('42 West 58th Street', 1035075, 'buff flat', 0),
     ('433 West 34th Street', 1012858, 'terrace flat', 0), ('336 West 37th Street', 1013604, 'red loft', 0, 'ew'), ('247 West 38th Street', 1014476, 'greybrown loft', 10, 'nw'), ('200 West 54th Street', 1076200, 'steel store', 0),
     ('252 West 37th Street', 1014452, 'buff loft', 10, 'ews'), ('64 West 48th Street', 1034501, 'buff loft', 10, 'ws'), ('209 West 38th Street', 1014480, 'buff store', 0), ('245 West 29th Street', 1014282, 'buff loft', 0, 'en'),
-    ('333 West 52nd Street', 1025240, 'terrace pier', 10, 'w'), ('130 West 46th Street', 1022645, 'buff flat', 0, 'ws'), ('255 West 36th Street', 1014438, 'red loft', 0, 'nw'),
+    ('333 West 52nd Street', 1025240, 'terrace pier', 10, 'w'), ('130 West 46th Street', 1022645, 'buff flat', 0, 'ws'), ('255 West 36th Street', 1014438, 'rust loft', 0, 'nw'),
     ('351 West 42nd Street', 1024937, 'tan pier', 10, 'ew'), ('327 West 36th Street', 1013594, 'terrace loft', 10, 'enw'), ('45 West 45th Street', 1034243, 'lime loft', 10, 'ew'),
     ('325 West 38th Street', 1013642, 'red pier', 10, 'n'), ('119 West 57th Street', 1023725, 'buff loft', 10, 'e'), ('2 West 45th Street', 1034228, 'lime store', 0, 'es'), ('36 West 47th Street', 1034345, 'red loft', 10, 'ews'),
     ('345 West 50th Street', 1082646, 'grey flat', 0, 'n'), ('550 West 43rd Street', 1026920, 'tan grid', 0, 'e'), ('530 West 55th Street', 1027059, 'grey house', 0), ('234 West 48th Street', 1024764, 'buff flat', 0),
-    ('545 West 45th Street', 1026952, 'buff pier', 0), ('248 West 35th Street', 1014416, 'dark loft', 10, 'ews'), ('347 West 36th Street', 1013590, 'grey pier', 10, 'n'), ('432 West 58th Street', 1026893, 'grey ribbon', 0, 'e'),
-    ('263 Ninth Avenue', 1012826, 'lime store', 0, 's'), ('210 Eleventh Avenue', 1012378, 'red store', 0, 'e'), ('242 West 30th Street', 1014303, 'lime loft', 0, 's'), ('204 West 30th Street', 1014291, 'terrace loft', 0, 'ws'),
-    ('320 West 37th Street', 1013601, 'buff loft', 0, 'ews'), ('202 West 58th Street', 1024905, 'terrace ribbon', 0, 'w'), ('1650 Broadway', 1024811, 'sand loft', 10, 's'), ('347 West 39th Street', 1013679, 'red loft', 0, 'en'),
+    ('545 West 45th Street', 1026952, 'buff pier', 0), ('248 West 35th Street', 1014416, 'buff loft', 10, 'ews'), ('347 West 36th Street', 1013590, 'grey pier', 10, 'n'), ('432 West 58th Street', 1026893, 'grey ribbon', 0, 'e'),
+    ('263 Ninth Avenue', 1012826, 'lime store', 0, 's'), ('210 Eleventh Avenue', 1012378, 'red store', 0, 'e'), ('242 West 30th Street', 1014303, 'sand loft', 0, 's'), ('204 West 30th Street', 1014291, 'terrace loft', 0, 'ws'),
+    ('320 West 37th Street', 1013601, 'buff loft', 0, 'ews'), ('202 West 58th Street', 1024905, 'terrace ribbon', 0, 'w'), ('1650 Broadway', 1024811, 'sand loft', 10, 's'), ('347 West 39th Street', 1013679, 'brown loft', 0, 'en'),
     ('15 West 43rd Street', 1034207, 'greybrown ribbon', 0, 'ew'), ('1412 Avenue of the Americas', 1035077, 'buff flat', 0, 's'), ('254 West 35th Street', 1014417, 'buff loft', 0, 'ews'),
-    ('344 West 38th Street', 1013628, 'grey flat', 0, 'e'), ('345 West 35th Street', 1013565, 'sand flat', 0, 'e'), ('24 West 55th Street', 1080441, 'red flat', 0, 'e'), ('315 West 23rd Street', 1013456, 'red flat', 0),
+    ('344 West 38th Street', 1013628, 'tan flat', 0, 'e'), ('345 West 35th Street', 1013565, 'sand flat', 0, 'e'), ('24 West 55th Street', 1080441, 'red flat', 0, 'e'), ('315 West 23rd Street', 1013456, 'red flat', 0),
     ('55 West 47th Street', 1034472, 'terrace ribbon', 0, 'w'), ('440 West 34th Street', 1012854, 'buff flat', 0, 'e'), ('247 West 35th Street', 1014424, 'sand loft', 10, 'enw'),
     ('520 West 27th Street', 1012397, '=orion', 0, 'ew'), ('215 West 28th Street', 1090814, 'greybrown grid', 0), ('112 West 44th Street', 1080823, 'grey ribbon', 0, 'ews'), ('251 West 39th Street', 1014498, 'buff loft', 0, 'ew'),
     ('123 West 44th Street', 1022629, 'brown flat', 0, 'enw'), ('145 West 58th Street', 1023751, 'buff flat', 0, 'ew'), ('1701 Broadway', 1024839, 'brown flat', 0), ('256 West 38th Street', 1014467, 'grey loft', 10, 'ews'),
@@ -947,21 +1015,21 @@ LOFTS = [
     ('262 West 38th Street', 1014468, 'greybrown loft', 0, 'ews'), ('246 West 38th Street', 1014465, 'terrace loft', 0, 'ews'), ('210 West 27th Street', 1088614, 'terrace house', 0, 'ew'),
     ('25 West 52nd Street', 1076265, '=orion', 0, 'nw'), ('225 West 28th Street', 1090815, 'dark grid', 0, 'w'), ('340 West 55th Street', 1025419, 'tan flat', 0), ('205 West 28th Street', 1014262, '=continental', 0, 'n'),
     ('225 West 42nd Street', 1024683, '=link', 0, 'en'), ('50 West 57th Street', 1035058, 'terrace loft', 10, 'ews'), ('236 West 26th Street', 1014205, 'greybrown flat', 0), ('120 West 44th Street', 1022616, 'buff flat', 0, 'ew'),
-    ('261 West 35th Street', 1014422, 'red loft', 10, 'ew'), ('260 West 36th Street', 1014436, 'buff store', 0, 'w'), ('259 West 30th Street', 1014336, 'buff loft', 0), ('241 West 37th Street', 1014455, 'lime store', 10, 'enw'),
+    ('261 West 35th Street', 1014422, 'red loft', 10, 'ew'), ('260 West 36th Street', 1014436, 'buff store', 0, 'w'), ('259 West 30th Street', 1014336, 'brown loft', 0), ('241 West 37th Street', 1014455, 'greybrown store', 10, 'enw'),
     ('457 West 57th Street', 1026882, 'buff flat', 0, 'e'), ('44 West 44th Street', 1034203, 'buff flat', 0, 'w'), ('145 West 55th Street', 1023389, 'red flat', 0, 'ew'), ('323 West 39th Street', 1013682, 'buff loft', 0, 'ew'),
     ('17 West 54th Street', 1080440, 'red flat', 0, 'w'), ('162 West 56th Street', 1076178, 'red loft', 0), ('213 West 23rd Street', 1014149, 'buff store', 0, 'en'), ('724 Fifth Avenue', 1035052, 'grey loft', 0, 'nws'),
     ('21 West 46th Street', 1034326, 'dark pier', 10, 'enw'), ('538 West 28th Street', 1088126, 'dark grid', 0, 'ew'), ('241 West 36th Street', 1014440, 'buff flat', 0, 'en'),
-    ('335 West 35th Street', 1013566, 'sand flat', 0, 'ew'), ('352 Ninth Avenue', 1013511, 'tan grid', 0), ('142 West 49th Street', 1022694, 'greybrown flat', 0, 's'), ('360 West 36th Street', 1013585, 'greybrown flat', 0),
+    ('335 West 35th Street', 1013566, 'rust flat', 0, 'ew'), ('352 Ninth Avenue', 1013511, 'tan grid', 0), ('142 West 49th Street', 1022694, 'greybrown flat', 0, 's'), ('360 West 36th Street', 1013585, 'greybrown flat', 0),
     ('430 West 34th Street', 1012853, 'greybrown house', 0, 'w'), ('210 West 55th Street', 1024858, 'greybrown flat', 0, 'e'), ('151 West 55th Street', 1083723, 'greybrown flat', 0, 'en'),
     ('200 West 58th Street', 1024904, 'tan flat', 0), ('257 West 38th Street', 1014475, 'buff loft', 10, 'enw'), ('338 West 39th Street', 1013652, 'sand flat', 0, 'ews'), ('426 West 58th Street', 1026892, 'grey store', 0, 'w'),
-    ('212 West 35th Street', 1014412, 'greybrown loft', 10, 'ews'), ('450 West 37th Street', 1087066, 'lime grid', 0, 'e'), ('303 West 42nd Street', 1024947, 'grey ribbon', 0, 'e'),
+    ('212 West 35th Street', 1014412, 'sand loft', 10, 'ews'), ('450 West 37th Street', 1087066, 'lime grid', 0, 'e'), ('303 West 42nd Street', 1024947, 'grey ribbon', 0, 'e'),
     ('29 West 47th Street', 1034479, 'grey pier', 0, 'n'), ('20 West 55th Street', 1034807, '=continental', 0, 'w'), ('305 West 57th Street', 1026051, 'greybrown flat', 0, 'e'),
-    ('208 West 30th Street', 1014295, 'red loft', 10, 'ews'), ('145 West 45th Street', 1022634, 'grey store', 0, 'ew'), ('720 Fifth Avenue', 1035051, 'white ribbon', 0, 'nw'),
+    ('208 West 30th Street', 1014295, 'tan loft', 10, 'ews'), ('145 West 45th Street', 1022634, 'grey store', 0, 'ew'), ('720 Fifth Avenue', 1035051, 'white ribbon', 0, 'nw'),
     ('226 West 37th Street', 1014449, 'tan loft', 10, 'ews'), ('521 West 42nd Street', 1087676, 'tan grid', 0, 'w'), ('49 West 44th Street', 1034220, 'buff flat', 0, 'ew'), ('37 West 57th Street', 1035066, 'terrace loft', 0, 'n'),
-    ('306 West 38th Street', 1013625, 'tan loft', 0, 'ew'), ('233 West 49th Street', 1088603, 'grey ribbon', 0, 'n'), ('455 West 34th Street', 1012857, 'red flat', 0, 'w'), ('225 West 39th Street', 1014500, 'red store', 0, 'enw'),
+    ('306 West 38th Street', 1013625, 'tan loft', 0, 'ew'), ('233 West 49th Street', 1088603, 'grey ribbon', 0, 'n'), ('455 West 34th Street', 1012857, 'red flat', 0, 'w'), ('225 West 39th Street', 1014500, 'rust store', 0, 'enw'),
     ('254 West 54th Street', 1024843, 'buff loft', 0, 'ew'), ('150 West 47th Street', 1022671, 'lime house', 0, 'e'), ('202 West 36th Street', 1014430, 'buff loft', 10, 'ws'), ('230 West 27th Street', 1014237, '=w250', 0, 'e'),
-    ('236 West 30th Street', 1014302, 'buff loft', 10, 's'), ('249 West 29th Street', 1014280, 'red flat', 0), ('254 West 31st Street', 1014347, 'tan loft', 10, 'e'), ('592 Fifth Avenue', 1034486, 'red store', 0, 'ws'),
-    ('300 West 30th Street', 1013491, 'buff store', 0), ('201 West 36th Street', 1014444, 'buff flat', 0, 'nw'), ('252 West 30th Street', 1014307, 'lime loft', 0, 'ws'), ('341 West 50th Street', 1082647, 'red flat', 0, 'e'),
+    ('236 West 30th Street', 1014302, 'buff loft', 10, 's'), ('249 West 29th Street', 1014280, 'brown flat', 0), ('254 West 31st Street', 1014347, 'tan loft', 10, 'e'), ('592 Fifth Avenue', 1034486, 'red store', 0, 'ws'),
+    ('300 West 30th Street', 1013491, 'buff store', 0), ('201 West 36th Street', 1014444, 'buff flat', 0, 'nw'), ('252 West 30th Street', 1014307, 'brown loft', 0, 'ws'), ('341 West 50th Street', 1082647, 'red flat', 0, 'e'),
     ('224 West 49th Street', 1024782, 'lime flat', 0, 'w'), ('25 West 54th Street', 1034794, 'buff flat', 0, 'e'), ('56 West 45th Street', 1034235, 'lime store', 0, 'es'),
     ('30 West 47th Street', 1034344, 'greybrown ribbon', 0, 'ew'), ('159 West 54th Street', 1023382, 'greybrown flat', 0, 'n'), ('15 West 56th Street', 1084673, 'lime house', 0, 'enw'),
     ('42 West 48th Street', 1034497, 'lime pier', 0, 'ews'), ('35 West 45th Street', 1034244, 'buff loft', 0, 'ew'), ('49 West 45th Street', 1034242, 'red loft', 10, 'en'),
@@ -973,20 +1041,20 @@ LOFTS = [
     ('6 West 48th Street', 1034487, 'buff loft', 0, 'es'), ('40 West 45th Street', 1034234, 'red flat', 0, 'ews'), ('325 West 37th Street', 1013617, 'buff flat', 0, 'enw'), ('245 West 55th Street', 1024873, 'red store', 10),
     ('315 West 35th Street', 1013574, 'tan loft', 0), ('245 Tenth Avenue', 1088748, 'steel grid', 0), ('224 West 29th Street', 1014268, 'tan loft', 0, 'e'), ('7 West 51st Street', 1034514, 'buff loft', 0, 'enw'),
     ('30 West 44th Street', 1034215, 'buff flat', 0, 'ew'), ('231 Tenth Avenue', 1083568, '=six1166', 0), ('128 West 57th Street', 1023461, 'tan store', 0, 'ew'), ('519 West 49th Street', 1027031, 'red ribbon', 0, 'e'),
-    ('850 Seventh Avenue', 1024854, 'buff store', 0), ('227 West 29th Street', 1014284, 'buff loft', 0, 'nw'), ('230 West 39th Street', 1014486, 'lime loft', 0, 'w'), ('3 West 51st Street', 1034515, 'terrace flat', 0, 'enw'),
-    ('125 West 45th Street', 1022637, 'buff flat', 0, 'enw'), ('335 West 38th Street', 1013639, 'red flat', 0, 'en'), ('250 West 40th Street', 1014509, 'buff loft', 0, 'ews'),
-    ('339 West 38th Street', 1013637, 'lime flat', 0, 'nw'), ('232 West 29th Street', 1080553, 'terrace grid', 0, 'w'), ('15 West 44th Street', 1034225, 'lime store', 0, 'w'),
+    ('850 Seventh Avenue', 1024854, 'buff store', 0), ('227 West 29th Street', 1014284, 'buff loft', 0, 'nw'), ('230 West 39th Street', 1014486, 'brown loft', 0, 'w'), ('3 West 51st Street', 1034515, 'terrace flat', 0, 'enw'),
+    ('125 West 45th Street', 1022637, 'buff flat', 0, 'enw'), ('335 West 38th Street', 1013639, 'tan flat', 0, 'en'), ('250 West 40th Street', 1014509, 'rust loft', 0, 'ews'),
+    ('339 West 38th Street', 1013637, 'buff flat', 0, 'nw'), ('232 West 29th Street', 1080553, 'terrace grid', 0, 'w'), ('15 West 44th Street', 1034225, 'lime store', 0, 'w'),
     ('23 West 55th Street', 1034824, 'lime works', 0, 'n'), ('21 West 58th Street', 1035252, 'greybrown flat', 0, 'ew'), ('308 West 58th Street', 1026055, 'grey flat', 0, 's'),
     ('3 West 57th Street', 1035073, 'terrace ribbon', 0, 'e'), ('24 West 57th Street', 1081135, 'terrace pier', 0, 'ws'), ('109 West 45th Street', 1022641, 'tan flat', 0, 'ew'),
     ('12 West 44th Street', 1034213, 'terrace flat', 0, 'e'), ('115 West 45th Street', 1022640, 'buff loft', 0, 'ew'), ('620 West 47th Street', 1080991, 'red store', 0, 'e'),
-    ('244 West 39th Street', 1014488, 'greybrown loft', 0, 'ew'), ('444 West 35th Street', 1077350, 'red house', 0), ('200 West 24th Street', 1087068, 'red grid', 0, 'ws'), ('222 West 37th Street', 1014448, 'lime works', 0, 'ew'),
+    ('244 West 39th Street', 1014488, 'greybrown loft', 0, 'ew'), ('444 West 35th Street', 1077350, 'red house', 0), ('200 West 24th Street', 1087068, 'red grid', 0, 'ws'), ('222 West 37th Street', 1014448, 'tan works', 0, 'ew'),
     ('242 West 38th Street', 1014464, 'buff loft', 0, 'ws'), ('256 West 36th Street', 1014435, 'grey loft', 0, 'ews'), ('149 West 55th Street', 1083724, 'grey flat', 0, 'enw'), ('235 West 35th Street', 1014426, 'brown grid', 0, 'enw'),
     ('440 West 41st Street', 1070031, 'tan ribbon', 0, 'w'), ('15 West 45th Street', 1034249, 'dark grid', 0, 'ew'), ('16 West 46th Street', 1034256, 'steel store', 0, 'es'), ('169 West 48th Street', 1022688, 'red loft', 0),
     ('342 Ninth Avenue', 1068013, 'terrace flat', 0), ('62 West 45th Street', 1034237, 'steel store', 0, 'w'), ('406 Eighth Avenue', 1014351, 'dark ribbon', 0), ('232 Seventh Avenue', 1090490, 'grey grid', 0, 'n'),
-    ('337 West 36th Street', 1090379, 'greybrown grid', 0, 'e'), ('202 West 40th Street', 1014505, 'buff pier', 0), ('150 West 58th Street', 1023736, 'tan flat', 0), ('38 West 48th Street', 1034496, 'red loft', 0, 'ew'),
-    ('243 West 30th Street', 1014340, 'grey loft', 0, 'w'), ('275 West 39th Street', 1014493, 'red loft', 0), ('515 West 23rd Street', 1088639, 'steel ribbon', 0, 'w'), ('137 West 40th Street', 1022561, 'buff loft', 0),
+    ('337 West 36th Street', 1090379, 'greybrown grid', 0, 'e'), ('202 West 40th Street', 1014505, 'greybrown pier', 0), ('150 West 58th Street', 1023736, 'tan flat', 0), ('38 West 48th Street', 1034496, 'red loft', 0, 'ew'),
+    ('243 West 30th Street', 1014340, 'grey loft', 0, 'w'), ('275 West 39th Street', 1014493, 'rust loft', 0), ('515 West 23rd Street', 1088639, 'steel ribbon', 0, 'w'), ('137 West 40th Street', 1022561, 'buff loft', 0),
     ('160 West 56th Street', 1090399, 'steel store', 0, 'ew'), ('214 West 30th Street', 1014296, 'tan flat', 0, 'es'), ('348 West 36th Street', 1013584, 'buff flat', 0),
-    ('214 West 39th Street, rear house', 1080567, 'grey store', 0, 'ew'), ('305 West 39th Street', 1088180, 'buff grid', 0), ('519 West 23rd Street', 1087672, 'dark ribbon', 0, 'enw'),
+    ('214 West 39th Street, rear house', 1080567, 'red store', 0, 'ew'), ('305 West 39th Street', 1088180, 'buff grid', 0), ('519 West 23rd Street', 1087672, 'dark ribbon', 0, 'enw'),
     ('59 West 44th Street', 1081059, 'brown store', 0, 'ew'),
     # Central Park South, and lower ones between 34 and 70 m that the first list of tall buildings had missed; half of the newer flats are given brick rather than glass, a guess
     ('110 Central Park South', 1023756, 'sand flat', 0, 'ew'), ('210 Central Park South', 1024919, 'white house', 0, 'w'), ('326 West 37th Street', 1090331, 'tan grid', 0, 'ew'),
@@ -1103,4 +1171,4 @@ ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Build
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]
+    return [mcalpin(pitched(b)) for b in [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_34th_255(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]]
