@@ -43,10 +43,10 @@ const NOTHING = [{ start: 0, count: 0, materialIndex: 1 }], T = 14, CELL = 2000,
 function photographed(m, real, kind, lawns) {
   const near = NEAR(kind); m.customProgramCacheKey = () => 'land' + kind;
   m.onBeforeCompile = s => {
-    for (const k of ['uTone', 'uDay', 'uFall', 'uLitter', 'uLitterBox', 'uLeaves']) s.uniforms[k] = shared[k]; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
+    for (const k of ['uTone', 'uDay', 'uFall', 'uLitter', 'uLitterBox', 'uLeaves']) s.uniforms[k] = shared[k]; Object.assign(s.uniforms, real, { uGround: lawns.lanes.ground, uLawn: lawns.close, uBeyond: lawns.beyond }); s.fragmentShader = '#define FILMED\n' + s.fragmentShader;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot; uniform vec3 uTone; precision highp sampler2DArray; ${PHOTO} ${FALLEN} ${near.code}`)
-      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${kind === TELL.DECK ? 'float sea = smoothstep(.12, .36, (max(found.g, found.b) - found.r) / max(dot(found, vec3(.3, .59, .11)), .02)); found = mix(found, vec3(.30, .285, .25) * (.92 + .12 * fract(sin(dot(floor(vSpot / 3.), vec2(12.99, 78.23))) * 437.6)), sea);' : ''} ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found) * uTone, uReal); }`);
+      .replace('#include <color_fragment>', `if (uReal > 0.) { vec3 found = turnedPhoto(photo(vSpot, dFdx(vSpot), dFdy(vSpot)), vSpot); ${kind === TELL.DECK ? 'float sea = smoothstep(.12, .36, (max(found.g, found.b) - found.r) / max(dot(found, vec3(.3, .59, .11)), .02)); found = mix(found, vec3(.30, .285, .25) * (.92 + .12 * fract(sin(dot(floor(vSpot / 3.), vec2(12.99, 78.23))) * 437.6)), sea);' : ''} ${near.use} found = strewn(found, vSpot, length(fwidth(vSpot)) * .7); diffuseColor.rgb = mix(diffuseColor.rgb, groundAbove(found${kind === TELL.GREEN ? ', lawnAbove(photo(vSpot, vec2(10., 0.), vec2(0., 10.)))' : ''}) * uTone, uReal); }`);
   };
 }
 

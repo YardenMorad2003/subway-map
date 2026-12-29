@@ -9,6 +9,7 @@ import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
 import { SUNK } from './street-shapes.js';
+import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
@@ -107,10 +108,10 @@ export class Bridges {
     for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
     this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
   }
-  /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. */
+  /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. In the city streets lie a little lower than the land. */
   async highways() {
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, -SUNK); return { lanes, wide: wide / 10, way: 1, path }; }) }); }
+    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
   }
   away(v, x, y, h) {
