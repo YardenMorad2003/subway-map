@@ -535,7 +535,7 @@ def arch(b, x, y, half, low, spring, look):
 
 def low_roofs(b, brown):
     """The library's roofs below the reading room: sloping edges of brown metal behind the parapet, grey sheets inside them, small hipped roofs over the entrance hall and in the southeast. Plan by eye from the city's photos of 2018 and 2024, ridges from the laser scan of 2017 (within half a metre); slopes between them, hatches, green boxes and the cooler with its two fans are simplified. x and y as in site/js/famous-fifth.js, which leaves these roofs to us (`tops` in famous-list.js); what stands on them tapers a little, because upright walls would step aside there."""
-    lead = style('nypl lead', '9a9487', '837e74', twin=True, bay=2.4, floor=40, x=(0, .06), y=(0, 1), shine=.31, gloss=.15, vary=.1, night=0); green = style('nypl hatch', '6f9488', twin=True, kind='solid', night=0); dark = style('nypl skylight', '33352f', twin=True, kind='solid', shine=.31, night=.1)
+    lead = style('nypl lead', '9a9487', '837e74', twin=True, bay=2.4, floor=40, x=(0, .06), y=(0, 1), shine=.31, gloss=.15, vary=.1, night=0); green = style('nypl hatch', '6f9488', twin=True, kind='solid', night=0); box_ = style('nypl hatch brown', '766350', twin=True, kind='solid', shine=.31, night=0); dark = style('nypl skylight', '33352f', twin=True, kind='solid', shine=.31, night=.1)
     keep = []; ring = lambda z: abs(z - 26.1) < .06
     for s, p in b.faces:
         lo, hi = p[:, 2].min(), p[:, 2].max(); x, y = (p[:, :2] @ b.R.T).mean(0)
@@ -554,8 +554,8 @@ def low_roofs(b, brown):
         up(lead, (xw, r, top), (X, r, top), (I, inn, flat), (-15.4, inn, flat), (-15.4, end, zi), (xi, end, zi)); up(lead, (X, r, top), (X, wall, top), (I, wall, flat), (I, inn, flat)); up(lead, *[(x, y, flat) for x, y in court])
     up(lead, *[(x, y, 27.4) for x, y in ((7.8, -22.6), (36.75, -22.6), (36.75, -15.75), (42.1, -15.75), (42.1, 12.95), (36.75, 12.95), (36.75, 19.1), (7.8, 19.1))])
     hip(22.8, -20.7, 34.7, 17.65, 27.42, 29.3); hip(10.6, -48.6, 25.2, -23.6, 27.1, 29.5)
-    for x, y in ((38.6, 7.3), (38.6, -1.4), (38.6, -10.2)): hatch(x, y, 3, 3.8, 27.4, 28.2, brown)
-    for x, y in ((-10.8, 46.5), (1.9, 46.5), (12.5, 46.5), (11.4, 36)): hatch(x, y, 2.2, 2.2, 24.2, 25.7, brown)
+    for x, y in ((38.6, 7.3), (38.6, -1.4), (38.6, -10.2)): hatch(x, y, 3, 3.8, 27.4, 28.2, box_)
+    for x, y in ((-10.8, 46.5), (1.9, 46.5), (12.5, 46.5), (11.4, 36)): hatch(x, y, 2.2, 2.2, 24.2, 25.7, box_)
     hatch(4.1, 41.4, 7.4, 3.6, 24.2, 25.2, lead, dark)
     for x, y in ((23.1, 48.1), (26.2, 45), (25, 32.6), (25, 26.3), (-27.4, -52.4), (-2.5, -52.3), (22.4, -52.7)): hatch(x, y, 1.3, 1.3, 24.6, 26.4, green)
     hatch(1.3, -44.8, 15.5, 5.4, 24.2, 26.6, lead)
