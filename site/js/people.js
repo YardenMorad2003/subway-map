@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import earcut from '../vendor/earcut.js';
 import { tag, rough } from './homes.js';
+import { once } from './bytes.js';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 
 const RAMP = { day: ['#f7e8c0', '#e59a3c', '#8a2f0c'], night: ['#33261a', '#c26a1c', '#ffe3ad'] }, SPLIT = { day: ['#2f6f9f', '#f1ece0', '#c2561a'], night: ['#5fb0e6', '#2b2c30', '#ff9a4d'] };
@@ -44,7 +45,7 @@ export class People {
       }
       if (k < inner) box = [Math.min(box[0], t.box[0]), Math.min(box[1], t.box[1]), Math.max(box[2], t.box[2]), Math.max(box[3], t.box[3])];
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); this.owner = owner;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); this.owner = Uint16Array.from(owner); g.computeBoundingSphere(); once(g.index); once(g.attributes.position);
     this.colour = new THREE.BufferAttribute(new Uint8Array(owner.length * 4), 4, true); g.setAttribute('tint', this.colour);
     // Flat and drawn after the land but before parks and streets, which stay visible on top.
     const shader = (fog, out) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared }, vertexShader: 'attribute vec4 tint; varying vec4 vT; varying float vD; void main() { vT = tint; vec4 p = modelMatrix * vec4(position, 1.); vD = distance(cameraPosition, p.xyz); gl_Position = projectionMatrix * viewMatrix * p; }',
