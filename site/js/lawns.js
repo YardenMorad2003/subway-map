@@ -26,11 +26,14 @@ const NOISE = `
   float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloudy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y); }
   /** How green the photo is, 0 to 1. */
-  float greenness(vec3 c) { return smoothstep(.024, .12, (c.g - mix(.5 * (c.r + c.b), max(c.r, c.b), .65)) / (c.r + c.g + c.b + .02) * 1.6 + .012) * (1. - smoothstep(.26, .42, c.g)) * smoothstep(1.10, 1.36, c.g / max(c.b, .004)); }
+  float greenness(vec3 c) { float deep = 1. - smoothstep(.07, .15, c.g); return smoothstep(.024, .12, (c.g - mix(.5 * (c.r + c.b), max(c.r, c.b), .65)) / (c.r + c.g + c.b + .02) * 1.6 + .012) * (1. - smoothstep(.26, .42, c.g)) * smoothstep(mix(1.10, 1., deep), mix(1.36, 1.13, deep), c.g / max(c.b, .004)); }   // dark lawns are bluish in the photos of spring
   /** Paved ground is never as bright as the white roofs that the photo shows in some places. */
   vec3 tame(vec3 c) { float L = dot(c, vec3(.3, .59, .11)); return mix(vec3(L), c, 1. - .7 * smoothstep(.2, .5, L)) * min(1., (.15 + .22 * L) / max(L, .01)); }
   /** The colour of a lawn, from the photo's: as light as it is there, but as if the sun shone on it, since the shadows of trees come on top. */
   vec3 lawn(vec3 seen, vec2 p) { float L = dot(seen, vec3(.3, .59, .11)); vec3 g = mix(vec3(.128, .180, .046) * clamp(L / .085, .78, 1.40), seen * 1.1, .26); g *= .84 + .32 * cloudy(p / 7.); return mix(g, g * vec3(1.34, 1.10, .82), smoothstep(.45, .90, cloudy(p / 3.1 + 40.)) * .45) * mix(vec3(1.), vec3(1.22, 1.03, .92), smoothstep(.50, .85, cloudy(p / 17. + 9.) * .7 + cloudy(p / 2.2) * .3) * .7); }`;
+/** From the air, the ground of woods is deeper than in the photos; open lawns (`park`: 1) are not. */
+const LOFTY = `
+  vec3 lofty(vec3 c, vec2 p, float park) { float up = smoothstep(30., 300., cameraPosition.y); if (up <= 0.) return c; float leaf = smoothstep(1.02, 1.16, c.g / max(max(c.r, c.b), .004)), l = dot(c, vec3(.3, .59, .11)), open_ = park * smoothstep(.022, .052, l) * (1. - smoothstep(.10, .16, l)); return c * mix(1., mix(.60, .92, open_) + .16 * cloudy(p / 23.) + .10 * cloudy(p / 6.), leaf * up); }`;
 const SURFACE = `
   precision highp sampler2DArray; uniform sampler2DArray uGround; ${NOISE}
   float grit(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
@@ -60,11 +63,11 @@ const SURFACE = `
       return c;
     }
     if (kind == ${LOT}) { float dark = clamp(L, .075, .24); return mix(vec3(dark), seen, .35 * (1. - greenness(seen))) * mix(1., grit(0, p / 2.6), .55) * mix(1., grit(1, p / 13.), .45) * (.84 + .30 * cloudy(p / 9.)) * (1. - .35 * smoothstep(.485, .5, 1. - abs(cloudy(p / 3.3) - .5)) * smoothstep(.45, .65, cloudy(p / 11. + 3.)) * sharp); }
-    if (kind == ${EARTH}) return mix(vec3(.150, .108, .070), seen, .30) * mix(1., grit(0, p / 1.6), .75) * mix(1., grit(1, p / 5.), .4) * (.80 + .40 * cloudy(p / 1.4));
+    if (kind == ${EARTH}) { c = mix(vec3(.150, .108, .070), seen, .30) * mix(1., grit(0, p / 1.6), .75) * mix(1., grit(1, p / 5.), .4) * (.80 + .40 * cloudy(p / 1.4)); float g = smoothstep(1.0, 1.14, seen.g / max(seen.r, .004)); return g > 0. ? mix(c, lawn(seen, p) * blady(p, sharp), g) : c; }   // the grass inside a diamond shows in the photo
     if (kind == ${GRAVEL}) { vec2 g = p / .045, i = floor(g); float s = dice(i); return mix(vec3(.30, .275, .24), seen, .3) * (.72 + .56 * mix(.5, s, clamp(.05 / w, 0., 1.))) * mix(1., grit(0, p / 1.1), .8); }
     if (kind == ${SAND}) { float rip = sin(dot(p, vec2(5.1, 2.3)) + 5. * cloudy(p * .8)) * .5 + .5, foot = smoothstep(.62, .80, cloudy(p * 2.6)) * smoothstep(.3, .6, cloudy(p / 9.)); return mix(vec3(.50, .42, .305), seen * 1.05, .45) * (.93 + .10 * rip * sharp) * (1. - .09 * foot * sharp) * mix(1., grit(0, p / 1.9), .28); }
     if (kind == ${TURF}) return mix(vec3(.052, .118, .040), seen, .50) * mix(1., grit(3, p / .9), .45) * mix(1., grit(0, p / .7), .30 * sharp) * (.94 + .12 * cloudy(p / 9.));
-    if (kind == ${CLAY}) return mix(vec3(.290, .165, .095), seen, .45) * mix(1., grit(0, p / 2.1), .40) * (.88 + .24 * cloudy(vec2(q.x / 1.1, q.y * 2.2)));
+    if (kind == ${CLAY}) { c = mix(vec3(.290, .165, .095), seen, .45) * mix(1., grit(0, p / 2.1), .40) * (.88 + .24 * cloudy(vec2(q.x / 1.1, q.y * 2.2))); float g = smoothstep(1.0, 1.14, seen.g / max(seen.r, .004)); return g > 0. ? mix(c, lawn(seen, p) * blady(p, sharp), g) : c; }
     if (kind == ${TRACK}) return mix(mix(seen, vec3(.230, .070, .048), .25), mix(vec3(.052, .118, .040), seen, .50) * mix(1., grit(3, p / .9), .6), greenness(seen)) * mix(1., grit(0, p / .9), .50) * (.95 + .1 * cloudy(p / 4.));
     if (kind == ${COURT}) { float crack = smoothstep(.485, .5, 1. - abs(cloudy(p / 3.3) - .5)) * smoothstep(.5, .7, cloudy(p / 11. + 3.)); return seen * 1.04 * mix(1., grit(0, p / 2.6), .40) * mix(1., grit(1, p / 9.), .30) * (1. - .30 * crack * sharp); }
     if (kind == ${RUBBER}) {   // black mats, with rounds of coloured soft paving that are made up
@@ -77,10 +80,10 @@ const SURFACE = `
   }`;
 
 /** What city.js adds to the land, the parks and the piers: near the camera, a surface instead of the blurred photo. `kind` is one of the three above. */
-export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('precision highp sampler2DArray;', '')}`, use: `
+export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
     { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); found = mix(found, lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen), k); } }
-    { float up = smoothstep(30., 300., cameraPosition.y); if (up > 0.) { float leaf = smoothstep(1.02, 1.16, found.g / max(max(found.r, found.b), .004)); vec2 p = vec2(vSpot.x, -vSpot.y); found *= mix(1., .60 + .16 * cloudy(p / 23.) + .10 * cloudy(p / 6.), leaf * up); } }` });   // from the air, grass and the ground of woods are deeper than in the photos
+    found = lofty(found, vec2(vSpot.x, -vSpot.y), ${kind === GREEN ? '1.' : '0.'});` });   // from the air, grass and the ground of woods are deeper than in the photos
 export const TELL = { YARD, GREEN, DECK };
 
 const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;
@@ -88,12 +91,12 @@ const flatVertex = 'attribute vec4 about; varying vec2 vAt; varying vec3 vWorld;
 /** Grass wears off where people cut the corner: how near a place is to paving, from the plan. */
 const WORN = `uniform sampler2D uPlan; uniform vec3 uPlanAt; float paving(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5) == ${STREET} ? 1. : 0.; }
   float worn(vec2 xz, float w) { if (w > .09 || max(abs(xz.x - uPlanAt.x), abs(xz.y - uPlanAt.y)) > ${PLAN / 2 - 2}.) return 0.; vec2 p = vec2(xz.x, -xz.y); float r = .16 + 1.1 * smoothstep(.45, .8, cloudy(p / 6.)) * cloudy(p / 1.1), turn = 6.283 * dice(floor(p * 40.)); float n = 0.; for (int i = 0; i < 4; i++) { float a = turn + 1.5708 * float(i); n += paving(xz + vec2(cos(a), sin(a)) * r * (.6 + .13 * float(i))); } return smoothstep(0., 2., n) * (1. - smoothstep(.04, .09, w)); }`;
-const flatFragment = `${PHOTO} ${SURFACE} ${FINISH} ${FALLEN} ${WORN} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
+const flatFragment = `${PHOTO} ${SURFACE} ${LOFTY} ${FINISH} ${FALLEN} ${WORN} uniform float uLawn; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout;
   void main() {
     float far = distance(vWorld, cameraPosition), a = uLawn * (1. - smoothstep(330., 560., far)); if (a <= .003) discard; int kind = int(vAbout.x + .5); float turn = vAbout.y / 256. * 3.14159265, w = max(length(fwidth(vAt)) * .7, .0015); vec2 p = vAt, d = vec2(cos(turn), sin(turn)), q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));
     if (vAbout.z > 0.) { float e = vAbout.z / 255.; if (kind == ${EARTH} || kind == ${GRAVEL} || kind == ${SAND}) e += (cloudy(p * 2.1) - .5) * .9; a *= 1. - smoothstep(kind == ${PAVED} ? .97 : .62, 1., e); }
     else if (kind <= ${ROUGH} || kind == ${SAND}) a *= 1.; bool painted = kind == ${COURT} || kind == ${RUBBER}; float soft = painted ? .8 : 1.3;
-    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind == ${PARKLAND} ? ${GREEN} : kind, p, q, w, seen); float k = 1. - smoothstep(160., 480., far); if (k < 1.) c = mix(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz)), c, k); if (kind <= ${FIELD} || kind == ${PARKLAND}) { float t = worn(vWorld.xz, w); if (t > 0.) c = mix(c, vec3(.118, .088, .058) * mix(1., mild(0, p / 1.4), .8) * (.8 + .4 * cloudy(p * 3.)), t * .8); } if (kind != ${POOL}) c = strewn(c, vWorld.xz, w);
+    vec3 seen = photo(vWorld.xz, vec2(soft, 0.), vec2(0., soft)), c = lie(kind == ${PARKLAND} ? ${GREEN} : kind, p, q, w, seen); float k = (1. - smoothstep(160., 480., far)) * (1. - .6 * smoothstep(60., 260., cameraPosition.y)); if (k < 1.) c = mix(lofty(groundAbove(photo(vWorld.xz, dFdx(vWorld.xz), dFdy(vWorld.xz))), p, 1.), c, k); if (kind <= ${FIELD} || kind == ${PARKLAND}) { float t = worn(vWorld.xz, w); if (t > 0.) c = mix(c, vec3(.118, .088, .058) * mix(1., mild(0, p / 1.4), .8) * (.8 + .4 * cloudy(p * 3.)), t * .8); } if (kind != ${POOL}) c = strewn(c, vWorld.xz, w);
     gl_FragColor = vec4(finish(c, vWorld - cameraPosition), a);
     #include <colorspace_fragment>
   }`;
@@ -292,10 +295,15 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    if (this.small) await new Promise(r => { this.low = r; }); this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await this.ask('piers', 'piers.json', { land: this.base + 'base.json', rim: !this.small }), add = (e, order) => {
+    const piers = extra => this.ask('piers', 'piers.json', extra), whole = async () => { this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await piers({ land: this.base + 'base.json', rim: !this.small }); this.edges(v); return v; };
+    if (!this.small) { const v = await whole(); this.rims = v.rims; return v.land; }
+    this.rims = []; new Promise(r => { this.low = r; }).then(whole).catch(e => console.warn('The shore did not load', e)); return (await piers({ bare: true })).land;   // phones get the piers at once, or the houses on them would float, and the rest once the camera is low
+  }
+  edges(v) {
+    const add = (e, order) => {
       const g = new THREE.BufferGeometry(), [index, parts] = pieces(e.position, e.index); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(lean(g), [this.edge]); m.renderOrder = order; m.userData.parts = parts; m.visible = false; this.quays.add(m);
     };
-    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true; this.rims = v.rims; return v.land;
+    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true;
   }
   /** Only the pieces of the shore round (x, z): further off its shader shows nothing. */
   shore(x, z) {

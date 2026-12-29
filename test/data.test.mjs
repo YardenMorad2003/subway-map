@@ -2,7 +2,7 @@
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
 import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
-import { bytes } from '../site/js/bytes.js'; import { dense } from '../tools/dense.mjs';
+import { bytes } from '../site/js/bytes.js'; import { prepared } from '../site/js/cut.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, faces as unfold, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
 import { Live, FEEDS } from '../site/js/live.js'; import { locate } from '../site/js/motion.js'; import { decodeFeed } from '../site/js/gtfsrt.js';
@@ -255,6 +255,10 @@ test('the denser text for the Claude page reads back as the same bytes', () => {
   for (let n = 0; n < 600; n++) { const b = Uint8Array.from({ length: n % 211 }, (_, i) => n % 5 === 0 ? 0 : n % 5 === 1 ? 255 : (i * 2654435761 + n * 97) >>> 13 & 255), t = dense(b); assert.deepEqual(bytes(t), b); assert.equal(JSON.stringify(t).length, t.length + 2); assert.deepEqual(bytes(Buffer.from(b).toString('base64')), b); }
 });
 
+test('the land around the city is cut into triangles as its outlines stand', () => {
+  const { land } = json('wide.json'), cut = json('wide-cut.json'), made = prepared(land, 1000), read = t => [...zlib.inflateRawSync(bytes(t))]; assert.deepEqual(Object.keys(cut), Object.keys(made), 'run node tools/metro/cut.mjs site/data');
+  for (const k in made) assert.deepEqual(read(cut[k]), [...made[k]]);
+});
 test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
   const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };

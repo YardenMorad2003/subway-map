@@ -32,7 +32,7 @@ function tiles(from, [west, north, size, z], some) {
   return Promise.all(jobs);
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
-const board = side => new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true }), one = board(SIDE), two = board(SIDE), half = board(SIDE / 2); half.imageSmoothingQuality = 'high';
+const board = side => new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true }), one = board(SIDE), two = board(SIDE);
 async function mosaic(list) { if (list.includes(null)) one.clearRect(0, 0, SIDE, SIDE); for (const [blob, ...at] of list.filter(Boolean)) { const t = await createImageBitmap(blob); one.drawImage(t, ...at); t.close(); } return one.getImageData(0, 0, SIDE, SIDE); }
 async function outside(list, gain = [1, 1, 1]) {
   const im = await mosaic(list), v = im.data;
@@ -40,16 +40,7 @@ async function outside(list, gain = [1, 1, 1]) {
   return im;
 }
 
-/** Close up in the city: the city's own tiles are sharper than our files. Take only their fine detail, so the light and the summer trees stay as they are in ours. */
-const FINE = 'https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2024/MapServer/tile';
-async function sharper(list, url, sx, sy, side) {
-  const a = (await mosaic(list)).data; half.drawImage(one.canvas, 0, 0, side, side); two.drawImage(half.canvas, 0, 0, side, side, 0, 0, SIDE, SIDE); const b = two.getImageData(0, 0, SIDE, SIDE).data;
-  two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); const im = two.getImageData(0, 0, SIDE, SIDE), v = im.data;
-  for (let k = 0; k < v.length; k += 4) { const A = .3 * a[k] + .59 * a[k + 1] + .11 * a[k + 2], B = .3 * b[k] + .59 * b[k + 1] + .11 * b[k + 2], r = Math.max(.45, Math.min(1.9, (A + 9) / (B + 9))), e = 1 + (r - 1) * .85; for (let c = 0; c < 3; c++) v[k + c] = v[k + c] * e + (a[k + c] - A - b[k + c] + B) * .7; }
-  free(a); free(b); return im;
-}
-
-/** On computers: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted, most where ours is lighter, and loses its blue, white roofs keep their detail,
+/** Close up in the city: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted, most where ours is lighter, and loses its blue, white roofs keep their detail,
  *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, ours shows. */
 const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_${year}/MapServer/tile`;
 /** Around the city: the states' own photos, taken in winter and spring; their green comes from the federal one. With each its tone, as best() takes it. */
@@ -91,9 +82,9 @@ const cut = (image, x, y, tight) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, site, fine, gain, list, under, photo, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = fine ? await sharper(list, url, sx, sy, side) : under ? await best(list, (await outside(under, gain)).data, null, STATES[photo][1]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+      let piece; if (live) { const im = under ? await best(list, (await outside(under, gain)).data, null, STATES[photo][1]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
@@ -102,7 +93,7 @@ async function work() {
   open?.image.close(); open = null; busy = false;
 }
 onmessage = async ({ data: j }) => {
-  if (j.tight === 'etc') most = 60;
-  try { [j.list, , j.over, j.under] = await Promise.all([j.live && tiles(j.under ? STATES[j.photo][0] : !j.url ? TILES : j.fine ? FINE : CITY(2016), j.live, j.under || j.url && !j.fine), j.url && file(j.url), j.url && j.live && !j.fine && newer(j.url.replace(/0\/[^/]*$/, ''), j.live), j.under && tiles(TILES, [...j.live.slice(0, 3), j.under])]); } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
+  if (j.tight === 'etc') most = 90;
+  try { [j.list, , j.over, j.under] = await Promise.all([j.live && tiles(j.under ? STATES[j.photo][0] : !j.url ? TILES : CITY(2016), j.live, j.under || j.url), j.url && file(j.url), j.url && j.live && newer(j.url.replace(/0\/[^/]*$/, ''), j.live), j.under && tiles(TILES, [...j.live.slice(0, 3), j.under])]); } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
   queue.push(j); work();
 };

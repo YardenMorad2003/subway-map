@@ -56,11 +56,34 @@ def merged(all_):
     print(len(STYLES), 'styles,', len(first), 'different ones in use'); STYLES[:] = [list(k) for k in first]
 
 
+ALIKE = [.4, .2, 1e-9, 1e-9, *[.06] * 4, *[.028] * 3, .15, *[.045] * 3, .06, *[.025] * 3, .3, .5, .3, .3, .06]   # styles closer than this look the same, number by number (see kit.py)
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'stgeorge', 'arenas', 'lifts', 'stations', 'newer', 'uptown']
+
+def thrifty(all_, base, most=150):
+    """The table of styles has room for 8,192 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too."""
+    first, last = base['first'], base['first'] + len(base['kinds']); part = lambda s: (0, '') if s < first else (1, base['kinds'][s - first]) if s < last else (2, ''); area, there = {}, set()
+    for b in all_:
+        for s, p in b.faces:
+            if not getattr(b, 'thrifty', False): there.add(int(s))
+            elif s: area[int(s)] = area.get(int(s), 0) + np.linalg.norm(np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0))
+    rows = np.array(STYLES, float); own = sorted(area.keys() - there, key=lambda s: -area[s]); groups = {}
+    for s in sorted(there - {0}): groups.setdefault((*part(s), rows[s][2]), []).append(s)
+    for wide in np.arange(1, 4, .1):
+        to, held = {}, {k: list(v) for k, v in groups.items()}
+        for s in own:
+            g = held.setdefault((*part(s), rows[s][2]), []); off = np.abs(rows[g] - rows[s]) / ALIKE if g else np.ones((0, 24)); off = off[:, 8:12] if rows[s][2] == 3 else off
+            if len(off) and off.max(1).min() <= wide: to[s] = g[int(off.max(1).argmin())]
+            else: g.append(s)
+        if len(own) - len(to) <= most: break
+    for b in all_:
+        if getattr(b, 'thrifty', False): b.faces = [(to.get(int(s), s), p) for s, p in b.faces]
+    print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.1f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
+
+
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'stgeorge', 'lifts', 'stations', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)
