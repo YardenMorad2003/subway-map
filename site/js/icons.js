@@ -50,7 +50,7 @@ export const STYLED = `
       shine = mix(glass.a, wall.a, net); { float at_ = lit * floors * (1. - net) * (1. - uDay) * .7; if (at_ > glow) { glow = at_; lampTone = vec3(1., .72, .42); } } return mix(mix(sill.rgb, pane, floors), c, net) * foot;
     }
     if (more.y > 0. && sharp > 0.) {   // the glass lies back in the wall
-      vec2 h = g + slip * more.y / cell; if (old) { float down = drawn(floor(g), face), y = (fract(h.y) - b.z) / (b.w - b.z); cloth = max(cloth, clamp((y - 1. + down) * .5 / aa.y + .5, 0., 1.) * step(.01, down) * sharp); pane = mix(pane, blindPaint(floor(g), face) * .50, max(cloth - odd, 0.)); } float Xs = share(h.x, b.x, b.y, aa.x), Ys = share(h.y, b.z, b.w, aa.y);
+      vec2 h = g + slip * more.y / cell; if (old) { float down = drawn(floor(g), face), y = (fract(h.y) - b.z) / (b.w - b.z); cloth = max(cloth, clamp((y - 1. + down) * .5 / aa.y + .5, 0., 1.) * step(.01, down) * sharp * mix(1., .35, smoothstep(.45, .72, (b.y - b.x) * (b.w - b.z)))); pane = mix(pane, blindPaint(floor(g), face) * .50, max(cloth - odd, 0.)); } float Xs = share(h.x, b.x, b.y, aa.x), Ys = share(h.y, b.z, b.w, aa.y);
       if (kind == 1) Xs = X; vec3 side = wall.rgb * (Ys < .5 && fract(h.y) > b.w ? .32 : .55); float back = (kind == 0 ? X : hole) * (1. - (kind == 0 ? Xs : Ys * Xs)) * sharp;
       vec3 in0 = kind == 1 ? mix(c, mix(sill.rgb, pane, X), Y) : mix(c, mix(sill.rgb, pane, Y), X); c = mix(mix(in0, side, back), wall.rgb, pier); seen = hole * (1. - back) * (1. - pier);
       float sun = dot(uSunAt, fn); if (sun > .02) {   // and what stands out from it keeps the sun off
