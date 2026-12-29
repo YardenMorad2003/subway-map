@@ -362,6 +362,11 @@ def build():
     left = list(o['beds']); i = 0
     while left:
         c = np.mean(left[0][1], 0); near = [r for r in left if np.hypot(*(np.mean(r[1], 0) - c)) < 160]; left = [r for r in left if r not in near]; s = Solid(); [bed(s, r[0], np.subtract(r[1], c), 0, int(abs(r[1][0][0] * 10))) for r in near]; part(f'beds {i}', (s, 1800), shade=False, step=.02); put(f'beds {i}', *np.round(c, 1)); i += 1
+    left = list(o['pools']); i = 0
+    while left:
+        c = np.round(np.mean(left[0], 0)); near = [r for r in left if np.hypot(*(np.mean(r, 0) - c)) < 4000]; left = [r for r in left if r not in near]; s = Solid()
+        for r in near: r = ccw(np.subtract(r, c)); g = grown(r, .9); s.face(at(g, .2), PALE); s.face(at(r, .3), POOL)
+        part(f'pools {i}', (s, 6000), shade=False); put(f'pools {i}', *c); i += 1
     # rows of benches, those near each other in one part
     left = list(o['rows']); i = 0
     while left:
