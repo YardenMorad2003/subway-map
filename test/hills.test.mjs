@@ -1,0 +1,18 @@
+// The heights of the ground for ?hills (site/data/hills.bin, tools/hills/heights.py) and what hills.js counts on in other files.   node --test test/hills.test.mjs
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
+const all = fs.readFileSync(new URL('../site/data/hills.bin', import.meta.url)), cut = all.indexOf(10), areas = JSON.parse(all.subarray(0, cut).toString()), d = zlib.inflateRawSync(all.subarray(cut + 1)); let from = 0;
+const grids = areas.map(([x, y, step, w, h, per]) => { const n = w * h, a = new Int16Array(n); for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) a[i] = (k ? a[i - 1] : j ? a[i - w] : 0) + ((d[from + i] | d[from + n + i] << 8) << 16 >> 16); from += 4 * n; return { x, y, step, w, h, per, a }; });
+const at = (g, x, y) => g.a[Math.round((y - g.y) / g.step) * g.w + Math.round((x - g.x) / g.step)] / g.per, place = (lon, lat) => [(lon + 73.95) * 84478, (lat - 40.73) * 111049];
+
+test('two areas, the city finer than the suburbs, and nothing left over', () => { assert.equal(grids.length, 2); assert.ok(grids[0].step < grids[1].step); assert.equal(from, d.length); for (const g of grids) assert.ok(g.w <= 4096 && g.h <= 4096, 'a texture of this size fits every graphics card'); });
+test('the suburbs reach around the city', () => { const [c, w] = grids; assert.ok(w.x < c.x && w.y < c.y && w.x + w.w * w.step > c.x + c.w * c.step && w.y + w.h * w.step > c.y + c.h * c.step); });
+test('known heights', () => {
+  const [c, w] = grids, near = (v, want, by, what) => assert.ok(Math.abs(v - want) <= by, `${what}: ${v} m, not ${want}`);
+  { let top = 0; const [x0, y0] = place(-74.14, 40.57), [x1, y1] = place(-74.08, 40.63); for (let y = y0; y < y1; y += c.step) for (let x = x0; x < x1; x += c.step) top = Math.max(top, at(c, x, y)); near(top, 122, 8, 'Todt Hill, the top of Staten Island'); } near(at(c, ...place(-73.9383, 40.8528)), 78, 12, 'Bennett Park, Washington Heights'); near(at(c, ...place(-73.9855, 40.7580)), 16, 8, 'Times Square');
+  near(at(c, ...place(-74.0200, 40.7000)), 0, .5, 'the harbour'); near(at(c, ...place(-73.9690, 40.6710)), 45, 12, 'Grand Army Plaza, Brooklyn'); near(at(w, ...place(-74.2640, 40.7700)), 170, 40, 'the ridge of West Orange'); near(at(w, ...place(-73.0, 40.2)), 0, .5, 'the sea');
+  for (const g of grids) for (const v of g.a) assert.ok(v >= 0, 'nothing below the sea');
+});
+test('city and suburbs agree where they meet', () => { const [c, w] = grids; let off = 0, n = 0; for (let j = 40; j < c.h - 40; j += 97) for (const i of [40, c.w - 40]) { off += Math.abs(at(c, c.x + i * c.step, c.y + j * c.step) - at(w, c.x + i * c.step, c.y + j * c.step)); n++; } assert.ok(off / n < 6, `${off / n} m apart on average`); });
+test('walls still say where their house is, as hills.js expects', () => { const city = fs.readFileSync(new URL('../site/js/city.js', import.meta.url), 'utf8'), hills = fs.readFileSync(new URL('../site/js/hills.js', import.meta.url), 'utf8'), WALL = /attribute vec4 wall, look;\s*attribute vec2 spot;/g;
+  assert.ok(hills.includes(String(WALL).slice(1, -2)), 'the same pattern as in hills.js'); assert.ok((city.match(WALL) || []).length >= 2, 'both programs for walls declare wall, look and spot'); assert.ok(city.includes('position - vec3(spot.x, 0., spot.y)'), 'spot is a place in the units of position');
+  for (const part of ['roofs', 'roofLife', 'shops', 'signs', 'fronts', 'famous']) assert.ok(new RegExp(`this\\.${part} = `).test(city), `city.${part} is still there`); });

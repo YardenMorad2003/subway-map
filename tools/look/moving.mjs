@@ -8,7 +8,7 @@ await Promise.all(sites.map(async site => {
     const G = WebGL2RenderingContext.prototype, sum = window.sum = { all: new Map(), pass: 'other', name: '' }, count = (n, many = 1) => { const k = sum.pass + ' ' + sum.name, e = sum.all.get(k) || sum.all.set(k, [0, 0]).get(k); e[0]++; e[1] += n / 3 * many; };
     G.drawElements = (m, n) => count(m === 4 ? n : 0); G.drawArrays = (m, f, n) => count(m === 4 ? n : 0); G.drawElementsInstanced = (m, n, t, o, many) => count(m === 4 ? n : 0, many); G.drawArraysInstanced = (m, f, n, many) => count(m === 4 ? n : m === 5 ? (n - 2) * 3 : 0, many);
   });
-  await p.goto(site + '/?still&at=1797960600'); await p.waitForFunction('window.subway && window.subway.city.icons.children.length > 3', null, { timeout: 60000 });
+  await p.goto(site + '/?still&at=1797960600' + (process.env.MORE || '')); await p.waitForFunction('window.subway && window.subway.city.icons.children.length > 3', null, { timeout: 60000 });
   await p.evaluate(() => { const s = subway, r = s.renderer, draw = r.renderBufferDirect.bind(r), known = new Map(); s.camera.isMain = true;
     const name = o => { for (let q = o; q?.parent; q = q.parent) for (const [k, v] of [...Object.entries(s.city), ...Object.entries(s.tracks), ...Object.entries(s.trains)]) if (v && (v === q || v.object === q) && k !== 'object') return k; return o.type; };
     r.renderBufferDirect = (camera, ...l) => { const o = l[3]; if (!known.has(o)) known.set(o, name(o)); sum.name = known.get(o); sum.pass = camera.isOrthographicCamera ? 'shadow' : camera.isMain ? 'view' : 'mirror'; draw(camera, ...l); sum.pass = 'other'; sum.name = ''; }; });

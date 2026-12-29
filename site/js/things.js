@@ -1,7 +1,7 @@
 // What stands in the street: lamps, signals, hydrants, baskets, shelters, kiosks, benches, mailboxes, parked cars, subway stairs, newsstands, bikes, meters, food carts, trash and so on.
 // Data: site/data/o/, made by tools/things/pack.py and more.mjs, which describe it. Shapes: thing-shapes.js and thing-models.js; what is printed on them: thing-prints.js; cars.js draws the parked cars.
 //
-// Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out, and each of the two is drawn in one go,
+// Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out (some a third, finest one for the last metres: BEST in thing-fine.js), and each of the two is drawn in one go,
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
 import * as THREE from 'three';
 import { shared } from './railway.js';
@@ -10,6 +10,7 @@ import { SUNK } from './street-shapes.js';
 import { geometry, made } from './maker.js';
 import { CROSS, KINDS, MADE } from './thing-shapes.js';
 import * as M from './thing-models.js';
+import { BEST, DELIVERY } from './thing-fine.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked, SPOT } from './cars.js';
 
@@ -19,11 +20,11 @@ const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYC
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each, and how far its middle is from the thing's own
-for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 34, 170, .3, .3], [M.SHARED, 26, 190, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 24, 150, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
+for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 30, 170, .3, .3], [M.SHARED, 20, 180, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 22, 140, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 22, 140, .58, .12, .515, .11]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
-  [M.SHARED]: s => s % 10 < 6 ? '#16539c' : '#c9cfd2', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
+  [M.SHARED]: s => s % 10 < 8 ? ['#16539c', '#1a5aa6', '#144a8c'][s % 3] : '#c3c9cc', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [DELIVERY]: s => ['#1d1e20', '#2a2c2f', '#7a2420', '#243f66', '#3a3d40', '#c8ccce'][s % 6], [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
   [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
@@ -65,6 +66,8 @@ export function placed(m, uniforms) {
         if (made == ${MADE.PAINT}) { base *= pow(vTone.rgb, vec3(2.2)); shine = .55; }
         else if (made == ${MADE.GLASS}) shine = 1.;
         else if (made == ${MADE.METAL}) shine = .30;
+        else if (made == ${MADE.CHROME}) { shine = 1.; base *= .55; }
+        else if (made == ${MADE.RUBBER}) shine = .12;
         else if (made == ${MADE.LAMP}) glow = vec3(1.5, 1.22, .82) * night;
         else if (made <= ${MADE.WALK} && made >= ${MADE.RED}) { vec3 c = made == ${MADE.RED} ? vec3(1., .035, .02) : made == ${MADE.AMBER} ? vec3(1., .46, .02) : made == ${MADE.GREEN} ? vec3(.02, .86, .46) : made == ${MADE.HAND} ? vec3(1., .22, .02) : vec3(.86, .92, 1.); base = c * .06 + .012; glow = c * vOwn.w * mix(1.35, 1.0, uDay); }
         else if (made == ${MADE.SCREEN}) { bool back = abs(way.x) > abs(way.z); vec3 c = poster(vec2(back ? abs(vOwn.z) - .85 : vOwn.x, vOwn.y), floor(vOwn.w + .5) + (back ? 3. + step(0., vOwn.z) : step(0., way.z) * 7.), fine); base = c * .6; glow = c * mix(1.05, .22, uDay); shine = .25; }
@@ -77,11 +80,18 @@ export function placed(m, uniforms) {
         else if (made == ${MADE.CLEAR}) { clear = .34; shine = .9; }
         else if (made == ${MADE.SIGN}) glow = base * (vTint.a > 31.5 ? vec3(1., .86, .62) * 1.1 : vec3(1., .82, .5) * 1.25) * night;
         else if (made == ${MADE.LENS}) shine = .8; else if (made == ${MADE.TAIL}) shine = .6; else if (made == ${MADE.EXTRA}) shine = .3;
+        if (fine < .02 && (made == ${MADE.MATT} || made == ${MADE.PAINT} || made == ${MADE.METAL} || made == ${MADE.RUBBER})) {   // from close by nothing in a street is clean: dust low down, blotches, streaks that run down, all very faint
+          float near = 1. - smoothstep(.008, .02, fine), low = 1. - smoothstep(.0, .42, vOwn.y); vec3 q = vOwn.xyz * 7. + vOwn.w; vec3 f = fract(q), i = floor(q); f = f * f * (3. - 2. * f);
+          #define H(p) fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)
+          float blot = mix(mix(mix(H(i), H(i + vec3(1., 0., 0.)), f.x), mix(H(i + vec3(0., 1., 0.)), H(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(H(i + vec3(0., 0., 1.)), H(i + vec3(1., 0., 1.)), f.x), mix(H(i + vec3(0., 1., 1.)), H(i + vec3(1., 1., 1.)), f.x), f.y), f.z);
+          vec2 s = vec2((vOwn.x + vOwn.z) * 46., vOwn.y * 3.) + vOwn.w; vec2 sf = fract(s), si = floor(s); sf = sf * sf * (3. - 2. * sf); float run = mix(mix(H(vec3(si, 1.)), H(vec3(si + vec2(1., 0.), 1.)), sf.x), mix(H(vec3(si + vec2(0., 1.), 1.)), H(vec3(si + vec2(1., 1.), 1.)), sf.x), sf.y);
+          float worn = made == ${MADE.MATT} ? .6 : 1.; base *= 1. - near * worn * (.20 * (blot - .5) + .14 * smoothstep(.55, .95, run) * step(abs(way.y), .8 * length(way))); base = mix(base, vec3(.19, .175, .155) * (.6 + .5 * blot), near * low * low * .42);
+          if (made != ${MADE.MATT}) shine *= 1. - near * .5 * blot; }
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
       .replace('#include <opaque_fragment>', `
         if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.045 + .15 * max(dot(normal, vec3(viewMatrix[1])), 0.));   // what the street's lamps give, from above
         if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.), open = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.);
-          outgoingLight = mix(outgoingLight, sky(r), clamp(shine * (made == ${MADE.GLASS} ? .10 : .06) + shine * .60 * edge, 0., 1.));
+          outgoingLight = mix(outgoingLight, sky(r), clamp(shine * (made == ${MADE.GLASS} ? .10 : made == ${MADE.CHROME} ? .46 : .06) + shine * .60 * edge, 0., 1.));
           #if NUM_DIR_LIGHTS > 0
             outgoingLight += shine * open * uDay * vec3(1., .94, .84) * (1.5 * pow(max(dot(reflect(-directionalLights[0].direction, normal), normalize(vViewPosition)), 0.), 90.));
           #endif
@@ -96,7 +106,7 @@ let room = { rows: new Float64Array(16384 * 5), before: new Int32Array(16384) };
 function unpack(kind, x, y, turn, v, zone, put, keep) {
   const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
   if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
-  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
+  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(zone & 4 && luck(i, 5) < .3 ? DELIVERY : M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
   if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
   put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
 }
@@ -112,13 +122,13 @@ export class Things {
     this.eye = null; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.eye && this.object.visible) this.place(); move.call(this.object, force); };
   }
   /** Has the two shapes of a kind made when the first of them comes into view. */
-  kind(q) { return this.wanted[q] ||= Promise.all([made('thing', q, false), made('thing', q, true)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
-  show(q, rough, fine) {
+  kind(q) { return this.wanted[q] ||= Promise.all([made('thing', q, false), made('thing', q, true), BEST[q] && made('thing', q, 2)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
+  show(q, rough, fine, best) {
     const make = (s, most) => {
       const g = geometry(s, new THREE.InstancedBufferGeometry()); g.attributes.tint.normalized = true;
       for (const [name, List, unit] of [['spot', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = true;
+    }, k = this.kinds[q] = { near: make(fine, NEAR), far: make(rough, FAR), best: best ? make(best, 96) : null }; k.far.customDepthMaterial = this.cast; k.far.castShadow = true;
     k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n;   // the shadow of a near thing is that of its cheap shape, kept at the end of the list
     this.was.x = 1e9;   // write the lists again, now with these
   }
@@ -206,11 +216,11 @@ export class Things {
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let tries = 0; tries < 4; tries++) { const faces = this.list(p, ox, oz); this.faces = faces; if (faces > this.budget) this.fit = Math.max(.3, this.fit * Math.min(.92, Math.sqrt(this.budget / faces))); else { if (faces < this.budget * .7) this.fit = Math.min(1, this.fit * 1.06); break; } }
     this.cars.place(p, ox, oz, (x, z, r) => this.sees(this.seen.planes, x, z, r)); if (this.cars.fleet.missing) w.x = 1e9;   // some shapes are still to be built
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
-    for (const [q, k] of this.kinds.entries()) if (k) for (const m of [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
+    for (const [q, k] of this.kinds.entries()) if (k) for (const m of k.best ? [k.near, k.far, k.best] : [k.near, k.far]) { const n = m === k.far ? m.all : m.n; m.visible = n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (n) { send(m.geometry.attributes.spot, n); send(m.geometry.attributes.tone, n); } }
     this.under.position.set(ox, 0, oz); this.under.geometry.instanceCount = this.spots; if (this.spots) send(this.under.geometry.attributes.spot, this.spots);
   }
   list(p, ox, oz) {
-    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; this.spots = 0; this.prints.next(); for (const k of this.kinds) if (k) k.near.n = k.far.n = k.far.all = 0; const under = this.under.geometry.attributes.spot.array;
+    const planes = this.seen.planes, scale = this.fit * this.most * (this.small ? .72 : 1), most = 450 * scale, high = p.y * p.y, late = this.late ||= new Float32Array(4000); let kept = 0, faces = 0; this.spots = 0; this.prints.next(); for (const k of this.kinds) if (k) { k.near.n = k.far.n = k.far.all = 0; if (k.best) k.best.n = 0; } const under = this.under.geometry.attributes.spot.array;
     const add = (m, q, x, z, turn, seed, fade) => { const n = m.n; if (n >= m.most) return; const a = m.geometry.attributes.spot.array, o = n * 4; a[o] = x; a[o + 1] = z; a[o + 2] = turn; a[o + 3] = seed; this.tone(q, seed, m.geometry.attributes.tone.array, o, fade); m.n++; };
     for (const c of this.cells.values()) {
       if (!c.n || !c.start) continue; const cx = c.i * CELL, cz = -c.j * CELL, x = p.x - cx, y = cz - p.z; if (x < -most || y < -most || x > CELL + most || y > CELL + most) continue;
@@ -220,12 +230,12 @@ export class Things {
         for (let q = from; q < to; q++) {
           const kind = c.kind[q]; if (isCar(kind)) continue; const X = cx + c.spot[q * 3], Z = cz + c.spot[q * 3 + 1], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[kind] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue;
           const k = this.kinds[kind]; if (!k) { this.kind(kind); continue; } const turn = c.spot[q * 3 + 2], seed = c.seed[q], x = X - ox, z = Z - oz, fade = Math.min(1, (far - d) / (far * .14));
-          if (d < CLOSE[kind] * scale) { add(k.near, kind, x, z, turn, kind === 14 && c.names ? d < 70 ? this.prints.board(c.names[0][seed]) : -1 : seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
+          if (d < CLOSE[kind] * scale) { add(k.best && d < BEST[kind] * scale && k.best.n < 96 ? k.best : k.near, kind, x, z, turn, kind === 14 && c.names ? d < 70 ? this.prints.board(c.names[0][seed]) : -1 : seed, 255); if (kept < 3996) { late[kept++] = kind; late[kept++] = q; late[kept++] = c.i; late[kept++] = c.j; } } else add(k.far, kind, x, z, turn, seed, Math.round(fade * 255));
           if (d < 260 * scale && FOOT[kind][0] && this.spots < 2000) { const o = this.spots++ * 4; under[o] = x; under[o + 1] = z; under[o + 2] = turn; under[o + 3] = kind + 64 * Math.round(15 * Math.min(1, (260 * scale - d) / (60 * scale))); }
         }
       }
     }
-    for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces; k.far.all = k.far.n; }
+    for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces + (k.best ? k.best.n * k.best.faces : 0); k.far.all = k.far.n; }
     for (let o = 0; o < kept; o += 4) { const kind = late[o], c = this.cells.get(late[o + 2] + '_' + late[o + 3]), q = late[o + 1], m = this.kinds[kind].far, n = m.n; m.n = m.all; add(m, kind, c.i * CELL + c.spot[q * 3] - ox, -c.j * CELL + c.spot[q * 3 + 1] - oz, c.spot[q * 3 + 2], c.seed[q], 255); m.all = m.n; m.n = n; }
     return faces;
   }
