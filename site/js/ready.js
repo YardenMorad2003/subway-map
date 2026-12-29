@@ -28,7 +28,7 @@ export const blank = () => new THREE.Mesh(new THREE.BufferGeometry().setAttribut
 
 export class Ready {
   /** `instead` says which material may stand in for another until that one can be used. */
-  constructor(renderer, camera, scene, instead = new Map()) { Object.assign(this, { renderer, camera, scene, instead }); this.known = new WeakMap(); this.open = new Set(); this.held = []; this.gone = 0; this.dark = []; this.thrown = new Map(); this.dim = false; this.unseen = () => []; this.sent = new WeakSet(); this.room = this.queue = this.spent = this.at = 0; this.line = new Set(); this.turn = new Map(); this.holds = false; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); }
+  constructor(renderer, camera, scene, instead = new Map()) { Object.assign(this, { renderer, camera, scene, instead }); this.known = new WeakMap(); this.open = new Set(); this.held = []; this.gone = this.lack = 0; this.minor = new Set(); this.dark = []; this.thrown = new Map(); this.dim = false; this.unseen = () => []; this.sent = new WeakSet(); this.room = this.queue = this.spent = this.at = 0; this.line = new Set(); this.turn = new Map(); this.holds = false; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); }
   /** How many programs are being made. */
   get waiting() { for (const r of this.open) this.look(r); return this.open.size + (this.spent > 12); }
   look(r) { if (!r.done && r.programs.every(usable)) { r.done = true; this.open.delete(r); } return r.done; }
@@ -68,19 +68,19 @@ export class Ready {
   shade(...lists) { if (this.holds) for (const l of lists) for (const o of l) if (o.visible && o.isMesh) { if (!this.casts(o)) { o.visible = false; this.dim = true; } else if (!this.fits(o)) { o.visible = false; this.dim = true; this.gone++; this.queue++; } } }
   /** The simplest way out: the first of its stand-ins that is ready. */
   other(o, m) { while (m = this.instead.get(m)) if (this.has(o, m)) return m; return null; }
-  /** Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
+  /** Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
   hold(shadows) {
-    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
+    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
     const cast = o => { const m = o.material; if (m && o.castShadow && o.layers.mask && !this.casts(o)) { o.castShadow = false; this.dark.push(o); this.dim = true; } };
     if (shadows) for (const o of this.unseen()) if (o) cast(o);
-    const visit = o => {
-      if (o.visible === false) return; const m = o.material;
+    const visit = (o, minor) => {
+      if (o.visible === false) return; const m = o.material; minor ||= this.minor.has(o);
       if (m && o.isMesh && o.layers.mask && !this.fits(o)) { this.held.push(o, m, o.layers.mask); o.layers.mask = 0; this.gone++; this.queue++; if (o.castShadow) this.dim = true; }
       else if (Array.isArray(m)) { let bad = 0; for (const g of o.geometry.groups) { const k = g.materialIndex; if (g.count && m[k] && !(bad >> k & 1) && !this.has(o, m[k])) bad |= 1 << k; } if (bad) { this.held.push(o, m, -1); o.material = m.map((n, k) => bad >> k & 1 ? this.other(o, n) : n); } }
-      else if (m && m.visible && o.layers.mask && !this.has(o, m)) { const n = this.other(o, m); this.held.push(o, m, o.layers.mask); if (n) o.material = n; else { o.layers.mask = 0; this.gone++; } }
+      else if (m && m.visible && o.layers.mask && !this.has(o, m)) { const n = this.other(o, m); this.held.push(o, m, o.layers.mask); if (n) o.material = n; else { o.layers.mask = 0; this.gone++; if (!minor) this.lack++; } }
       if (shadows) cast(o);
-      for (const c of o.children) visit(c);
-    }; visit(this.scene);
+      for (const c of o.children) visit(c, minor);
+    }; visit(this.scene, false);
   }
   /** And after it. */
   release() { this.holds = false; const { held, dark } = this; if (asked.size) sent(this.renderer.getContext()); for (const o of dark) o.castShadow = true; dark.length = 0; this.scene.matrixWorldAutoUpdate = true; for (let i = 0; i < held.length; i += 3) { held[i].material = held[i + 1]; if (held[i + 2] >= 0) held[i].layers.mask = held[i + 2]; } held.length = 0; }
