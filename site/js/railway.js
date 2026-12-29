@@ -316,7 +316,7 @@ export class Trains {
     for (const t of trains) {
       if (t.rest > 0) { if (jump || force) t.rest = 0; else { t.rest--; if (!sees(...t.box)) continue; } }
       const p = t.run.pattern; this.place(p, t.d, 1, a);
-      const D = Math.hypot(a.x - cx, a.h - cy, -a.y - cz), w = trainScale(D), ls = trackScale(D);
+      const D = Math.hypot(a.x - cx, a.h - cy, -a.y - cz), w = trainScale(this.real ? Math.min(D, Math.max(5000, goal * 2)) : D), ls = trackScale(D);   // trains grow with the distance to stay in sight, but now that the horizon is clear they would float there like barges
       this.place(p, t.d, ls, a); Object.assign(t.pos, { x: a.x, y: a.h + 4 * w, z: -a.y, tx: a.tx, ty: a.ty, D, deep: rise < .5 && t !== chosen && under(p, t.d) });
       if (only && !serves(only, t.run.route)) continue;
       const wide = p.length * Math.max(1, ls * .5) + 40 + D * .08, top = a.h + 6 * w, seen = within(planes, a.x - wide, a.y - wide, a.x + wide, a.y + wide, top) && !cover?.box(a.x - p.length - 9, a.y - p.length - 9, a.x + p.length + 9, a.y + p.length + 9, top);
