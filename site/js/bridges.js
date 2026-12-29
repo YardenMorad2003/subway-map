@@ -9,6 +9,7 @@ import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
 import { SUNK } from './street-shapes.js';
+import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
@@ -107,10 +108,10 @@ export class Bridges {
     for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
     this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
   }
-  /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. */
+  /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. In the city streets lie a little lower than the land. */
   async highways() {
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
-    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, -SUNK); return { lanes, wide: wide / 10, way: 1, path }; }) }); }
+    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
   }
   away(v, x, y, h) {
@@ -150,7 +151,8 @@ export class Bridges {
   }
   /** A road as the map from high up draws it, flat on the ground, without the part that would lie on the water below a great bridge: a list of what is left. */
   ashore(pts) {
-    const list = (this.great || []).filter(b => pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }   // most roads are nowhere near a great bridge
+    const list = (this.great || []).filter(b => hypot(max(x0 - b.x, 0, b.x - x1), max(y0 - b.y, 0, b.y - y1)) < b.s[1] - b.s[0] && pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
     const wet = (x, y) => list.some(b => { const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v; return Math.abs((y - b.y) * u - (x - b.x) * v) < b.half + 10 && s > b.wet[0] && s < b.wet[1]; }), out = [[]];
     const add = p => { if (wet(p[0], p[1])) out.at(-1).length && out.push([]); else out.at(-1).push(p); }; pts.forEach((p, i) => { add(p); const q = pts[i + 1], n = q ? floor(hypot(q[0] - p[0], q[1] - p[1]) / 15) : 0; let was = wet(p[0], p[1]); for (let k = 1; k < n; k++) { const at = [0, 1, 2].map(c => p[c] + (q[c] - p[c]) * k / n), now = wet(at[0], at[1]); if (now !== was) add(at); was = now; } }); return out.filter(l => l.length > 1);
   }
