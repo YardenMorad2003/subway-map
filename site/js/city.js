@@ -176,7 +176,7 @@ ${ROOF}
 
   async start(first) {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); m.userData.tiled = t; return m;
     }, stand = this.stand = async (g, own = true) => {   // cut into tiles by tiling.js; phones get the drawn buildings in several parts
       if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); }
       let from = performance.now(); if (own) this.cut = []; for (const t of g.tiles) { if (performance.now() - from > 25) { this.changed = true; await breath(); from = performance.now(); } const m = this.solid(t, own ? this.wallOwn : this.wallFar), [x, y, z, r] = t.ball; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.geometry.parts = t.parts; m.geometry.boxes = t.boxes; m.geometry.leans = t.leans; lean(m.geometry); if (t.at) { m.position.set(t.at[0], 0, t.at[1]); m.scale.setScalar(t.unit); } m.userData.box = t.box; m.userData.on = true; m.userData.drawn = own; m.userData.size = [t.position, t.wall, t.look, t.spot, t.index].reduce((n, v) => n + v.byteLength, 0); m.frustumCulled = false; if (own) this.cut.push(m); this.pair(m, own); this.icons.add(m); if (t.famous) m.geometry.gone = t.famous.map(f => { if (f < 0) return null; const own = { parent: m, userData: {} }; this.famous.stand(this.famous.places[f], own); return own; }); } this.changed = true;
@@ -275,10 +275,10 @@ ${ROOF}
     list.length = n;
   }
   /** From where a pixel covers more than 4 m the simple shapes for the skyline stand in for the drawn buildings, tile by tile, as soon as the graphics card has them. Those tiles are marked as `simple`. */
-  distant(sees) {
+  distant(sees, from = 5.7, to = Infinity) {
     const { x, y } = this.eye; for (const m of this.skyline.children) {
       const { box, tiles } = m.userData, { starts, index, groups } = m.geometry, here = !index.array, seen = sees(box); let n = 0, open = false; for (let i = 0; i < tiles.length; i++) {
-        const u = tiles[i].userData, start = starts[i], count = starts[i + 1] - start; if (!(u.simple = gap(u.box, x, y) > this.crisp * 5.7 && here)) { open = false; continue; } if (!seen || !sees(u.box)) continue;
+        const u = tiles[i].userData, start = starts[i], count = starts[i + 1] - start; const far = gap(u.box, x, y); if (!(u.simple = far > this.crisp * from && here)) { open = false; continue; } if (!seen || far > to || !sees(u.box)) continue;
         const last = groups[n - 1]; if (open && start - last.start - last.count < 900) last.count = start + count - last.start; else { const g = m.userData.all[n]; g.start = start; g.count = count; groups[n++] = g; } open = true;   // a few out of sight cost less than another call
       }
       if (!here && seen && gap(box, x, y) > this.crisp * 4) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
@@ -320,7 +320,7 @@ ${ROOF}
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
       this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall');   // low houses hardly show from further away
     }
-    if (this.eye) this.distant(sees); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
+    if (this.eye) this.distant(sees, 5.7, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
   }
   /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. */
   above(x, y, size, step) {

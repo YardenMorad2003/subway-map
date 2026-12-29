@@ -160,7 +160,7 @@ export class Roofs {
       if (E.n >= E.most) { last = d; break; }
     }
     this.dirt.material.uniforms.uFar.value = Math.max(40, last); this.reach.value.set(2 / (e.projectionMatrix.elements[5] * innerHeight), wide ? last - 30 : 0, RIM, Math.min(1, Math.max(0, (TOP - p.y) / 150))); this.dirt.n = E.n; let faces = E.n * 10;
-    for (const m of this.object.children) { if (m.fixed) { m.visible = p.y > 25; continue; }   m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
+    for (const m of this.object.children) { if (m.fixed) { const { x, z } = m.geometry.boundingSphere.center, side = v => Math.max(0, Math.abs(v) - CELL / 6 - 20); m.visible = p.y > 25 && Math.hypot(side(p.x - m.position.x - x), side(p.z - m.position.z - z), Math.max(0, p.y - 450)) < RIM; continue; }   m.visible = m.n > 0; m.position.set(ox, 0, oz); m.geometry.instanceCount = m.n; if (m.faces) faces += m.n * m.faces; if (m.n && m.lists) for (const a of m.lists) { a.clearUpdateRanges(); a.addUpdateRange(0, m.n * a.itemSize); a.needsUpdate = true; } } this.faces = faces;
   }
   /** Have the boxes of every square within reach arrived, and those that stand in for them? */
   ready(p) { let n = 0; for (const c of this.cells.values()) { const x = c.i * CELL, z = -c.j * CELL, gap = Math.hypot(Math.max(x - p.x, 0, p.x - x - CELL), Math.max(z - CELL - p.z, 0, p.z - z)); if (gap > WIDE + 60) continue; if (!c.edge && !c.failed || this.city.cells.get(c.i + '_' + c.j)?.wait !== 0) return false; n++; } return n > 0; }
