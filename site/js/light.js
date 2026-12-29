@@ -79,16 +79,18 @@ const HOURS = [
 /** The colours when the sun stands `up` high. */
 export function mood(up) {
   let i = 0; while (i < HOURS.length - 2 && HOURS[i + 1][0] < up) i++; const a = HOURS[i], b = HOURS[i + 1], t = THREE.MathUtils.smoothstep(up, a[0], b[0]), v = a.map((c, k) => typeof c === 'number' ? c + (b[k] - c) * t : c.clone().lerp(b[k], t));
-  return { air: v[1], top: v[2], sun: v[3], strong: v[4], sky: v[5], soft: v[6], ground: v[7], glow: v[8] };
+  return { air: v[1], top: v[2], sun: v[3], strong: v[4], sky: v[5], soft: v[6], ground: v[7], glow: v[8], up };
 }
 /** What reaches open, level ground: from the sun, and from the sky. */
 function onGround(m, y) { return [m.sun.clone().multiplyScalar(m.strong * y), m.sky.clone().multiplyScalar(m.soft)]; }
 
+/** How blue the air is, 0 to 1: seen from the air on a clear day the first ten kilometres are blue, not white, so that far towers keep their colours. Not down in the streets, and not when the sun is low and all air is golden. */
+export const blueness = (up, day, amount, D) => amount * day * THREE.MathUtils.smoothstep(D, 60, 320) * THREE.MathUtils.smoothstep(up, .10, .34);
 /** Set the values above. `m` from mood(), `way` the direction of the sun, `day` 1 to 0, `amount` how far the realistic look is switched on, `D` how far away the camera is. */
 export function setLight(m, way, day, amount, D) {
   const [sun, sky] = onGround(m, way.y), [s0, k0] = onGround(mood(.44), .44), lum = c => c.r * .3 + c.g * .59 + c.b * .11, all = sun.clone().add(sky), noon = s0.add(k0), pale = lum(all), bright = Math.min(1.06, Math.pow(pale / lum(noon), .45)), night = [.092, .104, .140];
   const tone = ['r', 'g', 'b'].map(k => all[k] / pale / (noon[k] / lum(noon)) * bright); light.uTone.value.set(tone.map((v, i) => 1 + ((v + (bright - v) * .3) * [1.02, 1, .95][i] - 1) * amount).map((v, i) => night[i] + (v - night[i]) * day));
-  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); light.uAir.value.set([m.air.r * .94, m.air.g * .97, m.air.b, amount * (.35 + .65 * day) / (street * 5000 + (1 - street) * (8000 + D * 22))]); light.uAirFrom.value.set([2600 - 2320 * street, amount * (1 - day), amount * THREE.MathUtils.smoothstep(D, 60, 320) * (1 - .45 * THREE.MathUtils.smoothstep(D, 700, 2400)) * (.6 + .4 * day)]);   // down in the streets the haze begins sooner, and builds up along an avenue
+  const street = 1 - THREE.MathUtils.smoothstep(D, 40, 250); const blue = blueness(m.up, day, amount, D); light.uAir.value.set([m.air.r * (.94 - .46 * blue), m.air.g * (.97 - .17 * blue), m.air.b * (1 + .22 * blue), amount * (.35 + .65 * day) / (street * 5000 + (1 - street) * (27000 + D * 9))]); light.uAirFrom.value.set([2600 - 2320 * street, amount * (1 - day), amount * THREE.MathUtils.smoothstep(D, 60, 320) * (1 - .45 * THREE.MathUtils.smoothstep(D, 700, 2400)) * (.6 + .4 * day)]);   // down in the streets the haze begins sooner, and builds up along an avenue
   light.uAirSun.value.set([m.glow.r, m.glow.g, m.glow.b, amount]); light.uSunWay.value.set(way.toArray()); light.uSkyTop.value.set([m.top.r, m.top.g, m.top.b]);
   return { sun, sky };
 }
