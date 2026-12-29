@@ -127,9 +127,9 @@ export const PALLETS = KINDS.length; KINDS.push({ name: 'pallets', draw: (k, fin
   k.put(.02, 0, .68, .05, () => { one(0, W[1]); if (!fine) k.box(-.5, .5, 0, .142, -.6, .6, W[1], MATT, 'y'); k.box(-.47, .47, .142, 1.12, -.56, .56, WHITE, PAINT, 'y'); if (fine) { k.box(-.42, .42, 1.12, 1.36, -.50, .34, WHITE, PAINT, 'y'); for (const z of [-.3, .3]) k.box(-.478, .478, .142, 1.125, z - .012, z + .012, '#1c1d1f', MATT, 'y'); k.box(-.475, -.47, .62, .86, -.2, .2, '#f1eee2', SIGN, 'X'); } });
 } });
 /** A wooden utility pole, as along nearly every street of New Jersey: a crossarm with three wires on top, two thicker cables lower down, a grey can on some, and the street's lamp on an arm.
- *  The wires hang from the pole half a lamp's distance to either side (LAMPS in street-shapes.js is 38 m), so those of one pole meet those of the next. All made up: no list says where poles stand. */
-export const WOOD = KINDS.length; KINDS.push({ name: 'wooden pole', draw: (k, fine) => {
-  const wood = '#5d4c3b', dark = '#1b1c1d', grey = '#878b8d', H = 10.6, L = 19, n = fine ? 6 : 2, wire = (x, y, sag, r) => k.pipe(Array.from({ length: 2 * n + 1 }, (_, i) => { const z = (i / n - 1) * L; return [x, y - sag * (z / L) ** 2, z]; }), r, 3, dark, MATT);
+ *  The wires hang from the pole half a lamp's distance to either side (lamps stand every 38 m, street-shapes.js), so those of one pole meet those of the next. All made up: no list says where poles stand. */
+export const WOOD = KINDS.length; for (const ends of [0, 1, 2, 3]) KINDS.push({ name: 'wooden pole ' + ends, draw: (k, fine) => {   // WOOD + 1 with wires ahead (z > 0), + 2 with wires behind, + 3 with both: things.js hangs wires only towards a pole that is there, so none end in mid-air at a crossing
+  const wood = '#5d4c3b', dark = '#1b1c1d', grey = '#878b8d', H = 10.6, L = 19, n = fine ? 6 : 2, wire = (x, y, sag, r) => { for (const d of [1, -1]) if (ends & (d > 0 ? 1 : 2)) k.pipe(Array.from({ length: n + 1 }, (_, i) => { const z = i / n * L * d; return [x, y - sag * (z / L) ** 2, z]; }), r, 3, dark, MATT); };
   k.turned(0, 0, [[.16, 0], [.11, H]], fine ? 8 : 4, wood, MATT, 'b'); k.box(-1.15, 1.15, H - .62, H - .50, -.05, .05, wood, MATT);
   for (const x of [-1.05, -.35, 1.05]) { if (fine) k.turned(x, 0, [[.04, H - .5], [.05, H - .38], [.02, H - .34]], 5, '#b9b6ab', MATT, 'b'); wire(x, H - .34, .55, fine ? .012 : .02); }
   wire(.14, 7.7, .7, fine ? .03 : .04); wire(.14, 6.9, .8, fine ? .022 : .03);
