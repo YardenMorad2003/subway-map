@@ -31,6 +31,9 @@ WAYS = [   # route, a corner that keeps its height, the portal, the first statio
     ('B', (-3580, -2143), (-3780, -1668), (-3696, -1303), BRIDGE), ('N', (-3602, -2152), (-3806, -1670), (-4263, -1290), BRIDGE),   # Manhattan Bridge, Manhattan: under the square with the arch
     ('J', (-2263, -1667), (-2915, -1408), (-3163, -1298), BRIDGE)]   # Williamsburg Bridge, Manhattan: at Attorney Street
 
+RISES = [   # route, then [x, y, height] of the rails: over a bridge that lies higher than the stations on both sides
+    ('7', (8818, 2734, 9), (8940, 2782, 9), (9150, 2866, 10.4), (9222, 2902, 12.1), (9300, 2943, 15.2), (9455, 3022, 15.4), (9512, 3052, 13.5), (9742, 3122, 0), (9840, 3155, 0))]   # Flushing River, measured in the laser scan (see double.py); the portal is at Prince Street
+
 file = f'{sys.argv[1]}/network.json'; net = json.load(open(file)); N = net['nodes']; spot = lambda i: (N[i * 3] / 10, N[i * 3 + 1] / 10); changed = 0
 lines = [t[2] for t in net['tracks']] + [s[1] for s in net['shapes']]
 
@@ -60,6 +63,25 @@ for route, top, portal, end, *how in WAYS:
         if how == [BRIDGE]: pair |= {p for p, d in zip(way, s) if d <= S + 1}
         print(f'{route}: from {high / 10} m down to the street in {S:.0f} m'); break
     else: print('no line', route, top)
+for route, *spots in RISES:
+    for ids in [s[1] for s in net['shapes'] if s[0].startswith(route + '..')]:
+        near = [min((math.dist(spot(n), p[:2]), k) for k, n in enumerate(ids)) for p in spots]
+        if max(near[0][0], near[-1][0]) > 40: continue
+        for x, y, h in spots:   # a corner at each of them
+            i, j = sorted((near[0][1], near[-1][1])); best = (1e9,)
+            for k in range(i, j):
+                (a, b), (c, d) = spot(ids[k]), spot(ids[k + 1]); l = math.dist((a, b), (c, d)) or .1; t = min(1, max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / l / l)); best = min(best, (math.dist((a + (c - a) * t, b + (d - b) * t), (x, y)), k, t * l, l))
+            off, k, at, l = best; assert off < 25, (route, x, y, off)
+            if min(at, l - at) > 12: changed += corner([ids[k], ids[k + 1]], [0, l], at)
+            near = [min((math.dist(spot(n), p[:2]), k) for k, n in enumerate(ids)) for p in spots]
+        i, j = near[0][1], near[-1][1]; way = ids[i:j + 1] if i < j else ids[j:i + 1][::-1]; s = [0]
+        for p, q in zip(way, way[1:]): s.append(s[-1] + math.dist(spot(p), spot(q)))
+        knots = [(s[min(range(len(way)), key=lambda k: math.dist(spot(way[k]), p[:2]))], p[2] * 10) for p in spots]
+        for p, d in zip(way, s):
+            for (a, g), (b, h) in zip(knots, knots[1:]):
+                if a <= d <= b: h = round(g + (h - g) * (d - a) / max(b - a, .1)); h = 0 if h < 4 else h; changed += N[p * 3 + 2] != h; N[p * 3 + 2] = h; break
+        print(f'{route}: over the bridge, up to {max(p[2] for p in spots)} m'); break
+    else: print('no line', route)
 if pair != set(net.get('pair', [])):   # the ramps have two tracks, too: cut the tracks where that changes
     cut = []
     for lanes, routes, ids in net['tracks']:
