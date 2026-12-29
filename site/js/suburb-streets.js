@@ -32,7 +32,7 @@ function leg(s, end) {
 
 /** The shapes of one square. @param b its unpacked bytes; @param pave `at`: the square's corner on the map */
 export function suburb(b, pave = {}) {
-  const { streets, drives, rounds, crossings, masts, boards } = read(b), walls = [], rails = [], P = [], A = [], edges = new Map(), marks = [], curbs = [], parked = [], extra = [], boxes = [];
+  const { streets, drives, rounds, crossings, masts, boards } = read(b), walls = [], rails = [], P = [], A = [], edges = new Map(), marks = [], curbs = [], parked = [], extra = [], boxes = [], poles = [];
   const lists = Array.from({ length: 16 }, () => [[], [], [], [], []]), boxOf = Array.from({ length: 16 }, () => [1e9, 1e9, -1e9, -1e9]);   // 4: driveways, drawn before the sidewalks
   const tileOf = (x, y) => max(0, min(3, floor(y / TILE))) * 4 + max(0, min(3, floor(x / TILE)));
   const corner = (t, x, h, y, kind, way = 0, more = 0, aged = 0) => { P.push(x, h, -y); A.push(kind, way, more, aged); const q = boxOf[t]; if (x < q[0]) q[0] = x; if (y < q[1]) q[1] = y; if (x > q[2]) q[2] = x; if (y > q[3]) q[3] = y; return P.length / 3 - 1; };
@@ -97,6 +97,7 @@ export function suburb(b, pave = {}) {
     if (mine && n > 2) { const clean = []; for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; if (hypot(ring[i] - ring[j], ring[i + 1] - ring[j + 1]) > .02) clean.push(ring[i], ring[i + 1]); } flat(clean, ROAD, -SUNK, 1, way256(l.dx, l.dy)); }
   }
 
+  const mouths = new Map(); for (const d of drives) { const k = floor(d.p[0] / 6) * 4096 + floor(d.p[1] / 6); if (!mouths.has(k)) mouths.set(k, []); mouths.get(k).push(d.p[0], d.p[1]); } const inDrive = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = mouths.get((floor(x / 6) + a) * 4096 + floor(y / 6) + b); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < 3.1) return true; } return false; };   // where driveways leave the curb, for the wooden poles
   // Each street between its corners.
   for (const s of streets) {
     if (s.guest) continue; const [a, c] = s.legs, from = a.trim, to = a.long - c.trim; if (to - from < .05) continue;
@@ -106,6 +107,7 @@ export function suburb(b, pave = {}) {
     }
     const off = o => { const out = []; for (let i = 0; i < m; i++) out.push(mid[i * 5] + nx[i] * o, mid[i * 5 + 1] + ny[i] * o); return out; }, half = s.wide / 2, wider = (o, side) => { const out = []; for (let i = 0; i < m; i++) { const t = mid[i * 5 + 4], h = o + (a.meet ? (a.meet - o) * max(0, 1 - (t - from) / 60) : 0) + (c.meet ? (c.meet - o) * max(0, 1 - (to - t) / 60) : 0); out.push(mid[i * 5] + nx[i] * h * side, mid[i * 5 + 1] + ny[i] * h * side); } return out; }, L = a.meet || c.meet ? wider(half, 1) : off(half), R = a.meet || c.meet ? wider(half, -1) : off(-half), way = way256(a.dx, a.dy), back = p => { const out = []; for (let i = p.length - 2; i >= 0; i -= 2) out.push(p[i], p[i + 1]); return out; };
     band(L, R, ROAD, -SUNK, 1, way); kerb(R, s.curb); kerb(back(L), s.curb);
+    if (s.sort < FAST && !s.deck && to - from > 34 && chance(a.X(0) + 7, a.Y(0)) < .85) { const side = chance(a.X(0), a.Y(0) + 3) < .5 ? 1 : -1, n = max(1, round((to - from - 18) / 42)); for (let k = 0; k <= n; k++) { let spot = from + 9 + (to - from - 18) * k / n, [x, y, dx, dy] = a.at(spot); for (let tries = 0; tries < 3 && inDrive(x - dy * side * (half + .75), y + dx * side * (half + .75)); tries++) [x, y, dx, dy] = a.at(spot += 3.4);   /* not in the mouth of a driveway */ poles.push(x - dy * side * (half + .75), y + dx * side * (half + .75), atan2(dy, dx), k ? 1 : 0); } }   /* wooden poles with wires along one side, made up: 1 = a wire comes from the pole before */
     if (s.walk[0]) band(off(half + STRIP), off(half + STRIP + WALKS), WALK, 0, 0, way); if (s.walk[1]) band(off(-half - STRIP), off(-half - STRIP - WALKS), WALK, 0, 0, way);
     // paint and the stretches of curb, in straight runs
     const zone = [a, c].map((l, e) => { const f = s.ends[e], cross = l.many > 2 ? f >> 2 : 0, arrives = !s.one || e === 1; let free = .5;
@@ -154,13 +156,15 @@ export function suburb(b, pave = {}) {
   const quarters = []; for (let q = 0; q < 4; q++) { const own = drawn.filter(([v]) => quarter(v.t) === q), from = I.length; for (const k of [0, 1]) for (const [tile, l] of own) put(tile, l[k], k); quarters.push([from, I.length - from]); }
   for (const k of [2, 3]) for (const [tile, l] of drawn) put(tile, l[k], k);
   for (const [x, y, turn] of masts) if (inside(x, y)) extra.push(1, x, y, turn, 0);
-  const out = dressed({ quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles }, edges, { marks, curbs }, pave, parked, extra); out.boxes = new Float32Array(boxes); out.walls = new Float32Array(walls); out.rails = new Float32Array(rails); out.boards = boards.filter(v => inside(v[0], v[1]));
+  const out = dressed({ quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles }, edges, { marks, curbs }, pave, parked, extra); out.boxes = new Float32Array(boxes); out.poles = new Float32Array(poles); out.walls = new Float32Array(walls); out.rails = new Float32Array(rails); out.boards = boards.filter(v => inside(v[0], v[1]));
   return out;
 }
 
 /** The outlines of a square's roads alone, as rings in metres from its corner, for the trees: a strip for every street, a little narrower than the road, so that a tree moved off it stands in the grass before the sidewalk. */
 export function lanes(b) {
-  const out = []; for (const s of read(b).streets) { const p = s.p, h = s.wide / 2 - .7; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * h * .5, ey = dy / l * h * .5; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }
+  const v = read(b), out = [], strip = (p, h, more) => { for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * more, ey = dy / l * more; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }, disc = (x, y, r) => { const ring = []; for (let k = 0; k < 8; k++) ring.push(x + r * cos(k * PI / 4), y + r * sin(k * PI / 4)); out.push([ring]); };
+  for (const s of v.streets) { const p = s.p, h = s.wide / 2 - .7; strip(p, h, h * .5); if (s.sort < FAST) for (const e of [0, p.length - 2]) disc(p[e], p[e + 1], h + TURN[s.sort] * .7); }   // and the round corners where streets meet, or trees stand in the mouth of a side street
+  for (const d of v.drives) strip(d.p, DRIVE / 2 - .3, 0); for (const [x, y, r] of v.rounds) disc(x, y, max(3, r - .7));   // driveways and turning circles
   return out;
 }
 
