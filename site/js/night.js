@@ -21,8 +21,8 @@ export class Night {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('spot', new THREE.InstancedBufferAttribute(spot, 4)); g.setAttribute('tone', new THREE.InstancedBufferAttribute(tone, 4)); g.instanceCount = n;
     const m = this.halos = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay, uReal },
       vertexShader: `attribute vec4 spot, tone; uniform float uDay, uReal; varying vec2 vAt; varying vec3 vLight;
-        void main() { vAt = position.xy; vec3 to = cameraPosition - spot.xyz; float far = length(to), wide = spot.w * 2.1; to /= far; vec3 side = normalize(cross(vec3(0., 1., 0.), to)), up = cross(to, side);
-          vLight = tone.rgb * tone.a * .24 * (1. - uDay) * uReal * smoothstep(90., 420., far) * (1. - .65 * smoothstep(1700., 4200., far)) * (1. - smoothstep(9000., 16000., far));   // from close by one sees the lamps themselves, not their haze
+        void main() { vAt = position.xy; vec3 to = cameraPosition - spot.xyz; float far = length(to), wide = spot.w * 1.8; to /= far; vec3 side = normalize(cross(vec3(0., 1., 0.), to)), up = cross(to, side);
+          vLight = tone.rgb * tone.a * .15 * (1. - uDay) * uReal * smoothstep(90., 420., far) * (1. - .65 * smoothstep(1700., 4200., far)) * (1. - smoothstep(9000., 16000., far));   // from close by one sees the lamps themselves, not their haze
           gl_Position = projectionMatrix * viewMatrix * vec4(spot.xyz + to * spot.w * .6 + (side * position.x + up * position.y * 1.25) * wide, 1.); }`,
       fragmentShader: `varying vec2 vAt; varying vec3 vLight; void main() { float d = dot(vAt, vAt), g = exp(-d * 4.5) - .0111; if (g <= 0.) discard; gl_FragColor = vec4(vLight * g, 1.);\n#include <colorspace_fragment>\n }` }));
     m.frustumCulled = false; m.renderOrder = 5; this.object.add(m);

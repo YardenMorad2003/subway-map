@@ -94,7 +94,8 @@ export class Signs {
   }
   /** Write `text`, its middle at (0, 0) of `at(u, y, out)`, no wider than `wide` and no taller than `tall` metres. `thick`: metres that solid letters stand out. Returns how wide it is. */
   write(out, text, face, at, n, { wide, tall, colour, glow = 0, spot, thick = 0, off = 0, side = .45 }) {
-    const [, squeeze, gap, capitals, high] = FACES[face], letters = [...(capitals ? text.toUpperCase() : text)].map(c => this.letters.get(c, c > '\u2e80' ? BOLD : face)), long = letters.reduce((a, l) => a + l.wide * squeeze + gap, -gap), k = Math.min(tall * 1.36 * high, wide / long), low = -k * .355, S = this.letters.side, EM = this.letters.em;   // k: metres to a letter's full height
+    const [, squeeze, gap, capitals, high] = FACES[face], letters = ((capitals ? text.toUpperCase() : text).match(/[\u0900-\u09ff]+|[\s\S]/gu) || []).map(c => this.letters.get(c, c > '\u2e80' || c > '\u0900' && c < '\u0a00' ? BOLD : face))   // Hindi and Bengali letters join, so a whole word is one piece
+     , long = letters.reduce((a, l) => a + l.wide * squeeze + gap, -gap), k = Math.min(tall * 1.36 * high, wide / long), low = -k * .355, S = this.letters.side, EM = this.letters.em;   // k: metres to a letter's full height
     const layers = thick ? k > .2 ? 4 : 2 : 0;
     for (let q = 0; q <= layers; q++) { let x = -long * k / 2; const o = off + (layers ? thick * q / layers : 0), shade = layers && q < layers ? side : 1;
       for (const l of letters) { if (!l.blank && l.w) { const a = x - l.pad * k * squeeze, b = a + l.w * S / EM * k * squeeze, top = low + (EM + PAD / 2) / EM * k, foot = top - l.h * S / EM * k; out.quad([at(a, foot, o), at(b, foot, o), at(b, top, o), at(a, top, o)], [l.u, l.v, l.w, l.h], n, colour, shade, glow * shade, spot); } x += (l.wide * squeeze + gap) * k; } }
