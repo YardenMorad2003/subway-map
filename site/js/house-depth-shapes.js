@@ -1,0 +1,16 @@
+// The shapes of house-depth.js: a block that takes any size, and the bracket of a cornice. fronts.js draws them, house-depth.js says where they go.
+import { MADE, slab } from './front-kit.js';
+
+const TONE = MADE.CLOTH, WHITE = '#ffffff', free = null, all = { x: free, y: free, z: free };
+/** One metre each way, on the wall from its foot upwards; the side against the wall is left out. */
+const block = k => k.box(0, 1, 0, 1, -.5, .5, WHITE, TONE, 'x');
+/** A bracket of sheet metal, hanging from y = 0 down to -1 and reaching 1 out: a scroll from the side, straight in the cheap shape. */
+function bracket(k, fine) {
+  if (!fine) { k.box(0, 1, -.38, 0, -.5, .5, WHITE, TONE, 'xY'); k.box(0, .42, -1, -.38, -.5, .5, '#e4e4e4', TONE, 'xY'); return; }
+  slab(k, [[0, 0], [0, -1], [.14, -1], [.20, -.86], [.34, -.74], [.44, -.56], [.56, -.40], [.80, -.32], [.96, -.22], [1, -.10], [1, 0]], -.5, .5, WHITE, TONE); k.box(0, .30, -.94, -.80, -.62, .62, '#f2f2f2', TONE, 'x'); k.box(.84, 1.03, -.12, -.02, -.62, .62, '#f2f2f2', TONE, 'x');
+}
+export const HOUSE_KINDS = [
+  { name: 'block', draw: block, flat: true, near: 0, far: 58, size: [1, 1, 1], hold: all },
+  { name: 'small block', draw: block, flat: true, near: 0, far: 36, size: [1, 1, 1], hold: all },
+  { name: 'cornice bracket', draw: bracket, flat: true, near: 24, far: 58, size: [1, 1, 1], hold: all },
+];

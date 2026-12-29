@@ -22,8 +22,8 @@ const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1.,
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
-/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js). */
-export const opening = { has: null };
+/** `has(x, y)`: whether a place of the map lies in the opening of a cut, between its rims; null until the cuts are known. For things that others put on the ground there (lawns.js, things.js). `below(x, y)`: whether it lies under a raised junction or within a metre of one (junctions.js). `near(x, y)`: whether any cut is within 64 m or so. `over(x, y)`: whether a place lies between the rims of a cut, on its bridges too. */
+export const opening = { has: null, below: null, near: () => false, over: () => false };
 let known, live = null; export const sunk = new Promise(r => { known = r; });
 /** A ramp that comes down a bank: a strip of asphalt under its cars. `pts`: [x, y, height] on the map, `wide` in metres. From bridges.js, once it has asked `sunk` for the heights. */
 export function ramp(pts, wide) {
@@ -52,6 +52,9 @@ class Run {
     this.half = half; this.ends = ends; this.kind = kind; const n = this.n = v.length / 9; this.p = []; this.cum = [0];
     if (lanes) lanes = steady(lanes);
     for (let i = 0; i < n; i++) { const o = i * 9; this.p.push({ c: lanes ? [0, 1, 3, 4].map(k => lanes[i * 6 + k] / 10) : [0, 0, 0, 0], n: lanes ? lanes[i * 6 + 2] + 10 * lanes[i * 6 + 5] : 0, x: v[o] / 10, y: v[o + 1] / 10, d: v[o + 2] / 10, fl: v[o + 3] / 10, tl: v[o + 4] / 10, fr: v[o + 5] / 10, tr: v[o + 6] / 10, ll: v[o + 7], lr: v[o + 8] }); if (i) this.cum.push(this.cum[i - 1] + hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y)); }
+    if (lanes) for (const [f, t, q] of [['fl', 'tl', 1], ['fr', 'tr', -1]]) for (const way of [1, -1]) for (let i = way > 0 ? 1 : n - 2; i >= 0 && i < n; i += way) {   // a floor that is suddenly twice as wide, where a ramp joins, made a wedge of its wall: it widens by 6 m every 20 m, but never leaves out a lane
+      const p = this.p[i], [a, w, b, v] = p.c, most = max(this.p[i - way][f] + 6, w ? q * a + w / 2 + .9 : 0, v ? q * b + v / 2 + .9 : 0), less = p[f] - most; if (less > 0) { p[f] = most; if (p[t]) p[t] -= less; } if (p[t] && this.p[i - way][t]) p[t] = min(p[t], p[f] + this.p[i - way][t] - this.p[i - way][f] + 4);   // and a wall turns into a bank bit by bit
+    }
     this.length = this.cum[n - 1]; this.bridges = []; for (let k = 0; k < bridges.length; k += 3) this.bridges.push([max(.5, bridges[k] - bridges[k + 1]), min(this.length - .5, bridges[k] + bridges[k + 1]), bridges[k + 2]]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of this.p) { x0 = min(x0, p.x); y0 = min(y0, p.y); x1 = max(x1, p.x); y1 = max(y1, p.y); } this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2; this.r = hypot(x1 - x0, y1 - y0) / 2 + 60;
   }
@@ -123,7 +126,7 @@ export class Cuts {
           if (kind == ${PORTAL}) { float t = vAt.w > 6. ? (abs(q.x) < 4. ? 2. : 6.) : 2., u = abs(abs(q.x) - t), arch = 4.6 - 1.1 * smoothstep(1.0, 2.1, u) * smoothstep(1.0, 2.1, u); if (vAt.w < 0.) { u = min(vRoad.y > .5 ? abs(q.x - vRoad.x) - vRoad.y * .5 + 1.3 : 9., vRoad.w > .5 ? abs(q.x - vRoad.z) - vRoad.w * .5 + 1.3 : 9.); arch = 4.7; } base = mix(vec3(.012, .012, .014), base, smoothstep(0., .12, max(u - 2.1, q.y - arch))); base *= 1. - .25 * line(q.y - 5., .05, a); }
         } else if (kind == ${SLOPE}) {   // weeds, earth and rubbish on a bank
           float g = cloud(vPlace.xz * .33), fine = cloud(vPlace.xz * 2.3 + vPlace.y);
-          base = mix(vec3(.12, .17, .07), vec3(.20, .23, .11), g) * (.7 + .6 * fine * near + .3 * (1. - near)); base = mix(base, vec3(.23, .2, .15), smoothstep(.6, .85, cloud(vPlace.xz * .12 + 3.)) * .7); base *= .9 + .2 * grain;
+          base = mix(vec3(.12, .17, .07), vec3(.20, .23, .11), g) * (.7 + .6 * fine * near + .3 * (1. - near)); base = mix(base, vec3(.23, .2, .15), smoothstep(.6, .85, cloud(vPlace.xz * .12 + 3.)) * .7); base *= (.9 + .2 * grain) * mix(.42, .74, smoothstep(.30, .68, cloud(q * vec2(.45, .6) + 7.) * .6 + cloud(q * vec2(.13, .3) + 2.) * .4));   // brush and tall weeds that shade each other: a bank lies square to the sun and would glow beside the level lawns
         } else if (kind == ${BRIDGE}) {   // q: metres along the bridge, metres above the girder's foot
           float up = step(${DECK.toFixed(2)}, q.y), rib = line(mod(q.x, 1.6) - .8, .035, a) * step(a, .08), flange = max(line(q.y - .04, .04, a), line(q.y - ${(DECK - .04).toFixed(2)}, .04, a));
           vec3 steel = vec3(.19, .24, .22) * (.75 + .35 * grime); steel *= 1. + .25 * rib * near - .18 * flange; steel = mix(steel, vec3(.30, .15, .08), smoothstep(.7, .95, cloud(vec2(q.x * 2.3, q.y * .7))) * .5);
@@ -146,7 +149,7 @@ export class Cuts {
         base *= mix(vec3(.065, .075, .105), vec3(1.), uDay * uDay); diffuseColor.rgb = base;   // at night the cut is the darkest place in the street`); };
     this.lidMaterial = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: 'varying vec3 vPlace; void main() { vPlace = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.); }', fragmentShader: 'uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(0.); }' });
     this.topMaterial = new THREE.MeshLambertMaterial(); this.topMaterial.onBeforeCompile = m.onBeforeCompile; this.topMaterial.customProgramCacheKey = () => 'cut-top'; floored(this.topMaterial);   // the street on a bridge is a flat thing like the streets beside it: with hills it goes into their picture and bends with the ground
-    this.holeMaterial = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: this.lidMaterial.vertexShader, fragmentShader: `uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(${KEY}, 1.); }` }); this.holeMaterial.flat = true;
+    this.holeMaterial = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: this.lidMaterial.vertexShader, fragmentShader: `uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(${KEY}, 0.); }` }); this.holeMaterial.flat = true;
   }
   /** Without the file nobody has to wait for it. */
   none() { known(null); }
@@ -201,6 +204,9 @@ export class Cuts {
     opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
       const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx;
       if (abs(along) <= 11 && p.d > .8 && off < (p.tl || p.fl) + .6 && off > -(p.tr || p.fr) - .6 && !r.bridges.some(([s0, s1]) => r.cum[i] + along > s0 && r.cum[i] + along < s1)) return true; } return false; };
+    const close = new Set(); for (const k of all.keys()) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) close.add(k + a * 4096 + b); opening.near = (x, y) => close.has(Math.floor(x / 64) * 4096 + Math.floor(y / 64));
+    opening.over = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
+      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs((x - p.x) * tx + (y - p.y) * ty) <= 11 && p.d > .8 && off < (p.tl || p.fl) + 1.5 && off > -(p.tr || p.fr) - 1.5) return true; } return false; };
     const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
     live = this;
     known(grid.size ? (x, y, dx = 0, dy = 0) => { let deep = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {

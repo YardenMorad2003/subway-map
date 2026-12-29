@@ -24,11 +24,11 @@ def outline(b, z):
 
 
 def wall_of(b, z):
-    """The style most of the walls wear at height z."""
+    """The style most of the walls wear at height z; walls on the lot line, with hardly a window, only if the building has no others."""
     area = {}
     for s, p in b.faces:
         if s and upright(p) and p[:, 2].min() < z < p[:, 2].max(): area[s] = area.get(s, 0) + np.ptp(p[:, 2]) * np.linalg.norm(np.ptp(p[:, :2], 0))
-    return max(area, key=area.get)
+    seen = {s: a for s, a in area.items() if STYLES[s][2] != 3 and (STYLES[s][5] - STYLES[s][4]) * (STYLES[s][7] - STYLES[s][6]) > .15}; return max(seen or area, key=area.get)
 
 
 def rebuilt(b, cut, parts):
