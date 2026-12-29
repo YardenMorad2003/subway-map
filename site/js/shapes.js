@@ -7,6 +7,7 @@ import { SHINGLE } from './low-houses.js';
 import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 import { wallOf } from './front-places.js';
 import { together } from './rows.js';
+import { crowd } from './roof-crowd.js';
 
 const GABLE = 1, GABLE_ACROSS = 2, HIP = 3, SHED_ACROSS = 4, SHED = 5, CUT_HIP = 6, PLAIN = 9;
 export const THING = 3;   // the mark of what stands on a roof, in the place of how far along its wall a corner is
@@ -261,6 +262,7 @@ export function city(d, palette, side, more = [], behind = null) {
       for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(...bends(P, X[q], Y[q], X[e], Y[e]).map(t => lowest(P, X[q] + (X[e] - X[q]) * t, Y[q] + (Y[e] - Y[q]) * t))) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); }
       if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
     }
+    if (!small && parts.some(([X, Y]) => X.length > 2)) { const scan = []; for (let i = t; i < t + d.many[b]; i++) scan.push([bx + d.tx[i], by + d.ty[i], Math.max(d.w[i], d.d[i]) * 2]); for (const [, x, y, top, w, dd, turn, h] of crowd(parts.map(([X, Y], i) => ({ X, Y, top: d.top[first + i], flat: !(d.kind[first + i] & 7) })), scan, bx, by, (palette[d.wall[b]] || palette[0])[3])) if (!slight(w, dd, h)) thing(pile, x, y, top / 10, w, dd, turn, h); }   // made-up machines on large bare roofs: roof-crowd.js
     let deck = 0; for (let e = t + d.many[b]; t < e; t++) { const h = d.h[t] / 10, on = d.on[t], up = on === STACKED ? deck : d.top[first + on] / 10; if (on !== STACKED) deck = up + h; if (!slight(d.w[t] * 2, d.d[t] * 2, h)) thing(pile, bx + d.tx[t], by + d.ty[t], up, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h); }
   }
   for (const [x, y, up, w, dd, turn, h, rgb] of more) if (!slight(w, dd, h)) { const pile = piles[third(x) + third(y) * 3], v = Math.sin(x * 1.29898 + y * 7.8233) * 43758.5453; pile.open(ninth(x) % 3 + ninth(y) % 3 * 3); pile.brush = { rgb: [...rgb, 16], front: 0, axis: turn / Math.PI * 2 % 1 * 255, seed: (v - Math.floor(v)) * 255, style: 0, x: 0, y: 0 }; thing(pile, x, y, up, w, dd, turn, h); }
