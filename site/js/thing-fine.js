@@ -136,6 +136,8 @@ export const WOOD = KINDS.length; for (const ends of [0, 1, 2, 3]) KINDS.push({ 
   if (fine) { k.turned(-.42, 0, [[.24, 8.3], [.24, 9.2], [.1, 9.3]], 8, grey, MATT, 'ab'); k.box(-.3, 0, 8.6, 8.7, -.03, .03, grey, MATT); }
   const arm = [[.1, 7.95, 0], [.9, 8.75, 0], [2.15, 9.03, 0]]; k.pipe(arm, .035, fine ? 6 : 3, grey, MATT); k.box(1.92, 2.74, 8.98, 9.08, -.14, .14, '#8d9193', MATT); k.face([[2.14, 8.955, -.10], [2.62, 8.94, -.115], [2.62, 8.94, .115], [2.14, 8.955, .10]], '#e9e4d4', MADE.LAMP);
 } });
+/** Stickers, as cover every box and pole in the city after a year: small slanted labels on the upright face at z (seen from that side) or, with `front`, at x. [along, height, width, tall, slant, colour]. Invented, with nothing written on them. */
+export const stickers = (k, at, list, front) => { for (const [a, y, w, h, t, colour] of list) { const c = cos(t), n = sin(t), d = Math.sign(at) || 1, p = [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => [a + (u * c - v * n) / 2, y + (u * n + v * c) / 2]), q = p.map(([u, v]) => front ? [at, v, -u * d] : [u * d, v, at]); k.face(q, colour, SIGN); } };
 /** Wheeled bins put out at the curb, as the city has asked of small houses since 2024: dark for trash, a blue lid for metal, glass and plastic, a brown one for food scraps. Sizes after the common 240 litre bin, 0.58 m wide and 1.07 m high;
  *  that they stand at a lamp, and how many, is made up. Last in the list, so that the numbers of the others stay. */
 export const BINS = KINDS.length; KINDS.push({ name: 'wheeled bins', draw: (k, fine) => {
@@ -163,6 +165,8 @@ export const RELAY = KINDS.length; KINDS.push({ name: 'relay box', draw: (k, fin
   for (const x of [-D + .03, D - .03]) for (const z of [-w + .03, w - .03]) k.box(x - .025, x + .025, 0, y0, z - .025, z + .025, dark, MATT, 'yY'); if (!fine) return;
   k.box(D, D + .008, .24, .94, -w + .04, w - .04, '#566141', PAINT, 'x'); k.box(D + .008, D + .02, .56, .62, w - .12, w - .07, '#8d9499', METAL, 'x'); k.box(D + .02, D + .024, .58, .60, w - .10, w - .09, '#15171a', MATT, 'x'); for (const y of [.30, .86]) k.box(D + .008, D + .016, y, y + .05, -w + .04, -w + .07, '#8d9499', METAL, 'x');
   k.box(-D - .008, D + .008, y0, y0 + .035, -w - .008, w + .008, green, PAINT); for (const x of [-D + .03, D - .03]) for (const z of [-w + .03, w - .03]) k.box(x - .05, x + .05, 0, .012, z - .05, z + .05, '#5e6468', METAL, 'y');
+
+  stickers(k, w + .004, [[-.08, .78, .11, .07, .12, '#e9e4d0'], [.09, .62, .07, .07, -.2, '#d8372e'], [-.02, .47, .13, .05, .05, '#1b1b1b'], [.12, .86, .06, .09, .3, '#f0c419']]); stickers(k, -w - .004, [[.05, .70, .12, .08, -.1, '#2f6fb5'], [-.1, .52, .08, .08, .25, '#e9e4d0'], [.02, .88, .09, .04, 0, '#3fa35c']]); stickers(k, D + .011, [[-.05, .74, .1, .06, .1, '#e9e4d0'], [.08, .40, .07, .1, -.15, '#c9c22a']], true);
 } });
 /** A parked moped of the step-through kind that delivers much of the city's food: small wheels, a leg shield, a long seat and a box on the tail. Its paint is the thing's own tone. 1.8 m long; sizes by eye, no maker's design, and where they stand is made up. */
 export const MOPED = KINDS.length; KINDS.push({ name: 'moped', draw: (k, fine) => k.put(0, 0, 0, PI / 2, () => {
