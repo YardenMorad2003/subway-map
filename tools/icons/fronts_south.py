@@ -76,6 +76,7 @@ class Maker:
         if isinstance(c, U):
             first, unit, short = [(v, self.thing(t, z0, z1)) for v, t in c.first], [(v, self.thing(t, z0, z1)) for v, t in c.unit], self.thing(c.short, z0, z1) if c.short is not None else None; need = sum(v for v, _ in first) * 2 + sum(v for v, _ in unit)
             return lambda w: rhythm.spread(w, first, unit) if w >= .8 * need else short or unit[len(unit) // 2][1]
+        if isinstance(c, list): cols = [(v, self.thing(t, z0, z1)) for v, t in c]; return lambda w: cols if w >= .7 * sum(v for v, _ in cols) else max(cols, key=lambda q: q[0])[1]   # columns written out from left to right, for a front one knows bay by bay
         return self.thing(c, z0, z1)
 
 
