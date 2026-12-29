@@ -11,7 +11,7 @@ import { SUNK } from './street-shapes.js';
 import { geometry, made } from './maker.js';
 import { CROSS, KINDS, MADE } from './thing-shapes.js';
 import * as M from './thing-models.js';
-import { BEST, DELIVERY } from './thing-fine.js';
+import { BEST, DELIVERY, WOOD, wired } from './thing-fine.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked, SPOT } from './cars.js';
 
@@ -22,7 +22,7 @@ const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYC
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each, and how far its middle is from the thing's own
-for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 30, 170, .3, .3], [M.SHARED, 20, 180, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 22, 140, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 22, 140, .58, .12, .515, .11]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
+for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 30, 170, .3, .3], [M.SHARED, 20, 180, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 22, 140, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 22, 140, .58, .12, .515, .11], [WOOD, 115, 450, .3, .3]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
@@ -197,7 +197,7 @@ export class Things {
     for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop, a row of bikes or, but for a few, before a driveway
       const x = more[q + 1], y = more[q + 2], kind = more[q], turn = more[q + 3], z = zone(x, y), luck = chance(x, y); let free = true; if (isCar(kind)) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) { const dx = l[t] - x, dy = l[t + 1] - y, d = Math.hypot(dx, dy); const gap = l[t + 2]; if (d < gap || d < 11 && (gap === HYDRANT && luck > .03 || gap < 0 && luck < .95) && Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)) < (gap < 0 ? .2 - gap : 4.3) + (kind === 12 ? 3.6 : kind === 11 ? 2.9 : 2.4) && Math.abs(dy * Math.cos(turn) - dx * Math.sin(turn)) < 4) { free = false; break; } } }
       if (!free) continue; if (isCar(kind)) { const other = z & 8 && luck < .004 ? M.STEAM : luck < (z & 4 ? .014 : .006) ? M.WORKS : luck > .9965 ? M.SKIP : 0; put(other || kind, x, y, turn + (other ? LOW - .1681469 : 0), -1); continue; }
-      put(z & 2 ? M.TWIN : z & 1 ? M.CROOK : kind, x, y, turn, more[q + 4]);
+      put(z & 2 ? M.TWIN : z & 1 ? M.CROOK : !z && kind === 0 && ((turn % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) < Math.PI && wired(c.i * CELL + x, c.j * CELL + y) ? WOOD : kind, x, y, turn, more[q + 4]);   // New Jersey's lamps hang on wooden poles with wires, on one side of a street
       // Made up: what else stands along the curb near a lamp.
       const beside = (what, s, off, r) => { const px = x - Math.sin(turn) * s - Math.cos(turn) * off, py = y + Math.cos(turn) * s - Math.sin(turn) * off; if (open(px, py, r)) put(what, px, py, turn + Math.PI, -1); }, side = luck < .5 ? 1 : -1; if (z && luck * 10 % 1 < (z & 4 ? .42 : .22)) beside(M.BAGS, side * 2.3, .28, 1.3); if (z && luck * 100 % 1 < (z & 4 ? .30 : .14)) beside(M.BOXES, -side * 2.4, .28, 1.3); if (z & 4 && luck * 1000 % 1 < .16) for (const s of [3.6, 5.0]) beside(M.PLANTER, side * s, .25, .9);
     }
@@ -205,7 +205,7 @@ export class Things {
     for (let q = 0; q < n; q++) { patch[q] = side(rows[q * 5 + 1]) * SIDE + side(rows[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) {
       const t = next[patch[q]]++, kind = rows[q * 5], x = rows[q * 5 + 1], y = rows[q * 5 + 2], turn = rows[q * 5 + 3], variant = rows[q * 5 + 4], seed = c.seed[t] = variant < 0 ? Math.floor(x * 7.3) * 7 + Math.floor(y * 7.3) * 13 & 255 : variant;
-      c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13 && kind < 18) lights.push(x, -y, turn, kind * 256 + seed);
+      c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13 && kind < 18 || kind === WOOD) lights.push(x, -y, turn, (kind === WOOD ? 0 : kind) * 256 + seed);
     }
     this.unlight(c);
     if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }

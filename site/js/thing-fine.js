@@ -119,6 +119,22 @@ function dock(k) {
 
 /** Its number in the data and lists. */
 export const DELIVERY = KINDS.length; KINDS.push({ name: 'delivery bike', draw: (k, fine) => { const from = k.list.length; if (fine === 2) { city(k, true); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); } else KINDS[LOCKED].draw(k, fine ? 1 : 0); } });
+/** A wooden utility pole, as along nearly every street of New Jersey: a crossarm with three wires on top, two thicker cables lower down, a grey can on some, and the street's lamp on an arm.
+ *  The wires hang from the pole half a lamp's distance to either side (LAMPS in street-shapes.js is 38 m), so those of one pole meet those of the next. All made up: no list says where poles stand. */
+export const WOOD = KINDS.length; KINDS.push({ name: 'wooden pole', draw: (k, fine) => {
+  const wood = '#5d4c3b', dark = '#1b1c1d', grey = '#878b8d', H = 10.6, L = 19, n = fine ? 6 : 2, wire = (x, y, sag, r) => k.pipe(Array.from({ length: 2 * n + 1 }, (_, i) => { const z = (i / n - 1) * L; return [x, y - sag * (z / L) ** 2, z]; }), r, 3, dark, MATT);
+  k.turned(0, 0, [[.16, 0], [.11, H]], fine ? 8 : 4, wood, MATT, 'b'); k.box(-1.15, 1.15, H - .62, H - .50, -.05, .05, wood, MATT);
+  for (const x of [-1.05, -.35, 1.05]) { if (fine) k.turned(x, 0, [[.04, H - .5], [.05, H - .38], [.02, H - .34]], 5, '#b9b6ab', MATT, 'b'); wire(x, H - .34, .55, fine ? .012 : .02); }
+  wire(.14, 7.7, .7, fine ? .03 : .04); wire(.14, 6.9, .8, fine ? .022 : .03);
+  if (fine) { k.turned(-.42, 0, [[.24, 8.3], [.24, 9.2], [.1, 9.3]], 8, grey, MATT, 'ab'); k.box(-.3, 0, 8.6, 8.7, -.03, .03, grey, MATT); }
+  const arm = [[.1, 7.95, 0], [.9, 8.75, 0], [2.15, 9.03, 0]]; k.pipe(arm, .035, fine ? 6 : 3, grey, MATT); k.box(1.92, 2.74, 8.98, 9.08, -.14, .14, '#8d9193', MATT); k.face([[2.14, 8.955, -.10], [2.62, 8.94, -.115], [2.62, 8.94, .115], [2.14, 8.955, .10]], '#e9e4d4', MADE.LAMP);
+} });
+/** Is a place, in the map's metres, in New Jersey, and not in the middle of Hoboken, Jersey City or Newark, where the wires lie under the street? The line follows the middle of the Hudson, the Kill van Kull and the Arthur Kill roughly. */
+export function wired(x, y) {
+  const lon = -73.95 + x / 84478, lat = 40.73 + y / 111049, line = [[40.5, -74.25], [40.64, -74.2], [40.645, -74.045], [40.7, -74.045], [40.7, -74.027], [40.75, -74.015], [40.8, -73.984], [40.85, -73.954], [41., -73.89]]; let west = -74.3;
+  for (let i = 0; i < line.length - 1; i++) { const [a, p] = line[i], [b, q] = line[i + 1]; if (lat >= a && lat <= b) west = b > a ? p + (q - p) * (lat - a) / (b - a) : q; }
+  if (lat > 41. || lon > west) return false; return !(lat > 40.708 && lat < 40.758 && lon > -74.05) && !(lat > 40.728 && lat < 40.746 && lon > -74.182 && lon < -74.158);
+}
 /** From how many metres each kind shows its finest shape, the third one (things.js): what `draw(k, 2)` gives. Few kinds have one, and never more than 96 of a kind are drawn so. */
 export const BEST = [];
 const finest = (kind, from, fresh, more) => { const old = KINDS[kind].draw; BEST[kind] = from; KINDS[kind].draw = (k, fine) => { if (fine === 2) fresh(k, old); else { old(k, fine); if (!fine) more?.(k); } }; };
