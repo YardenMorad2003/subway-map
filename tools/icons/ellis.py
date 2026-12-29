@@ -28,7 +28,7 @@ def looks():
     L['ward'] = s('ward', stucco, sill=tone(.30, .275, .235), bay=2.7, floor=4.2, x=(.27, .73), y=(.18, .74), deep=.14, start=.95); L['wing'] = s('wing', brick, sill=dim, bay=3.2, floor=4.5, x=(.29, .71), y=(.18, .76), deep=.14, start=1.5)
     L['ferry'] = s('ferry', brick, sill=dim, bay=5.6, floor=4.4, x=(.14, .86), y=(.2, .86), deep=.2, start=.5); L['works'] = s('works', brick, sill=dim, bay=3.9, floor=4.7, x=(.28, .72), y=(.2, .72), deep=.3, start=.6)
     L['walk'] = s('walk', brick, bay=3.4, floor=3.4, x=(.14, .86), y=(.3, .9), deep=.2)
-    L['sash'] = s('sash', tone(.10, .13, .115), bay=1.45, floor=1.55, x=(.06, .94), y=(.06, .94), vary=.35, gloss=.75); L['pane'] = s('pane', tone(.12, .17, .155), tone(.17, .27, .25), bay=1.7, floor=3.4, x=(.05, .95), y=(.03, .97), vary=.12, gloss=.8)
+    L['sash'] = s('sash', tone(.10, .13, .115), bay=1.45, floor=1.55, x=(.06, .94), y=(.06, .94), vary=.35, gloss=.75); L['pane'] = s('pane', tone(.12, .17, .155), tone(.17, .27, .25), bay=1.7, floor=3.4, x=(.05, .95), y=(.03, .97), vary=.12, gloss=.35)
     return L
 
 
@@ -138,6 +138,9 @@ def hall():
     for v in np.linspace(v0 + .3, v1 - 1.5, 6):
         for u, s in ((a + .5, 1), (c - .5, -1)): b.box(u, v, .28, .28, 0, 6.6, L['steel'], False); b.beam((u, v, 6.4), (m, v, 8.0), .2, L['steel'])
     for u in (a, c, m): b.beam((u, v0, 6.6 if u != m else 8.3), (u, v1, 6.6 if u != m else 8.3), .22, L['steel'])
+    shrubs = kit.style('ellis shrubs', tone(.06, .10, .035), kind='solid')
+    for u in (-21.4, 2.6):   # six square beds of shrubs beside it, green on top too: the photo is from before the leaves
+        for v in (-27.7, -38.6, -49.6): box(b, u - 1.95, v - 1.95, u + 1.95, v + 1.95, 0, 1, shrubs, shrubs)
     return b
 
 

@@ -258,7 +258,7 @@ ${ROOF}
     const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach;
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
-      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y), rest = far > 9000 ? 'tall' : far > (group === this.near ? 5200 : 6500) ? 'big' : 'far';   // small houses cover less than two pixels there
+      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y), rest = far > 10500 ? 'tall' : far > (group === this.near ? 5200 : 8500) ? 'big' : 'far';   // small houses cover less than two pixels there
       if (rest !== 'far' && u.turned && u.tall > 15000) { this.back(u, list, rest, far); continue; }
       this.pick(u, list, D, far < (low ? 9000 : 6000), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, rest, squat, plain);
     }
@@ -389,7 +389,7 @@ ${ROOF}
     const stand = (kind, file, more) => ++c.wait && Promise.resolve(more).then(more => this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL, ...more })).then(g => {
       c.wait--; if (kind === 'city') c.high = g[0]?.high; const low = kind === 'city' ? g[0]?.low : g.low; if (low) { c.low = both(c.low, low); raise(c.low, this.stands.get(k)); this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
-    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
+    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, this.small ? null : this.roads.then(all => ({ lanes: lanes(all, i, j, CELL) }), () => null));   // the streets, for the yards
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`, this.outside(i, j));   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;

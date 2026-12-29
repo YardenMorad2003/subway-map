@@ -1,6 +1,6 @@
 """Houses that were finished after the city's last photo (spring 2024) lie under their own building site: the photo shows earth, boards and cranes on their roofs. This gives them a plain light roof.
 sites.py site/data      after newer.py and pools.mjs; can be run again. Needs numpy, scipy, pandas (for missing.py), pillow and shapely.
-Asks NYC Open Data for the outlines of what was built since 2022, keeps those that our map draws (d/ and icons.json), and looks at each in the city's photo of 2024: much brown, or no bright roof on a house of 2024 or later, is a building site.
+Asks NYC Open Data for the outlines of what was built since 2022, keeps those that our map draws (d/ and icons.json), and looks at each in the city's photo of 2024: much brown, or no bright roof on a house of 2024, is a building site, and so is every house of 2025 or later.
 Written to site/data/p/new.json with 96 (roof) and 95 (a strip of pavement around it) instead of a year; earth-worker.js paints those. Measured: the outlines, and which photos show a site. Made up: the look of the new roof."""
 import bisect, csv, glob, io, json, math, os, statistics, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -45,7 +45,9 @@ def tile(k):
             except Exception: have[k] = None
     return have[k]
 def building(row):
-    g, _, year = row; a, b, c, d = g.bounds; x0, y0 = at(a, d); x1, y1 = at(c, b); im = Image.new('RGB', (math.ceil(x1 - x0) + 2, math.ceil(y1 - y0) + 2)); mask = Image.new('L', im.size); draw = ImageDraw.Draw(mask)
+    g, _, year = row
+    if year > 2024: return True   # whatever the photo of spring 2024 shows there, it is not the finished roof
+    a, b, c, d = g.bounds; x0, y0 = at(a, d); x1, y1 = at(c, b); im = Image.new('RGB', (math.ceil(x1 - x0) + 2, math.ceil(y1 - y0) + 2)); mask = Image.new('L', im.size); draw = ImageDraw.Draw(mask)
     for i in range(int(x0 // 256), int(x1 // 256) + 1):
         for j in range(int(y0 // 256), int(y1 // 256) + 1):
             t = tile((i, j))
@@ -58,7 +60,7 @@ def building(row):
     if len(v) < 40: return False
     L = v @ [.3, .59, .11]; warm = v[:, 0] - v[:, 2]; lit = L > 70
     if lit.mean() < .2: return False   # all in the shade: nobody can tell
-    bright, brown = (L > 185).mean(), ((warm > 22) & lit & (L < 215)).mean(); return bool(brown > .2 and np.median(warm[lit]) >= 18 and (year > 2023 or bright < .4) or year > 2024 and bright < .36 or year == 2024 and bright < .2 and brown > .1)
+    bright, brown = (L > 185).mean(), ((warm > 22) & lit & (L < 215)).mean(); return bool(brown > .2 and np.median(warm[lit]) >= 18 and (year > 2023 or bright < .4) or year == 2024 and bright < .2 and brown > .1)
 with ThreadPoolExecutor(32) as pool: sites = list(pool.map(building, rows))
 
 file = f'{site}/p/new.json'; out = {k: [s for s in v if s[0] not in (95, 96)] for k, v in json.load(open(file)).items()}; n = 0; roofs = [r[1] for r, s in zip(rows, sites) if s]; whole = shapely.union_all(roofs)
