@@ -4,7 +4,7 @@
 // Real: brick or wood, a shop downstairs or not, how old, for how many families, where those are known; which way a house faces, from its outline and the street. Made up: colours, the kind of front that goes with it, stoops, bays, cornices, and everything about the shops.
 import { Net } from './front-places.js';
 export const SIDE = 32, FRONT = 128, NO_DOOR = 160, SHOPS = 255;   // what a wall is, as `front` in shapes.js; SIDE is one between neighbours
-const [BRICK, ROW, SLAB, HOUSE, PANEL] = [0, 1, 4, 5, 8], FAR = 25, HALF = [7.5, 6, 4.6, 4.6], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json
+const [BRICK, ROW, SLAB, HOUSE, WORKS] = [0, 1, 4, 5, 6], FAR = 25, HALF = [7.5, 6, 4.6, 4.6], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json
 
 /** Is there anything known about this square? The box of the squares in fronts-nj.json. */
 export const known = (i, j) => i >= -13 && i <= -2 && j >= -5 && j <= 5;
@@ -54,12 +54,12 @@ export function brick(facts) { let brick = 1, wood = 1; for (const v of facts) i
 
 /** Under a pitched roof for sure: what was built since 1985, wood or brick, and houses with a half storey. */
 export const steep = facts => facts > 127 || (facts >> 3 & 3) === 3;
-/** Old wooden or brick houses of three whole storeys have flat roofs there: so the state's photo of 2020 shows in Jersey City, Union City, North Bergen and Newark. */
-export const level = (facts, h) => !steep(facts) && (facts & 3) > 0 && (facts >> 3 & 3) < 2 && h > 8.4;
+/** Old wooden or brick houses of three whole storeys have flat roofs there, and so do shops and everything large: so the state's photo of 2020 shows in Jersey City, Union City, North Bergen and Newark. */
+export const level = (facts, h, size = 0) => size > 320 || (facts & 4) > 0 || !steep(facts) && (facts & 3) > 0 && (facts >> 3 & 3) < 2 && h > 8.4;
 
 /** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
 export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
-  const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 4 || size > 1500) return null;
+  const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 2.6 || size > 1500) return null; if (shop ? h < 6.5 && size > 60 : !wall && !homes && h < 9 && size > 200) return [WORKS, shop ? of([2, 1]) : of([1, 2, 2, 3]), () => true]; if (h < 4) return null;   // low stores, garages and workshops
   const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), red = p => p[0] < 150 && p[0] > p[2] * 1.18, clad = p => p[0] < p[2] * 1.45;
   if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : level(facts, h) ? 7 : of([0, 0, 1, 6]), clad];
   if (made === 1 || made === 2) {

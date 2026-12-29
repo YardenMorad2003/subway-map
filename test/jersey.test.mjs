@@ -19,7 +19,7 @@ test('brick and wood look like it', () => {
   assert.equal(dressed(0, 9, 90, 7, .5, .5, .5), null);
 });
 test('roofs follow the age: new houses and half storeys pitched, three old whole storeys flat with a cornice', () => {
-  const wood = age => 2 | age << 3 | 1 << 5; assert.ok(steep(wood(3))); assert.ok(steep(wood(1) | 128)); assert.ok(!steep(wood(1))); assert.ok(level(wood(1), 9.5)); assert.ok(!level(wood(1), 7)); assert.ok(!level(wood(1) | 128, 9.5)); assert.ok(!level(wood(3), 9.5)); assert.ok(!level(0, 9.5));
+  const wood = age => 2 | age << 3 | 1 << 5; assert.ok(steep(wood(3))); assert.ok(steep(wood(1) | 128)); assert.ok(!steep(wood(1))); assert.ok(level(wood(1), 9.5)); assert.ok(!level(wood(1), 7)); assert.ok(!level(wood(1) | 128, 9.5)); assert.ok(!level(wood(3), 9.5)); assert.ok(!level(0, 9.5)); assert.ok(level(wood(2) | 4, 5)); assert.ok(level(0, 5, 600)); assert.equal(dressed(0, 5, 400, 20, .5, .5, .5)[0], 6); assert.equal(dressed(4 | 2, 5, 100, 6, .5, .5, .5)[0], 6);
   const style = dressed(wood(1), 9.5, 90, 7, .5, .3, .3); assert.equal(STYLES.filter(s => s.kind === 5)[style[1]].name, 'wooden row house');
 });
 test('streets come from all squares around, in metres from the corner of this one', () => { const all = { '-4_1': [[3, 'A', -79990, 20100, 100, 0]], '-5_1': [[1, 'B', -80100, 25000, 100, 0]], '0_0': [[1, 'C', 0, 0, 100, 0]] }; assert.deepEqual([...lanes(all, -4, 1, 2000)], [-10, 500, 0, 500, 1, 1, 10, 11, 10, 3]); });
