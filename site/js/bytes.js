@@ -31,17 +31,22 @@ export function apart(p, ...lists) {
 export const SECTORS = 16;
 /** Which part of a circle the way (nx, nz) belongs to. They begin in the south, so that the walls turned away from the sun lie side by side. */
 export const sector = (nx, nz) => Math.floor((Math.atan2(nx, nz) / (2 * Math.PI) + 1) % 1 * SECTORS) % SECTORS;
-/** The upright triangles of these lists sorted by the way they face, and where in the new list each sector begins, with its end as the last number. */
+/** The upright triangles of these lists sorted by the way they face, where in the new list each sector begins, with its end as the last number, and the other triangles. */
 export function facing(p, lists) {
   const all = lists.reduce((n, l) => n + l.length, 0) / 3, of = new Uint8Array(all).fill(255), many = new Uint32Array(SECTORS + 1); let t = 0;
   for (const l of lists) for (let i = 0; i < l.length; i += 3, t++) { const a = l[i] * 3, b = l[i + 1] * 3, c = l[i + 2] * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], u = p[c] - p[a], v = p[c + 1] - p[a + 1], w = p[c + 2] - p[a + 2], nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u; if (ny * ny > .25 * (nx * nx + ny * ny + nz * nz)) continue; many[(of[t] = sector(nx, nz)) + 1] += 3; }
-  for (let k = 0; k < SECTORS; k++) many[k + 1] += many[k]; const list = new Uint32Array(many[SECTORS]), at = many.slice(); t = 0;
-  for (const l of lists) for (let i = 0; i < l.length; i += 3, t++) if (of[t] < 255) for (let k = 0; k < 3; k++) list[at[of[t]]++] = l[i + k]; return { list, starts: [...many] };
+  for (let k = 0; k < SECTORS; k++) many[k + 1] += many[k]; const list = new Uint32Array(many[SECTORS]), rest = new Uint32Array(all * 3 - many[SECTORS]), at = many.slice(); let r = 0; t = 0;
+  for (const l of lists) for (let i = 0; i < l.length; i += 3, t++) for (let k = 0; k < 3; k++) if (of[t] < 255) list[at[of[t]]++] = l[i + k]; else rest[r++] = l[i + k]; return { list, starts: [...many], rest };
 }
 /** Which parts of such a list face away from the sun, which stands in the direction `way`, written into `groups` from the pair [a, b]. `rest`: what follows the last sector is drawn as well, up to here. */
 export function shaded(starts, way, [a, b], groups, rest = starts[SECTORS]) {
   const from = Math.floor((Math.atan2(way.x, way.z) / (2 * Math.PI) + 1.25) % 1 * SECTORS), to = from + SECTORS / 2 + 1, over = to > SECTORS;
   a.start = starts[from]; a.count = (over ? rest : starts[to]) - a.start; b.start = over ? starts[0] : starts[SECTORS]; b.count = (over ? starts[to - SECTORS] : rest) - b.start; groups.length = 0; if (a.count) groups.push(a); if (b.count) groups.push(b);
+}
+/** Which parts face somebody who stands in the direction `way`, as shaded() does it; `wide`: by how much of a circle that direction differs from one end of the things to the other. */
+export function faced(starts, way, wide, [a, b], groups, rest = starts[SECTORS]) {
+  const at = (Math.atan2(way.x, way.z) / (2 * Math.PI) + 1.75 - wide / 2) * SECTORS, from = Math.floor(at), to = Math.min(from + SECTORS, Math.ceil(at + (.5 + wide) * SECTORS)), i = from % SECTORS, j = to - from + i, over = j > SECTORS;
+  a.start = starts[i]; a.count = (over ? rest : starts[j]) - a.start; b.start = over ? starts[0] : starts[SECTORS]; b.count = (over ? starts[j - SECTORS] : rest) - b.start; groups.length = 0; if (a.count) groups.push(a); if (b.count) groups.push(b);
 }
 /** The box around some triangles of a mesh, as [x, y, x, y, height] of the map. */
 export function boxOf(p, all, at = { x: 0, z: 0 }, from = 0, to = all.length) {
