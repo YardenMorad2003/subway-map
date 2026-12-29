@@ -27,11 +27,11 @@ export function keep(cell, walls) { kept.delete(cell); kept.set(cell, walls); if
 export class Net {
   constructor() { this.at = new Map(); this.lines = []; }
   add(a, b, c, d) { const i = this.lines.length, n = Math.ceil(hypot(c - a, d - b) / 2); this.lines.push(a, b, c, d); let last = null; for (let q = 0; q <= n; q++) { const k = floor((a + (c - a) * q / n) / NET) * 1000 + floor((b + (d - b) * q / n) / NET); if (k === last) continue; last = k; let l = this.at.get(k); if (!l) this.at.set(k, l = []); l.push(i); } }
-  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. `into` says whether that line leads into an area (true) or out of one. */
+  /** How far it is from (x, y) in the direction (u, v) to the first line, up to `far` metres. `into` says whether that line leads into an area (true) or out of one, `which` where in `lines` it is. */
   hit(x, y, u, v, far) {
     let best = far; this.into = true; const seen = new Set(), L = this.lines;
     for (let s = 0; s < far + 2; s += 2) { const l = this.at.get(floor((x + u * min(s, far)) / NET) * 1000 + floor((y + v * min(s, far)) / NET)); if (!l || seen.has(l)) continue; seen.add(l);
-      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) { best = t; this.into = over > 0; } } }
+      for (const i of l) { const ex = L[i + 2] - L[i], ey = L[i + 3] - L[i + 1], over = u * ey - v * ex; if (Math.abs(over) < 1e-6) continue; const wx = L[i] - x, wy = L[i + 1] - y, t = (wx * ey - wy * ex) / over, w = (wx * v - wy * u) / over; if (t > 0 && t < best && w > -.01 && w < 1.01) { best = t; this.into = over > 0; this.which = i; } } }
     return best;
   }
 }
@@ -58,9 +58,10 @@ export function wallOf(w, i) {
   return { x: x1, y: y1, tx, ty, nx, ny, turn: Math.atan2(ny, nx), long, high, k, kind, seed, face, shops, cx, cy, foot, n, tall, last: floor((tall < 40 ? room : half - foot - line) / cy + .02), wall, trim: trimOf(k, seed, lin, wall, s.trim), lin, style: s, sub: kind > 8 ? 0 : Math.round((made - kind) * 32), house, grey, own: fract(seed * 7.31), own3: fract(seed * 29.3), id, flag, at: s => [x1 + tx * s, y1 + ty * s] };
 }
 
-/** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json. */
-export async function places(cell, make, ground, real) {
+/** What is on the fronts of one square. `make` builds the square if its walls are no longer known; `ground` are the unpacked bytes of its streets; `real` is site/data/fronts.json; `about` the curbs as street-walls.js guesses them. */
+export async function places(cell, make, ground, real, about = null) {
   if (!kept.has(cell)) await make(); const w = kept.get(cell) || new Float32Array(0), [roads, walks] = ground ? curbs(ground) : [new Net(), new Net()], solid = new Net(), out = [], homes = [], trade = []; for (let i = 0; i < w.length; i += W) solid.add(w[i], w[i + 1], w[i + 2], w[i + 3]);
+  if (about) { const { hit } = roads; roads.hit = (...a) => { const d = hit.apply(roads, a); if (d < a[4]) return d; const e = about.hit(...a); roads.into = about.into; return e; }; }   // outside the city, where the sidewalks have no plan
   const pairs = (text, size) => { if (!text) return []; const v = bytes(text), a = new Uint16Array(v.buffer), l = []; for (let q = 0; q < a.length; q += size) l.push([a[q] / 65535 * 2400 - 200, a[q + 1] / 65535 * 2400 - 200, a[q + 2]]); return l; };
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };

@@ -278,12 +278,13 @@ test('the squares have whole shapes, and everything stands somewhere in the area
 });
 
 test('cars seen from the air stand and drive on their own squares', async () => {
-  const { ALONE, CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), { g, v: more } = json('index.json'), have = new Set([...g, ...more]), alone = new Set(more); let parked = 0, stretches = 0;   // `v`: squares outside the city, where no better shapes take over close by
+  const { ALONE, CELL, MANY, SIDE, farCars } = await import('../site/js/far-cars-data.js'), { g, v: more } = json('index.json'), have = new Set([...g, ...more]), alone = new Set(more); let parked = 0, road = 0;   // `v`: squares outside the city, where no better shapes take over close by
   for (const f of fs.readdirSync(new URL('../site/data/v/', import.meta.url))) for (const [k, text] of Object.entries(json('v/' + f))) {
     const [i, j] = k.split('_').map(Number), v = farCars(await unzip(text), i * CELL, j * CELL); assert(have.has(k)); assert.equal(`${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, f); have.delete(k);
-    assert.equal(v.parked[SIDE * SIDE] * 4, v.still.length); assert.equal(v.driven[SIDE * SIDE] * 8, v.going.length); parked += v.still.length / 4;
+    assert.equal(v.parked[SIDE * SIDE] * 4, v.still.length); assert.equal(v.driven[SIDE * SIDE] * 12, v.going.length); parked += v.still.length / 4;
     for (let q = 0; q < v.still.length; q += 4) assert(v.still[q] > i * CELL - 60 && v.still[q] < (i + 1) * CELL + 60 && -v.still[q + 1] > j * CELL - 60 && -v.still[q + 1] < (j + 1) * CELL + 60 && v.still[q + 3] - (alone.has(k) ? ALONE : 0) >= 0 && v.still[q + 3] - (alone.has(k) ? ALONE : 0) < MANY * 5, `${k}: car ${q / 4}`);
-    for (let q = 0; q < v.going.length; q += 8) { if (!v.going[q + 3]) stretches++; assert(v.going[q + 4] > 0 && v.going[q + 4] < 482 && v.going[q + 3] < v.going[q + 6], `${k}: lane ${q / 8}`); }
+    for (let q = 0; q < v.going.length; q += 12) {   // a hop: how long it drives, how long until the next, how far; from where to where it is on this stretch
+      const [, , , look, from, move, stay, long, lo, hi, bits] = v.going.subarray(q, q + 12), rounds = Math.floor(bits) % 8; assert(look >= 0 && look < MANY * 5 && from >= 0 && move > 0 && stay >= move && long >= 0 && long / move < 11 && lo < hi && hi - lo < 330 && lo <= long + .01 && hi > 0 && rounds >= 1 && rounds < 7 && bits % 1 < .995, `${k}: hop ${q / 12}: ${v.going.subarray(q, q + 12)}`); if (bits < 128) road += Math.min(1, (bits % 1)) * stay / 66 * Math.min(1, (Math.min(hi, long) - Math.max(lo, 0)) / Math.max(long, .1)); }
   }
-  assert.equal(have.size, 0); assert(parked > 9e5 && stretches > 9e4, `${parked} ${stretches}`);
+  assert.equal(have.size, 0); assert(parked > 9e5 && road > 6e4 && road < 2e5, `${parked} parked, ${road} on the road`);
 });

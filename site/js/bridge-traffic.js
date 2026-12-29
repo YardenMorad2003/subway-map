@@ -1,14 +1,14 @@
-// The cars and trucks on bridges and highways. Invented: how many there are does not follow any count.
+// The cars and trucks on bridges and highways. Each of them is invented. In the city their number and pace follow the traffic counts (flows.json, tools/life/flows.mjs), elsewhere they are a guess.
 //
 // Each stretch of road is a row of a small table of places in a picture; every car has a row, a start and a speed, and the shader finds where it is, so a frame costs no JavaScript.
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { sky } from './sky.js';
 import { keyOf, others, ROUND, shapeOf } from './cars.js';
-import { art, carMaterial } from './car-paint.js';
+import { art, carMaterial } from './car-paint.js'; import { drive } from './life-moves.js';
 
 const CLOSE = 170, FINE = 45, STRIDE = 150, ROOM = [300, 28], MODELS = ['sedan', 'cross', 'van', 'box', 'taxi'];   // metres: nearer than this a car has its shape from car-shapes.js, first the rough one, then the plain one; how many of each model may; the lists are made anew when the camera has gone a STRIDE
-const STEPS = 64, ROWS = 512, { max, min, hypot, floor } = Math, chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - floor(v); };
+const STEPS = 64, ROWS = 512, GRID = 400, { max, min, hypot, floor } = Math, chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - floor(v); };
 const CAB = '#e0a80c', PAINT = ['#d9dadb', '#e8e8e6', '#1a1b1d', '#24262a', '#5c6166', '#8d9296', '#23344f', '#6d1f22', '#2d3b36', CAB, '#c9c4b8'];
 
 const PLACE = `#include <common>\nattribute vec4 ride, look; uniform highp sampler2D uPath; uniform float uTime; varying vec3 vPaint; vec3 ahead; mat3 turned;
@@ -62,6 +62,17 @@ export class Flow {
     art.ready(this.small); const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'shade', 'tint', 'art', 'spin']) g.setAttribute(k, s.attributes[k]); g.setIndex(s.index); g.boundingSphere = ROUND; for (const k of ['ride', 'tone']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(ROOM[form] * 4), 4)); g.instanceCount = 0;
     const q = new THREE.Mesh(g, this.real[form]); q.frustumCulled = q.visible = false; q.renderOrder = -37; this.object.add(q); return own[model] = q;
   }
+  /** Take in flows.json. */
+  learn({ count: n, data }) {
+    const b = Uint8Array.from(atob(data), c => c.charCodeAt(0)), two = (o, i) => (b[o + i] | b[o + n + i] << 8) << 16 >> 16; this.counted = new Map(); this.key = '';
+    for (let i = 0; i < n; i++) { const x = two(0, i), y = two(n * 2, i), k = floor(x / GRID) + '_' + floor(y / GRID); if (!this.counted.has(k)) this.counted.set(k, []); this.counted.get(k).push([x, y, b[n * 4 + i] / 128 * Math.PI, b[n * 5 + i] * 32, b[n * 6 + i] / 5]); }
+  }
+  /** Metres from car to car on a lane of a road at the busiest hour, and metres a second; nothing where nobody has counted. */
+  load(v, r, way) {
+    const p = r.path, m = floor(p.length / 6) * 3, x = v.x + p[m], y = v.y + p[m + 1], a = Math.atan2(p[m + 1] - p[m - 2], p[m] - p[m - 3]) + (way < 0 ? Math.PI : 0), u = Math.cos(a), w = Math.sin(a); let best = 420, got = null;
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const c of this.counted.get(floor(x / GRID + i) + '_' + floor(y / GRID + j)) || []) { const dx = c[0] - x, dy = c[1] - y, d = Math.abs(dx * u + dy * w) + 6 * Math.abs(dy * u - dx * w); if (d < best && Math.cos(c[2] - a) > .8) { best = d; got = c; } }
+    return got && [max(10.5, got[4] * 3600 / got[3] * (r.way ? r.lanes : max(1, floor(r.lanes / 2)))), got[4]];
+  }
   /** New places for the cars when other roads have come near. */
   fill(items, p) {
     const roads = []; for (const v of items) if (v.traffic && v.d < 2600) for (const r of v.traffic) { const m = floor(r.path.length / 6) * 3, d = hypot(v.x + r.path[m] - p.x, v.y + r.path[m + 1] + p.z); let long = 0; for (let i = 3; i < r.path.length; i += 3) long += hypot(r.path[i] - r.path[i - 3], r.path[i + 1] - r.path[i - 2]); if (long > 45 && d < 2600) { let by = 1e9; for (let i = 0; i < r.path.length; i += 6) by = min(by, hypot(v.x + r.path[i] - p.x, v.y + r.path[i + 1] + p.z, r.path[i + 2] - p.y)); roads.push([d, r, v, long, by]); } }
@@ -69,12 +80,13 @@ export class Flow {
       if (row > ROWS - 3 || n > this.most - 60) break; const q = r.path, N = q.length / 3, cum = [0]; for (let i = 1; i < N; i++) cum.push(cum[i - 1] + hypot(q[i * 3] - q[i * 3 - 3], q[i * 3 + 1] - q[i * 3 - 2]));
       for (const way of r.way ? [r.way] : [1, -1]) {
         for (let k = 0, i = 0; k < STEPS; k++) { const s = long * k / (STEPS - 1); while (i < N - 2 && cum[i + 1] < s) i++; const t = max(0, min(1, (s - cum[i]) / (cum[i + 1] - cum[i] || 1))), at = (row * STEPS + (way > 0 ? k : STEPS - 1 - k)) * 4, o = c => q[i * 3 + c] + (q[i * 3 + 3 + c] - q[i * 3 + c]) * t; this.data[at] = v.x + o(0); this.data[at + 1] = o(2) + .04; this.data[at + 2] = -(v.y + o(1)); this.data[at + 3] = long; }
-        const lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = 34 + 22 * chance(row * 3.7 + l), many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, paint = kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)], tint = new THREE.Color(paint).convertLinearToSRGB(), model = paint === CAB ? 4 : kind; this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, 15.5 - 1.5 * l); const real = by < CLOSE + STRIDE && close[0][model] < ROOM[0] && this.car(0, model), fine = real && by < FINE + STRIDE && close[1][model] < ROOM[1] && this.car(1, model); this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1));
+        const load = this.counted ? (r.load ||= {})[way] ??= this.load(v, r, way) || 0 : 0, lanes = r.way ? r.lanes : max(1, floor(r.lanes / 2)), w = min(3.65, (r.wide - 1) / r.lanes); for (let l = 0; l < lanes; l++) { const off = r.way ? (l - (lanes - 1) / 2) * w : (l + .5) * w, gap = (load ? load[0] * (.88 + .24 * chance(row * 3.7 + l)) : 34 + 22 * chance(row * 3.7 + l)) / this.busy, many = floor(long / gap); for (let k = 0; k < many && n < this.most; k++) { const one = chance(n * 1.37 + l), kind = one < .42 ? 0 : one < .80 ? 1 : one < .92 ? 2 : 3, paint = kind > 1 ? '#dcdcd8' : PAINT[floor(chance(n * 3.1) * PAINT.length)], tint = new THREE.Color(paint).convertLinearToSRGB(), model = paint === CAB ? 4 : kind; this.a.setXYZW(n, row, (k + .3 + .5 * chance(n * 7.7)) / many, off, load ? load[1] * (1.06 - .06 * l) : 15.5 - 1.5 * l); const real = by < CLOSE + STRIDE && close[0][model] < ROOM[0] && this.car(0, model), fine = real && by < FINE + STRIDE && close[1][model] < ROOM[1] && this.car(1, model); this.c.setXYZW(n, tint.r, tint.g, tint.b, kind + (real ? .5 : .1));
           for (const form of real ? fine ? [0, 1] : [0] : []) { const g = this.near[form][model].geometry.attributes, c = close[form][model]++; g.ride.array.set(this.a.array.subarray(n * 4, n * 4 + 4), c * 4); g.tone.setXYZW(c, tint.r, tint.g, tint.b, floor(chance(n * 5.3) * 255) + (fine ? .5 : .1)); } n++; } }
         row++;
       }
     }
     this.near.forEach((own, form) => own.forEach((m, k) => { if (!m) return; const g = m.geometry; g.instanceCount = close[form][k]; m.visible = close[form][k] > 0; g.attributes.ride.needsUpdate = g.attributes.tone.needsUpdate = true; })); this.shape.instanceCount = n; this.map.needsUpdate = this.a.needsUpdate = this.c.needsUpdate = true;
   }
-  update(items, p, on, time) { this.object.visible = on && this.shape.instanceCount > 0; this.time.value = time % 3600; if (!on) return; if (this.missing && performance.now() > this.due) { this.key = ''; this.missing = false; } const key = items.reduce((a, v, i) => a + (v.traffic && v.d < 2600 ? 1 + i * 1000 : 0), 0); if (key !== this.key || !this.at || p.distanceToSquared(this.at) > STRIDE * STRIDE) { this.key = key; (this.at ||= new THREE.Vector3()).copy(p); this.due = performance.now() + 400; this.fill(items, p); this.object.visible = this.shape.instanceCount > 0; } }
+  /** How busy it is changes with the hour, in steps, because each step gives all cars new places. */
+  update(items, p, on, time, hour) { this.object.visible = on && this.shape.instanceCount > 0; this.time.value = time % 3600; if (!on) return; const busy = Math.ceil(drive(hour % 24) * 5) / 5; if (busy !== this.busy) { this.busy = busy; this.key = ''; } if (this.missing && performance.now() > this.due) { this.key = ''; this.missing = false; } const key = items.reduce((a, v, i) => a + (v.traffic && v.d < 2600 ? 1 + i * 1000 : 0), 0); if (key !== this.key || !this.at || p.distanceToSquared(this.at) > STRIDE * STRIDE) { this.key = key; (this.at ||= new THREE.Vector3()).copy(p); this.due = performance.now() + 400; this.fill(items, p); this.object.visible = this.shape.instanceCount > 0; } }
 }
