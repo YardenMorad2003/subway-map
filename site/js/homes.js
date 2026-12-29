@@ -56,8 +56,8 @@ export function house(l, ray, city) {
   } return at;
 }
 
-/** Where a tap lands on the buildings, moved a little way inside the wall. */
-export function touch(ray, city) {
-  const hit = city.struck(ray)[0]; if (!hit) return null;
+/** Where a tap lands on the buildings, moved a little way inside the wall. `ray` goes through what one sees: hills have not bent it yet. */
+export function touch(ray, city, hills) {
+  const hit = hills ? hills.struck(ray, city) : city.struck(ray)[0]; if (!hit) return null;
   const n = hit.face.normal.clone(); if (Math.abs(n.y) > .5) return hit.point; if (n.dot(ray.ray.direction) > 0) n.negate(); return hit.point.clone().addScaledVector(n.setY(0).normalize(), -4);
 }
