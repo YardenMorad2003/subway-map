@@ -6,10 +6,13 @@
 // note() runs in the worker, as part of front-places.js, and keeps a few numbers for each front. trimmed() runs on the page when the camera comes near a house and lists its blocks, so that they take no room before.
 import { BARE, FRAMED, HOOD, KEY, LEDGE, styleOf } from './wall-styles.js';
 import { pane } from './walls-same.js';
-import { FIRST, pack } from './rowhouses.js';
 
-export const [BLOCK, FINE, BRACKET, COLUMN] = [FIRST + 24, FIRST + 25, FIRST + 26, FIRST + 27];   // their numbers in KINDS of front-shapes.js
-export const HOUSE = 16, HOUSE_FAR = 58;   // numbers for each front; metres to which its blocks are drawn
+export const [BLOCK, FINE, BRACKET, COLUMN] = [40, 41, 42, 43];   // their numbers in KINDS of front-shapes.js, after the 16 kinds of front-places.js and the 24 of rowhouses.js (not taken from there: that file is loaded after this one on some paths)
+const pack = c => c.reduce((s, v, i) => s + Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)) * 256 ** i, 0);   // a linear colour as one number, as in rowhouses.js
+export const HOUSE = 16, HOUSE_FAR = 58;
+/** Walls whose top is not level, under a gable: shapes.js names them here as it builds a square, note() asks in the same worker. A wall's 14 numbers have no room for it. */
+const gables = new Set(), key = (x, y, high) => `${Math.fround(x)},${Math.fround(y)},${Math.fround(high)}`;
+export const sloped = (x, y, high) => { if (gables.size > 400000) gables.clear(); gables.add(key(x, y, high)); };   // numbers for each front; metres to which its blocks are drawn
 const { floor, max, min, abs, cos, sin } = Math, fract = v => v - floor(v);
 const BRACKETS = 1, STONE = 2, WOODEN = 4, EDGE = 5, BASE = 1, TOP = 2, SILLS = 4, SLABS = 8;   // crowns and courses, as wall-styles.js numbers them
 const PAINTS = [[.17, .20, .16], [.30, .26, .19], [.13, .08, .06]];   // painted sheet metal cornices of brick houses, as facade.js has them
@@ -20,7 +23,7 @@ const dim = (c, by = .97) => [0, 8, 16].reduce((s, q) => s + Math.round(((c >> q
 /** In the worker: a front's numbers, if it is a kind of house that gets blocks. `v` is what wallOf() found, `street` whether it looks on a street. */
 export function note(v, street, list) {
   const { k } = v; if (k === 1 && !v.shops || k === 3 || k === 5 || k === 8 || v.n < .5 || v.long < 1.6 || v.high < 5) return;   // row houses have their own; glass, panels and wooden houses have nothing that stands out
-  list.push(v.x, v.y, v.turn, v.long, v.high, v.foot, v.n, v.cx, v.cy, v.last, v.seed, k, v.sub, pack(v.trim), (v.shops ? 1 : 0) + (street ? 2 : 0), v.flag);
+  list.push(v.x, v.y, v.turn, v.long, v.high, v.foot, v.n, v.cx, v.cy, v.last, v.seed, k, v.sub, pack(v.trim), (v.shops ? 1 : 0) + (street ? 2 : 0) + (gables.has(key(v.x, v.y, v.high)) ? 4 : 0), v.flag);
 }
 
 /** How many floors above the ground are of stone, and how many at the top: foundation() of masonry.js. */
@@ -64,7 +67,7 @@ export function trimmed(h, o, ROW) {
   if (lobby && k !== 1 && k < 5) { const m = long / 2; block(BLOCK, m - 1.42, m - 1.1, 0, 2.65, .10); block(BLOCK, m + 1.1, m + 1.42, 0, 2.65, .10); block(BLOCK, m - 1.42, m + 1.42, 2.65, 3.05, .13); block(FINE, m - 1.5, m + 1.5, 3.05, 3.13, .20); }
 
   // The top: a cornice on brackets, teeth of stone, or a plain coping.
-  if (tall > 5) {
+  if (tall > 5 && !(flags & 4)) {   // not under a gable: its top is not level
     const crown = s.crown, stone = crown === STONE, wooden = crown === WOODEN, grand = crown === BRACKETS || stone || wooden, paint = k === 0 && !stone && own2 > .5 ? pack(PAINTS[own3 < .4 ? 0 : own3 < .7 ? 1 : 2]) : tone;
     if (!grand) block(BLOCK, 0, long, high - (crown === EDGE ? .14 : .24), high + .02, crown === EDGE ? .03 : .06);
     else {

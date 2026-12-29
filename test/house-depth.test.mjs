@@ -1,7 +1,7 @@
 // The blocks of house-depth.js: every row names a shape there is, lies on its wall, and a house stays cheap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCK, BRACKET, COLUMN, FINE, HOUSE, note, trimmed } from '../site/js/house-depth.js';
+import { BLOCK, BRACKET, COLUMN, FINE, HOUSE, note, sloped, trimmed } from '../site/js/house-depth.js';
 import { KINDS } from '../site/js/front-shapes.js';
 import { ROW } from '../site/js/front-places.js';
 
@@ -27,4 +27,10 @@ test('an old tenement has sills, lintels and a cornice on brackets', () => {
 test('row houses, glass and low sheds are left alone', () => {
   const list = [], v = (k, more) => ({ x: 0, y: 0, turn: 0, long: 10, high: 15, foot: 0, n: 4, cx: 2.5, cy: 3, last: 4, seed: .5, k, sub: 0, trim: [.3, .3, .3], shops: false, flag: 150, ...more });
   note(v(1), true, list); note(v(3), true, list); note(v(5), true, list); note(v(0, { high: 4 }), true, list); assert.equal(list.length, 0); note(v(0), true, list); note(v(1, { shops: true }), true, list); assert.equal(list.length, 2 * HOUSE);
+});
+
+test('a wall under a gable gets no cornice', () => {
+  const list = [], v = { x: 5, y: 7, turn: 0, long: 10, high: 15, foot: 0, n: 4, cx: 2.5, cy: 3, last: 4, seed: .3, k: 0, sub: 0, trim: [.3, .3, .3], shops: false, flag: 150 };
+  note(v, true, list); sloped(5, 7, 15); note(v, true, list); const tops = [0, HOUSE].map(o => { const r = trimmed(new Float32Array(list), o, ROW); let top = 0; for (let i = 0; i < r.length; i += ROW) top = Math.max(top, r[i + 3]); return top; });
+  assert.ok(tops[0] > 14); assert.ok(tops[1] < 13);
 });
