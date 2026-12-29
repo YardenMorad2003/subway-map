@@ -26,9 +26,37 @@ export class Night {
           gl_Position = projectionMatrix * viewMatrix * vec4(spot.xyz + to * spot.w * .6 + (side * position.x + up * position.y * 1.25) * wide, 1.); }`,
       fragmentShader: `varying vec2 vAt; varying vec3 vLight; void main() { float d = dot(vAt, vAt), g = exp(-d * 4.5) - .0111; if (g <= 0.) discard; gl_FragColor = vec4(vLight * g, 1.);\n#include <colorspace_fragment>\n }` }));
     m.frustumCulled = false; m.renderOrder = 5; this.object.add(m);
+    // Highways as rivers of light: white lights of who comes towards the viewer, red ones of who goes. Made up: every car, how many they are and how fast; real: where the carriageways run, their lanes and their direction.
+    this.rivers = new THREE.Group(); this.made = new Map(); this.object.add(this.rivers);
+    this.flow = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uDay: shared.uDay, uLate: shared.uLate, uRun: shared.uRun, uReal },
+      vertexShader: `attribute vec4 ride; attribute vec2 ahead; varying vec4 vRide; varying float vFront, vFar;
+        void main() { vRide = ride; vec3 to = cameraPosition - position; vFar = length(to); vFront = dot(normalize(to.xz), ahead); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `uniform float uDay, uLate, uRun, uReal; varying vec4 vRide; varying float vFront, vFar;
+        float lot(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main() { float across = (vRide.y * .5 + .5) * vRide.z, lane = floor(across), wideA = fwidth(across), gap = 34., pace = 19. + 7. * lot(vec2(lane, 3.));
+          float u = (vRide.x - uRun * pace) / gap + lane * .37, f = fract(u), there = step(.28 + .46 * uLate, lot(vec2(floor(u), lane + 11.))), w = fwidth(vRide.x) / gap, long_ = max(.12, w * 1.3);
+          float car = (1. - smoothstep(long_ * .5, long_, abs(f - .5))) * max(min(1., .15 / long_), .30) * there, side = mix(1. - smoothstep(.22, .46, abs(fract(across) - .5)), .55, smoothstep(.6, 1.6, wideA));
+          float front = smoothstep(-.12, .12, vFront), show = (1. - uDay) * uReal * smoothstep(250., 700., vFar) * (1. - smoothstep(9000., 13000., vFar)); vec3 c = mix(vec3(1., .10, .05) * 1.3, vec3(1., .93, .78) * 1.9, front) * car * side * show;
+          if (c.r < .004) discard; gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\n }` });
   }
-  /** Once a picture. */
-  update(camera) {
+  /** One square of highways as streams of car lights: a ribbon along each carriageway of two lanes or more, on which the shader lets dots of light run. */
+  stream(sq) {
+    const P = [], R = [], A = [], I = []; let n = 0;
+    for (const t of sq.traffic) { if (t.lanes < 2) continue; const p = t.path, q = []; let last = -1;
+      for (let k = 0; k < p.length; k += 3) if (last < 0 || k + 3 >= p.length || Math.hypot(p[k] - p[last], p[k + 1] - p[last + 1]) > 28) { q.push([p[k], p[k + 1], p[k + 2]]); last = k; }
+      if (q.length < 2) continue; let s = (sq.x * .37 + sq.y * .11 + n * 7.7) % 400;
+      q.forEach((c, i) => { const a = q[Math.max(i - 1, 0)], b = q[Math.min(i + 1, q.length - 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l; if (i) s += Math.hypot(c[0] - q[i - 1][0], c[1] - q[i - 1][1]);
+        for (const e of [-1, 1]) { const w = t.wide * .46 * e; P.push(sq.x + c[0] + ty * w, c[2] + .45, -(sq.y + c[1] - tx * w)); R.push(s, e, t.lanes, t.wide); A.push(tx, -ty); }
+        if (i) I.push(n - 2, n - 1, n, n - 1, n + 1, n); n += 2; }); }
+    if (!I.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('ride', new THREE.Float32BufferAttribute(R, 4)); g.setAttribute('ahead', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I);
+    const m = new THREE.Mesh(g, this.flow); m.renderOrder = 4; return m;
+  }
+  /** Once a picture. `level`: bridges.level, the highways on the ground in squares of 2 km. */
+  update(camera, level) {
+    if (this.rivers) { const on = shared.uDay.value < .5 && this.real.value > .5 && camera.position.y > 60; this.rivers.visible = on;
+      if (on && level) { const p = camera.position; let free = true; for (const sq of level) { if (!sq.traffic?.length) continue; const d = Math.hypot(Math.max(sq.x - p.x, 0, p.x - sq.x - 2000), Math.max(sq.y + p.z, 0, -p.z - sq.y - 2000)); let g = this.made.get(sq);
+        if (g === undefined && d < 11000 && free) { g = this.stream(sq); this.made.set(sq, g); if (g) this.rivers.add(g); free = false; }   // one square a picture
+        if (g && d > 14000) { this.rivers.remove(g); g.geometry.dispose(); this.made.delete(sq); } } } }
     const dark = 1 - shared.uDay.value, p = camera.position, dx = MIDTOWN[0] - p.x, dz = MIDTOWN[1] - p.z, l = Math.hypot(dx, dz) || 1;
     GLOW.value.set(dx / l, dz / l, dark * this.real.value * (1 - .45 * THREE.MathUtils.smoothstep(l, 12000, 40000)), 1 - .8 * THREE.MathUtils.smoothstep(l, 1500, 9000));
     if (this.halos) this.halos.visible = dark > .2 && this.real.value > .5;
