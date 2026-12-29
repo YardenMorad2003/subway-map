@@ -21,6 +21,11 @@ function reader(b) {
 /** The low fenders round the foot of the Brooklyn Bridge's western tower, which the city's records count as piers: from the air they looked like rafts. */
 const fender = q => { let x = 0, y = 0; for (let i = 0; i < q.length; i += 2) { x += q[i]; y += q[i + 1]; } return Math.hypot(x * 2 / q.length + 4083, y * 2 / q.length + 2524) < 45; };
 
+/** Around Manhattan the shore is built: sea walls, bulkheads, stone slopes with a promenade and a railing on top. The records call some of it a bank, and then the river lapped at the railings as on a beach.
+ * So within 3.4 km of the island's middle line, from the Battery to Inwood (which takes in Governors and Roosevelt Island, the Jersey side of the Hudson and the Brooklyn and Queens side of the East River), a bank is drawn as a wall. A rule of ours, not a record. Beaches stay. */
+const CORE = [[-5700, -4600], [-3000, 2500], [500, 9000], [2500, 16000]];
+const core = (x, y) => { for (let i = 0; i + 1 < CORE.length; i++) { const [ax, ay] = CORE[i], [bx, by] = CORE[i + 1], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < 3400) return true; } return false; };
+
 /** The piers missing from the map's land and the edges round them, and in blocks of 5 km the strips where a beach or a bank meets the water. `banks` says which sides of the rings of `ground`, the map's land, are one, and `sands` which are a beach with surf; without them only the piers come back. */
 export function piers(b, banks, ground, rim, sands) {
   const r = reader(b), land = [], edges = []; for (let n = r.next(); n > 0; n--) { const rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next())); if (fender(rings[0])) continue; land.push(rings); rings.forEach((q, k) => { if (area(q) > 0 === k > 0) { const back = []; for (let i = q.length - 2; i >= 0; i -= 2) back.push(q[i], q[i + 1]); q = back; } edges.push([...q, q[0], q[1]]); }); }
@@ -31,9 +36,14 @@ export function piers(b, banks, ground, rim, sands) {
     const n = d.length / 2, c = new Float64Array(d.length); let x = 0, y = 0; for (let i = 0; i < n; i++) { x += d[i * 2]; y += d[i * 2 + 1]; c[i * 2] = x / 10; c[i * 2 + 1] = y / 10; }
     const soft = new Uint8Array(n), back = area(c) > 0 === k > 0;
     told.forEach((t, q) => { for (; t.left > 0 && t.from < at + n; t.from += t.many + (--t.left ? t.s.next() : 0), t.many = t.left ? t.s.next() : 0) {
-      const l = [], { from, many } = t; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1 + q; for (let i = 0; i <= many; i++) { const j = (from - at + (back ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
-      (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([q ? 3 : 1, l]);
+      const l = [], { from, many } = t; for (let i = 0; i <= many; i++) { const j = (from - at + (back ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
+      if (rim && !q && core(l[0], l[1])) continue;   // a wall after all, see CORE
+      for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1 + q; (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([q ? 3 : 1, l]);
     } });
+    if (rim && Math.abs(c[0] + 2400) < 26000 && Math.abs(c[1] + 2000) < 26000) for (let i = 0; i < n;) {   // the sides that are neither bank nor beach are sea walls: in pieces of at most 48 sides, the land to the left as for the piers. Only where rims are made, so not on phones, and only in and near the city
+      if (soft[i]) { i++; continue; } let j = i; while (j < n && !soft[j] && j - i < 48) j++; const l = []; for (let k2 = 0; k2 <= j - i; k2++) { const q = (back ? j - k2 : i + k2) % n; l.push(c[q * 2], c[q * 2 + 1]); }
+      (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([0, l]); i = j;
+    }
     if (rim) { const l = new Float64Array(n * 2 + 2), t = new Uint8Array(n); for (let i = 0; i <= n; i++) { const j = (back ? n - i : i) % n; l[i * 2] = c[j * 2]; l[i * 2 + 1] = c[j * 2 + 1]; if (i < n) t[i] = soft[back ? n - 1 - i : i]; } outlines.push([l, t]); }
     at += n;
   });

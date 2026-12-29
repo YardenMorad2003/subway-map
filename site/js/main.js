@@ -6,6 +6,7 @@ import { join, isRail } from './rail.js';
 import { Live } from './live.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
+import { platformLife } from './platform-life.js';
 import { Cuts } from './cuts.js';
 import { City } from './city.js';
 import { TwoShadows, mood, setLight, blueness } from './light.js';
@@ -29,6 +30,7 @@ import { Persons } from './persons.js';
 import { Planes } from './planes.js';
 import { Careful } from './careful.js';
 import { LADDER, Pace } from './pace.js';
+import { Night } from './night.js';
 import { Sooner } from './sooner.js';
 import { Ready } from './ready.js';
 import { breath } from './helper.js';
@@ -44,7 +46,7 @@ const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
 shared.uFall.value = Math.min(1, Math.max(0, +params.get('fall') || 0));   // ?fall=0.6: how far autumn has come, 0 to 1
 const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
-let hills = null, net, timetable, live, tracks, trains, cuts, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
+let hills = null, net, timetable, live, tracks, trains, cuts, night, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
 // --- scene ---------------------------------------------------------------------
@@ -79,7 +81,7 @@ function daylight(now) {
   const up = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hour);
   const east = -Math.cos(decl) * Math.sin(hour), north = Math.cos(lat) * Math.sin(decl) - Math.sin(lat) * Math.cos(decl) * Math.cos(hour);
   const d = THREE.MathUtils.smoothstep(up, -.1, .12), mix = k => new THREE.Color(NIGHT[k]).lerp(new THREE.Color(DAY[k]), d);
-  shared.uDay.value = d;
+  shared.uDay.value = d; { const h = (hour * 12 / Math.PI + 36) % 24; shared.uLate.value = h < 12 ? 1 - THREE.MathUtils.smoothstep(h, 4.8, 6.3) : THREE.MathUtils.smoothstep(h, 21.5, 24.2); }   // uLate: the small hours, when most homes sleep and offices are dark but for the floors that are being cleaned (night.js)
   city.water.material.color.copy(mix('water')); city.landMat.color.copy(mix('land')); city.parkMat.color.copy(mix('park'));
   for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier'));
   S.plain = { air: mix('sky'), sky: new THREE.Color('#ffffff'), ground: new THREE.Color('#8d8578'), soft: NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d, sun: new THREE.Color('#fff3dd'), strong: NIGHT.sun + (DAY.sun - NIGHT.sun) * d };
@@ -349,6 +351,7 @@ function frame(ms, force) {
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
+  night?.update(camera);
   { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 130 ? 190 : D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), camera, city.earth.sky.material.uniforms, ms, force); }
   city.boats.update(S.hour * 3600, city.wind.value, camera, D, city.earth.amount > .5 && !city.earth.quiet);
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
@@ -371,7 +374,7 @@ function realism(ms, dt, D, force) {
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); cuts.update(camera, real); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
-  city.life.update(camera, fine, sunny() ? 11 : S.hour);
+  platformLife(city.life.moves, tracks?.viaduct); city.life.update(camera, fine, sunny() ? 11 : S.hour);
   city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : city.modest ? 40 : 0, city.life.object.visible ? city.life.moves.far : city.modest ? 40 : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D, sunny() ? 11 : S.hour); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -618,8 +621,8 @@ async function start() {
   city = new City('data/', small, renderer); if (hills) { hills.city = city; city.water.hills = hills; } pace.skip = step => !hills && step === LADDER.findIndex(s => !s.hills); city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); city.earth.hold = () => covered && !small && !city.drawn && performance.now() < 12000; /* the sharper pieces of the photo wait for the drawn buildings: unpacking them takes the processors those need */ if (hills) hills.sent = g => ready.sent.has(g); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   await breath(); net = new Network(a); get('data/under.json').then(v => tunnelsGently(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); if (!small) ready.early([cuts.material, cuts.lidMaterial, cuts.holeMaterial]).catch(() => {}); get('data/cuts.json').then(v => cuts.build(v, net)).then(() => { S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
-  scene.add(city.object, tracks.object, trains.object, cuts.object); ready.minor = new Set([city.shore, city.boats, city.farCars, city.places, city.grounds].map(v => v?.object)); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
+  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); if (!small) ready.early([cuts.material, cuts.topMaterial, cuts.lidMaterial, cuts.holeMaterial].filter(Boolean)).catch(() => {}); get('data/cuts.json').then(v => cuts.build(v, net)).then(() => { S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
+  scene.add(city.object, tracks.object, trains.object, cuts.object); night = new Night(city.earth.uniforms.uReal, small); scene.add(night.object); ready.minor = new Set([city.shore, city.boats, city.farCars, city.places, city.grounds].map(v => v?.object)); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;
     if (S.selected) act.clear(); S.panel = 0; aim();
