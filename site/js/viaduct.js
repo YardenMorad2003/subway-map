@@ -12,7 +12,7 @@ const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, 
 const PIECE = 100, SPAN = 15, TIE = .6, FLOOR = 1.22;   // metres: length of a piece, from column to column, from tie to tie, and how high a platform lies above the rails
 const PAINT = { 7: '#7b8b85', N: '#aaa79b', W: '#aaa79b', J: '#869288', Z: '#869288', M: '#869288', 1: '#909087', 2: '#99968b', 5: '#99968b', 3: '#949890', 4: '#87918d', 6: '#969890', D: '#a1a198', F: '#8a968e', L: '#909894', A: '#939189', Q: '#999f9a', B: '#999f9a' };
 const railroad = route => /^(LI|MN|PA|NJ|AM)/.test(route);
-/** How a stretch of line is built, from the line and the place. */
+/** How a stretch of line is built, from the line and the place. Where network.json says so (tools/trains/banks.py), it is a bank between two walls instead. */
 export function build(routes, x, y, h) {
   const r = routes[0]; if (routes.every(railroad) || r === 'SI') return 'plain';
   if (r[0] === '7' && x > 1480 && x < 2900 && y < 1700 || r === 'H' || r === 'A' && y < -14000 || (r === 'F' || r === 'G') && h > 9.6 && y > -8000) return 'arch';
@@ -95,9 +95,9 @@ class Frame {
 /** The line itself, from s0 to s1. */
 function line(f, c, s0, s1, fine, shift) {
   const { half, kind, steel } = c, tracks = half > 6 ? [-6, -2, 2, 6] : [-2, 2], foot = footing(half), way = f.way, edge = half - .1, dark = fine ? .8 : .85;
-  // the columns: one frame every SPAN metres, moved aside where a street passes below
-  const frames = []; for (let k = ceil(s0 / SPAN - .5); (k + .5) * SPAN < s1; k++) frames.push(shift((k + .5) * SPAN)); const low = [];   // low: stretches that come down to the street
-  const bends = way.bends(s0, s1); for (let k = 0; k + 1 < bends.length; k++) if (min(way.at(bends[k])[2], way.at(bends[k + 1])[2]) < 3.6) low.push([bends[k], bends[k + 1]]);
+  // the columns: one frame every SPAN metres, moved aside where a street passes below; none under a short bridge from bank to bank
+  const frames = [], bank = kind === 'bank', free = way.pts[0][3] && way.pts.at(-1)[3] && way.length < 60; if (!bank && !free) for (let k = ceil(s0 / SPAN - .5); (k + .5) * SPAN < s1; k++) frames.push(shift((k + .5) * SPAN)); const low = [];   // low: stretches that come down to the street
+  const bends = way.bends(s0, s1); for (let k = 0; k + 1 < bends.length; k++) if (bank || min(way.at(bends[k])[2], way.at(bends[k + 1])[2]) < 3.6) low.push([bends[k], bends[k + 1]]);
   if (kind === 'steel') {
     f.color(steel, STEEL); for (const s of [-1, 1]) if (fine) { const x = s * (edge - .16); f.run(x - .02, x + .02, -1.30, .04, s0, s1, 10); f.run(x - .17, x + .17, .02, .07, s0, s1); f.run(x - .17, x + .17, -1.34, -1.29, s0, s1); } else f.run(min(s * edge, s * (edge - .3)), max(s * edge, s * (edge - .3)), -1.34, .06, s0, s1);
     if (!fine) { f.color('#4d463f', DECK); f.pull([[edge - .3, -.02], [-edge + .3, -.02]], s0, s1, true); f.pull([[-edge + .3, -.05], [edge - .3, -.05]], s0, s1, true); }
@@ -136,7 +136,7 @@ function line(f, c, s0, s1, fine, shift) {
     for (const t of tracks) {
       f.color('#54493f', WOOD); for (let k = ceil(s0 / TIE); k * TIE < s1; k++) { const w = way.at(k * TIE), len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len], long = !ballast && k % 6 === 0 && abs(t) > rail - 1 ? sign(t) * .45 : 0, tone = .82 + .3 * ((k * 37 + round(t) * 11 & 15) / 15); f.color(ballast ? '#8b867d' : '#5a4e43', ballast ? CONCRETE : WOOD, tone); f.bar(f.spot(0, t - 1.28 + min(0, long), ballast ? -.12 : -.15, w), f.spot(0, t + 1.28 + max(0, long), ballast ? -.12 : -.15, w), .23, .2, along, true); }
       f.color('#77716c', RAIL); for (const r of [-.7175 - .035, .7175 + .035]) { f.run(t + r - .036, t + r + .036, .055, .10, s0, s1, 14); f.run(t + r - .012, t + r + .012, -.03, .055, s0, s1, 10); } f.color('#4a3a30', CONCRETE); for (const r of [-.7525, .7525]) f.run(t + r - .07, t + r + .07, -.05, -.03, s0, s1, 14);
-      if (kind !== 'plain') { f.color('#51483f', WOOD); for (const r of [-1.12, 1.12]) f.run(t + r - .08, t + r + .08, -.05, .08, s0, s1, 14); }
+      if (kind !== 'plain' && !bank) { f.color('#51483f', WOOD); for (const r of [-1.12, 1.12]) f.run(t + r - .08, t + r + .08, -.05, .08, s0, s1, 14); }
       const x = t + sign(t) * (abs(t) > 4 || rail < 3 ? -1.46 : 1.46) * (rail < 3 ? 1 : 1); f.color('#6a625c', RAIL); f.run(x - .05, x + .05, .04, .16, s0, s1); f.color('#7a6c56', WOOD); f.run(x - .14, x + .14, .24, .28, s0, s1);   // the third rail under its board
     }
     if (!ballast) { 
@@ -257,16 +257,16 @@ export class Viaduct {
   lines() {
     const near = this.grid = new Map(), put = (t, a, b) => { const n = ceil(hypot(b[0] - a[0], b[1] - a[1]) / 20) || 1; let was; for (let k = 0; k <= n; k++) { const key = floor((a[0] + (b[0] - a[0]) * k / n) / 25) * 65536 + floor((a[1] + (b[1] - a[1]) * k / n) / 25); if (key !== was) { if (!near.has(key)) near.set(key, []); near.get(key).push([t, a, b]); was = key; } } };
     for (const t of this.net.tracks) {
-      let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes); run = null; };
-      for (let i = 1; i < t.pts.length; i++) { const a = t.pts[i - 1], b = t.pts[i]; if (max(a[2], b[2]) > .4) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); put(t, a, b); } else end(); } end();
+      let run = null; let bank = false; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, bank); run = null; };
+      for (let i = 1; i < t.pts.length; i++) { const a = t.pts[i - 1], b = t.pts[i], on = a[3] && b[3]; if (on !== bank) { end(); bank = on; } if (max(a[2], b[2]) > .4) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); put(t, a, b); } else end(); } end();
     }
     const seen = new Set(); for (const p of this.net.patterns) p.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h > .4 && s.name !== '~edge' && !seen.has(i)) { seen.add(i); this.stations.push({ s, p, pos: p.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: 0 }); } });
     const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
     this.all = [...this.pieces, ...this.stations];
   }
-  cut(pts, half, routes) {
+  cut(pts, half, routes, bank) {
     if (pts.length < 2) return; const way = new Way(pts), n = max(1, round(way.length / PIECE)); if (!way.length) return;
-    for (let k = 0; k < n; k++) { const s0 = way.length * k / n, s1 = way.length * (k + 1) / n, m = way.at((s0 + s1) / 2), e = way.at(s0); this.pieces.push({ way, s0, s1, half, routes, x: m[0], y: m[1], h: m[2], r: max((s1 - s0) / 2, hypot(e[0] - m[0], e[1] - m[1])) + half }); }
+    for (let k = 0; k < n; k++) { const s0 = way.length * k / n, s1 = way.length * (k + 1) / n, m = way.at((s0 + s1) / 2), e = way.at(s0); this.pieces.push({ way, s0, s1, half, routes, kind: bank ? 'bank' : null, x: m[0], y: m[1], h: m[2], r: max((s1 - s0) / 2, hypot(e[0] - m[0], e[1] - m[1])) + half }); }
   }
   /** Middle lines of the streets near a place, if they are known. */
   streets(x, y) {
@@ -291,7 +291,7 @@ export class Viaduct {
     const kind = build(routes, v.x, v.y, v.h), doors = [], raw = this.doors[v.s.id] || []; for (let k = 0; k < raw.length; k += 3) { const x = v.s.x + raw[k + 1] / 10, y = v.s.y + raw[k + 2] / 10; let best = 1e9, s = 0; for (let u = 0; u <= way.length; u += 2) { const w = way.at(u), d = (w[0] - x) ** 2 + (w[1] - y) ** 2; if (d < best) { best = d; s = u; } } const w = way.at(s); doors.push({ kind: raw[k], x, y, s, off: ((x - w[0]) * w[3] + (y - w[1]) * w[4]) / hypot(w[3], w[4]) }); }
     doors.sort((a, b) => a.s - b.s); const hall = []; for (const d of doors) if (abs(d.off) < 34 && d.s > 1 && d.s < way.length - 1) { const g = hall.at(-1); if (g && d.s - g.doors.at(-1).s < 45) g.doors.push(d); else hall.push({ doors: [d] }); }
     for (const g of hall) { const m = g.doors.reduce((a, d) => a + d.s, 0) / g.doors.length, floor_ = way.at(m)[2] - 4.35, tops = []; for (const d of g.doors) { d.dir = abs(m - d.s) > 4 ? sign(m - d.s) : sign(mid - d.s) || 1; tops.push(d.kind || floor_ > 9 ? d.s : max(2, min(way.length - 2, d.s + d.dir * (floor_ / .64 + 1.1)))); } g.a = max(1, min(...tops, m - 5) - 1.6); g.b = min(way.length - 1, max(...tops, m + 5) + 1.6); g.s = (g.a + g.b) / 2; }
-    return v.plan = { way, mid, long: way.length, half, cells, stone: kind !== 'steel', steel: paint(routes), rail: railroad(routes[0]), hall: hall.length ? hall : null };
+    return v.plan = { way, mid, long: way.length, half, cells, stone: kind !== 'steel', steel: paint(routes), rail: railroad(routes[0]), hall: hall.length && v.h > 7 ? hall : null };
   }
   /** Raised tracks within reach of a place. */
   around(x, y) { const out = [], i = floor(x / 25), j = floor(y / 25), seen = new Set(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of this.grid.get((i + a) * 65536 + j + b) || []) { if (seen.has(e[1])) continue; seen.add(e[1]); const [t, p, q] = e, dx = q[0] - p[0], dy = q[1] - p[1], u = max(0, min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))), d = hypot(p[0] + dx * u - x, p[1] + dy * u - y); if (d < 26) out.push({ t, a: p, b: q, d }); } return out; }
