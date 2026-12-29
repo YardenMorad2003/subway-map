@@ -214,3 +214,16 @@ export function tiffany(m) { lower(m, [[-18.78, 12.87], [-18.66, -13.03], [18.75
 
 /** Bloomingdale's between Lexington and Third Avenue: its two lowest floors all round the block, show windows between dark piers. The outline is measured; the bays and heights are by eye. */
 export function bloomingdales(m) { lower(m, [[34.69, 29.45], [4.16, 29.21], [4.16, 31.15], [-64.13, 30.63], [-63.65, -29.9], [-45.1, -29.78], [-45.09, -31.43], [20.88, -30.95], [20.89, -29.74], [64.07, -29.4], [63.59, 31.36], [34.68, 31.1]], { colour: '#8f8a80', skin: 6, blocks: [1.8, .9, .008, .3], vary: .6, bay: 6, G: 5.6, T: 10, frame: '#1f1f1d', lit: 1.8, door: [3, '#8a6c35'] }); }
+
+/** Temple Emanu-El on Fifth Avenue (1929): the front. One great round arch as high as the nave, with three doors below and the wheel window above, set back in a wall of limestone under a gable. The width and the heights are measured; the arch, the doors and the window by memory of photographs. */
+export function emanuEl(m) {
+  const fine = m.fine, stone = m.look('limestone', { colour: '#d3cab6', skin: 1, blocks: [1.4, .5, .012, .45], bond: .5, dirt: 1.25, vary: 1, night: .3 }), trim = m.look('mouldings', { colour: '#d8cfbc', skin: 1, grain: .7, relief: .7, dirt: 1.3, night: .3 }), carved = m.look('carving', { colour: '#cfc6b2', skin: 1, grain: .7, carve: 1.4, dirt: 1.4 }), glass = m.look('stained glass', { kind: 'window', colour: '#4a463e', panes: [5, 9], bar: .07, frame: .1, blinds: 0, glass: '#1e2644', lit: .9 }), wheel = m.look('wheel glass', { kind: 'window', colour: '#3a362e', panes: [1, 1], bar: 0, frame: 0, blinds: 0, glass: '#27306a', lit: 1 }), bronze = m.look('bronze doors', { colour: '#5d4c32', skin: 5, grain: .6, shine: .3, rough: .5, gold: .4, night: .3 });
+  const w = m.wall([-38.74, 4.12], [-38.74, -17.05]), L = w.L, c = L / 2, T = 33.4, h = { u0: c - 6.6, u1: c + 6.6, z0: .3, z1: 28.6, arch: 'round', glass, deep: 2 };
+  w.openings(0, L, 0, T, [h], stone, glass, { side: trim }); if (fine) w.surround(h, .9, .25, trim); w.panel(c - 7.6, c + 7.6, 29.6, 30.5, carved, { d: .05, orn: 'guilloche', motif: .9 });
+  // In the arch: the wall of the three doors, a band of carving, and the wheel window.
+  w.block(h.u0, h.u1, .3, 9.4, -1.1, stone, { d0: -2, shade: false }); for (const u of [c - 4.2, c, c + 4.2]) { w.panel(u - 1.2, u + 1.2, .35, u === c ? 6.4 : 5.6, bronze, { d: -1.08 }); if (fine) w.block(u - 1.45, u + 1.45, (u === c ? 6.4 : 5.6), (u === c ? 6.4 : 5.6) + .3, -.95, trim, { d0: -1.1, shade: false }); }
+  w.panel(h.u0, h.u1, 8.2, 9.4, carved, { d: -1.08, orn: 'rinceau', motif: 1.1 }); rose(m, w, c, 18.6, 4.7, -1.9, wheel, trim, 12);
+  m.solid(() => w.pediment(0, L, T, 4.6, .3, stone, { thick: .6 })); w.mould(0, L, T - .4, PROFILE.cornice(.4, .3), trim);
+  for (const u of [0, L]) buttress(m, w, u - 1.2, u + 1.2, [[12, 1], [24, .8], [T + 3, .6]], stone, trim, 0);
+  const s = m.wall([-39.74, 3], [-39.74, -15.9]); s.steps(0, s.L, .3, 2, .4, trim);
+}
