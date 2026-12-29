@@ -548,17 +548,17 @@ def build():
 FINLEY = [(347, 4645), (434, 4738), (573, 4938), (600, 4984), (622, 5039), (636, 5102), (637, 5159), (631, 5212)]   # the highway's line under John Finley Walk (OpenStreetMap, tunnel=yes)
 
 
-def finley(q, line=None, half=11.):
+def finley(q, line=None, half=11., high=5.5):
     """John Finley Walk: the promenade that covers the FDR Drive along Carl Schurz Park, so that the highway doesn't lie open beside the park. The line is mapped; the width (22 m), the height (5.5 m),
     the openings to the river and the paving are by eye. On the flat map the park doesn't climb to it: its side to the park is a plain wall."""
     line = FINLEY if line is None else line; s = Solid(); o = np.array(line, float).mean(0); l = shapely.LineString(np.array(line, float) - o); wall, top, dark, rail = tone('8d8a84', 'stone'), tone('a39f96', 'stone'), tone('1c1d1f', 'matt'), tone('3a3d40', 'metal')
-    ring = shapely.get_coordinates(l.buffer(half, cap_style='flat', join_style='mitre').simplify(.3).exterior)[:-1]; prism(s, ring, 0, 5.5, wall, top)
+    ring = shapely.get_coordinates(l.buffer(half, cap_style='flat', join_style='mitre').simplify(.3).exterior)[:-1]; prism(s, ring, 0, high, wall, top)
     for side, h in ((-half - .02, .0), (half + .02, 0.)):   # a railing along both edges, and on the river's side (the right, going north) the openings through which the cars see the river
         e = l.offset_curve(side * (1 - .03)); n = int(e.length / (4. if q else 2.))
-        for i in range(n): a, b = e.interpolate(i / n, True).coords[0], e.interpolate((i + .35 if q else i + .08) / n, True).coords[0]; q or s.sheet([(*a, 5.5), (*b, 5.5), (*b, 6.6), (*a, 6.6)], rail)
-        a = [e.interpolate(i / n, True).coords[0] for i in range(n + 1)]; [s.sheet([(*a[i], 6.5), (*a[i + 1], 6.5), (*a[i + 1], 6.62), (*a[i], 6.62)], rail) for i in range(n)]
+        for i in range(n): a, b = e.interpolate(i / n, True).coords[0], e.interpolate((i + .35 if q else i + .08) / n, True).coords[0]; q or s.sheet([(*a, high), (*b, high), (*b, high + 1.1), (*a, high + 1.1)], rail)
+        a = [e.interpolate(i / n, True).coords[0] for i in range(n + 1)]; [s.sheet([(*a[i], high + 1.), (*a[i + 1], high + 1.), (*a[i + 1], high + 1.12), (*a[i], high + 1.12)], rail) for i in range(n)]
     e = l.offset_curve(-half - .06); n = int(e.length / 9.)
-    for i in range(n): a, b = e.interpolate((i + .2) / n, True).coords[0], e.interpolate((i + .8) / n, True).coords[0]; s.sheet([(*a, .6), (*b, .6), (*b, 4.2), (*a, 4.2)], dark)
+    for i in range(n): a, b = e.interpolate((i + .2) / n, True).coords[0], e.interpolate((i + .8) / n, True).coords[0]; s.sheet([(*a, .6), (*b, .6), (*b, high - 1.3), (*a, high - 1.3)], dark)
     return s
 
 
@@ -573,7 +573,7 @@ NATIONS = [(-1530.2, 2007.1), (-1280.2, 2402.6)]   # moved 5 m inland and 32 m w
 
 _eleventh = build
 def build():
-    _eleventh(); o = np.array(NATIONS, float).mean(0); two('united nations deck', lambda q: finley(q, NATIONS, 16.), 400, 4000, float(o[0]), float(o[1]), level=False)
+    _eleventh(); o = np.array(NATIONS, float).mean(0); two('united nations deck', lambda q: finley(q, NATIONS, 16., 11.5), 400, 4000, float(o[0]), float(o[1]), level=False)   # higher: buses and lamps of the highway stood through a deck of 5.5 m, because the map carries parts of the highway 6 to 7 m up here
 
 
 # ---- twelfth part: the Brooklyn Heights Promenade over the Brooklyn-Queens Expressway ----
