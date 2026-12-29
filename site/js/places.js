@@ -14,11 +14,11 @@ const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY:
 
 const PLACE = `
 #define PLACED
-attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
+attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen, vFair; varying vec3 vEye; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   /** Cloth in the wind: it hangs from its pole at x = 0. */
   vec3 waved(vec3 p) { float t = uNow * 3.1 + more.y * .7, a = min(p.x, 1.); p.z += a * (.17 * sin(p.x * 4.2 - t) + .07 * sin(p.x * 9.1 - t * 1.7 + p.y * 2.)); p.y -= p.x * p.x * .10 + a * .05 * sin(p.x * 3. - t * .8); return p; }`;
-const LOOK = `varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uDay, uNow; uniform vec3 uHaze, uSkyTop;
+const LOOK = `varying float vFair; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uDay, uNow; uniform vec3 uHaze, uSkyTop;
   float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float cloud(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(dice(i), dice(i + vec3(1,0,0)), f.x), mix(dice(i + vec3(0,1,0)), dice(i + vec3(1,1,0)), f.x), f.y), mix(mix(dice(i + vec3(0,0,1)), dice(i + vec3(1,0,1)), f.x), mix(dice(i + vec3(0,1,1)), dice(i + 1.), f.x), f.y), f.z); }
   /** Noise with bumps \`size\` metres wide, which fades to its middle where a pixel is too large for it. */
@@ -34,7 +34,7 @@ function placed(m, uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', `vec3 way = normal; if (tint.a * 255. > ${MADE.FLAG - .5} && tint.a * 255. < ${MADE.FLAG + .5}) { float t = uNow * 3.1 + more.y * .7; way = normalize(vec3(-.6 * cos(position.x * 4.2 - t) * min(position.x * 2., 1.), 0., 1.)) * sign(normal.z); } vec3 objectNormal = turned(way);`)
-      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = vec4(more.x, mod(more.y, 512.), more.zw); vOwn = position * spot.w; vRaw = position; { vec3 e = cameraPosition - (modelMatrix * vec4(spot.x, more.x, spot.y, 1.)).xyz; float c = cos(spot.z), s = sin(spot.z); vEye = vec3(e.x * c - e.z * s, e.y, e.z * c + e.x * s); } vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open;`);
+      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = vec4(more.x, mod(more.y, 512.), more.zw); vOwn = position * spot.w; vRaw = position; { vec3 e = cameraPosition - (modelMatrix * vec4(spot.x, more.x, spot.y, 1.)).xyz; float c = cos(spot.z), s = sin(spot.z); vEye = vec3(e.x * c - e.z * s, e.y, e.z * c + e.x * s); } vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open; { vec2 at = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; vFair = step(abs(at.x + 2640.), 620.) * step(abs(at.y - 17330.), 260.); }`);
     if (own) { s.vertexShader = s.vertexShader.replace(/vec3 way = normal;[^\n]*/, ''); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <map_fragment>', `if (vTint.a > ${MADE.WATER - .5} && vTint.a < ${MADE.SPRAY + .5}) discard;`); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
         if (vMore.w > 0. && vOwn.y < -.02) { vec3 hole = vEye + (vOwn - vEye) * (vEye.y / (vEye.y - vOwn.y)); if (abs(hole.x) > floor(vMore.w) * .05 || abs(hole.z) > fract(vMore.w) * 100.) discard; }   // what is sunk into the ground shows only through its own hole
@@ -71,6 +71,9 @@ function placed(m, uniforms) {
       .replace('#include <opaque_fragment>', `
         { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz);
           if (night > 0.) { glow += base * vec3(1., .66, .34) * night * (.05 + .13 * max(n.y, 0.)); if (vMore.y > ${NIGHT - .5} && made != ${MADE.LEAF}) glow += base * vec3(1., .80, .55) * night * vOpen * (.24 + .46 * max(dot(n, normalize(vec3(-v.x, -.55, -v.z))), 0.)); }   // the street's lamps, and floodlights from below
+          if (night > 0. && vFair > .5) {   // a fairground at night: every ride floodlit in its own colour, and rows of bulbs along the steel. Made up: where the bulbs sit.
+            glow += base * vec3(1., .86, .66) * night * (.30 + .40 * vOpen);
+            if (made == ${MADE.METAL} || vMore.y > ${NIGHT - .5}) { float along = dot(vOwn, vec3(1.1, 1.3, .9)) / .55, dots = pow(.5 + .5 * cos(6.2832 * along), 8.), far = smoothstep(.04, .22, fine); glow += vec3(1., .84, .52) * night * mix(1.5 * dots, .40, far) * (made == ${MADE.METAL} ? 1. : .55) * (.65 + .35 * sin(uNow * 2.2 + floor(along) * 1.7)); } }
           if (shine > 0.) { vec3 r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.), open = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.) * uDay; vec3 seen = mirrored(r) * (.35 + .65 * vOpen), sun = vec3(1., .92, .78) * open * pow(max(dot(r, uSunWay), 0.), made == ${MADE.WATER} ? 160. : 22.);
             if (made == ${MADE.WATER}) { float high = smoothstep(25., 160., cameraPosition.y) * uDay; seen = mix(seen, vec3(dot(seen, vec3(.30, .55, .15))) * vec3(.80, .98, 1.) * .40, high * .9); }   // from the air a basin shows its dark bottom, not the blue of the sky, as in water.js
             if (made == ${MADE.GOLD}) outgoingLight = outgoingLight * .75 + pow(vTint.rgb, vec3(2.2)) * (seen * 1.05 + sun * 1.5); else if (made == ${MADE.BRONZE}) outgoingLight += (seen * .16 * (.35 + edge) + sun * .22) * shine; else { outgoingLight = mix(outgoingLight, seen, clamp(shine * (.12 + .60 * edge), 0., .95)); outgoingLight += sun * shine * .5; } }
