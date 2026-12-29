@@ -33,18 +33,18 @@ export class Streets {
     for (const r of rings) for (let i = 0, n = r.length; i < n; i += 2) this.solid.add(r[i], r[i + 1], r[(i + 2) % n], r[(i + 3) % n]);
   }
   /** What each wall of an outline is, and how wide its front is; null if none of them looks onto a street. With a shop downstairs its windows are in the front, and around the corner if that street is as busy or the wall short: not in the alley behind. */
-  of(r, shop) {
+  of(r, shop, reach = FAR) {
     const n = r.length / 2, walls = [], out = new Uint8Array(n); let shared = null;
     for (let q = 0; q < n; q++) {
-      const e = (q + 1) % n, dx = r[e * 2] - r[q * 2], dy = r[e * 2 + 1] - r[q * 2 + 1], l = hypot(dx, dy); if (l < .3) continue; const u = dy / l, v = -dx / l, w = { q, l, u, v, x: (r[q * 2] + r[e * 2]) / 2, y: (r[q * 2 + 1] + r[e * 2 + 1]) / 2, d: FAR, rank: 3, next: false }; walls.push(w); if (l < 1.2) continue;
+      const e = (q + 1) % n, dx = r[e * 2] - r[q * 2], dy = r[e * 2 + 1] - r[q * 2 + 1], l = hypot(dx, dy); if (l < .3) continue; const u = dy / l, v = -dx / l, w = { q, l, u, v, x: (r[q * 2] + r[e * 2]) / 2, y: (r[q * 2 + 1] + r[e * 2 + 1]) / 2, d: reach, rank: 3, next: false }; walls.push(w); if (l < 1.2) continue;
       if (l > 4) { const near = s => this.solid.hit(w.x + dx * s + u * .03, w.y + dy * s + v * .03, u, v, .9) < .9; if (near(-.3) && near(.3)) { w.next = true; shared ||= w; continue; } }
-      const d = this.roads.hit(w.x, w.y, u, v, FAR); if (d >= FAR) continue; const o = this.roads.which, L = this.roads.lines, a = L[o + 2] - L[o], b = L[o + 3] - L[o + 1]; if (abs(a * u + b * v) > .5 * hypot(a, b)) continue;   // it must run along the wall
+      const d = this.roads.hit(w.x, w.y, u, v, reach); if (d >= reach) continue; const o = this.roads.which, L = this.roads.lines, a = L[o + 2] - L[o], b = L[o + 3] - L[o + 1]; if (abs(a * u + b * v) > .5 * hypot(a, b)) continue;   // it must run along the wall
       if (this.solid.hit(w.x + u * .15, w.y + v * .15, u, v, d) >= d - 1) { w.d = d; w.rank = this.lanes[o / 4 * 5 + 4]; }
     }
-    const open = walls.filter(w => w.d < FAR); if (!open.length) return null; const short = min(...open.filter(w => w.l > 3).map(w => w.l), 99);
+    const open = walls.filter(w => w.d < reach); if (!open.length) return null; const short = min(...open.filter(w => w.l > 3).map(w => w.l), 99);
     // The door is in the wall across from none of the neighbours, near the street, and rather in the narrow end of a house; of several that look the same way in the widest.
     const good = w => -w.d * .12 - (w.l > short * 1.35 && w.l > 9 ? 1.6 : 0) + (shared && abs(w.u * shared.u + w.v * shared.v) < .4 ? 2 : 0) + min(w.l, 8) * .25 - min(w.rank, 3) * (shop ? 1.4 : .5); let best = open[0]; for (const w of open) if (good(w) > good(best)) best = w;
-    for (const w of walls) { if (w.d < FAR) out[w.q] = shop && (w === best || w.u * best.u + w.v * best.v > .5 || w.u * best.u + w.v * best.v > -.5 && (w.rank <= best.rank && w.l < 30 || w.l < 9)) ? SHOPS : w === best ? FRONT : NO_DOOR; else if (w.next || open.some(o => abs(o.u * w.u + o.v * w.v) < .4)) out[w.q] = SIDE; }
+    for (const w of walls) { if (w.d < reach) out[w.q] = shop && (w === best || w.u * best.u + w.v * best.v > .5 || w.u * best.u + w.v * best.v > -.5 && (w.rank <= best.rank && w.l < 30 || w.l < 9)) ? SHOPS : w === best ? FRONT : NO_DOOR; else if (w.next || open.some(o => abs(o.u * w.u + o.v * w.v) < .4)) out[w.q] = SIDE; }
     let wide = 0; for (const w of open) if (w.u * best.u + w.v * best.v > .9) wide += w.l; return { walls: out, wide };
   }
 }
@@ -68,8 +68,8 @@ export const level = (facts, h, size = 0) => size > 320 || (facts & 4) > 0 || !s
 const red = p => p[0] < 150 && p[0] > p[2] * 1.18 && p[0] < p[2] * 2.4, cream = p => p[0] >= 150 && p[0] > p[2] * 1.12 && p[0] < p[2] * 1.8, pale = p => p[0] >= 150 && p[0] <= p[2] * 1.12, coat = p => !red(p) && !cream(p) && !pale(p);
 
 /** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
-export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
-  const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 2.6 || size > 1500) return null; if (shop ? h < 6.5 && size > 60 : !wall && !homes && h < 9 && size > 200) return [WORKS, shop ? of([2, 1]) : of([1, 2, 2, 3]), () => true]; if (h < 4) return null;   // low stores, garages and workshops
+export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b, large = false) {
+  const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 2.6 || size > 1500 && !(shop && large)) return null;   /* a large store has its row of fronts towards its parking lot, see `reach` in of() */ if (shop ? h < 6.5 && size > 60 : !wall && !homes && h < 9 && size > 200) return [WORKS, shop ? of([2, 1]) : of([1, 2, 2, 3]), () => true]; if (h < 4) return null;   // low stores, garages and workshops
   const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), hue = a * 13 % 1, clad = p => p[0] < p[2] * 1.45;
   if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : level(facts, h) ? 7 : of([0, 0, 1, 6]), clad];
   if (made === 1 || made === 2) {
