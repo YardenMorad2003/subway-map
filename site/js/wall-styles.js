@@ -79,6 +79,7 @@ const list = [
   [5, 'ranch house', { bay: 3.7, floor: 2.7, pane: [.20, .80, .34, .81], sash: [PICTURE, SLIDE], rhythm: TURNS, by: .14, over: [BOARDS, SHUTTERS], deep: .09, frame: WHITE }],
   [5, 'recent house', { bay: 3.1, floor: 2.95, pane: [.27, .73, .22, .82], sash: [SLIDE, ONE], rhythm: CENTRE, by: .12, over: FRAMED, deep: .12, frame: WHITE, balcony: 1 }],
   [5, 'two-family house, 1950s', { bay: 3.3, floor: 2.75, pane: [.18, .82, .32, .81], sash: [SLIDE, PICTURE, ONE], rhythm: ENDS, by: -.08, over: [BARE, FLAT], sill: .05, deep: .09, frame: [WHITE, METAL] }],
+  [5, 'wooden row house', { bay: 1.95, floor: 3.0, pane: [.27, .73, .20, .80], sash: [ONE, TWO], over: [BOARDS, LEDGE], crown: [WOODEN, BRACKETS], attic: 1, deep: .12, frame: [WHITE, CREAM], trim: PALE }],   // Union City, Jersey City
   // 6: works, garages, stores
   [6, 'daylight factory', { bay: 5.0, floor: 4.3, pane: [.06, .94, .27, .90], sash: STEEL, over: BARE, sill: .06, pier: .12, crown: PARAPET, deep: .22, frame: GREEN, courses: SLABS }],
   [6, 'brick mill', { bay: 2.7, floor: 4.0, pane: [.24, .76, .22, .80], sash: [NINE, STEEL], arch: LOW, where: ALL, over: SOLDIERS, crown: [PARAPET, BRACKETS], deep: .30, frame: [GREEN, DARK], pier: .10 }],

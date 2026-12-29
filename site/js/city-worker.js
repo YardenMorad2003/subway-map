@@ -16,7 +16,7 @@ import { spared } from './famous-list.js';
 import { yards } from './yards.js';
 import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
-import { PLACE, SHOPS, Streets, brick, curbs, dressed } from './street-walls.js';
+import { PLACE, SHOPS, Streets, brick, curbs, dressed, level, steep } from './street-walls.js';
 
 /** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
 class Row {
@@ -52,7 +52,7 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) { const q = (h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3; I = parts[q]; R = lids ? lids[q] : I; }
     const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, faced = along && !low && h > 2.4 ? along.of(r) : null, suited = facts ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
-    const house = looks.palette[at]?.[3] === HOUSE && h < 13 && !rowed?.[k], size = Math.abs(area(r)), sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = sign === 3 && h > 7 || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
+    const size = Math.abs(area(r)), slant = facts && steep(facts) && size < 240, house = (looks.palette[at]?.[3] === HOUSE || slant && suited) && h < 13 && !rowed?.[k], sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = facts && level(facts, h) || sign === 3 && h > 7 && !slant || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
     const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
     if (along) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f > 100 && facts & 4 ? SHOPS : f, ...spot, ...rgb, k); } }

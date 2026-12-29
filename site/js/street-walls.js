@@ -52,11 +52,16 @@ export class Streets {
 /** The share of brick among the houses of a square, for those without a record. */
 export function brick(facts) { let brick = 1, wood = 1; for (const v of facts) if ((v & 3) === 1) brick++; else if ((v & 3) === 2) wood++; return brick / (brick + wood); }
 
+/** Under a pitched roof for sure: what was built since 1985, wood or brick, and houses with a half storey. */
+export const steep = facts => facts > 127 || (facts >> 3 & 3) === 3;
+/** Old wooden or brick houses of three whole storeys have flat roofs there: so the state's photo of 2020 shows in Jersey City, Union City, North Bergen and Newark. */
+export const level = (facts, h) => !steep(facts) && (facts & 3) > 0 && (facts >> 3 & 3) < 2 && h > 8.4;
+
 /** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
 export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
   const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 4 || size > 1500) return null;
   const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), red = p => p[0] < 150 && p[0] > p[2] * 1.18, clad = p => p[0] < p[2] * 1.45;
-  if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : of([0, 0, 1, 6]), clad];
+  if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : level(facts, h) ? 7 : of([0, 0, 1, 6]), clad];
   if (made === 1 || made === 2) {
     if (h < 17 && wide < 9.6 && size < 260 && homes < 3) return [ROW, age === 3 ? of([10, 10, 8]) : age === 2 ? of([9, 8, 7]) : h < 7.5 ? of([8, 7, 0]) : of([2, 3, 7, 5, 2, 8, 1]), a < .74 ? red : a < .9 ? p => p[0] < 150 : () => true];
     if (!homes && !shop) return null;
