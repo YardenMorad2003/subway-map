@@ -11,7 +11,7 @@ import { FINE as SMALL, REACH, Reliefs } from './relief-shapes.js';
 import { likely as usual, together } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
 import { roads as ways, streets } from './street-shapes.js';
-import { lanes as drives, suburb } from './suburb-streets.js';
+import { lanes as drives, middles, suburb } from './suburb-streets.js';
 import { farCars } from './far-cars-data.js';
 import { keep, places } from './front-places.js';
 import { distant, great, plan, raised } from './bridge-shapes.js';
@@ -55,15 +55,15 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) { const q = (h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3; I = parts[q]; R = lids ? lids[q] : I; }
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, faced = along && !low && h > 2.4 ? along.of(r, facts & 4) : doors && !low && h > 2.4 && Math.abs(area(r)) > 45 ? towards(r, doors[k >> 1] >> (k & 1) * 4 & 15) : null, suited = street ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
-    const size = Math.abs(area(r)), slant = facts && steep(facts) && size < 240, house = (looks.palette[at]?.[3] === HOUSE || slant && suited) && h < 13 && !rowed?.[k], sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = street && level(facts, h, size) || sign === 3 && h > 7 && !slant || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, town = street && (!street.only || facts & 4), faced = along && town && !low && h > 2.4 ? along.of(r, facts & 4) : doors && !low && h > 2.4 && Math.abs(area(r)) > 45 ? towards(r, doors[k >> 1] >> (k & 1) * 4 & 15) : null, suited = town ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
+    const size = Math.abs(area(r)), slant = facts && steep(facts) && size < 240, house = (looks.palette[at]?.[3] === HOUSE || slant && suited) && h < 13 && !rowed?.[k], sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = town && level(facts, h, size) || sign === 3 && h > 7 && !slant || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
     const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
-    if (along) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f, ...spot, ...rgb, k); } }
+    if (along && town) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f, ...spot, ...rgb, k); } }
     const apart = i => {   // a wall that differs from its neighbours has corners of its own
       const place = PLACE[faced.walls[i]], o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, 0, z, x, top, z); paint(W, L, at, tone, 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
     };
-    if (faced && along) for (let i = 0; i < n; i++) apart(i);
+    if (faced && along && town) for (let i = 0; i < n; i++) apart(i);
     else {
       for (let i = 0; i < n; i++) {
         const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
@@ -180,7 +180,7 @@ function load(url) {
 /** Is this the file of the large houses alone, which are seen from afar? */
 const large = url => /\/f\/[^/]*$/.test(url);
 /** What street-walls.js needs for a square: the byte of each house from site/data/fronts-nj.json, the share of brick among them, and the streets. */
-async function town(file, cell, url, lanes) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; if (!own) return null; const facts = await unzip(own), near = all[cell] ? await unzip(all[cell]) : facts; return { cell, facts, brick: brick(near), lanes: large(url) ? null : lanes }; }
+async function town(file, cell, url, lanes) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; if (!own) return null; const facts = await unzip(own), near = all[cell] ? await unzip(all[cell]) : facts; return { cell, facts, brick: all.only ? .35 : brick(near), lanes: large(url) ? null : lanes, only: !!all.only }; }   // only: in the suburbs just the houses with a shop are known (tools/suburbs/shops.py), the others stay as they were
 /** The bytes for the roofs of a square, and what colours they stand for. */
 async function colours(file, cell, url) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; return own ? [await unzip(own), all.palette] : []; }
 
@@ -222,10 +222,11 @@ const AREA = 2000, joined = tiles => {
 };
 /** The shapes for the shadows from afar, and those of the skyline, which say in `which` for which tiles of icons() they stand. The last that is asked about the drawn towers, only on computers. */
 const thrown = async raw => { const [list, v, last, styles, whose] = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return [...casts(list, v, last), ...whose ? casts(list, v, last, 8, 10) : [], ...whose ? skyline(list, v, last, styles, whose.map(a => a.who)).flatMap((g, i) => g ? [{ ...g, which: whose[i].which, box: whose[i].box }] : []) : []]; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, doors, size = 700, took, relief } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, doors, streets: lines, size = 700, took, relief } }) => {
   if (took) { ahead -= took; onward?.(); return; }
   if (kind === 'relief') { try { const out = carve(reliefs, relief), move = [...out.parts || [], out.cells || {}].flatMap(p => Object.values(p).filter(a => a?.buffer).map(a => a.buffer)); postMessage({ id, out, size: 0 }, move); } catch (e) { postMessage({ id, error: String(e) }); } return; }
   if (few) most = 6; try {
+    if (lines && !lanes) lanes = await load(lines).then(async all => all[cell] ? middles(await unzip(all[cell])) : new Float32Array(0), () => new Float32Array(0));   // the streets of a square of the suburbs, for the fronts of its shops
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes), await doorsOf(doors, cell)); };
     const file = (kind === 'solids' || kind === 'casts') && towers ? {} : await (what ? spans.get(url) || spans.set(url, load(url)).get(url) : load(url)), raw = cell ? file[cell] : file, known = looks.by[by];
