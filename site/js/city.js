@@ -111,7 +111,7 @@ ${ROOF}
           vec3 real = vec3(0.);
           if (uReal > 0. || vKind == ${OWN}. && uDay < 1.) {   // also for the lights of the plain look
             #ifdef OWN
-            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(vPaint.g * 255. + .5) / 16384., own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
+            if (vKind == ${OWN}.) { vec2 own = vec2(dot(vBy.xz, t), vWall.y); real = styled(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5), floor(vPaint.r * 255. + .5) / 64. + floor(floor(vPaint.g * 255. + .5) / 4.) / 4096., int(vPaint.g * 255. + .5) & 3, own, fwidth(own), face, fn); real = upright ? wallAbove(real, .8, true) : real; }
             else if (upright) real = wallAbove(vPaint, vHouse, false);
             #else
             if (upright) real = wallAbove(facade(at, wide, face, fn, run), vHouse, vKind == 3.);
