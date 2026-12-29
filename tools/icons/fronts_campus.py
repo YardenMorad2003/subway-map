@@ -7,7 +7,7 @@ build.py calls fronted() right after fronts_bronx.fronted(), whose recipes are u
 Where each front comes from: LIST is the materials in the Landmarks Preservation Commission's list of designated buildings; MEM is memory alone, with no photograph at hand that day.
 These buildings are well known and much photographed, but nothing here was checked against a picture: take every entry as a careful guess. Widths, heights of floors and exact shades are by eye.
 """
-from fronts_east import masonry, MINE
+from fronts_east import masonry, curtain, MINE
 from fronts_bronx import banded, grid, tinted, PALE, LIME
 
 LIST = "the Landmarks Commission's list of designated buildings"
@@ -41,7 +41,9 @@ COLUMBIA.update({
 })
 
 G = (LIST + ' (stone and terra cotta, 1897 to 1907)', '', 'dark Manhattan schist with white terra cotta round every opening, as the college is known: the widths')
-CCNY = {n + ', City College': (*G, gothic()) for n in ('Shepard Hall', 'Compton-Goethals Hall', 'Wingate Hall', 'Baskerville Hall', 'Townsend Harris Hall')}
+CCNY = {n + ', City College': (*G, gothic()) for n in ('Compton-Goethals Hall', 'Wingate Hall', 'Baskerville Hall', 'Townsend Harris Hall')}
+# Shepard Hall is a Gothic hall, not a house of flats: tall pointed windows in pairs between piers of dark schist, white terra cotta round them and as a line under the roof. The heights and widths are by eye (job of the eleventh helping).
+CCNY['Shepard Hall, City College'] = (LIST + ' (stone and terra cotta, 1897 to 1907)', '', 'tall windows in pairs between dark piers, as the hall is known from memory: their number, widths and heights', masonry('4f4c48', 4.8, 7.2, n=2, gap=.3, x=(.27, .73), y=(.12, .8), sill=WHITE, glass='2b3035', deep=.6, gloss=.15, shine=.1, base=(3.6, '56534e', dict(bay=4.4, floor=3.6, x=(.32, .68), y=(.3, .78), deep=.5, glass='2b3035')), cap=(WHITE, .7)))
 
 HOSPITALS = {
     'NewYork-Presbyterian Weill Cornell': (MEM, '', 'the New York Hospital of 1932: pale grey brick, narrow windows between piers that run from foot to roof and end in pointed arches: from memory', piers('b1aea5', sill='9c9990')),
@@ -80,7 +82,20 @@ MORE = {
     'Bronx County Courthouse': (LIST + ' (limestone, 1931 to 1933)', '', 'windows in upright strips between limestone piers, a foot of darker granite: from memory', piers('aea798', 2.6, sill='6f7472', base=(5., '8f8a86'), cap=('aea798', 1.2))),
 }
 
-TABLE = {**COLUMBIA, **CCNY, **HOSPITALS, **FORDHAM, **SCHOOLS, **MORE}
+# The last job of the night: best-known buildings of Newark, Staten Island and the Bronx that still had a front by type. No photo was looked at: all from memory, numbers, widths and shades by eye.
+M2 = (MEM, '')
+LATE = {
+    'Newark Penn Station': (*M2, 'pale limestone, tall windows of the waiting room between piers: from memory', piers('b5ad9c', 4.2, sill='6a6f70', base=(4.5, 'a39c8d'), cap=('b5ad9c', 1.))),
+    'Hahne & Co.': (*M2, 'the old department store: red-brown brick, wide windows, show windows at the foot, limestone lines: from memory', masonry('6c493f', 5., None, n=2, gap=.25, x=(.14, .86), y=(.2, .84), sill=TRIM, deep=.4, base=(5., TRIM, dict(bay=5., floor=5., x=(.08, .92), y=(.08, .86), deep=.6)), cap=(TRIM, 1.))),
+    'Military Park Building': (*M2, 'an office tower of the 1920s: buff brick over a limestone foot, single windows: from memory', masonry('a08c72', 2.6, None, x=(.3, .7), y=(.22, .8), sill=TRIM, deep=.35, base=(8., TRIM, dict(bay=5.2, floor=4., x=(.2, .8), y=(.12, .86))), cap=(TRIM, 1.2))),
+    'Federal courthouse and post office, Newark': (*M2, 'limestone, tall windows between piers above a plain foot: from memory', piers('b3ac9d', 3.6, sill='6c7070', base=(4.5, 'a8a192'), cap=('b3ac9d', 1.2))),
+    'Rodino Federal Building': (*M2, 'a slab of the 1960s: a pale concrete grid with a deep window in every field: from memory', grid('b4afa4', 1.9)),
+    '80 Park Plaza': (*M2, 'pale precast bands and dark ribbons of glass: from memory', banded('b9b4a8', glass='2c3338', y=(.38, .9), bay=1.5)),
+    'One Gateway Center': (*M2, 'dark bronze glass in a dark frame, upright lines: from memory', curtain('3a3632', '2e2b28', 1.5, None, y=(.3, .96), spandrel='33302c', shine=.3, gloss=.85)),
+    'Two Gateway Center': (*M2, 'dark glass in a dark frame, like its neighbour: from memory', curtain('3a3836', '2e2c2a', 1.5, None, y=(.3, .96), spandrel='33312e', shine=.3, gloss=.85)),
+}
+
+TABLE = {**COLUMBIA, **CCNY, **HOSPITALS, **FORDHAM, **SCHOOLS, **MORE, **LATE}
 
 
 def fronted(all_):

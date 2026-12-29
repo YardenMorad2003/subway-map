@@ -26,10 +26,10 @@ def grouped(name, width, n, window, gap, wall, **more):
 
 def outward(b, p, n):
     """1 or -1: the city's model turns the faces of some buildings over, so the side with the higher roof beside a wall counts as inside."""
-    t = np.array([-n[1], n[0]]); u = p[:, :2] @ t; votes = 0
-    for a in (.2, .5, .8):
-        m = p[0, :2] + t * (u.min() + a * np.ptp(u) - u[0])
-        for d in (.5, 2., 4.): high = [max((r[:, 2].max() for r, g in b.lids if g.contains(shapely.Point(m + s * d * n))), default=0) for s in (1, -1)]; votes += np.sign(high[1] - high[0])
+    t = np.array([-n[1], n[0]]); u = p[:, :2] @ t
+    if not b.lids: return 1
+    at = np.array([p[0, :2] + t * (u.min() + a * np.ptp(u) - u[0]) + s * d * n for a in (.2, .5, .8) for d in (.5, 2., 4.) for s in (1, -1)]); over = shapely.contains_xy(np.array([g for _, g in b.lids], object)[:, None], at[None, :, 0], at[None, :, 1])
+    high = np.where(over, np.array([r[:, 2].max() for r, _ in b.lids])[:, None], 0).max(0); votes = np.sign(high[1::2] - high[::2]).sum()
     return 1 if votes >= 0 else -1
 
 
