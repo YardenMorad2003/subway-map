@@ -29,7 +29,7 @@ def main():
     work, site = sys.argv[1:3]
     if work == 'list':   # the files were copied in: only name them in the index
         index = json.load(open(f'{site}/w/index.json')); index['yards'] = sorted(f[2:-5] for f in os.listdir(f'{site}/w') if f.startswith('y_')); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':')); print(len(index['yards']), 'files of yards'); return
-     segs = [s for s in pickle.load(open(f'{work}/segs.pkl', 'rb')) if s['sort'] <= 5]
+    segs = [s for s in pickle.load(open(f'{work}/segs.pkl', 'rb')) if s['sort'] <= 5]
     for s in segs: s['g'] = shapely.LineString(s['c'])
     own = {P2(s['c'][len(s['c']) // 2]) for s in segs}; shapes = shapely.polygons([shapely.LinearRing(h) for h in S.houses(site, {(i + a, j + b) for i, j in own for a in (-1, 0, 1) for b in (-1, 0, 1)})]); shapes = shapes[shapely.is_valid(shapes)]
     area = shapely.area(shapes); mids = shapely.get_coordinates(shapely.centroid(shapes)); print(len(shapes), 'houses,', len(segs), 'streets')
