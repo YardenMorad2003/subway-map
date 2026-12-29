@@ -6,7 +6,7 @@ import { createRequire } from 'module'; const { chromium } = createRequire(proce
 const a = process.argv.slice(2), take = name => { const i = a.indexOf('--' + name); return i < 0 ? null : a.splice(i, 2)[1]; }, missing = +take('missing') || 0, seed = +take('seed') || 1, phone = a.includes('--phone'), views = a.filter(v => v[0] === '[').map(v => JSON.parse(v));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), size = phone ? { width: 390, height: 760 } : missing ? { width: 640, height: 420 } : { width: 1200, height: 800 };
 const p = await b.newPage({ viewport: size, ...(phone ? { isMobile: true, hasTouch: true } : {}) }); p.on('pageerror', e => console.log('page error: ' + e.message)); p.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 300)); });
-await p.goto(`${process.env.BASE || 'http://localhost:8080'}/?still&at=1797960600`); await p.waitForFunction('window.subway && window.subway.city.icons.children.length > 3', null, { timeout: 60000 });
+await p.goto(`${process.env.BASE || 'http://localhost:8080'}/?still&at=1797960600${process.env.MORE || ""}`); await p.waitForFunction('window.subway && window.subway.city.icons.children.length > 3', null, { timeout: 60000 });
 await p.evaluate(() => { const gl = window.subway.renderer.getContext(); window.paint = on => { for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) if (on) delete gl[k]; else gl[k] = () => {}; }; window.paint(false); });
 const go = async v => {
   await p.evaluate(v => { const s = window.subway; s.look(v[0], v[1], v[3], v[4], v[5], v[2]); s.frame(performance.now(), true); }, v);
