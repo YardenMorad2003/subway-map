@@ -29,6 +29,7 @@ const KINDS = {
   ground: 'float h_ = hillAt(w_.xz, false);', span: 'float h_ = hillAt(w_.xz, true);',
   wall: 'float h_ = levelAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); if (position.y <= .01) h_ = min(h_, hillAt(w_.xz, false));',
   house: 'float h_ = hillAt(w_.xz, false); vec2 p_ = padAt(w_.xz); if (p_.y > 0.) h_ = mix(h_, w_.y <= .06 ? min(p_.x, h_) : p_.x, p_.y);',
+  place: 'float h_ = hillAt(w_.xz, false); if (more.y >= 512.) { float o_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); h_ = position.y <= .01 ? min(h_, o_) : o_; }',   // places.js: a part marked level (a terrace, a house in a park) stands as a whole on the ground at its middle, its feet reach down
 };
 const LIFT = kind => `
   hShade_ = 1.; if (hMore.y > 0. && gl_Position.xyz != vec3(2.)) { vec4 g_ = gl_Position; vec3 v_ = vec3((g_.x - hLens.z * g_.w) / hLens.x, (g_.y - hLens.w * g_.w) / hLens.y, -g_.w), w_ = hEye.xyz + hRight.xyz * v_.x + hUp.xyz * v_.y + hBack.xyz * v_.z; ${KINDS[kind]} hShade_ -= shadeAt(vec3(w_.x, h_ + w_.y, w_.z));
@@ -54,15 +55,15 @@ export class Hills {
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define ON_HOUSE') ? 'house' : 'ground') + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground') + text.slice(end);
   }
-  /** Reads the heights, in small steps, so that the map does not stand still meanwhile; until they are there the map is drawn flat. */
   /** The half of a program that colours the pixels: what a hill shades is darker. */
   dimmed(text) {
     const main = text.search(/void\s+main\s*\(/); if (main < 0 || !text.includes('gl_FragColor')) return text; let end = text.indexOf('{', main), deep = 0; if (end < 0) return text;
     for (; end < text.length; end++) { const c = text[end]; if (c === '{') deep++; else if (c === '}' && !--deep) break; } if (end >= text.length) return text;
     return text.slice(0, main) + (text.includes('#define varying') ? 'varying' : 'in') + ' float hShade_;\n' + text.slice(main, end) + '\n  gl_FragColor.rgb *= hShade_;\n' + text.slice(end);
   }
+  /** Reads the heights, in small steps, so that the map does not stand still meanwhile; until they are there the map is drawn flat. */
   async load(url) {
     const all = new Uint8Array(await fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), cut = all.indexOf(10), areas = JSON.parse(new TextDecoder().decode(all.subarray(0, cut)));
     const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), { gl } = this, grids = []; let from = 0, busy = performance.now();
