@@ -25,6 +25,8 @@ for (const k of only.length ? only : index.g) {
   const at = (x, y) => x < 0 || y < 0 || x >= CELL || y >= CELL ? -1 : map[Math.floor(y / PX) * N + Math.floor(x / PX)];
   let both = 0; for (let q = 0; q < N * N; q++) if (map[q] === 3) both++; total['road under a building, m2'] = (total['road under a building, m2'] || 0) + Math.round(both * PX * PX);
   const things = []; for (let q = 0; q < s.along.length; q += 5) things.push(s.along.slice(q, q + 4));
+  // City streets have no firs: a needle tree (kind 6 in the fourth byte) with a road within 4 m, so on the sidewalk, is one of the list's hollies and pines, or a guess from the land cover.
+  const fir = (x, y, kind) => { if ((kind >> 4 & 7) !== 6) return false; for (const d of [2, 4]) for (let a = 0; a < 8; a++) if (at(x + Math.cos(a * Math.PI / 4) * d, y + Math.sin(a * Math.PI / 4) * d) === 1) return true; return false; };
   // Subway stairs are 4.8 m long behind the point they are stored at: how much of them lies in a building, or in the road.
   const stairs = (x, y, turn, what) => { let n = 0, bad = 0; for (let u = -4.7; u <= .05; u += .475) for (const w of [-1, 0, 1]) { const v = at(x + Math.cos(turn) * u - Math.sin(turn) * w, y + Math.sin(turn) * u + Math.cos(turn) * w); if (v < 0) continue; n++; if (v & what) bad++; } return n ? bad / n : 0; };
   if (fix) {
@@ -42,7 +44,7 @@ for (const k of only.length ? only : index.g) {
     }
     const t = pack('t', k); if (t) {
       const { n, x: tx, y: ty, kind } = felled(raw(t)), keep = []; let any = false; for (let q = 0; q < n; q++) {
-        const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL; if (at(x, y) < 1) { keep.push([tx[q], ty[q], kind[q]]); continue; }
+        const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL; if (fir(x, y, kind[q])) { kind[q] = kind[q] & 143 | [5, 2, 0, 3, 5, 4][(tx[q] * 7 + ty[q] * 13) % 6] << 4; any = true; moved['fir beside a road made a leaf tree'] = (moved['fir beside a road made a leaf tree'] || 0) + 1; } if (at(x, y) < 1) { keep.push([tx[q], ty[q], kind[q]]); continue; }
         any = true; const to = settle(at, x, y, .8, 6) || settle(at, x, y, .4, 4); moved[to ? 'tree moved' : 'tree left out'] = (moved[to ? 'tree moved' : 'tree left out'] || 0) + 1; if (to) keep.push([...to.map(v => Math.min(4095, Math.round(v / CELL * 4096))), kind[q]]);
       }
       if (any) { const m = keep.length, out = new Uint8Array(m * 5), step = c => keep.forEach((r, q) => { const d = r[c] - (q ? keep[q - 1][c] : 0), v = d >= 0 ? 2 * d : -2 * d - 1; out[m * 2 * c + q] = v & 255; out[m * (2 * c + 1) + q] = v >> 8; }); step(0); step(1); keep.forEach((r, q) => out[m * 4 + q] = r[2]); put('t', k, deflate(out)); }
@@ -58,7 +60,7 @@ for (const k of only.length ? only : index.g) {
   const cars = things.filter(v => LONG[v[0]]), net = new Map(); for (const c of cars) { const key = Math.floor(c[1] / 8) + '_' + Math.floor(c[2] / 8); (net.get(key) || net.set(key, []).get(key)).push(c); }
   for (const c of cars) { let near = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of net.get(Math.floor(c[1] / 8) + a + '_' + (Math.floor(c[2] / 8) + b)) || []) if (e !== c) near = Math.min(near, Math.hypot(e[1] - c[1], e[2] - c[2])); count('car touching another', near < 3.4, X + c[1], Y + c[2], -near); }
   for (let q = 0; q < s.place.length; q += 4) { const [x, y, turn, long] = s.place.slice(q, q + 4), kind = s.sort[q / 4 * 3]; let off = 0, n = 0, in_ = 0; for (let u = -.48; u < .5; u += .08) { const v = at(x + Math.cos(turn) * u * long, y + Math.sin(turn) * u * long); if (v < 0) continue; n++; if (!(v & 1)) off++; if (v & 2) in_++; } if (n) { count('paint off the road, kind ' + kind, off / n > .15, X + x, Y + y, off / n * long); count('paint under a building', in_ / n > .1, X + x, Y + y, in_ / n * long); } }
-  const t = pack('t', k); if (t) { const { n, x: tx, y: ty } = felled(raw(t)); for (let q = 0; q < n; q++) { const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL, v = at(x, y); let deep = v & 1 && v >= 0; if (deep) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!(at(x + u, y + w) & 1)) deep = 0; count('tree in the road', deep, X + x, Y + y, 1); count('tree in a building', v & 2 && v >= 0, X + x, Y + y, 1); } }
+  const t = pack('t', k); if (t) { const { n, x: tx, y: ty, kind: sort } = felled(raw(t)); for (let q = 0; q < n; q++) { const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL, v = at(x, y); if ((sort[q] >> 4 & 7) === 6) count('fir beside a road', fir(x, y, sort[q]), X + x, Y + y, 1); let deep = v & 1 && v >= 0; if (deep) for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!(at(x + u, y + w) & 1)) deep = 0; count('tree in the road', deep, X + x, Y + y, 1); count('tree in a building', v & 2 && v >= 0, X + x, Y + y, 1); } }
 }
 for (const k of Object.keys(total)) { const l = (worst[k] || []).sort((a, b) => b[0] - a[0]); console.log(`${k}: ${wrong[k] || 0} of ${total[k]}`, l.length ? '  e.g. ' + [0, .1, .5].map(f => l[Math.floor(f * (l.length - 1))]).map(v => `[${v[1]}, ${v[2]}]`).join(' ') : ''); }
 if (fix) { for (const [f, v] of changed) fs.writeFileSync(site + f, JSON.stringify(v)); console.log(changed.size, 'files changed:', moved); }

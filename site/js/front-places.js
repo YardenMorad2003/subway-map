@@ -3,9 +3,10 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 import { bytes } from './bytes.js';
-import { NO_DOOR, PORCH, pack, pave, plan } from './rowhouses.js';
+import { NO_DOOR, PORCH, pack, pave, plan, rowLuck } from './rowhouses.js';
 import { pane, trimOf, wallColour } from './walls-same.js';
 import { THREES, styleOf } from './wall-styles.js';
+import { behind } from './rear.js';
 export const SHOP = 17;   // numbers for each wall with shops, for shops.js: where its end is, x and y; the way along it, x and y; length; top of the shops; height; face and seed as in facade.js; kind; colour; metres to the curb; 1 under a sidewalk shed; which units have room for an awning, a bit each; 1 with tables outside
 export const [STEP, HOOD, AWNING, CANOPY, SHED, ESCAPE, LADDER, BLADE, HOUSING, PIPE, COOLER, PLANT, BAGS, BIN, HATCH, TABLE] = Array.from({ length: 16 }, (_, i) => i);
 export const ROW = 10;   // numbers for each thing: kind, x, y, height, angle, depth, height and width to stretch it to, a number of its own, colour
@@ -67,7 +68,7 @@ export async function places(cell, make, ground, real, about = null) {
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };
   const cafes = pairs(real?.cafes?.[cell], 3), tables = new Map(); for (const [x, y, many] of cafes) tables.set(key(x, y), [...tables.get(key(x, y)) || [], [x, y, many]]);
   for (let i = 0; i < w.length;) {   // a building at a time
-    const id = w[i + 13], own = []; for (; i < w.length && w[i + 13] === id; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.high > 2.6 && v.kind < 8.5) own.push(v); }
+    const id = w[i + 13], own = []; for (; i < w.length && w[i + 13] === id; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.high > 2.6 && v.kind < 8.5) own.push(v); } else if (w[i + 7] < 1 && w[i + 4] > 12 && w[i + 4] < 25.5 && w[i + 5] < 2) back(wallOf(w, i));
     for (const v of own) if (v.long > .8) v.gap = strip(v); before(own); for (const v of own) if (v.long > (v.k === 1 ? .8 : 1.6)) front(v);
   }
   return { list: new Float32Array(out), homes: new Float32Array(homes), shops: new Float32Array(trade) };
@@ -85,6 +86,12 @@ export async function places(cell, make, ground, real, about = null) {
     }
   }
 
+  /** A wall away from the street: fire escapes at the back, see rear.js. */
+  function back(v) {
+    const spot = (s, off) => { const [x, y] = v.at(s); return [x + v.nx * off, y + v.ny * off, v.nx, v.ny]; };
+    behind(v, (kind, along, off, up, turned, sx, sy, sz, seed, colour) => { const [x, y] = v.at(along); out.push(kind, x + v.nx * off, y + v.ny * off, up, v.turn + turned, sx, sy, sz, floor(seed * 255.99), pack(colour)); }, (s, far) => solid.hit(...spot(s, .15), far), s => { const d = roads.hit(...spot(s, 0), 14); return d < 14 && roads.into; });
+  }
+
   function front(v) {
     const { long, k, n, cx, cy, foot, high, shops, face, own, own3, seed, turn } = v, add = (kind, along, off, up, turned, sx, sy, sz, seed, colour) => { const [x, y] = v.at(along); out.push(kind, x + v.nx * off, y + v.ny * off, up, turn + turned, sx, sy, sz, floor(seed * 255.99), typeof colour === 'number' ? colour : pack(colour)); };
     const luck = q => chance(v.x * 1.7 + q * 9.1, v.y + v.long + q * 3.7), clear = (a, b, deep, from = .15) => { for (const s of b - a > 1.4 ? [a, (a + b) / 2, b] : [a, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * from, y + v.ny * from, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return solid.hit(x + v.nx * (deep + from) * .5, y + v.ny * (deep + from) * .5, v.tx, v.ty, b - a) >= b - a && solid.hit(x + v.nx * deep, y + v.ny * deep, v.tx, v.ty, b - a) >= b - a; };   // nothing of a house in the way
@@ -96,12 +103,12 @@ export async function places(cell, make, ground, real, about = null) {
       if (deep > 1.5) for (let q = 0; q < bays; q++) { const s = (q + .5) * wide; if (curb(s) > deep + .2 && clear(s - wide * .45, s + wide * .45, deep)) add(SHED, s, .06, 0, 0, deep, 1, wide, (q % 2 ? .51 : .01) + (q ? 0 : .25) + (q === bays - 1 ? .125 : 0), tone); }
     }
 
-    if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, v.house, 7) < v.style.escape });
+    if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, HOOD, BIN, hung: () => hash(face, v.house, 7) < v.style.escape });
     if (v.paved) pave(add, v, k === 1 && !shops, luck);
     if (long < 1.6) return;
     const wood = about && k === 5 && !shops && n > 1.5 && v.flag < NO_DOOR - 4 && long > 4.4 && long < 11 && high > 4.4 && v.grey > .2 && luck(60) < .7 ? min(2.1, C - 2.9) : 0, porch = wood > 1.25 && clear(.1, long - .1, wood);   // wooden houses across the Hudson that stand back from the sidewalk
     if (porch) { add(PORCH, long / 2, 0, 0, 0, wood, 1, own < .5 ? -long + .3 : long - .3, luck(61), luck(62) < .8 ? [.72, .72, .70] : v.trim); if (luck(7) < .35) add(BIN, own < .5 ? long - .5 : .5, wood + .35, 0, (luck(8) - .5) * .2, 1, 1, 1, luck(11), [.05, .055, .06]); }
-    else if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
+    else if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { const row = rowLuck(seed, v.sub) || luck; add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), row(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < (row === luck ? .5 : row(4) < .5 ? .8 : .15)) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
 
     // A lobby in the middle: on some a canopy, out to the curb where there is a doorman.
     const lobby = !shops && long > 8 && k !== 3 && k !== 1 && k < 5, mid = long / 2;

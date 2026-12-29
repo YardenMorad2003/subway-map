@@ -100,7 +100,7 @@ def led(s, r, p, m, h):
 def cell(job):
     i, j = job; box = shapely.box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL); wide = box.buffer(30, join_style='mitre')
     def near(t): k = t[1].query(wide); return shapely.union_all(shapely.intersection(shapely.buffer(t[0][k], .01), wide), grid_size=.01) if len(k) else shapely.Polygon()
-    r, s, m, p = near(road), near(side), near(median), near(plaza); r = less(less(r, m), p)
+    pm = near(painted); r, s, m, p = near(road), near(side), near(median), near(plaza); r = less(less(shapely.union_all([r, pm], grid_size=.01), m), p)
     r = plain(shapely.buffer(shapely.buffer(r, .15, join_style='mitre'), -.15, join_style='mitre'), .1); slim = less(m, shapely.buffer(shapely.buffer(m, -1.6), 1.7)); s = less(less(shapely.union_all([whole(s), whole(slim)], grid_size=.01), r), p)
     s = less(less(paved(r, s, p, m, wide, i, j), r), p)
     tuck = lambda g, by: plain(whole(shapely.intersection(shapely.buffer(g, 1.1, join_style='mitre'), whole(shapely.union_all([g, r], grid_size=.01)), grid_size=.01)), by); s, p = tuck(filled(s), .35), tuck(filled(p), .35); out = bytearray(); X, Y = i * CELL, j * CELL; blocks = []
@@ -124,7 +124,10 @@ def cell(job):
                 for c in rings:
                     number(out, len(c)); u = v = 0
                     for e, f in c.tolist(): number(out, e - u); number(out, f - v); u, v = e, f
-    along = bundles(*lines.get((i, j), ([], [], []))[:2], X, Y); z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    marks, runs = lines.get((i, j), ([], [], []))[:2]
+    if len(runs) and not pm.is_empty:   # lines.py took the edge of a painted median for a curb: no curb, lamp or parked car belongs there
+        mid = shapely.points([(x + np.cos(a) * l / 2, y + np.sin(a) * l / 2) for x, y, a, l, f, e in runs]); real = shapely.union_all([whole(s), whole(m), whole(p)]); runs = [q for q, gone in zip(runs, (shapely.distance(mid, shapely.boundary(pm)) < .8) & (shapely.distance(mid, real) > 1.)) if not gone]
+    along = bundles(marks, runs, X, Y); z = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
     return i, j, base64.b64encode(z.compress(np.array([len(out), len(along)], '<u4').tobytes() + bytes(out) + along) + z.flush()).decode(), len(out), len(along)
 
 
@@ -149,9 +152,11 @@ def bundles(marks, runs, X, Y):
 
 
 def setup(work, data):
-    global road, side, median, plaza, lines, site
+    global road, side, median, painted, plaza, lines, site
     site = data
     tree = lambda n: (lambda g: (g, shapely.STRtree(g)))(shapely.from_wkb(pickle.load(open(f'{work}/{n}.pkl', 'rb'))[0])); road, side, median, plaza = map(tree, ('road', 'side', 'median', 'plaza')); lines = pickle.load(open(f'{work}/lines.pkl', 'rb'))
+    # More than half of the city's "medians" (sub_code 360010, painted or striped) are only paint on the roadway. They are road, not an island of sidewalk.
+    paint = np.array([q.get('sub_code') == '360010' for q in pickle.load(open(f'{work}/median.pkl', 'rb'))[1]], bool); g = median[0]; median, painted = (g[~paint], shapely.STRtree(g[~paint])), (g[paint], shapely.STRtree(g[paint]))
 
 
 if __name__ == '__main__':

@@ -5,12 +5,13 @@ import { light } from './light.js';
 import { OVER, wet } from './above.js';
 import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
+import { swell, leftSide } from './islands.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
 import { lean, once } from './bytes.js';
 import { reach } from './cuts.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uLate: { value: 0 }, uFall: { value: 0 }, ...light };
 const HAZE = `uniform vec3 uHaze, uLineHaze; uniform float uHazeNear, uHazeFar, uDay;   // uLineHaze: from where to where a line grows dim far away, and how much: the houses there are clear in the realistic look, and a pure colour would outshine them
   vec3 haze(vec3 c, float d) { return mix(mix(c, uHaze * .42, uLineHaze.z * smoothstep(uLineHaze.x, uLineHaze.y, d)), uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 
@@ -125,7 +126,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
             solid *= mix(1., smoothstep(.2, .6, land(vW)), uThin);
           #endif
           #ifdef LINES
-            c = mix(line, vec3(dot(line, vec3(.3, .6, .1))), .18 * uDay); solid = mix(.8, .5, uDay) * uThin * band(abs(x), h - .30, uWide, aa) * mix(.16, 1., smoothstep(5., 45., cameraPosition.y));   // like paint on the road by day, brighter at night, only a hint for those who stand in the street, where it would pass for road paint
+            c = mix(line, vec3(dot(line, vec3(.3, .6, .1))), .18 * uDay); solid = mix(.8, .5, uDay) * uThin * band(abs(x), h - .30, uWide, aa) * mix(.16, mix(mix(1., .6, uDay), 1., smoothstep(600., 2000., cameraPosition.y)), smoothstep(5., 45., cameraPosition.y));   // a tint on the road by day, clearer from high up and at night, only a hint for those who stand in the street, where it would pass for road paint
           #endif
         #endif
         gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);
@@ -287,7 +288,7 @@ export class Trains {
 
   /** Point on the train's own track, d metres along the route. */
   place(p, d, scale, out) {
-    at(p.shape, d, out); const l = laneAt(p, d) * scale;
+    at(p.shape, d, out); const lane = laneAt(p, d), l = (lane + swell(p, d, lane)) * scale;   // swell: tracks part round a platform in the middle (islands.js)
     out.x += out.ty * l; out.y -= out.tx * l; return out;
   }
 
@@ -326,6 +327,7 @@ export class Trains {
       const wide = p.length * Math.max(1, ls * .5) + 40 + D * .08, top = a.h + 6 * w, seen = within(planes, a.x - wide, a.y - wide, a.x + wide, a.y + wide, top) && !cover?.box(a.x - p.length - 9, a.y - p.length - 9, a.x + p.length + 9, a.y + p.length + 9, top);
       if (!seen && D > shady + p.length) { if (!force && t !== chosen) { const r = p.length + 60; t.rest = 4 + p.i % 4; t.box = [a.x - r, a.y - r, a.x + r, a.y + r, top]; } continue; }   // it rests for a few pictures, unless the view turns to it
       const far = D > 5500, simple = D > shady + p.length, cars = far ? 3 : p.cars, len = p.length / cars, gap = far ? 0 : .55, col = this.colors.get(t.run.route) || this.colors.get(p.route), look = this.real && D < this.reach + p.length;
+      if (look) { const ms = performance.now(), i = t.info || t, stop = i.state === 'station' && !(i.left > 1.5); t.open = Math.max(0, Math.min(1, (t.open || 0) + (stop ? 1 : -1) * Math.min(.3, (ms - (t.opened || ms)) / 1500))); t.opened = ms; const isle = stop && this.net.stations[p.stops[i.next]]?.island; t.left = isle && leftSide(isle, laneAt(p, t.d)) ? 1 : stop ? 0 : t.left || 0; } else { t.open = 0; t.opened = 0; }   // doors slide open at a platform
       for (let c = 0; c < cars && n < this.max && f < this.max; c++) {
         this.place(p, t.d - c * len - gap / 2, ls, a); this.place(p, t.d - (c + 1) * len + gap / 2, ls, b);
         const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, up = rise < 1 && t !== chosen && under(p, t.d - (c + .5) * len) ? rise : 1, h = (1 + (w - 1) * .7) * up, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
@@ -343,7 +345,7 @@ export class Trains {
         T[o + 16] = col.r; T[o + 17] = col.g; T[o + 18] = col.b; T[o + 19] = ends; if (!own || !seen || -(mx * e[8] + my * e[9] + mz * e[10]) < -16) continue;   // behind the camera: only its shadow
         const q = this.kind(kindOf(t.run.route, p.carLength, c)), m = d < this.fine && q[0].count < q[0].most ? q[0] : q[1], i = m.count; if (i >= m.most) continue; m.count++;
         for (let k = 0; k < 16; k++) m.instanceMatrix.array[i * 16 + k] = T[o + k]; m.instanceColor.array[i * 3] = col.r; m.instanceColor.array[i * 3 + 1] = col.g; m.instanceColor.array[i * 3 + 2] = col.b;
-        const O = m.own.array; O[i * 4] = ends; O[i * 4 + 1] = this.signs.bullet(t.run.route); O[i * 4 + 2] = d < 220 ? this.signs.name(p.head) : 0; O[i * 4 + 3] = (p.i * 7 + (t.run.dep?.[0] || 0) / 30 + c * 13) % 200 | 0;
+        const O = m.own.array; O[i * 4] = ends; O[i * 4 + 1] = this.signs.bullet(t.run.route); O[i * 4 + 2] = d < 220 ? this.signs.name(p.head) : 0; O[i * 4 + 3] = ((p.i * 7 + (t.run.dep?.[0] || 0) / 30 + c * 13) % 200 | 0) + 256 * Math.round((t.open || 0) * 15) + 4096 * (t.left || 0);
       }
     }
     this.mesh.count = n; let all = n; for (let k = 0; k < close && all < this.max; k++, all++) { const o = k * 20; for (let q = 0; q < 16; q++) M[all * 16 + q] = near[o + q]; for (let q = 0; q < 3; q++) C[all * 3 + q] = near[o + 16 + q]; E[all] = near[o + 19]; } this.shade = all;

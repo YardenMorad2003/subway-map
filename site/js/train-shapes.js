@@ -21,13 +21,17 @@ const CARS = [
   { L: 25.9, W: 1.50, H: 3.85, doors: 2, pitch: 23.4, half: .42, panes: [12, 0], pane: 1.72, y: [2.02, 2.68], style: 6, seat: [.10, .17, .28] },            // Amtrak
   { L: 25.9, W: 1.48, H: 3.90, doors: 2, pitch: 21.6, half: .38, panes: [0, 0], pane: 1.5, y: [2.1, 2.8], style: 7, seat: [.1, .1, .1], nose: 1.5 },        // electric engine
   { L: 27.4, W: 1.34, H: 3.55, doors: 4, pitch: 6.1, half: .64, panes: [2, 1], pane: 1.9, y: [1.75, 2.75], style: 8, seat: [.10, .20, .42], nose: .9 },      // light rail
+  { L: 15.6, W: 1.38, H: 3.72, doors: 3, pitch: 5.0, half: .64, panes: [2, 1], pane: 1.46, y: [1.95, 2.76], style: 0, face: 1, seat: [.70, .30, .07] },   // numbered lines, the older cars with a steel front and rolled signs
+  { L: 18.4, W: 1.50, H: 3.76, doors: 4, pitch: 4.65, half: .74, panes: [1, 0], pane: 2.05, y: [1.90, 2.84], style: 1, face: 2, seat: [.10, .20, .44] },   // lettered lines, the newest cars: wide doors, a dark blue front and band
 ];
+// Which cars run where: the fleet one sees most on a line (the MTA moves cars between lines, so single trains differ).
+const OLDER = new Set(['1', '3', '6', '6X', 'GS']), NEWEST = new Set(['A', 'C', 'SI']);
 const LIGHT_RAIL = new Set(['NJ4', 'NJ8', 'NJ13', 'NJ15']);
 /** Which of CARS a car is: car c, counted from the front, of a train on this route. */
 export function kindOf(route, length, c) {
   const line = route.slice(0, 2); if (LIGHT_RAIL.has(route)) return 8;
   if (line === 'LI' || line === 'MN' || route === 'NJ6' || route === 'NJ14') return 3; if (line === 'PA') return 4; if (line === 'NJ') return c ? 5 : 7; if (line === 'AM') return c ? 6 : 7;
-  return length < 17 ? 0 : length < 20 ? 1 : 2;
+  return length < 17 ? OLDER.has(route) ? 9 : 0 : length < 20 ? NEWEST.has(route) ? 10 : 1 : 2;
 }
 
 /** Collects faces, and turns them into one geometry. */
@@ -132,7 +136,7 @@ export class Signs {
 }
 
 const PAINT = `
-  uniform float uDay, uL, uW, uH, uDoors, uPitch, uHalf, uPane, uStyle; uniform vec2 uPanes, uY; uniform vec3 uSeat, uHaze; uniform float uReach; uniform sampler2D uSigns;
+  uniform float uDay, uL, uW, uH, uDoors, uPitch, uHalf, uPane, uStyle, uFace; uniform vec2 uPanes, uY; uniform vec3 uSeat, uHaze; uniform float uReach; uniform sampler2D uSigns;
   varying vec4 vTint, vOwn; varying vec3 vP, vRay, vN0; varying float vD;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float soft(float d, float a) { return 1. - smoothstep(-a, a, d); }   // 1 inside
@@ -148,7 +152,10 @@ const PAINT = `
   vec4 rider(vec2 p, float cell, float seat, float seed, float often, float a) {
     float k = floor(p.x / cell), h = chance(vec2(k, seed)), g = chance(vec2(k + 7., seed)); if (h > often) return vec4(0.); float x = p.x - (k + .5 + (g - .5) * .2) * cell, y = p.y - seat - (g - .5) * .10;
     float head = length(vec2(x, (y - .75) * .86)) - .105, body = round_(vec2(x, y - .29), vec2(.215, .32), .13), all = min(head, body); if (cell > .7) { all = min(all, round_(vec2(abs(x) - .10, y + .45), vec2(.085, .62), .04)); } vec3 skin = mix(vec3(.62, .40, .28), vec3(.16, .085, .05), g * g), hair = mix(vec3(.02, .016, .014), vec3(.20, .12, .06), step(.7, fract(h * 37.)));
-    vec3 coat = mix(vec3(.05, .06, .085), .5 + .5 * cos(6.283 * (fract(h * 91.) + vec3(0., .33, .67))), step(.6, fract(g * 53.)) * .45) * (.35 + .65 * fract(h * 17.)); return vec4(head < body ? mix(skin, hair, smoothstep(.76, .80, y + abs(x) * .3)) : coat, soft(all, a)); }
+    float pick = fract(g * 53.), cap = step(fract(h * 29.), .34); vec3 coat = pick < .34 ? vec3(.022, .024, .03) : pick < .52 ? vec3(.03, .045, .09) : pick < .66 ? vec3(.10, .10, .11) : pick < .76 ? vec3(.11, .10, .055) : pick < .85 ? vec3(.30, .20, .10) : pick < .92 ? vec3(.22, .03, .04) : .10 + .32 * (.5 + .5 * cos(6.283 * (fract(h * 91.) + vec3(0., .33, .67)))); coat *= .6 + .6 * fract(h * 17.);   // winter coats: mostly dark, some camel, wine red or a bright one
+    hair = mix(hair, mix(vec3(.03, .03, .035), coat.gbr * .8 + .02, step(.5, fract(h * 61.))), cap); vec3 c = head < body ? mix(skin * (1. - .3 * smoothstep(-.02, .1, x)), hair, smoothstep(.76, .80, y + abs(x) * .3 + cap * .035)) : coat * (1. - .35 * smoothstep(-.06, .2, x)) * (1. + .5 * smoothstep(.5, .62, y) * step(.8, fract(g * 23.)));
+    return vec4(c, soft(all, a)); }
+  vec3 rolled(vec3 c) { return uFace > .5 && uFace < 1.5 ? vec3(dot(c, vec3(.42))) : c; }   // older cars have white letters on a rolled sign, not lamps
   /** Looking through a window: seats, poles, riders, lights and the windows across. */
   vec3 inside(vec3 p, vec3 d, float fine, float seed, float floor_, float top, float often) {
     d = normalize(d); float s = p.x > 0. ? 1. : -1., W = uW - .11, x = max(-s * d.x, .02), seat = floor_ + .46, tx = (W + abs(p.x)) / x, ty = d.y < 0. ? (floor_ - p.y) / d.y : (top - p.y) / max(d.y, 1e-4), t = min(tx, ty), a = max(fine, .008) * (1. + .3 * t); vec3 q = p + d * t, c; vec3 at = along(q.z);
@@ -166,33 +173,35 @@ const PAINT = `
 
 /** The material of one kind of car. All kinds share one program. */
 export function trainMaterial(kind, signs, shared, reach) {
-  const c = CARS[kind], u = v => ({ value: v }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSigns: u(signs.texture), uReach: u(reach), uL: u(c.L), uW: u(c.W), uH: u(c.H), uDoors: u(c.doors), uPitch: u(c.pitch), uHalf: u(c.half), uPane: u(c.pane), uStyle: u(c.style), uPanes: u(new THREE.Vector2(...c.panes)), uY: u(new THREE.Vector2(...c.y)), uSeat: u(new THREE.Vector3(...c.seat)) };
+  const c = CARS[kind], u = v => ({ value: v }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSigns: u(signs.texture), uReach: u(reach), uL: u(c.L), uW: u(c.W), uH: u(c.H), uDoors: u(c.doors), uPitch: u(c.pitch), uHalf: u(c.half), uPane: u(c.pane), uStyle: u(c.style), uFace: u(c.face ?? (c.style === 2 ? 1 : 0)), uPanes: u(new THREE.Vector2(...c.panes)), uY: u(new THREE.Vector2(...c.y)), uSeat: u(new THREE.Vector3(...c.seat)) };
   const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, own; attribute float slant; uniform float uL; varying vec4 vTint, vOwn; varying vec3 vP, vRay, vN0; varying float vD;')
       .replace('#include <begin_vertex>', `vec3 transformed = position; bool cab = position.z > .5 ? mod(own.x + .1, 2.) > 1. : own.x > 1.5; if (cab) transformed.z += slant;
         vP = vec3(transformed.xy, transformed.z * uL); vTint = vec4(tint.rgb, tint.a * 255.); vOwn = own; vN0 = normal; mat4 M = instanceMatrix; vec3 e = cameraPosition - M[3].xyz; e = vec3(dot(e, M[0].xyz) / dot(M[0], M[0]), 0., dot(e, M[2].xyz) / dot(M[2], M[2])); e.y = (cameraPosition.y - M[3].y - e.z * M[2].y) / M[1].y; vRay = vP - vec3(e.xy, e.z * uL); vD = length(vRay);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT}`).replace('#include <color_fragment>', `
-        int made = int(vTint.a + .5); vec3 p = vP, base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), line = vColor.rgb, ray = normalize(vRay); float shine = 0., bump = 0., glass = 0., night = 1. - uDay, ends = floor(vOwn.x + .5), seed = floor(vOwn.w + .5);
+        int made = int(vTint.a + .5); vec3 p = vP, base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), line = vColor.rgb, ray = normalize(vRay); float shine = 0., bump = 0., glass = 0., night = 1. - uDay, ends = floor(vOwn.x + .5), code = floor(vOwn.w + .5), seed = mod(code, 256.), slid = mod(floor(code / 256.), 16.) / 15. * step(0., code < 4095.5 ? p.x : -p.x) * uHalf * .94;   // slid: how far each leaf of the doors on the platform's side has moved
         vec3 fw = fwidth(p); float fine = max(length(fw.yz), .001), wide = max(length(fw.xy), .001), far = smoothstep(.46, .96, vD / uReach), flute = 0.;
-        const vec3 STEEL = vec3(.50, .515, .525); vec3 steel = STEEL * (.95 + .08 * chance(vec2(floor(p.z / 1.45), seed)));
+        const vec3 STEEL = vec3(.40, .412, .42); vec3 steel = STEEL * (.95 + .08 * chance(vec2(floor(p.z / 1.45), seed)));
         if (made == 1) {
           vec3 at = along(p.z); float y = p.y, a = fine * .6, door = soft(abs(at.x) - uHalf, a) * step(y, 3.02) * step(1.08, y), belt = 1.80; base = steel; shine = .52;
           bool engine = uStyle > 6.5 && uStyle < 7.5, two = uStyle > 4.5 && uStyle < 5.5;
           float ribs = uStyle < 1.5 ? step(1.10, y) * step(y, 1.68) : uStyle < 2.5 ? step(1.10, y) * step(y, 1.72) + step(2.92, y) : uStyle > 5.5 && uStyle < 6.5 ? step(1.1, y) * step(y, 1.85) + step(2.8, y) : uStyle > 7.5 ? 0. : step(1.10, y) * step(y, 1.62); flute = ribs * (1. - door) * (1. - smoothstep(.02, .05, fw.y));
-          float ph = y * 6.2832 / .082; bump = cos(ph) * .42 * flute; base *= 1. - flute * (.10 + .14 * sin(ph)); base = mix(base, base * .90, ribs * (1. - door) * (1. - flute));
+          ribs *= step(uFace, 1.5); flute *= step(uFace, 1.5); float ph = y * 6.2832 / .082; bump = cos(ph) * .42 * flute; base *= 1. - flute * (.10 + .14 * sin(ph)); base = mix(base, base * .90, ribs * (1. - door) * (1. - flute));
           if (uStyle > 7.5) base = mix(vec3(.72), line, step(y, 1.6)); if (engine) base = mix(vec3(.60, .61, .62), line * .8 + .02, smoothstep(1.55, 1.57, y) * step(y, 2.05));
-          float stripe = soft(abs(y - belt) - (uStyle > 2.5 ? .085 : .05), a) * (1. - door); if (!engine) base = mix(base, line, stripe); shine *= 1. - stripe * .6;
+          float stripe = soft(abs(y - belt) - (uStyle > 2.5 ? .085 : .05), a) * (1. - door) * step(uFace, 1.5); if (!engine) base = mix(base, line, stripe); shine *= 1. - stripe * .6;
+          if (uFace > 1.5) { float band = soft(abs(y - (uY.x + uY.y) * .5) - ((uY.y - uY.x) * .5 + .14), a) * (1. - door); base = mix(base, vec3(.012, .03, .11), band); base = mix(base, vec3(.80, .56, .06), soft(abs(y - (uY.x - .19)) - .016, a) * (1. - door)); }
           if (!engine) {
             // doors: two leaves in a dark frame, each with a window
-            float leaf = abs(at.x), seam = soft(leaf - .012, a), frame = soft(abs(leaf - uHalf) - .02, a) * step(1.08, y) * step(y, 3.04) + soft(abs(y - 3.03) - .018, a) * step(leaf, uHalf); base = mix(base, steel * 1.06, door * .8);
+            float leaf = abs(at.x) - slid, hole = slid > 0. ? soft(abs(at.x) - slid, a) * door : 0., seam = soft(leaf - .012, a), frame = soft(abs(leaf - uHalf) - .02, a) * step(1.08, y) * step(y, 3.04) + soft(abs(y - 3.03) - .018, a) * step(leaf, uHalf); base = mix(base, steel * 1.06, door * .8);
             float gd = door * soft(round_(vec2(leaf - uHalf * .5, y - (two ? 2.45 : 2.32)), vec2(uHalf * .5 - .115, .47), .08), a); base *= 1. - .82 * clamp(seam * door + frame, 0., 1.); base *= 1. - .30 * door * smoothstep(2.86, 3.02, y);
             float gw = pane(at, y, uY, a) * (1. - door), rim = pane(at, y, uY + vec2(-.035, .035), a) * (1. - door); if (two) { gw = max(gw, pane(at, y, vec2(1.32, 1.98), a) * (1. - door) * step(at.z, 0.)); rim = gw; }
-            base = mix(base, vec3(.018), max(rim, door * soft(round_(vec2(leaf - uHalf * .5, y - (two ? 2.45 : 2.32)), vec2(uHalf * .5 - .085, .50), .1), a))); glass = max(gw, gd);
+            base = mix(base, vec3(.018), max(rim, door * soft(round_(vec2(leaf - uHalf * .5, y - (two ? 2.45 : 2.32)), vec2(uHalf * .5 - .085, .50), .1), a))); glass = max(max(gw, gd) * (1. - hole), hole);
             if (gw > .1 && uStyle < 2.5) glass *= 1. - .8 * soft(abs(y - (uY.y - .23)) - .012, a);   // the part of a window that opens
-            if (glass > .01) { float f0 = two && y > 2.1 ? 2.30 : two ? .72 : 1.15; vec3 c = fine < .09 ? inside(p, vRay, fine, seed, f0, two ? f0 + 1.75 : uH - .42, .42) : mix(vec3(.42, .41, .38), uSeat, .3); c *= mix(vec3(.74, .70, .60), vec3(.40), uDay); float e = 1. - abs(dot(ray, vN0)); float back = .07 + .62 * e * e * e; vec3 m = sky(reflect(ray, vN0) * vec3(1.)); glow = mix(c, m, back) * glass; base *= 1. - glass; shine *= 1. - glass; }
+            if (glass > .01) { float f0 = two && y > 2.1 ? 2.30 : two ? .72 : 1.15; vec3 c = fine < .09 ? inside(p, vRay, fine, seed, f0, two ? f0 + 1.75 : uH - .42, .42) : mix(vec3(.42, .41, .38), uSeat, .3); c *= mix(vec3(.74, .70, .60), vec3(.40), uDay); float e = 1. - abs(dot(ray, vN0)); float back = (.07 + .62 * e * e * e) * (1. - hole); c *= 1. + .5 * hole; vec3 m = sky(reflect(ray, vN0) * vec3(1.)); glow = mix(c, m, back) * glass; base *= 1. - glass; shine *= 1. - glass; }
             float up = uY.y + .165; vec2 q = vec2(p.z - uL * .5, y - up); q.x = abs(q.x) - (uDoors > 3.5 ? uPitch : uPitch * .5); float side = p.x > 0. ? 1. : -1., plate = soft(round_(q, vec2(.70, .105), .02), a);   // where the train is going
-            if (uStyle < 4.5 && plate > 0.) { base = mix(base, vec3(.008), plate); shine *= 1. - plate; if (vOwn.z > .5 && fine < .06) { vec2 w = vec2((q.x * (p.z > uL * .5 ? 1. : -1.) * side + .66) / 1.32, .5 - q.y / .18); if (w.x > 0. && w.x < 1. && w.y > 0. && w.y < 1.) glow += written(w, floor(vOwn.z + .5)) * plate * 1.1; } }
+            if (uStyle < 4.5 && plate > 0.) { base = mix(base, vec3(.008), plate); shine *= 1. - plate; if (vOwn.z > .5 && fine < .06) { vec2 w = vec2((q.x * (p.z > uL * .5 ? 1. : -1.) * side + .66) / 1.32, .5 - q.y / .18); if (w.x > 0. && w.x < 1. && w.y > 0. && w.y < 1.) glow += rolled(written(w, floor(vOwn.z + .5))) * plate * 1.1; } }
+            if (uStyle < 2.5 && vOwn.y > .5 && fine < .08) { float r = q.x * (p.z > uL * .5 ? 1. : -1.) * side + .86; base = mix(base, vec3(.008), soft(round_(vec2(r, q.y), vec2(.15, .105), .02), a)); vec4 b = letter(vec2(r, q.y) / .092, floor(vOwn.y + .5), a * 14.); base = mix(base, b.rgb * .5, b.a); glow += b.rgb * b.a * mix(.8, .3, uDay); }   // the line's letter beside it
             glow += vec3(1., .5, .12) * soft(round_(vec2(at.x, y - 3.10), vec2(.05, .022), .01), a) * .25 * (uStyle < 2.5 ? 1. : 0.);
           } else {   // an engine: a door and a window for the driver, and grilles
             float frame = soft(abs(abs(at.x) - uHalf) - .015, a) * step(y, 3.02); base *= 1. - .6 * frame; float g = soft(round_(vec2(at.x, y - 2.5), vec2(.24, .32), .06), a); glass = g; glow = sky(reflect(ray, vN0)) * .5 * g; base *= 1. - g;
@@ -204,18 +213,19 @@ export function trainMaterial(kind, signs, shared, reach) {
           if (!cab) { base = mix(vec3(.10), vec3(.34), soft(uW - .20 - abs(x), a)); float g = soft(round_(vec2(x, y - 2.35), vec2(.26, .42), .05), a); base *= 1. - .5 * soft(abs(abs(x) - .40) - .015, a); glow = vec3(.62, .60, .54) * g * mix(1., .35, uDay); shine = 0.; }
           else if (uStyle > 6.5 && uStyle < 7.5) { base = mix(vec3(.60, .61, .62), line * .8 + .02, smoothstep(1.55, 1.57, y) * step(y, 2.05)); float g = soft(round_(vec2(x, y - 2.78), vec2(1.12, .40), .12), a) * (1. - soft(abs(x) - .025, a)); base = mix(base, vec3(.02), soft(round_(vec2(x, y - 2.78), vec2(1.2, .48), .14), a)); glass = g; }
           else {
-            bool new_ = uStyle < 1.5 || uStyle > 2.5; float low = new_ ? 1.90 : 1.93; base = mix(base, line, soft(-(y - (uStyle > 2.5 ? 1.2 : 1.60)), a) * soft(y - (uStyle > 2.5 ? 1.82 : 1.84), a) * (1. - soft(abs(x) - .37, a) * step(uStyle, 2.5)));
+            bool new_ = uFace < .5 || uFace > 1.5; float low = new_ ? 1.90 : 1.93; base = mix(base, line, soft(-(y - (uStyle > 2.5 ? 1.2 : 1.60)), a) * soft(y - (uStyle > 2.5 ? 1.82 : 1.84), a) * (1. - soft(abs(x) - .37, a) * step(uStyle, 2.5)));
+            if (uFace > 1.5) { base = vec3(.012, .03, .11); base = mix(base, vec3(.80, .56, .06), max(soft(abs(abs(x) - (uW - .15)) - .018, a) * step(1.12, y), soft(abs(y - 1.80) - .018, a))); }
             float mask = new_ ? soft(round_(vec2(x, y - (low + uH - .42) * .5), vec2(uW - .10, (uH - .42 - low) * .5), .16), a) : soft(round_(vec2(abs(x) - .87, y - 2.36), vec2(.44, .46), .1), a) + soft(round_(vec2(x, y - 3.03), vec2(uW - .3, .15), .03), a); mask = min(mask, 1.); base = mix(base, vec3(.012, .013, .015), mask); shine = mix(shine, .5, mask);
             float seam = soft(abs(abs(x) - .37) - .012, a) * step(1.1, y) * step(y, 2.86); base *= 1. - .75 * seam * (1. - mask * .4); base += .05 * seam * mask;
             glass = soft(round_(vec2(abs(x) - (.44 + uW - .22) * .5, y - 2.36), vec2((uW - .66) * .5, .39), .07), a) + soft(round_(vec2(x, y - 2.36), vec2(.25, .38), .06), a); if (!new_) base = mix(base, vec3(.02), soft(round_(vec2(x, y - 2.36), vec2(.29, .42), .08), a));
             if (vOwn.y > .5) { vec2 q = vec2(x * s + .86 * uW / 1.5, y - 3.05) / .20; vec4 b = letter(q, floor(vOwn.y + .5), wide * 4.); base = mix(base, b.rgb * .55, b.a); glow += b.rgb * b.a * mix(.95, .42, uDay); shine *= 1. - b.a; }
-            if (vOwn.z > .5) { vec2 w = vec2((x * s + .52) / 1.44, .5 - (y - 3.05) / .20); if (w.x > 0. && w.x < 1. && w.y > 0. && w.y < 1.) glow += written(w, floor(vOwn.z + .5)) * 1.1; }
+            if (vOwn.z > .5) { vec2 w = vec2((x * s + .52) / 1.44, .5 - (y - 3.05) / .20); if (w.x > 0. && w.x < 1. && w.y > 0. && w.y < 1.) glow += rolled(written(w, floor(vOwn.z + .5))) * 1.1; }
           }
           if (cab) { if (glass > .01) { float e = 1. - abs(dot(ray, vN0)); glow += (mix(vec3(.030, .032, .036), sky(reflect(ray, normalize(vN0))), .16 + .5 * e * e * e) + vec3(.05, .042, .03) * night) * glass; base *= 1. - glass; shine *= 1. - glass; }
             float hy = uStyle > 6.5 && uStyle < 7.5 ? 1.32 : 1.40; vec2 l = vec2(abs(x) - (uW - .30), y - hy); float bulb = length(l) - .095, bulb2 = length(l + vec2(.25, 0.)) - .095, bezel = min(bulb, bulb2) - .035; base = mix(base, vec3(.03), soft(bezel, a)); vec3 lamp = nose ? vec3(1.5, 1.42, 1.18) : vec3(1.25, .05, .03);
             glow += lamp * (soft(bulb, a) + soft(bulb2, a) * (nose ? 1. : .0)); if (!nose) base = mix(base, vec3(.5), soft(bulb2, a)); if (nose) base = mix(base, vec3(.25, .01, .01), soft(length(l + vec2(.47, 0.)) - .05, a)); }
         } else if (made == 3) {
-          float r = p.x * 6.2832 / .16, keep = 1. - smoothstep(.03, .09, fw.x + fw.z * .2); base = steel * .80; base *= 1. - .16 * keep * (1. + sin(r)); base *= .86 + .14 * smoothstep(.0, 1., chance(vec2(floor(p.z * 2.), floor(p.x * 3.) + seed))) * keep + .0; base = mix(base, line, .10); shine = .22;
+          float r = p.x * 6.2832 / .16, keep = 1. - smoothstep(.03, .09, fw.x + fw.z * .2); base = steel * .50 * vec3(1., .97, .93); base *= 1. - .16 * keep * (1. + sin(r)); base *= .86 + .14 * smoothstep(.0, 1., chance(vec2(floor(p.z * 2.), floor(p.x * 3.) + seed))) * keep + .0; base = mix(base, line, .06); shine = .10;
         } else if (made == 4) shine = .25;
         // Further off a car turns into the plain one in the colour of its line.
         if (far > 0. && made < 4) { vec3 o = made == 2 ? base : made == 3 ? line : mix(mix(line, vec3(.78), .16), vec3(.045, .055, .07), .36 * step(1.7, p.y)); base = mix(base, o, far); if (made != 2) glow *= 1. - far * uDay; shine *= 1. - far; }

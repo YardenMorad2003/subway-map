@@ -59,7 +59,8 @@ function dressed(m, uniforms) {
 export class Life {
   /** @param streets,things see life-moves.js */
   constructor(streets, things, small) {
-    this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Clothes go with the trees, not with the calendar: June while the leaves are green, October and November as autumn comes (?fall).
+    this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); { const fall = shared.uFall.value; this.moves.month = fall > .5 ? 10 : fall > 0 ? 9 : 5; } this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uPart: this.part }; const lambert = () => new THREE.MeshLambertMaterial({ ...mixing }), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.cycle = [dressed(lambert(), this.uniforms), dressed(depth(), this.uniforms)]; this.people = new People(this, { ...this.uniforms }, mixing, SPLINE); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
   }
@@ -125,7 +126,7 @@ export class Life {
       if (dark) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
     for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
-      const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > near || !sees(x, z, 2 + d * .04)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
+      const x = v.x, z = -v.y, high = v.up > 2 ? v.up : 0, d = Math.hypot(x - p.x, z - p.z, p.y - high); if (d > near || !sees(x, z, 2 + d * .04 + high)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
       if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50)], n * 4); }
     }
     let faces = 0; for (const k of this.kinds.values()) { k.far.all = k.far.n; faces += k.near.n * k.near.faces + k.far.n * k.far.faces; } for (let i = 0; i < late.length; i += 3) { const m = late[i], n = m.n; m.n = m.all; add(m, late[i + 1], late[i + 2], 255); m.all = m.n; m.n = n; }

@@ -25,3 +25,5 @@ test('an error before the map stands leads to the lighter map too, on phones onl
   const v = open(null); v.heard.error({ message: 'no graphics' }); assert.equal(v.to, 'phone/#a'); assert.match(v.note.why, /no graphics/); const w = open(null); w.window.subway = {}; w.heard.error({ message: 'later' }); assert.equal(w.to, null); assert.equal(open(null, { touch: false }).heard.error, undefined);
 });
 import './pace.test.mjs';   // the rule that fits the detail to the device; here so that package.json need not name it
+import './lean-file.test.mjs';   // reading the drawn buildings' file without holding its long text
+import './unfold.test.mjs';   // the drawn buildings unfolded one at a time, as phones do

@@ -29,17 +29,41 @@ const bikes = new Map(); for (const { geometry: g, properties: p } of read(work 
   for (const c of parts(g)) for (let i = 1; i < c.length; i++) { const [x, y] = c[i - 1], l = hypot(c[i][0] - x, c[i][1] - y), a = atan2(c[i][1] - y, c[i][0] - x); for (let s = 1; s < l; s += 4) put(bikes, at(x + cos(a) * s, y + sin(a) * s), [x + cos(a) * s, y + sin(a) * s, a, ...f]); }
 }
 const close = (m, x, y) => { const out = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) out.push(...m.get(floor(x / NET) + a + '_' + (floor(y / NET) + b)) || []); return out; };
+/** A curved street is listed in pieces of a few metres, too short each to be trusted alone. Where the bed goes on unchanged from one piece to the next, they count as one: `all` is how often the whole stretch was measured, `before` and `after` say that the paint runs through to the piece's end. */
+function joined(pieces) {
+  const turn = (p, q) => abs(sin(q.a - p.a)) < .5 && cos(q.a - p.a) > 0;
+  for (let k = 0; k < 3; k++) {
+    let chain = [];
+    const close_ = () => { const all = chain.reduce((n, r) => n + r.n, 0); for (const r of chain) r.all = all; chain = []; };
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i], list = p ? p.runs[k] : [];
+      for (let j = 0; j < list.length; j++) {
+        const r = list[j], last = chain.at(-1), prev = pieces[i - 1];
+        const on = j === 0 && last && prev && last === prev.runs[k].at(-1) && r.from <= STEP / 2 + .01 && last.to + STEP > prev.long && turn(prev, p) && abs(last.lo - r.lo) < 1.6 && abs(last.hi - r.hi) < 1.6;
+        if (on) { last.after = true; r.before = true; } else close_();
+        chain.push(r);
+      }
+      if (!list.length) close_();
+    }
+    close_();
+  }
+}
 const out = {}, count = {}; let streets_ = 0;
 for (const { geometry: g, properties: p } of read(work + '/raw/mid.geojson').features) {
   if (!g || p.from_level_code !== '13' || p.to_level_code !== '13') continue; const both = p.trafdir === 'TW', flow = p.trafdir === 'TF' ? -1 : 1, told = +p.number_travel_lanes || 0, park = +p.number_park_lanes || 0; let did = false;
-  for (const c of parts(g)) for (let i = 1; i < c.length; i++) {
-    const [x0, y0] = c[i - 1], long = hypot(c[i][0] - x0, c[i][1] - y0); if (long < 10) continue; const a = atan2(c[i][1] - y0, c[i][0] - x0), u = cos(a), v = sin(a), runs = [[], [], []];   // the bed in the middle, the one to the right of an island, the one to the left
+  for (const c of parts(g)) { const pieces = [];
+  for (let i = 1; i < c.length; i++) {
+    const [x0, y0] = c[i - 1], long = hypot(c[i][0] - x0, c[i][1] - y0); if (long < 5) { pieces.push(null); continue; } const a = atan2(c[i][1] - y0, c[i][0] - x0), u = cos(a), v = sin(a), runs = [[], [], []];   // the bed in the middle, the one to the right of an island, the one to the left
     for (let s = STEP / 2; s < long; s += STEP) {
       const x = x0 + u * s, y = y0 + v * s, beds = across(x, y, u, v), mid = beds.find(b => b[0] < 0 && b[1] > 0), own = both && !mid ? [null, beds.filter(b => b[1] <= 0 && b[1] > -8).at(-1), beds.find(b => b[0] >= 0 && b[0] < 8)] : both && mid && min(-mid[0], mid[1]) < 2 ? [] : [mid || (both ? null : beds.find(b => abs(b[0] + b[1]) / 2 - (b[1] - b[0]) / 2 < 3))];
       for (let k = 0; k < 3; k++) { const b = own[k], list = runs[k], last = list.at(-1); if (!b || b[1] - b[0] > 36) { if (last) last.over = true; continue; } if (last && !last.over && abs(last.lo - b[0]) < (k === 2 ? 1.6 : .8) && abs(last.hi - b[1]) < (k === 1 ? 1.6 : .8)) { last.to = s; last.n++; last.lo += (b[0] - last.lo) / last.n; last.hi += (b[1] - last.hi) / last.n; } else list.push({ from: s, to: s, lo: b[0], hi: b[1], n: 1 }); }
     }
+    pieces.push({ x0, y0, long, a, u, v, runs });
+  }
+  joined(pieces);
+  for (const piece of pieces) { if (!piece) continue; const { x0, y0, long, a, u, v, runs } = piece;
     runs.forEach((list, k) => { for (const r of list) {
-      if (r.n < 4) continue; let { lo, hi } = r; const two = both && k === 0, way = two ? 0 : both ? k === 1 ? 1 : -1 : flow, s0 = r.from - STEP / 2 + .5, s1 = r.to + STEP / 2 - .5, m = (s0 + s1) / 2, cx = x0 + u * m, cy = y0 + v * m;
+      if (r.all < 4) continue; let { lo, hi } = r; const two = both && k === 0, way = two ? 0 : both ? k === 1 ? 1 : -1 : flow, s0 = r.before ? 0 : r.from - STEP / 2 + .5, s1 = r.after ? long : r.to + STEP / 2 - .5, m = (s0 + s1) / 2, cx = x0 + u * m, cy = y0 + v * m;
       const inside = []; for (let s = r.from; s <= r.to; s += STEP) for (const q of close(paint, x0 + u * s, y0 + v * s)) { const dx = q[0] - x0, dy = q[1] - y0, o = dy * u - dx * v, along = dx * u + dy * v; if (abs(along - s) < 2.5 && o > lo + .3 && o < hi - .3 && abs(sin(q[2] - a)) < .12) inside.push([q[3], o]); }
       const has = (...kinds) => inside.some(q => kinds.includes(q[0])), lay = (kind, off, wide, l = s1 - s0, s = m, turn = 0) => { const x = x0 + u * s - v * off, y = y0 + v * s + u * off, i = floor(x / CELL), j = floor(y / CELL); (out[i + '_' + j] ||= []).push(kind, round((x - i * CELL) * 10), round((y - j * CELL) * 10), round(l * 10), round(((a + turn) / PI / 2 + 2) * 4096) % 4096, round(wide * 20)); count[kind] = (count[kind] || 0) + l; did = true; };
       const near = close(bikes, cx, cy).filter(b => hypot(b[0] - cx, b[1] - cy) < 5 && abs(sin(b[2] - a)) < .2).sort((p, q) => hypot(p[0] - cx, p[1] - cy) - hypot(q[0] - cx, q[1] - cy))[0], ft = near ? cos(near[2] - a) > 0 ? near[3] : near[4] : 0, tf = near ? cos(near[2] - a) > 0 ? near[4] : near[3] : 0;
@@ -48,7 +72,7 @@ for (const { geometry: g, properties: p } of read(work + '/raw/mid.geojson').fea
       let lanes = each || max(1, round((hi - lo - left - right) / 3.3)); if (bus.length) lanes = max(1, lanes - 1);
       // bike lanes
       const ridden = () => { for (let s = m - 50; s <= m + 50; s += 12) if (close(paint, x0 + u * s, y0 + v * s).some(q => { const dx = q[0] - x0, dy = q[1] - y0, o = dy * u - dx * v; return (q[3] === BIKE || q[3] === GREEN) && o > lo - 1 && o < hi + 1 && abs(dx * u + dy * v - m) < 60 && abs(sin(q[2] - a)) < .2; })) return true; };   // the bicycles on a lane are up to 55 m apart
-      if ((ft || tf) && (max(ft, tf) < 3 || r.n > 5) && !(max(ft, tf) === 3 ? has(GREEN) : ridden())) {
+      if ((ft || tf) && (max(ft, tf) < 3 || r.all > 5) && !(max(ft, tf) === 3 ? has(GREEN) : ridden())) {
         const list = ft === 3 && tf === 3 && way ? [[way, 3, true]] : [[-1, ft], [1, tf]].filter(b => b[1] && (two || !both || b[0] === (way > 0 ? -1 : 1))).map(([side, kind]) => [way && !both ? way : side, kind, false]);   // on the left of a one-way street, else on the right of each direction
         for (const [side, kind, double] of list) {
           const w = double ? 2.6 : 1.6, room = hi - lo - left - right - 2.8 * max(1, lanes - (lanes > (two ? 2 : 1) ? 1 : 0)); if (room < w * .9) continue; if (hi - lo - left - right - w < 2.8 * lanes && lanes > 1) lanes--;
@@ -61,7 +85,7 @@ for (const { geometry: g, properties: p } of read(work + '/raw/mid.geojson').fea
       if (two) { if (lanes < 2 || wide < 6.4) continue; lay(DOUBLE, (lo + hi) / 2, .5); const half = lanes >> 1; for (let t = 1; t < half; t++) for (const e of [lo, hi]) lay(DASH, (lo + hi) / 2 + (e - (lo + hi) / 2) * t / half, .12); }
       else { for (let t = 1; t < lanes; t++) lay(DASH, lo + wide * t / lanes, .12); }
     } });
-  }
+  } }
   if (did) streets_++;
 }
 fs.writeFileSync(data + '/lanes.json', JSON.stringify(out)); const t = fs.readFileSync(data + '/lanes.json'); console.log(streets_, 'pieces of street;', Object.entries(count).map(([k, v]) => k + ': ' + round(v / 1000) + ' km').join(', '), ';', round(t.length / 1000), 'KB, gz', round(zlib.gzipSync(t).length / 1000));

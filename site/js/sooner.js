@@ -3,7 +3,7 @@
 // a few at a time without being drawn: a mesh that draws nothing of them is enough for three.js to send their lists, after which bytes.js lets go of them.
 import { Mesh, MeshBasicMaterial, Scene } from 'three';
 
-const SCAN = 2500, AGE = 2, MOST = 12;
+const SCAN = 2500, AGE = 2, MOST = 24;
 /** Bytes of a shape that are given back once the graphics card has them (see once() in bytes.js). */
 export const waiting = g => { let n = 0; if (g.index?.lean && g.index.array) n += g.index.array.byteLength; for (const k in g.attributes) { const a = g.attributes[k]; if (a.lean && a.array) n += a.array.byteLength; } return n; };
 
@@ -17,6 +17,7 @@ export class Sooner {
   scan() {
     const found = new Set(); this.scene.traverse(o => { const g = o.geometry; if (g?.isBufferGeometry && g.attributes.position && !this.never.has(g) && !found.has(g) && waiting(g)) found.add(g); });
     for (const g of found) { const n = (this.seen.get(g) || 0) + 1; this.seen.set(g, n); if (n >= AGE) this.queue.push(g); }
+    this.queue.sort((a, b) => waiting(a) - waiting(b));   // the largest go first, from the end
   }
   /** Every picture, before it is drawn: hands up to `bytes` over. True if something was sent. */
   work(renderer, camera, ms, bytes = 3e6) {

@@ -100,18 +100,32 @@ const SHAPES = {
   tug(k) {
     k.hull([[-14, 3.0, 4.0, 1.7], [-6, 4.3, 4.7, 1.6], [4, 4.2, 4.7, 2.2], [9.5, 2.6, 3.9, 3.3], [13.4, .3, 1.5, 4.2]], '#23262a', { deck: '#6d4a3c', bulwark: .8, stripe: ['#ffffff', .25, 0] }); k.house([[-5, 3.2], [6.4, 3.2], [8.6, 1.9]], 2.4, 5.2, '#b03a2a', { made: M.OWN, roof: '#d8d2c4', over: .25 }); k.box(-4, 6, 3.6, 4.2, 3.2, 3.24, '#101416', M.GLASS); k.box(-4, 6, 3.6, 4.2, -3.24, -3.2, '#101416', M.GLASS);
     k.house([[.6, 2.4], [5, 2.4], [6.6, 1.4]], 5.4, 7.7, '#ece7da', { made: M.OWN, roof: '#d8d2c4' }); k.house([[2, 1.8], [4.6, 1.8], [5.8, 1.0]], 7.8, 10.0, '#ece7da', { made: M.PANES, lean: -.2, roof: '#c43', over: .3 }); for (const z of [1.7, -1.7]) { k.tube(-2.6, z, 5.2, 8.8, .75, .65, '#1c1d1f'); k.tube(-2.6, z, 7.2, 8.0, .8, .78, '#d9a62e', M.OWN); }
-    k.bar([1.2, 7.7, 0], [.6, 14.5, 0], .12, '#dcd6c6'); k.box(-9.4, -7.4, 1.7, 3.2, -1.2, 1.2, '#3a3d40'); k.tube(12.6, 0, 1.2, 4.6, 1.5, 1.7, '#17181a', M.RUBBER); if (k.fine) for (let x = -11; x < 8; x += 2.4) for (const s of [1, -1]) k.box(x, x + 1.1, .7, 1.8, s > 0 ? 4.45 : -4.9, s > 0 ? 4.9 : -4.45, '#1b1c1e', M.RUBBER); k.lamps(4.4, 9.4, 1.9, [.6, 14.5]);
+    k.bar([1.2, 7.7, 0], [.6, 14.5, 0], .12, '#dcd6c6'); k.box(-9.4, -7.4, 1.7, 3.2, -1.2, 1.2, '#3a3d40'); k.tube(12.6, 0, 1.2, 4.6, 1.5, 1.7, '#17181a', M.RUBBER); if (k.fine) for (let x = -11; x < 8; x += 2.4) for (const s of [1, -1]) k.box(x, x + 1.1, .7, 1.8, s > 0 ? 4.5 : -5.05, s > 0 ? 5.05 : -4.5, '#3a3c3f', M.RUBBER); k.lamps(4.4, 9.4, 1.9, [.6, 14.5]);
+    k.box(2.7, 3.9, 10.0, 12.3, -.65, .65, '#ece7da', M.OWN); k.house([[1.9, 1.35], [4.3, 1.35], [5.0, .8]], 12.3, 14.3, '#ece7da', { made: M.PANES, lean: -.15, roof: '#c43', over: .25 });   // the upper wheelhouse, from which the master sees over a loaded barge
+    if (k.fine) { k.box(3.0, 3.25, 14.75, 14.95, -1.0, 1.0, '#f0f0ee'); k.bar([3.1, 14.4, 0], [3.1, 14.8, 0], .08, '#d8d8d4'); for (const z of [3.26, -3.26]) { k.box(-1.2, -.5, 3.3, 4.0, z - .06, z + .06, '#e8641c'); k.box(4.2, 4.9, 6.0, 6.7, z * .75 - .06, z * .75 + .06, '#e8641c'); }   // radar, life rings
+      for (const z of [.7, -.7]) k.tube(-11.6, z, 1.7, 2.7, .22, .22, '#2a2c2e'); k.bar([-11.6, 2.4, -1.0], [-11.6, 2.4, 1.0], .13, '#2a2c2e'); k.tube(-8.4, 0, 3.2, 3.7, .55, .55, '#55504a'); k.bar([-.9, 5.2, -3.0], [-.9, 6.3, -3.0], .05, '#dcd6c6'); k.bar([-.9, 5.2, 3.0], [-.9, 6.3, 3.0], .05, '#dcd6c6'); k.rail([[-4.8, 3.0], [.6, 3.0]], 5.2, .95, '#dcd6c6'); }
   },
   /** A barge of 76 m, heaped with gravel, or with containers. */
   heap(k) {
-    k.hull([[-38, 8.4, 8.6, 2.6], [-36, 8.6, 8.6, 2.6], [36, 8.6, 8.6, 2.6], [38, 8.2, 8.6, 2.6]], '#4b3b33', { deck: '#6a5e54' }); k.box(-34, 34, 2.6, 4.0, 7.6, 7.9, '#5b4a3e'); k.box(-34, 34, 2.6, 4.0, -7.9, -7.6, '#5b4a3e'); const c = '#8b8378', rows = [-33, -25, -14, -3, 8, 19, 28, 33], high = [2.8, 5.6, 4.6, 6.2, 5.0, 6.0, 4.8, 2.8];
+    k.hull([[-38, 8.4, 8.6, 2.6], [-36, 8.6, 8.6, 2.6], [36, 8.6, 8.6, 2.6], [38, 8.2, 8.6, 2.6]], '#4b3b33', { deck: '#6a5e54' }); k.box(-34, 34, 2.6, 4.0, 7.6, 7.9, '#5b4a3e'); k.box(-34, 34, 2.6, 4.0, -7.9, -7.6, '#5b4a3e'); if (k.fine) fittings(k); const c = '#8b8378', rows = [-33, -25, -14, -3, 8, 19, 28, 33], high = [2.8, 5.6, 4.6, 6.2, 5.0, 6.0, 4.8, 2.8];
     for (let i = 0; i + 1 < rows.length; i++) for (const s of [1, -1]) { const a = [rows[i], 2.8, 7.4 * s], b = [rows[i + 1], 2.8, 7.4 * s], d = [rows[i], high[i], 0], e = [rows[i + 1], high[i + 1], 0]; s > 0 ? k.quad(a, b, e, d, c, M.DECK) : k.quad(b, a, d, e, c, M.DECK); }
   },
-  crates(k) { k.hull([[-38, 8.4, 8.6, 2.6], [-36, 8.6, 8.6, 2.6], [36, 8.6, 8.6, 2.6], [38, 8.2, 8.6, 2.6]], '#2f3b46', { deck: '#6a6e70' }); for (let i = 0; i < 5; i++) k.box(-32.5 + i * 13, -20.3 + i * 13, 2.7, 2.7 + 2.6 * [2, 3, 3, 2, 3][i], -7.3, 7.3, '#a0a4a6', M.BOXES); },
+  crates(k) { if (k.fine) fittings(k); k.hull([[-38, 8.4, 8.6, 2.6], [-36, 8.6, 8.6, 2.6], [36, 8.6, 8.6, 2.6], [38, 8.2, 8.6, 2.6]], '#2f3b46', { deck: '#6a6e70' }); for (let i = 0; i < 5; i++) k.box(-32.5 + i * 13, -20.3 + i * 13, 2.7, 2.7 + 2.6 * [2, 3, 3, 2, 3][i], -7.3, 7.3, '#a0a4a6', M.BOXES); },
   /** A container ship of 290 m. */
   ship(k) {
     const h = 13; k.hull([[-145, 8, 18, h], [-120, 17, 20, h], [-60, 20, 20, h], [70, 20, 20, h], [110, 11, 18, h + 1], [134, 3, 11, h + 3], [145, .3, 3, h + 5]], '#2a4a6b', { deck: '#7a4a3e' }); const tall = [3, 5, 5, 6, 6, 6, 5, 6, 6, 5, 5, 4, 3]; tall.forEach((t, i) => { const x = -112 + i * 17.6 + (i > 3 ? 14 : 0); if (x < 128) k.box(x, x + 13, h + .8, h + .8 + t * 2.6, -Math.min(19.4, i > 10 ? 13 : 19.4), Math.min(19.4, i > 10 ? 13 : 19.4), '#a0a4a6', M.BOXES); });
     k.box(-42, -30, h, h + 27, -15, 15, '#eceeec', M.PANES); k.box(-41, -31, h + 27, h + 30, -20, 20, '#eceeec', M.PANES); k.box(-138, -126, h, h + 15, -7, 7, '#eceeec'); k.box(-136, -129, h + 15, h + 22, -4, 4, '#2a4a6b'); k.bar([-36, h + 30, 0], [-36, h + 39, 0], .5, '#ddd'); k.lamps(-34, h + 28, 20, [-36, h + 39]); k.bar([136, h + 3, 0], [136, h + 14, 0], .4, '#ddd');
+  },
+  /** A cruise ship of 292 m, as lies at the piers on the Hudson: white, a dozen decks of cabins with balconies, boats along the sides, one funnel aft. No line's colours or name. */
+  cruise(k) {
+    const h = 9, W = '#f5f6f4'; k.hull([[-146, 10, 17, h], [-126, 17, 19, h], [-60, 19, 19, h], [70, 19, 19, h], [110, 13, 18, h + 1], [134, 5, 12, h + 2.5], [146, .4, 3, h + 4]], W, { deck: '#b9b3a6', stripe: ['#1c3f73', 1.7, .5] });
+    k.house([[-130, 18.6], [96, 18.6], [116, 10.5]], h, h + 12, W, { made: M.PANES, front: M.PANES, roof: '#b9b3a6' }); k.house([[-122, 17.8], [90, 17.8], [106, 10]], h + 12, h + 21, W, { made: M.PANES, front: M.PANES, roof: '#b9b3a6', over: .8 });
+    k.house([[-104, 16.4], [72, 16.4], [86, 9.5]], h + 21, h + 27, W, { made: M.PANES, front: M.TALL, roof: '#c8c2b4', over: .6 }); k.box(84, 91, h + 21, h + 24.6, -21.5, 21.5, W, M.PANES);   // the bridge, with its wings out over the sides
+    k.house([[-68, 6], [-48, 6], [-42, 3]], h + 27, h + 41, '#1c3f73', { lean: 1.6, roof: '#15181a' }); k.box(-66, -45, h + 37, h + 39, -6.2, 6.2, '#f5f6f4'); k.bar([44, h + 27, 0], [41, h + 43, 0], .5, '#e6e8e6'); k.tube(22, 0, h + 27, h + 31.5, 3.2, 2.4, '#f2f3f1'); k.tube(-20, 0, h + 27, h + 30.5, 2.6, 2.0, '#f2f3f1');
+    k.box(-34, 8, h + 27, h + 27.3, -9, 9, '#58b3c8'); k.box(-36, 10, h + 27, h + 27.25, -11, 11, '#d9d2bd');   // the pool on the top deck
+    for (let x = -92; x < 64; x += 14) for (const s of [1, -1]) { k.box(x, x + 10.5, h + 3.4, h + 5.9, s > 0 ? 18.7 : -21.2, s > 0 ? 21.2 : -18.7, '#e8782f'); if (k.fine) k.box(x + .5, x + 10, h + 5.9, h + 6.5, s > 0 ? 18.9 : -21.0, s > 0 ? 21.0 : -18.9, '#f2f3f1'); }
+    if (k.fine) { k.rail([[-104, 16.9], [72, 16.9], [86, 10]], h + 27.1, 1.2); k.rail([[-146, 16.8], [-131, 18.4]], h, 1.2); k.rail([[116, 17.6], [134, 11.6], [145, 3]], h + 1.4, 1.2); for (let x = -98; x < 66; x += 9) k.box(x, x + 5, h + 27.3, h + 27.9, 11.5, 15.5, x % 2 ? '#2d6fa8' : '#f0e6c8'); }
+    k.lamps(88, h + 25, 21.5, [41, h + 43]);
   },
   /** A tanker of 180 m, at anchor. */
   tanker(k) {
@@ -124,6 +138,12 @@ const SHAPES = {
   /** A motor boat of 10 m; smaller and larger ones are the same shape in another size. */
   motor(k) { hullOf(k, 5, 1.6, 1.15, '#f6f7f6'); k.house([[-1.6, 1.25], [1.4, 1.2], [3.2, .4]], 1.15, 1.75, '#f0f2f1', { lean: .3 }); k.house([[-1.2, 1.15], [.5, 1.15], [1.3, .8]], 1.75, 2.55, '#f4f6f5', { made: M.GLASS, lean: .35, roof: '#f4f6f5', over: .12 }); if (k.fine) { k.box(-4.2, -1.8, 1.15, 1.5, -1.1, 1.1, '#d8cdb8'); k.bar([-.6, 2.6, 0], [-.9, 3.8, 0], .04, '#dfe2e3'); k.rail([[4.5, .3], [2.6, 1.25], [.6, 1.45]], 1.15, .6); } k.box(-5.3, -4.8, .2, 1.3, -.35, .35, '#24282b'); },
 };
+/** What every barge has: bitts at the corners, a rubbing strake of steel along each side, tyres hung over it, and draught marks' pale patch at the ends. Made up. */
+function fittings(k) {
+  for (const x of [-36.6, -18, 0, 18, 36.6]) for (const z of [8.1, -8.1]) { k.tube(x - .35, z, 2.6, 3.35, .16, .16, '#1e2022'); k.tube(x + .35, z, 2.6, 3.35, .16, .16, '#1e2022'); }
+  for (const s of [1, -1]) { k.box(-37.5, 37.5, 1.5, 1.8, s > 0 ? 8.6 : -8.78, s > 0 ? 8.78 : -8.6, '#2b2623'); for (let x = -33; x <= 33; x += 11) k.box(x - .45, x + .45, .9, 1.9, s > 0 ? 8.62 : -9.0, s > 0 ? 9.0 : -8.62, '#232426', M.RUBBER); }
+  for (const x of [-38.06, 38.06]) k.box(Math.min(x, x + Math.sign(x) * .08), Math.max(x, x + Math.sign(x) * .08), .4, 2.3, -3.2, 3.2, '#3c3936');
+}
 function hullOf(k, l, w, h, colour) { k.hull([[-l, w * .72, w * .86, h * .92], [-l * .2, w * .84, w, h * .95], [l * .4, w * .5, w * .8, h * 1.1], [l * .8, w * .12, w * .36, h * 1.25], [l, .02, .04, h * 1.35]], colour, { deck: '#d9d5c9' }); }
 /** A sail between three points, bulging. */
 function sheet(k, a, b, top, belly, colour) {
@@ -132,7 +152,7 @@ function sheet(k, a, b, top, belly, colour) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) k.I.push(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j][i], rows[j + 1][i + 1], rows[j + 1][i]);
 }
 /** Half length and half width of each, for wakes. */
-export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
+export const SIZE = { nyc: [13, 4.2], big: [47, 10], way: [12, 3.7], tour: [21, 5.4], car: [23, 7.5], tug: [14, 4.6], heap: [38, 8.6], crates: [38, 8.6], ship: [145, 20], tanker: [90, 16], cruise: [146, 19], sail: [5, 1.5], mast: [5, 1.5], motor: [5, 1.6] };
 /** @param fine with railings, seats and small parts */
 export function boat(kind, fine) { const k = new Kit(fine); SHAPES[kind](k); return k.done(); }
 /** A floating landing with its roof, bridge to the shore and posts: x along the quay, the bridge runs to -z, `out` metres long. */

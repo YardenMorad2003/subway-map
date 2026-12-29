@@ -1,9 +1,9 @@
 // How much detail a device gets follows how long it takes over each picture, down and up again.
-// While the map moves, every picture is timed. When more than half of them take two beats of the screen, the map goes one step down the ladder below: first fewer pixels, then fewer trees,
+// While the map moves, every picture is timed. When more than half of them take two beats of the screen, the map goes one step down the ladder below: first fewer pixels, then flat ground instead of hills (hills.js; a device that has no hills anyway passes over that step, see `skip`), then fewer trees,
 // street objects, people and cars with shadows that move less often, then fewer pixels again, and only if it still crawls the plain look. When pictures come on the beat for a good while,
 // it climbs one step. A step up that had to be taken back within half a minute makes the next try wait four times as long, up to several minutes of movement, so nothing flickers
-// between two steps: a device settles on the step it can hold. With the first step that takes a share of the things away (share below 1), the relief on the walls of drawn buildings (relief.js) goes altogether: it is the first thing given up after pixels. Pictures while the map stands still, loads, or builds a new place don't count; main.js decides that.
-export const LADDER = [{ pixels: 1, share: 1 }, { pixels: .85, share: 1 }, { pixels: .72, share: 1 }, { pixels: .72, share: .75 }, { pixels: .72, share: .5 }, { pixels: .58, share: .5 }, { pixels: .45, share: .5 }];
+// between two steps: a device settles on the step it can hold. With the first step that takes a share of the things away (share below 1), the relief on the walls of drawn buildings (relief.js) goes altogether, and the streaks of the shore's lamps on the water at night (water.js) go with it. The yards behind row houses with their fences, poles and washing lines (yards.js) are built only where the worker has room for them, so phones never get them and nothing of them needs a step here. The fences, hedges and sheds behind the houses of the suburbs (suburb-yards.js, computers only) go with that same first step. Pictures while the map stands still, loads, or builds a new place don't count; main.js decides that.
+export const LADDER = [{ pixels: 1, share: 1, hills: true }, { pixels: .85, share: 1, hills: true }, { pixels: .72, share: 1, hills: true }, { pixels: .72, share: 1 }, { pixels: .72, share: .75 }, { pixels: .72, share: .5 }, { pixels: .58, share: .5 }, { pixels: .45, share: .5 }];
 const WINDOW = 45, SLOW = 30, QUICK = 20, CRAWL = 75;   // pictures in one measurement; milliseconds: slower than this is a step down, quicker a good measurement, and slower than CRAWL on the last step ends in the plain look
 
 export class Pace {
@@ -25,5 +25,5 @@ export class Pace {
     this.bad = this.slow = 0; if (typical < QUICK && most < SLOW) { if (++this.good >= this.patience && this.step > 0) { this.rose = this.now(); return this.go(this.step - 1); } } else this.good = 0;
     return false;
   }
-  go(step) { this.step = step; this.good = 0; this.set(LADDER[step]); return true; }
+  go(step) { const way = Math.sign(step - this.step); while (this.skip?.(step) && LADDER[step + way]) step += way; this.step = step; this.good = 0; this.set(LADDER[step]); return true; }
 }

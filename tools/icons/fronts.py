@@ -112,11 +112,11 @@ def side(n):
 
 
 def dress(b, f, base):
-    """Cuts the windowed walls of one building as its row says. Returns how many walls changed."""
+    """Cuts the windowed walls of one building as its row says. Returns how many walls changed. `sparse` in a row: walls with only a few windows, such as those on a lot line, stay as they are."""
     low, high = base['first'], base['first'] + len(base['kinds']); area = {}; top = max(p[:, 2].max() for _, p in b.faces)
     for s, p in b.faces:
         n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); l = np.linalg.norm(n)
-        if s and STYLES[s][2] < 2 and l > 1 and abs(n[2]) < .02 * l and not low <= s < high and f'#{s}' in NAMES: area[s] = area.get(s, 0) + l
+        if s and STYLES[s][2] < 2 and l > 1 and abs(n[2]) < .02 * l and not low <= s < high and f'#{s}' in NAMES and not (f.get('sparse') and STYLES[s][5] - STYLES[s][4] < .3): area[s] = area.get(s, 0) + l
     if not area: return 0
     most = max(area.values()); mine = {f'#{s}' for s, a in area.items() if a > f.get('least', .12) * most}; default = dict(wall=f['wall'], sill=f.get('sill', f['wall']), glass=f.get('glass', '20262c'), floor=f.get('floor', 3.6), y=f.get('y', (.22, .82)), win=f.get('win', 1.2), gap=f.get('gap', .4), deep=f.get('deep', .3), shine=f.get('shine', 0.), gloss=f.get('gloss', .7), vary=f.get('vary', .5), night=0.)
     done = 0

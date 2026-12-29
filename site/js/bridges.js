@@ -8,10 +8,11 @@ import { shared } from './railway.js';
 import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
+import { drawnOnce } from './unpack.js';
 import { SUNK } from './street-shapes.js';
 import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
-import { sunk } from './cuts.js';
+import { sunk, ramp } from './cuts.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
 
@@ -36,13 +37,13 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
     Object.assign(s.uniforms, earth || {}, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, fat; attribute vec3 at; uniform float uPixel; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vec3 off = fat.xyz / 2048.; float thick = length(off); vThin = 1.;
-        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .6); } }
+        if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, tint.a * 255. > ${MADE.WIRE - .5} ? .4 : .6); } }
         vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n if (abs(tint.a * 255. - ${MARKS}.) < .5) { vec4 near = projectionMatrix * (mvPosition + vec4(0., 0., min(.9 + .012 * -mvPosition.z, -mvPosition.z * .3), 0.)); gl_Position.z = near.z / near.w * gl_Position.w; }`);   // lane lines lie on the deck, however roughly its surface was cut into triangles
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${earth ? PHOTO : 'uniform float uDay, uReal;'}\n${PARS}`).replace('#include <color_fragment>', `
       int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = max(fwidth(q), 1e-4); float a = max(fw.x, fw.y), solid = vThin, night = 1. - uDay, shine = 0.; vec3 up = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float pixel = length(fwidth(vPlace));
       vec3 lampLight = vec3(1., .70, .40); float seen = distance(vPlace, cameraPosition);
-      if (made == ${STEEL} || made == ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
+      if (made == ${STEEL} || made >= ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
         if (pixel < .03 && vAt.z > .3 && made == ${STEEL}) { vec2 r = vec2(mod(q.x, .20) - .10, min(q.y, vAt.z - q.y) - .06); base *= 1. - .35 * (1. - smoothstep(.014, .026, length(r))) * (1. - smoothstep(.012, .03, pixel)); } glow = base * lampLight * night * .11; }
       else if (made == ${CONCRETE}) { float grime = pixel < 2. ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.30, .30)) : .5, streak = pixel < .4 ? cloud(vec2((vPlace.x + vPlace.z) * 1.4, vPlace.y * .16)) : .5; base *= .84 + .26 * grime; base *= 1. - .34 * smoothstep(.55, .95, streak); base *= 1. - .30 * span(-.02, .02, mod(q.x + 3., 6.) - 3., max(fw.x, .01)) * step(fw.x, .3); if (vAt.z < 1.) base *= mix(.72, 1., smoothstep(0., .35, q.y)); }
       else if (made == ${STONE}) {   // courses of cut stone
@@ -82,7 +83,7 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
 /** Lamps, the strings of lights on the cables (white and blue) and the red lights on the towers, as points that keep a least size. */
 function lightMaterial(uReal) {
   return new THREE.ShaderMaterial({ defines: { SPAN: 1 }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay, uHazeFar: shared.uHazeFar, uReal, uHigh: { value: 800 } },
-    vertexShader: `attribute float sort; uniform float uHigh; varying vec3 vC; varying float vK; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, size = (sort < 1.5 ? 1.7 : sort < 2.5 ? .9 : 1.6) * uHigh * projectionMatrix[1][1] / max(d, 1.) * .5, least = uHigh / 360.; gl_PointSize = max(size, least); vK = clamp(size / least, sort < 1.5 ? .38 : .72, 1.) * (1. - smoothstep(9000., 22000., d)); vC = sort < 1.5 ? vec3(1., .66, .34) : sort < 2.5 ? vec3(.72, .84, 1.) : vec3(1., .12, .08); }`,
+    vertexShader: `attribute float sort; uniform float uHigh; varying vec3 vC; varying float vK; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, size = (sort < 1.5 ? 1.7 : sort < 2.5 ? 1.15 : 1.6) * uHigh * projectionMatrix[1][1] / max(d, 1.) * .5, least = uHigh / 360.; gl_PointSize = max(size, least); vK = clamp(size / least, sort < 1.5 ? .38 : sort < 2.5 ? .9 : .72, 1.) * (1. - smoothstep(9000., 22000., d)); vC = sort < 1.5 ? vec3(1., .66, .34) : sort < 2.5 ? vec3(.86, .95, 1.12) : vec3(1., .12, .08); }`,
     fragmentShader: `uniform float uDay, uReal; varying vec3 vC; varying float vK; void main() { float d = length(gl_PointCoord - .5) * 2., g = exp(-d * d * 5.) - .007; if (g <= 0.) discard; gl_FragColor = vec4(vC * g * vK * (1. - uDay) * (.35 + .65 * uReal), 1.);\n#include <colorspace_fragment>\n }` });
 }
 
@@ -90,7 +91,7 @@ function lightMaterial(uReal) {
 function board(signs) {
   if (typeof document === 'undefined') return null; const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1536 }), g = c.getContext('2d'); g.fillStyle = '#0f5b38'; g.fillRect(0, 0, 1024, 1536); g.textAlign = 'center'; g.textBaseline = 'middle';
   signs.forEach((t, k) => { if (!t || k > 127) return; const x = k % 8 * 128, y = floor(k / 8) * 96, [n, road] = t.split('|'); g.fillStyle = '#0f5b38'; g.fillRect(x, y, 128, 96); g.strokeStyle = '#e9ece8'; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, 120, 88); g.fillStyle = '#eef0ec'; g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif'; g.fillText('EXIT', x + 64, y + 26); g.font = 'bold 42px "Helvetica Neue", Arial, sans-serif'; g.fillText(n, x + 64, y + 63, 110); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return drawnOnce(t);
 }
 
 /** A path without the points that lie within a metre of the line between their neighbours. */
@@ -116,6 +117,8 @@ export class Bridges {
   constructor(small, ask, uReal, base, earth) {
     this.small = small; this.ask = ask; this.base = base; this.level = []; this.object = new THREE.Group(); this.items = []; this.all = this.items; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small, !small && earth); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
   }
+  /** A slow device (pace.js, through city.spare) sees the fine shapes of the great bridges from a shorter way off: a share of the usual distance. */
+  set most(share) { for (const v of this.items) if (v.always) v.near = (this.small ? 140 : GREAT) * share; }
   /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
   async start() {
     if (!this.small) return this.wake(); const p = await this.ask('bridges', 'bridges-far.json', { what: { far: 1 } }); this.great = p.great;
@@ -142,7 +145,11 @@ export class Bridges {
   async highways() {
     fetch(this.base + 'flows.json').then(r => r.json()).then(v => this.flow.learn(v)).catch(e => console.warn('No traffic counts for the highways', e));
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status); const dip = await Promise.race([sunk, new Promise(r => setTimeout(r, 9000, null))]);   // how deep a highway lies in its cut (cuts.js)
-    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0, px = 0, py = 0; const path = [], ox = i * SQUARE, oy = j * SQUARE; for (let k = 0; k < p.length; k += 2) { const X = (x += p[k]) / 10, Y = (y += p[k + 1]) / 10; if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 20); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n, z = dip(ox + u, oy + v); if (z > 0) path.push(u, v, -z); } } path.push(X, Y, dip ? -dip(ox + X, oy + Y) : 0); px = X; py = Y; }
+    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { const q = []; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) q.push([(x += p[k]) / 10, (y += p[k + 1]) / 10]); const path = [], ox = i * SQUARE, oy = j * SQUARE;
+      for (let k = 0; k < q.length; k++) { const [X, Y] = q[k], [px, py] = q[max(0, k - 1)], [nx, ny] = q[min(q.length - 1, k + 1)];
+        if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 12); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n; path.push(u, v, -dip(ox + u, oy + v, X - px, Y - py)); } }
+        path.push(X, Y, dip ? -dip(ox + X, oy + Y, nx - px, ny - py) : 0); }
+      if (dip && lanes < 2) { let part = []; for (let k = 0; k <= path.length; k += 3) { if (k < path.length && path[k + 2] < -.05) part.push([ox + path[k], oy + path[k + 1], path[k + 2]]); else { if (part.length > 3 && part.some(v => v[2] < -1.5)) ramp(part, wide / 10); part = []; } } }   // a ramp down a bank gets asphalt under its cars
       if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) if (path[k] > -SUNK) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
   }
