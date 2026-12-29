@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import { Flights, WEEK, pairs } from './flights.js';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Tiled, within } from './cull.js';
-import { breath } from './helper.js';
-import { airfield } from './airfield.js';
 import { planePaint, planeShape } from './plane-shapes.js';
 import { small } from './small.js';
+import { breath } from './helper.js';
 
 const LONG = [32, 40, 66], MOST = 900, CLOSE = 1300;   // metres nose to tail for small, usual and wide-body planes; how many can be drawn; how near the detailed shape is used
 const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
@@ -41,8 +40,8 @@ export class Planes extends Flights {
     this.fine = small ? null : mesh(true); this.plain = mesh(false); return small ? [this.plain] : [this.plain, this.fine];
   }
   /** Real ground for the airports, and planes on stands that the timetable leaves empty: made up, so nothing can be asked about them. `fields`: from works.json. */
-  dress(fields) {
-    for (const [code, f] of Object.entries(fields)) this.settle(code, f); this.field = airfield(fields, this.raw.airports); this.field.visible = false; this.object.add(this.field); this.parked = [];
+  async dress(fields) {
+    const { airfield } = await import('./airfield.js'); for (const [code, f] of Object.entries(fields)) this.settle(code, f); this.field = airfield(fields, this.raw.airports); this.field.visible = false; this.object.add(this.field); this.parked = [];
     const luck = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); }, f = this.flights;
     for (const a of Object.values(this.airports)) {
       const own = []; for (let i = 0; i < f.at.length; i += 7) if (this.paths[f.path[i]].airport === a.code) own.push(f.airline[i]); const put = (stand, gate, i) => {
