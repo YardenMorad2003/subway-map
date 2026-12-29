@@ -21,6 +21,7 @@ from tight import pack, signed, steps, two, unpack
 from where import outlines, under
 
 CELL = 2000
+TORN = [[(-1378, 2385), (-1409, 2399), (-1421, 2371), (-1390, 2357)]]   # still on the city's list, but gone in its photos of 2022 and 2024: a temporary house on the lawn of the United Nations
 
 
 def near(site, marks):
@@ -65,7 +66,7 @@ def far(site, marks, kind):
 if __name__ == '__main__':
     site = sys.argv[1]; marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
     if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
-    places = near(site, marks)
+    marks = np.r_[marks, [shapely.Polygon(r).buffer(1) for r in TORN]]; places = near(site, marks)
     if places:
         with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
     left = near(site, marks); print(len(marks), 'drawn buildings;', len(places) - len(left), 'plain ones taken out of d/,', len(left), 'left there,', far(site, marks, 'm'), 'out of m/,', far(site, marks, 'f'), 'out of f/')
