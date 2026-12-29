@@ -8,6 +8,11 @@ from kit import Building, circle, drawn, modelled, place, plain, rect, style
 def one_wtc():
     b = Building('One World Trade Center', -5335.6, -1887.2); glass = style('wtc1', '4c585f', '45535d', '46535b', bay=1.52, floor=4.05, x=(.03, .97), y=(.12, 1), shine=.8, gloss=1, vary=.18); base = style('wtc1 base', '5e6466', '4e585d', bay=1.2, floor=19, x=(.2, .8), y=(.02, .98), shine=.4, gloss=.8, vary=.3, night=.15); edge = style('wtc1 edge', '747779', kind='solid', shine=.5); mast = style('wtc1 mast', 'b9bcbd', kind='solid', shine=.3, night=.5); ring = style('wtc1 ring', 'a1a5a7', kind='solid', shine=.2)
     c = lambda r, start: np.array([(r * np.cos(np.radians(start + 90 * k)), r * np.sin(np.radians(start + 90 * k))) for k in range(4)]); low, high = c(44.2, 18), c(31.1, 63); b.prism(low, 0, 57, base, False)
+    # the foot: no shops (b.foot), a blind base of glass fins 57 m high, and in the middle of each side a wall of clear glass 15 m high over the doors, with a flat steel canopy. Sizes of these by eye
+    b.foot = False; lobby = style('wtc1 lobby', '6f7578', '2a3136', '8a8f92', bay=1.56, floor=5.2, x=(.03, .97), y=(.0, .975), shine=.6, gloss=1, vary=.08, night=.7)
+    for i in range(4):
+        p, q = low[i], low[(i + 1) % 4]; t = (q - p) / np.hypot(*(q - p)); n = np.array([t[1], -t[0]]); m, w = (p + q) / 2, 13.5
+        b.prism([m - t * w, m - t * w + n * .3, m + t * w + n * .3, m + t * w], 0, 15.6, lobby, edge); b.prism([m - t * (w - 2), m - t * (w - 2) + n * 3.2, m + t * (w - 2) + n * 3.2, m + t * (w - 2)], 4.7, 4.95, edge, edge)
     for i in range(4):   # square at the foot, a square turned by 45 degrees at the top, eight tall triangles between
         j = (i + 1) % 4; b.face([(*low[i], 57), (*low[j], 57), (*high[i], 413)], glass); b.face([(*low[j], 57), (*high[j], 413), (*high[i], 413)], glass)
         for p, q in ((low[i], high[i]), (low[j], high[i])): b.beam((*p, 57), (*q, 413), .7, edge)
