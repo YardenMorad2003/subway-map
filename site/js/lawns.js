@@ -4,6 +4,7 @@
 // Four layers. SURFACE turns the aerial photo into a real surface near the camera, on the land itself (city.js) and on the city's own outlines of lawns and courts, which are drawn over it like the streets.
 // Things stand where the data says, as in things.js. Blades of grass, shrubs in yards and headstones are too many for a list: a patch of them is repeated round the camera, and each asks a small
 // picture of the ground seen from above (the plan) whether it stands on grass. Last, the walls below the edge of the land.
+import { opening } from './cuts.js';
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { PHOTO } from './earth.js';
@@ -398,6 +399,7 @@ export class Lawns {
   }
   /** Sort a square's things by patch, so that those near the camera are found at once. */
   fill(c, t) {
+    if (opening.has) { const keep = []; for (let q = 0; q < t.length; q += 5) if (!opening.has(c.i * CELL + t[q + 1], c.j * CELL + t[q + 2])) keep.push(t[q], t[q + 1], t[q + 2], t[q + 3], t[q + 4]); t = keep; }   // bushes, benches and fences on the old flat ground would hang in the air over a cut
     const n = c.n = t.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.own = new Float32Array(n);
     for (let q = 0; q < n; q++) { patch[q] = side(t[q * 5 + 1]) * SIDE + side(t[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q]; const next = start.slice();
     for (let q = 0; q < n; q++) { const a = next[patch[q]]++, kind = t[q * 5]; c.spot.set([t[q * 5 + 1], -t[q * 5 + 2], t[q * 5 + 3]], a * 3); c.kind[a] = kind; c.own[a] = kind >= MESH && kind <= GUARD ? Math.min(511, Math.round(t[q * 5 + 4] * 64)) : Math.min(511, t[q * 5 + 4]); } this.was.x = 1e9;
