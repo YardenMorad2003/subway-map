@@ -4,6 +4,7 @@
 // works out where on the screen a corner lies, is it lifted by the height of the ground there, less the height of the ground one looks at. So the middle of the picture stays where it was.
 // Two things make that work without touching a single one of the map's shaders:
 //  - What stands: LIFT is put behind the last line of every vertex shader on its way to the graphics card. From the place on the screen it works out where in the world the corner is.
+//    Great bridges, which are as high above the sea as they really are, say SPAN and stay level.
 //  - What lies flat (streets, lawns, water, photos, shade): these are large pieces, painted one over the other. They are drawn first, flat as ever, into a picture of their own, and that is then laid over the ground: a net of
 //    triangles that are small nearby and large far away.
 import * as THREE from 'three';
@@ -13,18 +14,19 @@ import { LEVEL } from './water.js';
 const UNIT = 31, WIDER = 1.3, AROUND = 288, OUT = 260;   // the last of the graphics card's places for textures, which three.js never reaches; how much more than the screen the flat picture shows, for what a hill brings into view; the net
 const HEIGHT = `
 layout(std140) uniform Hills { vec4 hEye, hRight, hUp, hBack, hLens, hBox, hMore; }; uniform highp sampler2D hHeights;
-float hillAt(vec2 w) { vec2 q = (vec2(w.x, -w.y) - hBox.xy) * hBox.zw, e = min(q, 1. - q); return e.x <= 0. || e.y <= 0. ? 0. : textureLod(hHeights, q, 0.).r * smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y); }
+float hillAt(vec2 w, bool span) { vec2 q = (vec2(w.x, -w.y) - hBox.xy) * hBox.zw, e = min(q, 1. - q); return e.x <= 0. || e.y <= 0. ? 0. : dot(textureLod(hHeights, q, 0.).rg, vec2(1., span ? 1. : 0.)) * smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y); }
+float hillAt(vec2 w) { return hillAt(w, false); }
 `;
-/** hMore: the height that counts as nothing, whether to lift, the third number of the lens, and whether houses stand level (1) or lean with the ground (0). */
-const LIFT = house => `
-  if (hMore.y > 0. && gl_Position.xyz != vec3(2.)) { vec4 g_ = gl_Position; vec3 v_ = vec3((g_.x - hLens.z * g_.w) / hLens.x, (g_.y - hLens.w * g_.w) / hLens.y, -g_.w), w_ = hEye.xyz + hRight.xyz * v_.x + hUp.xyz * v_.y + hBack.xyz * v_.z; float h_ = hillAt(w_.xz);
-    ${house ? 'if (hMore.w > 0.) { float own_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); h_ = position.y > .5 ? own_ : min(h_, own_); }' : ''}
+/** hMore: the height that counts as nothing, whether to lift, the third number of the lens. Houses lean with the ground: each corner goes by the ground below it, and so do all the things on their roofs and walls, which know nothing of the house they belong to.
+ *  Lifting a house as a whole by the ground at its middle was tried: its roof is level then, but parapets, shops and signs float beside it. */
+const LIFT = span => `
+  if (hMore.y > 0. && gl_Position.xyz != vec3(2.)) { vec4 g_ = gl_Position; vec3 v_ = vec3((g_.x - hLens.z * g_.w) / hLens.x, (g_.y - hLens.w * g_.w) / hLens.y, -g_.w), w_ = hEye.xyz + hRight.xyz * v_.x + hUp.xyz * v_.y + hBack.xyz * v_.z; float h_ = hillAt(w_.xz, ${span});
     vec3 d_ = (h_ - hMore.x) * vec3(hRight.y, hUp.y, hBack.y); gl_Position += vec4(hLens.x * d_.x - hLens.z * d_.z, hLens.y * d_.y - hLens.w * d_.z, hMore.z * d_.z, -d_.z); }
 `;
 
 export class Hills {
-  constructor(renderer, scene, level) {
-    this.renderer = renderer; this.scene = scene; this.level = level; const gl = this.gl = renderer.getContext(); this.data = new Float32Array(28); this.on = false; this.zero = 0; this.triangles = 0;
+  constructor(renderer, scene) {
+    this.renderer = renderer; this.scene = scene; const gl = this.gl = renderer.getContext(); this.data = new Float32Array(28); this.on = false; this.zero = 0; this.triangles = 0;
     const source = gl.shaderSource.bind(gl), use = gl.useProgram.bind(gl), known = new WeakSet();
     gl.shaderSource = (s, text) => source(s, this.lifted(text));
     gl.useProgram = p => { use(p); if (p && !known.has(p)) { known.add(p); const at = gl.getUniformLocation(p, 'hHeights'); if (at) gl.uniform1i(at, UNIT); } };
@@ -34,15 +36,14 @@ export class Hills {
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + text.slice(main, end) + LIFT(/attribute vec4 wall, look/.test(text) && /attribute vec2 spot/.test(text)) + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + text.slice(main, end) + LIFT(text.includes('#define SPAN')) + text.slice(end);
   }
   async load(url) {
     const all = new Uint8Array(await fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), cut = all.indexOf(10), [x, y, step, w, h] = JSON.parse(new TextDecoder().decode(all.subarray(0, cut)));
-    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = w * h, a = this.heights = new Float32Array(n);
-    for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const v = (d[i] | d[n + i] << 8) << 16 >> 16; a[i] = v + (k ? a[i - 1] : j ? a[i - w] : 0); } for (let i = 0; i < n; i++) a[i] /= 4;
-    Object.assign(this, { x: x - step / 2, y: y - step / 2, step, w, h }); const { gl } = this, t = this.texture = gl.createTexture(), half = new Uint16Array(n); for (let i = 0; i < n; i++) half[i] = THREE.DataUtils.toHalfFloat(a[i]);
+    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = w * h, plane = from => { const a = new Float32Array(n); for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const v = (d[from + i] | d[from + n + i] << 8) << 16 >> 16; a[i] = v + (k ? a[i - 1] : j ? a[i - w] : 0); } for (let i = 0; i < n; i++) a[i] /= 4; return a; }, a = this.heights = plane(0), b = plane(2 * n);
+    Object.assign(this, { x: x - step / 2, y: y - step / 2, step, w, h }); const { gl } = this, t = this.texture = gl.createTexture(), half = new Uint16Array(n * 2); for (let i = 0; i < n; i++) { half[i * 2] = THREE.DataUtils.toHalfFloat(a[i]); half[i * 2 + 1] = THREE.DataUtils.toHalfFloat(b[i]); }   // the ground, and what to add to it for bridges
     this.bound(() => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.HALF_FLOAT, half); for (const [k, v] of kept) gl.pixelStorei(k, v); });
+      const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, half); for (const [k, v] of kept) gl.pixelStorei(k, v); });
     this.data.set([this.x, this.y, 1 / (w * step), 1 / (h * step)], 20); return this;
   }
   bound(what) { const { gl } = this, was = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + UNIT); what(); gl.activeTexture(was); }
@@ -70,7 +71,11 @@ export class Hills {
         vec3 p = vec3(w.x, low, w.y); vFlat = uFlatLens * vec4(p, 1.); vAt = vec3(w.x, h, w.y); p.y += h - hMore.x; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         vec4 back = projectionMatrix * viewMatrix * vec4(p + (p - hEye.xyz) * min(.5 / max(distance(p, hEye.xyz), 1.) + .004, .2), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }`,   // a little behind, so that what lies on the ground is not cut by it
       fragmentShader: `${HEIGHT} uniform sampler2D uFlat; uniform vec3 uSunWay; uniform vec4 uAirSun; uniform float uShow; varying vec4 vFlat; varying vec3 vAt;
-      void main() { vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec3 c = texture2D(uFlat, clamp(q, .001, .999)).rgb; float s = 24.; vec3 n = normalize(vec3(hillAt(vAt.xz - vec2(s, 0.)) - hillAt(vAt.xz + vec2(s, 0.)), 2. * s, hillAt(vAt.xz - vec2(0., s)) - hillAt(vAt.xz + vec2(0., s))));
+      float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+      float lump(vec3 p) { vec3 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec2 o = vec2(0., 1.); return mix(mix(mix(dice(i), dice(i + o.yxx), f.x), mix(dice(i + o.xyx), dice(i + o.yyx), f.x), f.y), mix(mix(dice(i + o.xxy), dice(i + o.yxy), f.x), mix(dice(i + o.xyy), dice(i + o.yyy), f.x), f.y), f.z); }
+      void main() { vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec3 c = texture2D(uFlat, clamp(q, .001, .999)).rgb; float s = 24.;
+        vec2 size = 1. / vec2(textureSize(uFlat, 0)); float few = smoothstep(.5, .12, abs(determinant(mat2(dFdx(q) / size, dFdy(q) / size)))) * smoothstep(1., 4., vAt.y);   // where one pixel of the flat picture covers many of the screen, as on a cliff seen from the river, it would be drawn out into streaks
+        if (few > 0.) { float px = max(length(dFdx(vAt)), length(dFdy(vAt))), g = 0., all = 0.; for (float w = 14.; w > .6; w *= .47) { float k = clamp(w / px - 1.6, 0., 1.) * (.4 + w / 14.); g += (lump(vAt / w) - .5) * k; all += k; } c = mix(c, textureLod(uFlat, clamp(q, .001, .999), 0.).rgb * (1. + 1.1 * g / max(all, .8)), few); } vec3 n = normalize(vec3(hillAt(vAt.xz - vec2(s, 0.)) - hillAt(vAt.xz + vec2(s, 0.)), 2. * s, hillAt(vAt.xz - vec2(0., s)) - hillAt(vAt.xz + vec2(0., s))));
         float sun = max(uSunWay.y, .15), lit = clamp(dot(n, uSunWay) / sun, .35, 1.5); c *= pow(mix(1., lit, .6 * uAirSun.w), .45);   // slopes turned to the sun are brighter
         if (uShow > .5) c = vec3(vAt.y / 100., q); gl_FragColor = vec4(c, 1.); }` }));
     m.frustumCulled = false; m.renderOrder = -20; m.visible = false; this.scene.add(m);
@@ -83,7 +88,7 @@ export class Hills {
   /** The picture: first what lies flat, then all else with the ground. */
   draw(camera) {
     const { renderer: r, scene, gl, data, uniforms: u, ground } = this; if (!this.texture) return r.render(scene, camera);
-    const E = camera.matrixWorld.elements, L = camera.projectionMatrix.elements, e = camera.position; data.set([E[12], E[13], E[14], 0, E[0], E[1], E[2], 0, E[4], E[5], E[6], 0, E[8], E[9], E[10], 0, L[0], L[5], -L[8], -L[9]]); data[24] = this.zero; data[26] = L[10]; data[27] = this.level ? 1 : 0; gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block); this.bound(() => gl.bindTexture(gl.TEXTURE_2D, this.texture));
+    const E = camera.matrixWorld.elements, L = camera.projectionMatrix.elements, e = camera.position; data.set([E[12], E[13], E[14], 0, E[0], E[1], E[2], 0, E[4], E[5], E[6], 0, E[8], E[9], E[10], 0, L[0], L[5], -L[8], -L[9]]); data[24] = this.zero; data[26] = L[10]; gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block); this.bound(() => gl.bindTexture(gl.TEXTURE_2D, this.texture));
     const flat = [], chosen = []; const sort = o => { if (o.castShadow && o.geometry) chosen.push(o, o.visible, o.geometry.groups); if (!o.visible) return; if (o.isLight) o.layers.mask |= 2; else if (o.material && o.layers.mask) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.flat || m.depthTest === false && o.renderOrder < 0 && o.renderOrder > -39) flat.push(o, o.layers.mask); } for (const c of o.children) sort(c); }; for (const c of scene.children) sort(c);
     const lens = this.lens ||= camera.clone(); lens.copy(camera); lens.projectionMatrix.copy(camera.projectionMatrix); const Q = lens.projectionMatrix.elements; Q[0] /= WIDER; Q[5] /= WIDER; Q[8] /= WIDER; Q[9] /= WIDER; lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert(); lens.layers.mask = 2; u.uFlatLens.value.multiplyMatrices(lens.projectionMatrix, camera.matrixWorldInverse);
     const size = r.getDrawingBufferSize(new THREE.Vector2()); if (!u.uFlat.value || u.uFlat.value.image.width !== size.x || u.uFlat.value.image.height !== size.y) { u.uFlat.value?.dispose(); const t = u.uFlat.value = new THREE.FramebufferTexture(size.x, size.y); t.minFilter = t.magFilter = THREE.LinearFilter; }
