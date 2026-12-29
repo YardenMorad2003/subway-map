@@ -1,4 +1,6 @@
-"""The far West Side: Hudson Yards, Manhattan West, the Spiral, the leaning pyramid of 57th Street, Gehry's sails."""
+"""The far West Side: Hudson Yards, Manhattan West, the Spiral, the leaning pyramid of 57th Street, Gehry's sails.
+
+Each glass tower has a dark tone of its own (the Spiral charcoal, 10 Hudson Yards grey-green, 30 and 15 lighter grey, One Manhattan West blue-grey), chosen by eye and not measured: with the same clear glass everywhere they all took the blue of the sky."""
 import numpy as np
 
 from kit import Building, circle, drawn, modelled, place, plain, rect, style
@@ -14,12 +16,12 @@ def folded(b, x0, x1, y0, y1, low, tops, look, roof):
 
 
 def yards10():
-    b = Building('10 Hudson Yards', *place(40.75255, -74.00137), GRID); glass = style('yards10', '5b5d5d', '394a55', '4b5154', bay=1.52, floor=4.1, x=(.04, .96), y=(.2, .98), shine=.45, gloss=1, vary=.3); top = style('yards10 roof', '808688', '424749', kind='net', bay=6, every=5, thick=.12, shine=.2, gloss=.4)   # heights and steps from the scan of 2017
+    b = Building('10 Hudson Yards', *place(40.75255, -74.00137), GRID); glass = style('yards10', '5f6362', '414847', '4e5352', bay=1.52, floor=4.1, x=(.04, .96), y=(.2, .98), shine=.3, gloss=.7, vary=.3); top = style('yards10 roof', '808688', '424749', kind='net', bay=6, every=5, thick=.12, shine=.2, gloss=.4)   # heights and steps from the scan of 2017
     folded(b, -21.5, 21.5, -20.5, 20.5, 0, (233, 248, 232, 269), glass, top); b.box(.5, 27, 34, 13, 0, 215, glass); b.box(-32.5, 10, 19, 46, 0, 149, glass); b.box(-30, -16.5, 25, 7, 0, 96, glass); b.box(-45, 0, 6, 24, 0, 95, glass); return b
 
 
 def yards30():
-    b = Building('30 Hudson Yards', -4279, 2648.6, GRID); glass = style('yards30', '575b5c', '374855', '484f53', bay=1.52, floor=4.2, x=(.04, .96), y=(.18, .98), shine=.5, gloss=1, vary=.3); mall = style('yards30 mall', '9f9c97', '353e44', bay=9, floor=11, x=(.06, .94), y=(.3, .9), shine=.15, gloss=.7); deck = style('edge', 'a2a6a8', kind='solid', shine=.35); rail = style('edge glass', '525c60', '515c62', kind='bands', bay=1.5, floor=3, x=(.02, .98), y=(0, .96), shine=.8, gloss=1); top = 'yards10 roof'
+    b = Building('30 Hudson Yards', -4279, 2648.6, GRID); glass = style('yards30', '6a6f71', '465058', '596064', bay=1.52, floor=4.2, x=(.04, .96), y=(.18, .98), shine=.35, gloss=.8, vary=.3); mall = style('yards30 mall', '9f9c97', '353e44', bay=9, floor=11, x=(.06, .94), y=(.3, .9), shine=.15, gloss=.7); deck = style('edge', 'a2a6a8', kind='solid', shine=.35); rail = style('edge glass', '525c60', '515c62', kind='bands', bay=1.5, floor=3, x=(.02, .98), y=(0, .96), shine=.8, gloss=1); top = 'yards10 roof'
     folded(b, -57, -18.5, -2, 39.3, 0, (352, 387, 352, 372), glass, top)   # which corner of the roof is highest is a guess
     b.prism([(-18.5, 32), (9.8, 32), (9.8, 39), (-18.5, 39.3)], 0, 330, glass); b.prism([(-50.7, -17.8), (16.5, -17), (17, 32), (-18.5, 32), (-18.5, -2.5), (-50.7, -2.5)], 0, 310, glass)
     b.prism([(16.5, -16.9), (39.7, -16.8), (49.5, -16.5), (49.5, 0), (54.8, 0), (54.5, 24.6), (39.5, 24.4), (51.8, 39.5), (22.3, 39.5), (22.3, 32), (17, 32)], 0, 131, glass)
@@ -30,19 +32,19 @@ def yards30():
 
 
 def yards35():
-    stone = 'b4ab9c'; look = style('yards35', stone, '3f4b52', 'a49a8b', bay=3.2, floor=4.3, x=(.16, .98), y=(.2, .98), shine=.05, gloss=.95, vary=.35, thick=.2, every=4); return drawn('35 Hudson Yards', plain(look), turn=GRID)
+    stone = 'b4ab9c'; look = style('yards35', stone, '3b4042', 'a49a8b', bay=3.2, floor=4.3, x=(.16, .98), y=(.2, .98), shine=.05, gloss=.65, vary=.35, thick=.2, every=4); return drawn('35 Hudson Yards', plain(look), turn=GRID)
 
 
 def yards50():
-    c = 'b8b9b8'; return drawn('50 Hudson Yards', plain((33, style('yards50 base', c, '353f46', bay=6.1, floor=8.2, x=(.1, .9), y=(.12, .9), gloss=.9)), (999, style('yards50', c, '39464f', '7b868d', bay=3.05, floor=8.6, x=(.11, .89), y=(.09, .93), shine=.05, gloss=.95, vary=.3, deep=.4))), cuts=[33])
+    c = 'b8b9b8'; return drawn('50 Hudson Yards', plain((33, style('yards50 base', c, '353f46', bay=6.1, floor=8.2, x=(.1, .9), y=(.12, .9), gloss=.9)), (999, style('yards50', c, '34393c', '7f8487', bay=3.05, floor=8.6, x=(.11, .89), y=(.09, .93), shine=.05, gloss=.65, vary=.3, deep=.4))), cuts=[33])
 
 
 def yards15():
-    glass = style('yards15', '535a5f', '3e4c55', '465055', bay=1.5, floor=3.9, x=(.03, .97), y=(.12, .98), shine=.55, gloss=1, vary=.25); return drawn('15 Hudson Yards', plain((40, style('yards15 base', '788185', '343d43', bay=3, floor=5, x=(.08, .92), y=(.1, .95), gloss=.8)), (999, glass)), cuts=[40])
+    glass = style('yards15', '6c7376', '4f565a', '5c6467', bay=1.5, floor=3.9, x=(.03, .97), y=(.12, .98), shine=.4, gloss=.8, vary=.25); return drawn('15 Hudson Yards', plain((40, style('yards15 base', '788185', '343d43', bay=3, floor=5, x=(.08, .92), y=(.1, .95), gloss=.8)), (999, glass)), cuts=[40])
 
 
 def manhattan_west():
-    return drawn('One Manhattan West', plain(style('mw1', '555c5f', '425058', '495255', bay=1.52, floor=4.2, x=(.03, .97), y=(.13, 1), shine=.7, gloss=1, vary=.15)))
+    return drawn('One Manhattan West', plain(style('mw1', '4d5860', '37444f', '3f4b54', bay=1.52, floor=4.2, x=(.03, .97), y=(.13, 1), shine=.5, gloss=.9, vary=.15)))
 
 
 def vessel():
@@ -59,7 +61,7 @@ def vessel():
 
 
 def spiral():
-    b = Building('The Spiral (66 Hudson Boulevard)', *place(40.7552, -73.9997), GRID); glass = style('spiral', '474d51', '36434c', '3f484d', bay=1.52, floor=4.1, x=(.04, .96), y=(.16, .98), shine=.45, gloss=1, vary=.25); plants = style('spiral terraces', '59674b', kind='solid'); c = np.array([-4183.9, 2802.6]) - (b.x, b.y); u, v = b.R @ c
+    b = Building('The Spiral (66 Hudson Boulevard)', *place(40.7552, -73.9997), GRID); glass = style('spiral', '3e4142', '2b2f30', '363a3b', bay=1.52, floor=4.1, x=(.04, .96), y=(.16, .98), shine=.25, gloss=.6, vary=.25); plants = style('spiral terraces', '59674b', kind='solid'); c = np.array([-4183.9, 2802.6]) - (b.x, b.y); u, v = b.R @ c
     b.box(u, v, 93.4, 53.8, 0, 32, glass, plants); full, cut = (91., 51.), 6.2; floors = np.arange(32, 312, 8.)   # the terraces climb once around the tower, one at every floor; how they are spaced is read from pictures
     W, D = full; sides = [((W / 2, D / 2), (-W / 2, D / 2)), ((-W / 2, D / 2), (-W / 2, -D / 2)), ((-W / 2, -D / 2), (W / 2, -D / 2)), ((W / 2, -D / 2), (W / 2, D / 2))]; span = np.cumsum([0, 1, .7, 1, .7]) / 3.4
     for z in floors:
