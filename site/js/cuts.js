@@ -184,13 +184,15 @@ export class Cuts {
           }
         } else {
           hole.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
+          { const z = [[0, 0], [0, 0], [0, 0], [0, 0]], lo = -max(A.d, B.d) - .6, o = .35;   // a dark tub behind the walls and below the floor: wherever two pieces do not quite meet one sees it, not the sky below the ground
+            f.face([A.spot(A.L + o, .02), B.spot(B.L + o, .02), B.spot(B.L + o, lo), A.spot(A.L + o, lo)], A.right, z, UNDER); f.face([A.spot(-A.R - o, .02), B.spot(-B.R - o, .02), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], A.left, z, UNDER); f.face([A.spot(A.L + o, lo), B.spot(B.L + o, lo), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], up, z, UNDER); }
           if (A.tl && B.tl && min(A.ll, B.ll) > 0) lidded(A.tl + A.ll, B.tl + B.ll, B.tl, A.tl); if (A.tr && B.tr && min(A.lr, B.lr) > 0) lidded(-A.tr, -B.tr, -B.tr - B.lr, -A.tr - A.lr);
         }
       }
       for (const [k, E, to, way] of [[0, cross[0], cross[0].on, -1], [1, cross.at(-1), cross.at(-1).back, 1]]) {   // the two ends: a tunnel's mouth is a wall, and the ground beyond hides the trains that go on below
         if (r.ends[k] === 2) continue; const far = (off, h) => { const p = E.spot(off, h); return [p[0] + E.tx * way * 250, p[1] + E.ty * way * 250, h]; };
         lid.face([E.spot(E.L + E.ll, LID), E.spot(-E.R - E.lr, LID), far(-E.R - E.lr, LID), far(E.L + E.ll, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
-        if (r.ends[k] === 1 && E.d > 2) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
+        if (r.ends[k] === 1 && E.d > 2 || r.ends[k] === 0 && E.d > .3) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
       }
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
