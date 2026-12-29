@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { light } from './light.js';
 import { LEVEL } from './water.js';
 
-const UNIT = 31, WIDER = 1.3, AROUND = 288, OUT = 260;   // the last of the graphics card's places for textures, which three.js never reaches; how much more than the screen the flat picture shows, for what a hill brings into view; the net
+const UNIT = 31, AROUND = 224, OUT = 200;   // the last of the graphics card's places for textures, which three.js never reaches; the net
 const HEIGHT = `
 layout(std140) uniform Hills { vec4 hEye, hRight, hUp, hBack, hLens, hBox, hMore; }; uniform highp sampler2D hHeights;
 float hillAt(vec2 w, bool span) { vec2 q = (vec2(w.x, -w.y) - hBox.xy) * hBox.zw, e = min(q, 1. - q); return e.x <= 0. || e.y <= 0. ? 0. : dot(textureLod(hHeights, q, 0.).rg, vec2(1., span ? 1. : 0.)) * smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y); }
@@ -65,32 +65,39 @@ export class Hills {
   net() {
     const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 6); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
     n = 0; for (let j = 0; j < OUT; j++) for (let i = 0; i < AROUND; i++) { const a = j * (AROUND + 1) + i, b = a + AROUND + 1; I.set([a, a + 1, b, a + 1, b + 1, b], n); n += 6; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
-    const u = this.uniforms = { uFlat: { value: null }, uFan: { value: new THREE.Vector4() }, uFlatLens: { value: new THREE.Matrix4() }, uSunWay: light.uSunWay, uAirSun: light.uAirSun, uShow: { value: 0 } };
+    const u = this.uniforms = { uFlat: { value: null }, uFan: { value: new THREE.Vector4() }, uFlatLens: { value: new THREE.Matrix4() }, uSunWay: light.uSunWay, uAirSun: light.uAirSun, uAir: light.uAir, uAirFrom: light.uAirFrom };
     const m = this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${HEIGHT} uniform vec4 uFan; uniform mat4 uFlatLens; varying vec4 vFlat; varying vec3 vAt;
       void main() { float turn = uFan.x + position.x * uFan.y, far = uFan.z * exp(position.y * uFan.w); vec2 w = hEye.xz + vec2(cos(turn), sin(turn)) * far; float h = hillAt(w), low = ${LEVEL.toFixed(2)} * smoothstep(1., 0., h);
         vec3 p = vec3(w.x, low, w.y); vFlat = uFlatLens * vec4(p, 1.); vAt = vec3(w.x, h, w.y); p.y += h - hMore.x; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         vec4 back = projectionMatrix * viewMatrix * vec4(p + (p - hEye.xyz) * min(.5 / max(distance(p, hEye.xyz), 1.) + .004, .2), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }`,   // a little behind, so that what lies on the ground is not cut by it
-      fragmentShader: `${HEIGHT} uniform sampler2D uFlat; uniform vec3 uSunWay; uniform vec4 uAirSun; uniform float uShow; varying vec4 vFlat; varying vec3 vAt;
+      fragmentShader: `${HEIGHT} uniform sampler2D uFlat; uniform vec3 uSunWay; uniform vec4 uAirSun, uAir; uniform vec3 uAirFrom; varying vec4 vFlat; varying vec3 vAt;
       float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float lump(vec3 p) { vec3 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec2 o = vec2(0., 1.); return mix(mix(mix(dice(i), dice(i + o.yxx), f.x), mix(dice(i + o.xyx), dice(i + o.yyx), f.x), f.y), mix(mix(dice(i + o.xxy), dice(i + o.yxy), f.x), mix(dice(i + o.xyy), dice(i + o.yyy), f.x), f.y), f.z); }
-      void main() { vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec3 c = texture2D(uFlat, clamp(q, .001, .999)).rgb; float s = 24.;
+      void main() { vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec3 c = texture2D(uFlat, clamp(q, .001, .999)).rgb; float s = 24., clear = exp(-max(distance(vAt, hEye.xyz) - uAirFrom.x, 0.) * uAir.w);   // the haze lies in the picture already, so far off neither grain nor shade may stand out
         vec2 size = 1. / vec2(textureSize(uFlat, 0)); float few = smoothstep(.5, .12, abs(determinant(mat2(dFdx(q) / size, dFdy(q) / size)))) * smoothstep(1., 4., vAt.y);   // where one pixel of the flat picture covers many of the screen, as on a cliff seen from the river, it would be drawn out into streaks
-        if (few > 0.) { float px = max(length(dFdx(vAt)), length(dFdy(vAt))), g = 0., all = 0.; for (float w = 14.; w > .6; w *= .47) { float k = clamp(w / px - 1.6, 0., 1.) * (.4 + w / 14.); g += (lump(vAt / w) - .5) * k; all += k; } c = mix(c, textureLod(uFlat, clamp(q, .001, .999), 0.).rgb * (1. + 1.1 * g / max(all, .8)), few); } vec3 n = normalize(vec3(hillAt(vAt.xz - vec2(s, 0.)) - hillAt(vAt.xz + vec2(s, 0.)), 2. * s, hillAt(vAt.xz - vec2(0., s)) - hillAt(vAt.xz + vec2(0., s))));
-        float sun = max(uSunWay.y, .15), lit = clamp(dot(n, uSunWay) / sun, .35, 1.5); c *= pow(mix(1., lit, .6 * uAirSun.w), .45);   // slopes turned to the sun are brighter
-        if (uShow > .5) c = vec3(vAt.y / 100., q); gl_FragColor = vec4(c, 1.); }` }));
+        if (few > 0.) { float px = max(length(dFdx(vAt)), length(dFdy(vAt))), g = 0., all = 0.; for (float w = 14.; w > .6; w *= .47) { float k = clamp(w / px - 1.6, 0., 1.) * (.4 + w / 14.); g += (lump(vAt / w) - .5) * k; all += k; } c = mix(c, textureLod(uFlat, clamp(q, .001, .999), 0.).rgb * (1. + 1.1 * clear * g / max(all, .8)), few); } vec3 n = normalize(vec3(hillAt(vAt.xz - vec2(s, 0.)) - hillAt(vAt.xz + vec2(s, 0.)), 2. * s, hillAt(vAt.xz - vec2(0., s)) - hillAt(vAt.xz + vec2(0., s))));
+        float sun = max(uSunWay.y, .15), lit = clamp(dot(n, uSunWay) / sun, .35, 1.5); c *= pow(mix(1., lit, .6 * uAirSun.w * clear), .45);   // slopes turned to the sun are brighter
+        gl_FragColor = vec4(c, 1.); }` }));
     m.frustumCulled = false; m.renderOrder = -20; m.visible = false; this.scene.add(m);
   }
   /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
   look(camera, x, y, D) {
     const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)); this.zero = up;
-    const c = this.wide ||= camera.clone(); c.copy(camera); const more = 1 + Math.min(1, 70 / Math.max(D, 60)) * .8; c.projectionMatrix.elements[0] /= more; c.projectionMatrix.elements[5] /= more; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld(); return c;
+    // Whether anything moves on the screen at all: where all in sight is as flat as before, the map is drawn as before. And what a hill brings into the picture from below its lower edge, or a valley from above its upper one.
+    camera.updateMatrixWorld(); const d = camera.getWorldDirection(this.way ||= new THREE.Vector3()), mid = Math.atan2(d.z, d.x), P = camera.projectionMatrix.elements, half = d.y < -.8 ? Math.PI : Math.atan(1 / P[0]) * 1.4, M = camera.matrixWorldInverse.elements; let below = 0, above = 0, aside = 0, moved = 0;
+    for (let i = -7; i <= 7; i++) for (let k = 0; k < 26; k++) {
+      const l = Math.max(8, e.y * .1) * 1.32 ** k, x = Math.cos(mid + i / 7 * half) * l, z = Math.sin(mid + i / 7 * half) * l, up = this.lift(e.x + x, -e.z - z), on = y => { const w = -(M[2] * x + M[6] * y + M[10] * z); return w > 0 ? [(P[0] * (M[0] * x + M[4] * y + M[8] * z)) / w - P[8], (P[5] * (M[1] * x + M[5] * y + M[9] * z)) / w - P[9]] : null; }, was = on(-e.y), is = on(up - e.y);
+      if (!is || Math.abs(is[0]) > 1 || Math.abs(is[1]) > 1) continue; if (!was) { below = 1; moved = 1; continue; } moved = Math.max(moved, Math.abs(is[1] - was[1])); below = Math.max(below, -1 - was[1]); above = Math.max(above, was[1] - 1); aside = Math.max(aside, Math.abs(was[0]) - 1);
+    }
+    this.flat = moved < .003; if (this.flat) return camera; const more = v => v > 0 ? Math.min(1, v + .05) : .02, down = more(below), top = more(above); this.crop = [1 + more(aside), 1 + (down + top) / 2, (top - down) / 2]; return this.widen(this.wide ||= camera.clone(), camera);
   }
+  widen(c, camera) { c.copy(camera); const [x, y, by] = this.crop, L = c.projectionMatrix.copy(camera.projectionMatrix).elements; L[0] /= x; L[8] /= x; L[5] /= y; L[9] = (L[9] + by) / y; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.updateMatrixWorld(); return c; }
   /** The picture: first what lies flat, then all else with the ground. */
   draw(camera) {
-    const { renderer: r, scene, gl, data, uniforms: u, ground } = this; if (!this.texture) return r.render(scene, camera);
+    const { renderer: r, scene, gl, data, uniforms: u, ground } = this; if (this.flat) return r.render(scene, camera);
     const E = camera.matrixWorld.elements, L = camera.projectionMatrix.elements, e = camera.position; data.set([E[12], E[13], E[14], 0, E[0], E[1], E[2], 0, E[4], E[5], E[6], 0, E[8], E[9], E[10], 0, L[0], L[5], -L[8], -L[9]]); data[24] = this.zero; data[26] = L[10]; gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block); this.bound(() => gl.bindTexture(gl.TEXTURE_2D, this.texture));
-    const flat = [], chosen = []; const sort = o => { if (o.castShadow && o.geometry) chosen.push(o, o.visible, o.geometry.groups); if (!o.visible) return; if (o.isLight) o.layers.mask |= 2; else if (o.material && o.layers.mask) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.flat || m.depthTest === false && o.renderOrder < 0 && o.renderOrder > -39) flat.push(o, o.layers.mask); } for (const c of o.children) sort(c); }; for (const c of scene.children) sort(c);
-    const lens = this.lens ||= camera.clone(); lens.copy(camera); lens.projectionMatrix.copy(camera.projectionMatrix); const Q = lens.projectionMatrix.elements; Q[0] /= WIDER; Q[5] /= WIDER; Q[8] /= WIDER; Q[9] /= WIDER; lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert(); lens.layers.mask = 2; u.uFlatLens.value.multiplyMatrices(lens.projectionMatrix, camera.matrixWorldInverse);
+    const flat = [], chosen = []; const sort = o => { if (o.castShadow && o.geometry) chosen.push(o, o.visible, o.geometry.groups); if (!o.visible) return; if (o.isLight) o.layers.mask |= 2; else if (o.material && o.layers.mask) { const m = Array.isArray(o.material) ? o.material.find(v => v) : o.material; if (m && (m.flat || m.depthTest === false && o.renderOrder < 0 && o.renderOrder > -39)) flat.push(o, o.layers.mask); } for (const c of o.children) sort(c); }; for (const c of scene.children) sort(c);
+    const lens = this.widen(this.lens ||= camera.clone(), camera); lens.layers.mask = 2; u.uFlatLens.value.multiplyMatrices(lens.projectionMatrix, camera.matrixWorldInverse);
     const size = r.getDrawingBufferSize(new THREE.Vector2()); if (!u.uFlat.value || u.uFlat.value.image.width !== size.x || u.uFlat.value.image.height !== size.y) { u.uFlat.value?.dispose(); const t = u.uFlat.value = new THREE.FramebufferTexture(size.x, size.y); t.minFilter = t.magFilter = THREE.LinearFilter; }
     for (let i = 0; i < flat.length; i += 2) flat[i].layers.mask = 2; const tiles = scene.matrixWorldAutoUpdate;
     this.say(false); r.render(scene, lens); this.triangles = r.info.render.triangles; this.calls = r.info.render.calls; r.copyFramebufferToTexture(u.uFlat.value);
