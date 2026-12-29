@@ -1,10 +1,12 @@
 // The yards behind row houses, as one sees them from above: fences between the lots, a patio or a deck at the back door, now and then a shed. Runs in the worker, as part of city() in shapes.js.
 //
+// Job 140 added what row house yards in Brooklyn and Queens are known for: a tall pole at the far end with washing lines to the house, on some of them washing; and beds along a fence.
 // All of it is made up. What is known is only where the houses stand; a yard is taken to reach halfway to the house behind it.
 import { Net, W } from './front-places.js';
 
 const { floor, max, min, hypot } = Math, lot = v => { v = Math.sin(v) * 43758.5453; return v - floor(v); }, pick = (list, a) => list[floor(a * list.length * .999)];
-const WOOD = [[150, 134, 114], [130, 116, 100], [170, 146, 116], [146, 142, 134], [110, 98, 86], [214, 212, 206]], GROUND = [[150, 146, 138], [128, 126, 122], [136, 92, 76], [118, 122, 126], [164, 154, 138]], DECK = [[142, 112, 84], [120, 104, 90], [158, 134, 106]], HUT = [[120, 122, 118], [96, 84, 72], [148, 142, 130], [78, 92, 82]];
+const WOOD = [[104, 94, 82], [92, 84, 76], [116, 100, 80], [104, 102, 98], [78, 72, 66], [168, 166, 160], [72, 68, 64], [96, 88, 84]], GROUND = [[150, 146, 138], [128, 126, 122], [136, 92, 76], [118, 122, 126], [164, 154, 138]], DECK = [[142, 112, 84], [120, 104, 90], [158, 134, 106]], HUT = [[120, 122, 118], [96, 84, 72], [148, 142, 130], [78, 92, 82]], ROPE = [205, 203, 196], GREEN = [[62, 84, 44], [74, 92, 52], [52, 72, 42]], WASH = [[232, 231, 226], [232, 231, 226], [226, 226, 230], [150, 172, 204], [196, 92, 84], [220, 204, 150], [92, 106, 140], [60, 62, 70], [214, 170, 180], [150, 186, 160]];
+export const POLES = .18;   // the share of yards with a pole for washing lines
 
 /** `walls`: rows of W numbers, see city(); `curbs`: those of the streets and the edges of the railways, or null; `into(x, y)` readies the pile for a place and returns [its list of triangles, a function that adds a corner: x, y, height, colour]. */
 export function yards(walls, into, curbs) {
@@ -28,6 +30,20 @@ export function yards(walls, into, curbs) {
     const kind = luck(4), deep = min(depth * .6, 2.4 + 2.2 * luck(5)), from = max(min(va, vb), rear - 4.5), c = a + .3, d = kind < .45 ? b - .3 : a + (b - a) * (.55 + .4 * luck(6));
     if (kind < .45) flat([P(c, from), P(c, rear + deep), P(d, rear + deep), P(d, from)], .1, pick(GROUND, luck(7)));
     else if (kind < .72) { const up = high > 7 && luck(8) < .6 ? 1.1 : .4, wood = pick(DECK, luck(7)), v = rear + deep, p = [P(c, rear), P(c, v), P(d, v), P(d, rear)]; flat(p, up, wood); boards(p, 0, up + .8, wood); }
+    // A pole for washing lines at the far end of the yard, lines from it to the back wall, and on one yard in three of those washing on the line. Not in the smallest yards, and none where a deck is in the way.
+    if (depth > 5.5 && high > 6 && luck(20) < POLES) {
+      const up = min(high - .6, 6.2 + 2.4 * luck(21)), u = a + (b - a) * (.25 + .5 * luck(22)), v = end - .55, t = .07, grey = luck(23) < .6 ? [96, 88, 80] : [118, 120, 122], from = max(0, back(u)) || rear;
+      boards([P(u - t, v - t), P(u - t, v + t), P(u + t, v + t), P(u + t, v - t)], 0, up, grey, true);
+      const lines = 1 + (luck(24) < .5 ? 1 : 0), hung = luck(25) < .34;
+      for (let q = 0; q < lines; q++) {
+        const top = up - .25 - q * 2.6, at = u + (q ? (luck(26) < .5 ? -1 : 1) * min(1.4, (b - a) * .22) : 0), sag = .3 + .2 * luck(27 + q); if (top < 3.2) break; const N = 4, height = k => top - sag * 4 * (k / N) * (1 - k / N), where = k => P(at + (u - at) * k / N, from + .04 + (v - from - .04) * k / N);
+        for (let k = 0; k < N; k++) { const A = where(k), B = where(k + 1), c = [corner(...A, height(k), ROPE), corner(...B, height(k + 1), ROPE), corner(...B, height(k + 1) - .035, ROPE), corner(...A, height(k) - .035, ROPE)]; list.push(c[0], c[1], c[2], c[0], c[2], c[3]); }
+        if (hung) for (let k = 0, s = .12 + .1 * luck(30 + q); s < .88; k++) { const w = (.5 + 1.1 * luck(40 + k + q * 9)) / max(4, v - from), drop = luck(41 + k + q * 9) < .3 ? 1.25 : .55 + .3 * luck(42 + k), e = min(.9, s + w), tone = pick(WASH, luck(43 + k + q * 9)), place = f => P(at + (u - at) * f, from + .04 + (v - from - .04) * f), tall = f => top - sag * 4 * f * (1 - f) - .03;
+          const c = [corner(...place(s), tall(s), tone), corner(...place(e), tall(e), tone), corner(...place(e), tall(e) - drop, tone), corner(...place(s), tall(s) - drop, tone)]; list.push(c[0], c[1], c[2], c[0], c[2], c[3]); s = e + .04 + .25 * luck(44 + k + q * 9) * luck(45 + k); }
+      }
+    }
+    // A bed of earth and green along one fence.
+    if (kind >= .45 && depth > 6 && luck(15) < .4) { const w = .9 + .6 * luck(16), u = luck(17) < .5 ? a + .2 : b - .2 - w, v0 = rear + deep + .4, v1 = end - .4; if (v1 - v0 > 2) { flat([P(u, v0), P(u, v1), P(u + w, v1), P(u + w, v0)], .12, [74, 62, 50]); flat([P(u + .15, v0 + .2), P(u + .15, v1 - .2), P(u + w - .15, v1 - .2), P(u + w - .15, v0 + .2)], .34, pick(GREEN, luck(18))); } }
     if (depth > 8 && luck(9) < .16) { const w = 1.9 + .8 * luck(10), u = luck(11) < .5 ? a + .4 : b - .4 - w, v = end - .4, l = 1.6 + luck(12), h = 2 + .3 * luck(13); boards([P(u, v - l), P(u, v), P(u + w, v), P(u + w, v - l)], 0, h, pick(HUT, luck(14)), true); }
   }
 }
