@@ -169,3 +169,13 @@ export function opera(m) {
   for (const h of holes) { w.block(h.u0, h.u1, 9.6, 10.1, -1.2, brass, { d0: -2.4, shade: false }); if (fine) { w.block(h.u0, h.u1, 10.1, 11.1, -1.2, brass, { d0: -1.28, shade: false }); for (const u of [h.u0 + (h.u1 - h.u0) / 3, h.u0 + (h.u1 - h.u0) * 2 / 3]) w.block(u - .09, u + .09, .05, 26, -2.2, stone, { d0: -2.4, shade: false }); } }
   m.solid(() => w.steps(-1, L + 1, .3, 2, .5, floor));
 }
+
+/** Bowery Savings Bank at 130 Bowery (1895): the temple front. Two Corinthian columns between the corner piers, the arched doorway, the entablature and the pediment. The columns' places, the width and the heights are measured; the doorway, the window and the mouldings by memory; leaves stand in for the figures of the pediment. */
+export function bowerySavings(m) {
+  portico(m, { X: -31.3, C: -32, y0: -10.86, y1: 4.45, F: .5, B: 13.2, E: 15.6, cols: [-.6, -5.9], r: .75, steps: [-33.43, -7.4, .9, 3, .3], doors: [0], arch: 'round', head: 7.6, rows: [[9.3, 11.7]], ped: 3.3, orn: 'foliage', colour: '#cfc8b8', blocks: [1.5, .55, .012, .4], half: 1.9, over: 0, blocksOn: 0 });
+}
+
+/** Gould Memorial Library on the old University Heights campus in the Bronx (1899): the portico, six Corinthian columns under a pediment at the head of its steps. The columns' places, the width and the heights are measured; the doors and mouldings by memory. */
+export function gould(m) {
+  portico(m, { X: -23.8, C: -26.5, y0: -9.4, y1: 7.7, F: 1.6, B: 11, E: 12.9, cols: Array.from({ length: 6 }, (_, i) => 6.12 - i * 2.76), r: .68, steps: [-27.8, -9.4, 7.7, 9, .32], doors: [2], head: 4.6, rows: [], ped: 2.3, orn: 'wreath', colour: '#d8cfb6', shaft: '#d2ccc0', blocks: [.9, .28, .01, .5], half: .8, blocksOn: 0 });
+}
