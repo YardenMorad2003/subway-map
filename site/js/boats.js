@@ -91,7 +91,7 @@ export class Boats {
     const w = city.water.uniforms; this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uWave: { value: 0 }, uShoreBox: w.uShoreBox, uPlan: { value: null } }; this.material = painted(this.uniforms); this.foam = wakes({ ...shared, uShoreBox: w.uShoreBox, uPlan: this.uniforms.uPlan });
   }
   async start(base) {
-    const d = await fetch(base + 'water.json').then(r => { if (!r.ok) throw new Error('water.json'); return r.json(); }), b = unpack(d.wet.bits, Uint8Array); this.city.water.wetness = { ...d.wet, bits: b }; const ways = d.lines.map(v => new Way(v)), quays = d.landings;
+    const d = await fetch(base + 'water.json').then(r => { if (!r.ok) throw new Error('water.json'); return r.json(); }), b = unpack(d.wet.bits, Uint8Array); this.city.water.wetness = { ...d.wet, bits: b }; setTimeout(() => this.city.water.finer(base).catch(e => console.warn('No fine map of the water', e)), 9000); const ways = d.lines.map(v => new Way(v)), quays = d.landings;
     this.piers = d.berths.map(v => { const l = []; for (let i = 0; i < v.length; i += 3) l.push({ x: v[i], y: v[i + 1], a: v[i + 2], by: null, seen: 0 }); return l; });
     d.ferry.forEach((all, day) => { for (const [colour, ...v] of all) { const trips = []; for (let i = 0; i < v.length; i += 2) { const [k, ...all] = d.patterns[v[i + 1]], n = all.length / 4, stops = all.slice(0, n * 3); trips.push({ from: v[i], way: ways[k], stops, to: v[i] + stops[n * 3 - 1], berths: all.slice(n * 3) }); } this.list.push({ kind: 'nyc', at: this.timed(trips, day), roll: .25 }); } });
     for (const [k, kind, minutes, every, first, last, ...berths] of d.shuttles) this.shuttle(ways[k], kind, minutes, every, first, last, berths);
