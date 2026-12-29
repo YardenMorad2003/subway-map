@@ -4,12 +4,16 @@
 // Materials written from scratch use AIR and the values in `light`, which railway.js hands on in `shared`. In the plain look all of this is switched off.
 import * as THREE from 'three';
 import { FILM, camera } from './picture.js';
+import { small } from './small.js';
+
+/** On computers every place gets the share of the sky it really sees, from the houses around it (see SHARE below and open-sky.js). Phones, and `?sky=0` in the address, keep the light from before. */
+export const SKYSHARE = !small && !!globalThis.location && new URLSearchParams(globalThis.location.search).get('sky') !== '0';
 
 const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
 /** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0) };
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
@@ -21,11 +25,29 @@ export const AIR = `${FILM}
 /** Shader code. openAt(place): how much of the sky one sees from there, 1 in the open, less between houses and under trees.
  *  reflected(direction, rough): what a shiny thing mirrors: the sky with its clouds, the houses along this very street and the dark road, taken from one small picture of everything around the camera. rough: 0 a mirror, car paint or glass, to 1 satin. Direction in the map's axes, pointing away from the thing; the result is light, like outgoingLight, before film(). Without the sun's own spot of light. One read of a texture.
  *  Every Lambert material has both. Code placed in '#include <common>' comes before them and has to announce them first: `vec3 reflected(vec3 r, float rough);`. */
+/** Shader code for SKYSHARE. The sky as a place sees it, kept in the picture uSky for the square uOpenBox: four quarters of the horizon, turned like Manhattan's streets (two along the cross streets, two along the avenues).
+ *  For each quarter, how high the houses stand in the way, as the cosine of that angle seen from the ground (lower half of the picture), and how high their tops are (upper half, like the heights in open-sky.js).
+ *  From these the horizon at any height follows: it sinks in a straight line until it reaches the tops. So a wall is darker at its foot only where something stands across, a roof knows the tower beside it, and a place above all roofs sees everything.
+ *  skyShare(place, normal, warm, yard): the share of sky light a face gets there, 1 in the open; `warm` is the share it gets from walls that stand in the sun instead; `yard` is 1 where the ground below is shut in on all sides, a court or a shaft, where no street lamp stands. uSkyAt: metres in a pixel, 1 when the picture is there, half a pixel, and how much brighter everything is made so that the picture as a whole keeps its brightness.
+ *  openAt(place) is the same for level ground, with the shade of trees, and never quite dark, since walls hand light on to each other. Two reads of a texture, a third for the trees below 45 m. */
+const SHARE = `uniform sampler2D uSky; uniform vec4 uSkyAt;
+  float skyShare(vec3 w, vec3 n, out float warm, out float yard) {
+    warm = 0.; yard = 0.; vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * uSkyAt.y * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
+    vec2 p = vec2(q.x, clamp(1. - q.y, uSkyAt.z, 1. - uSkyAt.z) * .5); vec4 c = textureLod(uSky, p, 0.), top = textureLod(uSky, p + vec2(0., .5), 0.); top *= top * 450.;
+    vec4 t = sqrt(1. / max(c * c, vec4(.0004)) - 1.) * clamp(1. - w.y / max(top, vec4(.5)), 0., 1.), sn = t * inversesqrt(1. + t * t), vis = mix(1. - sn, 1. - sn * sn, clamp(n.y, 0., 1.));   // what a wall loses grows with the sine of the angle, what level ground loses with its square
+    const vec2 D0 = vec2(.8726, .4885), D1 = vec2(-.4885, .8726); vec2 a = n.xz * .8, s = normalize(uSunWay.xz + 1e-4); float b = n.y * .6 + .17;
+    vec4 wt = max(vec4(dot(a, D0), dot(a, D1), -dot(a, D0), -dot(a, D1)) + b, 0.) + .001, lit = max(vec4(-dot(s, D0), -dot(s, D1), dot(s, D0), dot(s, D1)), 0.); float all = wt.x + wt.y + wt.z + wt.w;
+    warm = k * dot(wt * (1. - vis), lit) / all; yard = k * (1. - smoothstep(.05, .22, dot(c, c) * .25)); return mix(1., dot(wt, vis) / all, k); }
+  float leafAt(vec3 w) {
+    if (w.y > 45.) return 1.; vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
+    vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return 1. - k * .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.))); }
+  float openAt(vec3 w) { float warm, yard, o = mix(.42, 1., skyShare(w, vec3(0., 1., 0.), warm, yard)); return mix(o, sqrt(o), uAirFrom.y) * leafAt(w); }   // at night the light on the ground comes from the lamps, which stand in the streets: only yards stay dark
+`;
 export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
-  float openAt(vec3 w) {
+${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
     vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
     vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))) * (1. - .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.)))), k); }
-  vec3 reflected(vec3 r, float rough) {
+`}  vec3 reflected(vec3 r, float rough) {
     if (uAround.x <= 0.) return mix(vec3(.10), uAir.rgb, smoothstep(-.1, .1, r.y)); vec2 p = r.xz / (abs(r.x) + abs(r.y) + abs(r.z)); if (r.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
     vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }`;
 
@@ -47,14 +69,15 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
   // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= pow(free, 1. + .7 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - .55 * uAirFrom.z * (1. - free);
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.36, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
+        irradiance *= 1. + (min(uSkyAt.w, 9.) - 1.) * uOpenBox.w * (1. - uAirFrom.y); if (uSkyAt.w > 9.) { irradiance = vec3(3.2) * free * free / diffuseColor.rgb * .3; reflectedLight.directDiffuse *= 0.; }` : 'float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.;'} irradiance *= pow(free, 1. + .7 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - ${SKYSHARE ? '.40' : '.55'} * uAirFrom.z * (1. - free);
         if (uFilm.y > 0.) {
-          irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
+          irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - ${SKYSHARE ? '.15' : '.40'} * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
           irradiance *= 1. + (uFilm.y - uAirFrom.y) * inStreet() * vec3(.82, 1., 1.22) * (1. - abs(face.y)) * (.34 - .14 * dot(face.xz, uSunWay.xz));   // in a street by day walls stay light in the shade, for they see the bright ground and each other, and the road below them is the dark part
           #if NUM_DIR_LIGHTS > 0
-            irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));
+            ${SKYSHARE ? `irradiance += directionalLights[0].color * vec3(.40, .30, .21) * (uFilm.y * warm * .55 * smoothstep(-.02, .12, uSunWay.y) * min(.35 + .032 * max(here.y, 0.), 1.));   // the wall across the street stands in the sun: its warm light on what faces it` : `irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));`}
           #endif
-          if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(9., 6.2, 3.4), uAirFrom.z) * uAirFrom.y * (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 6. * uAirFrom.z));   // what the street lamps throw on the lower floors
+          if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(9., 6.2, 3.4), uAirFrom.z) * uAirFrom.y * ${SKYSHARE ? '(1. - .85 * yard) *' : ''} (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 6. * uAirFrom.z));   // what the street lamps throw on the lower floors
           if (uAirFrom.y > 0.) irradiance += vec3(4.6, 4.0, 5.6) * (1. + 1.6 * uAirFrom.z) * screensAt(here.xz) * exp(-max(here.y - 6., 0.) / (46. + 60. * uAirFrom.z)) * (1.8 - .9 * abs(face.y));   // Times Square, in the light of its screens
         } }
     #endif\n` + C.lights_fragment_end;
@@ -66,8 +89,8 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
