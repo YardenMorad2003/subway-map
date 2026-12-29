@@ -7,6 +7,7 @@ usage: python3 tools/roofs/find.py site/data [PROCESSES]      after photos.py an
   pools      blue-green water in two years
   skylights  small right-angled spots that are darker (or lighter: hatches) than the roof around them in nearly every year
   boxes that tools/shapes/on_roofs.py took from the scan and that are green here, or stand in a garden and have the size of a parasol or a pergola, are listed as `gone`
+Roofs that look altogether different in 2022 and 2024 than in 2016 and 2018 belong to new houses: nothing is looked for there.
 Heights are above the roof as the map draws it, so d/ must be as tools/shapes/on_roofs.py left it, not yet changed by settle.py.
 """
 
@@ -38,6 +39,8 @@ def around(tx, ty):
     x1, y1 = x0 + T + 2 * PAD, y0 + T + 2 * PAD
     for i in range(x0 // CELL, x1 // CELL + 1):
         for j in range(y0 // CELL, y1 // CELL + 1):
+            if len(_sq) > 16 and (i, j) not in _sq:
+                _sq.pop(next(iter(_sq)))
             if (i, j) not in _sq:
                 v = cellraw(i, j)
                 L = []
@@ -124,6 +127,21 @@ def idx(im):
 ONE = np.ones((3, 3), np.uint8)
 
 
+def lines(im):
+    """how strongly light and dark change from place to place: edges of roofs and of what stands on them, whatever the light"""
+    g = np.log(cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1) + 20)
+    return cv2.GaussianBlur(np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 1.5)
+
+
+def alike(own, n, a, b):
+    """for each roof, how well two pictures of it fit each other: about 0 for two different buildings, .5 to .9 for one"""
+    l = own.ravel()
+    c = np.maximum(np.bincount(l, minlength=n), 1)
+    mean = lambda v: np.bincount(l, v.ravel(), minlength=n) / c
+    A, B_ = mean(a), mean(b)
+    return (mean(a * b) - A * B_) / np.sqrt(np.maximum((mean(a * a) - A**2) * (mean(b * b) - B_**2), 1e-9))
+
+
 def disk(r):
     k = int(np.ceil(r / RES))
     y, x = np.ogrid[-k : k + 1, -k : k + 1]
@@ -184,6 +202,12 @@ class Tile:
                 elif q:
                     ce[q], cw[q], cr[q] = ce[q - 1], cw[q - 1], cr[q - 1]
             s.f[y] = (V, ex - ce[k], wm - cw[k], rg - cr[k])
+        # what was built since: the older photos show the ground or another house
+        if all(y in s.im for y in ("16", "18", "22", "24")) and len(s.L):
+            v = {y: lines(s.im[y]) for y in ("16", "18", "22", "24")}
+            new = np.maximum(alike(s.own, len(s.L) + 1, v["18"], v["22"]), alike(s.own, len(s.L) + 1, v["16"], v["24"])) < 0.15
+            new[0] = False
+            s.top[new[s.own]] = 0
         z = lidar(tx, ty)
         s.over = np.full((N, N), np.nan, np.float32)
         lab = s.own
