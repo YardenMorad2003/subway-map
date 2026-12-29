@@ -15,6 +15,7 @@ The rows are in fronts_north_rows.py, one for each building, with what is on rec
           'N blank colour', 'N keep' (as the other file drew it), 'band colour' (a course of stone at the foot of the next zone), 'cornice colour' (at the top of the zone before). The last zone goes to the top.
 No wall gets more than two triangles for each strip and zone, and the styles are shared: bays, floors and colours go in steps (see style()).
 """
+import os
 import re
 
 import numpy as np
@@ -146,9 +147,25 @@ def one(b, sides, floors, wall, zones, o):
     return f, new
 
 
+def quick(slow):
+    """rhythm.outward() with the same answers, some twenty times as fast: all its points are asked of all roofs at once, and a wall asked about again (once for each side of a building) is remembered."""
+    import shapely
+    seen, lids = {}, {}
+    def outward(b, p, n):
+        k = (id(b), p.tobytes(), float(n[0]), float(n[1]))   # the roofs of a building stay as they are, whatever is done to its walls
+        if k not in seen:
+            if id(b.lids) not in lids: lids.clear(); lids[id(b.lids)] = (b.lids, np.array([g for _, g in b.lids], object), np.array([r[:, 2].max() for r, _ in b.lids]))   # the list itself is kept so that its place in memory is not given to another
+            _, shapes, tops = lids[id(b.lids)]
+            if not len(tops): return 1
+            t = np.array([-n[1], n[0]]); u = p[:, :2] @ t; m = np.array([p[0, :2] + t * (u.min() + a * np.ptp(u) - u[0]) + s * d * n for a in (.2, .5, .8) for d in (.5, 2., 4.) for s in (1, -1)])
+            high = np.where(shapely.contains_xy(shapes[:, None], m[None, :, 0], m[None, :, 1]), tops[:, None], 0.).max(0).reshape(9, 2); seen[k] = 1 if np.sign(high[:, 1] - high[:, 0]).sum() >= 0 else -1
+        return seen[k]
+    return outward
+
+
 def front(all_, only=None):
     from fronts_north_rows import ROWS
-    by = {}; first = len(STYLES)
+    by = {}; first = len(STYLES); slow = rhythm.outward; rhythm.outward = quick(slow) if not os.environ.get('SLOW') else slow
     for b in all_: by.setdefault(b.name, []).append(b)
     for name, sides, floors, wall, zones, *rest in ROWS:
         o = rest[2] if len(rest) > 2 else {}; found = by.get(name) or [b for n, l in by.items() if name in n for b in l]
@@ -162,4 +179,5 @@ def front(all_, only=None):
         for s, n in back.items(): NAMES[n] = s
         if getattr(b, 'thrifty', False): b.thrifty = False   # or build.py's thrifty() would give its walls to a house that looks alike
         print(f'  {b.name}: floors of {f} m, {len(b.faces) - faces} faces more')
+    rhythm.outward = slow
     print(len(ROWS), 'fronts from 59th Street up,', len(STYLES) - first, 'styles'); assert len(STYLES) - first <= 900

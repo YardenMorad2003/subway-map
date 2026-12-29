@@ -4,7 +4,7 @@
 // The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
-import { mailboxes } from './suburb-things.js';
+import { barriers, boards, mailboxes } from './suburb-things.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { OVER, wet } from './above.js';
@@ -202,6 +202,7 @@ export class Streets {
         const ball = [((q & 1) + .5) * CELL / 2, -((q >> 1) + .5) * CELL / 2, 780], [from, n] = v.quarters[q]; if (n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[0], ball, 1e9, false, q, true); lean(g); } if (v.far[q][1]) marks(1, ...v.far[q], ball, 1e9, false, q, true);
       }
       for (let t = 0; v.boxes && t < 16; t++) { const own = []; for (let q = 0; q < v.boxes.length; q += 4) if (Math.min(3, Math.max(0, Math.floor(v.boxes[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.boxes[q + 1] / 500))) === t) own.push(...v.boxes.subarray(q, q + 4)); const m = mailboxes(own); if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near: 170, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } }   // mailboxes of the suburbs, by quarter kilometre
+      for (const [m, near] of [[v.walls?.length ? barriers(v.walls) : null, 1500], ...(v.boards?.length ? boards(v.boards) || [] : []).map(m => [m, 900])]) if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); }   // the barrier in the middle of highways, the green boards at exits
       c.wait = { along: v.along, ways: v.ways }; this.changed = true;
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(id); }); return c;
   }

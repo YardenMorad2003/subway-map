@@ -4,11 +4,12 @@ import { lanes, read, suburb } from '../site/js/suburb-streets.js';
 import { FACE, ROAD, WALK } from '../site/js/street-shapes.js';
 
 /** As tools/suburbs/streets.py writes a square. */
-function packed({ streets, drives = [], rounds = [], crossings = [] }) {
+function packed({ streets, drives = [], rounds = [], crossings = [], masts = [], boards = [] }) {
   const b = [], number = v => { v = v >= 0 ? v * 2 : -v * 2 - 1; while (v > 127) { b.push(v & 127 | 128); v = Math.floor(v / 128); } b.push(v); }, line = p => { number(p.length / 2); let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { const u = Math.round(p[i] * 4), v = Math.round(p[i + 1] * 4); number(u - x); number(v - y); x = u; y = v; } };
   number(streets.length); for (const s of streets) { b.push(s.a, Math.round(s.wide * 4), s.c || 0, s.d || 0); line(s.p); }
   number(drives.length); for (const d of drives) { b.push(d.f); line(d.p); } number(rounds.length); for (const r of rounds) r.forEach(v => number(Math.round(v * 4)));
-  number(crossings.length); for (const c of crossings) { number(Math.round(c[0] * 4)); number(Math.round(c[1] * 4)); b.push(c[2], Math.round(c[3] * 4), c[4]); } return new Uint8Array(b);
+  number(crossings.length); for (const c of crossings) { number(Math.round(c[0] * 4)); number(Math.round(c[1] * 4)); b.push(c[2], Math.round(c[3] * 4), c[4]); }
+  number(masts.length); for (const m of masts) { number(Math.round(m[0] * 4)); number(Math.round(m[1] * 4)); b.push(m[2]); } number(boards.length); for (const [x, y, turn, text] of boards) { number(Math.round(x * 4)); number(Math.round(y * 4)); const q = new TextEncoder().encode(text); b.push(turn, q.length, ...q); } return new Uint8Array(b);
 }
 const BOTH = 16 | 32 | 64 | 128;   // sidewalks, curb, lamps
 const square = packed({
@@ -36,3 +37,13 @@ test('a crossing, a dead end and driveways become roads, curbs, sidewalks and pa
 });
 
 test('the trees learn where the roads are', () => { const rings = lanes(square); assert.ok(rings.length >= 5); assert.equal(rings[0][0].length, 8); });
+
+test('a highway with a ramp gets lanes, a barrier, a board, and no curb', () => {
+  // three lanes one way with shoulders, a ramp that leaves it, a signal mast and the board of the exit
+  const b = packed({ streets: [{ a: 6 | 8, wide: 14.4, p: [200, 500, 900, 500] }, { a: 6 | 8, wide: 14.4, p: [900, 500, 1700, 500] }, { a: 7 | 8, wide: 6.6, p: [900, 500, 1100, 480, 1300, 420] }], masts: [[300, 300, 64]], boards: [[914, 489, 128, 'EXIT 9|NJ 18|New Brunswick']] });
+  const v = read(b); assert.deepEqual(v.masts, [[300, 300, Math.PI / 2]]); assert.equal(v.boards[0][3], 'EXIT 9|NJ 18|New Brunswick');
+  const out = suburb(b, { at: [0, 0] }), A = out.about; assert.ok(out.position.every(Number.isFinite)); for (let i = 0; i < A.length; i += 4) assert.notEqual(A[i], FACE, 'no curb stone on a highway');
+  assert.ok(out.walls.length >= 8, 'a barrier along both pieces of the highway'); assert.equal(out.boards.length, 1); const kinds = []; for (let i = 0; i < out.sort.length; i += 4) kinds.push(out.sort[i]);
+  assert.ok(kinds.filter(k => k === 1).length >= 4, 'dashes between three lanes'); assert.ok(kinds.includes(0), 'a white line before the shoulder'); assert.ok(kinds.includes(2), 'a yellow line on the left');
+  const things = []; for (let i = 0; i < out.along.length; i += 5) things.push(out.along[i]); assert.ok(things.includes(1), 'the signal mast'); assert.ok(!things.includes(0), 'no lamps'); assert.ok(out.ways.length >= 2, 'lanes for cars');
+});

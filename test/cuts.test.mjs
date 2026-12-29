@@ -1,5 +1,5 @@
 // Open cuts (tools/trains/cuts.py): the file cuts.js draws from, and the heights below zero in the lines.
-import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
+import { register } from 'node:module'; import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
 const read = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
 test('cuts.json: every cut has a floor below the ground, walls outside its floor and bridges inside its length', () => {
   const { runs } = read('cuts.json'); assert.ok(runs.length >= 20);
@@ -11,4 +11,11 @@ test('cuts.json: every cut has a floor below the ground, walls outside its floor
 });
 test('the lines in a cut lie below zero, and nowhere deeper than 9 m', () => {
   for (const f of ['network.json', 'rail.json']) { const net = read(f); assert.ok(net.cut.length > 100); for (const i of net.cut) { const h = net.nodes[i * 3 + 2]; assert.ok(h < 0 && h >= -90, `${f} corner ${i}: ${h}`); } let low = 0; for (let i = 2; i < net.nodes.length; i += 3) if (net.nodes[i] < 0) low++; assert.equal(low, net.cut.length); }
+});
+
+test('painted lines of a sunken highway run on past a ramp and past a gap', async () => {
+  const root = new URL('../site/', import.meta.url); register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: '${root}vendor/three.module.js', shortCircuit: true } : n(s, c); }`));
+  const { steady } = await import('../site/js/cuts.js'), road = [0, 116, 3, 105, 105, 3], ramp = [0, 116, 3, -75, 47, 1], gap = [0, 0, 0, 0, 0, 0];
+  assert.deepEqual(steady([...road, ...ramp, ...gap, ...road]), [...road, ...road, ...road, ...road]);
+  assert.deepEqual(steady([...ramp, ...road, ...gap]), [...ramp, ...road, ...gap]);   // nothing on the other side to go by
 });

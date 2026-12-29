@@ -12,6 +12,7 @@ import { STEP, WIDE } from './shapes.js';
 import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, cell, table } from './icons.js';
+import { ROOM, Relief } from './relief.js';
 import { Trees } from './trees.js';
 import { suburban } from './suburb-trees.js';
 import { FALLEN } from './litter.js';
@@ -77,7 +78,7 @@ export class City {
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
-    this.roofs = new Roofs(small, this, near); this.roofLife = small ? null : new RoofLife(this.base, this, near); if (this.roofLife) this.object.add(this.roofLife.object); this.famous = new Famous(this.base, small, near, this.glass);
+    this.roofs = new Roofs(small, this, near); this.roofLife = small ? null : new RoofLife(this.base, this, near); if (this.roofLife) this.object.add(this.roofLife.object); this.famous = new Famous(this.base, small, near, this.glass); this.relief = small ? null : new Relief(this); if (this.relief) this.object.add(this.relief.object);
     this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color;   // see facade.js
     this.wallPlain = this.wallMat.clone(); this.wallPlain.defines = {}; this.wallPlain.color = this.wallMat.color; this.instead = new Map([[this.wallNew, this.wallOwn], [this.wallMat, this.wallFar], [this.wallOwn, this.wallPlain], [this.wallFar, this.wallPlain]]);   // see ready.js
     this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
@@ -161,7 +162,7 @@ ${ROOF}
     while (this.queue.length) {
       const free = this.workers.reduce((a, w) => w.load < a.load ? w : a); if (free.load >= (this.small ? 2 : this.workers.length > 2 ? 3 : 5) - .01) return;
       let best = -1, least = Infinity; this.queue.forEach((q, i) => { const v = this.wait(q); if (v < least && (this.begun || !q.late)) { least = v; best = i; } }); if (best < 0) return;
-      const [{ data, home }] = this.queue.splice(best, 1), on = (data.kind === 'solids' || data.kind === 'casts') && this.drew || (home.load === free.load ? home : free), cost = this.small ? 1 : COST[data.kind] || 1; if (data.kind === 'icons') this.drew = on; Object.assign(this.jobs.get(data.id), { on, cost }); on.load += cost; on.send(data);
+      const [{ data, home }] = this.queue.splice(best, 1), on = (data.kind === 'solids' || data.kind === 'casts' || data.kind === 'relief') && this.drew || (home.load === free.load ? home : free), cost = this.small ? 1 : COST[data.kind] || 1; if (data.kind === 'icons') this.drew = on; Object.assign(this.jobs.get(data.id), { on, cost }); on.load += cost; on.send(data);
     }
   }
   /** Are houses still on their way that stand right where you look? */
@@ -179,12 +180,12 @@ ${ROOF}
     const mesh = ({ position, index }, mat, order, size = 2000) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); t.bridge = 900; lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); m.userData.tiled = t; return m;
     }, stand = this.stand = async (g, own = true) => {   // cut into tiles by tiling.js; phones get the drawn buildings in several parts
-      if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); }
+      if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles, this.small ? 0 : ROOM); }
       let from = performance.now(); if (own) this.cut = []; for (const t of g.tiles) { if (performance.now() - from > 25) { this.changed = true; await breath(); from = performance.now(); } const m = this.solid(t, own ? this.wallOwn : this.wallFar), [x, y, z, r] = t.ball; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.geometry.parts = t.parts; m.geometry.boxes = t.boxes; m.geometry.leans = t.leans; lean(m.geometry); if (t.at) { m.position.set(t.at[0], 0, t.at[1]); m.scale.setScalar(t.unit); } m.userData.box = t.box; m.userData.on = true; m.userData.drawn = own; m.userData.size = [t.position, t.wall, t.look, t.spot, t.index].reduce((n, v) => n + v.byteLength, 0); m.frustumCulled = false; if (own) this.cut.push(m); this.pair(m, own); this.icons.add(m); if (t.famous) m.geometry.gone = t.famous.map(f => { if (f < 0) return null; const own = { parent: m, userData: {} }; this.famous.stand(this.famous.places[f], own); return own; }); } this.changed = true;
     };
     const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
-    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r) }; this.lanes.have = new Set(this.index.g); if (!this.small) fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : {}).then(v => { this.lanes.more = new Set(v.cells || []); }).catch(() => {});   // streets of the suburbs, see suburb-streets.js this.farCars.have = new Set([...this.index.g, ...this.index.v || []]); this.lawns.have = new Set(this.index.l);
+    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r) }; this.lanes.have = new Set(this.index.g); if (!this.small) fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : {}).then(v => { this.lanes.more = new Set(v.cells || []); }).catch(() => {}); /* streets of the suburbs, see suburb-streets.js */ this.farCars.have = new Set([...this.index.g, ...this.index.v || []]); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     const drawn = (kind, file) => this.ask(kind, file).then(async g => { await stand(g, kind === 'icons'); if (g.high) this.towers.push(g.high); if (g.ground) await this.shops.ground(g.ground, g.lobby, g.names); }).catch(() => {}).then(() => { if (kind !== 'icons') return; this.drawn = true; this.ask('solids', file).then(({ solid, high }) => { if (high) this.towers.push(high); for (const q of solid) { const k = q.i + '_' + q.j; this.stands.set(k, q); raise(this.cells.get(k)?.low, q); } this.version++; }).catch(() => {}).then(() => this.small ? this.brief.end() : this.ask('casts', file).then(l => this.thrown(l)).catch(e => console.warn(e))); });
     drawn('icons', 'icons.json'); first?.(); for (const [kind, file] of [['models', 'landmarks.json'], ['buildings', 'tall_nj.json']]) drawn(kind, file);   // the drawn buildings take longest; then the squares around the first view, before anything else is ready
@@ -253,7 +254,7 @@ ${ROOF}
   cull(camera, x, y, D) {
     if (this.inbox.length) this.take(); this.casts.visible = false; this.skyline.visible = true;
     const e = camera.position, { cover, view, scale } = this, { planes } = view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), low = D < 1500 && e.y < 250 && !(scale < .999) && this.glass.uSolid.value > .98;
-    this.eye = { x: e.x, y: -e.z, h: e.y }; this.crisp = .35 * this.earth.gl.drawingBufferHeight * camera.projectionMatrix.elements[5]; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
+    this.eye = { x: e.x, y: -e.z, h: e.y }; this.relief?.update(this.eye, this.earth.amount > .5 && !this.earth.quiet && !this.modest && !(scale < .999)); this.crisp = .35 * this.earth.gl.drawingBufferHeight * camera.projectionMatrix.elements[5]; this.look = { x, y, D }; if (low) cover.look(e.x, -e.z, e.y, (i, j) => this.cells.get(i + '_' + j)?.low, this.version); else cover.on = false;
     const high = Math.min(1, scale ?? 1), sees = (b, at = 0) => within(planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4]);
     const flat = [0, 0, 0, 0, 22], squat = low && ((b, at) => { for (let k = 0; k < 4; k++) flat[k] = b[at + k]; return cover.box(flat[0], flat[1], flat[2], flat[3], 22); });   // low houses are at most that high
     // Further away than this a pixel covers more than 12 cm of a wall, wherever in the picture it is, and closeUp() in facade.js has nothing to say.
@@ -419,7 +420,7 @@ ${ROOF}
     for (const o of scene.children.flatMap(o => o === this.object ? [...o.children] : [o])) { await rest(); await ready.prepare(o); }
   }
   /** For slow devices: draw this share of the trees, things, fronts and passers-by, 0 to 1. */
-  spare(share) { this.share = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; if (this.grounds) this.grounds.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
+  spare(share) { this.share = share; if (this.relief) this.relief.most = share; this.trees.most = this.things.most = this.fronts.most = this.places.most = share; if (this.grounds) this.grounds.most = share; this.life.whole ??= this.life.budget; this.life.budget = this.life.whole * share; }
   /** Height of the city building or landmark tower at a place, 0 where there is none, to the nearest 5 m. */
   over(x, y) {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL); if (!this.at?.high || this.at.i !== i || this.at.j !== j) this.at = { i, j, high: this.cells.get(i + '_' + j)?.high };

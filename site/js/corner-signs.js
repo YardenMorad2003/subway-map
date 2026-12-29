@@ -72,7 +72,7 @@ export function hang([, , kind, signs]) {
 const VERTEX = `attribute vec4 spot, spread, slot; varying vec2 vPicture; varying float vBoth, vFade; varying vec3 vFlat;`, WIDE = 32;
 export class CornerSigns {
   constructor(base, small, renderer) {
-    this.base = base; this.small = small; this.renderer = renderer; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3(); this.waiting = [];
+    this.base = base; this.small = small; this.renderer = renderer; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.outs = new Map(); this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3(); this.waiting = [];
     this.pixel = small ? 64 : 96; this.rows = 16; this.taken = new Array(WIDE * this.rows).fill(null); this.faces = new Map(); this.clock = 0; this.sheet = { value: null };
     const buffer = (g, name, most) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a.array; }, uniforms = { uDay: shared.uDay, uSheet: this.sheet }, solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
     const night = 'diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay);', glow = k => `outgoingLight += base * vec3(1., .80, .58) * (1. - uDay) * ${k};\n#include <opaque_fragment>`;   // what lamps and headlights give at night
@@ -102,10 +102,11 @@ export class CornerSigns {
     const c = { used: 0, i, j }, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (!this.files.has(file)) return this.hung(c, k, []); let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}c/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 3) this.packs.delete(this.packs.keys().next().value); }
     return this.hung(c, k, p.then(all => all[k] ? unpack(all[k], this.book) : []));
   }
-  /** Puts up what the city's list has in a square, and what New Jersey's (one file, made by tools/jersey/signs.py) has. */
+  /** Puts up what the city's list has in a square, what New Jersey's (one file, made by tools/jersey/signs.py) has, and on computers what the suburbs' has. */
   hung(c, k, city) {
     const west = c.i < 1 && this.west !== null && (this.west ||= fetch(this.base + 'nj-signs.json').then(r => r.ok ? r.json() : null).then(async v => v && { book: await open(v), cells: v.cells })); if (west) west.catch(() => this.west = undefined);
-    Promise.all([city, west]).then(([a, w]) => { const b = w?.cells[k] ? unpack(w.cells[k], w.book) : []; if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
+    const file = `${Math.floor(c.i / 6)}_${Math.floor(c.j / 6)}`, out = !this.small && this.out !== null && (this.out ||= fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : null).then(v => new Set(v?.signs || []))).then(have => { if (!have.has(file)) return null; let p = this.outs.get(file); if (!p) { p = fetch(`${this.base}w/s_${file}.json`).then(r => r.json()).then(async v => ({ book: await open(v), cells: v.cells })); p.catch(() => this.outs.delete(file)); this.outs.set(file, p); if (this.outs.size > 4) this.outs.delete(this.outs.keys().next().value); } return p; }); if (out) out.catch(() => { if (!this.outs.size) this.out = undefined; });   // the suburbs: tools/suburbs/signs.py, a file for 6 x 6 squares
+    Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w?.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
   }
   /** Sort a square's poles by patch, so that those near the camera are found at once. */
   fill(c, list) {

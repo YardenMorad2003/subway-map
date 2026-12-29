@@ -7,6 +7,7 @@ import { FINE, fill, lows, solids } from './hidden.js';
 import { tiles } from './tiling.js';
 import { casts } from './casts.js';
 import { skyline } from './skyline.js';
+import { FINE as SMALL, REACH, Reliefs } from './relief-shapes.js';
 import { likely as usual, together } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
 import { roads as ways, streets } from './street-shapes.js';
@@ -198,7 +199,19 @@ const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.bu
 /** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
 const AHEAD = 16e6, AGAIN = 12e6, PAUSE = 250; let ahead = 0, onward = null;
 const portion = async (id, part) => { const move = lists(part), size = move.reduce((n, b) => n + b.byteLength, 0); postMessage({ id, part, size }, move); ahead += size; if (ahead > AHEAD) await new Promise(ok => { const t = setTimeout(() => { ahead -= AGAIN; onward = null; ok(); }, PAUSE); onward = () => { if (ahead <= AHEAD) { clearTimeout(t); onward = null; ok(); } }; }); };
-const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw), raw.styles]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw), raw.styles]; if (!few) reliefs = new Reliefs(raw.list, v, raw.styles, raw.base, scatter, wholly); if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+/** Relief on the walls of the drawn buildings near the eye, for relief.js: those the page has (`have`: number and the eye they were made for) stay while the eye is within 7 m of that, the others are made, the nearest first and a few
+ * at a time, and what would go beyond `budget` triangles is left out. With `escapes`, the fire escapes of all of them, for fronts.js. */
+let reliefs = null;
+function carve(R, { x, y, h, have, budget, escapes }) {
+  if (!R) return { keep: [], parts: [], rows: [], more: false, cells: {} }; if (escapes) return { cells: R.escapes() };
+  const was = new Map(have.map(([i, ...at]) => [i, at])), keep = [], parts = [], from = R.sent || 0; let total = 0, built = 0, more = false;
+  for (const [i] of R.near(x, y, h, REACH)) {
+    const at = was.get(i), fresh = at && Math.hypot(at[0] - x, at[1] - y, at[2] - h) < 7; if (!fresh && (built > 50000 || parts.length >= 10)) { more = true; if (at) { keep.push(i); total += R.cost.get(i) || 0; } continue; }
+    const g = fresh ? null : R.build(i, x, y, h, REACH, SMALL); total += R.cost.get(i) || 0; if (total > budget && keep.length) break; keep.push(i); if (!fresh) { built += R.cost.get(i); parts.push({ i, ...g }); }
+  }
+  R.sent = R.rows.length; return { keep, parts, rows: R.rows.slice(from), more };
+}
 /** From this style on come parapets and small things on roofs. */
 const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
 const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
@@ -209,8 +222,9 @@ const AREA = 2000, joined = tiles => {
 };
 /** The shapes for the shadows from afar, and those of the skyline, which say in `which` for which tiles of icons() they stand. The last that is asked about the drawn towers, only on computers. */
 const thrown = async raw => { const [list, v, last, styles, whose] = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return [...casts(list, v, last), ...whose ? casts(list, v, last, 8, 10) : [], ...whose ? skyline(list, v, last, styles, whose.map(a => a.who)).flatMap((g, i) => g ? [{ ...g, which: whose[i].which, box: whose[i].box }] : []) : []]; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, doors, size = 700, took } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, doors, size = 700, took, relief } }) => {
   if (took) { ahead -= took; onward?.(); return; }
+  if (kind === 'relief') { try { const out = carve(reliefs, relief), move = [...out.parts || [], out.cells || {}].flatMap(p => Object.values(p).filter(a => a?.buffer).map(a => a.buffer)); postMessage({ id, out, size: 0 }, move); } catch (e) { postMessage({ id, error: String(e) }); } return; }
   if (few) most = 6; try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes), await doorsOf(doors, cell)); };
