@@ -2,6 +2,7 @@
 // Where it all goes is worked out in the worker by front-places.js, the shapes are those of front-shapes.js.
 //
 // As with the things in the street, each kind has a detailed shape for nearby and a cheap one further out, each drawn in one go from a list that is written anew when the camera has moved a few metres.
+import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
@@ -165,12 +166,13 @@ export class Fronts {
   }
   list(p, ox, oz) {
     const planes = this.seen.planes, scale = this.fits = this.fit * this.most * (this.small ? .7 : 1), most = 620 * scale, high = p.y * p.y, late = this.late ||= []; let kept = 0, faces = 0; this.spots = 0; for (const k of this.kinds) if (k) k.near.n = k.far.n = k.far.all = 0; const { spot, half0: half } = this.under.geometry.attributes;
+    const hid = behind(this.cover, this.memo ||= new Map(), p.x, -p.z, p.y, 12, 70);   // what houses hide (hidden.js; `cover` is set by city.js) is left out, except close by
     const add = (m, r, o, cx, cz, fade) => {
       const n = m.n; if (n >= m.most) return; const { spot, size, tone } = m.geometry.attributes, a = spot.array, b = size.array, t = tone.array, i = n * 4, c = r[o + 9];
       a[i] = cx + r[o + 1] - ox; a[i + 1] = r[o + 3]; a[i + 2] = cz - r[o + 2] - oz; a[i + 3] = r[o + 4]; b[i] = r[o + 5]; b[i + 1] = r[o + 6]; b[i + 2] = r[o + 7]; b[i + 3] = r[o + 8]; t[i] = c & 255; t[i + 1] = c >> 8 & 255; t[i + 2] = c >> 16; t[i + 3] = fade; m.n++;
     };
     const put = (r, o, cx, cz) => {
-      const kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || kind === AWNING && d < this.shops.value * .93 || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04)) return;
+      const kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || kind === AWNING && d < this.shops.value * .93 || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04) || hid && d > 40 && up < 40 && hid(X, -Z)) return;
       const k = this.kinds[kind]; if (!k) return void this.kind(kind); if (d < K.near * scale) { add(k.near, r, o, cx, cz, 255); if (kept < 24000 && !K.flat) { late[kept++] = r; late[kept++] = o; late[kept++] = cx; late[kept++] = cz; } } else add(k.far, r, o, cx, cz, Math.round(255 * Math.min(1, (far - d) / (far * .14))));
       if (K.foot && d < 230 * scale && this.spots < 1500) { const s = this.spots++ * 4, [f0, f1, wide, strong] = K.foot, l = K.long ? r[o + 5] : 1; spot.array.set([X - ox, kind === SHED ? 1 : 0, Z - oz, r[o + 4]], s); half.array.set([(f1 - f0) * l / 2, wide, (f0 + f1) * l / 2, strong * Math.min(1, (230 * scale - d) / (60 * scale))], s); }
     }, close = HOME_FAR * scale + 12;
