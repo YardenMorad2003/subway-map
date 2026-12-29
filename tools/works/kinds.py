@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 
 from by_eye import CRANES, HEAPS, RACKS, SPOTS, TRAM
 from photo import Photo
-from plain import boxes, shapes
+from plain import boxes, shapes, drawn
 from trains import A_LINES, KIND, source
 
 CELL = 500; TALL = .25; chance = lambda *v: math.sin(sum(a * b for a, b in zip(v, (12.9898, 78.233, 37.719)))) * 43758.5453 % 1; tone = lambda c: '#%02x%02x%02x' % tuple(max(0, min(255, int(v))) for v in c); rgb = lambda s: [int(s[i:i + 2], 16) for i in (1, 3, 5)]
@@ -98,8 +98,8 @@ def parked(found):
 
 
 def under(cars):
-    """Without the trains below the halls of ../icons/stations.py, which nobody sees and which would stick out of the walls. The long hall in East New York is written there only as a shape."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../icons/stations.json')
+    """Without the trains below the halls of ../icons/tracks.py, which nobody sees and which would stick out of the walls. The long hall in East New York is written there only as a shape."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../icons/tracks.json')
     if not os.path.exists(path): return cars
     halls = [v[:4] for v in json.load(open(path)).values()] + [[4251.7, -5755.2, -87.7, [[-88, -79], [79, -79], [79, -49.5], [-88, -49.5]]]]; spin = lambda x, y, t, l: [(x + a * math.cos(t) - b * math.sin(t), y + a * math.sin(t) + b * math.cos(t)) for a, b in l]
     over = shapely.union_all([shapely.make_valid(shapely.Polygon(spin(x, y, math.radians(t), l))) for x, y, t, l in halls]).buffer(4); shapely.prepare(over)
@@ -228,5 +228,7 @@ def kinds(osm, fields, stacked, found, buses, trailers, site):
     stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = under(parked(found)); pylons, wires, bulbs = lines(osm); carts = service(fields)
     round_tanks = tanks(osm, site); tops = shapely.STRtree([shapely.Point(t[0], t[1]).buffer(t[3] + 2) for t in round_tanks]); trailers = [v for v in trailers if not len(tops.query(shapely.Point(v[0], v[1]), 'intersects'))]; lone, trailers = lots(trailers); stacks += lone
     all_ = dict(trailer=trailers, crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=round_tanks, basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), jib=jibs(osm), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
+    whole = drawn(site)   # what is drawn one by one has its own tanks, such as the eggs of Newtown Creek
+    for k in ('tank', 'stack', 'ball', 'lift', 'carts'): inside = set(whole.query(shapely.points([v[:2] for v in all_[k]]), 'within')[0].tolist()); all_[k] = [v for i, v in enumerate(all_[k]) if i not in inside]
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
     return {k: write(v) for k, v in all_.items() if v}, dict(at=TRAM[0], high=TRAM[1])

@@ -7,6 +7,8 @@ Even dark patches are shade or tar and stay out, as does what lies in the shade 
 """
 
 import collections
+import glob
+
 from find import *
 from photos import area
 import shapely

@@ -23,9 +23,9 @@ LINES = dict(kind='bands', bay=1.5, floor=3.9, x=(.05, .95), y=(.42, .96), gloss
 
 
 def calm(colour):
-    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green. Blue glass keeps two thirds of its blue: the sky that it mirrors adds the rest. As bright as before."""
+    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green (from 1.82 times on, icons.js lays bricks on it). Blue glass keeps two thirds of its blue: the sky that it mirrors adds the rest. As bright as before."""
     red, green, blue = v = np.array([int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2
-    if red > .05 and 1.7 < red / max(green, .001) < 5: new = np.array([red, red / (1.7 + (red / green - 1.7) * .35), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
+    if red > .05 and 1.82 < red / max(green, .001) < 5: new = np.array([red, red / (1.9 + (red / green - 1.82) * .3), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
     c = np.array([int(colour[i:i + 2], 16) for i in (0, 2, 4)], float); grey = c @ (.3, .59, .11); return ''.join(f'{int(round(v)):02x}' for v in np.clip(grey + (c - grey) * (.5 if c[0] >= c[1] > c[2] and c[1] - c[2] > .8 * (c[0] - c[1]) else .65 if c[2] > c[0] and c[2] >= c[1] else .85 if c[1] > c[0] else 1.), 0, 255))
 
 
@@ -321,7 +321,7 @@ def fuller():
 
 def french():
     """Russet brick, bands of coloured tile along every step, and the rising sun on the north and south of the water tower."""
-    brick, trim = wall('french', '7f523e', '1d1f22', '63392c', STONE, bay=2.2, floor=3.55), wall('french trim', 'a98350', '1f1b18', '7a3524', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
+    brick, trim = wall('french', '74574a', '1d1f22', '573c31', STONE, bay=2.2, floor=3.55), wall('french trim', '93795a', '1f1b18', '6b4236', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
     b = modelled('Fred F. French Building', 1035389, plain((14, wall('french foot', 'a79678', '1d1f22', None, STONE, bay=3.4, floor=7., x=(.2, .8), y=(.1, .85))), (116, brick), (999, solid('french slab', '96725a'))), cuts=[14, 116]); trimmed(b, 'east french', 'east french trim', 1.5, 3)
     for s, y in ((1, 2.95), (-1, -5.35)):
         m, low, w, h = -5.1, 117.6, 8.4, 9.8; at = lambda u, z, out: (m - s * u, y + s * out, z); b.face([at(-w, low, 0), at(w, low, 0), at(w, low + h, 0), at(-w, low + h, 0)], green); ray = np.radians(np.linspace(0, 180, 15)); far = [min(w * .97 / max(abs(np.cos(r)), 1e-6), h * .95 / max(np.sin(r), 1e-6)) for r in ray]
@@ -752,6 +752,7 @@ PLAIN, OLD = {'Racquet and Tennis Club', 'St. Vartan Armenian Cathedral', 'Citig
 
 
 def buildings():
-    before = old(); late = offices() + homes() + special() + second() + third() + fourth() + [rolex(), racquet_club(), vartan()]
+    before = old(); many = third() + fourth(); late = offices() + homes() + special() + second() + many + [rolex(), racquet_club(), vartan()]
     OLD.update(s for b in before for s, p in b.faces if s and np.ptp(p[:, 2]) > 8); OLD.update(NAMES[f'east {k}'] for k in ('buff brick', 'straw brick', 'grey brick', 'rose brick', 'red brick', 'brown brick', 'white loft', 'lime loft', 'buff loft', 'rose loft'))
+    for b in many: b.thrifty = True   # they may share walls with others that look alike: the table of walls is nearly full
     return [ledged(b) for b in [sided(b) for b in before] + late]

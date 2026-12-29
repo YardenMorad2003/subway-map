@@ -5,6 +5,7 @@ For each year it compares the colours in OpenStreetMap's parks and gardens ($PHO
 
 from find import *
 import shapely
+from scipy.ndimage import gaussian_filter
 
 YM = ["14", "16", "18", "20", "22", "24"]
 YO = ["16", "18", "20", "22", "24"]

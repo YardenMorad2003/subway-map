@@ -314,6 +314,79 @@ def octagon():
     b.name = a.name; b.faces += [(i, p + (*(mid - h.mid), 0)) for i, p in a.faces]; return b
 
 
+def regis():
+    b = at('Regis High School, 55 East 84th Street', -745.1, 5506.); w, t, d = wall('foot', LIME), solid(LIME), solid(DARK, .2)
+    for o in ([(-26.3, 5.9), (24.5, 5.9), (24.6, 27.5), (-26.3, 27.3)], [(-18.4, -21), (-8.4, -21), (-8.4, 5.8), (-18.4, 5.8)], [(9, -21), (19.4, -21), (19.4, 5.8), (9, 5.8)], [(-18.4, -31.4), (19.5, -31.3), (19.5, -21.1), (-18.4, -21.1)]): b.prism(o, 0, 24, w)
+    for a, c, n in (((24.6, 27.5), (-26.3, 27.3), 9), ((-18.4, -31.4), (19.5, -31.3), 7)): f = Front(b, a, c); f.cornice(22, 1.6, 1.3, t); f.columns(n + 1, 5, f.width - 5, 1., 5, 20.6, .75, t, sides=6); f.box(4, f.width - 4, 20.6, 22, t, 1.9)
+    return b
+
+
+def metropolitan_club():
+    b = at('Metropolitan Club, 1 East 60th Street', -1854., 3874.6); w, t = wall('foot', WHITE), solid(WHITE); b.prism([(-31, -15), (13.6, -14.9), (13.6, 14), (-31, 13.8)], 0, 24, w); b.prism([(-22, -8), (6, -8), (6, 8), (-22, 8)], 24, 29, t)
+    b.prism([(13.7, 5), (37.5, 5), (37.5, 12.4), (13.7, 12.4)], 0, 14, w); b.prism([(29.5, -14.8), (37.5, -14.8), (37.5, 4.9), (29.5, 4.9)], 0, 14, w)
+    for f in fronts(b, [(-31, -15), (13.6, -14.9), (13.6, 14), (-31, 13.8)]): f.cornice(21.8, 2., 1.7, t); f.cornice(8.4, .6, .4, t)
+    b.box(21.5, -14.6, 15, .8, 0, 5, t)   # the gate to its court
+    return b
+
+
+def asia_society():
+    b = at('Asia Society, 725 Park Avenue', -1207.4, 4424.9); w, d = solid('7e5f55', .1), solid(DARK, .3); o = [(-12.4, -15.3), (12.7, -15), (12.3, 15.4), (-12.7, 15.2)]; b.prism([(-12.4, -5), (12.5, -5), (12.3, 15.4), (-12.7, 15.2)], 0, 33, w); b.prism([(-12.4, -15.3), (-4, -15.2), (-4, -5.1), (-12.4, -5.1)], 0, 33, w); b.prism([(-3.9, -15.1), (12.7, -15), (12.5, -5.1), (-3.9, -5.1)], 0, 8, w, solid('6f8078', .3))
+    f = Front(b, (-12.7, 15.2), (-12.4, -15.3))   # smooth red granite towards Park Avenue, a wide half-round window high up and rows of small ones below
+    for k in range(5): f.panes(5, .42, 8 + 4 * k, 9.9 + 4 * k, d, 3, 27.5)
+    f.arch(15.2, 9, 27, 32, d, steps=8); f.pane(4, 26.5, .3, 5, d); g = Front(b, (-3.9, -5), (12.5, -5))
+    for k in range(6): g.pane(1, 15.4, 9 + 4 * k, 11.2 + 4 * k, d)
+    return b
+
+
+def neue_galerie():
+    b = at('Neue Galerie, 1048 Fifth Avenue', -864.8, 5689.); w, t, d, r = wall('foot', BRICK[7]), solid(LIME), solid(DARK, .2), solid(SLATE); o = [(-15.5, -7), (14.9, -6.9), (14.9, 7.4), (-15.5, 6.2)]; b.prism(o, 0, 16.5, w); q = np.array(o) * (.92, .84); b.loft([(16.5, o), (22.5, q)], r, solid(COPPER))
+    for f in fronts(b, o)[2:]: f.cornice(15.6, 1., .8, t); f.box(0, f.width, 0, 4.6, t, .2); f.panes(round(f.width / 4.4), .32, 17.2, 19.6, t, v=.1); f.panes(round(f.width / 4.4), .2, 17.4, 19.2, d, v=.16)
+    return b
+
+
+def armory():
+    """Hunter College's schools in the walls of the Madison Avenue armory: red brick with round corner towers and battlements."""
+    b = at('Hunter College High School, 71 East 94th Street', -327.5, 6198.7); w, t = wall('lot line', BRICK[7], 3.3), solid(BRICK[7]); b.prism([(-33, -30.2), (27, -30.2), (27, 30.4), (-33, 30.4)], 0, 15, w); b.prism([(27.1, -17.6), (33, -17.6), (33, 18.3), (27.1, 18.3)], 0, 12, w)
+    for u, v in ((-30.4, 27.6), (-30.4, -27.8), (25.5, 28), (25.5, -27.6)): b.loft([(0, circle(u, v, 3.3, 10)), (18, circle(u, v, 3.3, 10)), (18.8, circle(u, v, 3.8, 10)), (21, circle(u, v, 3.8, 10))], t, solid(BACKS[2]))
+    for k in range(9): b.prism(circle(33, -16 + 4.15 * k, 1.9, 8), 0, 12.6, t, solid(BACKS[2]))
+    for f in fronts(b, [(-33, -30.2), (27, -30.2), (27, 30.4), (-33, 30.4)]):
+        for u in f.spread(11, 5, f.width - 5): f.box(u - 1.2, u + 1.2, 14.6, 16.6, t, .3, -.5)
+    return b
+
+
+def gracie():
+    b = at('Gracie Mansion, East End Avenue at 88th Street', 586.7, 5120.8); w, t, d, r = solid(BRICK[3]), solid(WHITE), solid(DARK, .2), solid('565a5c'); m = lambda *q: np.array([(x * .773 + y * .635, y * .773 - x * .635) for x, y in q])   # its own axes, turned out of the grid
+    main, wing = m((-10.8, -.9), (12, -.9), (12, 14.4), (-10.8, 14.4)), m((-10.7, -21.8), (4.9, -21.8), (4.9, -1), (-10.7, -1))
+    for o, h in ((main, 9.2), (wing, 7.4)):
+        c = o.mean(0); b.prism(o, 0, h, w, None); b.loft([(h + .02, (o - c) * .94 + c), (h + 1.8, (o - c) * .45 + c)], r, r)
+        for f in fronts(b, o): n = max(2, round(f.width / 3.2)); f.cornice(h - .5, .5, .5, t); f.box(0, f.width, h, h + .8, t, .1, -.1); [f.panes(n, .34, z, z + 1.9, d) for z in (1., 4.6)]
+    for f in fronts(b, main)[1:3]: f.box(0, f.width, 3.5, 3.8, t, 2.6); f.columns(6, .4, f.width - .4, 2.4, 0, 3.5, .14, t, sides=4, cap=0)   # the porch
+    return b
+
+
+def st_james():
+    b = at("St. James' Church, 865 Madison Avenue", -1299.7, 4567.1); w, t, d, r = solid(BACKS[2]), solid(BACKS[1]), solid(DARK, .2), solid(SLATE); nave(b, -24.5, 26, -9.8, 3, 13, 21, w, r); b.prism([(-20, -15.5), (26, -15.2), (26, -9.9), (-20, -9.9)], 0, 7.5, w, r); b.prism([(-24, 3.1), (26, 3.1), (26, 14), (-24, 14)], 0, 15, w)
+    nave(b, 7, 14, -15, -3, 12.6, 18, w, r, 'v'); f = Front(b, (-24.5, 3), (-24.5, -9.8)); f.arch(6.4, 5.6, 6, 15.5, d); f.arch(6.4, 2.6, 0, 4.6, t, .1); lit(b, (-17, -9.8), (6, -9.8), 5, .4, 8.4, 12, d); steeple(b, -21.8, -12.6, [(0, 19, 2.6, 8, w, 0), (19, 26, 2.3, 8, t, 4.6)], 31, d, r); return b
+
+
+def st_cecilia():
+    b = at('St. Cecilia Church, 120 East 106th Street', 244.1, 6914.2); w, t, d, r = solid(BRICK[7]), solid(BRICK[4]), solid(DARK, .2), solid('5f5752'); nave(b, -4, 9.6, -12.5, 18.6, 17.5, 24, w, r, 'v'); b.prism([(-8.7, -12.5), (-4.1, -12.5), (-4.1, 10), (-8.7, 10)], 0, 11, w, r); b.prism([(9.7, -12.5), (14.5, -12.5), (14.5, 10), (9.7, 10)], 0, 11, w, r)
+    a = np.array([(7.8, -12.6), (-2.3, -12.6), (-2.3, -16.6), (0, -19.2), (5.8, -19.2), (7.8, -16.6)])[::-1]; b.prism(a, 0, 14, w, False); b.loft([(14, a), (19, a * .05 + (2.6, -12.4))], r, r); f = Front(b, (9.6, 18.6), (-4, 18.6)); f.arch(6.8, 9, 7, 17.5, t, .1, 8); f.arch(6.8, 6.4, 7.6, 16, d, .16, 8); f.arches(3, .55, 0, 5.2, t)
+    for u in (-6.7, 12.3): steeple(b, u, 14.2, [(0, 19, 3.1, 8, w, 0), (19, 24.5, 2.9, 8, t, 3.8)], 28, d, solid(COPPER))
+    return b
+
+
+def central_presbyterian():
+    b = at('Central Presbyterian Church, 593 Park Avenue', -1458.8, 3966.1); w, t, d, r = solid(BRICK[2]), solid(LIME), solid(DARK, .2), solid('62706a'); nave(b, -14, 14.3, -2, 11, 18, 26, w, r); b.prism([(-8.6, -11.6), (14.4, -11.5), (14.4, -2.1), (-8.6, -2.1)], 0, 20, wall('foot', BRICK[2])); f = Front(b, (-14, 11), (-14, -2)); f.arch(6.5, 7, 7, 20, d); f.arch(6.5, 3.4, 0, 5.4, t, .1); lit(b, (14.3, 11), (-14, 11), 5, .45, 7, 15.5, d)
+    steeple(b, -11.4, -5.2, [(0, 26, 2.7, 4, w, 0), (26, 33, 2.4, 8, t, 4.8)], 35, d, t, .5); return b
+
+
+def good_shepherd():
+    b = at('Chapel of the Good Shepherd, 543 Main Street', -19.5, 3536.9); w, t, d, r = solid(BRICK[7]), solid(BRICK[4]), solid(DARK, .2), solid(SLATE); b.R = Building('', 0, 0, GRID - 5.5).R   # stands a little out of the grid
+    nave(b, -14, 15.5, -5.6, 6, 7.5, 14.4, w, r); nave(b, -20.4, -14.1, -2.6, 5, 5, 9.6, w, r); b.prism(circle(15.6, .3, 4.6, 10), 0, 6.4, w, False); b.loft([(6.4, circle(15.6, .3, 4.9, 10)), (10.4, circle(15.6, .3, .2, 10))], r, r); lit(b, (-13, -5.6), (14, -5.6), 6, .4, 2.2, 6.4, d); lit(b, (14, 6), (-13, 6), 6, .4, 2.2, 6.4, d)
+    steeple(b, 11.4, 7.2, [(0, 13.5, 1.6, 4, w, 0), (13.5, 16.5, 1.45, 4, t, 2.2)], 20.5, d, r); return b   # the bell tower is at this corner, its height a guess
+
+
 def dock():
     """The long shed on the river side of the highway. Its height is a guess: the city's records give it that of the station."""
     b = at('Con Edison dock, East River at 74th Street', -8.4, 4123.1); b.prism([(-7.6, -57), (0, -58), (8.6, 56), (.6, 57)], 5, 14, solid(BACKS[3]), solid(BACKS[2]), solid(BACKS[3]))
@@ -321,12 +394,25 @@ def dock():
     return b
 
 
-HAND = [brick_church, all_souls, immanuel, russian, ferrer, heavenly, monica, park_east, asphalt, lighthouse, smallpox, coned, dock, octagon]
+def cornell_tech():
+    """Three low houses of the campus: outlines and heights from the city's footprints, solar roofs from its photograph, the walls by eye."""
+    out = []
+    for name, x, y, high, look, o in (
+            ('Tata Innovation Center, 11 East Loop Road', -464.3, 2802.5, 32.3, wall('glass', GLASS[0]), [(-32.8, 14.7), (26, 47.9), (24.6, 28.6), (14.6, 21.5), (22.8, 7.5), (27.3, 7), (24.7, -23.7), (-18.7, -46.4), (-21.3, -37.6), (-14.7, -23.7), (-22.9, -7.8), (-27.3, -10.7)]),
+            ('Bloomberg Center, Cornell Tech, 2 West Loop Road', -526.5, 2856.8, 21, wall('slab b', '5f564a', 4.3), [(-10.7, 68.5), (0, 66.8), (.4, 57.9), (7.2, 36.6), (15.7, 26.7), (15.5, 17.7), (31.8, -16.5), (-7.9, -53.6), (-15.5, -50.9), (-23.3, -34.7), (-23.5, -31.8), (-16.4, -8.6), (-18.4, -1.4)]),
+            ('Verizon Executive Education Center, 2 East Loop Road', -469.4, 2868.3, 24.4, wall('late', BRICK[0], 2.95), [(-20.4, 5.9), (5.9, 20.2), (19.8, -6.2), (-5.9, -20.6)])):
+        b = at(name, x, y); b.prism(o, 0, high, look); out.append(b)
+        if 'Bloomberg' in name: q = np.array(o); c = q.mean(0); b.loft([(high + .02, (q - c) * .8 + c), (high + 2.4, (q - c) * .8 + c)], solid(BACKS[3])); b.prism((q - c) * 1.02 + c, high + 2.4, high + 2.9, solid(BACKS[3]), None, solid(BACKS[3]))   # the solar roof hovers over the terraces
+    return out
+
+
+HAND = [brick_church, all_souls, immanuel, russian, ferrer, heavenly, monica, park_east, asphalt, lighthouse, smallpox, coned, dock, octagon, regis, metropolitan_club, asia_society, neue_galerie, armory, gracie, st_james, st_cecilia,
+        central_presbyterian, good_shepherd]   # and cornell_tech()
 OTHERS = {1047024, 1047486, 1048064, 1086085, 1043154}   # tall ones among them, and St. Jean Baptiste, which uptown.py has
 
 
 @lean
 def buildings():
-    out = by_rule() + [f() for f in HAND]
+    out = by_rule() + [f() for f in HAND] + cornell_tech()
     for b in out: b.thrifty = True   # see build.py: they take the wall of an earlier building where it looks the same
     return out
