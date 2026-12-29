@@ -21,7 +21,7 @@ const lofty = k => { const r = ROOFS[k]; if (!r) return null; const [h, p] = r; 
 
 export class Trees {
   constructor(base, small, renderer) {
-    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.most = 1; this.size = { value: 1 }; this.near = new NearTrees(this, renderer); this.waiting = 0; this.low = !small; this.grown = small ? 0 : 1; this.litter = new Litter(this); this.loaded = 0; this.object.add(this.near.object, this.litter.object);
+    this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.most = 1; this.size = { value: 1 }; this.near = new NearTrees(this, renderer); this.waiting = 0; this.low = !small; this.grown = 0; this.litter = new Litter(this); this.loaded = 0; this.object.add(this.near.object, this.litter.object);
     // Each far tree is one flat card that always faces you, with a small picture of the near model on it: millions of real trees are too much for an ordinary computer. The second half of the card is its trunk, for the shadow only.
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute(Array(8).fill([0, 1, 0]).flat(), 3)); this.card.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const own = (s, more, eye, rest) => {
@@ -57,6 +57,7 @@ export class Trees {
     this.sparse = D > 350; this.aloft.value = THREE.MathUtils.smoothstep(up, 8, 55);
     this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = this.small ? Math.min(Math.max(D * 1.4, 700), 1500) : Math.min(Math.max(D * 1.4, 700 + 1100 * THREE.MathUtils.smoothstep(up, 60, 250)), 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3)) * (this.small ? 1 : 1 + .1 * this.aloft.value);   // seen from the air the crowns of a wood touch; from there on the photo's own green stands in for them
+    if (!this.small) { if (this.loaded) this.grown = dt > 0 && dt < 1 ? Math.min(this.grown + dt * 1.4, 1) : 1; this.size.value *= .05 + .95 * this.grown * this.grown * (3 - 2 * this.grown); }   // the first trees grow in within a second instead of standing there all at once, some seconds after the city (job 218); a still picture has them at full size
     if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file) && !this.plant) continue;

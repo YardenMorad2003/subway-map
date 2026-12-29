@@ -22,6 +22,8 @@ export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21,
 export const ALOFT = 'float aloft() { return smoothstep(8., 55., cameraPosition.y); }';
 /** The clumps of leaves of one crown, -1 in the gaps between them to 1 on them, at a place on its card. */
 export const CLUMPS = 'float clumps(vec2 q, float own) { q = q * 2.7 + own * vec2(61., 37.); return sin(q.x * 1.9 + 1.7 * sin(q.y * 1.3 + own * 9.)) * sin(q.y * 2.3 + 1.3 * sin(q.x * 1.5)) + .35 * sin(q.x * 4.7 + q.y * 1.1) * sin(q.y * 5.3 - q.x * 1.7); }';
+/** Whether the bed of a sidewalk tree at this place of the map is one that somebody tends, with a guard, an edge or flowers. Made up: all of them within 4 km of the line from the Battery to Inwood, fewer and fewer out to 9 km, none beyond, where street trees stand in plain soil or a strip of grass. */
+const tended = (x, y, luck) => { const ax = -5600, ay = -3200, bx = 1500, by = 15300, t = min(1, max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))), d = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t); return (luck * 7.13) % 1 < 1 - (d - 4000) / 5000; };
 export const KINDS = {
   uniform: { value: table.map(t => new THREE.Vector3(...t)) },
   shape: `uniform vec3 uKind[8]; const vec3 GREEN[8] = vec3[8](${table.map(t => `vec3(${t.slice(3)})`)});
@@ -198,7 +200,7 @@ export class NearTrees {
     for (let q = 0; q < n; q++) {
       const o = order[q] * 6, l = lists[this.level(f[o]) * 8 + (f[o + 4] & 7)], at = l.n++ * 4, a = l.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 3]; a[at + 3] = f[o + 4];
       if (this.feet && f[o] < 75 && this.feet.n < 400) { const at = this.feet.n++ * 4, a = this.feet.data.array, big = abs(f[o + 3]) * this.half; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = min(2.2, .75 + big * .22); a[at + 3] = min(1, (75 - f[o]) / 20); }
-      if (f[o + 5]) { const at = this.pits.n++ * 4, a = this.pits.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 5] - 1 - PI; a[at + 3] = f[o + 4] % 1; }
+      if (f[o + 5]) { const at = this.pits.n++ * 4, a = this.pits.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 5] - 1 - PI; a[at + 3] = tended(X + f[o + 1], -(Z + f[o + 2]), f[o + 4] % 1) ? f[o + 4] % 1 : .029; }   /* .029 stands for a plain bed */
     }
     let tris = 0; for (const l of [...lists, this.pits, ...(this.feet ? [this.feet] : [])]) { l.mesh.visible = l.n > 0; l.mesh.position.set(X, 0, Z); l.mesh.geometry.instanceCount = l.n; tris += l.n * l.tris; if (l.n) { l.data.clearUpdateRanges(); l.data.addUpdateRange(0, l.n * 4); l.data.needsUpdate = true; } } this.about = { trees: n, levels: LEVELS.map((_, i) => lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.n, 0)), pits: this.pits.n, tris, far: Math.round(far) };
   }

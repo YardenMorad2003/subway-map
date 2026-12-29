@@ -91,6 +91,8 @@ export class Screens {
     const { data, n, m, box: [x0, y0, x1, y1] } = await made('glow', rows, ...box);
     const t = new THREE.DataTexture(data, n, m); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2);
     const mesh = this.pool = new THREE.Mesh(g, floored(new THREE.ShaderMaterial({ transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uMap: { value: t }, uDay: shared.uDay, uNow: this.now }, vertexShader: `varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, fragmentShader: `uniform sampler2D uMap; uniform float uDay, uNow; varying vec2 vAt; void main() { vec3 c = texture2D(uMap, vec2(vAt.x, vAt.y)).rgb; gl_FragColor = vec4(c * mix(1.9, .05, uDay) * (.93 + .07 * sin(uNow * 1.3 + vAt.y * 9.)), 1.); }` }))); mesh.position.set((x0 + x1) / 2, 0, -(y0 + y1) / 2); mesh.renderOrder = -9; this.object.add(mesh);
+    // Multiplying leaves black asphalt black: a second, adding layer puts the screens' colour on it at night (job 231).
+    const add = this.shine = new THREE.Mesh(g, floored(new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, uniforms: mesh.material.uniforms, vertexShader: mesh.material.vertexShader.replace(/ gl_Position\.z = [^}]*\}$/, ' }'), fragmentShader: `uniform sampler2D uMap; uniform float uDay, uNow; varying vec2 vAt; void main() { vec3 c = texture2D(uMap, vAt).rgb; float f = .5 + .5 * sin(uNow * .35), s = .5 + .5 * sin(uNow * .23 + 2.); vec3 tint = mix(vec3(1., .55, .85), vec3(.55, .8, 1.), f) * (.8 + .2 * s); gl_FragColor = vec4(c * tint * .22 * (1. - uDay) * (.93 + .07 * sin(uNow * 1.3 + vAt.y * 9.)), 1.); }` }))); add.position.copy(mesh.position); add.renderOrder = -8.9; this.object.add(add);
   }
   /** Draws the sheet, on phones and in older browsers on the page itself. */
   async draw(side) {
@@ -99,6 +101,6 @@ export class Screens {
   }
   update(camera, on, ms) {
     const h = camera.position.y, d = Math.hypot(camera.position.x - this.x, camera.position.z + this.y), here = d < 9000, all = !!this.boards && h < (this.small ? 700 : 2600); this.object.visible = on && (here || all); if (!this.object.visible) return;
-    this.now.value = ms / 1000 % 4200; if (!this.asked && (d < 7000 || all)) { this.asked = true; this.draw(this.small ? 1024 : 2048); } const lit = !!this.map.value; this.mesh.visible = lit && here; if (this.pool) this.pool.visible = d < 2500 && h < 1500; if (this.boards) this.boards.visible = lit && all;
+    this.now.value = ms / 1000 % 4200; if (!this.asked && (d < 7000 || all)) { this.asked = true; this.draw(this.small ? 1024 : 2048); } const lit = !!this.map.value; this.mesh.visible = lit && here; if (this.pool) this.pool.visible = d < 2500 && h < 1500; if (this.shine) this.shine.visible = this.pool.visible; if (this.boards) this.boards.visible = lit && all;
   }
 }
