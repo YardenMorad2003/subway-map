@@ -11,6 +11,7 @@ import { RoofLife } from './roof-life.js';
 import { STEP, WIDE } from './shapes.js';
 import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
+import { Lettering } from './lettering.js';
 import { OWN, STYLED, cell, table } from './icons.js';
 import { ROOM, Relief } from './relief.js';
 import { Trees } from './trees.js';
@@ -58,7 +59,7 @@ export class City {
   constructor(base, small, renderer) {
     this.base = new URL(base, location.href).href; this.small = small; this.modest = false; this.object = new THREE.Group();
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.stands = new Map(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = []; this.towns = []; this.counties = [];
-    this.trees = new Trees(this.base, small, renderer); if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
+    this.trees = new Trees(this.base, small, renderer); if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.lettering = new Lettering(this.base, this.signs, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
     const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts; if (!small) this.fronts.outside = { has: (i, j) => (known(i, j) || this.shopped?.has(i + '_' + j)) && this.have.m.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`), about: (i, j) => this.outside(i, j) };
     this.shops = new Shops(this.base, small, this.signs, this.fronts); this.shops.open = (x, y) => this.over(x, y) < 4;
