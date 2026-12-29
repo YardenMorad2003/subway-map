@@ -26,6 +26,7 @@ export class Relief {
     for (const p of parts) { this.drop(p.i); const m = p.plane ? this.mesh(p) : {}; m.at = at; m.faces = p.plane ? p.index.length / 3 : 0; this.meshes.set(p.i, m); if (m.isMesh) { this.object.add(m); this.move(m, city.eye || at); } }
     for (const i of [...this.meshes.keys()]) if (!stay.has(i)) this.drop(i); this.faces = 0; for (const m of this.meshes.values()) this.faces += m.faces; city.changed = true;
   }
+  /** A building's pieces. They throw no shadow: tried, and the shadow map is too coarse for a ledge of half a metre. */
   mesh({ plane, out, dir, rank, wall, look, spot, index }) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true), position = new THREE.BufferAttribute(new Float32Array(plane.length), 3); position.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', position); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
