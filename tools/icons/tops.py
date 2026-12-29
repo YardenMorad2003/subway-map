@@ -12,7 +12,7 @@ import kit
 from kit import NAMES, STYLES, circle, rect
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OWN = {}
-BY_HAND = ('Times Square Tower (7 Times Square)', '4 Times Square')   # an open crown of trusses and a steel cage are drawn there, which the scan takes for boxes; tools/shapes/on_roofs.py leaves them out too
+BY_HAND = ('Times Square Tower (7 Times Square)', '4 Times Square', 'Bank of America Tower')   # an open crown of trusses and a steel cage are drawn there, which the scan takes for boxes; tools/shapes/on_roofs.py leaves them out too
 ROUND = {'Madison Square Garden'}   # a round roof: the box around it stuck out at four corners
 
 

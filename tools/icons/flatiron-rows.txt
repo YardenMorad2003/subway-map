@@ -1,319 +1,567 @@
 # name | building number | main roof, m | turn | sides on a street | floor, m | front | plan of windows | base and top | sides and back | more
-105 Third Avenue | 1084262 | 48.2 | -28.9 | W | 2.9 | ash | wide | ash | ash | all bare shed=ash
-123 Third Avenue | 1088500 | 64.8 | -28.3 | NW | 3.9 | ash | pair | ash | ash | all bare shed=ash
+105 Third Avenue | 1084262 | 48.2 | -28.9 | W | 3.05 | ash | new | ash | ash | all bare shed=ash
+123 Third Avenue | 1088500 | 64.8 | -28.3 | NW | 3.9 | ash | triple | ash | ash | all bare shed=ash
 101 West 14th Street | 1014526 | 44.2 | -29.2 | E | 3.05 | white | wide | white | white | all bare shed=white
+546th Avenue of the Americas | 1015303 | 27.6 | -29.3 | NW | 3.9 | tan | steel | lime | wine | top=2 cornice=iron
+58 West 15th Street | 1015301 | 40.3 | -29.3 | N | 3.9 | buff | pair | lime | wine | top=2 cornice=iron
 53 West 14th Street | 1078691 | 54 | -29.3 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
+53 West 14th Street (rear) | 1078683 | 39.8 | -29.3 | N | 3.05 | ash | new | ash | ash | all bare shed=ash
+47 West 14th Street | 1015285 | 23.1 | -29.3 | S | 3.9 | sand | steel | lime | tan | top=2 cornice=copper
+50 West 15th Street | 1087941 | 34 | -29 | N | 4.1 | buff | pair | buff | buff | all bare shed=buff
+42 West 15th Street | 1015300 | 33.1 | -29.3 | N | 3.9 | ash | triple | lime | wine | top=2 cornice=iron
+37 West 14th Street | 1080618 | 23.4 | -29.3 | S | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
+38 West 15th Street | 1015299 | 25.9 | -29.3 | N | 3.9 | red | triple | lime | red | top=2 cornice=copper
 36 West 15th Street | 1015298 | 46 | -29.3 | N | 3.9 | rose | triple | lime | wine | top=2 cornice=copper
 30 West 15th Street | 1015296 | 47.8 | -29.3 | N | 3.9 | sand | triple | lime | red | top=2 cornice=copper
+8 West 15th Street | 1078686 | 35.1 | -29.3 | N | 3.05 | white | wide | white | white | all bare shed=white
 5 West 14th Street | 1078658 | 54.9 | -29.3 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
 92 Fifth Avenue | 1015292 | 51.2 | -29.3 | NE | 3.2 | red | home | red | red | all bare shed=red
 84 Fifth Avenue | 1015291 | 46.4 | -29.3 | ES | 3.9 | sand | triple | lime | wine | top=2 cornice=copper
 69 Fifth Avenue | 1016061 | 52.9 | -29 | SW | 2.9 | white | wide | white | white | all bare shed=white
 Van Beuren Building (71 Fifth Avenue) | 1016068 | 47.6 | -29 | NW | 3.9 | buff | triple | lime | wine | sill=iron
+20 East 15th Street | 1016066 | 38.7 | -29 | N | 3.9 | rose | broad | rose | rose | cornice=rose
+5 Union Square West | 1016064 | 38.5 | -29.1 | E | 3.9 | sand | triple | lime | wine | 
+Lincoln Building (1 Union Square West) | 1016063 | 36.7 | -29 | ES | 3.9 | rose | triple | rose | brown | 
 125 Third Avenue | 1082118 | 48.7 | -29.4 | SW | 3.05 | buff | new | buff | buff | all bare shed=buff
 135 Third Avenue | 1019522 | 49.1 | -29.6 | NW | 2.9 | white | wide | white | white | all bare shed=white
+126 West 16th Street | 1014563 | 36.6 | -28.9 | NS | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
+547th Avenue of the Americas | 1014530 | 24.7 | -29 | E | 3.9 | red | triple | red | tan | top=2 bare
+568th Avenue of the Americas | 1015317 | 42.1 | -28.8 | NW | 2.9 | white | wide | white | white | all bare shed=white
+30 West 16th Street | 1080629 | 26.8 | -28.8 | N | 3.9 | red | triple | red | rose | top=2 cornice=red
+30 West 16th Street (rear) | 1080623 | 26.6 | -28.8 | S | 3.9 | rose | triple | rose | red | top=2 cornice=rose
+29 West 15th Street | 1015308 | 32.5 | -28.8 | S | 3.2 | red | home | red | red | cornice=copper
+6 West 16th Street | 1078651 | 38.2 | -28.8 | N | 3.05 | white | wide | white | white | all bare shed=white
+5 West 15th Street | 1078648 | 34.9 | -28.8 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
 4 West 16th Street | 1015312 | 39.9 | -30 | N | 3.9 | lime | triple | lime | ash | 
-108 Fifth Avenue | 1015318 | 61.2 | -28.8 | NE | 2.9 | red | new | red | red | all bare shed=red
-77 Fifth Avenue | 1016070 | 58 | -28.7 | W | 3.05 | sand | new | sand | sand | all shed=buff
+108 Fifth Avenue | 1015318 | 61.2 | -28.8 | NE | 3.2 | red | home | red | red | all bare shed=red
+77 Fifth Avenue | 1016070 | 58 | -28.7 | W | 3.05 | sand | one | sand | sand | all shed=buff
 Kensington Building (73 Fifth Avenue) | 1016069 | 46.7 | -28.7 | SW | 4.1 | buff | pair | lime | red | cornice=copper
+Y.W.C.A. (7 East 15th Street) | 1016071 | 30 | -28.7 | S | 3.75 | red | one | red | wine | 
+14 East 16th Street | 1091051 | 31.4 | -27.2 | N | 3.2 | red | one | red | wine | 
+18 East 16th Street | 1016076 | 26.8 | -28.7 | N | 3.9 | lime | broad | lime | red | cornice=lime
+21 East 15th Street | 1078700 | 35.5 | -28.7 | S | 2.9 | rose | wide | rose | rose | all bare shed=rose
+20 East 16th Street | 1087303 | 34.6 | -28.7 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
 19 Union Square West | 1016074 | 49.5 | -28.7 | ES | 3.9 | rose | broad | rose | rose | cornice=rose
+25 Union Square West | 1087304 | 38 | -28.8 | E | 3.05 | buff | new | buff | buff | all bare shed=buff
+Union Square Savings Bank | 1017788 | 18.8 | -28.4 | SW | 18 | white | order | white | white | 
+32 Union Square | 1080796 | 40.2 | -28.3 | W | 3.2 | buff | home | lime | tan | cornice=copper
+105 East 15th Street | 1017789 | 32 | -28.5 | S | 3.05 | ash | new | ash | brown | cornice=sand
 116 East 16th Street | 1017815 | 44.9 | -28.5 | N | 3.9 | lime | pair | ash | tan | bare
 33 Irving Place | 1017814 | 44.8 | -28.5 | NE | 3.9 | buff | pair | ash | buff | bare
+123 East 15th Street | 1017795 | 34.2 | -28.6 | SW | 2.9 | orange | new | orange | orange | all bare shed=rose
 30 Irving Place | 1017813 | 46.6 | -28.6 | NW | 3.75 | lime | pair | ash | buff | bare
 145 East 15th Street | 1017803 | 43.6 | -28.6 | ES | 2.9 | rose | wide | rose | rose | all bare shed=rose
 156 Third Avenue | 1017804 | 54.8 | -28.6 | E | 3.05 | white | wide | white | white | all bare shed=white
 157 Third Avenue | 1019531 | 54.9 | -28.9 | NW | 2.9 | orange | new | orange | red | cornice=lime
+147 Third Avenue | 1019523 | 19.9 | -28.9 | SW | 3.2 | red | home | red | red | all bare shed=red
+136 West 17th Street | 1087069 | 32.8 | -29 | N | 3.2 | lime | home | lime | brown | cornice=sand
+130 West 17th Street | 1068169 | 30.7 | -29 | N | 3.2 | buff | home | lime | red | cornice=lime
+122 West 17th Street | 1014587 | 22.2 | -29 | N | 3.9 | red | pair | ash | tan | top=2 sill=iron bare
+125 West 16th Street | 1014575 | 21.1 | -29 | NS | 2.9 | orange | new | orange | tan | cornice=orange
+114 West 17th Street | 1014585 | 27.3 | -29 | N | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
+115 West 16th Street | 1014576 | 21 | -29 | NS | 3.2 | buff | home | buff | ash | cornice=buff
+585th Avenue of the Americas | 1014582 | 22.6 | -29 | NE | 4.1 | lime | pair | lime | ash | bare
+581st Avenue of the Americas | 1014581 | 24 | -29 | E | 3.9 | lime | pair | ash | tan | sill=iron bare
+575th Avenue of the Americas | 1014579 | 36.8 | -29 | E | 3.9 | lime | pair | ash | ash | sill=iron bare
+55 West 16th Street | 1015372 | 37.4 | -29.1 | S | 3.9 | red | triple | lime | red | top=2 bare
 582 Sixth Avenue | 1068261 | 64.5 | -29.1 | NW | 3.9 | lime | triple | lime | lime | all bare shed=ash
-43 West 16th Street | 1015376 | 45.7 | -29.1 | S | 3.75 | red | triple | lime | brown | top=2 cornice=iron
+43 West 16th Street | 1015376 | 45.7 | -29.1 | S | 3.75 | red | triple | red | brown | top=2 cornice=iron
 50 West 17th Street | 1015405 | 49.2 | -29.1 | N | 3.9 | sand | triple | lime | brown | 
-40 West 17th Street | 1015403 | 50.5 | -29.1 | N | 3.9 | buff | triple | lime | tan | top=2
-26 West 17th Street | 1015400 | 46.7 | -29.1 | N | 3.75 | lime | triple | lime | red | sill=iron top=3
+40 West 17th Street | 1015403 | 50.5 | -29.1 | N | 3.9 | buff | pair | lime | tan | top=2
+27 West 16th Street | 1015383 | 27.4 | -29.1 | NS | 3.9 | orange | pair | lime | brown | top=2 cornice=iron
+34 West 17th Street | 1015401 | 41.3 | -29.1 | N | 3.9 | sand | pair | lime | red | 
+26 West 17th Street | 1015400 | 46.7 | -29.1 | N | 3.9 | lime | triple | lime | red | sill=iron top=3
+22 West 17th Street | 1015399 | 30 | -29.1 | N | 3.9 | tan | steel | tan | tan | bare
 20 West 17th Street | 1015398 | 47.9 | -29.1 | N | 3.9 | red | triple | lime | red | top=2 cornice=iron
 18 West 17th Street | 1088658 | 48.3 | -29.1 | N | 3.9 | sand | broad | sand | rose | bare
 14 West 17th Street | 1015397 | 48.2 | -29.1 | N | 3.9 | buff | triple | lime | red | top=2
 12 West 17th Street | 1015396 | 47.2 | -29.1 | N | 3.9 | lime | broad | lime | tan | 
 87 Fifth Avenue | 1016081 | 45.6 | -28.9 | W | 4.1 | buff | pair | lime | wine | top=2 cornice=copper
+95 Fifth Avenue | 1016094 | 39.8 | -28.9 | NW | 3.9 | buff | triple | lime | buff | 
+91 Fifth Avenue | 1016095 | 36.5 | -28.9 | W | 4.1 | white | pair | lime | wine | top=2
 Annin Building (85 Fifth Avenue) | 1016080 | 54.4 | -28.9 | SW | 3.9 | red | pair | lime | brown | top=2 cornice=copper
-5 East 16th Street | 1016096 | 54.1 | -28.9 | S | 3.9 | pale | pair | pale | red | cornice=pale
+5 East 16th Street | 1016096 | 54.1 | -28.9 | S | 3.9 | pale | broad | pale | red | cornice=pale
+9 East 16th Street | 1016082 | 25.8 | -28.9 | S | 4.1 | white | pair | white | rose | cornice=white
+14 East 17th Street | 1016093 | 36.5 | -28.9 | N | 3.9 | buff | triple | lime | red | 
+16 East 17th Street | 1016092 | 34.2 | -28.9 | N | 3.9 | buff | pair | lime | red | sill=iron
+13 East 16th Street | 1016083 | 28.9 | -28.9 | S | 3.9 | buff | triple | lime | red | 
+18 East 17th Street | 1016091 | 34.1 | -28.9 | N | 4.1 | white | pair | lime | red | 
 15 East 16th Street | 1016084 | 46.5 | -28.9 | S | 3.75 | sand | broad | sand | red | cornice=sand
-166 Third Avenue | 1017822 | 52.9 | -28.9 | NES | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-100 West 18th Street | 1087701 | 39 | -28.7 | NE | 3.9 | ash | pair | ash | ash | all bare shed=ash
+20 East 17th Street | 1016090 | 35 | -28.9 | N | 4.1 | white | pair | lime | ash | 
+37 Union Square | 1016087 | 23.7 | -28.9 | E | 3.9 | ash | broad | ash | red | cornice=ash
+36 Union Square | 1017819 | 22.2 | -29.1 | SW | 3.2 | red | home | red | red | all bare shed=red
+105 East 16th Street | 1017820 | 43.1 | -29.1 | S | 3.9 | rose | triple | rose | rose | all bare shed=rose
+112 East 17th Street | 1017834 | 22.2 | -29.1 | N | 3.2 | red | home | red | tan | cornice=sand
+140 East 17th Street | 1017824 | 22.2 | -28.9 | N | 2.9 | rose | wide | rose | buff | cornice=sand
+166 Third Avenue | 1017822 | 52.9 | -28.9 | NES | 2.9 | iron | glass | iron | grey | all bare base=2 shed=grey
+144 West 18th Street | 1014670 | 36.6 | -28.9 | N | 3.9 | red | pair | ash | tan | sill=iron bare
+141 West 17th Street | 1014650 | 24.3 | -28.9 | S | 3.9 | red | pair | ash | tan | top=2 sill=iron bare
+135 West 17th Street | 1014651 | 24 | -28.9 | S | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
+133 West 17th Street | 1014652 | 27.6 | -28.9 | S | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
+121 West 17th Street | 1014653 | 32.9 | -28.9 | S | 3.9 | lime | pair | ash | ash | sill=iron bare
+120 West 18th Street | 1068175 | 24.8 | -28.9 | N | 3.9 | red | pair | red | red | cornice=red
+113 West 17th Street | 1014674 | 25.5 | -28.9 | NS | 3.9 | red | pair | ash | tan | sill=iron bare
+100 West 18th Street | 1087701 | 39 | -28.7 | NE | 3.9 | ash | triple | ash | ash | all bare shed=ash
+63 West 17th Street | 1015407 | 37 | -28.8 | SW | 3.9 | lime | steel | lime | buff | bare
+55 West 17th Street | 1015408 | 24.1 | -28.8 | S | 3.2 | lime | home | lime | buff | cornice=copper
 44 West 18th Street | 1015409 | 51.6 | -28.8 | NS | 3.9 | buff | triple | lime | red | 
+45 West 17th Street | 1015410 | 24.2 | -28.8 | NS | 3.9 | buff | triple | lime | buff | top=2 cornice=iron
 32 West 18th Street | 1087450 | 45.9 | -28.8 | N | 3.9 | buff | triple | lime | red | 
-33 West 17th Street | 1015412 | 45.8 | -28.8 | S | 4.1 | white | triple | white | rose | top=2 cornice=copper
+33 West 17th Street | 1015412 | 45.8 | -28.8 | S | 4.1 | white | pair | lime | rose | top=2 cornice=copper
 30 West 18th Street | 1087261 | 56.4 | -28.8 | N | 2.9 | orange | new | orange | orange | all bare shed=rose
-29 West 17th Street | 1015413 | 38.2 | -28.8 | S | 3.75 | lime | triple | lime | buff | 
-18 West 18th Street | 1015426 | 45.8 | -28.9 | NS | 3.9 | orange | pair | lime | red | 
+31 West 17th Street | 1087262 | 38.4 | -28.8 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
+29 West 17th Street | 1015413 | 38.2 | -28.8 | S | 3.9 | lime | triple | lime | buff | 
+18 West 18th Street | 1015426 | 45.8 | -28.9 | NS | 3.9 | orange | pair | lime | red | mansard=4:1.8:rust
 21 West 17th Street | 1015414 | 41.8 | -28.7 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
 16 West 18th Street | 1091927 | 45.1 | -29.1 | N | 3.9 | tan | steel | tan | tan | bare
-17 West 17th Street | 1015415 | 41 | -28.9 | S | 4.1 | white | triple | white | ash | 
+17 West 17th Street | 1015415 | 41 | -28.9 | S | 4.1 | white | pair | lime | ash | 
+12 West 18th Street | 1015429 | 30.9 | -28 | N | 3.2 | buff | home | buff | tan | cornice=copper
+15 West 17th Street | 1015416 | 36.2 | -28.8 | S | 3.05 | tan | home | tan | red | 
+10 West 18th Street | 1015424 | 36.3 | -28.9 | N | 3.9 | lime | triple | lime | wine | 
 6 West 18th Street | 1015423 | 45.6 | -28.8 | N | 3.75 | buff | pair | lime | wine | top=3 cornice=copper
-11 West 17th Street | 1015418 | 41.3 | -28.8 | S | 3.05 | white | wide | white | rose | sill=iron
-122 Fifth Avenue (rear) | 1084649 | 45.6 | -29 | S | 3.9 | brown | triple | brown | grey | all bare base=2 shed=grey
+11 West 17th Street | 1015418 | 41.3 | -28.8 | S | 3.05 | white | wide | white | rose | 
+122 Fifth Avenue (rear) | 1084649 | 45.6 | -29 | S | 4.1 | black | glass | iron | grey | all bare base=2 shed=grey
 126 Fifth Avenue | 1015421 | 64.4 | -28.9 | NE | 3.9 | buff | pair | lime | rose | top=3 cornice=copper out=1.3
 118 Fifth Avenue | 1015419 | 46.8 | -28.9 | ES | 4.1 | lime | pair | lime | wine | cornice=iron
 Pierrepont Building (103 Fifth Avenue) | 1016111 | 46.8 | -28.9 | W | 3.9 | rose | pair | rose | red | 
-99 Fifth Avenue | 1016110 | 46.9 | -28.9 | W | 4.1 | sand | broad | sand | buff | sill=iron
+97 Fifth Avenue | 1016109 | 31.6 | -28.9 | SW | 3.9 | ash | triple | ash | tan | 
+99 Fifth Avenue | 1016110 | 46.9 | -28.9 | W | 4.1 | sand | broad | sand | buff | 
 105 Fifth Avenue | 1016144 | 48 | -28.9 | NW | 3.9 | buff | pair | lime | buff | top=2
+5 East 17th Street | 1016113 | 35.6 | -28.9 | NS | 3.9 | sand | triple | lime | rose | 
+7 East 17th Street | 1080748 | 33.8 | -28.9 | NS | 3.9 | tan | steel | lime | brown | 
+13 East 17th Street | 1016116 | 38.8 | -28.9 | S | 3.9 | lime | triple | lime | tan | 
 16 East 18th Street | 1016140 | 33.3 | -28.9 | N | 3.2 | lime | home | lime | red | 
+17 East 17th Street | 1016118 | 28.9 | -28.9 | S | 2.9 | rose | wide | rose | red | 
+18 East 18th Street | 1016139 | 27.1 | -25.2 | N | 4.1 | white | pair | white | rose | cornice=white
+867 Broadway | 1016138 | 24.1 | -19.4 | NE | 3.9 | sand | broad | sand | rose | cornice=sand
+Parish Building (860 Broadway) | 1016128 | 30 | -26.8 | NS | 3.9 | tan | steel | tan | tan | 
+220 Park Avenue South | 1016132 | 36 | -29 | NE | 3.9 | sand | broad | sand | rose | cornice=sand
+61 Irving Place | 1017858 | 40.6 | -29 | NE | 3.9 | buff | pair | ash | buff | bare
+51 Irving Place | 1078732 | 23.9 | -29 | ES | 3.9 | rose | triple | rose | rose | bare
+57 Irving Place | 1088551 | 39.9 | -29.1 | E | 3.05 | sand | one | sand | sand | all bare shed=buff
 58 Irving Place | 1017843 | 45.1 | -29.1 | NW | 2.9 | rose | wide | rose | rose | all bare shed=rose
+150 East 18th Street | 1017857 | 38.6 | -29.1 | NE | 2.9 | rose | wide | rose | rose | all bare shed=rose
+163 West 18th Street | 1087533 | 42.1 | -29 | S | 3.05 | sand | one | sand | sand | all bare shed=buff
+151 West 18th Street | 1090188 | 36.6 | -28.8 | S | 3.05 | ash | new | ash | grey | all bare shed=grey
+130 West 19th Street | 1087501 | 44.3 | -29 | N | 3.05 | lime | one | lime | pale | all bare shed=white
+135 West 18th Street | 1014716 | 29.2 | -29 | S | 3.9 | lime | pair | lime | red | cornice=lime
+Siegel-Cooper Store, east part | 1080645 | 37.4 | -29.4 | NS | 3.9 | pale | broad | pale | buff | 
+Siegel-Cooper Annex (19th Street) | 1080647 | 35.7 | -30.2 | N | 3.9 | pale | broad | pale | buff | 
+Siegel-Cooper Annex (18th Street) | 1080646 | 32.1 | -29.1 | S | 3.9 | pale | broad | pale | buff | 
 Cluett Building (23 West 18th Street) | 1015446 | 47.4 | -29.1 | NS | 3.9 | red | pair | lime | wine | 
 Languages Building (15 West 18th Street) | 1015447 | 40.8 | -29.1 | S | 3.9 | red | pair | orange | red | sill=iron
-16 West 19th Street | 1087504 | 46.6 | -29.1 | N | 3.05 | buff | new | buff | wine | 
+16 West 19th Street | 1087504 | 46.6 | -29.1 | N | 3.2 | buff | home | lime | wine | 
+7 West 18th Street | 1015449 | 38.7 | -29.1 | S | 3.9 | lime | broad | lime | red | 
 8 West 19th Street | 1015456 | 43 | -29.1 | N | 3.9 | buff | triple | lime | rose | sill=iron
-St. Ann Building (3 West 18th Street) | 1015450 | 36.9 | -29.1 | S | 3.9 | pale | pair | pale | rose | 
+St. Ann Building (3 West 18th Street) | 1015450 | 36.9 | -29.1 | S | 3.9 | pale | broad | pale | rose | 
 Corn Exchange Bank Building (140 Fifth Avenue) | 1015455 | 55 | -29.1 | NE | 4.1 | lime | pair | lime | buff | top=2 cornice=copper
-MacIntyre Building (874 Broadway) | 1016147 | 45.2 | -24.9 | SW | 3.9 | lime | triple | lime | buff | top=2
+Hoyt Building (873 Broadway) | 1080753 | 38.1 | -28.9 | S | 3.9 | rose | broad | rose | rose | 
+873 Broadway (part 3) | 1080752 | 41.6 | -28.9 | S | 3.9 | rose | broad | rose | tan | 
+873 Broadway | 1080751 | 32.6 | -25.1 | E | 3.9 | rose | broad | rose | rose | 
+873 Broadway (rear) | 1080750 | 32.6 | -26.2 | ES | 3.9 | rose | broad | rose | rose | 
+Sloane Building (884 Broadway) | 1016154 | 33 | -19.6 | NW | 3.9 | red | triple | red | red | 
+Hess Building (876 Broadway) | 1016146 | 31.3 | -29.2 | W | 3.75 | red | one | red | red | mansard=5:1.8:dark
+MacIntyre Building (874 Broadway) | 1016147 | 45.2 | -24.9 | SW | 3.9 | lime | triple | lime | buff | top=2 turret=SW:7.5:8.8:6.5:rust
 38 East 19th Street | 1080755 | 32.6 | -29.2 | NS | 3.9 | ash | pair | ash | rose | 
 Ely Building (37 East 18th Street) | 1016148 | 46.6 | -29.2 | S | 3.9 | ash | pair | ash | ash | 
+40 East 19th Street | 1016153 | 34.6 | -29.2 | N | 3.9 | ash | triple | ash | buff | 
 222 Park Avenue South | 1016151 | 45.9 | -29.2 | ES | 3.75 | sand | broad | sand | rose | cornice=sand
+106 East 19th Street | 1017905 | 41.8 | -29.1 | N | 3.2 | buff | home | buff | tan | top=1 cornice=buff
 112 East 19th Street | 1017903 | 43.6 | -29.1 | N | 3.9 | rose | pair | ash | tan | bare
-67 Irving Place | 1017869 | 45.5 | -29.1 | E | 3.9 | wine | broad | ash | tan | bare
+67 Irving Place | 1017869 | 45.5 | -29.1 | E | 3.75 | wine | broad | wine | tan | bare
+157 East 18th Street | 1017882 | 21.2 | -28.6 | ES | 3.2 | buff | home | buff | buff | all bare shed=buff
+155 West 19th Street | 1014725 | 30.7 | -29 | S | 4.1 | white | pair | white | red | cornice=white
 151 West 19th Street | 1014726 | 48.4 | -29 | S | 3.9 | lime | pair | lime | red | cornice=lime
+139 West 19th Street | 1078655 | 32.9 | -29 | S | 3.9 | lime | pair | ash | ash | bare
 130 West 20th Street | 1014736 | 50.2 | -29.1 | N | 3.9 | orange | pair | orange | orange | all bare shed=rose
+133 West 19th Street | 1014728 | 39.6 | -29 | S | 3.9 | red | pair | red | rose | cornice=red
 121 West 19th Street | 1087260 | 48 | -29 | S | 3.9 | red | triple | ash | tan | top=2 bare
-Simpson, Crawford and Simpson (635 Avenue of the Americas) | 1014731 | 42.2 | -29 | ES | 3.75 | pale | broad | pale | white | 
-40 West 20th Street | 1076145 | 48.9 | -29.3 | N | 3.9 | orange | pair | lime | wine | sill=stone cornice=copper
+111 West 19th Street | 1014730 | 44.1 | -29 | NS | 4.1 | pale | pair | pale | red | cornice=pale
+Simpson, Crawford and Simpson (635 Avenue of the Americas) | 1014731 | 42.2 | -29 | ES | 3.9 | pale | broad | pale | white | 
+Alexander Building (636 Avenue of the Americas) | 1015460 | 28.5 | -29.3 | SW | 3.9 | sand | pair | lime | rose | 
+40 West 20th Street | 1076145 | 48.9 | -29.3 | N | 3.9 | orange | pair | lime | wine | cornice=copper
 39 West 19th Street | 1015465 | 45.6 | -29.3 | S | 3.9 | buff | triple | lime | red | sill=iron
-36 West 20th Street | 1015484 | 44.3 | -29.3 | N | 3.9 | buff | triple | buff | brown | 
+36 West 20th Street | 1015484 | 44.3 | -29.3 | N | 3.9 | buff | pair | buff | brown | 
 32 West 20th Street | 1015483 | 44.2 | -29.3 | N | 3.9 | buff | triple | sand | buff | 
-27 West 19th Street | 1084650 | 46.9 | -29.3 | S | 3.2 | lime | home | lime | lime | all bare shed=ash
+31 West 19th Street | 1015468 | 23.5 | -29.3 | NS | 3.75 | red | triple | red | tan | top=2 cornice=iron
+27 West 19th Street | 1084650 | 46.9 | -29.3 | S | 3.05 | lime | one | lime | lime | all bare shed=ash
 23 West 19th Street | 1015480 | 46 | -29.3 | NS | 3.9 | red | triple | lime | red | 
 Greenwich Building (6 West 20th Street) | 1015479 | 45.4 | -29.3 | N | 3.9 | sand | pair | lime | red | 
 Bradbury Building (142 Fifth Avenue) | 1015475 | 42.1 | -29.3 | ES | 3.9 | sand | pair | lime | wine | 
-119 Fifth Avenue | 1016155 | 40.3 | -28.8 | SW | 3.9 | pale | pair | pale | buff | 
-9 East 19th Street | 1016160 | 46.7 | -28.8 | S | 3.9 | buff | triple | buff | wine | 
-Goelet Building (894 Broadway) | 1016184 | 45.7 | -25.9 | NW | 3.9 | wine | broad | wine | wine | top=2 cornice=rust
+133 Fifth Avenue | 1016186 | 38.3 | -28.8 | NW | 4.1 | pale | pair | pale | red | 
+119 Fifth Avenue | 1016155 | 40.3 | -28.8 | SW | 4.1 | pale | pair | pale | buff | 
+129 Fifth Avenue | 1016187 | 40.7 | -28.8 | W | 3.9 | orange | pair | lime | rose | 
+9 East 19th Street | 1016160 | 46.7 | -28.8 | S | 3.9 | buff | pair | buff | wine | 
+895 Broadway | 1080760 | 30.8 | -26.4 | E | 3.9 | lime | triple | lime | tan | cornice=copper
+Lord & Taylor Building (901 Broadway) | 1016185 | 29 | -28.5 | NE | 3.9 | pale | iron | pale | brown | mansard=5.5:2.2:dark turret=NE:6:3:6.5:dark flat
+Gorham Manufacturing Building (889 Broadway) | 1016161 | 36.2 | -26.5 | ES | 2.9 | rose | wide | rose | wine | mansard=4.5:1.8:dark
+Goelet Building (894 Broadway) | 1016184 | 45.7 | -25.9 | NW | 3.75 | wine | broad | wine | wine | top=2 cornice=rust
 890 Broadway | 1016163 | 40.8 | -26.2 | SW | 3.9 | ash | pair | lime | buff | 
-42 East 20th Street | 1016177 | 40.3 | -28.9 | N | 3.9 | red | pair | lime | red | sill=rust
+20 East 20th Street | 1016183 | 28.1 | -28.9 | N | 3.9 | rose | triple | rose | rose | top=2 cornice=rose
+29 East 19th Street | 1016164 | 38.4 | -28.9 | S | 4.1 | lime | iron | lime | ash | 
+36 East 20th Street | 1016179 | 36.7 | -28.9 | N | 3.9 | red | triple | lime | ash | top=2
+39 East 19th Street | 1016167 | 35.6 | -28.9 | S | 3.9 | lime | triple | lime | rose | 
+43 East 19th Street | 1016169 | 39.3 | -28.9 | S | 3.9 | tan | steel | tan | rose | 
+42 East 20th Street | 1016177 | 40.3 | -28.9 | N | 3.9 | red | pair | lime | red | 
 242 Park Avenue South | 1016176 | 52.4 | -28.9 | NE | 3.9 | sand | broad | sand | rose | cornice=sand
 240 Park Avenue South | 1087725 | 65.9 | -28.3 | ES | 3.9 | tan | steel | tan | tan | all bare shed=tan
 239 Park Avenue South | 1017907 | 48.2 | -29.3 | W | 3.9 | lime | pair | ash | tan | bare
 235 Park Avenue South | 1017906 | 48.3 | -29.3 | SW | 3.9 | buff | triple | ash | tan | bare
+105 East 19th Street | 1017908 | 23 | -28.9 | S | 3.9 | pale | broad | ash | tan | bare
+119 East 19th Street | 1017939 | 43.6 | -28.6 | S | 3.9 | rose | triple | rose | rose | 
+17 Gramercy Park South | 1017937 | 21.2 | -29.3 | N | 3.9 | red | triple | ash | tan | bare
 81 Irving Place | 1017914 | 48.1 | -29.3 | ES | 2.9 | orange | new | orange | red | 
-18 Gramercy Park South | 1017936 | 55 | -29.3 | NE | 2.9 | red | new | red | red | top=1
+18 Gramercy Park South | 1017936 | 55 | -29.3 | NE | 3.2 | red | one | red | red | top=1
 24 Gramercy Park South | 1017932 | 44.6 | -28.6 | N | 3.9 | ash | pair | ash | ash | bare
+26 Gramercy Park South | 1017931 | 36.3 | -28.5 | NS | 3.05 | lime | one | lime | ash | top=1 cornice=lime
 32 Gramercy Park South | 1017928 | 52 | -28.6 | NE | 2.9 | rose | wide | rose | rose | all bare shed=rose
 200 East 20th Street | 1091863 | 61 | -29.5 | NW | 2.9 | rose | wide | rose | rose | all bare shed=rose
-227 Third Avenue | 1019602 | 44.5 | -29.3 | SW | 2.9 | red | new | red | wine | all bare shed=wine
+227 Third Avenue | 1019602 | 44.5 | -29.3 | SW | 3.2 | red | one | red | wine | all bare shed=wine
+183 Seventh Avenue | 1014761 | 24.1 | -29 | NW | 3.9 | buff | pair | buff | red | cornice=buff
+171 Seventh Avenue | 1014742 | 22 | -29 | SW | 3.2 | lime | home | lime | red | cornice=lime
 181 Seventh Avenue | 1068187 | 47.8 | -29 | NW | 3.05 | buff | new | buff | buff | all bare shed=buff
 143 West 20th Street | 1014744 | 48.6 | -29 | S | 3.9 | lime | pair | lime | red | cornice=lime
-136 West 21st Street | 1014758 | 46 | -29 | N | 3.9 | wine | broad | wine | red | cornice=wine
+136 West 21st Street | 1014758 | 46 | -29 | N | 3.75 | wine | broad | wine | red | cornice=wine
+135 West 20th Street | 1014746 | 23 | -29 | S | 3.9 | orange | pair | orange | red | cornice=orange
 132 West 21st Street | 1014757 | 46.4 | -29 | N | 3.9 | red | pair | red | rose | cornice=red
-54 West 21st Street | 1015512 | 46.4 | -28.9 | N | 3.75 | red | triple | lime | rose | 
-37 West 20th Street | 1015489 | 45.7 | -28.9 | S | 3.9 | red | pair | lime | red | top=2 sill=stone
-Mercantile Building (48 West 21st Street) | 1015510 | 47.2 | -28.9 | N | 3.9 | brown | triple | lime | brown | 
+129 West 20th Street | 1014747 | 26 | -29 | S | 3.9 | red | pair | red | red | cornice=red
+117 West 21st Street | 1090406 | 36.6 | -28.4 | S | 3.2 | buff | home | buff | gold | all bare shed=tan
+O'Neill Annex (121 West 20th Street) | 1014751 | 26.5 | -29 | S | 4.1 | white | iron | white | red | 
+54 West 21st Street | 1015512 | 46.4 | -28.9 | N | 3.75 | red | triple | red | rose | 
+37 West 20th Street | 1015489 | 45.7 | -28.9 | S | 3.9 | red | pair | lime | red | top=2
+Mercantile Building (48 West 21st Street) | 1015510 | 47.2 | -28.9 | N | 3.75 | wine | broad | wine | brown | 
 38 West 21st Street | 1015508 | 46.9 | -28.9 | N | 3.9 | buff | triple | lime | tan | top=2
-Brogan Building (27 West 20th Street) | 1015491 | 46.6 | -28.9 | S | 3.75 | sand | pair | lime | buff | 
-30 West 21st Street | 1015506 | 47.8 | -28.9 | N | 3.05 | buff | new | buff | red | sill=iron
+Brogan Building (27 West 20th Street) | 1015491 | 46.6 | -28.9 | S | 3.9 | sand | pair | lime | buff | 
+30 West 21st Street | 1015506 | 47.8 | -28.9 | N | 3.2 | buff | home | lime | red | 
+21 West 20th Street | 1015492 | 26.6 | -28.9 | S | 3.2 | lime | home | lime | buff | cornice=sand
 22 West 21st Street | 1015505 | 47.8 | -28.9 | N | 3.9 | buff | triple | sand | buff | 
-21 West 20th Street | 1089879 | 47.5 | -28.9 | S | 2.9 | ash | wide | ash | ash | all bare shed=ash
+21 West 20th Street (rear) | 1089879 | 47.5 | -28.9 | S | 3.05 | ash | new | ash | ash | all bare shed=ash
 18 West 21st Street | 1015504 | 45.2 | -28.9 | N | 3.9 | sand | pair | lime | wine | 
 13 West 20th Street | 1015494 | 34 | -28.9 | S | 3.9 | sand | triple | lime | rose | 
 16 West 21st Street | 1088616 | 48.3 | -29 | N | 2.9 | orange | new | orange | rose | bare
-12 West 21st Street | 1015502 | 46.9 | -28.9 | N | 3.9 | buff | triple | buff | rose | sill=iron
-9 West 20th Street | 1015496 | 45.1 | -28.9 | S | 3.9 | red | triple | lime | red | sill=copper
+11 West 20th Street | 1015495 | 40.1 | -28.9 | S | 3.9 | rose | triple | lime | red | 
+12 West 21st Street | 1015502 | 46.9 | -28.9 | N | 3.9 | buff | pair | lime | rose | sill=iron
+9 West 20th Street | 1015496 | 45.1 | -28.9 | S | 3.9 | red | triple | lime | red | 
 4 West 21st Street | 1087636 | 57.1 | -28.9 | N | 2.9 | rose | wide | rose | rose | all bare shed=rose
-Union Exchange Bank (162 Fifth Avenue) | 1015534 | 47.7 | -28.9 | ES | 4.1 | white | triple | white | tan | top=1 cornice=copper out=1.4
-Merchants Bank Building (141 Fifth Avenue) | 1016227 | 52.2 | -29.6 | NW | 3.2 | lime | home | lime | brown | slope=ash
+Union Exchange Bank (162 Fifth Avenue) | 1015534 | 47.7 | -28.9 | ES | 4.1 | white | pair | lime | tan | top=1 cornice=copper out=1.4
+Merchants Bank Building (141 Fifth Avenue) | 1016227 | 52.2 | -29.6 | NW | 3.05 | lime | one | lime | brown | dome=NW:5:13.6:ash shed=pale
 Century Bank (135 Fifth Avenue) | 1016195 | 38.8 | -29.5 | SW | 3.9 | orange | pair | lime | red | 
 137 Fifth Avenue | 1016196 | 47.2 | -29.5 | W | 4.1 | lime | pair | lime | buff | 
+139 Fifth Avenue | 1016197 | 26.9 | -29.5 | W | 3.9 | red | triple | red | rose | top=2 cornice=red
 7 East 20th Street | 1068277 | 46.8 | -29.5 | S | 3.75 | lime | pair | lime | red | cornice=lime
+Warren Building (903 Broadway) | 1080762 | 28.1 | -26.2 | ES | 3.9 | buff | pair | sand | red | 
 920 Broadway | 1016224 | 70.7 | -24.1 | NW | 3.9 | sand | triple | lime | rose | cornice=iron
+Gramercy Building (24 East 21st Street) | 1016222 | 30.9 | -28.9 | N | 3.2 | red | home | lime | red | 
+23 East 20th Street | 1016202 | 32.8 | -28.9 | S | 3.9 | rose | triple | lime | wine | 
 Fischer Building (30 East 21st Street) | 1016220 | 42.8 | -28.9 | N | 3.9 | rose | triple | lime | buff | cornice=iron
+35 East 20th Street | 1016208 | 32.3 | -28.9 | S | 3.9 | pale | broad | pale | brown | 
+St. Cloud Building (38 East 21st Street) | 1016219 | 29.2 | -28.9 | N | 3.05 | white | wide | white | brown | 
 39 East 20th Street | 1016228 | 46.3 | -28.9 | S | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
+40 East 21st Street | 1085465 | 38.9 | -28.9 | N | 3.9 | sand | triple | lime | tan | 
+43 East 20th Street | 1016210 | 32.7 | -28.9 | S | 3.9 | tan | steel | lime | buff | top=2
 45 East 20th Street | 1016211 | 45.8 | -28.9 | S | 3.75 | lime | pair | lime | red | 
-251 Park Avenue South | 1017946 | 67.1 | -28.8 | SW | 3.9 | pale | pair | ash | ash | bare
-36 Gramercy Park East | 1017954 | 47.6 | -28.9 | NW | 4.1 | white | triple | white | rose | sill=pale cornice=white
-200 East 21st Street | 1090862 | 76.2 | -29.1 | NW | 3.9 | ash | pair | ash | ash | all bare shed=ash
+251 Park Avenue South | 1017946 | 67.1 | -28.8 | SW | 4.1 | pale | pair | pale | ash | bare
+7 Gramercy Park West | 1017964 | 32.9 | -28.8 | ES | 3.9 | buff | pair | ash | ash | bare
+36 Gramercy Park East | 1017954 | 47.6 | -28.9 | NW | 4.1 | white | pair | white | rose | cornice=white
+34 Gramercy Park East | 1017953 | 37.3 | -29.2 | SW | 3.9 | red | pair | ash | tan | bare
+247 Third Avenue | 1019612 | 24.6 | -29.4 | W | 3.05 | white | wide | white | wine | cornice=stone
+200 East 21st Street | 1090862 | 76.2 | -29.1 | NW | 3.9 | ash | triple | ash | ash | all bare shed=ash
+160 West 22nd Street | 1087810 | 43.4 | -29.1 | N | 2.9 | orange | new | orange | orange | all bare shed=rose
 155 West 21st Street | 1090668 | 44.9 | -29.1 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
 150 West 22nd Street | 1014781 | 45.6 | -29.1 | N | 3.75 | ash | pair | ash | tan | cornice=ash
-151 West 21st Street | 1089626 | 43.6 | -29.1 | S | 3.05 | tan | new | tan | tan | all bare shed=tan
+151 West 21st Street | 1089626 | 43.6 | -29.1 | S | 3.05 | tan | home | tan | tan | all bare shed=tan
+147 West 22nd Street | 1014794 | 36.1 | -29 | S | 3.2 | lime | home | lime | red | cornice=lime
+146 West 22nd Street | 1014780 | 43 | -29.1 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
 140 West 22nd Street | 1014779 | 48.1 | -29.1 | N | 3.9 | buff | pair | buff | red | cornice=buff
 133 West 22nd Street | 1087723 | 41.5 | -30.2 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
+136 West 22nd Street | 1014778 | 36.2 | -29.1 | N | 3.2 | buff | home | lime | red | cornice=lime
 133 West 21st Street | 1014771 | 48.7 | -29.1 | S | 3.9 | lime | pair | lime | red | cornice=lime
 132 West 22nd Street | 1014777 | 46 | -29.1 | N | 3.75 | buff | pair | buff | red | cornice=buff
-129 West 22nd Street | 1014800 | 44.4 | -29 | S | 3.9 | brown | triple | brown | grey | all bare base=2 shed=grey
+129 West 22nd Street | 1014800 | 44.4 | -29 | S | 3.9 | iron | glass | iron | grey | all bare base=2 shed=grey
 126 West 22nd Street | 1014776 | 46.3 | -29.1 | N | 3.75 | buff | pair | buff | red | cornice=buff
 125 West 21st Street | 1087608 | 41.3 | -28.8 | S | 3.9 | sand | one | sand | sand | all bare shed=buff
-125 West 22nd Street | 1087724 | 41.9 | -29 | S | 2.9 | red | new | red | red | all bare shed=red
+125 West 22nd Street | 1087724 | 41.9 | -29 | S | 3.2 | red | home | red | red | all bare shed=red
 118 West 22nd Street | 1014775 | 46 | -29.1 | N | 3.75 | lime | pair | lime | red | cornice=lime
+119 West 22nd Street | 1014813 | 28.3 | -29 | S | 3.9 | rose | broad | rose | rose | bare
+116 West 22nd Street | 1087534 | 39.3 | -29.2 | N | 3.75 | black | glass | iron | grey | all bare base=2 shed=grey
+Hall Building (682 Avenue of the Americas) | 1015521 | 32 | -28.8 | W | 3.9 | buff | triple | lime | red | 
 56 West 22nd Street | 1015552 | 46.9 | -28.9 | N | 3.9 | buff | triple | lime | red | 
+53 West 21st Street | 1015523 | 24.5 | -28.9 | S | 3.9 | sand | triple | ash | tan | top=2 bare
+45 West 21st Street | 1015524 | 24.8 | -28.9 | S | 3.9 | lime | triple | ash | tan | sill=iron bare
 37 West 22nd Street | 1080668 | 49.1 | -29.5 | S | 3.9 | sand | steel | sand | ash | 
 40 West 22nd Street | 1015545 | 47.1 | -28.9 | N | 4.1 | buff | pair | buff | red | cornice=copper out=1.4
 35 West 21st Street | 1088714 | 46.1 | -29.1 | NS | 3.05 | buff | new | buff | buff | all bare shed=buff
 31 West 21st Street | 1015528 | 46.6 | -29.1 | S | 3.9 | red | triple | lime | white | 
+28 West 22nd Street | 1015541 | 23.2 | -29 | N | 3.9 | lime | triple | lime | buff | sill=iron bare
 Spero Building (19 West 21st Street) | 1015530 | 46.6 | -29 | S | 3.75 | buff | pair | lime | wine | 
 15 West 21st Street | 1015531 | 45.1 | -29 | NS | 3.9 | lime | pair | lime | brown | 
+7 West 21st Street | 1090231 | 43.9 | -29 | NS | 3.05 | sand | one | sand | sand | all bare shed=buff
 Spinning Wheel Building (3 West 22nd Street) | 1015559 | 42.7 | -29 | S | 3.9 | orange | pair | lime | rose | sill=iron
-4 West 22nd Street | 1015539 | 43.6 | -28.9 | N | 3.9 | pale | pair | pale | rose | 
-Sohmer Building (170 Fifth Avenue) | 1015538 | 54.3 | -28.8 | NE | 4.1 | white | triple | white | white | slope=gilt
+4 West 22nd Street | 1015539 | 43.6 | -28.9 | N | 3.9 | pale | broad | pale | rose | 
+166 Fifth Avenue | 1015536 | 24.1 | -28.8 | E | 3.9 | pale | broad | pale | red | mansard=4:2:dark
+168 Fifth Avenue | 1015537 | 21.7 | -28.8 | E | 3.9 | buff | pair | ash | tan | top=2 sill=iron bare
+Sohmer Building (170 Fifth Avenue) | 1015538 | 54.3 | -28.8 | NE | 4.1 | white | pair | white | white | dome=NE:3.6:11:gilt shed=white
+174 Fifth Avenue | 1015562 | 22.9 | -29 | E | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
+Scribner Building (153 Fifth Avenue) | 1016240 | 30.8 | -28.9 | W | 4.1 | lime | pair | lime | red | mansard=4.5:1.8:dark
+159 Fifth Avenue | 1016266 | 28.9 | -23.9 | NEW | 3.75 | wine | broad | wine | rose | top=2 cornice=brown
+932 Broadway | 1016277 | 26.7 | -26 | NW | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
+11 East 22nd Street | 1016279 | 34.4 | -28.9 | S | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
 928 Broadway | 1016242 | 46.7 | -28.3 | SW | 3.75 | buff | pair | lime | tan | 
 12 East 22nd Street | 1016264 | 46.2 | -29.4 | N | 3.75 | red | triple | red | rose | top=2 cornice=red
 25 East 21st Street | 1016267 | 45.2 | -29.4 | S | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
-27 East 21st Street | 1016247 | 36 | -29.4 | S | 3.75 | red | triple | lime | brown | 
-Wick Building (33 East 21st Street) | 1080768 | 39 | -29.4 | S | 3.9 | rose | pair | rose | red | 
+27 East 21st Street | 1016247 | 36 | -29.4 | S | 3.75 | red | triple | red | brown | 
+24 East 22nd Street | 1016260 | 34.3 | -29.4 | N | 3.75 | wine | broad | wine | red | top=2 cornice=brown
+26 East 22nd Street | 1016259 | 35.5 | -29.4 | N | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
+Wick Building (33 East 21st Street) | 1080768 | 39 | -29.4 | S | 3.9 | rose | pair | orange | red | 
+28 East 22nd Street | 1016258 | 35.7 | -29.4 | N | 3.9 | red | triple | red | rose | top=2 cornice=red
 37 East 21st Street | 1080769 | 39.7 | -29.4 | S | 3.9 | rose | pair | orange | red | 
+36 East 22nd Street | 1016254 | 36 | -29.4 | N | 3.9 | ash | triple | ash | red | top=2 cornice=grey
+41 East 21st Street | 1016250 | 17.5 | -29.4 | S | 3.9 | red | triple | red | rose | top=2 bare
 49 East 21st Street | 1016251 | 46.4 | -29.4 | S | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
-268 Park Avenue South | 1016252 | 49.5 | -29.4 | ES | 3.75 | ash | pair | ash | rose | top=2 bare
-United Charities Building (287 Park Avenue South) | 1018010 | 42.8 | -28.9 | SW | 3.9 | ash | pair | ash | rose | slope=ash
-4 Lexington Avenue | 1078725 | 58.9 | -29 | N | 3.05 | tan | new | tan | tan | 
-50 Gramercy Park North | 1087279 | 50.8 | -29 | S | 3.05 | tan | new | tan | brown | 
-4 Lexington Avenue (rear) | 1078734 | 40.5 | -29 | NE | 3.05 | tan | new | tan | tan | 
+268 Park Avenue South | 1016252 | 49.5 | -29.4 | ES | 3.9 | ash | triple | ash | rose | top=2 bare
+Church Missions House (281 Park Avenue South) | 1018009 | 34.7 | -29 | NW | 3.75 | lime | pair | lime | red | mansard=7:4:rust
+United Charities Building (287 Park Avenue South) | 1018010 | 42.8 | -28.9 | SW | 3.9 | ash | triple | ash | rose | slope=ash
+102 East 22nd Street | 1018008 | 31.7 | -29 | N | 3.05 | sand | one | lime | red | top=1 bare
+Calvary House | 1080802 | 33.2 | -29 | S | 3.9 | orange | pair | orange | rose | 
+4 Lexington Avenue | 1078725 | 58.9 | -29 | N | 3.05 | tan | home | tan | tan | 
+50 Gramercy Park North | 1087279 | 50.8 | -29 | S | 3.05 | tan | home | tan | brown | 
+4 Lexington Avenue (rear) | 1078734 | 40.5 | -29 | NE | 3.05 | tan | home | tan | tan | 
 1 Lexington Avenue | 1017991 | 45.8 | -28.9 | SW | 3.2 | red | home | lime | red | cornice=iron
-7 Lexington Avenue | 1018007 | 36.5 | -28.9 | NW | 3.9 | ash | pair | ash | red | bare
-11 Lexington Avenue | 1086544 | 51.3 | -29.6 | SW | 3.05 | buff | new | buff | buff | 
+7 Lexington Avenue | 1018007 | 36.5 | -28.9 | NW | 3.9 | ash | triple | ash | red | bare
+11 Lexington Avenue | 1086544 | 51.3 | -29.6 | SW | 3.2 | buff | home | lime | buff | 
 45 Gramercy Park North | 1017993 | 47.5 | -28.9 | S | 2.9 | orange | new | orange | red | 
-44 Gramercy Park North | 1017994 | 50.5 | -29 | S | 3.05 | buff | new | buff | red | 
-39 Gramercy Park North | 1017997 | 45.5 | -29 | ES | 2.9 | ash | wide | ash | ash | all bare shed=ash
-160 East 22nd Street | 1089666 | 65.2 | -28.9 | NE | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
+134 East 22nd Street | 1018006 | 28.8 | -28.9 | N | 3.75 | wine | broad | wine | red | bare
+17 Lexington Avenue | 1086513 | 20.8 | -29.6 | S | 3.05 | tan | home | tan | red | cornice=iron
+44 Gramercy Park North | 1017994 | 50.5 | -29 | S | 3.2 | buff | home | lime | red | 
+144 East 22nd Street | 1018005 | 23.1 | -28.9 | N | 3.75 | wine | broad | wine | red | bare
+152 East 22nd Street | 1018003 | 21.9 | -28.6 | N | 3.2 | red | one | red | red | top=1 bare
+39 Gramercy Park North | 1017997 | 45.5 | -29 | ES | 3.05 | ash | new | ash | ash | all bare shed=ash
+160 East 22nd Street | 1089666 | 65.2 | -28.9 | NE | 3.05 | black | glass | iron | grey | all bare base=2 shed=grey
+215 Seventh Avenue | 1068238 | 20.6 | -29 | NSW | 2.9 | rose | wide | rose | rose | all bare shed=rose
 148 West 23rd Street | 1014811 | 51.6 | -29 | N | 4.1 | lime | pair | lime | red | cornice=lime
-124 West 23rd Street | 1088888 | 52.9 | -28.7 | N | 3.05 | tan | new | tan | tan | all bare shed=tan
+142 West 23rd Street | 1014810 | 39.2 | -29 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
+136 West 23rd Street | 1077832 | 25 | -29 | N | 3.9 | sand | broad | sand | red | bare
+124 West 23rd Street | 1088888 | 52.9 | -28.7 | N | 3.05 | tan | home | tan | tan | all bare shed=tan
 120 West 23rd Street | 1075632 | 45.4 | -29 | N | 2.9 | rose | wide | rose | rose | all bare shed=rose
+Ehrich Brothers Building (695 Avenue of the Americas) | 1014802 | 25.9 | -29 | NES | 4.1 | white | iron | white | red | 
 50 West 23rd Street | 1080667 | 39.3 | -28.8 | NS | 3.9 | sand | steel | sand | ash | 
+Stern Brothers Store (32 West 23rd Street) | 1080673 | 27.1 | -29 | NS | 2.9 | white | iron | white | ash | 
+184 Fifth Avenue | 1015565 | 31.8 | -29 | E | 4.1 | white | pair | white | red | 
+Western Union Building (186 Fifth Avenue) | 1015566 | 31.6 | -29 | NE | 3.75 | red | one | red | red | 
+178 Fifth Avenue | 1015563 | 22.2 | -29 | E | 3.75 | wine | broad | wine | tan | top=2 bare
+10 East 23rd Street | 1016303 | 23.3 | -28.9 | N | 3.75 | red | triple | red | red | top=2 cornice=red
+16 East 23rd Street | 1016301 | 23.4 | -28.9 | N | 3.75 | red | triple | red | red | top=2 cornice=red
 13 East 22nd Street | 1016280 | 46.6 | -28.9 | S | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
+27 East 22nd Street | 1016730 | 42.3 | -29 | S | 4.1 | pale | pair | lime | buff | cornice=iron
 30 East 23rd Street | 1016294 | 45.8 | -28.9 | N | 3.75 | red | triple | red | rose | top=2 cornice=red
 29 East 22nd Street | 1016283 | 48.5 | -28.9 | S | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
+36 East 23rd Street | 1016291 | 35.5 | -28.9 | N | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
+42 East 23rd Street | 1016288 | 30.4 | -28.9 | N | 3.9 | ash | triple | ash | red | top=2 cornice=ash
 286 Park Avenue South | 1016286 | 63.6 | -28.9 | ES | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
 289 Park Avenue South | 1018011 | 50 | -28.9 | NW | 3.05 | sand | one | lime | red | top=1 bare
+110 East 23rd Street | 1080807 | 39.3 | -28.9 | N | 3.9 | buff | triple | lime | red | top=2 sill=iron cornice=copper
 127 East 22nd Street | 1018014 | 43.6 | -28.9 | ES | 4.1 | sand | broad | sand | rose | cornice=sand
 150 East 23rd Street | 1090665 | 64 | -29 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
 151 East 22nd Street | 1018017 | 45.8 | -28.8 | S | 3.75 | sand | broad | sand | red | cornice=sand
+160 East 23rd Street | 1088656 | 32.4 | -29.6 | N | 3.05 | black | glass | iron | grey | all bare base=2 shed=grey
 397 Third Avenue | 1091675 | 71.6 | -29.1 | NW | 3.9 | orange | pair | orange | orange | all bare shed=rose
-245 Seventh Avenue | 1085464 | 46.5 | -29 | SW | 3.75 | sand | pair | sand | red | cornice=sand
-160 West 24th Street | 1076141 | 52 | -29 | NW | 3.05 | tan | new | tan | tan | all bare shed=tan
-148 West 24th Street | 1014966 | 45.8 | -29 | N | 3.75 | sand | pair | sand | rose | cornice=sand
-153 West 23rd Street | 1014948 | 46.2 | -29 | S | 3.75 | sand | pair | sand | rose | cornice=sand
+245 Seventh Avenue | 1085464 | 46.5 | -29 | SW | 3.9 | sand | pair | sand | red | cornice=sand
+160 West 24th Street | 1076141 | 52 | -29 | NW | 3.05 | tan | home | tan | tan | all bare shed=tan
+148 West 24th Street | 1014966 | 45.8 | -29 | N | 3.9 | sand | pair | sand | rose | cornice=sand
+153 West 23rd Street | 1014948 | 46.2 | -29 | S | 3.9 | sand | pair | sand | rose | cornice=sand
+135 West 23rd Street | 1014949 | 34.3 | -29 | S | 2.9 | white | wide | white | white | all bare shed=white
+124 West 24th Street | 1014961 | 25.4 | -29 | N | 3.9 | rose | triple | rose | rose | cornice=rose
 119 West 23rd Street | 1014952 | 44.9 | -29 | NS | 3.9 | rose | pair | rose | rose | cornice=rose
-108 W 24th Street | 1014958 | 52.9 | -29 | N | 2.9 | ash | wide | ash | ash | all bare shed=ash
+115 West 23rd Street | 1014953 | 20.7 | -29 | S | 3.75 | red | triple | red | rose | cornice=red
+108 W 24th Street | 1014958 | 52.9 | -29 | N | 3.05 | ash | new | ash | ash | all bare shed=ash
+61 West 23rd Street | 1015578 | 29.1 | -28.9 | S | 3.9 | white | iron | white | wine | 
 36 West 24th Street | 1015587 | 38 | -28.9 | N | 3.9 | rose | triple | lime | wine | 
 53 West 23rd Street | 1080679 | 46 | -28.9 | NS | 3.9 | sand | triple | lime | ash | 
 49 West 23rd Street | 1080677 | 48.7 | -28.9 | S | 3.9 | sand | triple | lime | buff | 
 30 West 24th Street | 1080678 | 48.4 | -28.9 | N | 3.9 | sand | triple | lime | buff | 
+43 West 23rd Street | 1015579 | 35.1 | -28.9 | NS | 4.1 | pale | pair | pale | wine | cornice=copper
+18 West 24th Street | 1015585 | 30.3 | -28.9 | N | 3.9 | lime | triple | ash | tan | sill=iron bare
+35 West 23rd Street | 1015588 | 23.5 | -28.9 | S | 4.1 | iron | glass | iron | grey | all bare base=2 shed=grey
+27 West 23rd Street | 1015580 | 32.5 | -28.9 | NS | 3.9 | grey | iron | grey | red | 
+323 Park Avenue South | 1089380 | 31.9 | -28.6 | SW | 4.1 | buff | pair | buff | buff | all bare shed=buff
+303 Park Avenue South | 1018033 | 22 | -29 | SW | 3.9 | sand | one | sand | red | bare
 115 East 23rd Street | 1018034 | 46.3 | -29 | S | 3.75 | sand | broad | sand | red | cornice=sand
-119 East 23rd Street | 1087070 | 65.6 | -28.9 | S | 3.2 | lime | home | lime | lime | all bare shed=ash
-131 East 23rd Street | 1018040 | 47.9 | -29 | ES | 3.2 | lime | home | lime | buff | 
-George Washington Hotel (23 Lexington Avenue) | 1018041 | 49.6 | -28.8 | NSW | 3.2 | brown | new | brown | wine | 
-139A East 23rd Street | 1090807 | 45.7 | -29.1 | S | 2.9 | red | new | red | wine | all bare shed=wine
+119 East 23rd Street | 1087070 | 65.6 | -28.9 | S | 3.05 | lime | one | lime | lime | all bare shed=ash
+131 East 23rd Street | 1018040 | 47.9 | -29 | ES | 3.05 | lime | one | lime | buff | 
+George Washington Hotel (23 Lexington Avenue) | 1018041 | 49.6 | -28.8 | NSW | 2.9 | wine | new | wine | wine | 
+139A East 23rd Street | 1090807 | 45.7 | -29.1 | S | 3.2 | red | one | red | wine | all bare shed=wine
+144 East 24th Street | 1018055 | 32.5 | -28.7 | N | 3.9 | pale | broad | pale | red | bare
+141 East 23rd Street | 1018043 | 29.2 | -29 | S | 2.9 | rose | wide | rose | rose | all bare shed=rose
 143 East 23rd Street | 1018044 | 60.3 | -28.7 | S | 3.05 | sand | one | lime | red | top=1 bare
+155 East 23rd Street | 1018046 | 24.3 | -28.7 | S | 3.9 | sand | broad | sand | red | cornice=sand
+321 Third Avenue (rear) | 1082137 | 32.5 | -29 | SW | 3.9 | lime | broad | ash | buff | bare
 201 East 23rd Street | 1091824 | 64 | -29.7 | SW | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-200 East 24th Street | 1019782 | 50.8 | -29 | NW | 2.9 | orange | new | orange | orange | all bare shed=rose
+159 West 24th Street | 1014971 | 25.6 | -29 | S | 3.75 | wine | broad | wine | red | cornice=brown
 164 West 25th Street | 1014995 | 46.3 | -29 | N | 3.75 | sand | broad | sand | rose | cornice=sand
-160 West 25th Street | 1014994 | 58 | -29 | N | 3.2 | lime | home | lime | pale | all bare shed=white
+160 West 25th Street | 1014994 | 58 | -29 | N | 3.05 | lime | one | lime | pale | all bare shed=white
 159 West 25th Street | 1015001 | 48 | -29 | S | 3.9 | sand | broad | sand | tan | cornice=sand
+149 West 24th Street | 1014973 | 24.2 | -29 | S | 3.9 | red | pair | red | red | cornice=red
 152 West 25th Street | 1014993 | 47.1 | -29 | N | 4.1 | sand | broad | sand | rose | cornice=sand
 151 West 25th Street | 1015002 | 48 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
 146 West 25th Street | 1014992 | 48.7 | -29 | N | 3.9 | sand | broad | sand | rose | cornice=sand
 147 West 25th Street | 1015003 | 48.6 | -29 | S | 3.9 | rose | broad | rose | red | cornice=rose
-137 West 25th Street | 1068241 | 48.5 | -29 | S | 3.9 | pale | pair | pale | rose | cornice=pale
+137 West 25th Street | 1068241 | 48.5 | -29 | S | 4.1 | pale | pair | pale | rose | cornice=pale
 138 West 25th Street | 1014991 | 47.4 | -29 | N | 4.1 | sand | broad | sand | red | cornice=sand
+133 West 25th Street | 1015005 | 33.7 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
+134 West 25th Street | 1014990 | 25.2 | -29 | N | 3.9 | sand | broad | sand | red | cornice=sand
 127 West 25th Street | 1015006 | 48.6 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
+127 West 24th Street | 1014980 | 26 | -29 | S | 3.9 | sand | pair | sand | rose | cornice=sand
 130 West 25th Street | 1014989 | 48.3 | -29 | N | 3.9 | buff | pair | buff | red | cornice=buff
-119 West 25th Street | 1015007 | 48.6 | -29 | S | 3.9 | wine | broad | wine | red | cornice=wine
+119 West 25th Street | 1015007 | 48.6 | -29 | S | 3.75 | wine | broad | wine | red | cornice=wine
 119 West 24th Street | 1014981 | 46.3 | -29 | S | 3.75 | buff | pair | buff | rose | cornice=buff
+107 West 25th Street | 1015010 | 23.8 | -29 | S | 3.75 | sand | broad | sand | tan | cornice=sand
 108 West 25th Street | 1014985 | 47.8 | -29 | N | 3.9 | ash | pair | ash | rose | cornice=ash
 48 West 25th Street | 1015610 | 49 | -29 | N | 3.9 | lime | pair | ash | tan | sill=iron bare
-45 West 25th Street | 1015611 | 43.3 | -29 | S | 3.75 | lime | pair | ash | tan | sill=iron bare
+45 West 25th Street | 1015611 | 43.3 | -29 | S | 3.75 | lime | pair | ash | tan | bare
+49 West 24th Street | 1015592 | 40.8 | -29 | S | 3.9 | lime | pair | ash | ash | sill=iron bare
 43 West 24th Street | 1015593 | 48.3 | -29 | S | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
 40 West 25th Street | 1015609 | 49.4 | -29 | N | 3.9 | lime | pair | ash | ash | sill=iron bare
 41 West 25th Street | 1015612 | 43.7 | -29 | S | 3.9 | lime | pair | ash | tan | sill=iron bare
-37 West 24th Street | 1084652 | 49.3 | -29 | S | 3.2 | brown | new | brown | brown | all bare shed=brown
-36 West 25th Street | 1015608 | 62 | -28.9 | N | 3.75 | lime | pair | ash | ash | sill=iron bare
+37 West 24th Street | 1084652 | 49.3 | -29 | S | 2.9 | wine | new | wine | brown | all bare shed=brown
+36 West 25th Street | 1015608 | 62 | -28.9 | N | 3.75 | lime | pair | ash | ash | bare
 27 West 24th Street | 1015595 | 42.6 | -29 | S | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
 28 West 25th Street | 1080687 | 47.5 | -29 | N | 3.9 | buff | triple | buff | red | top=2 cornice=buff
-24 West 25th Street | 1080686 | 47.9 | -29 | N | 3.9 | pale | pair | pale | red | cornice=pale
-19 West 24th Street | 1015598 | 46.9 | -29 | S | 3.9 | wine | broad | ash | tan | top=2 sill=iron bare
+24 West 25th Street | 1080686 | 47.9 | -29 | N | 3.9 | pale | broad | pale | red | cornice=pale
+19 West 24th Street | 1015598 | 46.9 | -29 | S | 3.75 | wine | broad | wine | tan | top=2 bare
 18 West 25th Street | 1015605 | 43.4 | -29 | N | 3.75 | red | one | red | wine | 
+15 West 24th Street | 1015600 | 42.3 | -29 | S | 3.9 | red | pair | ash | tan | top=2 sill=iron bare
 Townsend Building (1121 Broadway) | 1015618 | 51.9 | -26.2 | ES | 3.9 | lime | triple | lime | ash | 
 329 Park Avenue South | 1018067 | 48.8 | -28.6 | W | 3.9 | sand | broad | sand | red | cornice=sand
 104 East 25th Street | 1018088 | 50.8 | -28.6 | N | 4.1 | sand | broad | sand | rose | cornice=sand
+111 East 24th Street | 1090533 | 34.4 | -29 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
 114 East 25th Street | 1018087 | 47.1 | -28.6 | N | 4.1 | sand | broad | sand | red | cornice=sand
 117 East 24th Street | 1018090 | 47.6 | -28.6 | S | 3.9 | ash | broad | ash | red | cornice=ash
 118 East 25th Street | 1018086 | 51.9 | -28.6 | N | 3.9 | rose | broad | rose | rose | cornice=rose
 121 East 24th Street | 1018069 | 52 | -28.6 | S | 3.9 | sand | broad | sand | red | cornice=sand
+122 East 25th Street | 1018085 | 26.8 | -28.6 | N | 3.9 | tan | steel | tan | red | cornice=stone
+54 Lexington Avenue | 1018083 | 27.3 | -28.6 | NE | 3.75 | sand | broad | sand | red | cornice=sand
+61 Lexington Avenue | 1018105 | 23.9 | -28.6 | SW | 2.9 | wine | new | wine | red | top=1 bare
 330 Third Avenue | 1018079 | 53.4 | -28.8 | ES | 2.9 | rose | wide | rose | rose | all bare shed=rose
-152 West 26th Street | 1015028 | 65.2 | -29 | N | 3.05 | sand | new | sand | sand | all bare shed=buff
+321 Third Avenue | 1082138 | 43.5 | -29 | S | 3.2 | lime | home | lime | buff | cornice=sand
+283 Seventh Avenue | 1015029 | 23.7 | -29.2 | SW | 3.75 | wine | broad | wine | red | cornice=wine
+165 West 26th Street | 1015033 | 23.5 | -29 | S | 3.75 | wine | broad | wine | red | cornice=wine
+152 West 26th Street | 1015028 | 65.2 | -29 | N | 3.05 | sand | one | sand | sand | all bare shed=buff
 151 West 26th Street | 1015034 | 46.4 | -29 | S | 3.75 | sand | broad | sand | red | cornice=sand
-142 West 26th Street | 1015026 | 48 | -29 | N | 3.9 | wine | broad | wine | red | cornice=wine
+146 West 26th Street | 1015027 | 37.7 | -29 | N | 3.9 | pale | broad | pale | tan | cornice=pale
+142 West 26th Street | 1015026 | 48 | -29 | N | 3.75 | wine | broad | wine | red | cornice=wine
 134 West 26th Street | 1015025 | 48.7 | -29 | N | 3.9 | sand | broad | sand | tan | cornice=sand
 135 West 26th Street | 1015036 | 47.9 | -29 | S | 3.9 | sand | broad | sand | tan | cornice=sand
+132 West 26th Street | 1015024 | 43.9 | -29 | N | 3.9 | rose | triple | rose | rose | all bare shed=rose
 128 West 26th Street | 1015022 | 45.1 | -28.5 | N | 3.05 | sand | one | lime | tan | top=1 bare
 127 West 26th Street | 1015037 | 45.9 | -29 | S | 3.9 | ash | broad | ash | tan | cornice=ash
 122 West 26th Street | 1015021 | 48.9 | -29 | N | 3.9 | sand | broad | sand | tan | cornice=sand
-125 West 26th Street | 1015038 | 67.5 | -28.4 | S | 3.2 | brown | new | brown | brown | all bare shed=brown
+125 West 26th Street | 1015038 | 67.5 | -28.4 | S | 2.9 | wine | new | wine | brown | all bare shed=brown
 114 West 26th Street | 1015020 | 43.8 | -29 | N | 3.9 | rose | broad | rose | red | cornice=rose
+110 West 26th Street | 1015019 | 24.1 | -29 | N | 3.05 | sand | one | lime | red | top=1 bare
 109 West 26th Street | 1015040 | 43.2 | -29 | S | 3.9 | rose | broad | rose | red | cornice=rose
 38 West 26th Street | 1015631 | 46.7 | -29 | N | 3.9 | orange | pair | ash | tan | top=2 sill=iron bare
-37 West 26th Street | 1015634 | 57.4 | -29 | S | 3.75 | sand | pair | lime | rose | top=2
-30 West 26th Street | 1015629 | 48.3 | -29 | N | 3.9 | wine | broad | ash | tan | top=2 sill=iron bare
+37 West 26th Street | 1015634 | 57.4 | -29 | S | 3.9 | sand | pair | lime | rose | top=2
+30 West 26th Street | 1015629 | 48.3 | -29 | N | 3.75 | wine | broad | wine | tan | top=2 bare
 22 West 26th Street | 1015627 | 47.7 | -28.6 | N | 3.9 | red | pair | ash | tan | top=2 sill=iron bare
+25 West 26th Street | 1015639 | 31.2 | -29 | S | 3.9 | sand | one | sand | brown | 
 15 West 26th Street | 1015643 | 46.7 | -29 | S | 3.9 | buff | triple | lime | rose | top=2
-11 West 25th Street | 1015617 | 45.6 | -28.9 | S | 4.1 | white | triple | white | buff | top=2
+11 West 25th Street | 1015617 | 45.6 | -28.9 | S | 4.1 | white | pair | white | buff | top=2
 1141 Broadway | 1015645 | 33.7 | -18.5 | ES | 3.9 | tan | steel | sand | buff | bare
-1140 Broadway | 1015649 | 62.6 | -24 | SW | 4.1 | white | triple | white | buff | cornice=copper out=1.3
-Cross Chambers (210 Fifth Avenue) | 1015623 | 45.1 | -26.8 | EW | 3.9 | rose | pair | lime | red | slope=copper cornice=copper
+1140 Broadway | 1015649 | 62.6 | -24 | SW | 4.1 | white | pair | white | buff | cornice=copper out=1.3
+Cross Chambers (210 Fifth Avenue) | 1015623 | 45.1 | -26.8 | EW | 3.9 | rose | pair | lime | red | cornice=copper mansard=4:1.5:copper
+208 Fifth Avenue | 1015622 | 29.3 | -26.8 | EW | 3.9 | rose | pair | lime | red | 
 50 Madison Avenue | 1087100 | 45.5 | -29.1 | ES | 3.9 | lime | triple | lime | buff | sill=iron cornice=iron
+Appellate Division Courthouse (27 Madison Avenue) | 1016743 | 17.2 | -28.9 | SW | 16.5 | white | order | white | white | all shed=white
 352 Park Avenue South | 1016745 | 62.4 | -29.2 | ES | 3.9 | red | pair | lime | tan | sill=iron cornice=iron
-365 Park Avenue South | 1018122 | 43.7 | -29.3 | SW | 3.2 | brown | new | brown | brown | all bare shed=brown
-341 Third Avenue | 1019821 | 46 | -29.1 | SW | 3.05 | buff | new | buff | buff | all bare shed=buff
+365 Park Avenue South | 1018122 | 43.7 | -29.3 | SW | 2.9 | wine | new | wine | brown | all bare shed=brown
+137 East 25th Street | 1018106 | 37 | -28.6 | NS | 3.75 | wine | broad | wine | red | cornice=brown
+160 East 26th Street | 1018115 | 23.8 | -28.6 | NE | 3.9 | sand | one | sand | red | cornice=sand
+291 Seventh Avenue | 1015032 | 42.2 | -29 | W | 3.9 | pale | broad | pale | red | cornice=pale
 158 West 27th Street | 1015055 | 46.4 | -29 | N | 3.75 | sand | broad | sand | tan | cornice=sand
 153 West 27th Street | 1015062 | 45.8 | -29 | S | 3.75 | sand | broad | sand | tan | cornice=sand
+154 West 27th Street | 1015054 | 24.4 | -29 | N | 3.05 | sand | one | lime | tan | top=1 bare
 144 West 27th Street | 1015053 | 46.1 | -29 | N | 3.75 | sand | broad | sand | red | cornice=sand
 135 West 27th Street | 1015065 | 47.6 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
-132 West 27th Street | 1015052 | 64.9 | -29 | N | 3.2 | lime | home | lime | pale | all bare shed=white
+132 West 27th Street | 1015052 | 64.9 | -29 | N | 3.05 | lime | one | lime | pale | all bare shed=white
 129 West 27th Street | 1015066 | 46.1 | -29 | S | 3.75 | sand | broad | sand | tan | cornice=sand
 122 West 27th Street | 1015051 | 47.6 | -29 | N | 3.9 | sand | broad | sand | tan | cornice=sand
 121 West 27th Street | 1015067 | 45.3 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
 118 West 27th Street | 1015050 | 46.3 | -29 | N | 3.75 | sand | broad | sand | tan | cornice=sand
 115 West 27th Street | 1015068 | 44.5 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
 114 West 27th Street | 1015049 | 46.5 | -29 | N | 3.75 | sand | broad | sand | red | cornice=sand
+112 West 27th Street | 1015048 | 25 | -29 | N | 3.75 | sand | broad | sand | red | cornice=sand
 109 West 27th Street | 1015070 | 44.1 | -29 | S | 3.9 | sand | broad | sand | tan | cornice=sand
 104 West 27th Street | 1015047 | 46.4 | -29 | N | 3.75 | sand | broad | sand | red | cornice=sand
 49 West 27th Street | 1015676 | 40.7 | -29 | S | 3.2 | red | home | red | rose | 
-40 West 27th Street | 1015665 | 47 | -29 | N | 3.75 | lime | triple | lime | buff | 
-45 West 27th Street | 1015677 | 44.5 | -29 | S | 3.9 | tan | steel | tan | red | sill=iron
+40 West 27th Street | 1015665 | 47 | -29 | N | 3.9 | lime | triple | lime | buff | 
+45 West 27th Street | 1015677 | 44.5 | -29 | S | 3.9 | tan | steel | tan | red | 
 34 West 27th Street | 1015664 | 48.5 | -29 | N | 3.9 | red | triple | lime | red | top=2
+43 West 27th Street | 1015678 | 33.2 | -29 | S | 3.2 | lime | home | lime | red | 
+39 West 27th Street | 1015679 | 31.5 | -29 | S | 3.75 | red | one | red | ash | 
 28 West 27th Street | 1015663 | 48.2 | -29 | N | 3.9 | buff | triple | lime | wine | 
 31 West 27th Street | 1015680 | 55.7 | -29 | S | 4.1 | buff | pair | lime | brown | top=2 cornice=copper
 22 West 27th Street | 1015661 | 48 | -29 | N | 3.9 | lime | triple | lime | tan | 
 18 West 27th Street | 1015659 | 47.9 | -29 | N | 3.9 | orange | pair | lime | red | 
-1155 Broadway | 1015657 | 50.4 | -18.7 | NE | 3.9 | brown | triple | brown | rose | bare all
+1161 Broadway | 1015683 | 17.7 | -29.2 | ES | 3.9 | lime | pair | ash | ash | sill=iron bare
+1155 Broadway | 1015657 | 50.4 | -18.7 | NE | 3.75 | black | glass | black | rose | bare all
 1162 Broadway | 1090657 | 45.1 | -27.4 | W | 3.75 | red | one | red | red | all bare shed=red
 13 West 27th Street | 1015685 | 45.8 | -29 | S | 4.1 | buff | pair | lime | brown | 
-236 Fifth Avenue | 1015687 | 45.9 | -29 | E | 3.9 | lime | broad | lime | rose | sill=iron
+222 Fifth Avenue | 1015651 | 21.9 | -29 | E | 3.9 | lime | pair | ash | ash | sill=iron bare
+236 Fifth Avenue | 1015687 | 45.9 | -29 | E | 3.9 | lime | broad | lime | rose | 
 The Broztell (7 East 27th Street) | 1016886 | 45.5 | -29.4 | S | 3.75 | red | one | red | wine | top=2 slope=ash
+21 East 26th Street | 1089338 | 25.6 | -29.1 | NS | 3.9 | lime | steel | lime | tan | bare
 66 Madison Avenue | 1016888 | 42.7 | -29.4 | E | 3.75 | ash | pair | ash | ash | bare
 Neptune Building (60 Madison Avenue) | 1016881 | 53.2 | -29.1 | NES | 3.9 | sand | pair | lime | buff | 
-373 Park Avenue South | 1018123 | 46.2 | -29.3 | SW | 3.9 | wine | broad | wine | red | cornice=wine
+21 East 27th Street | 1016887 | 41 | -29.4 | ES | 3.9 | rose | pair | ash | tan | bare
+377 Park Avenue South | 1018161 | 36.1 | -29.3 | W | 3.9 | rose | broad | rose | red | cornice=rose
+373 Park Avenue South | 1018123 | 46.2 | -29.3 | SW | 3.75 | wine | broad | wine | red | cornice=wine
 116 East 27th Street | 1018157 | 51 | -29.3 | N | 3.9 | rose | broad | rose | red | cornice=rose
 90 Lexington Avenue | 1018153 | 49.7 | -29.3 | NE | 3.9 | sand | one | sand | red | bare
-145 East 27th Street | 1018177 | 37.6 | -28.6 | ES | 2.9 | ash | wide | ash | grey | all bare shed=grey
+142 East 27th Street | 1018149 | 23.3 | -29.1 | N | 3.05 | sand | one | lime | red | top=1 bare
+150 East 27th Street | 1018148 | 21.7 | -29.1 | NE | 2.9 | white | wide | white | white | all bare shed=white
+145 East 27th Street | 1018177 | 37.6 | -28.6 | ES | 3.05 | ash | new | ash | grey | all bare shed=grey
+370 Third Avenue | 1018147 | 35.7 | -29 | NEW | 3.05 | white | wide | white | white | all bare shed=white
+151 West 28th Street | 1015098 | 30.7 | -29 | S | 3.05 | lime | one | lime | tan | top=1 bare
 150 West 28th Street | 1015095 | 63.9 | -29 | N | 3.9 | sand | one | sand | tan | bare
 145 West 28th Street | 1015100 | 47.6 | -29 | S | 3.9 | red | triple | lime | red | cornice=copper
+146 West 28th Street | 1015094 | 24 | -29 | N | 3.2 | red | one | red | red | top=1 bare
 141 West 28th Street | 1015101 | 48.4 | -29 | S | 3.9 | sand | broad | lime | tan | cornice=copper
-127 West 28th Street | 1015107 | 58.9 | -29 | S | 3.2 | brown | new | brown | brown | all bare shed=brown
-123 West 28th Street | 1089883 | 52.8 | -29.2 | S | 2.9 | ash | wide | ash | ash | all bare shed=ash
-121 West 28th Street | 1087590 | 66.5 | -29.2 | S | 2.9 | red | new | red | red | all bare shed=red
-116 West 28th Street | 1080594 | 49.8 | -29 | N | 3.05 | tan | new | tan | tan | all bare shed=tan
+136 West 28th Street | 1015092 | 19.4 | -29 | N | 3.9 | red | triple | red | red | cornice=red
+131 West 28th Street | 1015105 | 24.7 | -29 | S | 2.9 | wine | new | wine | wine | top=1 bare
+127 West 28th Street | 1015107 | 58.9 | -29 | S | 2.9 | wine | new | wine | brown | all bare shed=brown
+123 West 28th Street | 1089883 | 52.8 | -29.2 | S | 3.05 | ash | new | ash | ash | all bare shed=ash
+120 West 28th Street | 1015088 | 24.2 | -29 | N | 3.9 | ash | broad | ash | tan | cornice=ash
+121 West 28th Street | 1087590 | 66.5 | -29.2 | S | 3.2 | red | home | red | red | all bare shed=red
+116 West 28th Street | 1080594 | 49.8 | -29 | N | 3.05 | tan | home | tan | tan | all bare shed=tan
 44 West 28th Street | 1015707 | 64.7 | -29 | N | 3.9 | buff | pair | buff | red | sill=iron cornice=buff
-37 West 28th Street | 1015722 | 47 | -29 | S | 3.75 | buff | pair | buff | red | sill=iron cornice=buff
-Baudouine Building (1181 Broadway) | 1015698 | 52.4 | -20.3 | NE | 3.9 | orange | pair | lime | red | top=1
+37 West 28th Street | 1015722 | 47 | -29 | S | 3.75 | buff | pair | buff | red | cornice=buff
+Baudouine Building (1181 Broadway) | 1015698 | 52.4 | -20.3 | NE | 3.9 | orange | pair | lime | red | top=1 shed=pale
 Centurian Building (1182 Broadway) | 1015725 | 64.5 | -26.3 | W | 3.9 | buff | pair | lime | tan | top=3 cornice=copper out=1.3
-Johnston Building (1170 Broadway) | 1080710 | 50.6 | -24.3 | NW | 3.9 | tan | steel | tan | rose | 
-Revillon Building (13 West 28th Street) | 1015728 | 46.8 | -29.4 | S | 3.9 | rose | broad | rose | tan | 
+Johnston Building (1170 Broadway) | 1080710 | 50.6 | -24.3 | NW | 3.9 | tan | steel | lime | rose | slope=dark
+Revillon Building (13 West 28th Street) | 1015728 | 46.8 | -29.4 | S | 3.9 | rose | broad | lime | tan | 
 Second National Bank (250 Fifth Avenue) | 1015729 | 70.4 | -28.9 | ES | 3.05 | lime | one | lime | ash | 
+246 Fifth Avenue | 1015691 | 26.5 | -29 | NE | 3.9 | red | pair | ash | tan | top=2 sill=iron bare
 244 Fifth Avenue | 1015690 | 45.4 | -29 | E | 3.9 | lime | broad | lime | ash | 
+255 Fifth Avenue | 1016897 | 21 | -29.4 | W | 3.9 | buff | triple | buff | tan | bare
+251 Fifth Avenue | 1080771 | 27.3 | -29.4 | SW | 3.9 | tan | steel | lime | red | top=2 cornice=copper
 3 East 28th Street | 1016898 | 45.9 | -29.4 | S | 3.9 | sand | triple | lime | buff | 
 The Latham (4 East 28th Street) | 1016895 | 46.8 | -29.4 | N | 3.75 | red | one | red | rose | 
 72 Madison Avenue | 1016892 | 46.3 | -29.4 | E | 3.75 | lime | pair | ash | ash | bare
-76 Madison Avenue | 1087536 | 54.5 | -29.4 | NE | 3.75 | sand | pair | sand | red | cornice=sand
+76 Madison Avenue | 1087536 | 54.5 | -29.4 | NE | 3.9 | sand | pair | sand | red | cornice=sand
+80 Madison Avenue | 1016899 | 37.3 | -29.4 | ES | 3.9 | buff | pair | ash | ash | bare
 31 East 28th Street | 1016902 | 51.3 | -28.9 | S | 3.9 | red | pair | ash | tan | bare
+37 East 28th Street | 1016904 | 35.5 | -28.9 | S | 3.75 | buff | pair | ash | ash | bare
+41 East 28th Street | 1016905 | 23.2 | -28.9 | S | 3.2 | buff | home | buff | tan | top=1 cornice=buff
 404 Park Avenue South | 1016907 | 62.8 | -28.9 | ES | 3.9 | buff | triple | ash | tan | bare
+119 East 27th Street | 1018164 | 34.9 | -28.6 | NS | 3.9 | red | triple | red | rose | cornice=red
+122 East 28th Street | 1069249 | 31.7 | -28.4 | NS | 3.9 | rose | pair | rose | rose | cornice=rose
+105 Lexington Avenue | 1076152 | 39.5 | -28.6 | W | 3.05 | tan | home | tan | tan | all bare shed=tan
+137 East 28th Street | 1018215 | 32.6 | -29.4 | S | 3.05 | sand | one | lime | rose | cornice=iron
 140 East 28th Street | 1018189 | 37.2 | -28.6 | N | 3.9 | sand | one | sand | rose | bare
 181 East 28th Street | 1090848 | 64 | -29.2 | ES | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-382 Third Avenue | 1018180 | 44.1 | -28.6 | E | 3.05 | sand | new | sand | sand | all bare shed=buff
-385 Third Avenue | 1019887 | 56.1 | -28.7 | W | 2.9 | ash | wide | ash | ash | all bare shed=ash
-158 West 29th Street | 1015134 | 46.2 | -29 | N | 3.9 | red | triple | lime | red | cornice=copper
+382 Third Avenue | 1018180 | 44.1 | -28.6 | E | 3.05 | sand | one | sand | sand | all bare shed=buff
+385 Third Avenue | 1019887 | 56.1 | -28.7 | W | 3.05 | ash | new | ash | ash | all bare shed=ash
+158 West 29th Street | 1015134 | 46.2 | -29 | N | 3.9 | red | triple | red | red | cornice=copper
 146 West 29th Street | 1015131 | 44.6 | -29 | N | 3.9 | red | triple | lime | red | cornice=copper
 143 West 29th Street | 1015141 | 48.2 | -29 | S | 3.9 | rose | triple | lime | wine | top=2 cornice=copper
 134 West 29th Street | 1015129 | 47.5 | -29 | N | 3.9 | rose | broad | lime | wine | cornice=copper
@@ -323,111 +571,155 @@ The Latham (4 East 28th Street) | 1016895 | 46.8 | -29.4 | N | 3.75 | red | one 
 115 West 29th Street | 1015145 | 46.5 | -29 | S | 3.9 | sand | triple | lime | wine | top=2 cornice=copper
 116 West 29th Street | 1078688 | 48.8 | -29 | N | 3.9 | lime | pair | ash | ash | bare
 104 West 29th Street | 1015125 | 47.5 | -29 | N | 3.9 | sand | one | sand | red | bare
-46 West 29th Street | 1015744 | 53 | -29 | N | 3.9 | buff | triple | buff | red | bare
+838th Avenue of the Americas | 1015750 | 23.4 | -29 | SW | 3.9 | orange | pair | orange | rose | cornice=orange
+46 West 29th Street | 1015744 | 53 | -29 | N | 3.9 | buff | pair | buff | red | bare
+45 West 29th Street | 1015754 | 23.7 | -29 | S | 3.9 | orange | pair | orange | rose | cornice=orange
+42 West 29th Street | 1090747 | 44.5 | -29 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
 39 West 29th Street | 1015756 | 46.2 | -29 | S | 3.75 | buff | pair | buff | red | cornice=buff
-32 West 29th Street | 1089455 | 67.7 | -29.5 | N | 3.2 | brown | new | brown | brown | all bare shed=brown
+32 West 29th Street | 1089455 | 67.7 | -29.5 | N | 2.9 | wine | new | wine | brown | all bare shed=brown
+1195 Broadway | 1015740 | 36.3 | -24.6 | NE | 3.75 | wine | broad | wine | red | bare
+Gilsey House (1200 Broadway) | 1015759 | 36.1 | -23.6 | SW | 3.9 | white | iron | white | red | mansard=9:3:dark turret=SW:8:1:4.5:dark
 Hotel Breslin (1186 Broadway) | 1015739 | 49 | -24.8 | NW | 3.75 | red | one | red | wine | top=1 slope=ash
-2 West 29th Street | 1015735 | 59.2 | -29.3 | N | 3.9 | ash | pair | ash | grey | all bare base=2 shed=grey
-Marble Collegiate Church | 1015764 | 65.2 | -28.9 | ES | 3.75 | pale | broad | pale | pale | all bare slope=ash shed=white
+2 West 29th Street | 1015735 | 59.2 | -29.3 | N | 3.9 | iron | glass | iron | grey | all bare base=2 shed=grey
+Marble Collegiate Church | 1015764 | 65.2 | -28.9 | ES | 3.9 | pale | broad | pale | pale | all bare slope=ash shed=white
 260 Fifth Avenue | 1015732 | 49.4 | -29.3 | E | 3.9 | buff | pair | buff | red | sill=iron cornice=buff
-267 Fifth Avenue | 1016922 | 46.7 | -29 | SW | 3.9 | pale | pair | ash | tan | bare
-102 Madison Avenue | 1016928 | 46.3 | -29 | ES | 3.9 | sand | triple | sand | ash | bare
-22 East 29th Street | 1080776 | 47.2 | -29.5 | NE | 3.05 | buff | new | buff | tan | cornice=copper
+267 Fifth Avenue | 1016922 | 46.7 | -29 | SW | 4.1 | pale | pair | pale | tan | bare
+22 East 29th Street | 1080773 | 40.3 | -29.4 | NS | 2.9 | orange | new | orange | wine | cornice=copper
+102 Madison Avenue | 1016928 | 46.3 | -29 | ES | 3.9 | sand | triple | ash | ash | bare
+22 East 29th Street (rear) | 1080776 | 47.2 | -29.5 | NE | 3.2 | buff | home | lime | tan | cornice=copper
 89 Madison Avenue | 1016920 | 65.4 | -28.6 | NW | 3.75 | buff | pair | ash | tan | bare
 99 Madison Avenue | 1016929 | 66 | -29 | SW | 3.75 | red | triple | red | tan | bare
-420 Park Avenue South | 1088542 | 64.7 | -28.8 | NE | 3.9 | brown | triple | brown | grey | all bare base=2 shed=grey
+38 East 29th Street | 1016915 | 38.3 | -28.6 | N | 3.9 | pale | broad | ash | ash | bare
 105 East 29th Street | 1018241 | 48.6 | -28.9 | S | 3.9 | rose | triple | rose | red | top=2 cornice=rose
+117 East 29th Street | 1018245 | 23.4 | -28.9 | S | 3.9 | red | triple | red | rose | top=2 cornice=red
+118 East 29th Street | 1018235 | 25.3 | -29.3 | N | 3.05 | sand | one | lime | rose | cornice=iron
+119 East 29th Street | 1018246 | 23.5 | -28.9 | ES | 3.2 | red | home | lime | rose | cornice=iron
 145 Lexington Avenue | 1087927 | 45.4 | -28.2 | W | 3.2 | red | home | red | red | all bare shed=red
 154 East 29th Street | 1018223 | 46.4 | -29.1 | NE | 3.05 | white | wide | white | white | all bare shed=white
 400 Third Avenue | 1087633 | 46.2 | -29.3 | E | 2.9 | rose | wide | rose | rose | all bare shed=rose
 151 West 30th Street | 1015157 | 46.4 | -29 | S | 3.9 | sand | triple | lime | tan | top=2 cornice=copper
-145 West 30th Street | 1015158 | 45.5 | -29 | S | 3.75 | red | triple | lime | red | top=2 cornice=copper
-143 West 30th Street | 1088526 | 47.6 | -29 | S | 3.05 | sand | new | sand | sand | all bare shed=buff
-135 West 30th Street | 1090129 | 64.6 | -29 | S | 3.05 | sand | new | sand | sand | all bare shed=buff
+145 West 30th Street | 1015158 | 45.5 | -29 | S | 3.75 | red | triple | red | red | top=2 cornice=copper
+143 West 30th Street | 1088526 | 47.6 | -29 | S | 3.05 | sand | one | sand | sand | all bare shed=buff
+135 West 30th Street | 1090129 | 64.6 | -29 | S | 3.05 | sand | one | sand | sand | all bare shed=buff
+134 West 30th Street | 1015151 | 26.6 | -29 | N | 3.9 | ash | triple | lime | red | top=2 cornice=copper
+122 West 30th Street | 1015149 | 23.9 | -25.5 | N | 3.9 | sand | steel | sand | tan | top=2 cornice=copper
 115 West 30th Street | 1015161 | 48.2 | -26.9 | S | 3.9 | red | triple | lime | red | top=2 cornice=copper
+114 West 30th Street | 1015148 | 23.8 | -27.1 | N | 3.9 | sand | steel | sand | wine | top=2 cornice=copper
+842nd Avenue of the Americas | 1015751 | 23 | -26.1 | W | 3.2 | buff | home | lime | red | cornice=lime
 860 Sixth Avenue | 1082273 | 68.8 | -17.2 | EW | 3.9 | buff | pair | ash | ash | bare
+1220 Broadway | 1015778 | 30.5 | -23.9 | SW | 3.9 | buff | pair | buff | red | bare
 29 West 30th Street | 1015779 | 47 | -28.7 | S | 3.75 | lime | pair | lime | rose | cornice=lime
 24 West 30th Street | 1015771 | 44.7 | -28.9 | N | 3.9 | buff | pair | buff | red | cornice=buff
 7 West 30th Street | 1015782 | 47.1 | -28.7 | S | 4.1 | lime | pair | lime | red | cornice=lime
 276 Fifth Avenue | 1015765 | 43.3 | -28.9 | NE | 3.75 | buff | pair | buff | red | cornice=buff
+284 Fifth Avenue | 1015785 | 35.9 | -28.7 | ES | 3.9 | red | pair | red | red | cornice=red
 286 Fifth Avenue | 1015786 | 50.7 | -28.7 | E | 4.1 | buff | pair | buff | red | cornice=buff
-7 East 30th Street | 1090601 | 71.3 | -28.6 | S | 2.9 | ash | wide | ash | grey | all bare base=2 shed=grey
-16 East 30th Street | 1090514 | 62.5 | -29 | N | 2.9 | ash | wide | ash | grey | all bare base=2 shed=grey
+7 East 30th Street | 1090601 | 71.3 | -28.6 | S | 2.9 | iron | glass | iron | grey | all bare base=2 shed=grey
+16 East 30th Street | 1090514 | 62.5 | -29 | N | 2.9 | iron | glass | iron | grey | all bare base=2 shed=grey
 112 Madison Avenue | 1016941 | 45.1 | -29 | NE | 3.9 | rose | pair | ash | tan | bare
 118 Madison Avenue | 1016956 | 48 | -28.8 | ES | 3.05 | sand | one | sand | ash | top=1 bare
-110 Madison Avenue | 1090342 | 45.5 | -29.3 | E | 2.9 | red | new | red | red | all bare shed=red
-119 Madison Avenue | 1016958 | 49.7 | -28.9 | SW | 3.9 | buff | triple | ash | tan | bare
-30 East 30th Street | 1080777 | 45.4 | -28.7 | NS | 3.9 | tan | steel | tan | red | top=2 cornice=copper
+120 Madison Avenue | 1016957 | 27.7 | -28.8 | E | 3.9 | rose | pair | ash | ash | bare
+110 Madison Avenue | 1090342 | 45.5 | -29.3 | E | 3.2 | red | home | red | red | all bare shed=red
+119 Madison Avenue | 1016958 | 49.7 | -28.9 | SW | 3.9 | buff | pair | ash | tan | bare
+30 East 30th Street | 1080777 | 45.4 | -28.7 | NS | 3.9 | tan | steel | lime | red | top=2 cornice=copper
+35 East 30th Street | 1016961 | 28.4 | -28.8 | S | 3.2 | red | one | red | tan | top=1 bare
+34 East 30th Street | 1016938 | 33.6 | -29 | N | 3.9 | ash | triple | ash | tan | bare
 38 East 30th Street | 1016936 | 46.7 | -29 | N | 3.75 | buff | pair | ash | tan | bare
-43 East 30th Street | 1087118 | 62.9 | -28.8 | S | 3.9 | lime | triple | lime | buff | sill=iron cornice=iron
+43 East 30th Street | 1087118 | 62.9 | -28.8 | S | 3.9 | lime | steel | lime | buff | cornice=iron
 434 Park Avenue South | 1016935 | 63.7 | -29.3 | NE | 3.9 | buff | pair | ash | tan | bare
 444 Park Avenue South | 1016966 | 46.8 | -28.8 | ES | 3.05 | sand | one | sand | ash | top=1 bare
 443 Park Avenue South | 1018296 | 46.9 | -28.8 | SW | 3.9 | rose | triple | rose | red | top=2 cornice=rose
 111 East 30th Street | 1018349 | 59 | -28.4 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
+112 East 30th Street | 1018288 | 21 | -29.2 | N | 3.05 | white | wide | white | white | all bare shed=white
 127 East 30th Street | 1076154 | 51.7 | -28.8 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
-116 West 31st Street | 1087523 | 51.9 | -29 | N | 2.9 | red | new | red | red | all bare shed=red
+160 Lexington Avenue | 1018305 | 32.4 | -28.8 | ES | 3.9 | orange | pair | orange | red | top=2 cornice=orange
+151 Lexington Avenue | 1018276 | 36.8 | -29.1 | W | 3.9 | rose | triple | rose | rose | top=2 bare
+153 Lexington Avenue | 1085004 | 36.7 | -29.1 | W | 3.9 | red | triple | lime | brown | top=2 bare
+165 Lexington Avenue | 1018311 | 41.5 | -29.6 | W | 3.9 | black | glass | iron | grey | all bare base=2 shed=grey
+161 Lexington Avenue | 1018312 | 41.4 | -29.7 | SW | 3.2 | red | home | lime | red | cornice=copper
+132 East 30th Street | 1089336 | 36.7 | -28.2 | N | 3.9 | pale | broad | pale | pale | all bare shed=white
+431 Third Avenue | 1019947 | 22.2 | -28.9 | SW | 3.05 | lime | one | lime | tan | top=1 cornice=lime
+425 Third Avenue | 1019945 | 27.5 | -29 | NW | 2.9 | rose | wide | rose | rose | all bare shed=rose
+120 West 31st Street | 1015170 | 24.6 | -29 | N | 3.9 | rose | triple | lime | wine | top=2 cornice=copper
+116 West 31st Street | 1087523 | 51.9 | -29 | N | 3.2 | red | home | red | red | all bare shed=red
+115 West 31st Street | 1080603 | 28.1 | -29 | S | 3.2 | red | home | lime | rose | cornice=copper
 866th Avenue of the Americas | 1015777 | 46.1 | -29 | W | 3.9 | orange | pair | orange | rose | cornice=orange
 1255 Broadway | 1015803 | 45.6 | -26.6 | ESW | 4.1 | buff | pair | buff | red | cornice=buff
-1232 Broadway | 1078654 | 30.6 | -25.4 | NW | 3.75 | lime | pair | ash | tan | bare
+Grand Hotel (1232 Broadway) | 1078654 | 30.6 | -25.4 | NW | 4.1 | white | pair | white | tan | mansard=6.5:2.2:dark turret=NW:7:0:4:dark
 39 West 31st Street | 1015806 | 62.8 | -29.4 | NS | 3.9 | rose | pair | rose | rose | cornice=rose
 35 West 31st Street | 1015807 | 45.6 | -29.4 | S | 3.9 | rose | pair | rose | rose | cornice=rose
 31 West 31st Street | 1015808 | 39.9 | -29.4 | S | 3.75 | ash | pair | ash | red | cornice=ash
-30 West 31st Street | 1088534 | 54.2 | -28.7 | N | 3.05 | tan | new | tan | tan | all bare shed=tan
+30 West 31st Street | 1088534 | 54.2 | -28.7 | N | 3.05 | tan | home | tan | tan | all bare shed=tan
 25 West 31st Street | 1015809 | 46.1 | -29.4 | S | 3.75 | ash | pair | ash | red | cornice=ash
+Life Building (19 West 31st Street) | 1015811 | 39.7 | -29.3 | S | 3.75 | red | one | red | red | mansard=5:2:dark
 12 West 31st Street | 1015793 | 46.3 | -28.7 | N | 3.75 | buff | pair | buff | red | cornice=buff
-Hotel Wolcott (4 West 31st Street) | 1015792 | 47.6 | -28.7 | N | 3.75 | pale | broad | pale | tan | 
+Hotel Wolcott (4 West 31st Street) | 1015792 | 47.6 | -28.7 | N | 3.9 | pale | broad | pale | tan | 
 5 West 31st Street | 1015815 | 38.1 | -29.4 | S | 3.9 | rose | pair | rose | rose | cornice=rose
 302 Fifth Avenue | 1015816 | 49.9 | -29.3 | ES | 3.75 | buff | pair | buff | red | cornice=buff
-290 Fifth Avenue | 1090466 | 68 | -28.6 | E | 3.9 | brown | triple | brown | black | all bare shed=black
+306 Fifth Avenue | 1015835 | 32 | -29.3 | E | 3.9 | red | triple | red | red | bare
+290 Fifth Avenue | 1090466 | 68 | -28.6 | E | 3.9 | black | glass | black | black | all bare shed=black
 304 Fifth Avenue | 1088687 | 51.2 | -29.4 | E | 3.9 | sand | one | sand | sand | all bare shed=buff
 307 Fifth Avenue | 1016982 | 62.4 | -29.1 | W | 3.9 | ash | broad | ash | tan | bare
-6 East 32nd Street | 1017003 | 45.6 | -29.1 | NS | 3.9 | pale | pair | pale | red | cornice=pale
-Chandler Hotel (12 East 31st Street) | 1016980 | 46.5 | -28.8 | N | 3.2 | red | home | lime | wine | top=2
+6 East 32nd Street | 1017003 | 45.6 | -29.1 | NS | 3.9 | pale | broad | pale | red | cornice=pale
+Chandler Hotel (12 East 31st Street) | 1016980 | 46.5 | -28.8 | N | 3.2 | red | one | red | wine | top=2
 127 Madison Avenue | 1016973 | 46.8 | -28.8 | W | 3.05 | white | wide | white | ash | top=1 bare
 Roger Williams Hotel (131 Madison Avenue) | 1016972 | 41.6 | -28.8 | NW | 2.9 | orange | new | orange | red | 
 135 Madison Avenue | 1016988 | 52 | -28.9 | SW | 3.9 | rose | pair | ash | tan | bare
-32 East 31st Street | 1016970 | 47 | -28.8 | N | 3.9 | pale | pair | ash | ash | bare
+32 East 31st Street | 1016970 | 47 | -28.8 | N | 4.1 | pale | pair | pale | ash | bare
 31 East 31st Street | 1016990 | 51.1 | -28.9 | S | 3.9 | rose | pair | ash | tan | bare
-36 East 31st Street | 1016969 | 47.2 | -28.8 | N | 3.9 | pale | pair | ash | ash | bare
+36 East 31st Street | 1016969 | 47.2 | -28.8 | N | 4.1 | pale | pair | pale | ash | bare
 456 Park Avenue South | 1016967 | 45.9 | -28.8 | NE | 3.9 | rose | pair | ash | tan | bare
-450 Park Avenue South | 1087183 | 46.4 | -28.8 | E | 3.75 | lime | triple | lime | buff | cornice=iron
+450 Park Avenue South | 1087183 | 46.4 | -28.8 | E | 3.9 | lime | triple | lime | buff | cornice=iron
 451 Park Avenue South | 1018297 | 44.3 | -28.8 | W | 3.9 | rose | triple | rose | rose | top=2 cornice=rose
 461 Park Avenue South | 1018457 | 49.4 | -29.3 | SW | 3.9 | buff | pair | lime | tan | top=2 bare
-184 Lexington Avenue | 1018467 | 48.4 | -29.3 | E | 3.05 | buff | new | buff | gold | all bare shed=tan
+119 East 31st Street | 1018463 | 33.3 | -29.3 | S | 2.9 | orange | new | orange | wine | cornice=copper
+184 Lexington Avenue | 1018467 | 48.4 | -29.3 | E | 3.2 | buff | home | buff | gold | all bare shed=tan
+171 Lexington Avenue | 1086019 | 36 | -29.7 | W | 2.9 | iron | glass | iron | grey | all bare base=2 shed=grey
 443 Third Avenue | 1019971 | 51.6 | -28.9 | W | 2.9 | rose | wide | rose | rose | all bare shed=rose
  | 1795002 | 55.5 | -28.8 | NS | 3.75 | red | one | red | red | all bare shed=red
+110 West 32nd Street | 1080604 | 34.9 | -29 | N | 3.9 | red | triple | red | rose | top=2 cornice=red
+1271 Broadway | 1015834 | 26.1 | -26.5 | NEW | 3.9 | red | triple | red | rose | bare
+1265 Broadway | 1015833 | 37.3 | -26.1 | EW | 3.05 | ash | new | ash | red | cornice=lime
 43 West 32nd Street | 1015843 | 47.4 | -29 | S | 4.1 | lime | pair | lime | red | cornice=lime
 39 West 32nd Street | 1015844 | 64.9 | -29 | S | 3.75 | ash | pair | ash | red | cornice=ash
 34 West 32nd Street | 1015832 | 45.2 | -29.4 | N | 3.9 | lime | pair | lime | red | cornice=lime
 29 West 32nd Street | 1015846 | 46.6 | -29 | NS | 3.75 | ash | pair | ash | red | cornice=ash
+25 West 32nd Street | 1015847 | 28.8 | -29 | S | 3.9 | buff | pair | buff | red | cornice=buff
 22 West 32nd Street | 1015828 | 64.9 | -29.4 | N | 3.9 | red | pair | red | red | cornice=red
-17 West 32nd Street | 1015849 | 46.6 | -29 | S | 3.05 | buff | new | buff | red | cornice=lime
+17 West 32nd Street | 1015849 | 46.6 | -29 | S | 3.2 | buff | home | lime | red | cornice=lime
 16 West 32nd Street | 1015827 | 49.1 | -29.4 | N | 3.9 | ash | pair | ash | red | cornice=ash
-12 West 32nd Street | 1015826 | 50.2 | -29.4 | N | 3.9 | wine | broad | wine | red | cornice=wine
+12 West 32nd Street | 1015826 | 50.2 | -29.4 | N | 3.75 | wine | broad | wine | red | cornice=wine
 11 West 32nd Street | 1015850 | 46 | -29 | S | 4.1 | buff | pair | buff | red | cornice=buff
 6 West 32nd Street | 1015824 | 65.2 | -29.4 | N | 3.75 | buff | pair | buff | red | cornice=buff
+2 West 32nd Street | 1015823 | 21.1 | -29.4 | N | 3.9 | rose | triple | rose | rose | cornice=rose
 320 Fifth Avenue | 1015852 | 46 | -29 | ES | 4.1 | buff | pair | buff | red | cornice=buff
 315 Fifth Avenue | 1017004 | 46.9 | -29.1 | NW | 4.1 | sand | broad | sand | red | cornice=sand
+7 East 32nd Street | 1017009 | 37.2 | -28.7 | S | 3.75 | wine | broad | wine | rose | bare
+12 East 32nd Street | 1017002 | 29.9 | -29.1 | N | 3.75 | wine | broad | wine | red | cornice=wine
 11 East 32nd Street | 1017010 | 47 | -28.7 | S | 3.75 | sand | broad | sand | red | cornice=sand
-14 East 32nd Street | 1017001 | 46.5 | -29.1 | N | 3.9 | wine | broad | wine | red | cornice=wine
+14 East 32nd Street | 1017001 | 46.5 | -29.1 | N | 3.75 | wine | broad | wine | red | cornice=wine
 15 East 32nd Street | 1017011 | 47.1 | -28.7 | S | 4.1 | sand | broad | sand | rose | cornice=sand
-148 Madison Avenue | 1017000 | 69 | -29.1 | NE | 3.9 | wine | broad | wine | red | cornice=wine
+148 Madison Avenue | 1017000 | 69 | -29.1 | NE | 3.75 | wine | broad | wine | red | cornice=wine
 161 Madison Avenue | 1017035 | 42.7 | -28.9 | W | 3.75 | sand | broad | sand | red | cornice=sand
-143 Madison Avenue | 1090760 | 68 | -28.8 | W | 2.9 | ash | wide | ash | grey | all bare base=2 shed=grey
+143 Madison Avenue | 1090760 | 68 | -28.8 | W | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
 159 Madison Avenue | 1017015 | 46.4 | -28.9 | SW | 3.75 | sand | broad | sand | red | cornice=sand
 147 Madison Avenue | 1016997 | 49.9 | -28.9 | NW | 3.9 | ash | triple | ash | ash | bare
 31 East 32nd Street | 1017017 | 45.7 | -28.9 | S | 3.9 | rose | broad | rose | rose | cornice=rose
+34 East 32nd Street | 1016995 | 34 | -28.9 | N | 3.2 | red | one | red | tan | top=1 bare
 38 East 32nd Street | 1016994 | 46 | -28.9 | N | 3.75 | ash | pair | ash | tan | bare
 44 East 32nd Street | 1016993 | 48.3 | -28.9 | N | 3.9 | red | triple | ash | tan | bare
-470 Park Avenue South | 1080788 | 47.8 | -28.9 | NE | 3.05 | buff | new | buff | tan | cornice=copper
+470 Park Avenue South | 1080788 | 47.8 | -28.9 | NE | 3.2 | buff | home | lime | tan | cornice=copper
 192 Lexington Avenue | 1018468 | 58.7 | -29.3 | NE | 3.9 | buff | pair | lime | wine | top=2 bare
-201 Lexington Avenue | 1018475 | 64.2 | -29 | SW | 3.05 | buff | new | buff | gold | all bare shed=tan
-145 East 32nd Street | 1018476 | 49.7 | -29 | S | 3.9 | buff | triple | lime | tan | top=2 bare
-153 East 32nd Street | 1018477 | 48.1 | -29 | S | 3.9 | buff | triple | lime | tan | top=2 cornice=copper
+201 Lexington Avenue | 1018475 | 64.2 | -29 | SW | 3.2 | buff | home | buff | gold | all bare shed=tan
+145 East 32nd Street | 1018476 | 49.7 | -29 | S | 3.9 | buff | pair | lime | tan | top=2 bare
+153 East 32nd Street | 1018477 | 48.1 | -29 | S | 3.9 | buff | pair | lime | tan | top=2 cornice=copper
 470 Third Avenue | 1018480 | 54.6 | -29 | ES | 2.9 | white | wide | white | white | all bare shed=white
-421 Seventh Avenue | 1015192 | 52.9 | -28.9 | SW | 3.9 | rose | broad | lime | wine | top=2 bare
-127 West 33rd Street | 1015198 | 66.3 | -28.9 | S | 3.9 | brown | triple | brown | grey | all bare base=2 shed=grey
-Wilson Building (1270 Broadway) | 1015858 | 50.2 | -20.7 | NW | 4.1 | white | triple | white | buff | cornice=white
+421 Seventh Avenue | 1015192 | 52.9 | -28.9 | SW | 3.9 | rose | triple | lime | wine | top=2 bare
+127 West 33rd Street | 1015198 | 66.3 | -28.9 | S | 3.75 | black | glass | iron | grey | all bare base=2 shed=grey
+130 West 34th Street | 1015205 | 18.8 | -29 | N | 3.9 | tan | steel | lime | tan | top=2 bare
+Wilson Building (1270 Broadway) | 1015858 | 50.2 | -20.7 | NW | 4.1 | white | pair | white | buff | cornice=white
+43 West 33rd Street | 1015861 | 23.5 | -28.9 | S | 3.75 | wine | broad | wine | red | cornice=wine
+42 West 33rd Street | 1015855 | 24.8 | -29 | N | 3.2 | buff | home | lime | red | cornice=lime
 20 West 33rd Street | 1083633 | 48.4 | -29 | N | 3.9 | rose | broad | rose | red | cornice=rose
 326 Fifth Avenue | 1015853 | 59 | -29 | NE | 3.9 | red | triple | red | rose | bare
 341 Fifth Avenue | 1017075 | 63.5 | -29.5 | W | 3.9 | sand | broad | sand | red | cornice=sand
@@ -438,51 +730,79 @@ Wilson Building (1270 Broadway) | 1015858 | 50.2 | -20.7 | NW | 4.1 | white | tr
 169 Madison Avenue | 1017082 | 58 | -29.2 | SW | 3.9 | sand | one | sand | red | bare
 30 East 33rd Street | 1017020 | 48.2 | -28.9 | N | 3.9 | sand | broad | sand | red | cornice=sand
 33 East 33rd Street | 1017083 | 46.7 | -29.2 | S | 3.75 | sand | broad | sand | red | cornice=sand
-222 Lexington Avenue | 1018492 | 43 | -29.5 | ES | 3.05 | buff | new | buff | buff | all bare shed=buff
+222 Lexington Avenue | 1018492 | 43 | -29.5 | ES | 3.2 | buff | home | buff | buff | all bare shed=buff
 221 Lexington Avenue | 1018494 | 45.8 | -28.3 | SW | 2.9 | orange | new | orange | orange | all bare shed=rose
+142 East 33rd Street | 1018490 | 19.4 | -29.1 | N | 3.05 | tan | home | tan | red | cornice=copper
 166 East 34th Street | 1018502 | 54.7 | -28.9 | NES | 3.05 | buff | new | buff | buff | all bare shed=buff
 108 West 34th Street | 1015200 | 46.4 | -29 | N | 3.9 | ash | triple | lime | tan | top=2 cornice=copper
-43 West 34th Street | 1015868 | 50.3 | -28.8 | NS | 3.9 | pale | pair | pale | red | cornice=pale
+43 West 34th Street | 1015868 | 50.3 | -28.8 | NS | 4.1 | pale | pair | pale | red | cornice=pale
+41 West 34th Street | 1015869 | 25.3 | -28.8 | S | 3.9 | pale | broad | pale | red | bare
+40 West 34th Street | 1015865 | 18.9 | -28.9 | N | 3.9 | lime | broad | lime | red | bare
+31 West 34th Street | 1083638 | 28.3 | -28.8 | NS | 2.9 | wine | new | wine | red | top=1 bare
+22 West 34th Street | 1083635 | 24.9 | -29.7 | N | 3.9 | rose | triple | rose | red | bare
+22 West 34th Street (rear) | 1083636 | 25.8 | -30 | N | 3.9 | rose | triple | rose | red | bare
+13 West 34th Street | 1015874 | 34.4 | -28.8 | S | 3.9 | ash | pair | ash | red | cornice=ash
 1 West 34th Street | 1015876 | 48.1 | -28.8 | S | 3.9 | buff | pair | buff | red | cornice=buff
+349 Fifth Avenue | 1017096 | 34.3 | -29.5 | NW | 3.9 | pale | broad | pale | red | cornice=pale
+4 East 34th Street | 1017095 | 26 | -29.5 | N | 3.9 | ash | broad | ash | red | cornice=ash
 10 East 34th Street | 1017094 | 48.3 | -29.5 | N | 3.9 | ash | broad | ash | red | cornice=ash
-355 Fifth Avenue (rear) | 1087934 | 65.3 | -29.1 | ES | 3.75 | lime | triple | lime | tan | sill=iron cornice=copper
-185 Madison Avenue | 1017098 | 64.6 | -28.9 | SW | 3.75 | pale | broad | pale | rose | cornice=pale
+355 Fifth Avenue (rear) | 1087934 | 65.3 | -29.1 | ES | 3.9 | lime | triple | lime | tan | sill=iron cornice=copper
+185 Madison Avenue | 1017098 | 64.6 | -28.9 | SW | 3.9 | pale | broad | pale | rose | cornice=pale
 48 East 34th Street | 1017088 | 50.9 | -29.2 | N | 2.9 | rose | wide | rose | rose | all bare shed=rose
+55 East 34th Street | 1017104 | 23.8 | -28.9 | S | 3.9 | tan | steel | tan | red | bare
 7 Park Avenue | 1078762 | 48.8 | -29.3 | W | 3.05 | white | wide | white | white | all bare shed=white
 5 Park Avenue | 1078761 | 54.2 | -29.3 | SW | 2.9 | rose | wide | rose | rose | all bare shed=rose
+9 Park Avenue | 1018515 | 24.8 | -29.3 | W | 4.1 | white | pair | white | tan | bare
 115 East 34th Street | 1018517 | 59 | -29.3 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
 132 East 35th Street | 1018519 | 52.6 | -29.3 | NES | 3.2 | red | home | red | red | all bare shed=red
-245 Lexington Avenue | 1018520 | 45.4 | -29.2 | W | 3.9 | red | triple | lime | wine | top=2 sill=iron bare
+245 Lexington Avenue | 1018520 | 45.4 | -29.2 | W | 3.9 | red | triple | lime | wine | top=2 bare
 243 Lexington Avenue | 1087628 | 50.4 | -29.2 | SW | 3.9 | sand | one | sand | sand | all bare shed=buff
 143 East 34th Street | 1086134 | 49.1 | -29.2 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
-160 East 34th Street | 1018503 | 54.4 | -28.9 | N | 3.9 | ash | pair | ash | grey | all bare base=2 shed=grey
-155 East 34th Street | 1018549 | 52.4 | -28.9 | ES | 2.9 | ash | wide | ash | ash | all bare shed=ash
+160 East 34th Street | 1018503 | 54.4 | -28.9 | N | 4.1 | iron | glass | iron | grey | all bare base=2 shed=grey
+155 East 34th Street | 1018549 | 52.4 | -28.9 | ES | 3.05 | ash | new | ash | ash | all bare shed=ash
 147 West 35th Street | 1015224 | 71.1 | -28.7 | S | 3.9 | tan | steel | sand | brown | 
-132 West 36th Street | 1015229 | 46.2 | -28.7 | NS | 3.9 | tan | steel | tan | tan | top=2 cornice=copper
+132 West 36th Street | 1015229 | 46.2 | -28.7 | NS | 3.9 | tan | steel | lime | tan | top=2 cornice=copper
 131 West 35th Street | 1015225 | 58.1 | -28.7 | S | 3.9 | red | triple | lime | red | top=2 cornice=copper
-59 West 35th Street | 1088537 | 55.5 | -28.6 | S | 2.9 | red | new | red | wine | all bare shed=wine
-31 West 34th Street | 1083640 | 46.5 | -28.8 | N | 3.9 | ash | broad | ash | rose | cornice=ash
+59 West 35th Street | 1088537 | 55.5 | -28.6 | S | 3.2 | red | one | red | wine | all bare shed=wine
+31 West 34th Street (rear) | 1083640 | 46.5 | -28.8 | N | 3.9 | ash | broad | ash | rose | cornice=ash
 43 West 35th Street | 1015888 | 48.2 | -28.8 | S | 3.9 | buff | pair | buff | red | cornice=buff
 40 West 35th Street | 1015881 | 50.2 | -28.8 | N | 3.9 | red | pair | red | red | cornice=red
 35 West 35th Street | 1015890 | 46.8 | -28.8 | S | 3.75 | ash | pair | ash | red | cornice=ash
+36 West 35th Street | 1015880 | 28.7 | -28.8 | N | 3.9 | red | triple | red | red | bare
 29 West 35th Street | 1015891 | 46 | -28.8 | S | 3.75 | lime | pair | lime | red | cornice=lime
 3 West 35th Street | 1015897 | 49.1 | -28.7 | S | 3.9 | ash | pair | ash | red | cornice=ash
 366 Fifth Avenue | 1015878 | 51.5 | -28.8 | NE | 4.1 | lime | pair | lime | red | cornice=lime
 372 Fifth Avenue | 1015898 | 49.4 | -28.7 | ES | 3.9 | ash | broad | ash | red | bare
-355 Fifth Avenue | 1088121 | 64 | -29.1 | NE | 3.9 | pale | pair | lime | buff | sill=iron cornice=iron
+384 Fifth Avenue | 1015899 | 32.8 | -28.7 | E | 3.9 | rose | pair | rose | rose | cornice=rose
+373 Fifth Avenue | 1017116 | 33.4 | -29.2 | SW | 4.1 | sand | broad | sand | red | cornice=sand
+5 East 35th Street | 1017121 | 41.7 | -29.2 | S | 2.9 | rose | wide | rose | rose | all bare shed=rose
+355 Fifth Avenue | 1088121 | 64 | -29.1 | NE | 3.9 | pale | broad | lime | buff | cornice=iron
 35 East 35th Street | 1017125 | 37.1 | -29 | S | 2.9 | white | wide | white | white | all bare shed=white
 16 Park Avenue | 1017106 | 50.8 | -28.9 | NE | 3.05 | sand | one | lime | red | top=1 bare
 15 Park Avenue | 1018516 | 48.8 | -29.3 | W | 3.2 | red | home | red | red | cornice=stone
 17 Park Avenue | 1018548 | 48.1 | -29.3 | NW | 3.2 | lime | home | lime | tan | cornice=stone
-161 West 36th Street | 1015235 | 48 | -28.9 | SW | 3.05 | sand | new | sand | sand | all bare shed=buff
+23 Park Avenue | 1078766 | 23.3 | -28.7 | SW | 3.9 | rose | pair | rose | red | cornice=rose
+264 Lexington Avenue | 1018902 | 39.1 | -28.7 | E | 3.05 | lime | one | lime | ash | top=1 cornice=lime
+261 Lexington Avenue | 1018903 | 37.7 | -28.9 | SW | 3.05 | lime | one | lime | ash | top=1 cornice=lime
+253 Lexington Avenue | 1018537 | 30.2 | -29.2 | NW | 3.9 | lime | triple | lime | tan | sill=iron cornice=copper
+145 East 35th Street | 1018905 | 28 | -28.9 | S | 3.75 | buff | pair | ash | tan | bare
+148 East 35th Street | 1018534 | 31.2 | -29.2 | N | 3.2 | lime | home | lime | wine | cornice=stone
+152 East 35th Street | 1018533 | 21.8 | -29.2 | N | 3.2 | lime | home | lime | wine | cornice=stone
+518 Third Avenue | 1018530 | 40.3 | -29.3 | NE | 2.9 | orange | new | orange | orange | all bare shed=rose
+524 Third Avenue | 1018910 | 40.4 | -28.9 | ES | 2.9 | rose | wide | rose | rose | all bare shed=rose
+525 Third Avenue | 1020178 | 34 | -29.6 | SW | 3.2 | lime | home | lime | ash | cornice=lime
+161 West 36th Street | 1015235 | 48 | -28.9 | SW | 3.05 | sand | one | sand | sand | all bare shed=buff
+152 West 36th Street | 1015233 | 34 | -28.7 | N | 3.9 | ash | triple | ash | red | top=2 cornice=copper
 149 West 36th Street | 1080608 | 48.1 | -28.9 | S | 3.9 | ash | triple | ash | rose | top=2 cornice=ash
-142 West 36th Street | 1015231 | 63.4 | -28.7 | N | 3.9 | sand | steel | sand | red | top=2 cornice=copper
-65 West 36th Street | 1015920 | 46 | -28.5 | S | 3.9 | brown | triple | brown | red | bare
+142 West 36th Street | 1015231 | 63.4 | -28.7 | N | 3.9 | sand | steel | lime | red | top=2 cornice=copper
+124 West 36th Street | 1015227 | 26.4 | -28.7 | N | 3.9 | ash | triple | lime | tan | top=2 cornice=copper
+Greenwich Savings Bank Building (1352 Broadway) | 1015241 | 27.5 | -25.1 | ESW | 26 | lime | order | lime | ash | 
+65 West 36th Street | 1015920 | 46 | -28.5 | S | 3.75 | wine | broad | wine | red | bare
 53 West 36th Street | 1015922 | 44.7 | -28.5 | S | 3.9 | rose | pair | rose | rose | cornice=rose
 60 West 36th Street | 1015915 | 56.8 | -28.6 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
-43 West 36th Street | 1015923 | 47.6 | -28.5 | S | 3.9 | brown | triple | brown | red | cornice=brown
-48 West 36th Street | 1015912 | 53.9 | -28.3 | N | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-35 West 36th Street | 1015925 | 46.6 | -28.5 | S | 3.75 | sand | pair | sand | rose | cornice=sand
+43 West 36th Street | 1015923 | 47.6 | -28.5 | S | 3.75 | wine | broad | wine | red | cornice=brown
+48 West 36th Street | 1015912 | 53.9 | -28.3 | N | 3.05 | iron | glass | iron | grey | all bare base=2 shed=grey
+35 West 36th Street | 1015925 | 46.6 | -28.5 | S | 3.9 | sand | pair | sand | rose | cornice=sand
 38 West 36th Street | 1090629 | 69.8 | -28.7 | N | 3.2 | red | home | red | red | all bare shed=red
 29 West 36th Street | 1015926 | 51.8 | -28.5 | S | 3.9 | sand | broad | sand | rose | bare
 25 West 36th Street | 1015927 | 50.7 | -28.5 | S | 4.1 | sand | broad | sand | rose | bare
@@ -492,106 +812,137 @@ Wilson Building (1270 Broadway) | 1015858 | 50.2 | -20.7 | NW | 4.1 | white | tr
 15 West 36th Street | 1015930 | 62.3 | -28.5 | S | 3.75 | red | triple | red | red | cornice=red
 16 West 36th Street | 1015902 | 51.4 | -28.7 | N | 3.9 | ash | triple | ash | rose | cornice=ash
 7 West 36th Street | 1015933 | 58.7 | -28.5 | S | 3.9 | ash | broad | ash | rose | bare
-386 Fifth Avenue | 1015900 | 44.2 | -28.7 | NE | 3.9 | pale | pair | pale | rose | cornice=pale
+8 West 36th Street | 1015901 | 34.7 | -28.7 | N | 3.9 | sand | pair | sand | rose | cornice=sand
+386 Fifth Avenue | 1015900 | 44.2 | -28.7 | NE | 4.1 | pale | pair | pale | rose | cornice=pale
 391 Fifth Avenue | 1017176 | 43.6 | -28.9 | W | 3.9 | sand | broad | sand | red | cornice=sand
 385 Fifth Avenue | 1017134 | 66.5 | -29.2 | NW | 3.9 | sand | one | sand | red | bare
 389 Fifth Avenue | 1017175 | 48.7 | -28.9 | SW | 3.75 | red | one | red | rose | bare
 11 East 36th Street | 1017178 | 51.2 | -29 | NS | 3.9 | red | pair | lime | red | 
+15 East 36th Street | 1017179 | 24.9 | -28.9 | S | 2.9 | wine | new | wine | red | top=1 bare
 220 Madison Avenue | 1017187 | 44.9 | -28.9 | NES | 3.05 | sand | one | lime | rose | top=1 bare
+213 Madison Avenue | 1017129 | 33.7 | -29.2 | NW | 3.05 | ash | new | ash | red | top=1 bare
 28 East 36th Street | 1017128 | 39.7 | -29 | N | 3.9 | sand | one | sand | red | bare
 40 Park Avenue | 1017182 | 55.5 | -28.5 | ES | 3.05 | white | wide | white | sand | all bare shed=buff
 41 Park Avenue | 1018936 | 44.4 | -28.9 | SW | 3.2 | red | home | lime | red | all bare shed=red
-35 Park Avenue | 1018885 | 50.4 | -28.8 | NW | 2.9 | ash | wide | ash | ash | all bare shed=ash
+35 Park Avenue | 1018885 | 50.4 | -28.8 | NW | 3.05 | ash | new | ash | ash | all bare shed=ash
+108 East 36th Street | 1018934 | 35 | -28.7 | N | 3.05 | buff | new | buff | buff | all bare shed=buff
+120 East 36th Street | 1018931 | 36.9 | -28.7 | N | 2.9 | white | wide | white | white | all bare shed=white
+288 Lexington Avenue | 1018952 | 37 | -29.2 | E | 3.2 | red | home | red | red | all bare shed=red
+136 East 36th Street | 1018924 | 37.7 | -28.6 | NW | 2.9 | rose | wide | rose | tan | top=1 cornice=rose
+138 East 36th Street | 1018923 | 34.3 | -28.9 | N | 3.2 | red | one | red | tan | top=1 cornice=red
+144 East 36th Street | 1018922 | 33.7 | -28.8 | N | 3.9 | buff | triple | ash | ash | bare
 538 Third Avenue | 1091704 | 87.2 | -28.9 | NE | 3.9 | orange | pair | orange | orange | all bare shed=rose
-200 East 36th Street | 1020201 | 54.6 | -29.6 | NW | 2.9 | white | wide | white | white | all bare shed=white
-543 Third Avenue | 1020214 | 51.6 | -29.2 | SW | 2.9 | white | wide | white | white | all bare shed=white
-148 West 37th Street | 1015249 | 50.8 | -28.9 | N | 3.75 | pale | broad | pale | rose | 
+148 West 37th Street | 1015249 | 50.8 | -28.9 | N | 3.9 | pale | broad | pale | rose | 
 134 West 37th Street | 1015247 | 49 | -28.9 | N | 3.9 | ash | triple | lime | wine | top=2 cornice=copper
-1372 Broadway | 1080609 | 46.1 | -25.8 | SW | 2.9 | ash | wide | ash | rose | cornice=copper
+1372 Broadway | 1080609 | 46.1 | -25.8 | SW | 3.05 | ash | new | ash | rose | cornice=copper
+102 West 38th Street | 1015260 | 32.5 | -29.1 | N | 3.9 | rose | triple | lime | wine | top=2 cornice=copper
 49 West 37th Street | 1015958 | 65.6 | -29.1 | S | 3.75 | sand | broad | sand | red | bare
 48 West 37th Street | 1015952 | 71.2 | -28.5 | N | 3.9 | rose | broad | rose | rose | bare
-39 West 37th Street | 1015961 | 72.4 | -29.1 | S | 3.75 | pale | broad | pale | red | bare
-44 West 37th Street | 1090392 | 61.9 | -28.3 | N | 3.75 | ash | pair | ash | grey | all bare base=2 shed=grey
+39 West 37th Street | 1015961 | 72.4 | -29.1 | S | 3.9 | pale | broad | pale | red | bare
+44 West 37th Street | 1090392 | 61.9 | -28.3 | N | 3.75 | black | glass | iron | grey | all bare base=2 shed=grey
 35 West 37th Street | 1015962 | 48.8 | -28.6 | S | 3.9 | sand | pair | sand | rose | cornice=sand
 40 West 37th Street | 1015951 | 49 | -28.5 | N | 3.9 | rose | broad | rose | rose | bare
 36 West 37th Street | 1015950 | 47.9 | -28.5 | N | 3.9 | buff | pair | buff | rose | cornice=buff
-33 West 37th Street | 1084661 | 64.2 | -29.2 | S | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-25 West 37th Street | 1090626 | 64.1 | -28.7 | S | 2.9 | ash | wide | ash | grey | all bare base=2 shed=grey
-21 West 37th Street | 1088538 | 57 | -29.2 | S | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
+33 West 37th Street | 1084661 | 64.2 | -29.2 | S | 3.2 | black | glass | iron | grey | all bare base=2 shed=grey
+25 West 37th Street | 1090626 | 64.1 | -28.7 | S | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
+21 West 37th Street | 1088538 | 57 | -29.2 | S | 3.05 | black | glass | iron | grey | all bare base=2 shed=grey
 13 West 37th Street | 1015967 | 63.8 | -29.1 | S | 3.9 | rose | triple | rose | rose | cornice=rose
-20 West 37th Street | 1015945 | 48.1 | -28.5 | N | 3.9 | pale | pair | pale | rose | cornice=pale
+20 West 37th Street | 1015945 | 48.1 | -28.5 | N | 4.1 | pale | pair | pale | rose | cornice=pale
 11 West 37th Street | 1090635 | 49.4 | -28.9 | S | 3.05 | buff | new | buff | buff | all bare shed=buff
-12 West 37th Street | 1015942 | 46 | -28.5 | N | 3.9 | pale | pair | pale | rose | cornice=pale
-5 West 37th Street | 1080734 | 48.6 | -29 | S | 3.9 | buff | triple | lime | tan | top=2 cornice=copper
+12 West 37th Street | 1015942 | 46 | -28.5 | N | 4.1 | pale | pair | pale | rose | cornice=pale
+5 West 37th Street | 1080734 | 48.6 | -29 | S | 3.9 | buff | pair | lime | tan | top=2 cornice=copper
+8 West 37th Street | 1015941 | 36.1 | -28.5 | N | 3.9 | pale | broad | pale | rose | bare
 1 West 37th Street | 1015969 | 48.3 | -29 | S | 3.9 | ash | pair | ash | rose | cornice=ash
-Stewart and Company (402 Fifth Avenue) | 1015938 | 42.2 | -28.6 | NE | 4.1 | white | triple | white | wine | 
+Stewart and Company (402 Fifth Avenue) | 1015938 | 42.2 | -28.6 | NE | 4.1 | white | pair | white | wine | 
 411 Fifth Avenue | 1017191 | 48.2 | -29 | SW | 3.9 | sand | broad | sand | red | cornice=sand
 397 Fifth Avenue | 1017190 | 43.5 | -28.9 | NW | 4.1 | sand | broad | sand | rose | cornice=sand
 9 East 37th Street | 1017192 | 51.6 | -29 | S | 3.9 | sand | one | sand | rose | cornice=sand
+13 East 37th Street | 1017193 | 28.4 | -29 | S | 3.9 | sand | one | sand | rose | bare
 232 Madison Avenue | 1017194 | 56 | -29 | ES | 3.9 | sand | one | sand | rose | bare
 240 Madison Avenue | 1017196 | 60.4 | -29 | E | 3.9 | sand | one | sand | rose | bare
-237 Madison Avenue | 1017197 | 55 | -28.9 | W | 3.2 | sand | one | sand | rose | top=1 bare
-50 Park Avenue | 1017205 | 52.1 | -28.9 | ES | 3.2 | sand | one | sand | rose | cornice=iron
+De Lamar Mansion (233 Madison Avenue) | 1017198 | 35.4 | -28.6 | SW | 3.9 | pale | broad | pale | white | slope=dark bare
+237 Madison Avenue | 1017197 | 55 | -28.9 | W | 3.05 | sand | one | lime | rose | top=1 bare
+J. P. Morgan Jr. House (229 Madison Avenue) | 1017186 | 19.8 | -28.6 | NW | 2.9 | wine | new | wine | brown | all shed=brown
+30 East 37th Street | 1017185 | 38.4 | -28.5 | N | 3.2 | red | home | red | red | all bare shed=red
+50 Park Avenue | 1017205 | 52.1 | -28.9 | ES | 3.05 | sand | one | lime | rose | cornice=iron
 Union League Club | 1017184 | 42.4 | -28.5 | NE | 3.75 | red | one | red | red | 
-52 Park Avenue | 1017206 | 69.9 | -28.9 | E | 3.05 | sand | new | sand | sand | all bare shed=buff
+56 Park Avenue | 1017208 | 31.4 | -28.9 | E | 3.75 | red | one | red | red | all bare shed=red
+52 Park Avenue | 1017206 | 69.9 | -28.9 | E | 3.05 | sand | one | sand | sand | all bare shed=buff
 51 Park Avenue | 1019077 | 50.6 | -28.9 | W | 3.05 | sand | one | lime | red | top=1 bare
 45 Park Avenue | 1087674 | 64.8 | -28.9 | NW | 2.9 | rose | wide | rose | rose | all bare shed=rose
 296 Lexington Avenue | 1019088 | 43.6 | -28.9 | ES | 3.05 | sand | one | lime | red | top=1 bare
 302 Lexington Avenue | 1019089 | 40.7 | -28.9 | E | 3.05 | white | wide | white | white | all bare shed=white
+305 Lexington Avenue | 1019108 | 40.3 | -28.9 | W | 3.2 | red | one | red | rose | top=1 bare
 303 Lexington Avenue | 1019090 | 54.5 | -28.9 | SW | 3.05 | sand | one | lime | red | top=1 bare
-108 West 39th Street | 1015273 | 63.7 | -28.6 | N | 3.9 | tan | steel | tan | tan | top=2 bare
-107 West 38th Street | 1015267 | 49.3 | -28.5 | S | 3.9 | brown | triple | lime | wine | top=2 bare
-63 West 38th Street | 1015989 | 53 | -29 | NS | 3.2 | sand | one | sand | rose | top=1 bare
+148 East 37th Street | 1018994 | 35.1 | -29 | N | 3.05 | white | wide | white | white | all bare shed=white
+156 East 37th Street | 1018971 | 33.6 | -29 | N | 3.2 | buff | home | buff | ash | top=1 cornice=buff
+108 West 39th Street | 1015273 | 63.7 | -28.6 | N | 3.9 | tan | steel | lime | tan | top=2 bare
+107 West 38th Street | 1015267 | 49.3 | -28.5 | S | 3.75 | wine | broad | wine | wine | top=2 bare
+1020th Avenue of the Americas | 1015987 | 21.4 | -29 | SW | 3.9 | buff | triple | buff | rose | cornice=buff
+63 West 38th Street | 1015989 | 53 | -29 | NS | 3.05 | sand | one | lime | rose | top=1 bare
+60 West 38th Street | 1080736 | 24.7 | -29 | N | 3.9 | tan | steel | lime | red | top=2 cornice=copper
 57 West 38th Street | 1016020 | 48.8 | -29 | S | 3.9 | sand | broad | sand | red | cornice=sand
 54 West 39th Street | 1016016 | 64.6 | -29 | N | 3.9 | sand | one | sand | red | bare
-49 West 38th Street | 1015992 | 69.3 | -29 | S | 3.9 | brown | triple | brown | red | bare
+49 West 38th Street | 1015992 | 69.3 | -29 | S | 3.75 | wine | broad | wine | red | bare
 48 West 38th Street | 1015982 | 49.3 | -29 | N | 3.9 | buff | pair | buff | rose | cornice=buff
 39 West 38th Street | 1015995 | 48.3 | -29 | S | 3.9 | rose | pair | rose | rose | cornice=rose
 42 West 38th Street | 1015981 | 48.9 | -29 | N | 3.9 | buff | triple | buff | rose | cornice=buff
 29 West 38th Street | 1015997 | 63.5 | -29 | S | 3.9 | sand | pair | sand | red | cornice=sand
-32 West 39th Street | 1016011 | 57.1 | -29 | N | 3.9 | wine | broad | wine | red | bare
-34 West 38th Street | 1090634 | 69.2 | -28.2 | N | 3.9 | buff | pair | buff | buff | all bare shed=buff
+32 West 39th Street | 1016011 | 57.1 | -29 | N | 3.75 | wine | broad | wine | red | bare
+34 West 38th Street | 1090634 | 69.2 | -28.2 | N | 4.1 | buff | pair | buff | buff | all bare shed=buff
 28 West 38th Street | 1015975 | 48.4 | -29 | N | 3.9 | sand | pair | sand | red | cornice=sand
 21 West 38th Street | 1016000 | 71.4 | -29 | S | 4.1 | sand | broad | sand | red | cornice=sand
 22 West 38th Street | 1015973 | 48.3 | -29 | N | 3.9 | buff | pair | buff | rose | cornice=buff
-15 West 38th Street | 1016002 | 47.4 | -29 | S | 3.9 | brown | triple | brown | red | cornice=brown
-16 West 39th Street | 1016006 | 46.7 | -29 | N | 3.9 | wine | broad | wine | red | cornice=wine
+15 West 38th Street | 1016002 | 47.4 | -29 | S | 3.75 | wine | broad | wine | red | cornice=brown
+16 West 39th Street | 1016006 | 46.7 | -29 | N | 3.75 | wine | broad | wine | red | cornice=wine
 8 West 38th Street | 1075696 | 48.7 | -29 | N | 3.9 | red | pair | ash | tan | top=2 bare
+435 Fifth Avenue | 1017245 | 32.1 | -28.9 | W | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
 5 East 38th Street | 1017227 | 47 | -28.9 | NS | 3.9 | sand | steel | sand | rose | top=2 cornice=sand
 10 East 39th Street | 1017228 | 45.6 | -28.9 | NS | 3.9 | sand | steel | sand | rose | top=2 cornice=sand
 10 East 38th Street | 1017223 | 46.6 | -29 | N | 3.9 | sand | steel | sand | rose | top=2 cornice=sand
 9 East 38th Street | 1017229 | 42.9 | -28.7 | S | 3.9 | red | triple | red | rose | top=2 bare
 14 East 38th Street | 1017222 | 52.7 | -29 | N | 3.9 | sand | steel | sand | rose | top=2 bare
-240 Madison Avenue (rear) | 1088972 | 56 | -29 | N | 3.9 | lime | triple | lime | tan | sill=iron bare
+240 Madison Avenue (rear) | 1088972 | 56 | -29 | N | 3.9 | lime | steel | lime | tan | bare
 242 Madison Avenue | 1017221 | 65.4 | -29 | NE | 3.9 | sand | steel | sand | rose | top=2 cornice=sand
+24 East 39th Street | 1017241 | 25.9 | -28.2 | N | 3.9 | rose | triple | rose | red | top=2 bare
 35 East 38th Street | 1017247 | 33.4 | -28.8 | S | 2.9 | white | wide | white | white | all bare shed=white
 80 Park Avenue | 1017361 | 56.3 | -28.6 | NE | 2.9 | white | wide | white | white | all bare shed=white
 64 Park Avenue | 1017211 | 55.8 | -28.9 | NE | 2.9 | orange | new | orange | red | 
-70 Park Avenue | 1017236 | 49.2 | -28.4 | ES | 3.2 | sand | one | sand | buff | 
+70 Park Avenue | 1017236 | 49.2 | -28.4 | ES | 3.05 | sand | one | lime | buff | 
 71 Park Avenue | 1019123 | 43.3 | -29 | W | 3.2 | red | home | lime | red | 
 67 Park Avenue | 1019122 | 50.4 | -29 | SW | 3.2 | red | home | lime | red | 
-322 Lexington Avenue | 1019161 | 47.3 | -29 | NE | 2.9 | red | new | red | rose | top=1 bare
-315 Lexington Avenue | 1019137 | 56.3 | -29.5 | SW | 3.2 | brown | new | brown | brown | 
-138 East 38th Street | 1019107 | 46.6 | -28.9 | NW | 3.2 | red | home | lime | rose | top=1 bare
+Church of Our Saviour (59 Park Avenue) | 1019119 | 26.1 | -28.9 | NW | 3.2 | lime | home | lime | lime | all bare shed=ash
+103 East 38th Street | 1019124 | 32.9 | -28.6 | S | 3.2 | red | one | red | rose | top=1 bare
+322 Lexington Avenue | 1019161 | 47.3 | -29 | NE | 3.2 | red | one | red | rose | top=1 bare
+315 Lexington Avenue | 1019137 | 56.3 | -29.5 | SW | 2.9 | wine | new | wine | brown | 
+138 East 38th Street | 1019107 | 46.6 | -28.9 | NW | 3.2 | red | one | red | rose | top=1 bare
+137 East 38th Street | 1019141 | 39.8 | -29.5 | S | 3.2 | red | one | red | red | top=1 bare
 155 East 38th Street | 1019272 | 55.9 | -29.3 | ES | 2.9 | white | wide | white | white | all bare shed=white
-575 Third Avenue | 1020345 | 44.8 | -29 | NW | 2.9 | orange | new | orange | orange | all bare shed=rose
-Bryant Park Studios (80 West 40th Street) | 1016060 | 52.8 | -28.9 | NW | 3.9 | rose | broad | sand | tan | sill=stone cornice=copper
+1032nd Avenue of the Americas | 1016019 | 20.7 | -29 | NW | 3.9 | rose | broad | rose | rose | cornice=rose
+Bryant Park Studios (80 West 40th Street) | 1016060 | 52.8 | -28.9 | NW | 3.9 | rose | broad | sand | tan | cornice=copper
 66 West 40th Street | 1016059 | 66.1 | -28.9 | N | 3.9 | ash | broad | ash | red | cornice=ash
-51 West 39th Street | 1016035 | 60.9 | -28.9 | S | 3.9 | wine | broad | wine | red | bare
+51 West 39th Street | 1016035 | 60.9 | -28.9 | S | 3.75 | wine | broad | wine | red | bare
 58 West 40th Street | 1016058 | 66.3 | -28.9 | N | 3.9 | ash | broad | ash | red | cornice=ash
 54 West 40th Street | 1016057 | 48.3 | -28.9 | N | 3.9 | lime | triple | lime | buff | 
-35 West 39th Street | 1016040 | 44 | -29.6 | S | 3.75 | pale | broad | pale | rose | cornice=pale
+50 West 40th Street | 1080744 | 27.3 | -28.9 | NS | 3.9 | lime | steel | lime | red | bare
+35 West 39th Street | 1016040 | 44 | -29.6 | S | 3.9 | pale | broad | pale | rose | cornice=pale
 Engineers' Club (32 West 40th Street) | 1016055 | 61.6 | -29.3 | N | 3.75 | red | one | red | wine | top=2
-15 West 39th Street | 1016044 | 64.4 | -28.4 | S | 3.9 | ash | pair | ash | red | bare
+15 West 39th Street | 1016044 | 64.4 | -28.4 | S | 3.9 | ash | triple | ash | red | bare
 1 West 39th Street | 1016045 | 46.5 | -28.7 | S | 3.9 | sand | one | sand | rose | bare
 437 Fifth Avenue | 1017244 | 46.4 | -28.9 | NW | 3.9 | sand | triple | sand | rose | top=2 cornice=sand
-16 East 40th Street | 1017600 | 46.4 | -28.9 | NS | 3.75 | lime | pair | lime | wine | sill=iron cornice=copper
-278 Madison Avenue | 1017599 | 48.2 | -28.8 | NE | 3.9 | buff | pair | lime | buff | 
-77 Park Avenue | 1019166 | 50.4 | -29 | NW | 3.2 | sand | one | sand | red | top=1 bare
+16 East 40th Street | 1017600 | 46.4 | -28.9 | NS | 3.75 | lime | pair | lime | wine | cornice=copper
+278 Madison Avenue | 1017599 | 48.2 | -28.8 | NE | 4.1 | buff | pair | buff | buff | 
+28 East 40th Street | 1017596 | 40.7 | -28.8 | N | 3.2 | lime | home | lime | wine | cornice=stone
+77 Park Avenue | 1019166 | 50.4 | -29 | NW | 3.05 | sand | one | lime | red | top=1 bare
+104 East 40th Street | 1019495 | 31.3 | -28.9 | N | 3.2 | red | home | lime | wine | cornice=copper
 120 East 39th Street | 1019164 | 58.3 | -29 | N | 3.2 | red | home | red | red | 
-118 East 40th Street | 1019492 | 49.2 | -28.9 | N | 3.05 | tan | new | tan | tan | 
-148 East 39th Street | 1019150 | 59.9 | -29.5 | N | 3.2 | sand | one | sand | red | top=1 bare
-593 Third Avenue | 1090415 | 46.2 | -29 | NW | 3.05 | buff | new | buff | gold | all bare shed=tan
-1431 Broadway | 1022561 | 42.8 | -22.4 | ES | 3.9 | buff | triple | buff | red | bare
-15 East 40th Street | 1035315 | 46.6 | -28.5 | S | 3.75 | pale | broad | pale | red | cornice=pale
-130 East 40th Street | 1019487 | 51.1 | -29.2 | NW | 3.9 | tan | steel | tan | red | top=2 bare
+114 East 40th Street | 1019493 | 33.1 | -28.9 | N | 3.2 | buff | home | lime | wine | cornice=copper
+118 East 40th Street | 1019492 | 49.2 | -28.9 | N | 3.05 | tan | home | tan | tan | 
+149 East 39th Street | 1019482 | 38.5 | -29.2 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
+148 East 39th Street | 1019150 | 59.9 | -29.5 | N | 3.05 | sand | one | lime | red | top=1 bare
+1435 Broadway | 1022562 | 23.9 | -17.7 | E | 3.9 | tan | steel | tan | tan | bare
+15 East 40th Street | 1035315 | 46.6 | -28.5 | S | 3.9 | pale | broad | pale | red | cornice=pale
+290 Madison Avenue | 1035317 | 22.9 | -28.5 | E | 4.1 | buff | pair | buff | rose | bare
+124 East 40th Street | 1019491 | 35.6 | -28.9 | NE | 3.9 | buff | pair | lime | tan | top=2 bare
+130 East 40th Street | 1019487 | 51.1 | -29.2 | NW | 3.9 | tan | steel | lime | red | top=2 bare
+138 East 40th Street | 1019486 | 35.2 | -29.2 | N | 3.05 | tan | home | tan | red | cornice=copper

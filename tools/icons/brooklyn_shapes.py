@@ -1,9 +1,10 @@
 """Cuts the buildings of brooklyn.py out of the city's 3-D model of 2014 and writes brooklyn.json. Only needed when buildings are added; build.py reads the file.
 
-usage: PHOTO_WORK=... python3 tools/icons/brooklyn_shapes.py $(cut -d' ' -f1 LIST)     LIST has a building number (BIN) in each line; needs shapes/ (model.py), foot.pkl (footprints.py) and raw/pluto.csv (tools/photo/fetch.sh) there, and numpy shapely pandas
+usage: PHOTO_WORK=... OVERTURE=ov.pkl python3 tools/icons/brooklyn_shapes.py $(cut -d' ' -f1 LIST)     LIST has a building number (BIN) in each line; needs shapes/ (model.py), foot.pkl (footprints.py) and raw/pluto.csv (tools/photo/fetch.sh) there, and numpy shapely pandas
 
 For every face it says what it is: 0 level, 1 a wall that looks onto a street or open ground, 2 one that looks onto a yard, 3 one on the edge of the lot, with a neighbour against its lower part (such walls have hardly a window),
-4 a slope, 5 the wall of a stair house, a tank house or a machine floor. Measured: all shapes, heights and distances. Newer buildings that the model lacks are their outline of today, drawn up to the height the city gives.
+4 a slope, 5 the wall of a stair house, a tank house or a machine floor, 6 a steep slope, as of a steeple. Measured: all shapes, heights and distances. Newer buildings that the model lacks are their outline of today, drawn up to the height the city gives;
+with $OVERTURE (ov.pkl, see parts.py) the tower that OpenStreetMap's volunteers drew stands on a base of 7 m where it covers less than the outline. That base and the machine house on top of such buildings are made up.
 A row of the list: number, middle, [turn, height of the main roof, storeys after the tax records or 0], how many faces.
 """
 import json
@@ -34,9 +35,26 @@ def drawn_up(g, high):
     return [np.array([(*a, 0), (*b, 0), (*b, high), (*a, high)]) for a, b in zip(p, q)] + [np.c_[np.array(t.exterior.coords)[:3], [high] * 3] for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g))]
 
 
+def tower(g, high, held=[]):
+    """The outline of the tower on the lot g after OpenStreetMap, or g itself."""
+    if not os.environ.get('OVERTURE'): return g
+    if not held: d = pd.read_pickle(os.environ['OVERTURE'])[0]; held += [d, shapely.STRtree(d.g.values)]
+    d, t = held; found = [shapely.intersection(shapely.make_valid(d.g.values[k]), shapely.buffer(g, .5)) for k in t.query(g, predicate='intersects') if abs(float(d.height.values[k] or 0) - high) < 6]; found = [max(shapely.get_parts(q), key=lambda v: v.area) for q in found]
+    q = max(found, key=lambda v: v.area, default=g); return q if q.geom_type == 'Polygon' and .3 * g.area < q.area < .85 * g.area else g
+
+
+def newer(g, high):
+    """A building the model of 2014 does not know: base, tower and a house for the lifts."""
+    q = tower(g, high); out = drawn_up(q, high) + (drawn_up(g, 7.) if q is not g else []); at = shapely.point_on_surface(shapely.buffer(q, -4) if shapely.buffer(q, -4).area > 40 else q); r = shapely.minimum_rotated_rectangle(q); c = np.array(r.exterior.coords)[:4]; u, v = c[1] - c[0], c[2] - c[1]
+    for part in (.4, .28, .18):
+        box = shapely.Polygon([(at.x + (a * u[0] + b * v[0]) * part / 2, at.y + (a * u[1] + b * v[1]) * part / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        if shapely.buffer(q, -1.5).contains(box): return out + [np.c_[p[:, :2], np.where(p[:, 2] > 0, high + 4, high)] for p in drawn_up(box, 1.)]
+    return out
+
+
 def cut(bin_, F, G, tree, by):
     faces, g, _ = kit.Model.read(bin_); g = max(shapely.get_parts(g), key=lambda q: q.area); i = by[bin_]; high = float(F.high.values[i])
-    if not faces: faces = drawn_up(g, high)
+    if not faces or max(p[:, 2].max() for p in faces) < .6 * high: faces = newer(g, high)
     turn = turn_of(g); a = np.radians(turn); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); count = lambda l: sum(len(p) - 2 for p in l)
     faces = [p for p in faces if len(p) > 2 and p[:, 2].max() > .3 and np.linalg.norm(newell(p)) > .4]
     if count(faces) > 330: faces = simpler(faces, turn=turn, tol=.8, small=9., gap=1.2)
@@ -53,7 +71,7 @@ def cut(bin_, F, G, tree, by):
         if s < .2: continue
         n = n / s; low, top = p[:, 2].min(), p[:, 2].max()
         if abs(n[2]) > .97: kind = 0
-        elif abs(n[2]) > .3: kind = 4
+        elif abs(n[2]) > .3: kind = 4 if abs(n[2]) > .6 else 6
         else:
             c, d = p.mean(0), n[:2] / np.hypot(*n[:2]); h = low + .5 * (top - low); d = -d if within(c[:2] + d * .6, h) and not within(c[:2] - d * .6, h) else d
             u = np.array([-d[1], d[0]]); w = (p[:, :2] - c[:2]) @ u; ways = [c[:2] + u * t for t in (w.min() * .7, 0, w.max() * .7)]

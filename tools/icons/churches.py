@@ -63,15 +63,15 @@ class Church(Building):
 
 def village():
     out = []
-    b = Church("St. George's Church", -2958.3, 486.9, -30.6, '8a6a58', SLATE, '9c7d68'); b.hall(-14, -14.6, 28.4, 12.2, 19.2, 31, at=-1.4)   # brownstone, two towers on Stuyvesant Square, once with spires
+    b = Church("St. George's Church", -2958.3, 486.9, -30.6, '7a5c4b', SLATE, '8d6d59'); b.hall(-14, -14.6, 28.4, 12.2, 19.2, 31, at=-1.4)   # brownstone, two towers on Stuyvesant Square, once with spires
     for y, d in ((-11.2, 7.4), (8.6, 7.4)): o = b.tower(25.4, y, 7.2, 35.1, d=d, bells=9, open_=(.3, 2)); b.pins(o, 35.1, 1.6)
     spire(b, rect(25.4, -11.2, 4.2, 4.2), 35.1, 38.4, solid(GREEN)); b.rose((28.5, -7), (28.5, 4.8), 17.5, 3.2); b.doors((28.5, -7), (28.5, 4.8), 3, .6, 7.5)
     a = [(-14 + 8.6 * np.cos(t), -1.8 + 6.2 * np.sin(t)) for t in np.linspace(np.pi / 2, 1.5 * np.pi, 7)]; b.prism(a, 0, 17.5, b.tall(17.5, 3.4), False); b.loft([(17.5, a), (24, [(-14, -1.8)] * 7)], b.roof); b.low(-28.8, 8, -14, 14.2, 9.1); out.append(b)
 
-    b = Church('First Presbyterian Church', -3828.2, 496, -29.2, '87695a', DARKER, '9c7d68'); b.hall(-15.3, -.5, 23.1, 20.9, 12.3, 19.6, at=10); b.hall(-10.8, -21.2, 1.8, 4, 13, 17.4, 'y')
+    b = Church('First Presbyterian Church', -3828.2, 496, -29.2, '75594b', DARKER, '8d6d59'); b.hall(-15.3, -.5, 23.1, 20.9, 12.3, 19.6, at=10); b.hall(-10.8, -21.2, 1.8, 4, 13, 17.4, 'y')
     b.low(-26, 5.2, -15.3, 20.7, 10); b.low(1.8, -21.2, 13, -16.3, 13.4); o = b.tower(21.4, 10.2, 9.4, 39.6, bells=11, open_=(.3, 2)); b.pins(o, 39.6, 8.6, 1.7); ledge(b, o, 24, .5, .3, b.trim); [b.pins(rect(21.4, 10.2, *q), 39.6, 2.6, .8) for q in ((4, 9.4), (9.4, 4))]; out.append(b)
 
-    b = Church('Church of the Ascension', -3861.9, 420, -28.9, '87695a', DARKER, '9c7d68'); b.hall(-18.7, -7.5, 12.4, 4.6, 16.3, 18.3, side=b.tall(16.3, 3.6)); b.aisle(-18.7, -14.2, 12.4, -7.5, 9.6, 11.6, 'N'); b.aisle(-11.1, 4.6, 12.4, 10.6, 10, 11.6, 'S')
+    b = Church('Church of the Ascension', -3861.9, 420, -28.9, '75594b', DARKER, '8d6d59'); b.hall(-18.7, -7.5, 12.4, 4.6, 16.3, 18.3, side=b.tall(16.3, 3.6)); b.aisle(-18.7, -14.2, 12.4, -7.5, 9.6, 11.6, 'N'); b.aisle(-11.1, 4.6, 12.4, 10.6, 10, 11.6, 'S')
     o = b.tower(15.4, -2.6, 7.4, 27.4, bells=8, open_=(.3, 2)); b.pins(o, 27.4, 4, 1.3); b.doors((19.1, -6.3), (19.1, 1.1), 1, .4, 6); out.append(b)
 
     b = Church("St. Mark's Church in-the-Bowery", -3132.5, 40.3, 4.8, 'bfae90', SLATE, 'd6ccb6'); b.hall(-13.6, -19.7, 7.2, 10.2, 11.2, 17.2, 'y'); pale = solid('d6ccb6')
@@ -165,7 +165,7 @@ def downtown():
         if n < 3: f.box(0, w * .27, 0, eave - 2, b.stone, deep - .2); f.box(w * .73, w, 0, eave - 2, b.stone, deep - .2)
         return b
     out.append(temple("St. Peter's Church (Barclay Street)", -5032.6, -1957, -32.3, (-13.3, -14.4, 13.3, 18.4), 16.4, 20.2, 'a8a196', BROWN, 'S', 6, .85, 4, trim='b9b3a8'))
-    b = temple("St. James Church", -4095.2, -1973.3, 8.4, (-16.6, -11, 10, 11.4), 15.2, 18.7, '8a6a58', LIGHT, 'W', 2, .8, 1.6, trim='9c7d68'); b.low(10, -4, 18.4, 15.2, 9.8); out.append(b)
+    b = temple("St. James Church", -4095.2, -1973.3, 8.4, (-16.6, -11, 10, 11.4), 15.2, 18.7, '8a6a58', LIGHT, 'W', 2, .8, 1.6, trim='8d6d59'); b.low(10, -4, 18.4, 15.2, 9.8); out.append(b)
     b = temple("Mariners' Temple", -4029.8, -1889.7, 12.2, (-17.4, -12.9, 7.6, 10), 14.4, 18, '8f8272', DARKER, 'W', 2, .8, 1.8, trim='a59a88'); b.low(7.6, -11, 17.4, 12, 9.3); out.append(b)
     return out
 
