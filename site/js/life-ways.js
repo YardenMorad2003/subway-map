@@ -63,7 +63,9 @@ export function ways(marks, curbs, ground) {
     out.push({ p, wide: main.wide, room, edge, lanes: main.lanes, halt, zebra, long });
   }
   // Squares without cars, as a grid of places 3 m apart that have room on all sides.
-  out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4)) out.plaza.push(i * SQUARE + j); }
+  // Paving for people that the data calls a walk counts too where it is wide and away from the cars: paved for 6 m all round, no road within 12 m. That is the middle of Washington Square or Union Square's south end, not a sidewalk.
+  const RING = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [cos(k * Math.PI / 4), sin(k * Math.PI / 4)]), court = (x, y) => { if (what(x, y) !== 1) return false; for (const [u, v] of RING) { if (what(x + u * 6, y + v * 6) !== 1 && !square(x + u * 6, y + v * 6) || what(x + u * 12, y + v * 12) & 4) return false; } return true; };
+  out.plaza = []; for (let i = 0; i < SQUARE; i++) for (let j = 0; j < SQUARE; j++) { const x = i * 3 + 1.5, y = j * 3 + 1.5; if (square(x, y) && square(x - 1.4, y) && square(x + 1.4, y) && square(x, y - 1.4) && square(x, y + 1.4) || court(x, y)) out.plaza.push(i * SQUARE + j); }
   return out;
 }
 

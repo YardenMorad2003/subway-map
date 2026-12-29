@@ -16,3 +16,14 @@ test('city and suburbs agree where they meet', () => { const [c, w] = grids; let
 test('walls still say where their house is, as hills.js expects', () => { const city = fs.readFileSync(new URL('../site/js/city.js', import.meta.url), 'utf8'), hills = fs.readFileSync(new URL('../site/js/hills.js', import.meta.url), 'utf8'), WALL = /attribute vec4 wall, look;\s*attribute vec2 spot;/g;
   assert.ok(hills.includes(String(WALL).slice(1, -2)), 'the same pattern as in hills.js'); assert.ok((city.match(WALL) || []).length >= 2, 'both programs for walls declare wall, look and spot'); assert.ok(city.includes('position - vec3(spot.x, 0., spot.y)'), 'spot is a place in the units of position');
   for (const part of ['roofs', 'roofLife', 'shops', 'signs', 'fronts', 'famous']) assert.ok(new RegExp(`this\\.${part} = `).test(city), `city.${part} is still there`); });
+test('the ways to lift things use no name that the code around them has', () => {
+  const src = fs.readFileSync(new URL('../site/js/hills.js', import.meta.url), 'utf8'), names = v => [...v.matchAll(/(?:float|vec[234]) ([^;]*);/g)].flatMap(m => m[1].replace(/\([^()]*(?:\([^()]*(?:\([^()]*(?:\([^()]*\)[^()]*)*\)[^()]*)*\)[^()]*)*\)/g, '').split(',').map(n => n.trim().split(/\s|=/)[0]));
+  const lift = src.slice(src.indexOf('const LIFT'), src.indexOf('`;', src.indexOf('const LIFT'))), around = new Set(names(lift.replace(/\$\{[^\n]*?'to\.xy'\)\}/, ''))); assert.ok(around.has('g_') && around.has('d_') && around.has('w_'));
+  const kinds = src.slice(src.indexOf('const KINDS'), src.indexOf('const LIFT')); let n = 0; for (const [, name, code] of kinds.matchAll(/(\w+): '([^']*)'/g)) { n++; const own = names(code); assert.ok(own.includes('h_'), name); assert.equal(new Set(own).size, own.length, name); for (const k of own) assert.ok(!around.has(k), name + ' ' + k); } assert.ok(n >= 9);
+});
+test('every corner of a drawn building keeps the number of its building when the shapes are cut into tiles, or the building tears', async () => {
+  const { tiles } = await import('../site/js/tiling.js'), N = 40, C = N * 6, position = new Float32Array(C * 3), home = new Uint16Array(C), index = new Uint32Array(C), ends = [];
+  for (let b = 0; b < N; b++) { for (let i = 0; i < 6; i++) { const c = b * 6 + i; position.set([b * 50 + (i % 3) * 5, i < 3 ? 0 : 9, (i & 1) * 7], c * 3); home[c] = b + 1; index[c] = c; } ends.push((b + 1) * 6); }
+  const out = tiles({ position, home, index, ends, wall: new Uint8Array(C * 4), look: new Uint8Array(C * 4), spot: new Float32Array(C * 2), fine: new Uint8Array(C) }, 100); let n = 0;
+  assert.ok(out.length > 1); for (const t of out) { assert.equal(t.home.length * 3, t.position.length); for (let i = 0; i < t.home.length; i++, n++) assert.equal(t.home[i], Math.floor(t.position[i * 3] / 50) + 1); } assert.equal(n, C);
+});
