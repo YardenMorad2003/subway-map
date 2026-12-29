@@ -62,6 +62,11 @@ def walls(flats, old):
     return out
 
 
+def starting(rings, at):
+    """The same rings, but the house begins at the corner nearest to where it began before: tools/walls/put.py and tools/windows/put.py know houses by that place."""
+    far_, k, i = min((float(np.hypot(*(p - at).T).min()), k, int(np.hypot(*(p - at).T).argmin())) for k, (p, *_) in enumerate(rings)); p, f, z, e = rings[k]; return [(np.roll(p, -i, 0), np.roll(f, -i), z, np.roll(e, -i)), *rings[:k], *rings[k + 1:]]
+
+
 def edges(q, b, corner):
     """The edges of a house of a square, in map metres."""
     from close import corners
@@ -83,7 +88,7 @@ def put(site, rows):
                 flats = parts(r); have = lambda b: sorted(q.top[ok[of == b]] / 10)
                 if any(len(have(of[s])) == len(flats) and np.allclose(have(of[s]), sorted(z for z, _ in flats), atol=.11) and shapely.union_all(S[of == of[s]]).symmetric_difference(shapely.union_all([g for _, g in flats])).area < 30 for s in hit): break   # done before
                 b = of[hit[0]]; own = np.flatnonzero(of == b); whole = shapely.union_all(S[own])
-                kind = int(q.kind[ok[hit[0]]]); look = [min(range(len(paint)), key=lambda e: 1e4 * (paint[e][3] != r['wall'][3]) + sum(abs(v - w) for v, w in zip(paint[e][:3], r['wall'])))] * 2 if 'wall' in r else [q.wall[b], q.face[b]]; todo.setdefault((name, k), []).append((walls(flats, edges(q, b, c)), *look, q.small[b], r.get('style', q.style[b]) if q.styled else 0, 24 if kind & 7 else kind, c)); at = q.start[b] / 10 + c; gone.append([round(float(at[0]), 1), round(float(at[1]), 1), .06])
+                kind = int(q.kind[ok[hit[0]]]); look = [min(range(len(paint)), key=lambda e: 1e4 * (paint[e][3] != r['wall'][3]) + sum(abs(v - w) for v, w in zip(paint[e][:3], r['wall'])))] * 2 if 'wall' in r else [q.wall[b], q.face[b]]; todo.setdefault((name, k), []).append((starting(walls(flats, edges(q, b, c)), q.start[b] / 10 + c), *look, q.small[b], r.get('style', q.style[b]) if q.styled else 0, 24 if kind & 7 else kind, c)); at = q.start[b] / 10 + c; gone.append([round(float(at[0]), 1), round(float(at[1]), 1), .06])
                 for g in S[own]: low.append(g.buffer(.5))
                 r['now'] = [(g, z) for z, h in flats if z >= TALL or whole.area >= WIDE and h.area > 200 for g in shapely.get_parts(shapely.simplify(h, .5)) if g.geom_type == 'Polygon' and not len(g.interiors)] + [(shapely.Polygon(g.exterior), z) for z, g in flats if len(g.interiors) and (z >= TALL or whole.area >= WIDE)]; break
     if not gone: return 0
