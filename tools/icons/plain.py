@@ -1,6 +1,6 @@
 """Gives houses back to the ordinary city that scanned.py drew for a while: small lofts, tenements and schools from before 1945 below 22nd Street.
 
-usage: python3 tools/icons/plain.py site/data      after build.py; clear.py may run before or after; needs numpy, shapely and pandas; safe to run again
+usage: python3 tools/icons/plain.py site/data      build.py does it at its end; clear.py may run before or after; needs numpy, shapely and pandas; safe to run again
 
 From the air a drawn one looks no better than the plain one, whose roof has the same steps from the city's model of 2014, and from the street it looks poorer: the plain ones have windows after their year and
 style on the city's list of historic houses (arches, cast iron, cornices), fire escapes, stoops and shops. clear.py had taken them out of d/ and f/. plain.json holds them as they were in d/ of commit 8174ac6,
@@ -41,8 +41,8 @@ def behind(a, b):
     out.styled = len(out.row) + 1 if a.styled else 0; return out
 
 
-if __name__ == '__main__':
-    site = sys.argv[1]; marks = shapely.STRtree(outlines(site)); files, back, distant = {}, 0, []
+def back(site):
+    marks = shapely.STRtree(outlines(site)); files, many, distant = {}, 0, []
     for k, text in json.load(open(HERE + '/plain.json')).items():
         i, j = map(int, k.split('_')); corner = np.array([i, j]) * CELL; f = f'{site}/d/{i // 3}_{j // 3}.json'
         if f not in files: files[f] = json.load(open(f))
@@ -51,10 +51,13 @@ if __name__ == '__main__':
             whole = shapely.union_all(g[of == b]); free = lambda tree: sum(shapely.area(shapely.intersection(whole, tree.geometries[tree.query(whole, predicate='intersects')]))) < .3 * whole.area
             if free(marks) and free(there): keep.append(b)
         if not keep: continue
-        d[k] = behind(now, some(new, keep)).text(); assert len(Square(d[k]).roofs) == len(now.roofs) + len(keep); back += len(keep); tops = new.top[new.n > 2] / 10
+        d[k] = behind(now, some(new, keep)).text(); assert len(Square(d[k]).roofs) == len(now.roofs) + len(keep); many += len(keep); tops = new.top[new.n > 2] / 10
         for p, h, b in zip(g, tops, of):
             if b in keep and (h >= TALL and p.area > (15 if h > 60 else 40) or p.area >= WIDE): distant += [(v, h) for v in shapely.get_parts(shapely.simplify(p, .8)) if v.geom_type == 'Polygon' and v.area > 15 and len(v.exterior.coords) < 250]
-    if back:
+    if many:
         for f, d in files.items(): json.dump(d, open(f, 'w'), separators=(',', ':'))
         far(site, distant)
-    print(back, 'houses given back to the ordinary city,', len(distant), 'roofs of them seen from far off as well')
+    print(many, 'houses given back to the ordinary city,', len(distant), 'roofs of them seen from far off as well')
+
+
+if __name__ == '__main__': back(sys.argv[1])
