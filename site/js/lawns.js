@@ -132,7 +132,7 @@ const flatFragment = `${PHOTO} ${SURFACE} ${LOFTY} ${FINISH} ${FALLEN} ${WORN} $
 
 const markVertex = `attribute vec4 place; attribute vec3 sort; varying vec2 vOn, vAt; varying vec3 vSort, vWorld; varying float vLong; void main() { float c = cos(place.z), s = sin(place.z); vec2 on = position.xy * vec2(place.w, sort.y), at = place.xy + vec2(on.x * c - on.y * s, on.x * s + on.y * c); vOn = on; vAt = at; vSort = sort; vLong = place.w; vec4 w = modelMatrix * vec4(at.x, 0., -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const markFragment = `uniform float uDay, uLawn; ${SURFACE} ${FINISH} varying vec2 vOn, vAt; varying vec3 vSort, vWorld; varying float vLong; float w;
-  float line(float d, float wide) { return clamp((wide * .5 - abs(d)) / w + .5, 0., 1.) * min(1., wide / w); }
+  float line(float d, float wide) { return clamp((wide * .5 - abs(d)) / w + .5, 0., 1.) * min(1., wide * 2.4 / w); }   // 2.4: a painted line is far lighter than the court, so from 100 m it still reads at a pixel of twice its width (job 234)
   float only(float d) { return clamp(d / w + .5, 0., 1.); }   // 1 where d is above 0
   float ring(vec2 p, float r, float wide) { return line(length(p) - r, wide); }
   float frame(vec2 p, vec2 h, float wide) { vec2 d = abs(p) - h; return max(line(d.x, wide) * only(wide * .5 - d.y), line(d.y, wide) * only(wide * .5 - d.x)); }
