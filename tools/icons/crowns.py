@@ -204,19 +204,20 @@ def crowned(all_):
 def clear(site):
     """What tools/shapes/on_roofs.py found in the same places goes, and what stands in a pit goes down to its floor. on_roofs.py calls this at its end, build.py too; safe to run again."""
     sys.path.insert(0, HERE + '/../shapes'); from on_roofs import packed, unzip
-    tops = json.load(open(f'{site}/tops.json')); fans, tanks_, pits = [], [], []
+    tops = json.load(open(f'{site}/tops.json')); fans, tanks_, pits, houses = [], [], [], []
     for name, at, things in rows():
         a = np.radians(at[2]); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); there = lambda g: shapely.transform(g, lambda c: c @ R + at[:2])
         discs = [shapely.Point(*p).buffer(float(w[0]) / 2 + 1.5) for kind, *w in things if kind in 'TGD' for p in points(w[2:])]
         if discs: tanks_ += [there(g) for g in shapely.get_parts(shapely.union_all(discs).buffer(-1))]
         for kind, *w in things:
             if kind in 'FD': fans.append(there(shapely.union_all([shapely.Point(*p).buffer(float(w[0]) / 2 + .5) for p in points(w[2:])]).convex_hull))
+            elif kind == 'B' and w[0][0] != '+': houses.append((there(shapely.box(*map(float, w[1].split(',')))), float(w[0])))
             elif kind == 'P': pits.append((there(shapely.Polygon(points(w[2:]))), float(w[0]), float(w[1])))
     gone = down = 0; tree, drums, deep = shapely.STRtree(fans), shapely.STRtree(tanks_), shapely.STRtree([p[0] for p in pits])
     for k, v in tops.items():
         raw = unzip(v); n = int(np.frombuffer(raw[:4], '<u4')[0]); i, j = map(int, k.split('_'))
         if not n: continue
-        b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n).copy(); two = lambda q: b[q].astype(int) | b[q + 1].astype(int) << 8; p = shapely.points(two(2) / 10 + i * 2000, two(4) / 10 + j * 2000); keep = np.ones(n, bool); z = two(0).copy(); q, _ = tree.query(p, 'within'); tanks = b[7] == 0; keep[q[~tanks[q]]] = False; q, h = drums.query(p, 'within'); wide = np.where(tanks, 3.14 * (b[6] / 5.) ** 2, b[6] * .4 * b[7] * .4); keep[q[wide[q] < 2.2 * shapely.area(drums.geometries[h])]] = False; gone += int((~keep).sum())   # a tank may stand on top of a large box
+        b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n).copy(); two = lambda q: b[q].astype(int) | b[q + 1].astype(int) << 8; p = shapely.points(two(2) / 10 + i * 2000, two(4) / 10 + j * 2000); keep = np.ones(n, bool); z = two(0).copy(); q, _ = tree.query(p, 'within'); tanks = b[7] == 0; keep[q[~tanks[q]]] = False; q, h = drums.query(p, 'within'); wide = np.where(tanks, 3.14 * (b[6] / 5.) ** 2, b[6] * .4 * b[7] * .4); keep[q[wide[q] < 2.2 * shapely.area(drums.geometries[h])]] = False; keep[[o for o in range(n) if any(z[o] / 10 < top - 1 and g.contains(p[o]) for g, top in houses)]] = False; gone += int((~keep).sum())   # a tank may stand on top of a large box
         for q, h in zip(*deep.query(p, 'within')):
             edge, floor = pits[h][1:]
             if abs(two(0)[q] / 10 - edge) < .45: z[q] = round(floor * 10); down += 1
