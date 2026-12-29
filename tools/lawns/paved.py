@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Squares paved with stone inside the parks, such as those in front of the Metropolitan Museum and of Brooklyn Borough Hall, as ground of the kind PAVED (16) in site/data/l/. The city's map of the parks has only their outlines, lawns and courts, and what is grey and lies in a park was drawn as lawn.
 
-usage: python3 tools/lawns/paved.py WORK site/data      after pack.py; what it added before goes first. Needs opencv; about five minutes the first time, for 200 MB of photos in WORK
+usage: python3 tools/lawns/paved.py WORK site/data      after pack.py and lots.py; what it added before goes first. Needs opencv; about five minutes the first time, for 200 MB of photos in WORK
 
 Outlines of the parks: NYC Open Data y6ja-fw4f. Measured in the city's photo of 2016, taken in summer in most boroughs: paved is what is bright, without green or brown, at least 5 m wide and 150 m2 large, and not in any outline that l/ has already. What trees cover stays as it was.
 """

@@ -102,7 +102,7 @@ export class Moves {
   sight(up) { return this.far = this.full - (this.full - HIGH) * max(0, min(1, (up - 90) / (HIGH - 90))); }
   /** One step. (x, y) is where the camera is, `reach` how much of the usual distance to fill, `hour` the hour of the day. */
   step(x, y, up, hour) {
-    const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; this.high = max(0, min(1, (up - 60) / 140)); const fresh = this.learn(); if (!this.blocks.length) return;
+    const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; this.high = max(0, min(1, (up - 30) / 60)); const fresh = this.learn(); if (!this.blocks.length) return;
     const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = (up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30) * (jump ? 1 : this.close); this.reach = reach; this.walk = walk;
     if (jump || fresh || !this.swept || this.clock - this.swept > 1) {   // which streets are close
       this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); } if (walk) this.shareOut(all, x, y, fresh);
@@ -124,9 +124,9 @@ export class Moves {
   }
   /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come. */
   fill(b, all) {
-    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .5 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
+    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
     if (this.reach) for (let i = 0; i < b.lanes.length && this.cars.length < room; i++) {
-      const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.6 : 1.4 : .9) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
+      const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
       const l = this.lane(b, i); let n = floor(want + random()) - l.list.length; if (!all && (n < 1 || random() > .35)) continue; if (!all) n = 1;
       for (; n > 0 && this.cars.length < room; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); }
     }

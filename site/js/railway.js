@@ -9,9 +9,9 @@ import { Viaduct, build, carried, footing, paint } from './viaduct.js';
 import { lean, once } from './bytes.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
-const HAZE = `uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;
-  vec3 haze(vec3 c, float d) { return mix(c, uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
+const HAZE = `uniform vec3 uHaze, uLineHaze; uniform float uHazeNear, uHazeFar, uDay;   // uLineHaze: from where to where a line grows dim far away, and how much: the houses there are clear in the realistic look, and a pure colour would outshine them
+  vec3 haze(vec3 c, float d) { return mix(mix(c, uHaze * .42, uLineHaze.z * smoothstep(uLineHaze.x, uLineHaze.y, d)), uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 
 export const trackScale = d => Math.max(1, d / 1900);
 export const trainScale = d => Math.max(1, Math.pow(d / 520, .86));
@@ -307,6 +307,7 @@ export class Trains {
 
   /** `cover` knows what the houses hide; it and the camera are those of the picture before, so there is some room to spare. */
   update(trains, camera, only, goal = 1000, cover = null, chosen = null, force = false) {
+    this.mesh.castShadow = goal < 1500;   // from higher up the shadows stay as they are while the view does (see next() in light.js), and trains would leave theirs behind
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };
