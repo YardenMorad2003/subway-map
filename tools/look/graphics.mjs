@@ -1,10 +1,10 @@
 // Counts what the map hands to the graphics chip, in real bytes and by kind, on a page the size of a phone. webkit.mjs weighs the page itself; its GRAPHICS=1 can't answer this,
 // because graphics made by the processor unpack the photos to eight times their size. Nothing is drawn here, so it is quick, and two runs differ only by what had loaded in time.
 //   node tools/look/graphics.mjs site '[[-2000, 2800, 0, 900, 0.5, 1], [-3010, 3120, 2, 17, 0.5, 1.45]]'      folder, then places to jump to: x, y, height, distance, azimuth, polar angle
-// WAIT=20 waits longer than 12 seconds at each place, LIST=20 shows more kinds. Compare two versions at the same moment. The build that ran on a real iPhone (commit f6ff9ca)
+// WAIT=20 waits longer than 12 seconds at each place, LIST=20 shows more kinds, LEVEL=1 or 2 opens the lighter forms of careful.js. Compare two versions at the same moment. The build that ran on a real iPhone (commit f6ff9ca)
 // held 227 MB after opening and 275 over Midtown, 351 at the Flatiron from 250 m, 359 in Times Square, 365 over Central Park; the first version with 8,722 drawn buildings 188, 258, 312, 328 and 305.
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; const { chromium } = createRequire('/opt/')('playwright');
-const [root = 'site', places = '[]'] = process.argv.slice(2), { WAIT = 12, LIST = 8 } = process.env, types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp' };
+const [root = 'site', places = '[]'] = process.argv.slice(2), { WAIT = 12, LIST = 8, LEVEL } = process.env, types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp' };
 const web = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[q.url.split('?')[0].split('.').pop()] || (/\/(\?|$)/.test(q.url) ? 'text/html' : 'application/octet-stream') }); r.end(b); })); await new Promise(r => web.listen(0, r));
 
 function count() {
@@ -24,7 +24,7 @@ function count() {
 }
 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })).newPage();
-p.on('pageerror', e => console.log('error', e.message)); await p.addInitScript(count); await p.goto(`http://localhost:${web.address().port}/?full&day`); await p.waitForFunction(() => window.subway, null, { timeout: 60000 });
+p.on('pageerror', e => console.log('error', e.message)); await p.addInitScript(count); if (LEVEL) await p.addInitScript(v => localStorage.setItem('subway-map-open', v), JSON.stringify({ make: +fs.readFileSync(path.join(root, 'js/careful.js'), 'utf8').match(/MAKE = (\d+)/)[1], level: +LEVEL, open: false, at: Date.now() })); await p.goto(`http://localhost:${web.address().port}/?full&day`); await p.waitForFunction(() => window.subway, null, { timeout: 60000 });
 const say = async name => { await p.waitForTimeout(WAIT * 1000); const s = await p.evaluate(() => held()); console.log(`${name}: ${Math.round(s.all)} MB on the graphics chip, ${s.programs} programs so far${s.odd.length ? ', unknown formats ' + s.odd : ''}`); for (const [k, [n, c]] of s.by.slice(0, +LIST)) console.log(`   ${n.toFixed(1).padStart(6)}  ${k} (${c})`); };
 await say('opened'); for (const v of JSON.parse(places)) { await p.evaluate(([x, y, h, D, az, polar]) => window.subway.look(x, y, D, az, polar, h), v); await say(JSON.stringify(v)); }
 await b.close(); web.close();

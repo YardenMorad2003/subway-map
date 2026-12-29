@@ -5,12 +5,13 @@ usage: python3 tools/jersey/streets.py WORK      (needs numpy, numba, opencv and
 New York publishes drawings of every curb; New Jersey does not. So the curbs here are worked out:
   Known: where each street runs, its name, direction and most lane counts, where people cross and how that is marked, signals and stop signs (OpenStreetMap); from house line to house line,
   how wide the street is (the gap between the state's tax lots); and how far it is across at many crossings (OpenStreetMap draws those from sidewalk to sidewalk, on average 1.1 m over each curb, by comparing some with the state's photo).
-  Worked out: the curb between two crossings, and on streets that nobody measured, where the roadway takes about three fifths of the gap, as it does on the measured ones. The rest is sidewalk.
+  Worked out: the curb between two crossings, and on streets that nobody measured, where the roadway takes six to seven tenths of the gap. The rest is sidewalk.
+  Checked: the step from dark asphalt to pale concrete in the state's photo of 2020 (30 cm a pixel), averaged over 900 streets by sort and width, lies within about 0.4 m of these curbs; the shares were set by it.
 Writes WORK/{road,side,median,plaza,line,bikes,infra2}.pkl and WORK/cells.txt, the squares that have streets here.
 """
 import collections, json, os, pickle, sys
 from concurrent.futures import ProcessPoolExecutor
-import cv2, numpy as np, shapely
+import cv2, numpy as np, shapely, shapely.ops
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'streets')); from lines import sides, walk
 CELL, EDGE, PX = 2000, 120, .2; STREET = ('residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'tertiary_link', 'secondary_link', 'primary_link'); FAST = ('motorway', 'trunk', 'motorway_link', 'trunk_link')
 CELLS = {(i, j) for i in range(-8, 1) for j in range(-5, 8)} | {(i, j) for i in range(-11, -8) for j in range(-2, 3)}
@@ -97,8 +98,8 @@ def widths(segs, crossings):
             if full and full - w / 2 > 4.6: w += 2.3; s['s'] = -side * 1.15   # cars park at the outer curb
             s['w'] = w; s['l'], s['r'] = (out, .0) if side < 0 else (.0, out); told['halves of divided streets'] += 1; continue
         near = names.get((s['name'], s['one']), []); mine = s['across'] or [v for q in near if q['row'] and row and abs(sum(q['row'][:2]) - sum(row[:2])) < 1.5 and shapely.distance(q['g'], s['g']) < 500 for v in q['across']]; full = sum(row[:2]) if row else None
-        if mine: w = float(np.median(mine)) - 2.2; told['crossings measured'] += 1
-        elif full: w = (.58 if s['one'] else .63) * full; told['three fifths of the gap'] += 1
+        if mine: w = float(np.median(mine)) - (2.2 if s['one'] or not full or full < 16.5 else 3.8); told['crossings measured'] += 1
+        elif full: w = (.60 if s['one'] else .66 if full < 21 else .695) * full; told['three fifths of the gap'] += 1
         else: w = {'residential': 9.1, 'service': 6., 'living_street': 7.}.get(s['kind'], 11.) if not s['one'] else 8.; told['by the sort of street'] += 1
         if full: w = min(w, full - 2 * min(2.4, .16 * full)); w = max(w, min(least, full - 1.6)); s['s'] = (row[0] - row[1]) / 2 if abs(row[0] - row[1]) < 9 else 0.; s['l'] = s['r'] = min(7., (full - w) / 2)
         else: w = max(w, least); s['l'] = s['r'] = 2.4
@@ -108,11 +109,38 @@ def widths(segs, crossings):
     print(dict(told))
 
 
+def halts(segs, nodes):
+    """Who stops where: for both ends of every street whether those who arrive there find a stop sign. Known from OpenStreetMap where it has one at the crossing; at the others the smaller street stops, or the shorter one, or the one that ends there."""
+    spot = lambda k: shapely.STRtree(shapely.points([(x, y) for _, x, y, t in nodes if t.get('highway') == k or k == 'traffic_signals' and t.get('crossing') == k])); lit, known = spot('traffic_signals'), spot('stop'); RANK = {'primary': 5, 'primary_link': 4, 'secondary': 4, 'secondary_link': 3, 'tertiary': 3, 'tertiary_link': 2, 'unclassified': 2, 'residential': 2, 'living_street': 1, 'service': 0}
+    long = collections.Counter(); at = collections.defaultdict(list); told = collections.Counter()
+    for s in segs: long[s['name']] += s['g'].length; s['halt'] = [False, False]; s['lit'] = [False, False]
+    for k, s in enumerate(segs): at[s['a']].append((k, 0)); at[s['b']].append((k, 1))
+    for legs in at.values():
+        own = [(segs[k], e) for k, e in legs]; names = {s['name'] for s, _ in own}
+        if len(own) < 3 or any(s['kind'] not in RANK for s, _ in own): continue
+        p = shapely.Point(own[0][0]['c'][0 if own[0][1] == 0 else -1])
+        if len(lit.query(p, 'dwithin', 24)): told['signals'] += 1; [s['lit'].__setitem__(e, True) for s, e in own]; continue
+        come = [(s, e) for s, e in own if not s['one'] or e == 1]; sure = [len(known.query(shapely.LineString(s['c'][:2] if e == 0 else s['c'][-2:]).buffer(2), 'dwithin', .5)) > 0 and any(p.distance(known.geometries[q]) < 30 for q in known.query(s['g'], 'dwithin', .5)) for s, e in come]
+        if any(sure): told['stop signs known'] += 1; [s['halt'].__setitem__(e, v) for (s, e), v in zip(come, sure)]; continue
+        if len(names) < 2: continue
+        worth = {n: (max(RANK[s['kind']] for s, _ in own if s['name'] == n), sum(s['name'] == n for s, _ in own) > 1, long[n]) for n in names}; best = max(names, key=worth.get); told['stop signs worked out'] += 1
+        for s, e in come: s['halt'][e] = s['name'] != best
+    print(dict(told))
+
+
 def shift(c, by):
     """A line moved to its left."""
     if abs(by) < .05: return c
     q = shapely.offset_curve(shapely.LineString(c), by, join_style='mitre', mitre_limit=2); q = shapely.get_coordinates(q)
     return q if len(q) > 1 else c
+
+
+def met(segs):
+    """The lines for lines.py, which knows a crossing by lines that end in one point: moved lines meet again, over the last 8 m."""
+    at = collections.defaultdict(list)
+    for s in segs: at[s['a']].append(s['m'][0]); at[s['b']].append(s['m'][-1])
+    for s in segs:
+        g = shapely.LineString(s['m']); own = [np.mean(at[n], 0) for n in (s['a'], s['b'])]; near = min(8., g.length / 3); c = shapely.get_coordinates(shapely.ops.substring(g, near, g.length - near)); s['line'] = np.r_[[own[0]], c, [own[1]]]
 
 
 def stretched(c, a, b):
@@ -143,7 +171,6 @@ def cut(job):
 
 
 if __name__ == '__main__':
-    import shapely.ops
     work = sys.argv[1]; d = pickle.load(open(f'{work}/osm.pkl', 'rb')); home = state(work); shapely.prepare(home); segs = chains(d['ways'], home); print(len(segs), 'streets')
     for s in segs: s['g'] = shapely.LineString(s['c']); s['across'] = []
     # A few "lots" are streets themselves: those that a street runs along for most of their length.
@@ -156,9 +183,9 @@ if __name__ == '__main__':
         for part in pool.map(gaps, sorted(group.items())):
             for k, v in part: segs[k]['row'] = v
         flat = [s for s in segs if not s['up']]; cross = [(shapely.LineString(w[2]), w[2]) for w in d['ways'] if w[3].get('footway') == 'crossing' and home.contains(shapely.Point(w[2][0]))]
-        widths(flat, cross)
+        widths(flat, cross); halts(flat, d['nodes'])
         for s in flat: s['m'] = shift(s['c'], s['s'])
-        road, ground = shapes(flat); rt, gt = shapely.STRtree(road), shapely.STRtree(ground); cells = sorted({P2(c) for s in flat for c in s['c']} & CELLS); jobs = []
+        met(flat); road, ground = shapes(flat); rt, gt = shapely.STRtree(road), shapely.STRtree(ground); cells = sorted({P2(c) for s in flat for c in s['c']} & CELLS); jobs = []
         for i, j in cells: b = shapely.box(i * CELL - 40, j * CELL - 40, (i + 1) * CELL + 40, (j + 1) * CELL + 40); jobs.append(((i, j), shapely.to_wkb(ground[gt.query(b)]), shapely.to_wkb(road[rt.query(b)])))
         side = [w for _, part in pool.map(cut, jobs) for w in part]
     put = lambda n, v: pickle.dump(v, open(f'{work}/{n}.pkl', 'wb')); put('road', (shapely.to_wkb(road), None)); put('side', (side, None)); put('median', ([], None))
@@ -170,7 +197,7 @@ if __name__ == '__main__':
         rows.append(dict(rw_type='9' if 'link' in s['kind'] and s['kind'] in FAST else '2' if s['kind'] in FAST else '1', trafdir='FT' if one else 'TW', status='2', from_level_code='13', to_level_code='13', number_travel_lanes=str(lanes), number_park_lanes=str(park), boroughcode='0', name=s['name'], osm=s['kind']))
         way = {t.get(k) for k in ('cycleway', 'cycleway:both', 'cycleway:right', 'cycleway:left')}; kind = 'Protected Path' if 'track' in way else 'Conventional' if 'lane' in way else 'Shared' if 'shared_lane' in way else None
         if kind and s['kind'] in STREET: bikes.append((shapely.LineString(s['m']), dict(status='Current', onoffst='ON', ft_facilit=kind, tf_facilit=None, bikedir='2' if t.get('cycleway:right:oneway') == 'no' or t.get('cycleway:left:oneway') == 'no' else '1')))
-    put('line', (shapely.to_wkb([shapely.LineString(s['m']) for s in flat]), rows)); put('bikes', (shapely.to_wkb(np.array([b[0] for b in bikes], object)), [b[1] for b in bikes]))
+    put('line', (shapely.to_wkb([shapely.LineString(s['line']) for s in flat]), rows)); put('bikes', (shapely.to_wkb(np.array([b[0] for b in bikes], object)), [b[1] for b in bikes]))
     marks = {n: w[3] for w in d['ways'] if w[3].get('footway') == 'crossing' for n in w[1][1:-1]}; back = lambda x, y: shapely.to_wkb(shapely.Point(x / 84478 - 73.95, y / 111049 + 40.73)); points = []
     for n, x, y, t in d['nodes']:
         k = t.get('highway')
@@ -178,5 +205,8 @@ if __name__ == '__main__':
             if k == 'crossing': t = {**{q: v for q, v in marks.get(n, {}).items() if q.startswith('crossing')}, **t}
             points.append(dict(geometry=back(x, y), source_tags=list(t.items()), **{'class': k or 'post_box'}))
             if k == 'crossing' and t.get('crossing') == 'traffic_signals': points.append(dict(geometry=back(x, y), source_tags=[], **{'class': 'traffic_signals'}))
+    for s in flat:   # where lines.py is to paint a line to stop at
+        for e in (0, 1):
+            if s['halt'][e] and shapely.length(s['g']) > 16: q = shapely.LineString(s['m']).interpolate(10 if e == 0 else -10); points.append(dict(geometry=back(q.x, q.y), source_tags=[], **{'class': 'stop'}))
     put('infra2', points); os.makedirs(f'{work}/raw', exist_ok=True); json.dump(dict(features=[]), open(f'{work}/raw/bus.geojson', 'w')); open(f'{work}/cells.txt', 'w').write(' '.join(f'{i}_{j}' for i, j in cells))
     pickle.dump([{k: v for k, v in s.items() if k not in ('g', 'road')} for s in segs], open(f'{work}/segs.pkl', 'wb')); print(len(flat), 'on the ground,', len(side), 'sidewalks,', len(cells), 'squares')

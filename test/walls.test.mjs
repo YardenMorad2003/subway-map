@@ -1,5 +1,5 @@
 // The sums that shapes on walls share with the walls' shader are written twice, once for the graphics card and once for the worker. The numbers in both must be the same.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import zlib from 'zlib'; import { balcony, pane, trimOf, wallColour } from '../site/js/walls-same.js'; import { FIRST_OF, MANY, STYLES, THREES, WIDE, likely, styleOf } from '../site/js/wall-styles.js'; import { read as unpack } from '../site/js/shapes.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import zlib from 'zlib'; import { balcony, pane, trimOf, wallColour } from '../site/js/walls-same.js'; import { FIRST_OF, MANY, STYLES, THREES, WIDE, likely, styleOf, together } from '../site/js/wall-styles.js'; import { read as unpack } from '../site/js/shapes.js';
 const read = f => fs.readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8'), facade = read('facade.js'), stone = read('masonry.js'), same = read('walls-same.js'), styles = read('wall-styles.js');
 const part = (s, from, to) => { const i = s.indexOf(from); assert.ok(i >= 0, from); return s.slice(i, s.indexOf(to, i)); }, numbers = s => (s.match(/(?<![\w.])\d*\.\d+/g) || []).map(Number).filter(v => v % 1 && (v < 1 || v % .5));   // fractions only: whole numbers are written with a dot in shaders, and halves tell one choice from the next
 const every = f => STYLES.forEach((s, i) => { const sub = i - FIRST_OF[s.kind]; for (let b = 0; b < 256; b += 5) f(s, styleOf(s.kind, sub, b / 255), b / 255); });
@@ -24,4 +24,14 @@ test('balconies are the same from both ends', () => { for (let s = .47; s < 1; s
 test('colours stay colours', () => { for (let s = 0; s < 256; s++) for (const c of [[.32, .10, .06], [.7, .65, .5], [.2, .09, .05]]) for (const made of [0, 1, 2, 3]) { const w = wallColour(1, s / 255, c), t = trimOf(1, s / 255, c, w, made); assert.ok([...w, ...t].every(v => v >= 0 && v < 1.05)); } });
 test('every building of a square has a style that exists', () => {
   const file = JSON.parse(fs.readFileSync(new URL('../site/data/d/-1_0.json', import.meta.url))); for (const v of Object.values(file)) { const d = unpack(new Uint8Array(zlib.inflateRawSync(Buffer.from(v, 'base64')))); assert.equal(d.style.length, d.roofs.length); assert.ok(d.style.every(s => (s & 127) < STYLES.length)); assert.equal(d.row.length, d.style.filter(s => s > 127).length); }
+});
+
+test('windows in groups fill the wall in whole groups and never leave it', () => {
+  const style = (o = {}) => { const s = [2.6, 3.4, 0, 0, .25, .75, .25, .8, .3, .2, .15, 0, .3, .2, .15, 0, .02, .02, .02, .7, .5, .3, 0, 0]; for (const k in o) s[k] = o[k]; return s; }, seen = new Set();
+  for (let long = 8; long < 90; long += 1.3) for (let whim = 0; whim < 1; whim += .05) {
+    const by = together(style(), whim, long), m = by > 2 ? 4 : by + 1, fit = long / Math.max(1, Math.round(long / 2.6 / m)) / m / 2.6; seen.add(by); if (!by) continue;
+    assert.ok(fit > .84 && fit < 1.19, `${long} m, ${by}`); const n = long / (2.6 * fit); assert.ok(Math.abs(n / m - Math.round(n / m)) < 1e-9);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  for (const o of [{ 3: -1 }, { 3: 4 }, { 2: 2 }, { 2: 3 }, { 11: .4 }, { 21: 0 }, { 6: .1, 7: .95 }]) for (let whim = 0; whim < 1; whim += .1) assert.equal(together(style(o), whim, 40), 0);   // looked up, with thick piers, nets, blank walls, metal, flush glass, from floor to floor
 });
