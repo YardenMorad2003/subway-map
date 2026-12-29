@@ -171,15 +171,16 @@ export class Hills {
     try {
       const all = this.houses ||= new Map(), roads = await Promise.resolve(city.roads).catch(() => null) || {}, KEY = (x, y) => Math.round(x / 14) * 1e4 + Math.round(y / 14); let busy = performance.now(); const breath = async () => { if (performance.now() - busy > 8) { await new Promise(r => setTimeout(r)); busy = performance.now(); } };
       const pieces = []; for (this.footed ||= 0; this.footed < lists.length; this.footed++) { const f = lists[this.footed]; for (let i = 0; i < f.length; i += 7) { const [n, a, b, c, d, u, v] = f.subarray(i, i + 7), l = Math.hypot(c - a, d - b), k = Math.max(1, Math.ceil(l / 12)); for (let q = 0; q < k; q++) { const t = (q + .5) / k, x = a + (c - a) * t, y = b + (d - b) * t; pieces.push([n, x, y, l / k, x + u * 12, y + v * 12, u, v, a, b, c, d]); } if (i % 700 === 0) await breath(); } }
-      const near = new Map(), FAR = (x, y) => Math.floor(x / 200) * 1e4 + Math.floor(y / 200), here = new Set(); for (const p of pieces) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) here.add(FAR(p[4] + i * 27, p[5] + j * 27));
+      const near = new Map(), FAR = (x, y) => Math.floor(x / 200) * 1e4 + Math.floor(y / 200), here = new Set(); let q = 0; for (const p of pieces) { if (++q % 1000 === 0) await breath(); for (let i = -1; i < 2; i += 2) for (let j = -1; j < 2; j += 2) here.add(FAR(p[4] + i * 27, p[5] + j * 27)); }
       for (const cell in roads) { for (const r of roads[cell]) { if (!r[0]) continue; let x = r[2] / 10, y = r[3] / 10; for (let i = 4; i < r.length; i += 2) { const dx = r[i] / 10, dy = r[i + 1] / 10, k = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10)); for (let q = 1; q <= k; q++) { const X = x + dx * q / k, Y = y + dy * q / k; if (!here.has(FAR(X, Y))) continue; const c = KEY(X, Y); let l = near.get(c); if (!l) near.set(c, l = []); l.push(X, Y); } x += dx; y += dy; } } await breath(); }
       const street = (x, y) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const l = near.get(KEY(x + i * 14, y + j * 14)); if (l) for (let q = 0; q < l.length; q += 2) if (Math.hypot(l[q] - x, l[q + 1] - y) < 13) return true; } return false; };
-      for (const [n, x, y, l, X, Y, u, v, a, b, c, d] of pieces) {
+      let turn = 0; for (const [n, x, y, l, X, Y, u, v, a, b, c, d] of pieces) {
+        if (++turn % 200 === 0) await breath();
         let h = all.get(n); if (!h) all.set(n, h = { lo: 1e9, hi: -1e9, ways: [] }); for (const z of [this.at(a, b), this.at(c, d)]) { h.lo = Math.min(h.lo, z); h.hi = Math.max(h.hi, z); }
         const wide = !street(X, Y); if (wide && !street(X + u * 13, Y + v * 13)) continue; let w = h.ways.find(w => w.wide === wide && w.u * u + w.v * v > .8); if (!w) h.ways.push(w = { u, v, l: 0, z: 0, wide }); w.l += l; w.z += this.at(x, y) * l;
       }
-      let most = 0; for (const n of all.keys()) most = Math.max(most, n); const high = Math.ceil((most + 2) / 256), data = new Float32Array(256 * high);
-      for (const [n, h] of all) { if (h.ways.some(w => !w.wide && w.l > 4)) h.ways = h.ways.filter(w => !w.wide); const long = Math.max(0, ...h.ways.map(w => w.l)), ways = h.ways.filter(w => w.l >= .3 * long); data[n + 1] = 1 + (ways.length ? Math.max(...ways.map(w => w.z / w.l)) : h.hi - Math.min(.5 * (h.hi - h.lo), 1.5 + .25 * Math.max(0, h.hi - h.lo - 3))); }
+      await breath(); let most = 0; for (const n of all.keys()) most = Math.max(most, n); const high = Math.ceil((most + 2) / 256), data = new Float32Array(256 * high);
+      for (const [n, h] of all) { if (n % 500 === 0) await breath(); if (h.ways.some(w => !w.wide && w.l > 4)) h.ways = h.ways.filter(w => !w.wide); const long = Math.max(0, ...h.ways.map(w => w.l)), ways = h.ways.filter(w => w.l >= .3 * long); data[n + 1] = 1 + (ways.length ? Math.max(...ways.map(w => w.z / w.l)) : h.hi - Math.min(.5 * (h.hi - h.lo), 1.5 + .25 * Math.max(0, h.hi - h.lo - 3))); }
       this.home = this.numbers(data, 256, high, this.home); this.homed = (this.homed || 0) + 1; city.changed = true;
     } catch (e) { console.warn('Drawn buildings stand unevenly', e); this.footed = 1e9; } this.homing = false;
   }
