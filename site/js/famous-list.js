@@ -12,7 +12,7 @@ export const FAMOUS = [
   { name: 'Chrysler Building', file: 'midtown', draw: 'chrysler', x: -2141.2, y: 2401.2, turn: -29.24, r: 46, cut: 100.65 },
   { name: 'Helmsley Building', file: 'midtown', draw: 'helmsleyOpen', x: -2205.2, y: 2709.5, turn: -29.24, r: 62, cut: 62.1, bare: [[-18.5, 23.5, 20, 31, 31, 24]] },
   { name: 'Chanin Building', file: 'midtown', draw: 'chanin', x: -2256.1, y: 2360.7, turn: -29.24, r: 42, cut: 55.15 },
-  { name: 'New York Public Library', file: 'fifth', draw: 'library', x: -2720, y: 2576, turn: -29.24, r: 86, bins: [[-2689.5, 2572]] },
+  { name: 'New York Public Library', file: 'fifth', draw: 'library', x: -2720, y: 2576, turn: -29.24, r: 86, cut: 35.38, bins: [[-2689.5, 2572]] },
   { name: 'Empire State Building', file: 'fifth', draw: 'empireState', x: -3021.1, y: 2052.8, turn: -29.24, r: 84, cut: 80.8 },
   { name: 'Metropolitan Life Tower', file: 'fifth', draw: 'metLife', x: -3155.8, y: 1252.2, turn: -29.24, r: 24, cut: 132 },
   { name: 'New York Life Building', file: 'fifth', draw: 'newYorkLife', x: -3006, y: 1416.4, turn: -29.24, r: 74, cut: 59.6 },
