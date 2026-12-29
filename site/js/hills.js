@@ -31,6 +31,7 @@ const KINDS = {
   ground: 'float h_ = hillAt(w_.xz, false);', span: 'float h_ = hillAt(w_.xz, true);',
   wall: 'float h_ = levelAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); if (position.y <= .01) h_ = min(h_, hillAt(w_.xz, false));',
   house: 'float h_ = hillAt(w_.xz, false); vec2 p_ = padAt(w_.xz); if (p_.y > 0.) h_ = mix(h_, w_.y <= .06 ? min(p_.x, h_) : p_.x, p_.y);',
+  words: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h_ = hillAt(s_, false); vec2 p_ = padAt(s_); if (p_.y > 0.) h_ = mix(h_, p_.x, p_.y);',   // lettering.js: a whole line of words takes the level of one spot inside its house, or its letters would bend where they reach past the wall
   place: 'float h_ = hillAt(w_.xz, false); if (more.y >= 512.) { float o_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); h_ = position.y <= .01 ? min(h_, o_) : o_; }',   // places.js: a part marked level (a terrace, a house in a park) stands as a whole on the ground at its middle, its feet reach down
 };
 const LIFT = kind => `
@@ -57,7 +58,7 @@ export class Hills {
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground') + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + (text.includes('#define varying') ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? 'house' : text.includes('#define PLACED') ? 'place' : 'ground') + text.slice(end);
   }
   /** The half of a program that colours the pixels: what a hill shades is darker. */
   dimmed(text) {

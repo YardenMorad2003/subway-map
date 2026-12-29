@@ -6,18 +6,18 @@
 import * as THREE from 'three';
 import { Flat } from './flat.js';
 
-const PART = 400, [BOLD, NARROW, SERIF, , FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6];
+const PART = 400, IN = 2.5, [BOLD, NARROW, SERIF, , FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6];
 // Kinds, in the order of STYLE in tools/signs/lettering.py: typeface, how much taller to ask for so that capitals come out as high as the file says, metres the letters stand out from the wall,
-// how far off the wall they begin, how much they shine at night when the file says they are lit, and how dark their sides are.
+// how far off the wall they begin (clear of the piers that stand out near the eye, relief.js), how much they shine at night when the file says they are lit, and how dark their sides are.
 const KINDS = [
-  { face: SERIF, k: 1, thick: 0, off: .5, glow: .30, side: 1 },      // cut into stone: floodlit at best
-  { face: SERIF, k: 1, thick: .05, off: .48, glow: .30, side: .5 },    // bronze letters
-  { face: FINE, k: 1.36, thick: .06, off: .48, glow: .35, side: .6 },  // steel or aluminium letters
-  { face: SERIF, k: 1, thick: 0, off: .5, glow: .35, side: 1 },       // gilded
-  { face: NEON, k: 1, thick: .05, off: .45, glow: 1, side: .5 },       // neon tubes
-  { face: NARROW, k: 1, thick: 0, off: .45, glow: 0, side: 1 },        // painted on the wall
-  { face: BOLD, k: 1, thick: .35, off: .4, glow: .9, side: .4 },       // big letters on a roof or a marquee
-  { face: SLAB, k: 1, thick: .12, off: .45, glow: 1, side: .5 },        // letters of light bulbs
+  { face: SERIF, k: 1, thick: 0, off: .3, glow: .30, side: 1 },      // cut into stone: floodlit at best
+  { face: SERIF, k: 1, thick: .05, off: .3, glow: .30, side: .5 },    // bronze letters
+  { face: FINE, k: 1.36, thick: .06, off: .3, glow: .35, side: .6 },  // steel or aluminium letters
+  { face: SERIF, k: 1, thick: 0, off: .3, glow: .35, side: 1 },       // gilded
+  { face: NEON, k: 1, thick: .05, off: .22, glow: 1, side: .5 },       // neon tubes
+  { face: NARROW, k: 1, thick: 0, off: .16, glow: 0, side: 1 },        // painted on the wall
+  { face: BOLD, k: 1, thick: .3, off: .1, glow: .9, side: .4 },       // big letters on a roof or a marquee
+  { face: SLAB, k: 1, thick: .1, off: .2, glow: 1, side: .5 },        // letters of light bulbs
 ];
 
 export class Lettering {
@@ -25,6 +25,8 @@ export class Lettering {
   constructor(base, signs, small) {
     this.signs = signs; this.small = small; this.parts = []; this.object = new THREE.Group(); signs.object.add(this.object);
     const update = signs.update.bind(signs); signs.update = (x, y, D, on, all) => { update(x, y, D, on, all); if (signs.object.visible) this.update(x, y, D); };
+    this.ink = signs.material({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); this.board = signs.material({ side: THREE.DoubleSide });
+    for (const m of [this.ink, this.board]) m.defines = { LETTERED: 1 };   // materials of their own, like those of the shop signs, so that hills.js can tell them apart
     fetch(base + 'lettering.json').then(r => r.ok ? r.json() : null).then(v => { if (v) this.read(v.list); }).catch(() => {});
   }
   read(list) {
@@ -47,10 +49,11 @@ export class Lettering {
     const ink = new Flat(), board = new Flat(), dot = 1 / this.signs.letters.side, white = [dot, dot, dot, dot];
     for (const s of p.list) {
       const K = KINDS[s.kind] || KINDS[0], nx = Math.cos(s.turn), ny = Math.sin(s.turn), at = (along, up, off) => [s.x - ny * along + nx * off, s.z + up, -(s.y + nx * along + ny * off)];
-      const long = this.signs.write(ink, s.text, s.face < 0 ? K.face : s.face, at, [nx, 0, -ny], { wide: s.wide, tall: s.tall * 1.02 * K.k, colour: s.colour, glow: s.night ? K.glow : 0, spot: [s.x, -s.y, 0], thick: this.small ? 0 : K.thick, off: K.off, side: K.side });
-      if (s.panel) { const w = long / 2 + s.tall * .9, h = s.tall * 1.05, o = K.off - .07, n = [nx, 0, -ny], spot = [s.x, -s.y, 0]; board.quad([at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o)], white, n, s.panel, 1, 0, spot); for (const [a, b, m] of [[-w, w, h], [w, -w, -h]]) board.quad([at(a, m, o), at(b, m, o), at(b, m, 0), at(a, m, 0)], white, [0, Math.sign(m), 0], s.panel, .8, 0, spot); for (const a of [-w, w]) board.quad([at(a, -h, o), at(a, h, o), at(a, h, 0), at(a, -h, 0)], white, [-ny * Math.sign(a), 0, -nx * Math.sign(a)], s.panel, .7, 0, spot); }
+      const spot = [s.x - nx * IN, -(s.y - ny * IN), 0];   // a spot inside the house: with real hills the whole line stands at the level there (hills.js, LETTERED)
+      const long = this.signs.write(ink, s.text, s.face < 0 ? K.face : s.face, at, [nx, 0, -ny], { wide: s.wide, tall: s.tall * 1.02 * K.k, colour: s.colour, glow: s.night ? K.glow : 0, spot, thick: this.small ? 0 : K.thick, off: K.off, side: K.side });
+      if (s.panel) { const w = long / 2 + s.tall * .9, h = s.tall * 1.05, o = K.off - .06, n = [nx, 0, -ny]; board.quad([at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o)], white, n, s.panel, 1, 0, spot); for (const [a, b, m] of [[-w, w, h], [w, -w, -h]]) board.quad([at(a, m, o), at(b, m, o), at(b, m, 0), at(a, m, 0)], white, [0, Math.sign(m), 0], s.panel, .8, 0, spot); for (const a of [-w, w]) board.quad([at(a, -h, o), at(a, h, o), at(a, h, 0), at(a, -h, 0)], white, [-ny * Math.sign(a), 0, -nx * Math.sign(a)], s.panel, .7, 0, spot); }
     }
-    p.mesh = new THREE.Group(); p.mesh.position.set(p.x, 0, -p.y); const words = ink.mesh(this.signs.ink); words.renderOrder = 2; p.mesh.add(words); if (board.n) p.mesh.add(board.mesh(this.signs.board));
+    p.mesh = new THREE.Group(); p.mesh.position.set(p.x, 0, -p.y); const words = ink.mesh(this.ink); words.renderOrder = 2; p.mesh.add(words); if (board.n) p.mesh.add(board.mesh(this.board));
     this.object.add(p.mesh); p.list = null; this.signs.changed = true;
   }
 }
