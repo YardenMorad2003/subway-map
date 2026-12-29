@@ -11,12 +11,12 @@ const curve = (list, at) => { const u = min(max(at, 0), 1) * (list.length - 1), 
 // round: how wide the crown is from its foot to its top. limbs: how many grow from the trunk between `fork` and `top`; rise: how steeply. clumps: the ends of branches, each with `sprays` of leaves, `spray` long. droop: how far they hang.
 export const LEAST = .2, GROWN = 1.9;   // the share of sprays a tree keeps far away, and how much larger they are
 const FORMS = {
-  [AIRY]: { round: [.35, .8, 1, .98, .55], limbs: 7, fork: -.95, top: -.1, rise: .5, clumps: 74, sprays: 5, spray: .40, leaf: 0, droop: .12, trunk: .046, bark: ROUGH },
-  [PLANE]: { round: [.5, .92, 1, .86, .42], limbs: 9, fork: -.75, top: .5, rise: .35, clumps: 84, sprays: 5, spray: .35, leaf: 1, droop: .05, trunk: .058, bark: PATCHY },
-  [EGG]: { round: [.6, 1, .95, .7, .24], limbs: 10, fork: -1, top: .6, rise: .7, clumps: 84, sprays: 5, spray: .35, leaf: 2, droop: 0, trunk: .05, bark: SMOOTH },
-  [NARROW]: { round: [.55, .95, 1, .74, .25], limbs: 11, fork: -.95, top: .78, rise: .45, clumps: 74, sprays: 5, spray: .33, leaf: 5, droop: -.1, trunk: .045, bark: SMOOTH },
-  [VASE]: { round: [.22, .55, .9, 1, .62], limbs: 7, fork: -1.3, top: -1, rise: 1, clumps: 80, sprays: 5, spray: .35, leaf: 2, droop: .12, trunk: .054, bark: SMOOTH },
-  [ROUND]: { round: [.5, .92, 1, .88, .45], limbs: 9, fork: -.95, top: .25, rise: .4, clumps: 84, sprays: 5, spray: .35, leaf: 3, droop: .03, trunk: .058, bark: ROUGH },
+  [AIRY]: { round: [.28, .72, 1, 1, .72], limbs: 6, fork: -.9, top: -.2, rise: .42, clumps: 58, sprays: 5, spray: .37, leaf: 0, droop: .2, trunk: .044, bark: ROUGH },   // honey locust: a wide flat top one sees the sky through
+  [PLANE]: { round: [.42, .9, 1, .92, .5], limbs: 8, fork: -.7, top: .55, rise: .32, clumps: 84, sprays: 5, spray: .385, leaf: 1, droop: .05, trunk: .066, bark: PATCHY },   // London plane: a thick pale trunk far up into a large open crown
+  [EGG]: { round: [.66, 1, .9, .6, .16], limbs: 12, fork: -1, top: .5, rise: .82, clumps: 84, sprays: 5, spray: .385, leaf: 2, droop: -.04, trunk: .048, bark: SMOOTH },   // pear and linden: a tight egg, pointed at the top, limbs steeply up
+  [NARROW]: { round: [.5, .9, .74, .62, .2], limbs: 9, fork: -.9, top: .62, rise: .22, clumps: 58, sprays: 5, spray: .30, leaf: 5, droop: -.12, trunk: .045, bark: SMOOTH },   // ginkgo: a straight stem to the top, few stiff limbs that stick out, gaps between them
+  [VASE]: { round: [.16, .48, .86, 1, .72], limbs: 7, fork: -1.3, top: -1, rise: 1, clumps: 80, sprays: 5, spray: .35, leaf: 2, droop: .2, trunk: .054, bark: SMOOTH },   // elm and zelkova: a vase whose rim hangs over
+  [ROUND]: { round: [.74, 1, .88, .6, .2], limbs: 12, fork: -1.05, top: .58, rise: .1, clumps: 84, sprays: 5, spray: .40, leaf: 3, droop: .14, trunk: .056, bark: ROUGH },   // pin oak: a straight stem, a broad pyramid, the lowest limbs hang
   [NEEDLE]: { round: [1, .75, .5, .28, .05], bark: ROUGH },
   [SMALL]: { round: [.45, .88, 1, .9, .5], limbs: 7, fork: -1.4, top: -1.05, rise: .75, clumps: 62, sprays: 5, spray: .39, leaf: 2, droop: .08, trunk: .046, bark: SMOOTH },
 };
@@ -53,7 +53,7 @@ export function grow(kind, fit) {
   } else {
     // The trunk, and the limbs that leave it: first outwards, then up, or, in a vase, up and then outwards.
     const T = F.trunk, up = max(F.top, F.fork + .02), wander = i => [lean[0] * sin(i * 1.9), 0, lean[2] * cos(i * 1.3)], stem = [[0, -2.05, 0, T * 1.62], [0, -1.965, 0, T * 1.24], [0, -1.86, 0, T * 1.06], [...add([0, -1.45, 0], wander(1).map(v => v * .5)), T]];
-    for (let i = 0; i < 4; i++) { const t = i / 3; stem.push([...add([0, F.fork + (up - F.fork) * t, 0], wander(2 + i * .7)), T * (.92 - .7 * t * (F.top > -.9 ? 1 : .3))]); }
+    for (let i = 0; i < 4; i++) { const t = i / 3; stem.push([...add([0, F.fork + (up - F.fork) * t, 0], wander(2 + i * .7)), T * (.92 - (F.top > .4 ? .86 : .7) * t * (F.top > -.9 ? 1 : .3))]); }
     branch(stem, 10, .42, shade, 3); branch([stem[1], stem[3], stem[4], stem[7]], 5, -.42, shade);
     const bones = [], stemAt = y => { let i = 3; while (i < 6 && stem[i + 1][1] < y) i++; const t = min(max((y - stem[i][1]) / (stem[i + 1][1] - stem[i][1] + 1e-6), 0), 1); return mix(stem[i], stem[i + 1], t); };
     const bough = (a, c, b, r0, r1, n, rank, sides, mess) => { const path = []; for (let i = 0; i <= n; i++) { const t = i / n, p = mix(mix(a, c, t), mix(c, b, t), t); path.push([...(i && i < n ? add(p, some(mess)) : p), r0 + (r1 - r0) * Math.pow(t, .8)]); } branch(path, sides, rank, shade); return path; };

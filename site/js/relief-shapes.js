@@ -29,7 +29,9 @@ class Wall {
   constructor(L, id, style, c, n, peak, sx, sz, fit, by, flip) {
     let nx = 0, nz = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = c[i * 3] - c[j * 3], b = c[i * 3 + 1] - c[j * 3 + 1], d = c[i * 3 + 2] - c[j * 3 + 2]; nx += b * (c[i * 3 + 2] + c[j * 3 + 2]); nz += a * (c[i * 3 + 1] + c[j * 3 + 1]); } const l = (hypot(nx, nz) || 1) * (flip ? -1 : 1); nx /= l; nz /= l;
     Object.assign(this, { L, id, style, peak, sx, sz, nx, nz, tx: -nz, tz: nx, fit, by, bytes: [floor(fit * 64), min(63, round((fit * 64 - floor(fit * 64)) * 64)) * 4 + by, way(nx, nz), 160] }); this.w0 = (c[0] - sx) * nx + (c[2] - sz) * nz;
-    const p = this.poly = new Float64Array(n * 2); let ua = 1e9, ub = -1e9, ya = 1e9, yb = -1e9; for (let i = 0; i < n; i++) { const u = p[i * 2] = (c[i * 3] - sx) * this.tx + (c[i * 3 + 2] - sz) * this.tz, y = p[i * 2 + 1] = c[i * 3 + 1]; ua = min(ua, u); ub = max(ub, u); ya = min(ya, y); yb = max(yb, y); } Object.assign(this, { ua, ub, ya, yb });
+    // The shader counts along the direction as it is stored, in 256 steps, and `spot` may lie 30 m behind the wall: the painted windows then stand up to 40 cm to one side of where the true direction has them. So u is the shader's count, and along() says how far that is really.
+    const a = way(nx, nz) * PI / 128, qx = -Math.sin(a), qz = Math.cos(a); this.scale = qx * -nz + qz * nx || 1; this.shift = (qx * nx + qz * nz) * this.w0; const count = (x, z) => ((x - sx) * -nz + (z - sz) * nx) * this.scale + this.shift; this.count = count;
+    const p = this.poly = new Float64Array(n * 2); let ua = 1e9, ub = -1e9, ya = 1e9, yb = -1e9; for (let i = 0; i < n; i++) { const u = p[i * 2] = count(c[i * 3], c[i * 3 + 2]), y = p[i * 2 + 1] = c[i * 3 + 1]; ua = min(ua, u); ub = max(ub, u); ya = min(ya, y); yb = max(yb, y); } Object.assign(this, { ua, ub, ya, yb });
     this.dirX = round(nx * 127); this.dirZ = round(nz * 127); this.stone = 0; this.low = -1e9;
   }
   /** Is (u, y) on the wall? */
@@ -39,10 +41,11 @@ class Wall {
   across(y0, y1) { let a = -1e9, b = 1e9; for (const y of [y0, (y0 + y1) / 2, y1]) { const p = this.poly, n = p.length, x = []; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y)) x.push(p[i] + (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1])); if (x.length !== 2) return null; a = max(a, min(x[0], x[1])); b = min(b, max(x[0], x[1])); } return b - a > .3 ? [a, b] : null; }
   /** From where to where the wall goes up between u0 and u1, if it is one piece there. */
   up(u0, u1) { let a = -1e9, b = 1e9; for (const u of [u0, (u0 + u1) / 2, u1]) { const p = this.poly, n = p.length, y = []; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((p[i] > u) !== (p[j] > u)) y.push(p[i + 1] + (p[j + 1] - p[i + 1]) * (u - p[i]) / (p[j] - p[i])); if (y.length !== 2) return null; a = max(a, min(y[0], y[1])); b = min(b, max(y[0], y[1])); } return b - a > .5 ? [a, b] : null; }
+  along(u) { return (u - this.shift) / this.scale; }
   /** A corner: on the wall at (u, y), `o` metres out. */
   corner(u, y, o, row, bytes, rank, tone, below) {
     const L = this.L; if (L.n === L.size) L.room(L.size * 2); const k = L.n++, b = clamp(round((below ?? (bytes === this.bytes ? this.peak - y : max(2, this.peak - y))) / 2), 0, 255);   // a face with the wall's pattern must also know how far below the top of the wall it is, for the ledge painted there
-    L.plane[k * 3] = this.sx + this.tx * u + this.nx * this.w0; L.plane[k * 3 + 1] = y; L.plane[k * 3 + 2] = this.sz + this.tz * u + this.nz * this.w0; L.out[k] = o; L.dir[k * 2] = this.dirX; L.dir[k * 2 + 1] = this.dirZ; L.rank[k] = rank;
+    const s = this.along(u); L.plane[k * 3] = this.sx + this.tx * s + this.nx * this.w0; L.plane[k * 3 + 1] = y; L.plane[k * 3 + 2] = this.sz + this.tz * s + this.nz * this.w0; L.out[k] = o; L.dir[k * 2] = this.dirX; L.dir[k * 2 + 1] = this.dirZ; L.rank[k] = rank;
     L.wall.set(bytes, k * 4); L.look[k * 4] = tone; L.look[k * 4 + 1] = b; L.look[k * 4 + 2] = row & 255; L.look[k * 4 + 3] = row >> 8; L.spot[k * 2] = this.sx; L.spot[k * 2 + 1] = this.sz; return k;
   }
   /** Four corners (u, y, out) against the clock seen from outside. `side` 0: it wears the wall's pattern, if `row` is the wall's; all others are plain. The sides of a block get the light of the wall itself and a darker tone,
@@ -123,7 +126,7 @@ export class Reliefs {
   build(i, x, y, h, reach = REACH, fine = FINE) {
     const L = new Lists(), ex = x, ez = -y, tall = this.box[i * 5 + 4];
     this.walls(i, L, w => {
-      const eu = (ex - w.sx) * w.tx + (ez - w.sz) * w.tz, ew = (ex - w.sx) * w.nx + (ez - w.sz) * w.nz - w.w0; if (ew < -.5 || ew > reach) return;   // from behind nobody sees it
+      const eu = w.count(ex, ez), ew = (ex - w.sx) * w.nx + (ez - w.sz) * w.nz - w.w0; if (ew < -.5 || ew > reach) return;   // from behind nobody sees it
       const far = sqrt(reach * reach - ew * ew), ua = max(w.ua, eu - far), ub = min(w.ub, eu + far), ya = max(w.ya, h - far), yb = min(w.yb, h + far); if (ub - ua < .3 || yb - ya < .3) return;
       const r = this.read(w), { cx, cy, start, bz, bw, wall, own, masonry } = r, gap = (u, y_) => hypot(u - eu, y_ - h, ew), close = (u, y_) => gap(u, y_) < fine, lies = y_ => y_ > h ? 'b' : 't', windows = w.fit >= .01 && r.kind < 2;
       const trim = () => { let c = wall.slice(0, 3).map(v => min(v * 1.12 + .02, .8)); if (r.bricks) { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; c = c.map((v, k) => v * .4 + l * [1.06, 1, .86][k] * 1.05 * .6); } c[1] = max(c[1], c[0] * .6); return this.row(w.id, c); };
@@ -181,7 +184,7 @@ export class Reliefs {
     for (let i = 0, n = this.list.length; i < n; i++) { if (this.skip[i] || this.box[i * 5 + 4] > 34 || this.box[i * 5 + 4] < 12.5) continue; let wide = 0; const found = [];
       this.walls(i, L, w => { const r = this.read(w); if (!(r.old && (r.same || r.plain)) || w.fit < .01 || w.peak < 12.5 || w.peak > 27 || w.ub - w.ua < 5.5 || w.yb - w.ya < 7 || w.ya > 9 || r.cy < 2.7 || r.cy > 4.6) return; const luck = fract(r.own * 41.3 + this.scatter(round(w.sx), round(w.sz)));
         if (luck > (r.bricks ? .45 : .18)) return; const cols = this.columns(w, r, w.ua, w.ub).filter(c => !c[2] && c[0] > w.ua + .2 && c[1] < w.ub - .2); if (cols.length < 2) return; const at = min(cols.length - 2, floor(cols.length * (luck * 2 % 1 < .5 ? .3 : .6))), a = cols[at], b = cols[at + 1], long = b[1] - a[0] + .5, s = (a[0] + b[1]) / 2; if (long < 2.4 || long > 6.2) return;
-        const tone = luck * 7 % 1 < .7 ? [.018, .018, .02] : luck * 7 % 1 < .85 ? [.05, .012, .01] : [.10, .10, .095], X = w.sx + w.tx * s + w.nx * (w.w0 + .04), Z = w.sz + w.tz * s + w.nz * (w.w0 + .04), turn = atan2(-w.nz, w.nx), rows = []; let first = true, nr = 0;
+        const tone = luck * 7 % 1 < .7 ? [.018, .018, .02] : luck * 7 % 1 < .85 ? [.05, .012, .01] : [.10, .10, .095], real = w.along(s), X = w.sx + w.tx * real + w.nx * (w.w0 + .04), Z = w.sz + w.tz * real + w.nz * (w.w0 + .04), turn = atan2(-w.nz, w.nx), rows = []; let first = true, nr = 0;
         for (let j = ceil((4.6 - r.start) / r.cy - r.bz); ; j++, nr++) { const up = r.start + r.cy * (j + r.bz) - .06; if (up + 1.1 > w.peak - 1.2) break; if (up < 4.6 || !w.holds(s - long / 2, s + long / 2, up, up + 1)) continue; const top = up + r.cy + 1.1 > w.peak - 1.2; rows.push([ESCAPE, X, -Z, up, turn, 1, r.cy, nr % 2 ? -long : long, floor((top ? .7 : .2) * 255.99), pack(tone)]);
           if (first && w.ya > 3.2) { first = false; const e = (nr % 2 ? 1 : -1) * (long / 2 - .45); rows.push([LADDER, X + w.tx * e, -(Z + w.tz * e), up, turn, 1, 1, 1, floor(.5 * 255.99), pack(tone)]); } }
         if (rows.length > 1 && w.ub - w.ua > wide) { wide = w.ub - w.ua; found.length = 0; found.push(...rows); } });   // one to a building, on its widest front
