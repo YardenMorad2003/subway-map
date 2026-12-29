@@ -324,3 +324,4 @@ export class Viaduct {
     this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy;
   }
 }
+export { edge, FLOOR };

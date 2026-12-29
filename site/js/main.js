@@ -6,6 +6,7 @@ import { join, isRail } from './rail.js';
 import { Live } from './live.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
+import { platformLife } from './platform-life.js';
 import { Cuts } from './cuts.js';
 import { City } from './city.js';
 import { TwoShadows, mood, setLight, blueness } from './light.js';
@@ -371,7 +372,7 @@ function realism(ms, dt, D, force) {
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); cuts.update(camera, real); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
-  city.life.update(camera, fine, sunny() ? 11 : S.hour);
+  platformLife(city.life.moves, tracks?.viaduct); city.life.update(camera, fine, sunny() ? 11 : S.hour);
   city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : city.modest ? 40 : 0, city.life.object.visible ? city.life.moves.far : city.modest ? 40 : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D, sunny() ? 11 : S.hour); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }

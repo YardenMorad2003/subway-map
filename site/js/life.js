@@ -125,7 +125,7 @@ export class Life {
       if (dark) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
     for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
-      const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > near || !sees(x, z, 2 + d * .04)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
+      const x = v.x, z = -v.y, high = v.up > 2 ? v.up : 0, d = Math.hypot(x - p.x, z - p.z, p.y - high); if (d > near || !sees(x, z, 2 + d * .04 + high)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
       if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50)], n * 4); }
     }
     let faces = 0; for (const k of this.kinds.values()) { k.far.all = k.far.n; faces += k.near.n * k.near.faces + k.far.n * k.far.faces; } for (let i = 0; i < late.length; i += 3) { const m = late[i], n = m.n; m.n = m.all; add(m, late[i + 1], late[i + 2], 255); m.all = m.n; m.n = n; }

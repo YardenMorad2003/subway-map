@@ -182,7 +182,7 @@ export function trainMaterial(kind, signs, shared, reach) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PAINT}`).replace('#include <color_fragment>', `
         int made = int(vTint.a + .5); vec3 p = vP, base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.), line = vColor.rgb, ray = normalize(vRay); float shine = 0., bump = 0., glass = 0., night = 1. - uDay, ends = floor(vOwn.x + .5), seed = floor(vOwn.w + .5);
         vec3 fw = fwidth(p); float fine = max(length(fw.yz), .001), wide = max(length(fw.xy), .001), far = smoothstep(.46, .96, vD / uReach), flute = 0.;
-        const vec3 STEEL = vec3(.50, .515, .525); vec3 steel = STEEL * (.95 + .08 * chance(vec2(floor(p.z / 1.45), seed)));
+        const vec3 STEEL = vec3(.40, .412, .42); vec3 steel = STEEL * (.95 + .08 * chance(vec2(floor(p.z / 1.45), seed)));
         if (made == 1) {
           vec3 at = along(p.z); float y = p.y, a = fine * .6, door = soft(abs(at.x) - uHalf, a) * step(y, 3.02) * step(1.08, y), belt = 1.80; base = steel; shine = .52;
           bool engine = uStyle > 6.5 && uStyle < 7.5, two = uStyle > 4.5 && uStyle < 5.5;
@@ -225,7 +225,7 @@ export function trainMaterial(kind, signs, shared, reach) {
             float hy = uStyle > 6.5 && uStyle < 7.5 ? 1.32 : 1.40; vec2 l = vec2(abs(x) - (uW - .30), y - hy); float bulb = length(l) - .095, bulb2 = length(l + vec2(.25, 0.)) - .095, bezel = min(bulb, bulb2) - .035; base = mix(base, vec3(.03), soft(bezel, a)); vec3 lamp = nose ? vec3(1.5, 1.42, 1.18) : vec3(1.25, .05, .03);
             glow += lamp * (soft(bulb, a) + soft(bulb2, a) * (nose ? 1. : .0)); if (!nose) base = mix(base, vec3(.5), soft(bulb2, a)); if (nose) base = mix(base, vec3(.25, .01, .01), soft(length(l + vec2(.47, 0.)) - .05, a)); }
         } else if (made == 3) {
-          float r = p.x * 6.2832 / .16, keep = 1. - smoothstep(.03, .09, fw.x + fw.z * .2); base = steel * .80; base *= 1. - .16 * keep * (1. + sin(r)); base *= .86 + .14 * smoothstep(.0, 1., chance(vec2(floor(p.z * 2.), floor(p.x * 3.) + seed))) * keep + .0; base = mix(base, line, .10); shine = .22;
+          float r = p.x * 6.2832 / .16, keep = 1. - smoothstep(.03, .09, fw.x + fw.z * .2); base = steel * .50 * vec3(1., .97, .93); base *= 1. - .16 * keep * (1. + sin(r)); base *= .86 + .14 * smoothstep(.0, 1., chance(vec2(floor(p.z * 2.), floor(p.x * 3.) + seed))) * keep + .0; base = mix(base, line, .06); shine = .10;
         } else if (made == 4) shine = .25;
         // Further off a car turns into the plain one in the colour of its line.
         if (far > 0. && made < 4) { vec3 o = made == 2 ? base : made == 3 ? line : mix(mix(line, vec3(.78), .16), vec3(.045, .055, .07), .36 * step(1.7, p.y)); base = mix(base, o, far); if (made != 2) glow *= 1. - far * uDay; shine *= 1. - far; }
