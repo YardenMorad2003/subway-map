@@ -52,4 +52,4 @@ export function spared(walls, cell) {
 }
 
 /** Does a sign at (x, y) hang where a famous building wants none? */
-export const hushed = (x, y) => FAMOUS.some(({ quiet: q, ...p }) => { if (!q || Math.abs(x - p.x) + Math.abs(y - p.y) > 2 * p.r) return false; const a = p.turn * Math.PI / 180, dx = x - p.x, dy = y - p.y, u = dx * Math.cos(a) + dy * Math.sin(a), v = dy * Math.cos(a) - dx * Math.sin(a); return u > q[0] && v > q[1] && u < q[2] && v < q[3]; });
+export const hushed = (x, y) => FAMOUS.some(p => { const q = p.quiet; if (!q || Math.abs(x - p.x) + Math.abs(y - p.y) > 2 * p.r) return false; const a = p.turn * Math.PI / 180, dx = x - p.x, dy = y - p.y, u = dx * Math.cos(a) + dy * Math.sin(a), v = dy * Math.cos(a) - dx * Math.sin(a); return u > q[0] && v > q[1] && u < q[2] && v < q[3]; });

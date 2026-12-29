@@ -18,19 +18,20 @@ extern void *__libc_malloc(size_t); extern void __libc_free(void*); extern void 
 typedef struct { void *st[DEPTH]; int n; long live, peak, count; unsigned long h; } site_t;
 static site_t sites[NS]; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static __thread int in; static long small_live, big_live;
 #define NP 1048576
-static struct { void *p; int s; size_t n; } ptrs[NP];
-static __thread long acc;
+static struct { void *p; int s; long n; } ptrs[NP];
+static __thread long acc; static __thread int sampled;
 static void note(void *p, size_t n) {
-  if (!p) return; if (n < MIN) { __sync_fetch_and_add(&small_live, malloc_usable_size(p)); acc += n; if (acc < 65536) return; acc -= 65536; n = 65536; }
+  if (!p) return; if (n < MIN) { __sync_fetch_and_add(&small_live, malloc_usable_size(p)); acc += n; if (acc < 65536) return; acc -= 65536; n = 65536; sampled = 1; }
   if (in) return; in = 1; void *st[DEPTH + 2]; int k = backtrace(st, DEPTH + 2); unsigned long h = 1469598103934665603UL; for (int i = 2; i < k; i++) h = (h ^ (unsigned long)st[i]) * 1099511628211UL;
   pthread_mutex_lock(&mu); unsigned i = h % NS; for (int t = 0; t < NS; t++, i = (i + 1) % NS) { if (!sites[i].h) { sites[i].h = h; sites[i].n = k - 2; memcpy(sites[i].st, st + 2, sizeof(void*) * (k - 2)); break; } if (sites[i].h == h) break; }
-  sites[i].live += n; sites[i].count++; if (sites[i].live > sites[i].peak) sites[i].peak = sites[i].live; big_live += n;
-  unsigned j = ((unsigned long)p >> 4) % NP; for (int t = 0; t < NP; t++, j = (j + 1) % NP) if (!ptrs[j].p || ptrs[j].p == (void*)1) { ptrs[j].p = p; ptrs[j].s = i; ptrs[j].n = n; break; }
+  sites[i].live += n; sites[i].count++; if (sites[i].live > sites[i].peak) sites[i].peak = sites[i].live; if (!sampled) big_live += n;
+  unsigned j = ((unsigned long)p >> 4) % NP; for (int t = 0; t < NP; t++, j = (j + 1) % NP) if (!ptrs[j].p || ptrs[j].p == (void*)1) { ptrs[j].p = p; ptrs[j].s = i; ptrs[j].n = sampled ? -(long)n : n; break; }
+  sampled = 0;
   pthread_mutex_unlock(&mu); in = 0;
 }
 static void gone(void *p) {
   if (!p) return; size_t u = malloc_usable_size(p); if (u < MIN) { __sync_fetch_and_sub(&small_live, u); unsigned j = ((unsigned long)p >> 4) % NP; int hit = 0; for (int t = 0; t < NP; t++, j = (j + 1) % NP) { void *q = ptrs[j].p; if (!q) break; if (q == p) { hit = 1; break; } } if (!hit) return; }
-  pthread_mutex_lock(&mu); unsigned j = ((unsigned long)p >> 4) % NP; for (int t = 0; t < NP; t++, j = (j + 1) % NP) { if (!ptrs[j].p) break; if (ptrs[j].p == p) { sites[ptrs[j].s].live -= ptrs[j].n; big_live -= ptrs[j].n; ptrs[j].p = (void*)1; break; } }
+  pthread_mutex_lock(&mu); unsigned j = ((unsigned long)p >> 4) % NP; for (int t = 0; t < NP; t++, j = (j + 1) % NP) { if (!ptrs[j].p) break; if (ptrs[j].p == p) { long n = ptrs[j].n; if (n < 0) sites[ptrs[j].s].live += n; else { sites[ptrs[j].s].live -= n; big_live -= n; } ptrs[j].p = (void*)1; break; } }
   pthread_mutex_unlock(&mu);
 }
 void *malloc(size_t n) { void *p = __libc_malloc(n); note(p, n); return p; }
