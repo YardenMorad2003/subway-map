@@ -270,7 +270,7 @@ BARE = 'Yankee Stadium', 'Metropolitan Museum'   # no parapets there
 
 
 def alike(some, wide=1.):
-    """Walls that look the same share a row of the table of styles, which has room for 8,192: each wall of these buildings takes the nearest one there is, if nobody could tell the two apart.
+    """Walls that look the same share a row of the table of styles, which has room for 16,384: each wall of these buildings takes the nearest one there is, if nobody could tell the two apart.
     build.py's thrifty() does it for all areas together, but has to go up to 1.7 times as far to stay within its 150 rows, and then small windows become large ones."""
     from build import ALIKE
     area = {}
