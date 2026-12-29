@@ -29,6 +29,7 @@ import { Persons } from './persons.js';
 import { Planes } from './planes.js';
 import { Careful } from './careful.js';
 import { LADDER, Pace } from './pace.js';
+import { Sooner } from './sooner.js';
 import { Ready } from './ready.js';
 import { breath } from './helper.js';
 import { touch, small } from './small.js';
@@ -283,6 +284,8 @@ function panel(now) {
 // --- frame -----------------------------------------------------------------------------
 let lens = 40, sharp = 0, whole = 0, turn = 0, late = 0;
 /** On a slow device the detail follows the time each picture takes, down and up again: see pace.js. Only pictures of the realistic look count, while the map moves and nothing is loading. */
+/** Phones: shapes nobody has looked at yet go to the graphics card a few at a time, so that their lists do not wait on the page (sooner.js). */
+const sooner = small ? new Sooner(scene) : null;
 const pace = new Pace(step => { if (whole) pixels(Math.max(Math.min(whole, .75), whole * step.pixels)); city.spare(Math.min(step.share, careful.level ? .5 : 1)); S.still = performance.now(); },
   () => { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); });
 const moving = ms => !!(S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500) && S.look === 'real' && city.earth.amount >= .9 && !params.has('look') && !city.earth.waiting && city.inbox.length < 8 && !document.hidden;
@@ -350,7 +353,7 @@ function frame(ms, force) {
   city.boats.update(S.hour * 3600, city.wind.value, camera, D, city.earth.amount > .5 && !city.earth.quiet);
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
   city.shore.update(camera, D, city.earth.amount > .5 && !city.earth.quiet, city.earth.amount * 2 - 1);
-  const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
+  const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
   const s = $('sheet'), streets = [], behind = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) if (city.apart(c, controls.target.x, -controls.target.z) < D * 1.1 + 200) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !behind(n))) streets.push(n);
   streets.sort((a, b) => b.major - a.major);
@@ -613,7 +616,7 @@ async function start() {
   city = new City('data/', small, renderer); if (hills) hills.city = city; city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   await breath(); net = new Network(a); get('data/under.json').then(v => tunnels(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
-  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); get('data/cuts.json').then(v => { cuts.build(v, net); S.still = performance.now(); }).catch(e => console.warn('Open cuts did not load', e)); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
+  await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); get('data/cuts.json').then(v => { cuts.build(v, net); S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.object, cuts.object); ready.minor = new Set([city.shore, city.boats, city.farCars, city.places, city.grounds].map(v => v?.object)); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
   week = new Week($('week'), timetable, clockNow(), on => {
     $('clock').setAttribute('aria-expanded', String(on)); S.trains.clear(); S.list = []; ticked = -1; lightAt = -1e9;
@@ -626,7 +629,7 @@ async function start() {
   await Promise.all([(params.has('still') ? Promise.all([rails, city.water.waves]) : land).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);

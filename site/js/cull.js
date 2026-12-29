@@ -24,11 +24,13 @@ export class Tiled {
       let at = 0; const sorted = new Uint32Array(all.length), tiles = [...lists.values()].sort((a, b) => a.key - b.key); for (const t of tiles) { t.at = at; at += t.count; } for (let i = 0; i < all.length; i += 3) { if (l.key !== keys[i / 3]) l = lists.get(keys[i / 3]); sorted[l.at++] = all[i]; sorted[l.at++] = all[i + 1]; sorted[l.at++] = all[i + 2]; }
       for (const { key, count, at } of tiles) this.tiles.push({ key, box: boxOf(p, sorted, undefined, at - count, at), start: at - count, count }); g.setIndex(once(new THREE.BufferAttribute(sorted, 1)));
     }
-    this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
+    this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.bridge = 0; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
   }
-  /** Draw the tiles for which `sees(box)` is true. */
-  pick(sees) {
-    const { used, all } = this; used.length = 0; let last = null; for (const t of this.tiles) { if (!sees(t.box)) continue; if (last && last.start + last.count === t.start) { last.count += t.count; continue; } last = all[used.length]; last.start = t.start; last.count = t.count; used.push(last); } this.mesh.geometry.groups = used;
+  /** Draw the tiles for which `sees(box)` is true. Where `bridge` is set, a gap of up to so many numbers between two runs is drawn with them: a few triangles out of sight cost less than another call.
+   *  Never across a tile for which `never(box)` is true: something else is drawn in its place. */
+  pick(sees, never) {
+    const { used, all, bridge } = this; used.length = 0; let last = null;
+    for (const t of this.tiles) { if (never?.(t.box)) { last = null; continue; } if (!sees(t.box)) continue; if (last && t.start - last.start - last.count <= bridge) { last.count = t.start + t.count - last.start; continue; } last = all[used.length]; last.start = t.start; last.count = t.count; used.push(last); } this.mesh.geometry.groups = used;
   }
   /** The same triangles in blocks of 8 by 8 tiles, as meshes of their own that share the buffers: for a picture that needs one place only (lawns.js). */
   parts() {

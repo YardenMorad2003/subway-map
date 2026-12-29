@@ -10,24 +10,26 @@
 import * as THREE from 'three';
 
 const { min, max, abs, hypot, ceil } = Math;
-const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7;
+const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, RAIL = 0, HIGHWAY = 2;
 const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1., 0., 1.)';   // metres: beyond this the map is as flat as before; a bridge's depth; the low wall on the rim; the colour that marks an opening for hills.js
 
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
+/** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
+let known; export const sunk = new Promise(r => { known = r; });
 
 /** One cut: its line and what was measured every 20 m. */
 class Run {
-  constructor([half, v, bridges, ends]) {
-    this.half = half; this.ends = ends; const n = this.n = v.length / 9; this.p = []; this.cum = [0];
-    for (let i = 0; i < n; i++) { const o = i * 9; this.p.push({ x: v[o] / 10, y: v[o + 1] / 10, d: v[o + 2] / 10, fl: v[o + 3] / 10, tl: v[o + 4] / 10, fr: v[o + 5] / 10, tr: v[o + 6] / 10, ll: v[o + 7], lr: v[o + 8] }); if (i) this.cum.push(this.cum[i - 1] + hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y)); }
+  constructor([half, v, bridges, ends, kind = RAIL, lanes = null]) {
+    this.half = half; this.ends = ends; this.kind = kind; const n = this.n = v.length / 9; this.p = []; this.cum = [0];
+    for (let i = 0; i < n; i++) { const o = i * 9; this.p.push({ c: lanes ? [0, 1, 3, 4].map(k => lanes[i * 6 + k] / 10) : [0, 0, 0, 0], n: lanes ? lanes[i * 6 + 2] + 10 * lanes[i * 6 + 5] : 0, x: v[o] / 10, y: v[o + 1] / 10, d: v[o + 2] / 10, fl: v[o + 3] / 10, tl: v[o + 4] / 10, fr: v[o + 5] / 10, tr: v[o + 6] / 10, ll: v[o + 7], lr: v[o + 8] }); if (i) this.cum.push(this.cum[i - 1] + hypot(this.p[i].x - this.p[i - 1].x, this.p[i].y - this.p[i - 1].y)); }
     this.length = this.cum[n - 1]; this.bridges = []; for (let k = 0; k < bridges.length; k += 3) this.bridges.push([max(.5, bridges[k] - bridges[k + 1]), min(this.length - .5, bridges[k] + bridges[k + 1]), bridges[k + 2]]);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of this.p) { x0 = min(x0, p.x); y0 = min(y0, p.y); x1 = max(x1, p.x); y1 = max(y1, p.y); } this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2; this.r = hypot(x1 - x0, y1 - y0) / 2 + 60;
   }
   /** The middle of the tracks s metres along; runs straight on beyond both ends. */
   at(s) {
     let i = 0; while (i < this.n - 2 && this.cum[i + 1] <= s) i++; const a = this.p[i], b = this.p[i + 1], L = this.cum[i + 1] - this.cum[i] || 1, t = (s - this.cum[i]) / L, c = max(0, min(1, t)), mix = k => a[k] + (b[k] - a[k]) * c, tx = (b.x - a.x) / L, ty = (b.y - a.y) / L;
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx, ty, d: mix('d'), fl: mix('fl'), fr: mix('fr'), tl: a.tl && b.tl ? mix('tl') : 0, tr: a.tr && b.tr ? mix('tr') : 0, ll: min(a.ll, b.ll), lr: min(a.lr, b.lr) };
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx, ty, c: a.n === b.n ? a.c.map((v, k) => v + (b.c[k] - v) * c) : c < .5 ? a.c : b.c, n: c < .5 ? a.n : b.n, d: mix('d'), fl: mix('fl'), fr: mix('fr'), tl: a.tl && b.tl ? mix('tl') : 0, tr: a.tr && b.tr ? mix('tr') : 0, ll: min(a.ll, b.ll), lr: min(a.lr, b.lr) };
   }
   /** Where the cut is cut across: every 20 m, and along both edges of each bridge, which lie askew as their street does. */
   sections() {
@@ -41,17 +43,17 @@ class Run {
 
 /** Collects faces of four corners. */
 class Faces {
-  constructor(ox, oy) { this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.a = []; this.i = []; }
+  constructor(ox, oy) { this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.a = []; this.r = []; this.i = []; }
   /** Corners in turn: [x, y, height]. `to`: about where it faces, [x, y, up]. at: two numbers for each corner; kind and w as in the shader. */
-  face(q, to, at, kind, w = 0) {
+  face(q, to, at, kind, w = 0, road = null) {
     const [a, b, c] = [q[0], q[1], q[2]].map(v => [v[0], v[2], -v[1]]), far = q[3] ? [q[3][0], q[3][2], -q[3][1]] : null; let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     if (far && hypot(ux, uy, uz) < 1e-4) { ux = far[0] - a[0]; uy = far[1] - a[1]; uz = far[2] - a[2]; [ux, uy, uz, vx, vy, vz] = [vx, vy, vz, ux, uy, uz]; }
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = hypot(nx, ny, nz); if (!l) return; nx /= l; ny /= l; nz /= l; const out = nx * to[0] + ny * to[2] - nz * to[1] >= 0, k = this.p.length / 3; if (!out) { nx = -nx; ny = -ny; nz = -nz; }
-    q.forEach((v, j) => { this.p.push(v[0] - this.ox, v[2], -(v[1] - this.oy)); this.n.push(nx, ny, nz); this.a.push(at[j][0], at[j][1], kind, w); });
+    q.forEach((v, j) => { this.p.push(v[0] - this.ox, v[2], -(v[1] - this.oy)); this.n.push(nx, ny, nz); this.a.push(at[j][0], at[j][1], kind, w); const c = road?.[j]; this.r.push(c ? c[0] : 0, c ? c[1] : 0, c ? c[2] : 0, c ? c[3] : 0); });
     if (out) this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); else this.i.push(k, k + 2, k + 1, k, k + 3, k + 2);
   }
   geometry(plain = false) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.p), 3)); if (!plain) { g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => Math.round(v * 127)), 3, true)); g.setAttribute('at', new THREE.BufferAttribute(Float32Array.from(this.a), 4)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.p), 3)); if (!plain) { g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => Math.round(v * 127)), 3, true)); g.setAttribute('at', new THREE.BufferAttribute(Float32Array.from(this.a), 4)); g.setAttribute('road', new THREE.BufferAttribute(Float32Array.from(this.r), 4)); }
     g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); return g;
   }
 }
@@ -65,8 +67,8 @@ export class Cuts {
     this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.runs = []; this.far = reach;
     const m = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), uniforms = { uDay: shared.uDay, uCutFar: this.far };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 at; varying vec4 vAt; varying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = at; vPlace = (modelMatrix * vec4(position, 1.)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay, uCutFar; varying vec4 vAt; varying vec3 vPlace;\n${NOISE}`).replace('#include <color_fragment>', `
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 at, road; varying vec4 vAt, vRoad; varying vec3 vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = at; vRoad = road; vPlace = (modelMatrix * vec4(position, 1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay, uCutFar; varying vec4 vAt, vRoad; varying vec3 vPlace;\n${NOISE}`).replace('#include <color_fragment>', `
         if (distance(vPlace, cameraPosition) > uCutFar) discard;
         int kind = int(vAt.z + .5); vec2 q = vAt.xy, fw = fwidth(q); float a = max(max(fw.x, fw.y), .002), near = 1. - smoothstep(.05, .3, a), grime = cloud(vec2(vPlace.x + vPlace.z, vPlace.y * 2.) * .45), grain = mix(.5, chance(floor(vPlace.xz * 14.) + floor(vPlace.y * 14.)), 1. - smoothstep(.03, .12, a)); vec3 base = vec3(.5);
         if (kind == ${FLOOR}) {   // q: metres to the left of the line, metres along it. w: half the width of the tracks
@@ -84,7 +86,7 @@ export class Cuts {
           if (kind == ${WALL}) { base *= 1. - .30 * line(mod(q.x, 6.) - 3., .012, a) * step(a, .1); base = mix(base, vec3(.22, .24, .17), smoothstep(1.6 + damp, .1, q.y) * .5); base = mix(base, vec3(.30, .26, .21), .35 * smoothstep(vAt.w - .5 - damp, vAt.w, q.y)); }   // joints, the damp green foot, rust from the rim
           if (kind == ${PARAPET}) base *= 1.06 - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1);
           if (kind == ${UNDER}) base *= .5;
-          if (kind == ${PORTAL}) { float t = vAt.w > 6. ? (abs(q.x) < 4. ? 2. : 6.) : 2., u = abs(abs(q.x) - t), arch = 4.6 - 1.1 * smoothstep(1.0, 2.1, u) * smoothstep(1.0, 2.1, u); base = mix(vec3(.012, .012, .014), base, smoothstep(0., .12, max(u - 2.1, q.y - arch))); base *= 1. - .25 * line(q.y - 5., .05, a); }
+          if (kind == ${PORTAL}) { float t = vAt.w > 6. ? (abs(q.x) < 4. ? 2. : 6.) : 2., u = abs(abs(q.x) - t), arch = 4.6 - 1.1 * smoothstep(1.0, 2.1, u) * smoothstep(1.0, 2.1, u); if (vAt.w < 0.) { u = min(vRoad.y > .5 ? abs(q.x - vRoad.x) - vRoad.y * .5 + 1.3 : 9., vRoad.w > .5 ? abs(q.x - vRoad.z) - vRoad.w * .5 + 1.3 : 9.); arch = 4.7; } base = mix(vec3(.012, .012, .014), base, smoothstep(0., .12, max(u - 2.1, q.y - arch))); base *= 1. - .25 * line(q.y - 5., .05, a); }
         } else if (kind == ${SLOPE}) {   // weeds, earth and rubbish on a bank
           float g = cloud(vPlace.xz * .33), fine = cloud(vPlace.xz * 2.3 + vPlace.y);
           base = mix(vec3(.12, .17, .07), vec3(.20, .23, .11), g) * (.7 + .6 * fine * near + .3 * (1. - near)); base = mix(base, vec3(.23, .2, .15), smoothstep(.6, .85, cloud(vPlace.xz * .12 + 3.)) * .7); base *= .9 + .2 * grain;
@@ -92,6 +94,13 @@ export class Cuts {
           float up = step(${DECK.toFixed(2)}, q.y), rib = line(mod(q.x, 1.6) - .8, .035, a) * step(a, .08), flange = max(line(q.y - .04, .04, a), line(q.y - ${(DECK - .04).toFixed(2)}, .04, a));
           vec3 steel = vec3(.19, .24, .22) * (.75 + .35 * grime); steel *= 1. + .25 * rib * near - .18 * flange; steel = mix(steel, vec3(.30, .15, .08), smoothstep(.7, .95, cloud(vec2(q.x * 2.3, q.y * .7))) * .5);
           vec3 stone = vec3(.42, .405, .375) * (.82 + .26 * grime) * (1. - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1)); base = mix(steel, stone, up);
+        } else if (kind == ${ROAD}) {   // q: metres to the left of the line, metres along it. vRoad: where its two carriageways lie and how wide they are; w: their lanes, the second times ten
+          float wear = cloud(vPlace.xz * .16), fine = cloud(vPlace.xz * 1.9), lanes2 = floor(vAt.w / 10. + .01), lanes1 = vAt.w - lanes2 * 10.; base = mix(vec3(.060, .062, .066), vec3(.092, .092, .09), wear) * (.82 + .36 * grain) * (.9 + .2 * fine);
+          float both = step(.5, vRoad.w), mid = (vRoad.x + vRoad.z) * .5; vec3 white = vec3(.62, .62, .58), yellow = vec3(.62, .46, .07); float seen = 1. - smoothstep(.5, 1.6, fw.x);
+          for (int k = 0; k < 2; k++) { float o = k == 0 ? vRoad.x : vRoad.z, w = k == 0 ? vRoad.y : vRoad.w, n = max(1., k == 0 ? lanes1 : lanes2); if (w < .5) continue; float lane = min(3.65, (w - 1.) / n), e = n * lane * .5, u = q.x - o, inner = both > .5 ? sign(mid - o) : 1.;
+            base = mix(base, base * .8, (1. - smoothstep(.2, .7, abs(abs(mod(u + e, lane) - lane * .5) - lane * .26))) * step(abs(u), e) * .5);   // darker where the wheels run
+            base = mix(base, white, line(u + inner * e, .07, a) * seen * .9); base = mix(base, yellow, line(u - inner * e, .07, a) * seen * .9);
+            float dash = step(mod(q.y, 12.), 3.) * (1. - smoothstep(1.5, 4., fw.y)) + .3 * smoothstep(1.5, 4., fw.y); if (abs(u) < e - .5) base = mix(base, white, line(mod(u + e + lane * .5, lane) - lane * .5, .06, a) * dash * seen * .9); }
         } else if (kind == ${PLATFORM}) {   // q: metres along, metres across from the edge. w: 1 the top, 0 its side
           base = vec3(.36, .35, .33) * (.84 + .22 * grime); if (vAt.w > .5) { base = mix(base, vec3(.62, .48, .10), line(q.y - .38, .22, a)); base *= 1. - .25 * line(mod(q.x, 1.8) - .9, .01, a) * step(a, .08); } else base *= .7;
         }
@@ -99,6 +108,8 @@ export class Cuts {
     this.lidMaterial = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: 'varying vec3 vPlace; void main() { vPlace = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.); }', fragmentShader: 'uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(0.); }' });
     this.holeMaterial = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: this.lidMaterial.vertexShader, fragmentShader: `uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(${KEY}, 1.); }` }); this.holeMaterial.flat = true;
   }
+  /** Without the file nobody has to wait for it. */
+  none() { known(null); }
   build(data, net) {
     const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
@@ -106,7 +117,9 @@ export class Cuts {
       const cross = S.map(({ s, k }) => { const c = r.at(s), spot = (off, h, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off, h]; }; return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
       for (let i = 0; i + 1 < S.length; i++) {
         const A = cross[i], B = cross[i + 1], covered = !!S[i].covered, s0 = A.s, s1 = B.s, quad = (to, kind, w, ...c) => f.face(c.map(([e, off, h]) => e.spot(off, h)), to, c.map(v => v[3]), kind, w);
-        quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
+        if (r.kind === HIGHWAY) { f.face([A.spot(A.fl, -A.d), B.spot(B.fl, -B.d), B.spot(-B.fr, -B.d), A.spot(-A.fr, -A.d)], up, [[A.fl, s0], [B.fl, s1], [-B.fr, s1], [-A.fr, s0]], ROAD, A.n, [A.c, B.c, B.c, A.c]);
+          if (A.c[3] && B.c[3] && A.n === B.n && abs(A.c[0] - A.c[2]) > A.c[1] / 2 + A.c[3] / 2 + .2) { const ma = (A.c[0] + A.c[2]) / 2, mb = (B.c[0] + B.c[2]) / 2, H = .82; for (const [q, to] of [[1, A.left], [-1, A.right]]) quad(to, PARAPET, H, [A, ma + q * .3, -A.d, [s0, 0]], [B, mb + q * .3, -B.d, [s1, 0]], [B, mb + q * .1, -B.d + H, [s1, H]], [A, ma + q * .1, -A.d + H, [s0, H]]); quad(up, PARAPET, H, [A, ma + .1, -A.d + H, [s0, H]], [B, mb + .1, -B.d + H, [s1, H]], [B, mb - .1, -B.d + H, [s1, H]], [A, ma - .1, -A.d + H, [s0, H]]); }   // the barrier between the carriageways
+        } else quad(up, FLOOR, r.half, [A, A.fl, -A.d, [A.fl, s0]], [B, B.fl, -B.d, [B.fl, s1]], [B, -B.fr, -B.d, [-B.fr, s1]], [A, -A.fr, -A.d, [-A.fr, s0]]);
         for (const [q, fl, tl, to] of [[1, 'fl', 'tl', A.right], [-1, 'fr', 'tr', A.left]]) {
           if (!(A[tl] && B[tl])) continue; const slope = (A[tl] - A[fl] + B[tl] - B[fl]) / 2 > 2.2, lean = [to[0], to[1], .6];
           quad(lean, covered ? UNDER : slope ? SLOPE : WALL, (A.d + B.d) / 2, [A, q * A[fl], -A.d, [s0, 0]], [B, q * B[fl], -B.d, [s1, 0]], [B, q * B[tl], 0, [s1, B.d]], [A, q * A[tl], 0, [s0, A.d]]);
@@ -133,13 +146,16 @@ export class Cuts {
       for (const [k, E, to, way] of [[0, cross[0], cross[0].on, -1], [1, cross.at(-1), cross.at(-1).back, 1]]) {   // the two ends: a tunnel's mouth is a wall, and the ground beyond hides the trains that go on below
         if (r.ends[k] === 2) continue; const far = (off, h) => { const p = E.spot(off, h); return [p[0] + E.tx * way * 250, p[1] + E.ty * way * 250, h]; };
         lid.face([E.spot(E.L + E.ll, LID), E.spot(-E.R - E.lr, LID), far(-E.R - E.lr, LID), far(E.L + E.ll, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
-        if (r.ends[k] === 1 && E.d > 2) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.half);
+        if (r.ends[k] === 1 && E.d > 2) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
       }
-      for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
+      if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
       r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1);   // seen only by the picture of flat things that hills.js takes
       this.runs.push(r);
     }
+    const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
+    known(grid.size ? (x, y) => { let deep = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
+      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], l = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / l, ty = (q.y - o.y) / l, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs(along) > 11 || off > p.fl + .5 || off < -p.fr - .5) continue; deep = max(deep, r.at(r.cum[i] + along).d); } return deep; } : null);
     return this;
   }
   /** Two platforms outside the tracks, as long as the longest train (made up: some real stations have one between the tracks). */
