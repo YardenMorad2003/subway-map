@@ -23,19 +23,23 @@ from rims import rimmed
 from where import clear
 
 
+def from_(b, file): b.file = file; return b
+
+
 def single(all_):
     """Where two files draw the same building (the same ground and the same height), the one with more faces stays. No two have the same name."""
     def ground(b): g = shapely.make_valid(np.array([shapely.Polygon(p[:, :2] + (b.x, b.y)) for _, p in b.faces])); return shapely.union_all(g[shapely.area(g) > .5])
     marks, high = np.array([ground(b) for b in all_]), [max(p[:, 2].max() for _, p in b.faces) for b in all_]; gone = set()
     for i, j in sorted({(min(p), max(p)) for p in shapely.STRtree(marks).query(marks, predicate='intersects').T.tolist() if p[0] != p[1]}):
         same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]) or all_[i].name == all_[j].name)
-        if i in gone or j in gone or same < .5:
+        if i in gone or j in gone or same < (.2 if all_[i].name == all_[j].name and all_[i].file != all_[j].file else .5):
             if same > .2: print('look at', all_[i].name, 'and', all_[j].name, 'which share ground')
             continue
         less, more = sorted((i, j), key=lambda k: len(all_[k].faces)); gone.add(less); print('drawn twice:', all_[less].name, 'gives way to', all_[more].name)
     out, names = [b for k, b in enumerate(all_) if k not in gone], set()
     for b in out:
-        if b.name in names: b.name += ', Brooklyn' if b.y < -2000 and b.x > -4300 else ' (2)'; print('an address there is twice:', b.name)
+        first = b.name + ', Brooklyn' * (b.name in names and b.y < -2000 and b.x > -4300); n = 2; b.name = first
+        while b.name in names: b.name = f'{first} ({n})'; n += 1
         names.add(b.name)
     return out
 
@@ -87,7 +91,7 @@ def thrifty(all_, base, most=150):
 PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'arenas', 'lifts', 'stations', 'uptown']
 
 if __name__ == '__main__':
-    site, *only = sys.argv[1:]; all_ = [b for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
+    site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
     all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)
