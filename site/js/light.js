@@ -41,7 +41,7 @@ const SHARE = `uniform sampler2D uSky; uniform vec4 uSkyAt;
   float leafAt(vec3 w) {
     if (w.y > 45.) return 1.; vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
     vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return 1. - k * .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.))); }
-  float openAt(vec3 w) { float warm, yard, o = mix(.32, 1., skyShare(w, vec3(0., 1., 0.), warm, yard)); return mix(o, sqrt(o), uAirFrom.y) * leafAt(w); }   // at night the light on the ground comes from the lamps, which stand in the streets: only yards stay dark
+  float openAt(vec3 w) { float warm, yard, o = mix(.42, 1., skyShare(w, vec3(0., 1., 0.), warm, yard)); return mix(o, sqrt(o), uAirFrom.y) * leafAt(w); }   // at night the light on the ground comes from the lamps, which stand in the streets: only yards stay dark
 `;
 export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
 ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
@@ -69,7 +69,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
   // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.24, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.36, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
         irradiance *= 1. + (min(uSkyAt.w, 9.) - 1.) * uOpenBox.w * (1. - uAirFrom.y); if (uSkyAt.w > 9.) { irradiance = vec3(3.2) * free * free / diffuseColor.rgb * .3; reflectedLight.directDiffuse *= 0.; }` : 'float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.;'} irradiance *= pow(free, 1. + .7 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - ${SKYSHARE ? '.40' : '.55'} * uAirFrom.z * (1. - free);
         if (uFilm.y > 0.) {
           irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - ${SKYSHARE ? '.15' : '.40'} * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
