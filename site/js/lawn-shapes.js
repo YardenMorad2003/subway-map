@@ -40,7 +40,7 @@ export function piers(b, banks, ground, rim, sands) {
   return { land: own, edge: walls(edges.map(l => [2, l])), banks: Object.values(blocks).map(walls), rims: rim ? rims(outlines) : [] };
 }
 
-/** The outlines as strips for shore.js, in blocks of 4 km: at each corner a point for the land's side and one for the water's, with the direction out to the water. `soft`: which sides are natural banks (1) and beaches (2). The land lies to the left. */
+/** The outlines as strips for shore.js, in blocks of 4 km: at each corner a point for the land's side and one for the water's, with the direction out to the water. `soft`: which sides are natural banks (1) and beaches (2), which end in the width of a bank. The land lies to the left. */
 function rims(rings) {
   const blocks = new Map(), S = 8192;
   for (const [l, soft] of rings) {
@@ -48,20 +48,20 @@ function rims(rings) {
     const corner = (b, i, bank) => { const p = side(i - 1), n = side(i), x = p[0] + n[0], y = p[1] + n[1], k = Math.max(.6, (x * x + y * y) / 2), q = b.P.length / 3; for (const z of [-1, 1]) { b.P.push(l[i * 2], 0, -l[i * 2 + 1]); b.A.push(x / k * S, -y / k * S, z, bank); } return q; };
     for (let i = 0; i < m; i++) {
       const x = l[i * 2], y = l[i * 2 + 1]; if (x === l[i * 2 + 2] && y === l[i * 2 + 3]) continue; const key = Math.floor(x / 4000) + '_' + Math.floor(y / 4000), bank = soft ? soft[i] : 0; let b = blocks.get(key); if (!b) blocks.set(key, b = { P: [], A: [], I: [] });
-      const q = b === last && was === bank && end >= 0 ? end : corner(b, i, bank), e = corner(b, i + 1, bank); b.I.push(q, q + 1, e + 1, q, e + 1, e); last = b; was = bank; end = e;
+      const beach = j => bank === 2 && soft[(j + m) % m] !== 2 ? 1 : bank, q = b === last && was === bank && end >= 0 ? end : corner(b, i, beach(i - 1)), e = corner(b, i + 1, beach(i + 1)); b.I.push(q, q + 1, e + 1, q, e + 1, e); last = b; was = bank; end = e;
     }
   }
   return [...blocks.values()].map(b => ({ position: new Float32Array(b.P), away: new Int16Array(b.A), index: new Uint32Array(b.I) }));
 }
 
-/** Upright faces below the edge of the land, seen from the water; for a natural shore a flat strip from 4 m inland to 7 m out, for a beach (3) from 9 m inland to 46 m out. The land lies to the left of each line. */
+/** Upright faces below the edge of the land, seen from the water; for a natural shore a flat strip from 4 m inland to 7 m out, for a beach (3) from 9 m inland to 46 m out, narrower at its ends. The land lies to the left of each line. */
 function walls(list) {
   const P = [], A = [], I = [];
   for (const [kind, l] of list) {
     let run = 0; const seed = Math.floor(chance(l[0], l[1]) * 255), m = l.length / 2, side = i => { const x = l[i * 2 + 2] - l[i * 2], y = l[i * 2 + 3] - l[i * 2 + 1], d = Math.hypot(x, y) || 1; return [y / d, -x / d]; };
     for (let i = 0; i < m - 1; i++) {
       const x = l[i * 2], y = l[i * 2 + 1], X = l[i * 2 + 2], Y = l[i * 2 + 3], long = Math.hypot(X - x, Y - y); if (long < .05) continue; const q = P.length / 3;
-      if (kind === 1 || kind === 3) { const s = side(i), a = i ? side(i - 1) : s, b = i < m - 2 ? side(i + 1) : s, IN = kind === 3 ? 9 : 4, OUT = kind === 3 ? 46 : 7, u = [(a[0] + s[0]) / 2, (a[1] + s[1]) / 2], v = [(b[0] + s[0]) / 2, (b[1] + s[1]) / 2]; P.push(x - u[0] * IN, 0, -y + u[1] * IN, X - v[0] * IN, 0, -Y + v[1] * IN, X + v[0] * OUT, 0, -Y - v[1] * OUT, x + u[0] * OUT, 0, -y - u[1] * OUT); A.push(kind, seed, run, -IN, kind, seed, run + long, -IN, kind, seed, run + long, OUT, kind, seed, run, OUT); }
+      if (kind === 1 || kind === 3) { const loose = kind === 3 && (l[0] !== l[m * 2 - 2] || l[1] !== l[m * 2 - 1]), wide = [i || !loose, i < m - 2 || !loose].map(v => kind !== 3 ? [4, 7] : v ? [9, 46] : [3, 4]), [[IN, OUT], [IN2, OUT2]] = wide, s = side(i), a = i ? side(i - 1) : s, b = i < m - 2 ? side(i + 1) : s, u = [(a[0] + s[0]) / 2, (a[1] + s[1]) / 2], v = [(b[0] + s[0]) / 2, (b[1] + s[1]) / 2]; P.push(x - u[0] * IN, 0, -y + u[1] * IN, X - v[0] * IN2, 0, -Y + v[1] * IN2, X + v[0] * OUT2, 0, -Y - v[1] * OUT2, x + u[0] * OUT, 0, -y - u[1] * OUT); A.push(kind, seed, run, -IN, kind, seed, run + long, -IN2, kind, seed, run + long, OUT2, kind, seed, run, OUT); }
       else { P.push(x, 0, -y, X, 0, -Y, X, -1.7, -Y, x, -1.7, -y); A.push(kind, seed, run, 0, kind, seed, run + long, 0, kind, seed, run + long, 1.7, kind, seed, run, 1.7); }
       I.push(q, q + 2, q + 1, q, q + 3, q + 2); run += long;
     }
