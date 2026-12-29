@@ -6,7 +6,7 @@ import { list, rgb } from './lists.js';
 /** The pictures of thing-prints.js. */
 export const TILE = { AD: 0, BOARD: 1, METER: 2, NEWS: 3, DOGS: 4, PRICE: 5, MAP: 6, P: 7, ALARM: 8, PULL: 9, MAIL: 10, TIMES: 11, AD2: 12 };
 /** What a face is made of. The shader in things.js looks at this; CROSS added to a light makes it one for the street across. */
-export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20 }, CROSS = 32;
+export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20, CHROME: 21, RUBBER: 22 }, CROSS = 32;
 const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, EXTRA, PRINT, LIT } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
 const STEEL = '#8f9497', YELLOW = '#d9a013';
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -149,7 +149,7 @@ function entrance(k, fine) {   // you walk in from the front, and the stairs go 
     for (let i = 1; i < n; i++) { const t = a + (b - a) * i / n, w = fine ? .009 : .012; along ? k.box(t - w, t + w, .26, H, along * (W + .08) - w, along * (W + .08) + w, green, MATT, 'yY') : k.box(-L - .08 - w, -L - .08 + w, .26, H, t - w, t + w, green, MATT, 'yY'); } };
   fence(-L - .08, 0, 1); fence(-L - .08, 0, -1); fence(-W - .08, W + .08, 0); const stand = (x, z, h, w = .045) => { k.box(x - w, x + w, .16, h, z - w, z + w, green, MATT, 'y'); if (fine) { k.box(x - w * 1.5, x + w * 1.5, .16, .30, z - w * 1.5, z + w * 1.5, green, MATT, 'y'); k.box(x - w * 1.35, x + w * 1.35, h, h + .035, z - w * 1.35, z + w * 1.35, green, MATT); } };
   for (const z of [-W - .08, W + .08]) { for (const x of [-L - .08, -L * 2 / 3, -L / 3]) stand(x, z, H + .06); stand(-.05, z, 2.15, .055); if (fine) k.turned(-.05, z, [[.05, 2.18], [.09, 2.24], [.10, 2.30]], 8, green, MATT, 'b');
-    const n = fine ? 12 : 6, R = .205, y = 2.47, ring = t => [R * sin(t), y - R * cos(t)]; k.turned(-.05, z, (fine ? [.35, .7, 1.1, PI / 2] : [.5, PI / 2]).map(ring), n, '#2f8f5a', GLOBE); k.turned(-.05, z, (fine ? [PI / 2, 2.0, 2.45, 2.85] : [PI / 2, 2.6]).map(ring), n, '#eeeadd', GLOBE, 'b'); }
+    const n = fine ? 16 : 6, R = .205, y = 2.47, ring = t => [R * sin(t), y - R * cos(t)]; k.turned(-.05, z, (fine ? [.35, .6, .85, 1.1, 1.34, PI / 2] : [.5, PI / 2]).map(ring), n, '#eeeadd', GLOBE); k.turned(-.05, z, (fine ? [PI / 2, 1.8, 2.05, 2.3, 2.55, 2.8, 3.0] : [PI / 2, 2.6]).map(ring), n, '#2f8f5a', GLOBE, 'b'); }
   // The sign: a black board with a white line, the name of the station and its lines.
   const board = (x, y, z, turn, w) => k.put(x, y, z, turn, () => { const h = w / 4; k.box(-.02, .02, -h, h, -w, w, '#101112', MATT); if (!fine) return; for (const d of [-1, 1]) k.print([[d * .023, -h, d * w], [d * .023, -h, -d * w], [d * .023, h, -d * w], [d * .023, h, d * w]], TILE.BOARD); });
   board(-L - .13, .86, 0, 0, .86); for (const d of [-1, 1]) board(-L * .5, .86, d * (W + .13), PI / 2, .98);

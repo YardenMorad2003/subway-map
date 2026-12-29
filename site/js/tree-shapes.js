@@ -42,7 +42,7 @@ export function grow(kind, fit) {
     pieces.push([rank, [at[0], at[1], at[2], at[0], at[2], at[3]]]);
   };
   const shade = p => .5 + .5 * (1 - min(max((p[1] + 1.5) / .8, 0), 1)), lean = [rnd(-.05, .05), 0, rnd(-.05, .05)], wide = y => curve(F.round, (y + 1) / 2);
-  const vines = (r, low, high) => { for (let i = 0; i < 26; i++) { const a = i * TURN, t = i / 25, out = [cos(a), 0, sin(a)], y = low + (high - low) * t; spray([out[0] * r, y - .1, out[2] * r], unit([-sin(a) * rnd(-.4, .4), 1, cos(a) * rnd(-.4, .4)]), out, .30, .26 - .08 * t, IVY, rnd(.7, 1.05), unit([out[0], .3, out[2]]), .3); } };
+  const vines = (r, low, high) => { for (let i = 0; i < 26; i++) { const a = i * TURN, t = i / 25, out = [cos(a), 0, sin(a)], y = low + (high - low) * t * (.55 + .35 * abs(sin(a * 1.7))); spray([out[0] * r, y - .1, out[2] * r], unit([-sin(a) * rnd(-.4, .4), 1, cos(a) * rnd(-.4, .4)]), out, .15, .13 - .05 * t, IVY, rnd(.34, .58), unit([out[0], .3, out[2]]), .3); } };   // small dark leaves close to the bark: larger and lighter ones made the trunk a green column
   if (kind === NEEDLE) {
     const stem = [[0, -2, 0, .07], [0, -1.9, 0, .055], [0, -.9, 0, .045], [0, .8, 0, .006]]; branch(stem, 7, .3, shade, 1); branch(stem.slice(1), 4, -.3, shade); let n = 0;
     for (let l = 0; l < 24; l++) {

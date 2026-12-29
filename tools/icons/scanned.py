@@ -705,7 +705,7 @@ def young():
 
 
 def fewer(all_, first, near=.17):
-    """Walls that hardly differ from the air become one: the table of walls has room for 8,192 in the whole city. Walls that other files made before (up to `first`) count too."""
+    """Walls that hardly differ from the air become one: the table of walls has room for 16,384 in the whole city. Walls that other files made before (up to `first`) count too."""
     known = [np.array(r) for r in kit.STYLES[:first]]; new = {}
     colour = np.r_[8:11, 12:15]; bay = np.r_[0:2]; share = np.r_[4:8]; rest = np.r_[11, 15, 19:22]; same = np.r_[2, 3, 22, 23]
     index = list(range(first)); area = {}

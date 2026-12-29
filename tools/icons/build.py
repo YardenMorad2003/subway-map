@@ -76,7 +76,7 @@ def looked_up(all_):
 
 
 def merged(all_):
-    """Files write down the same wall more than once, and the table of styles may not be longer than the largest picture of an older phone is high, 4,096 rows: equal rows become one, those that no wall wears go, and so do the differences between walls without windows whose colours nobody can tell apart."""
+    """Files write down the same wall more than once, and the table of styles has room for 16,384 rows (columns of 4,096 in site/js/icons.js): equal rows become one, those that no wall wears go, and so do the differences between walls without windows whose colours nobody can tell apart."""
     used, first, new = {s for b in all_ for s, _ in b.faces}, {tuple(STYLES[0]): 0}, []
     for k, r in enumerate(STYLES):
         if k and k in used and r[2] == 3: c = [round((round(v ** (1 / 2.2) * 64) / 64) ** 2.2, 4) for v in r[8:11]]; r = [1, 1, 3, 0, 0, 0, 0, 0, *c, round(r[11], 2), *c, 0, 0, 0, 0, 0, 0, 0, 0, r[23]]   # icons.js reads no more than colour, shine and floodlight of these
@@ -88,7 +88,7 @@ def merged(all_):
 
 
 def thrifty(all_, base, most=150):
-    """The table of styles has room for 8,192 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too. Brick stays brick: icons.js takes walls for that by how red they are."""
+    """The table of styles has room for 16,384 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too. Brick stays brick: icons.js takes walls for that by how red they are."""
     first, last = base['first'], base['first'] + len(base['kinds']); part = lambda s: ((0, '') if s < first else (1, base['kinds'][s - first]) if s < last else (2, '')) + (STYLES[s][9] < .55 * STYLES[s][8],); area, there = {}, set()
     for b in all_:
         for s, p in b.faces:
@@ -113,5 +113,5 @@ PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); slim = narrow(all_, famous()); rimmed(all_); painted(slim); settled(all_); crowned(all_); warned(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); importlib.import_module('fronts_east').fronted(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); slim = narrow(all_, famous()); rimmed(all_); painted(slim); settled(all_); crowned(all_); warned(all_); thrifty(all_, base); importlib.import_module('fronts_south').front(all_, base); save(all_, f'{site}/icons.json', base=base)   # fronts_south: real fronts below 14th Street, on the finished walls; fronts_east (job 114): the rhythm of real fronts east of Manhattan and in New Jersey, on the walls as first drawn
     if not only: clear(site); importlib.import_module('plain').back(site); clear_tops(site)
