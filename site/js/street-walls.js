@@ -57,15 +57,18 @@ export const steep = facts => facts > 127 || (facts >> 3 & 3) === 3;
 /** Old wooden or brick houses of three whole storeys have flat roofs there, and so do shops and everything large: so the state's photo of 2020 shows in Jersey City, Union City, North Bergen and Newark. */
 export const level = (facts, h, size = 0) => size > 320 || (facts & 4) > 0 || !steep(facts) && (facts & 3) > 0 && (facts >> 3 & 3) < 2 && h > 8.4;
 
+// Brick and brownstone, yellow brick and cream paint, white and pale grey, grey, blue and red paint. How often each comes was estimated by eye in two free photos of November 2021 (Harsimus Cove and Hoboken, by King of Hearts, Wikimedia Commons, CC BY-SA 4.0): half red or brown, a quarter yellow or cream, one in six white or pale grey. Which house gets which is chance.
+const red = p => p[0] < 150 && p[0] > p[2] * 1.18 && p[0] < p[2] * 2.4, cream = p => p[0] >= 150 && p[0] > p[2] * 1.12, pale = p => p[0] >= 150 && p[0] <= p[2] * 1.12, coat = p => p[0] < 150 && !red(p);
+
 /** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
 export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
   const wall = facts & 3, shop = facts >> 2 & 1, age = facts >> 3 & 3, homes = facts >> 5 & 3, of = list => list[Math.floor(b * list.length * .999)]; if (h < 2.6 || size > 1500) return null; if (shop ? h < 6.5 && size > 60 : !wall && !homes && h < 9 && size > 200) return [WORKS, shop ? of([2, 1]) : of([1, 2, 2, 3]), () => true]; if (h < 4) return null;   // low stores, garages and workshops
-  const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), red = p => p[0] < 150 && p[0] > p[2] * 1.18, clad = p => p[0] < p[2] * 1.45;
+  const made = wall || (homes || shop ? (age === 3 ? b < .7 : a < brick) ? 1 : 2 : 0), hue = a * 13 % 1, clad = p => p[0] < p[2] * 1.45;
   if (made === 2 && h < 15) return [HOUSE, age === 3 ? 5 : age === 2 ? of([6, 1]) : h < 6.5 ? 3 : level(facts, h) ? 7 : of([0, 0, 1, 6]), clad];
   if (made === 1 || made === 2) {
-    if (h < 17 && wide < 9.6 && size < 260 && homes < 3) return [ROW, age === 3 ? of([10, 10, 8]) : age === 2 ? of([9, 8, 7]) : h < 7.5 ? of([8, 7, 0]) : of([2, 3, 7, 5, 2, 8, 1]), a < .74 ? red : a < .9 ? p => p[0] < 150 : () => true];
+    if (h < 17 && wide < 9.6 && size < 260 && homes < 3) return [ROW, age === 3 ? of([10, 10, 8]) : age === 2 ? of([9, 8, 7]) : h < 7.5 ? of([8, 7, 0]) : of([2, 3, 7, 5, 2, 8, 1]), hue < .5 ? red : hue < .76 ? cream : hue < .93 ? pale : coat];
     if (!homes && !shop) return null;
-    return [BRICK, age === 3 ? 10 : age === 2 ? of([8, 12]) : h < 20 ? of([0, 2, 5, 12, 0, 1]) : of([2, 5, 4]), a < .8 ? p => p[0] < 140 : () => true];
+    return [BRICK, age === 3 ? 10 : age === 2 ? of([8, 12]) : h < 20 ? of([0, 2, 5, 12, 0, 1]) : of([2, 5, 4]), hue < .56 ? red : hue < .86 ? cream : pale];
   }
   return wall === 3 && homes ? [SLAB, age === 3 ? 6 : 3, p => p[0] > 150] : null;
 }
