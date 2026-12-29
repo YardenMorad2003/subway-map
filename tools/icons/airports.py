@@ -1,6 +1,6 @@
-"""The terminals and garages of LaGuardia and Kennedy, which were brown houses with rows of windows: halls of glass under white roofs, and open parking decks.
+"""The terminals and garages of LaGuardia and Kennedy, and Newark's terminals, which were brown houses with rows of windows: halls of glass under white roofs, and open parking decks.
 
-Outlines are the city's footprints (airports.json), that of Terminal 4's concourse A is traced on the city's aerial photo of 2024. Heights are the city's too, except where a line below says otherwise; how high glass, eaves, jetways and footbridges are is by eye, after photographs.
+Outlines are the city's footprints (airports.json; Newark's are OpenStreetMap's), that of Terminal 4's concourse A is traced on the city's aerial photo of 2024. Heights are the city's too, except where a line below says otherwise; how high glass, eaves, jetways and footbridges are is by eye, after photographs.
 """
 import json
 import os
@@ -77,4 +77,14 @@ def kennedy():
     return [p4.b, p8.b, p1.b, new.b, *pieces('JFK New Terminal One', 15, True, 420, pier), *pieces('JFK Terminal 5', 13.6), *pieces('JFK Terminal 6', 15, True), *pieces('JFK Terminal 4, concourse A', 14), *pieces('JFK Terminal 4, concourse B', 14)]
 
 
-def buildings(): return laguardia() + kennedy() + [garage(n) for n in LIST if 'garage' in n]
+def newark():
+    """Outlines from OpenStreetMap, where Terminal A is already the new one of 2023; heights by eye. The hall of each terminal is higher than its piers; Terminal B's gates are three round houses on the apron."""
+    area = lambda points: shapely.Polygon(points); every = shapely.box(-20500, -5700, -18400, -3200)
+    main = area([(-20170, -4968), (-20062, -4968), (-20048, -5040), (-19932, -5095), (-19932, -5160), (-20060, -5228), (-20170, -5262)]); a = Port('Newark Terminal A', '', main); a.hall(a.g, 22, 2.2, 1.6, a.white); out = [a.b, *pieces('Newark Terminal A', 14, True, 420, every.difference(main))]
+    yard = area([(x, y) for x, y in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'airports.json')))['Newark yard']]); main = area([(-19170, -4236), (-19060, -4262), (-19145, -4398), (-19105, -4412), (-19208, -4512), (-19290, -4500)]).difference(yard); b = Port('Newark Terminal B', '', main); b.hall(b.g, 20, 2.4, 1.2); out.append(b.b); round_ = shapely.union_all([shapely.Point(p).buffer(56, 12) for p in ((-18949, -4225), (-19053, -4455), (-19167, -4678))])
+    for i, p in enumerate(shapely.get_parts(round_)): s = Port('Newark Terminal B', f', round house {i + 1}', p); s.hall(s.g, 12.5, 1.6, .8); out.append(s.b)
+    link = Port('Newark Terminal B', ', footbridges', every.difference(shapely.union_all([main, round_, yard]))); link.put(link.g, 4.5, 10, link.glass, link.white); out.append(link.b)
+    main = area([(-19535, -3860), (-19535, -3640), (-19440, -3640), (-19420, -3704), (-19330, -3672), (-19266, -3677), (-19182, -3721), (-19163, -3775), (-19130, -3817), (-19091, -3880), (-19098, -3949), (-19152, -3960)]); c = Port('Newark Terminal C', '', main); c.hall(c.g, 21, 2.4, 1.4); return [*out, c.b, *pieces('Newark Terminal C', 14, None, 420, every.difference(main))]
+
+
+def buildings(): return laguardia() + kennedy() + newark() + [garage(n) for n in LIST if 'garage' in n]

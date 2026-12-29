@@ -9,10 +9,11 @@ import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
 import { SUNK } from './street-shapes.js';
+import { PHOTO } from './earth.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
 
-const PARS = `uniform float uDay, uReal; uniform vec3 uHaze; uniform sampler2D uSigns; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;
+const PARS = `uniform vec3 uHaze; uniform sampler2D uSigns; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
   /** How much of a pixel, w wide, lies between a and b. */
@@ -26,16 +27,16 @@ const PARS = `uniform float uDay, uReal; uniform vec3 uHaze; uniform sampler2D u
     float k = floor((y - e0) / lane + .5); if (k > .5 && k < n - .5) { float at = e0 + k * lane, dash = span(0., 3., mod(q.x, 12.), max(fw.x, .05)); dash = mix(dash, .25, smoothstep(4., 9., fw.x)); if (both && abs(k - floor(n * .5 + .1)) < .5) yellow += span(at - .19, at - .07, y, w) + span(at + .07, at + .19, y, w); else white += dash * span(at - .075, at + .075, y, w); }
     return vec2(white, yellow); }`;
 
-export function bridgeMaterial(uReal, uPixel, uSigns, small) {
+export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
+    Object.assign(s.uniforms, earth || {}, { uDay: shared.uDay, uHaze: shared.uHaze, uReal, uPixel, uSigns });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, fat; attribute vec3 at; uniform float uPixel; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vTint = vec4(tint.rgb, tint.a * 255.); vAt = at; vec3 off = fat.xyz / 2048.; float thick = length(off); vThin = 1.;
         if (thick > 0.) { float px = distance((modelMatrix * vec4(position, 1.)).xyz, cameraPosition) * uPixel * .62; if (px > thick) { transformed += off * (px / thick - 1.); vThin = max(thick / px, .10); if (tint.a * 255. > ${CABLE - .5}) vThin = max(vThin, .6); } }
         vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n if (abs(tint.a * 255. - ${MARKS}.) < .5) { vec4 near = projectionMatrix * (mvPosition + vec4(0., 0., min(.9 + .012 * -mvPosition.z, -mvPosition.z * .3), 0.)); gl_Position.z = near.z / near.w * gl_Position.w; }`);   // lane lines lie on the deck, however roughly its surface was cut into triangles
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${earth ? PHOTO : 'uniform float uDay, uReal;'}\n${PARS}`).replace('#include <color_fragment>', `
       int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = max(fwidth(q), 1e-4); float a = max(fw.x, fw.y), solid = vThin, night = 1. - uDay, shine = 0.; vec3 up = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float pixel = length(fwidth(vPlace));
       vec3 lampLight = vec3(1., .70, .40); float seen = distance(vPlace, cameraPosition);
       if (made == ${STEEL} || made == ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
@@ -50,8 +51,9 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small) {
         vec2 lines = painted(q, vAt.z, fw), g = vPlace.xz; float wear = pixel < .5 ? smoothstep(.30, .62, cloud(g * 1.7) * .5 + cloud(g * .33) * .5) : .85; lines = min(lines * mix(1., 2.4, smoothstep(.15, .9, fw.y)), 1.) * mix(.55, 1., wear);
         if (made == ${MARKS}) { float joint = .55 * span(-.14, .14, mod(q.x + 9., 18.) - 9., max(fw.x, .05)) * (1. - smoothstep(.5, 1.4, pixel)), line_ = max(lines.x, lines.y); solid = max(line_, joint); float look = vAt.z > 99. ? vAt.z - 100. : vAt.z, n = floor(look + .0001), wide = fract(look) * 100., lane = min(3.65, (wide - 1.) / max(n, 1.)), e0 = (wide - lane * n) * .5, t = fract((q.y - e0) / lane), oil = .34 * smoothstep(.34, .06, abs(t - .5)) * (.55 + .9 * cloud(vec2(q.x / 60., floor((q.y - e0) / lane)))) * step(e0, q.y) * step(q.y, wide - e0) * (1. - smoothstep(1.2, 2.4, fw.y)); solid = max(solid, oil);   // a dark seam where one span meets the next
           if (solid < .02 || up.y < -.0 && cameraPosition.y < vPlace.y) discard; base = joint > line_ ? vec3(.025) : oil > line_ ? vec3(.12) : lines.y > lines.x ? vec3(.62, .40, .05) : vec3(.62); glow = base * lampLight * night * .35; }
-        else { float w1 = cloud(g / 37.), w2 = cloud(g / 9.), fine = pixel < .06 ? chance(floor(g * 55.)) : .5; base *= mix(vec3(1.), vec3(1.10, 1.20, 1.36), smoothstep(100., 420., cameraPosition.y)) * mix(.80, 1.20, w1 * .6 + w2 * .4) * mix(.80, 1.20, fine); if (vAt.z > .5) { float look = vAt.z > 99. ? vAt.z - 100. : vAt.z, n = floor(look), wide = fract(look) * 100., lane = min(3.65, (wide - 1.) / n), e0 = (wide - lane * n) * .5, t = fract((q.y - e0) / lane); base *= 1. - .16 * smoothstep(.16, .0, abs(abs(t - .5) - .26)) ; base = mix(base, vec3(.62), lines.x); base = mix(base, vec3(.62, .40, .05), lines.y);
+        else { float w1 = cloud(g / 37.), w2 = cloud(g / 9.), fine = pixel < .06 ? chance(floor(g * 55.)) : .5; base *= mix(vec3(1.), vec3(1.16, 1.18, 1.22), smoothstep(100., 420., cameraPosition.y)) * mix(.80, 1.20, w1 * .6 + w2 * .4) * mix(.80, 1.20, fine); if (vAt.z > .5) { float look = vAt.z > 99. ? vAt.z - 100. : vAt.z, n = floor(look), wide = fract(look) * 100., lane = min(3.65, (wide - 1.) / n), e0 = (wide - lane * n) * .5, t = fract((q.y - e0) / lane); base *= 1. - .16 * smoothstep(.16, .0, abs(abs(t - .5) - .26)) ; base = mix(base, vec3(.62), lines.x); base = mix(base, vec3(.62, .40, .05), lines.y);
             base *= 1. - .5 * span(-.12, .12, mod(q.x + 20., 40.) - 20., max(fw.x, .05)); }
+          ${earth ? 'if (vAt.z > .1 && vAt.z < .5 && up.y > .5) base = mix(base, groundAbove(photo(vPlace.xz, dFdx(vPlace.xz), dFdy(vPlace.xz))), above());' : ''}
           if (up.y < -.5) base *= .8; glow = base * lampLight * night * (.55 + .45 * cos(q.x * 6.2832 / 42.)); } }
       else if (made == ${WOOD}) { float n = floor(q.x / .15); base *= mix(1., .72 + .5 * chance(vec2(n, floor(q.y / 1.6))), 1. - smoothstep(.05, .2, fw.x)); base *= 1. - .6 * span(-.008, .008, mod(q.x + .075, .15) - .075, max(fw.x, .004)) * (1. - smoothstep(.03, .1, fw.x)); base = mix(base, vec3(.55), span(1.55, 1.67, q.y, max(fw.y, .02)) * .8); glow = base * lampLight * night * .6; }
       else if (made == ${PATH}) { base *= .86 + .24 * cloud(vPlace.xz * .8); base *= 1. - .3 * span(-.02, .02, mod(q.x + 1.5, 3.) - 1.5, max(fw.x, .01)) * step(fw.x, .3); glow = base * lampLight * night * .5; }
@@ -90,9 +92,9 @@ function board(signs) {
 
 const FINE = 420, GREAT = 700, SEEN = 7000, SQUARE = 2000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
 export class Bridges {
-  /** @param ask has the worker build something; @param uReal how far the realistic look has faded in; base: where the data is */
-  constructor(small, ask, uReal, base) {
-    this.small = small; this.ask = ask; this.base = base; this.level = []; this.object = new THREE.Group(); this.items = []; this.all = this.items; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
+  /** @param ask has the worker build something; @param uReal how far the realistic look has faded in; base: where the data is; earth: the photos from above (earth.js) */
+  constructor(small, ask, uReal, base, earth) {
+    this.small = small; this.ask = ask; this.base = base; this.level = []; this.object = new THREE.Group(); this.items = []; this.all = this.items; this.changed = false; this.pixel = { value: .001 }; this.signs = { value: null }; this.material = bridgeMaterial(uReal, this.pixel, this.signs, small, !small && earth); this.glow = lightMaterial(uReal); this.real = uReal; this.flow = null; this.waiting = 0; this.low = !small;   // low: the camera is far enough down for a phone to have more than the shapes for afar
   }
   /** A computer gets everything at once. A phone first gets a small file with light shapes of the great bridges, and the rest when the camera comes down: Safari ends a page that takes too much memory. */
   async start() {
@@ -123,7 +125,7 @@ export class Bridges {
   }
   make(v, fine) {
     const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
-    this.ask('bridges', 'bridges.json', { what: v.build(fine) }).then(g => {
+    this.ask('bridges', 'bridges.json', { what: v.build(fine), far: v.d }).then(g => {
       this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
       const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
       if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }

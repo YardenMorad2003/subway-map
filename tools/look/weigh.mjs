@@ -11,6 +11,7 @@ await p.evaluate(() => { const gl = window.subway.renderer.getContext(); window.
 const go = async v => {
   await p.evaluate(v => { const s = window.subway; s.look(v[0], v[1], v[3], v[4], v[5], v[2]); s.frame(performance.now(), true); }, v);
   for (let i = 0, calm = 0; i < 300 && calm < 4; i++) { await p.waitForTimeout(100); const busy = await p.evaluate(() => { const s = window.subway, c = s.city, on = c.jobs.size || c.earth?.waiting || [...c.cells.values()].some(q => q.wait) || c.changed || c.lanes.changed || c.trees.changed; s.frame(performance.now(), true); c.changed = c.trees.changed = false; return !!on; }); calm = busy ? 0 : calm + 1; }
+  for (let i = 0; i < 400 && await p.evaluate(() => { const s = window.subway; s.frame(performance.now()); return s.ready.dim || s.ready.queue > 0; }); i++) await p.waitForTimeout(50);   // until all of it is on the graphics card, or only a part would be counted, and shadows many times over
 };
 for (const v of missing ? [] : views) {
   await go(v); const { all, parts } = await p.evaluate(() => {
