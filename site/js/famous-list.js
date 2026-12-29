@@ -4,7 +4,8 @@
 // cut: the detail replaces the simple walls up to this height (m); above it the simple ones stay. Whatever build() draws must close up with them there.
 // bins: houses of the city's own shapes (data/d/) whose walls step aside for it, each as its first corner [x, y] in metres.
 // quiet: [x0, y0, x1, y1] in the building's own axes: shop signs in there are left out, because they would hang in a portico or say what the detail says in stone.
-// bare: roofs that must go too: true for all of them, or boxes [x0, y0, z0, x1, y1, z1] in the building's own axes.
+// takes: boxes [x0, y0, z0, x1, y1, z1] in the building's own axes, for a house of which only one side is drawn in detail: walls outside of them stay.
+// bare: what must go whatever it is and however high: roofs too: true for all of them, or boxes [x0, y0, z0, x1, y1, z1] in the building's own axes.
 export const FAMOUS = [
   { name: 'Flatiron Building', file: 'flatiron', x: -3352.9, y: 1230.1, turn: -29.24, r: 34, cut: 87.15 },
   { name: 'Grand Central Terminal', file: 'midtown', draw: 'grandCentral', x: -2301.1, y: 2523.8, turn: -29.24, r: 62, bare: [[-14, -50, 37, 14, -20, 60]] },
@@ -24,7 +25,7 @@ export const FAMOUS = [
   { name: 'British Empire Building', file: 'rockefeller', draw: 'british', x: -2354.56, y: 3177.95, turn: -29.24, r: 42, bins: [[-2327, 3150.7]], quiet: [33, -8, 40, 10] },
   { name: 'Trinity Church', file: 'rockefeller', draw: 'trinity', x: -5246.28, y: -2443.3, turn: -31.77, r: 48, bare: true },
   { name: 'Plaza Hotel', file: 'park', draw: 'plaza', x: -2067.7, y: 3828.9, turn: -29.24, r: 60, cut: 72, quiet: [40, -12, 49, 12] },
-  { name: 'Metropolitan Museum of Art', file: 'park', draw: 'met', x: -1115, y: 5486, turn: -29.24, r: 165, bins: [[-1146.7, 5597.4]], quiet: [95, -70, 110, -40] },
+  { name: 'Metropolitan Museum of Art', file: 'park', draw: 'met', x: -1115, y: 5486, turn: -29.24, r: 165, cut: 26.1, takes: [[51, -170, -1, 75, 170, 99], [20.2, 144.5, -1, 51, 160, 99], [21.3, -170, -1, 51, -157, 99]], bare: [[54.2, -60, -1, 75, 60, 99]], quiet: [95, -70, 110, -40] },
   { name: 'Guggenheim Museum', file: 'park', draw: 'guggenheim', x: -758.6, y: 5885.6, turn: -29.24, r: 45, quiet: [15, -20, 30, -5] },
   { name: 'The Dakota', file: 'park', draw: 'dakota', x: -2209.7, y: 5195.5, turn: -29.24, r: 48 },
   { name: 'Carnegie Hall', file: 'park', draw: 'carnegie', x: -2526, y: 3898, turn: -29.24, r: 50, bins: [[-2532.1, 3925.1]], bare: [[-19, -23.5, 35.5, 15.2, 21, 37], [-10.5, -38, 58, -4, -31, 59]] },

@@ -4,10 +4,14 @@ import { FAMOUS } from './famous-list.js';
 
 const UNIT = .05;   // metres: the steps in which phones keep the corners of drawn buildings, the same as in icons.json
 
-/** Must this piece of roof go as well, when the detail of place p is shown? */
+/** Does the middle of a triangle lie in one of these boxes, which stand in the building's own axes? */
+function within(p, boxes, t, at, ox, oz) {
+  const [X, Z, H] = [0, 2, 1].map(k => (at[t[0] * 3 + k] + at[t[1] * 3 + k] + at[t[2] * 3 + k]) / 3), dx = X + ox - p.x, dy = -Z - oz - p.y, a = p.turn * Math.PI / 180, x = dx * Math.cos(a) + dy * Math.sin(a), y = dy * Math.cos(a) - dx * Math.sin(a);
+  return boxes.some(b => x > b[0] && y > b[1] && H > b[2] && x < b[3] && y < b[4] && H < b[5]);
+}
+/** Must this piece go whatever it is, a roof for instance, when the detail of place p is shown? */
 export function bare(p, t, at, ox, oz) {
-  if (!Array.isArray(p.bare)) return !!p.bare; const [X, Z, H] = [0, 2, 1].map(k => (at[t[0] * 3 + k] + at[t[1] * 3 + k] + at[t[2] * 3 + k]) / 3), dx = X + ox - p.x, dy = -Z - oz - p.y, a = p.turn * Math.PI / 180, x = dx * Math.cos(a) + dy * Math.sin(a), y = dy * Math.cos(a) - dx * Math.sin(a);
-  return p.bare.some(b => x > b[0] && y > b[1] && H > b[2] && x < b[3] && y < b[4] && H < b[5]);
+  return Array.isArray(p.bare) ? within(p, p.bare, t, at, ox, oz) : !!p.bare;
 }
 /** Takes the walls of the famous ones out of the shapes of icons.json, so that they can step aside; roofs with the photo on them stay, and so does what is higher than the detail goes: walls that reach past it are cut in two. The walls taken out stand at the end of g.index, as buildings of their own in g.ends; g.owner says which place in FAMOUS each belongs to. */
 function split(g) {
@@ -16,7 +20,7 @@ function split(g) {
   names.forEach((name, i) => {
     const own = FAMOUS.findIndex(p => p.name === name), p = FAMOUS[own], to = ends[i], low = [], cut = p?.cut ?? 1e4; if (!p) { left.set(index.subarray(at, to), stay); stay += to - at; at = to; ends[i] = stay; return; }
     for (; at < to; at += 3) {
-      const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if (g.wall[t[0] * 4 + 3] === 144 && !bare(p, t, g.position, 0, 0) || Math.min(...h) >= cut - .06) { left.set(t, stay); stay += 3; continue; } if (Math.max(...h) <= cut + .06) { low.push(...t); continue; }
+      const t = [index[at], index[at + 1], index[at + 2]], h = t.map(k => g.position[k * 3 + 1]); if (p.takes && !within(p, p.takes, t, g.position, 0, 0) || !bare(p, t, g.position, 0, 0) && (g.wall[t[0] * 4 + 3] === 144 || Math.min(...h) >= cut - .06)) { left.set(t, stay); stay += 3; continue; } if (Math.max(...h) <= cut + .06 || bare(p, t, g.position, 0, 0)) { low.push(...t); continue; }
       const under = [], over = []; for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], ha = h[q], hb = h[(q + 1) % 3]; (ha > cut ? over : under).push(a); if (ha > cut !== hb > cut) { const m = between(a, b, (cut - ha) / (hb - ha)); under.push(m); over.push(m); } } for (let q = 2; q < under.length; q++) low.push(under[0], under[q - 1], under[q]); for (let q = 2; q < over.length; q++, stay += 3) left.set([over[0], over[q - 1], over[q]], stay);
     } ends[i] = stay; if (low.length) out.push([own, low]);
   }); if (n > count) for (const k in more) { const v = new g[k].constructor(n * size[k]); v.set(g[k]); v.set(more[k], count * size[k]); free(g[k]); g[k] = v; } if (g.fine && n > count) { const v = new Uint8Array(n); v.set(g.fine); g.fine = v; } g.owner = []; for (const [own, low] of out) { left.set(low, stay); stay += low.length; g.owner[ends.length] = own; ends.push(stay); if (g.fine) for (const v of low) g.fine[v] = 0; } g.index = left.slice(0, stay);
