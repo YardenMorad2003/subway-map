@@ -91,7 +91,7 @@ def queens():
     out.append(raised('Aurora (29-11 Queens Plaza North)', 69, (14, 'lot', base), (100, {0}, piers('b3a48d', '454f56', '4c4e50', floor=2.95, bay=3, x=(.2, .8), y=(.16, .86), deep=.3))))
     frame = W('cfcabd', '566a76', bay=5.5, floor=6.4, x=(.08, .92), y=(.08, .93), gloss=.95, deep=.4); out.append(raised('Aura (23-10 42nd Road)', 82, (14, 'lot', frame), (123.4, (-15.6, -15.2, 12, 7.5), frame)))
     out.append(raised('Alvista Towers', 83, (10, 'lot', base), (60, (-38, -9, -30, 7), piers('b39c7c', '4a5459', '55504a', floor=3, bay=3, x=(.24, .8), y=(.18, .86), deep=.3)), (75.3, (-30, -9, 32, 7), piers('b39c7c', '4a5459', '55504a', floor=3, bay=3, x=(.24, .8), y=(.18, .86), deep=.3))))
-    pearl = bands('c7cdd0', '6c8590', floor=3.2, bay=1.8, y=(.22, .97)); out += [raised(f'The Grand at Sky View Parc ({i})', k, (68.6, 'lot', pearl)) for i, k in enumerate((96, 156, 157), 1)]
+    pearl = bands('c7cdd0', '6c8590', floor=3.2, bay=1.8, y=(.22, .97)); out += [raised(f'131-02 40th Road ({i})', k, (68.6, 'lot', pearl)) for i, k in enumerate((96, 156, 157), 1)]
     out.append(raised('46-15 Center Boulevard', 79, (129.8, 'lot', [(16, panes('a3abad', '5a6a73', floor=4., bay=2.)), W('a9b8b5', '5d7d80', '8ba09f', bay=1.6, floor=3.05, x=(.06, .94), y=(.24, .95), gloss=1, shine=.2)])))
     # GUESS from here on: shape from the photo or OSM, wall unknown
     plain, buff, slate = grid('b7b1a6', '48545c', bay=3, x=(.16, .84), y=(.18, .86), deep=.35), grid('bda98c', '48545c', bay=3, x=(.2, .8), y=(.2, .84), deep=.3), grid('83878a', '4a5a64', bay=3, x=(.1, .9), y=(.14, .92), deep=.3)
@@ -158,7 +158,7 @@ def middle():
 
 
 def latest():
-    """The youngest of Queens, and two with a wrong height: the map had taken 79 feet for metres in Astoria, and pulled up a row house in Rockaway to 88 m. Lots are the city's, the towers on them read off its photo of 2024. All walls here are GUESS."""
+    """The youngest of Queens, and two with a wrong height: the map had taken 79 feet for metres in Astoria, and pulled up a row house in Rockaway to 88 m. Lots are the city's, the towers on them read off its photo of 2024. All walls here are GUESS, but for the tower on Queens Boulevard and Sky View Parc."""
     base = grid('b9b4aa', '46525a', floor=4.2, bay=4.2, x=(.12, .88), y=(.12, .84), deep=.4); steel = panes('9aa3a7', '55707e', floor=3.05, bay=1.7, y=(.14, .95)); pale = grid('c6c4bd', '48555c', floor=3.05, bay=3.2, x=(.12, .88), y=(.16, .9), deep=.4); grey = grid('83868a', '47545c', floor=3.05, bay=3., x=(.12, .88), y=(.16, .9), deep=.4)
     buff = grid('b3a28c', '48535a', floor=3.05, bay=3.2, x=(.18, .82), y=(.18, .86), deep=.35); red = brick('9c5b46', '3a4246', floor=3., bay=3., x=(.22, .78), y=(.26, .82)); shed = bare('97999a')
     round_ = [(-29.5, -5), (-24, -11), (24, -11), (29.5, -5), (29.5, 5), (24, 11), (-24, 11), (-29.5, 5)]
@@ -168,6 +168,18 @@ def latest():
            raised('43-12 Hunter Street', '43-12 Hunter Street', (11, 'lot', base), (28, [(9, -2.6), (20.5, -1.9), (20.5, -12.9), (7.5, -12)], pale), (62, [(-15.5, 1.3), (-11.5, 5.7), (1.4, 14.4), (4.8, 7.9), (7.7, -2.6), (5.2, -7.1), (-8.2, -6.1)], [(11, base), pale]), (65.2, (-7, -3, 2, 6), shed)),
            raised('24-01 Queens Plaza North', '24-01 Queens Plaza North', (15, 'lot', base), (65.5, (-22.5, -10.5, 27.3, 6.5), [(15, base), buff]), (69, (-12, -5, 6, 3), shed)),
            raised('3-24 27th Avenue', '3-24 27th Avenue', (5, 'lot', base), (24, (-19.5, -16.5, 19.5, 0), pale), (24, (-19.5, 0, -3, 16.5), pale), (27, (-6, -11, 10, -4), shed)), raised('Row house on Beach Channel Drive', 'Row house on Beach Channel Drive', (9.5, 'lot', red))]
+    # still being built in December 2026, drawn as it will be: glass with upright copper strips, after the pictures of its design; how wide the lower half is, is a guess
+    copper = W('a07a66', '56748c', '93a3ae', bay=3.6, floor=3.4, x=(.12, .98), y=(.07, .98), gloss=.95, shine=.35, vary=.3); wing = grid('93a2ac', '56748c', floor=3.4, bay=3.6, x=(.04, .9), y=(.1, .96), gloss=.95)
+    out.append(raised('30-25 Queens Boulevard', '30-25 Queens Boulevard', (156, [(-29.5, -22.5), (12, -22.5), (12, 26.5), (-22, 19)], copper), (78, [(12, -22.5), (25, -22.5), (23, 28.5), (12, 26)], wing), (160, (-16, -14, 4, 8), shed)))
+    # Flushing: a mall with gardens and lawns on its roof and five slabs on top of it. The plans are from the city's photo of 2024; the height of the mall is a guess (from OpenStreetMap for its north side), that of the three glass slabs too
+    mall = W('b9aa9a', '56666e', 'a08d7d', bay=8.4, floor=5.8, x=(.24, .76), y=(.12, .7), deep=.3); drum = panes('b4c0c0', '5d8a8c', floor=4.6, bay=1.8, y=(.08, .97)); beige = W('cfc9bb', '4e5b64', 'aea392', bay=3.5, floor=3.05, x=(.18, .8), y=(.2, .84), deep=.25); shade = W('a3988a', '46525b', '8d8376', bay=3.5, floor=3.05, x=(.12, .88), y=(.16, .88), deep=.3)
+    slab = lambda g, h: (h, g, beige)
+    out.append(raised('Sky View Parc', 'Sky View Parc', (18, 'lot', mall), (18.6, (56, -27, 80, 4), drum), slab((-70.7, 5.4, -48, 25.6), 54), slab((-48, 6.6, -44, 24.4), 56.6), slab((-44, 5, -3, 26), 56.6), (56.6, (-3, 6.6, 1, 24.4), shade), slab((1, 5, 40, 26), 56.6), (53.6, (40, 6.6, 44, 24.4), shade), slab((44, 5, 60, 26), 53.6), (41.5, (60, 5, 69.3, 26), shade), (60, (-4, 9, 30, 20), shed),
+                      (61.7, [(2.1, -63), (10.5, -80.8), (75, -50.2), (66, -32.2)], beige), (47, [(-5.6, -66.7), (2.9, -84.5), (10.5, -80.8), (2.1, -63)], shade), (64.7, [(22, -59), (25, -66), (55, -51.7), (52, -44.7)], shed)))
+    ends = panes('7f98ab', '4a6f90', floor=3.05, bay=1.5, y=(.1, .97)); rails = W('d5d9da', '3f4d57', 'b9bfc1', bay=3.6, floor=3.05, x=(.05, .95), y=(.3, .97), deep=1.1, gloss=.7); truss = grid('868d91', '2f373c', floor=5, bay=5, x=(.12, .88), y=(.08, .92), deep=.6)
+    grand = [w for l, r in ((-70, -49.4), (-21, -.6), (24.2, 45)) for w in ((60, (l, -79.6, l + 8.4, -73), [(22, truss), ends]), (59.4, (l + 8.4, -78.4, r - 8.4, -73), [(22, truss), ends]), (60, (r - 8.4, -79.6, r, -73), [(22, truss), ends]), (60, (l, -73, r, -4.6), [(22, truss), rails]), (60, (l, -4.6, l + 8.4, 2.4), [(22, truss), ends]), (59.4, (l + 8.4, -4.6, r - 8.4, 1.2), [(22, truss), ends]), (60, (r - 8.4, -4.6, r, 2.4), [(22, truss), ends]), (63, (l + 5, -48, r - 5, -26), shed))]
+    out.append(raised('The Grand at Sky View Parc', 'The Grand at Sky View Parc', (17, 'lot', mall), (20.5, (-41, 16.5, 73, 71.4), mall), *grand)); lawn = bare('5f6b45')
+    out[-1].faces = [(NAMES[lawn] if not s and abs(p[:, 2] - 20.5).max() < .01 else s, p) for s, p in out[-1].faces]   # grass on the roof of the mall
     for b in out: b.thrifty = True
     return out
 
