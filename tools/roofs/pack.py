@@ -20,6 +20,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from common import CELL, HERE, one, packed as pressed, two
+from photos import CORE
 
 SHRUB, TREE, PARASOL, PERGOLA, SKYLIGHT, HATCH, POOL, SOLAR, HELIPAD, TABLE, LOUNGER = range(11)
 
@@ -66,9 +67,9 @@ def rows(o):
     return P, S
 
 
-def added(P, S, found, square):
+def added(P, S, found, square, core):
     """Puts what the summer photo shows (summer.py) beside what the city's own photos show: those are sharper, so they win where both know something."""
-    def sure(h, lawn): dx, dy, green, bright, infra, red, seen, size = h; return size > 2500 or bright > 34 and seen > .5 and (green > .08 and red > 1.05 or green > (.068 if lawn else .072) and red > 1.055 and size > (25 if lawn else 60))   # chosen by eye: grey roofs and shade have a breath of green too
+    def sure(h, lawn): dx, dy, green, bright, infra, red, seen, size = h; return (core or infra < 3.1) and (size > 2500 or bright > 34 and seen > .5 and (green > .08 and red > 1.05 or green > (.068 if lawn else .072) and red > 1.055 and size > (25 if lawn else 60)))   # chosen by eye: grey roofs and shade have a breath of green too; outside the squares of photos.py, trees over ruins shine brightest in the infrared
     light = lambda t: tuple(np.array(t) * 1.3); found = dict(lawn=[(r, z, light(t)) for r, z, t, h in found['lawn'] if sure(h, True) and (h[7] > 2500 or not Polygon(r[0]).buffer(-.45).is_empty)], shrub=[(*p[:5], light(p[5])) for p in found['shrub'] if sure(p[6], False)])   # that photo is darker
     more, floors = rows(found); old = [(k, Polygon(s[3][0], s[3][1:]).buffer(0)) for k, s in enumerate(S)]; tree = STRtree([p for _, p in old]) if old else None; gone, new = set(), []
     for s in floors:
