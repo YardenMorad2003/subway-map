@@ -11,6 +11,7 @@ import { small as SMALL } from './small.js';
 import { free } from './bytes.js';
 
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
+const CT = [[24752, 28317], [18779, 41143], [39484, 53614], [33748, 62798], [39112, 146553]];   // its border with New York, from the Sound to the north, in metres of the map
 /** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. to: how far the square of pieces is moved from the place looked at towards the camera, as roofs near it need the sharpest photo. from: which of our own sheets, 2 to 32 km wide, has the place.
  *  live: the city's own photo at this zoom of the web map, and those of the states of New Jersey and (on computers) New York; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 26 MB on the graphics chip. */
 const LEVELS = SMALL
@@ -39,7 +40,7 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE
 export class Earth {
   constructor(base, small, renderer, wind) {
     this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
-    this.tops = new Map(); this.sites = Object.fromEntries(['city', 'nj', 'ny', 'usgs'].map(k => [k, { lost: 0, pause: 0 }]));
+    this.tops = new Map(); this.sites = Object.fromEntries(['city', 'nj', 'ny', 'ct', 'usgs'].map(k => [k, { lost: 0, pause: 0 }]));
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
     this.levels = LEVELS.map((l, i) => { const v = { ...l, i, row: ROWS[i], texture: new THREE.ExternalTexture(), held: new Map(), sheets: new Set() }; this.uniforms['uP' + i] = { value: v.texture }; return v; });
@@ -66,8 +67,10 @@ export class Earth {
   heights() { this.high ||= fetch(this.base + 'p/tall.json').then(r => r.json()).then(v => { this.tall = v; this.tops.clear(); }, () => {}); }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { return this.light.gain[this.state(x, z)]; }
-  /** Which state's photo shows a place outside the city, see earth-worker.js; null where there is none. New York lies east of the Hudson and north of a line from there to the north-west; its photo of 2021 is the softest of Westchester and Rockland, that of 2023 of Long Island. */
+  /** Which state's photo shows a place outside the city, see earth-worker.js; null where there is none. New York lies east of the Hudson and north of a line from there to the north-west; its photo of 2021 is the softest of Westchester and Rockland, that of 2023 of Long Island. Connecticut has one of 2023. */
   abroad(x, y) {
+    let west = 24752; for (let i = 0; y > CT[i][1] && i < CT.length - 1; i++) { const [a, b] = CT[i], [c, d] = CT[i + 1]; west = a + (c - a) * (y - b) / (d - b); }   // Connecticut begins east of this
+    if (!SMALL && x > west && y > 27000 + (x - 24752) * .2 && y < 145000 && this.state(x, -y) < 2) return 'ct23';
     const s = this.state(x, -y), line = y > 29980 ? 4220 - (y - 29980) * 1.694 : y > 13500 ? (y - 13500) * .256 : 8000; if (s && s !== 5) return null;
     return x > line ? SMALL ? null : y < 15500 + (x - 13000) * .35 ? 'ny23' : 'ny21' : s || x < -5000 ? 'nj20' : null;
   }
