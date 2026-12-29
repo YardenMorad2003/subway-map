@@ -33,7 +33,7 @@ function tiles(from, [west, north, size, z], some) {
 }
 // The same few drawing boards serve every piece; a new one each time would pile up until the browser clears them away.
 const board = side => new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true }), one = board(SIDE), two = board(SIDE);
-async function mosaic(list) { if (list.includes(null)) one.clearRect(0, 0, SIDE, SIDE); for (const [blob, ...at] of list.filter(Boolean)) { const t = await createImageBitmap(blob); one.drawImage(t, ...at); t.close(); } return one.getImageData(0, 0, SIDE, SIDE); }
+async function mosaic(list) { one.clearRect(0, 0, SIDE, SIDE); for (const [blob, ...at] of list.filter(Boolean)) { const t = await createImageBitmap(blob); one.drawImage(t, ...at); t.close(); } return one.getImageData(0, 0, SIDE, SIDE); }
 async function outside(list, gain = [1, 1, 1]) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) { const R = CURVE[v[k]], G = CURVE[v[k + 1]], B = CURVE[v[k + 2]], L = .3 * R + .59 * G + .11 * B; v[k] = (L + (R - L) * 1.22) * 1.02 * gain[0]; v[k + 1] = (L + (G - L) * 1.22) * gain[1]; v[k + 2] = (L + (B - L) * 1.22) * .95 * gain[2]; }
@@ -41,20 +41,24 @@ async function outside(list, gain = [1, 1, 1]) {
 }
 
 /** Close up in the city: the city's photo of 2016 as it is. Of all years it has the softest shade and the straightest houses, and the trees have leaves in most of the city. Its shade is lifted, most where ours is lighter, and loses its blue, white roofs keep their detail,
- *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, ours shows. */
+ *  and where our own photo shows green, the green comes from there. Every pixel is changed by itself, so pieces fit together. Where the city has no photo, `beyond` shows, the state's, or else ours. */
 const CITY = year => `https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_${year}/MapServer/tile`;
 /** Around the city: the states' own photos, taken in winter and spring; their green comes from the federal one. With each its tone, as best() takes it. */
 const ALBANY = year => `https://orthos.its.ny.gov/arcgis/rest/services/wms/${year}/MapServer/tile`;
 const STATES = { nj20: ['https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile', [1.08, 1.05, 1.10, .95, 130]], ny21: [ALBANY(2021), [1, 1.03, 1.04, .95, 130]], ny23: [ALBANY(2023), [1.02, 1.05, 1.05, .95, 130, 20]] };
 const part = async (url, sx, sy, side) => { two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); return two.getImageData(0, 0, SIDE, SIDE).data; };
 const LIFT = Float32Array.from({ length: 280 }, (_, l) => l < 124 ? l + 62 * (1 - l / 124) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
-async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120]) {
+async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyond) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
-    const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { v[k] = r; v[k + 1] = g; v[k + 2] = b; v[k + 3] = 255; continue; }
+    const r = ours[k], g = ours[k + 1], b = ours[k + 2]; if (v[k + 3] < 128 || v[k] + v[k + 1] + v[k + 2] > 762) { const by = beyond || ours; v[k] = by[k]; v[k + 1] = by[k + 1]; v[k + 2] = by[k + 2]; v[k + 3] = 255; continue; }
     const R = v[k] * tone[0], G = v[k + 1] * tone[1], B = v[k + 2] * tone[2], L = .3 * R + .59 * G + .11 * B, M = .3 * r + .59 * g + .11 * b; let to = LIFT[L | 0]; if (to < 100 && M > to) to += (M - to) * ramp(10, 70, M - to) * .5 * (1 - ramp(70, 100, to)); const keep = L < tone[4] ? 1 - tone[3] * (1 - L / tone[4]) : 1; let x = to + (R - L) * keep, y = to + (G - L) * keep, z = to + (B - L) * (B > L ? keep * keep : keep);
     let e = Math.max(x, z, 1) * 1.015; if (y > e) y = e + (y - e) * ramp(1.05, 1.16, y / e); e = Math.min(y, z); if (e > x) x = e - (e - x) * ramp(1.12, 1.35, e / Math.max(x, 1)); e = Math.min(x, z); if (y < e) { const red = ramp(.03, .12, (x - z) / x); z += (y * .97 - z) * red; y += (e - y) * .7 * (1 - red); }   // asphalt has a breath of green or teal in this photo, plants have more of it; and dark roofs and dead reeds a breath of purple
     const leaf = ramp(1.06, 1.14, g / Math.max(r, b * 1.04, 1)) * (1 - ramp(130, 180, L)) * .75; if (leaf > 0) { e = to / Math.max(M, 12); x += (r * e - x) * leaf; y += (g * e - y) * leaf; z += (b * e - z) * leaf; }
+    if (tone[4] === 130) {   // the states' lawns are pale from the winter, and the federal photo shows them in a light green that is hardly more than grey: what either of them takes for grass gets the tone of the city's lawns
+      const grass = Math.max(ramp(.94, .97, g / Math.max(r, 1)) * ramp(1.31, 1.42, g / Math.max(b, 1)), ramp(1.10, 1.22, v[k + 1] / Math.max(v[k], 1)) * ramp(1.07, 1.13, v[k + 1] / Math.max(v[k + 2], 1))) * (1 - ramp(125, 165, L)) * (1 - leaf) * .7;
+      if (grass > 0) { x += (to * .93 - x) * grass; y += (to * 1.09 - y) * grass; z += (to * .64 - z) * grass; }
+    }
     if (tone[5]) { const sand = ramp(165, 195, L) * ramp(1, 8, v[k] - v[k + 2]) * tone[5]; y -= sand * .3; z -= sand; }   // the beaches of Long Island are as warm as those of the city
     v[k] = x; v[k + 1] = y; v[k + 2] = z;
   }
@@ -62,7 +66,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120]) {
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   const around = shapes => { two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } };
   for (const { year, list, shapes } of over) {
-    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : 'rgba(92, 160, 182, .84)'; two.fill(); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, and a few lawns that were still brown get their green (tools/photo/pools.mjs)
+    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : year === '97' ? 'rgb(88, 98, 68)' : 'rgba(92, 160, 182, .84)'; two.fill(); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
       const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
     }
@@ -85,9 +89,11 @@ const cut = (image, x, y, tight) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight, state }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
-      let piece; if (live) { const im = under ? await best(list, (await outside(under, gain)).data, null, STATES[photo][1]) : url ? await best(list, await part(url, sx, sy, side), over) : await outside(list, gain); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+      let piece; if (live) {
+        const abroad = async list => best(list, (await outside(under, gain)).data, null, STATES[photo][1]), beyond = state && (await abroad(state)).data;
+        const im = url ? await best(list, await part(url, sx, sy, side), over, undefined, beyond) : under ? await abroad(list) : await outside(list, gain); if (beyond) free(beyond); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
@@ -97,6 +103,11 @@ async function work() {
 }
 onmessage = async ({ data: j }) => {
   if (j.tight === 'etc') most = 90;
-  try { [j.list, , j.over, j.under] = await Promise.all([j.live && tiles(j.under ? STATES[j.photo][0] : !j.url ? TILES : CITY(2016), j.live, j.under || j.url), j.url && file(j.url), j.url && j.live && newer(j.url.replace(/0\/[^/]*$/, ''), j.live), j.under && tiles(TILES, [...j.live.slice(0, 3), j.under])]); } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
+  try {
+    const { live, under: zoom, url, photo } = j, below = () => tiles(TILES, [...live.slice(0, 3), zoom]);
+    [j.list, , j.over, j.under] = await Promise.all([live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url), url && file(url), url && live && newer(url.replace(/0\/[^/]*$/, ''), live), !url && zoom && below()]);
+    // Where the city's photo ends, its tiles are PNG files with clear parts, all others JPEG. The state's photo goes on from there; it has no level as fine as the city's finest, where the next one shows instead.
+    if (url && photo && (await Promise.all(j.list.map(async t => !t || new Uint8Array(await t[0].slice(0, 1).arrayBuffer())[0] === 137))).includes(true)) { if (!zoom) return postMessage({ id: j.id, error: 'the photo ends here' }); [j.state, j.under] = await Promise.all([tiles(STATES[photo][0], live, true), below()]); }
+  } catch (e) { return postMessage({ id: j.id, error: String(e), site: j.site }); }
   queue.push(j); work();
 };

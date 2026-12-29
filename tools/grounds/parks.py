@@ -365,7 +365,7 @@ def build():
     left = list(o['pools']); i = 0
     while left:
         c = np.round(np.mean(left[0], 0)); near = [r for r in left if np.hypot(*(np.mean(r, 0) - c)) < 4000]; left = [r for r in left if r not in near]; s = Solid()
-        for r in near: r = ccw(np.subtract(r, c)); g = grown(r, .9); s.face(at(g, .2), PALE); s.face(at(r, .3), POOL)
+        for r in near: r = ccw(np.subtract(r, c)); g = grown(r, .9); s.face(at(g, .2), PALE); s.face(at(r, .5), POOL)   # heights in a part this wide are rounded to a quarter of a metre
         part(f'pools {i}', (s, 6000), shade=False); put(f'pools {i}', *c); i += 1
     # rows of benches, those near each other in one part
     left = list(o['rows']); i = 0
