@@ -7,6 +7,7 @@
 // Three ways to draw a wall, by how much of it a pixel covers: over about a metre an even colour; from there on, windows as simple panes; under about 15 cm closeUp(), with materials, sashes, rooms, doors and shadows. Shops close by are real shapes, see shops.js.
 import * as THREE from 'three';
 import { MASONRY } from './masonry.js';
+import { WEAR } from './wall-wear.js';
 import { WINDOWS } from './windows.js';
 import { FIRST_OF } from './wall-styles.js';
 import { handOver, opened } from './unpack.js';
@@ -83,6 +84,7 @@ export const FACADE = `
   void light(vec3 c, float strength, float a, bool work) { lampTone = (a < .5 ? vec3(1., .54, .17) : a < .8 ? vec3(1., .68, .33) : a < .95 ? vec3(1., .87, .66) : vec3(.62, .78, 1.)); if (work) lampTone = mix(lampTone, vec3(1., .93, .78), .6); lampTone *= .16 + 1.25 * c; lamp = strength; }
 
   ${MASONRY}
+  ${WEAR}
   ${WINDOWS}
   /** Rolling shutters. */
   vec3 shutter(vec2 u, vec2 w, float a) { float f = u.y / .085, fine = 1. - smoothstep(.007, .022, w.y); tilt.y += cos(f * 6.2832) * .8 * fine; vec4 s = surface(u, 7); return mix(vec3(.36, .37, .37), vec3(.24, .27, .30), step(.6, a)) * (.8 + .5 * s.r) * (1. - .3 * fine * step(.85, fract(f))); }
@@ -122,7 +124,7 @@ export const FACADE = `
     if (m == 7) { float lap = own2 < .5 ? .115 : .19, y = fract(at.y / lap); c = wall * (.97 + .06 * hash(vec3(floor(at.y / lap), floor(at.x / 3.6 + hash(vec3(floor(at.y / lap), 1., face))), face))) * (1. - .42 * (1. - smoothstep(.02, .05, wide.y)) * inside(-.2, .10, y, w.y / lap)); tilt.y -= .10 * fine; c *= .96 + .08 * surface(at, 5).r; }
     else if (k != 3) { bool rough = sG.z > .5 && k == 1 && faced < .5 && at.y < foot + cell.y * .96 && over; c = skin(wall, rough ? 8 : m, at, wide, face, rough ? 0. : m == 1 || m == 6 ? (base ? .045 : k == 1 ? .005 : .010) : m == 2 && own3 > .4 ? .006 : 0.); }
     if (k == 8 && m == 5) { vec2 d = vec2(line(abs(fract(g.x + .5) - .5) * cell.x, .008, w.x), line(abs(fract(g.y + .5) - .5) * cell.y, .008, w.y)) * min(vec2(1.), .02 / wide); c *= 1. - .55 * max(d.x, d.y); }
-    float dirt; vec3 worn = weather(at, wide, face, m, below, dirt); c *= mix(vec3(1.), worn, k == 3 || k == 8 ? .25 : k == 7 ? .5 : m == 1 ? .75 : 1.);
+    float dirt; vec3 worn = weather(at, wide, face, m, below, dirt); c *= mix(vec3(1.), worn, k == 3 || k == 8 ? .25 : k == 7 ? .5 : m == 1 ? .75 : 1.); if (k != 3) c = aged(c, m, at, wide, face, below, street, dirt);
     vec3 plain = c;
 
     vec2 id = floor(g), q = (g - id) * cell, lo = p.xz * cell, hi = p.yw * cell; float D = sA.z, arch = 0.; bool ribbon = p.y - p.x > .985; if (ribbon) { lo.x = -9.; hi.x = cell.x + 9.; } int what = holes && at.y > foot && id.y < last ? 1 : 0;   // 0 nothing 1 a window 2 a house door 3 a lobby 4 a low window with bars 5 a gate
@@ -172,7 +174,7 @@ export const FACADE = `
       vec2 mid = (lo + hi) * .5, half_ = (hi - lo) * .5; float over_ = arch > 0. ? bow((q.x - mid.x) / half_.x, arch) : 0., open = inside(lo.x, hi.x, q.x, w.x) * inside(lo.y, hi.y - over_, q.y, w.y); vec2 h = q + slip * D; bool door = what == 2 || what == 3 || what == 5;
       if (open < 1.) {   // what frames the opening
         if (!door && sillDepth > 0. && q.y < lo.y + .35) {
-          vec2 a = vec2(lo.x - .07, lo.y - .13), b = vec2(hi.x + .07, lo.y); if (sD.x < .5) { a.x = lo.x; b.x = hi.x; } if (sD.x > 6.5 && sD.x < 7.5) a.y -= .05; float s = jut(q, slip, a, b, sillDepth, w, turn, spot); c = mix(c, k == 5 ? vec3(.60) : trim * (1.04 + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, sillDepth, w) * (1. - s)); c *= 1. - .30 * step(q.y, lo.y - .13) * smoothstep(1.3, .0, lo.y - .13 - q.y) * inside(lo.x, hi.x, q.x, .10) * max(0., .15 - dirt * 1.6);   // the sill, and where the rain runs off it
+          vec2 a = vec2(lo.x - .07, lo.y - .13), b = vec2(hi.x + .07, lo.y); if (sD.x < .5) { a.x = lo.x; b.x = hi.x; } if (sD.x > 6.5 && sD.x < 7.5) a.y -= .05; float s = jut(q, slip, a, b, sillDepth, w, turn, spot); c = mix(c, k == 5 ? vec3(.60) : trim * (1.04 + dirt * .3), s); tilt = mix(tilt, turn, s); veil = max(veil, shade(q, ray, a, b, sillDepth, w) * (1. - s)); c *= 1. - .30 * step(q.y, lo.y - .13) * smoothstep(1.3, .0, lo.y - .13 - q.y) * inside(lo.x, hi.x, q.x, .10) * max(0., .15 - dirt * 1.6); { float some = hash(vec3(id, face + 5.)); if (some > .35) c *= sillRun(min(q.x - lo.x + .07, hi.x + .07 - q.x), lo.y - .13 - q.y, max(wide.x, wide.y), m, some); }   // the sill, and where the rain runs off it
         }
         float rise = q.y - hi.y + over_, along = q.x - mid.x;
         float kind = what == 2 && k != 5 ? 2. : sD.x; if (rise < -1.4 && kind < 4.5) {}
