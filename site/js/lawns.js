@@ -167,9 +167,12 @@ const edgeFragment = `uniform float uDay, uLawn, uWind; uniform sampler2D uCoast
       c = mix(vec3(.150, .122, .085), vec3(.085, .125, .120), step(run, m)); c = mix(c, vec3(.66, .69, .67), foam); a *= max(max(wet * .62, thin * mix(.92, .62, smoothstep(.6, 3., m))), foam * .92) * (1. - smoothstep(160., 420., far));
     }
     else {
+      if (kind == 0 && uShoreBox.w > 0.) { vec3 n = cross(dFdx(vWorld), dFdy(vWorld)); if (dot(n, cameraPosition - vWorld) < 0.) n = -n; vec2 at = (vWorld.xz + normalize(n.xz + 1e-6) * 3.5 - uShoreBox.xy) * uShoreBox.z; if (max(abs(at.x - .5), abs(at.y - .5)) < .5 && textureLod(uCoast, vec2(at.x, 1. - at.y), 0.).r > .5) discard; }   // land on the other side as well: a seam of the map, or the root of a pier
       float down = p.y / 1.7; if (kind == 2) { float pile = abs(fract(p.x / 2.6) - .5) * 2.6, on = 1. - smoothstep(.17 - w, .17 + w, pile), beam = 1. - smoothstep(.42 - w, .42 + w, p.y); c = mix(vec3(.012, .016, .018), vec3(.105, .080, .058) * (1. - .75 * smoothstep(.05, .18, pile)) * mix(1., grit(1, p / vec2(1.3, 3.)), .6), on); c = mix(c, vec3(.27, .26, .24) * mix(1., grit(2, p / 2.), .6), beam); }
       else { float steel = step(.45, dice(vec2(vAbout.y, 3.))), rib = abs(fract(p.x / .9) - .5) * 2.; vec3 sheet = vec3(.115, .075, .052) * (.62 + .6 * smoothstep(.35, .62, rib)) * mix(1., grit(1, p / vec2(2.2, 3.)), .8), slab = vec3(.255, .245, .225) * mix(1., grit(2, p / 2.4), .7) * (1. - .4 * gap(p.x, 6., .04, w)); c = mix(slab, sheet, steel); c = mix(c, vec3(.34, .33, .31) * mix(1., grit(2, p / 1.9), .5), 1. - smoothstep(.34 - w, .34 + w, p.y)); }
       float weed = smoothstep(.45, .75, down + .25 * (cloudy(p * vec2(1.7, 4.)) - .5)); c = mix(c, vec3(.030, .040, .022), weed * .85); c *= mix(1., .55, down);
+      float mark = down + .10 * (cloudy(vec2(p.x / 2.3, 1.)) - .5) + .05 * (cloudy(p * vec2(6., 9.)) - .5), shells = smoothstep(.30, .38, mark) * (1. - smoothstep(.42, .52, mark)); c = mix(c, vec3(.33, .32, .28) * (.7 + .5 * cloudy(p * vec2(9., 14.))), shells * .55 * (1. - smoothstep(.02, .2, w)));   // the tide line: a pale band of shells where high water stands, weed below it
+      c *= mix(1., .62, smoothstep(.84, .95, down + .035 * sin(uWind * 1.1 + p.x * .7) + .02 * sin(uWind * 1.9 + p.x * 2.3)));   // wet from the last wave
     }
     gl_FragColor = vec4(finish(c, vWorld - cameraPosition), a);
     #include <colorspace_fragment>
