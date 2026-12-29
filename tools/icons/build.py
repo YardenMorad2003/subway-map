@@ -38,7 +38,7 @@ def single(all_):
         less, more = sorted((i, j), key=lambda k: len(all_[k].faces)); gone.add(less); print('drawn twice:', all_[less].name, 'gives way to', all_[more].name)
     out, names = [b for k, b in enumerate(all_) if k not in gone], set()
     for b in out:
-        first = b.name + ', Brooklyn' * (b.name in names and b.y < -2000 and b.x > -4300); n = 2; b.name = first
+        first = b.name + (', Brooklyn' if b.name in names and b.y < -2000 and b.x > -4300 else ''); n = 2; b.name = first
         while b.name in names: b.name = f'{first} ({n})'; n += 1
         names.add(b.name)
     return out
