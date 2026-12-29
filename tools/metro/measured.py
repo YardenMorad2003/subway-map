@@ -6,6 +6,7 @@ Most heights that buildings.py finds there are a guess after the size of the hou
 USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015 near the Hudson, NJ_NW6Co_2017 west of Newark and in Paterson, USGS_LPC_NY_LongIsland_Z18_2014_LAS_2015 for Nassau): the middle of all hits on the roof above the ground around the
 house, which for a pitched roof is the middle of its slope, as low-houses.js wants it. The nearest towns were measured first; further out the old heights stay. Only houses that were off by more than a metre are in it.
 Left alone: a house that the scan shows much lower than a map that calls it four floors or more (it may have been built since), one that the scan doesn't show, and a small one that comes out far too tall (a tree or a cliff).
+measured-north.npz does the same for southern Westchester (NY_FEMAR2_Central_B1_2018: Yonkers, New Rochelle, White Plains), Stamford (CT_Statewide_B1_2016), Nassau's west (Mineola, Hempstead) and Paterson.
 The order of the houses stays, so everything that counts them (roofs, colours) still fits.
 """
 import base64
@@ -36,7 +37,7 @@ def square(text):
 
 
 if __name__ == '__main__':
-    site = sys.argv[1]; d = np.load(HERE + '/measured-nj.npz'); at, was, now = np.c_[d['x'], d['y']] / 10, d['was'] / 20, d['now'] / 20; tree = cKDTree(at); lo, hi = at.min(0) - 2000, at.max(0) + 2000
+    site = sys.argv[1]; d = [np.load(f'{HERE}/measured-{n}.npz') for n in ('nj', 'north')]; d = {k: np.concatenate([q[k] for q in d]) for k in d[0]}; at, was, now = np.c_[d['x'], d['y']] / 10, d['was'] / 20, d['now'] / 20; tree = cKDTree(at); lo, hi = at.min(0) - 2000, at.max(0) + 2000
     for kind in 'mf':
         done = 0
         for f in sorted(glob.glob(f'{site}/{kind}/*.json')):
