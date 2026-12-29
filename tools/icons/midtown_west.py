@@ -895,6 +895,32 @@ def mcalpin(b):
     return b
 
 
+def martinique(b):
+    """The steep green copper roof of the Hotel Martinique (Henry Hardenbergh, 1900 and 1910) along Broadway and 32nd Street: where it lies is on the city's aerial photo of 2016, foot and top are the city's model's flat steps joined; windows in two rows, by eye."""
+    if not b.name.startswith('Martinique'): return b
+    copper, stone, glass = (NAMES[look(*k, kind='solid')] for k in (('pitched 5c7d76', '5c7d76'), ('martinique stone', 'a89d8a'), ('martinique glass', '23282b'))); low, high = 51., 65.7; m = np.array([b.x, b.y])
+    O = np.array([(-3209.5, 2063), (-3212.6, 2037.6), (-3211.5, 2034.2), (-3180.3, 2016.9)]) - m; I = np.array([(-3205.8, 2062), (-3208.8, 2038.3), (-3208.1, 2036.7), (-3178.4, 2020.3)]) - m; back = np.array([(-3201.9, 2061), (-3203.3, 2050.2), (-3207.2, 2050.5)]) - m; keep = []; wall = None
+    def on(q, a, c): return abs((c[0] - a[0]) * (q[1] - a[1]) - (c[1] - a[1]) * (q[0] - a[0])) / np.hypot(*(c - a)) < .6
+    def add(id_, p, out):
+        p = np.array(p, float); n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); b.faces.append((id_, p if n @ np.array(out, float) > 0 else p[::-1]))
+    for id_, p in b.faces:
+        z = p[:, 2]; mid = p[:, :2].mean(0)
+        if np.ptp(z) < .2 and abs(z[0] - 60.8) < .3 and len(p) > 9: continue
+        if abs(z.max() - 60.8) < .3 and z.min() < 40 and (any(on(mid, a, c) and np.ptp(z) for a, c in zip(O, O[1:])) or np.hypot(*(mid - O[0])) < 5 or np.hypot(*(mid - O[-1])) < 3): p = np.c_[p[:, :2], np.where(z > 60, low, z)]; wall = id_
+        keep.append((id_, p))
+    b.faces[:] = keep
+    for a, c, e, f in zip(O, O[1:], I, I[1:]):
+        n = np.array([-(c - a)[1], (c - a)[0]]); n = n / np.hypot(*n); n = n if n @ (a - e) > 0 else -n; add(copper, [(*a, low), (*c, low), (*f, high), (*e, high)], (*n, .3)); g, h = a + n * .7, c + n * .7
+        add(stone, [(*a, low), (*c, low), (*h, low), (*g, low)], (0, 0, 1)); add(stone, [(*g, low - 1.1), (*h, low - 1.1), (*h, low), (*g, low)], (*n, 0)); l = np.hypot(*(c - a)); u = (c - a) / l; k = 3.7 / (high - low)
+        if l < 9: continue
+        for z, tall, wide, front in ((low + .3, 4., 1.9, stone), (low + 5.8, 3.2, 1.5, copper)):
+            for s in np.arange(2.4 + (z > low + 1) * 1.2, l - 2, 3.4):
+                q = a + u * s - n * ((z - low) * k - .1); r = q - n * (tall * k + .2); v = u * wide / 2; w = v * .62
+                add(front, [(*(q - v), z), (*(q + v), z), (*(q + v), z + tall), (*(q - v), z + tall)], (*n, 0)); add(copper, [(*(q - v), z + tall), (*(q + v), z + tall), (*(r + v), z + tall), (*(r - v), z + tall)], (0, 0, 1)); x = q + n * .04; add(glass, [(*(x - w), z + .7), (*(x + w), z + .7), (*(x + w), z + tall - .6), (*(x - w), z + tall - .6)], (*n, 0))
+                for o in (-1, 1): add(copper, [(*(q + o * v), z), (*(q + o * v), z + tall), (*(r + o * v), z + tall)], (*(o * u), 0))
+    add(0, [(*p, high) for p in (I[0], *back)], (0, 0, 1)); add(wall, [(*O[0], low), (*I[0], high), (*back[0], high), (*back[0], low)], (0, 1, 0)); add(wall, [(*O[-1], low), (*I[-1], low), (*I[-1], high)], (*(O[-1] - O[-2]), 0)); return b
+
+
 def rounded(ring, r):
     """An outline with round corners."""
     g = shapely.Polygon(ring); g = g.buffer(-r, join_style='mitre').buffer(r, quad_segs=3); return np.array(shapely.simplify(g, .05).exterior.coords)[:-1]
@@ -915,12 +941,15 @@ def newest():
     tower('711 Seventh Avenue', -2868.2, 3274.5, ([(-19.9, -14.8), (16.2, -14.6), (16.2, 14.3), (3.8, 15.2), (3.8, .2), (-20, .1)], 0, 113.6, grid['steel ribbon']))
     tower('220 West 41st Street', -3261.6, 2844.1, ([(-12.7, -15.1), (12.9, -14.9), (12.7, 15.2), (-13, 15)], 0, 86, grid['grey grid']), ([(-6, -9), (7, -9), (7, 9), (-6, 9)], 86, 90, grid['grey grid']))
     tower('221 West 29th Street', -3686.5, 2044.6, ([(-10.9, 15), (-10.8, -15), (11, -14.9), (10.7, 15.1)], 0, 60, grid['tan grid']))
-    b = tower('155 West 29th Street', -3556.5, 1974, ([(-19.6, -4.1), (19.6, -4), (19.4, 9.7), (-17, 9.6)], 0, 60, store), ([(-17, -.6), (18.6, -.6), (18.6, 9.4), (-17, 9.4)], 60, 67.9, store), ([(-12, 5.4), (10, 5.4), (10, 9.3), (-12, 9.3)], 67.9, 71, store))
+    t = np.radians(GRID); grown = lambda x, y, *p: (np.array(p) - (x, y)) @ np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]); back = (-3534.5, 1974.5), (-3568.8, 1989.8); at = -3556.5, 1974
+    b = tower('155 West 29th Street', *at, *((grown(*at, p, *back, q), low, high, store) for low, high, p, q in ((0, 26, (-3545.1, 1948.9), (-3580.5, 1968.4)), (26, 42, (-3542.5, 1954.6), (-3577.4, 1973.9)), (42, 51, (-3541.2, 1957.7), (-3575.9, 1976.8)), (51, 60, (-3539.7, 1960.5), (-3574.4, 1979.6)), (60, 67.9, (-3538.5, 1963.6), (-3572.8, 1982.5)))), ([(-12, 5.4), (10, 5.4), (10, 9.3), (-12, 9.3)], 67.9, 71, store))   # every step of it is on volunteers' maps
     for y in (-2.6, 1.4, 3.6): b.flat(rect(0, y, 33, 1.5), 60.1 if y < 0 else 68, plank)   # white roofs with strips of planks, as on the city's photo
     tower('112 West 25th Street', -3610.3, 1589.1, ([(-13.2, 10.5), (-13.1, -10.8), (13.2, -10.5), (13.1, 10.6)], 0, 137.2, grid['dark ribbon']))
     tower('113 West 24th Street', -3628, 1564, ([(-9, 6), (-9, -9.8), (13, -9.6), (13, 5.5)], 0, 128, grid['grey ribbon']), ([(-4, 4), (-4, -7), (9, -7), (9, 4)], 128, 133, grid['grey ribbon']))
     tower('509 West 38th Street', -4054.7, 3070., ([(19.2, -14.9), (18.9, 15.3), (-19.3, 15), (-19, -15.2)], 0, 106, grid['grey grid']), ([(10, -8), (10, 8), (-12, 8), (-12, -8)], 106, 111.9, grid['grey grid']))
     tower('577 Ninth Avenue', -3652.5, 3143.3, ([(22.7, 21.9), (-15.3, 21.7), (-15.2, 3.2), (-7.6, 3.2), (-7.5, -25.4), (22.7, -24.9)], 0, 105, grid['greybrown grid']), ([(12, 14), (-4, 14), (-4, -8), (12, -8)], 105, 110.6, grid['greybrown grid']))
+    at = -3010.5, 2797   # the city's model has only the thin eastern part of this one; the L of its roof is on the photos of 2016 and 2024
+    top = grown(*at, (-3025.5, 2797), (-3010.8, 2789.2), (-3013.4, 2787.4), (-3007, 2783.7), (-3000.5, 2796.6), (-3019.4, 2807.1)); tower('136 West 42nd Street', *at, (grown(*at, (-3025.5, 2797), (-3007, 2783.7), (-2995, 2805.2), (-3014.8, 2816.2)), 0, 27.1, kept('orion')()), (top, 27.1, 117, kept('orion')()), (np.array(top) * .93, 117, 123.4, metal))
     t = np.linspace(0, 2 * np.pi, 28, False); c = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .45, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** .45; k = 1 + .03 * np.cos(t * 7)   # SOM, 2021: a tower with waving walls of glass and dark stone; the waves are by eye
     tower('Pendry Manhattan West (438 West 33rd Street)', -4096.8, 2571.6, (np.c_[c[0] * 11.7 * k, c[1] * 13.4 * k], 0, 85.6, pendry))
     return out
@@ -987,7 +1016,7 @@ LOFTS = [
     ('Times Square Hotel', 1024703, 'sand flat', 12, 'nw'), ('546 Fifth Avenue', 1082895, '=b888', 0, 'nw'), ('259 Tenth Avenue', 1012384, 'grey works', 0), ('7 West 55th Street', 1034827, 'red flat', 10, 'n'),
     ('500 Eighth Avenue', 1014421, 'brown loft', 14, 'e'), ('330 West 38th Street', 1013627, 'sand loft', 14, 'ews'), ('1040 Avenue of the Americas', 1016034, 'tan loft', 14, 'en'),
     ('Paramount Hotel', 1024737, 'tan flat', 14, 'ew'), ('10 West 55th Street', 1091728, '=w250', 0, 'ew'), ('250 West 39th Street', 1014489, 'greybrown loft', 14, 'ews'), ('559 West 26th Street', 1012389, 'sand works', 0, 'e'),
-    ('1001 Avenue of the Americas', 1015255, 'greybrown loft', 14, 'nw'), ('The Osborne', 1024903, 'dark flat', 12, 'w'), ('136 West 42nd Street', 1022578, '=orion', 0, 'ew'),
+    ('1001 Avenue of the Americas', 1015255, 'greybrown loft', 14, 'nw'), ('The Osborne', 1024903, 'dark flat', 12, 'w'),
     ('239 West 39th Street', 1014499, 'rust works', 0, 'enw'), ('160 West 36th Street', 1015234, 'dark grid', 0, 's'), ('550 Eighth Avenue', 1014453, 'greybrown loft', 14, 'en'), ('1697 Broadway', 1024838, 'brown loft', 14, 'nw'),
     ('526 West 26th Street', 1012386, 'buff works', 0, 'e'), ('338 West 36th Street', 1090378, 'brown grid', 0, 's'), ('204 West 36th Street', 1083621, 'tan pier', 10, 'ews'), ('237 West 54th Street', 1089437, '=link', 0, 'ew'),
     ('575 Eighth Avenue', 1013644, 'red loft', 14, 'w'), ('330 Seventh Avenue', 1014264, 'greybrown loft', 14), ('19 West 34th Street', 1015873, 'buff store', 0), ('40 Central Park South', 1080443, 'white house', 7, 'ew'),
@@ -1222,4 +1251,4 @@ ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Build
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [mcalpin(pitched(b)) for b in [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_34th_255(), *newest(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]]
+    return [martinique(mcalpin(pitched(b))) for b in [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_34th_255(), *newest(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]]
