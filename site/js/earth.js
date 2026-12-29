@@ -39,7 +39,7 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE
 
 export class Earth {
   constructor(base, small, renderer, wind) {
-    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
+    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0; this.was = [0, 0, 0, 0, 0]; this.moved = 0;
     this.tops = new Map(); this.sites = Object.fromEntries(['city', 'nj', 'ny', 'ct', 'usgs'].map(k => [k, { lost: 0, pause: 0 }]));
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
@@ -103,6 +103,7 @@ export class Earth {
   want(x, y, D, camera) {
     const most = this.small ? 12 : 28; if (!this.listed || !this.on || this.hold?.() || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
     const per = 2 * Math.tan(camera.fov * Math.PI / 360) / this.gl.drawingBufferHeight; SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const g = camera.matrixWorld.elements, at = [e.x, e.y, e.z, g[8], g[9]]; if (at.some((v, i) => Math.abs(v - this.was[i]) > (i < 3 ? .02 * D : .02))) { this.was = at; this.moved = now; } const calm = now - this.moved > 1500;   // while the view moves, what is out of sight waits: on a slow line it would hold up what is in sight
     for (const l of this.levels) {
       const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue; if (near) this.heights();   // near the street, streets.js and roof.js draw what no photo shows
       const h = (l.n - 1) / 2, to = l.to || 0, mx = x + (e.x - x) * to, mz = z + (e.z - z) * to, cx = Math.round(mx / l.size - .5), cz = Math.round(mz / l.size - .5), far = Math.max(D * 1.5, l.size);
@@ -110,7 +111,8 @@ export class Earth {
         const slot = ((i % l.n) + l.n) % l.n + (((j % l.n) + l.n) % l.n) * l.n, at = l.held.get(slot); if (at && at.i === i && at.j === j) { at.used = now; continue; }
         const X = (i + .5) * l.size, Z = (j + .5) * l.size, d = Math.hypot(X - mx, Z - mz); if (d >= far + l.size) continue;
         if (near) { const high = this.top(l.size, i, j); HOUSES.min.set(i * l.size, 0, j * l.size); HOUSES.max.set((i + 1) * l.size, high, (j + 1) * l.size); if (!SEEN.intersectsBox(HOUSES) || HOUSES.distanceToPoint(e) * per > l.skip * .9) continue; }   // only what is in sight, and near enough to be seen: a high roof near the camera is, even where the ground below it isn't
-        list.push([d / l.size + (last - l.i) * (last > 3 ? 1.3 : 2), l, i, j, slot]);
+        let aside = 0; if (!near && !this.small) { HOUSES.min.set(i * l.size, -100, j * l.size); HOUSES.max.set((i + 1) * l.size, 500, (j + 1) * l.size); if (!SEEN.intersectsBox(HOUSES)) { if (l.live && !calm) continue; aside = 20; } }
+        list.push([aside + d / l.size + (last - l.i) * (last > 3 ? 1.3 : 2), l, i, j, slot]);
       }
     }
     list.sort((a, b) => a[0] - b[0]); for (const [, l, i, j, slot] of list.slice(0, most - this.jobs.size)) this.load(l, i, j, slot);
