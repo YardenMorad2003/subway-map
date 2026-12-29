@@ -62,6 +62,7 @@ const SWING = [
   { name: 'University Heights', a: [2915, 14771], b: [2987, 14731], h: 9.9, half: 8.4, top: [7, 16], paint: '#7f8a86' },
   // lift bridges: the span between two towers goes up. `lift`: the towers' height above the water. The Triborough's span over the Harlem River and the Broadway Bridge, whose upper deck with the subway is the truss's top.
   { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
+  { name: 'Lincoln Highway, Hackensack River', a: [-12629, -272.5], b: [-12548.5, -303.5], h: 8.2, half: 12.4, top: [10, 10], lift: 50, clear: 1, paint: '#6f7f78' },   // in raised.json; `clear`: no plain piers between the towers
   { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, paint: '#737d78' },
   // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
   { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
@@ -132,7 +133,7 @@ function arches(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
 
 export const ends = {
   /** True where a post of a raised deck would stand inside a stone approach. x, y in metres on the map. */
-  solid(x, y) { for (const r of SWING) if (r.leaf) { const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), s = ((x - r.a[0]) * (r.b[0] - r.a[0]) + (y - r.a[1]) * (r.b[1] - r.a[1])) / L; if (s > -12 && s < L + 12 && hypot(x - r.a[0] - (r.b[0] - r.a[0]) * s / L, y - r.a[1] - (r.b[1] - r.a[1]) * s / L) < 9) return true; } for (const r of ROADS) if (r.arches && off(r, x, y) < r.wide / 2 + 4) return true; for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
+  solid(x, y) { for (const r of SWING) if (r.leaf || r.clear) { const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), s = ((x - r.a[0]) * (r.b[0] - r.a[0]) + (y - r.a[1]) * (r.b[1] - r.a[1])) / L; if (s > (r.clear ? 8 : -12) && s < (r.clear ? L - 8 : L + 12) && hypot(x - r.a[0] - (r.b[0] - r.a[0]) * s / L, y - r.a[1] - (r.b[1] - r.a[1]) * s / L) < 9) return true; } for (const r of ROADS) if (r.arches && off(r, x, y) < r.wide / 2 + 4) return true; for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
   /** The paint of the steel under a raised deck at x, y where that is the approach of a great bridge. */
   paint(x, y) { for (const r of ROADS) if (off(r, x, y) < r.wide / 2 + 2) return r.paint; for (const m of LIST) if (m.steel) { const [s, o] = so(m, x, y); if (s > m.steel[0] && s < m.steel[1] && abs(o) < 30) return m.paint; } return null; },
   /** The same for a whole deck with the corners `all`, X and Y from the map's origin: the paint, if a third of the deck lies in such an approach. */
