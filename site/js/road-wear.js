@@ -18,8 +18,8 @@ export function wear(ways, curbs, put, stone) {
       });
       if (l > 14) {
         const many = l / 26 * digs * (fresh ? .35 : blocks ? .5 : 1); for (let q = 0; q < many; q++) {
-          const r = roll(), s = 4 + roll() * (l - 8), side = (roll() - .5) * (wide - 4.6);
-          if (r < .26) { const long = min(l - 4, 7 + roll() * 26); lay(true, PATCH, min(max(s, long / 2 + 2), l - long / 2 - 2), side, long, .8 + roll() * .9, roll() * 40, roll()); }   // a trench for a pipe
+          const any = roll(), r = blocks ? max(.75, any) : any, s = 4 + roll() * (l - 8), side = (roll() - .5) * (wide - 4.6);
+          if (r < .26) { const long = min(l - 4, 7 + roll() * 26); lay(true, PATCH, min(max(s, long / 2 + 2), l - long / 2 - 2), side, long, .6 + roll() * .6, roll() * 40, roll()); }   // a trench for a pipe; on cobbles only small holes are filled
           else if (r < .44) lay(true, PATCH, s, 0, wide - .5, .7 + roll() * .8, roll() * 40, roll(), Math.PI / 2);                                                                  // one across, to a house
           else if (r < .74) lay(true, PATCH, s, side, 1.2 + roll() * 2.8, 1 + roll() * 1.3, roll() * 40, roll());
           else lay(true, PATCH, s, side, .5 + roll() * 1.3, .4 + roll() * .8, roll() * 40, roll() + 1);                                                                             // a filled pothole
@@ -68,7 +68,7 @@ export const wearFragment = (common, CRACKS) => `${common} varying vec2 vOn, vHa
       drip *= whole; tire *= whole; k = 1. - (1. - drip) * (1. - tire) * (1. - crack) * (1. - slide) * (1. - joint); c = vec3(.026, .026, .028);
     } else if (kind == ${PATCH}) {
       float fine = grain(0, vAt.yx / 1.9 + seed), torn = (cloud(on * 2.6 + seed * 7.) - .5) * .11 + (cloud(on * 9. + seed) - .5) * .035, d = more >= 1. ? (1. - length(on / vHalf)) * min(vHalf.x, vHalf.y) + torn * 1.7 - .06 : min(vHalf.x - abs(on.x), vHalf.y - abs(on.y)) - .09 + torn * .35;
-      float tone = (one < .40 ? .042 : one < .72 ? .072 : one < .93 ? mix(.094, .122, high()) : mix(.115, .19, high())) * dusk; c = vec3(tone) * vec3(.97, 1., 1.05) * mix(1., fine, .45) * (.86 + .28 * cloud(vAt / 1.3)); k = smoothed(d, w) * .97;
+      float tone = (one < .40 ? .064 : one < .72 ? .080 : one < .93 ? mix(.094, .122, high()) : mix(.115, .19, high())) * dusk; c = vec3(tone) * vec3(.97, 1., 1.05) * mix(1., fine, .45) * (.86 + .28 * cloud(vAt / 1.3)); k = smoothed(d, w) * .97;
       if (more < 1. && fract(seed * 7.3) < .7) { float seam = span(-.035, .03, d + (cloud(on * 5. + seed) - .5) * .03, w); c = mix(c, vec3(.027), seam); k = max(k, seam * .9); }
       c *= 1. - .22 * (1. - smoothstep(.0, .30, d)) * k; 
     } else if (kind == ${TAR}) {
