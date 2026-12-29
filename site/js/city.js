@@ -54,7 +54,7 @@ function photographed(m, real, kind, lawns) {
 
 export class City {
   constructor(base, small, renderer) {
-    this.base = new URL(base, location.href).href; this.small = small; this.object = new THREE.Group();
+    this.base = new URL(base, location.href).href; this.small = small; this.modest = false; this.object = new THREE.Group();
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.stands = new Map(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = []; this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
@@ -164,9 +164,12 @@ ${ROOF}
   }
   /** Are houses still on their way that stand right where you look? */
   get bare() { const { x, y } = this.focus; return !this.begun || !this.drawn || [...this.cells.values()].some(c => c.wait && this.apart(c, x, y) < 1200); }
+  /** Tells the worker how much of the drawn buildings the graphics card has taken since the last time; `left` bytes are still in our lists. */
+  took(left) { const n = this.came - left - this.gone; if (n > 0 && this.brief?.real) { this.gone += n; this.brief.real.postMessage({ took: n }); } }
+  came = 0; gone = 0;
   /** Receives finished parts, a few megabytes for each picture, so that none has to wait for many at once. */
   take(room = 6e6) {
-    clearTimeout(this.late); this.late = 0; while (this.inbox.length && room > 0) { const { id, out, size, error, part } = this.inbox.shift(), j = this.jobs.get(id); room -= size || 0; if (part) { this.stand(part); continue; } this.jobs.delete(id); error ? j.no(new Error(error)) : j.ok(out); }
+    clearTimeout(this.late); this.late = 0; while (this.inbox.length && room > 0) { const { id, out, size, error, part } = this.inbox.shift(), j = this.jobs.get(id); room -= size || 0; if (part) { this.came += size; this.stand(part); continue; } this.jobs.delete(id); error ? j.no(new Error(error)) : j.ok(out); }
     if (this.inbox.length) this.late = setTimeout(() => this.take(), 50);
   }
 
@@ -175,7 +178,7 @@ ${ROOF}
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
     }, stand = this.stand = async (g, own = true) => {   // cut into tiles by tiling.js; phones get the drawn buildings in several parts
       if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); }
-      let from = performance.now(); for (const t of g.tiles) { if (performance.now() - from > 25) { this.changed = true; await breath(); from = performance.now(); } const m = this.solid(t, own ? this.wallOwn : this.wallFar), [x, y, z, r] = t.ball; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.geometry.parts = t.parts; m.geometry.boxes = t.boxes; m.geometry.leans = t.leans; lean(m.geometry); if (t.at) { m.position.set(t.at[0], 0, t.at[1]); m.scale.setScalar(t.unit); } m.userData.box = t.box; m.userData.on = true; m.userData.drawn = own; m.frustumCulled = false; this.pair(m, own); this.icons.add(m); if (t.famous) m.geometry.gone = t.famous.map(f => { if (f < 0) return null; const own = { parent: m, userData: {} }; this.famous.stand(this.famous.places[f], own); return own; }); } this.changed = true;
+      let from = performance.now(); for (const t of g.tiles) { if (performance.now() - from > 25) { this.changed = true; await breath(); from = performance.now(); } const m = this.solid(t, own ? this.wallOwn : this.wallFar), [x, y, z, r] = t.ball; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.geometry.parts = t.parts; m.geometry.boxes = t.boxes; m.geometry.leans = t.leans; lean(m.geometry); if (t.at) { m.position.set(t.at[0], 0, t.at[1]); m.scale.setScalar(t.unit); } m.userData.box = t.box; m.userData.on = true; m.userData.drawn = own; m.userData.size = [t.position, t.wall, t.look, t.spot, t.index].reduce((n, v) => n + v.byteLength, 0); m.frustumCulled = false; this.pair(m, own); this.icons.add(m); if (t.famous) m.geometry.gone = t.famous.map(f => { if (f < 0) return null; const own = { parent: m, userData: {} }; this.famous.stand(this.famous.places[f], own); return own; }); } this.changed = true;
     };
     const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
@@ -257,8 +260,8 @@ ${ROOF}
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
       const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 6000), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, group === this.near && far > 5200 ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
     }
-    let spared = !this.small;   // on phones, one of those out of sight goes to the graphics card with each picture, so that its lists are not kept here
-    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain, sees); else if (!spared && m.geometry.index.array) { spared = m.visible = true; m.geometry.groups = NOTHING; } } for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
+    let spare = !this.small ? 0 : this.drawn ? 3e6 : 12e6, left = 0;   // on phones, some of those out of sight go to the graphics card with each picture too, so that their lists are not kept here; the worker is told, see portion() in city-worker.js
+    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.visible) this.dress(m, plain, sees); else if (spare > 0 && m.geometry.index.array) { spare -= m.userData.size; m.visible = true; m.geometry.groups = NOTHING; } if (this.small && m.geometry.index.array) left += m.userData.size; } this.took(left); for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
   }
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows; those of famous buildings step aside for the detail. `less`: 0 for all of it, 1 without what is too thin to be seen, 2 without small faces, 3 only the large ones. Shadows and the mirror leave out level roofs: light that comes in there meets a wall before it leaves the house, and from below nobody sees them. The picture from above, list 4, is of roofs, and of walls only where they lean. */
   dress(m, plain, sees, k = 1, less = this.afar(m.userData.box)) {
@@ -340,9 +343,10 @@ ${ROOF}
       return own ? await from(own) : null;
     } catch (e) { console.warn('No trees for a square outside the city', e); return null; }
   }
+  /** `modest`: without the small things in the streets, signs, shops, cars and people that move. A phone that closed the map before gets this, see careful.js: from the air it looks nearly the same. */
   update(x, y, reach, D, camera) {
-    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D); this.roofLife?.update(D);
-    this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked || 0);
+    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !this.modest, Date.now() / 1000); this.roofs.update(D); this.roofLife?.update(D);
+    this.fronts.update(x, y, D, !this.modest && this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked || 0);
     this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
     if (!this.begun) { this.begun = true; this.hand(); }

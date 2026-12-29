@@ -131,15 +131,15 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
   } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: few ? tops(P, index) : null, styles };
 }
-/** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready. */
-function iconsLean({ styles, list, base }, v, send) {
+/** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready, but no more than the page can hand on to the graphics card, see portion(). */
+async function iconsLean({ styles, list, base }, v, send) {
   const squares = new Map(), out = { names: [], tiles: [] }, ground = [], lobby = [], high = []; let at = 0;
   for (const l of list) { const from = at; for (let f = 0; f < l[4]; f++) at += 2 + v[at + 1] * 3; const k = Math.floor(l[1] / 700) + '_' + Math.floor(l[2] / 700); let q = squares.get(k); if (!q) squares.set(k, q = { list: [], parts: [], n: 0 }); q.list.push(l); q.parts.push(v.subarray(from, at)); q.n += at - from; }
   const wide = new Map(); for (const [k, q] of squares) { const w = k.split('_').map(v => Math.floor(v / 2)).join('_'); (wide.get(w) || wide.set(w, []).get(w)).push(q); }
   const some = [...wide.values()].flatMap(l => l.reduce((n, q) => n + q.n, 0) > 2e5 ? l : [{ list: l.flatMap(q => q.list), parts: l.flatMap(q => q.parts), n: l.reduce((n, q) => n + q.n, 0) }]);   // 200,000 numbers are about 55,000 corners, which 16 bits can still count
   for (const q of some) {
     const own = new Int16Array(q.n); let n = 0; for (const a of q.parts) { own.set(a, n); n += a.length; } const g = icons({ styles, list: q.list, base }, own, true); free(own); for (let i = 11; i < g.lobby.length; i += 12) g.lobby[i] += out.names.length;
-    out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); const part = { tiles: tiles(g, Infinity, true) }; if (q === some[0]) part.styles = styles; send(part);
+    out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); const part = { tiles: tiles(g, Infinity, true) }; if (q === some[0]) part.styles = styles; await send(part);
   }
   const joined = lists => { const all = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let n = 0; for (const l of lists) { all.set(l, n); n += l.length; } return all; }, sorted = Float64Array.from(high).sort(), tops = []; out.ground = joined(ground); out.lobby = joined(lobby);
   for (let i = 0; i < sorted.length; i++) { const k = Math.floor(sorted[i] / 16384); if (i + 1 < sorted.length && Math.floor(sorted[i + 1] / 16384) === k) continue; tops.push(Math.floor(k / 65536) - 32768, k % 65536 - 32768, (sorted[i] % 16384) / 20); } out.high = Int32Array.from(tops); return out;
@@ -180,13 +180,17 @@ let standing = null; const onTowers = async (looks, cell) => { const f = await (
 const shaped = async (raw, cell, from, few) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : yards); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));
-const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? iconsLean(raw, v, part => { const move = lists(part); postMessage({ id, part, size: move.reduce((n, b) => n + b.byteLength, 0) }, move); }) : icons(raw, v); towers = [raw.list, v, above(raw)]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+/** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
+const AHEAD = 16e6, AGAIN = 12e6, PAUSE = 250; let ahead = 0, onward = null;
+const portion = async (id, part) => { const move = lists(part), size = move.reduce((n, b) => n + b.byteLength, 0); postMessage({ id, part, size }, move); ahead += size; if (ahead > AHEAD) await new Promise(ok => { const t = setTimeout(() => { ahead -= AGAIN; onward = null; ok(); }, PAUSE); onward = () => { if (ahead <= AHEAD) { clearTimeout(t); onward = null; ok(); } }; }); };
+const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw)]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
 /** From this style on come parapets and small things on roofs. */
 const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
 const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
 /** The shapes for the shadows from afar, the last that is asked about the drawn towers, only on computers. */
 const thrown = async raw => { const own = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return casts(...own); };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700 } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700, took } }) => {
+  if (took) { ahead -= took; onward?.(); return; }
   if (few) most = 6; try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes)); };

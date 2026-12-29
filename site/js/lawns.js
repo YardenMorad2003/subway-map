@@ -346,8 +346,8 @@ export class Lawns {
   drop(k, c) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { const g = m.geometry; this.object.remove(m); if (m.material === this.gleams) { g.deleteAttribute('position'); g.setIndex(null); } g.dispose(); } }
 
   /** Load the squares round the camera at (x, y), h metres up, and draw them if `on`; `amount` is how far the realistic look has faded in. */
-  update(x, y, h, on, amount) {
-    if (this.island.update(x, -y, h, on)) this.changed = true;
+  update(x, y, h, on, amount, all = true) {
+    if (this.island.update(x, -y, h, on)) this.changed = true; on &&= all;   // `all`: not the island alone
     if (this.small) { if (h < LOW && on) { if (this.low) { this.low(); this.low = null; } else if (!this.begun && this.quays) this.begin(); } else if (h > HIGH && this.begun && this.quays) this.letGo(); if (!this.begun) { this.object.visible = this.high.object.visible = false; this.close.value = 0; return; } }
     if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.beyond.value = this.close.value && outside(x, -y) ? 1 : 0; this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } this.shore(x, -y); if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
