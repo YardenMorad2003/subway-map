@@ -5,6 +5,8 @@
 import { A, B, C, Corners, Kit, MADE, NOT_A, NOT_B, NOT_C, WHEN, ball, bar, tube } from './front-kit.js';
 import { list } from './lists.js';
 import { ROWHOUSE } from './rowhouse-shapes.js';
+import { SMALL } from './small-house-shapes.js';
+import { HOUSE_KINDS } from './house-depth-shapes.js';
 
 export { MADE, WHEN };
 const { MATT, TONE, IRON, CLOTH, METAL, PLY, BAG, LEAF, LAMP, RIBS, BARS, GRATE, MARK } = MADE, { cos, sin, PI, max, abs } = Math, WHITE = '#ffffff';
@@ -111,7 +113,7 @@ export const KINDS = [
   { name: 'bin', draw: bin, near: 34, far: 180, foot: [-.3, .3, .28, .5] },
   { name: 'cellar doors', draw: hatch, near: 0, far: 75 },
   { name: 'table', draw: table, near: 36, far: 170, foot: [-.4, .4, .8, .35] },
-  ...ROWHOUSE,
+  ...ROWHOUSE, ...SMALL, ...HOUSE_KINDS,
 ];
 
 /** The detailed or cheap shape of a kind: corners with, besides their place, how far each moves when the thing is stretched (`pull`). `plain` are the same corners before that, for Corners in front-kit.js. */
