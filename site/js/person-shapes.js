@@ -8,6 +8,7 @@ import { shared } from './railway.js';
 import { made } from './maker.js';
 import { DYES } from './person-dyes.js';
 import { smooth } from './person-build.js';
+import { handOver } from './unpack.js';
 import { AT, PERIOD, STAND, TROT, WALK, WALKS, rows } from './person-poses.js';
 
 const NEAR = 0, MIDDLE = 1, FAR = 2, G = v => v.toFixed(4);
@@ -134,8 +135,8 @@ export class People {
   load() { return this.asked ||= this.fetch(); }
   async fetch() {
     const { shapes, picture: seen, poses: p } = await made('people', new URL(this.base, location.href).href), half = new Uint16Array(p.data.length); this.shapes = shapes; this.poses = rows(Object.keys(shapes.rigs)); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(p.data[i]);
-    const picture = new THREE.DataTexture(seen.data, seen.width, seen.height, THREE.RGFormat); picture.generateMipmaps = true; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.magFilter = THREE.LinearFilter; picture.anisotropy = 2; picture.needsUpdate = true;
-    const bones = new THREE.DataTexture(half, p.wide, p.high, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true; Object.assign(this.uniforms, { uBones: { value: bones }, uPicture: { value: picture }, uDyes: { value: DYES.map(c => new THREE.Vector3(...rgb(c).map(v => v / 255))) }, uSunWay: shared.uSunWay }); this.code = BODY(this.spline, p.wide, p.high); this.ready = true; this.life.was.x = 1e9;
+    const picture = new THREE.DataTexture(seen.data, seen.width, seen.height, THREE.RGFormat); picture.generateMipmaps = true; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.magFilter = THREE.LinearFilter; picture.anisotropy = 2; handOver(picture);
+    const bones = new THREE.DataTexture(half, p.wide, p.high, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; handOver(bones); Object.assign(this.uniforms, { uBones: { value: bones }, uPicture: { value: picture }, uDyes: { value: DYES.map(c => new THREE.Vector3(...rgb(c).map(v => v / 255))) }, uSunWay: shared.uSunWay }); this.code = BODY(this.spline, p.wide, p.high); this.ready = true; this.life.was.x = 1e9;
   }
   material(level, what) { const k = `m${level}${what}`; this.made ||= {}; return this.made[k] ||= clothed(new THREE.MeshLambertMaterial({ ...this.mixing, side: level === FAR ? THREE.FrontSide : THREE.DoubleSide }), this.uniforms, this.code, level, what); }
   casts(what) { const k = 'd' + what; this.made ||= {}; return this.made[k] ||= clothed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), this.uniforms, this.code, what ? MIDDLE : FAR, what); }
