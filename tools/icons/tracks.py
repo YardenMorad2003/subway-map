@@ -1,7 +1,7 @@
 """Large buildings that nothing on the map stood for, found by laying OpenStreetMap's buildings (by way of Overture Maps) over it: stations above their tracks, train and bus workshops, halls below a bridge. The program that
 gathers the city's houses leaves out what stands on a railroad, and these went with it: their roofs lay flat on the ground, in the photograph.
 
-stations.json has the outlines: middle, turn, corners. What stands where on a roof is read off the aerial photos of the city (2024) and New Jersey (2020). Heights are the city's or OpenStreetMap's for the whole, by eye for the
+tracks.json has the outlines: middle, turn, corners. What stands where on a roof is read off the aerial photos of the city (2024) and New Jersey (2020). Heights are the city's or OpenStreetMap's for the whole, by eye for the
 parts; tracks at Newark, Jamaica and Coney Island run 8 m up on this map, and roofs clear them. Walls follow photographs, but for those marked GUESS.
 """
 import json
@@ -12,7 +12,7 @@ import numpy as np
 from boroughs import W, bands, bare, brick, grid, panes
 from kit import Building, circle, rect
 
-LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stations.json')))
+LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tracks.json')))
 quad = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
