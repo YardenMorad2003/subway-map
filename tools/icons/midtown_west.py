@@ -89,15 +89,21 @@ def slatted(name, tone, dark, step, open_=.6, **k):
     return strong(name, tone, '101214', shone(tone, lambda m: m * dark), bay=6, floor=step, kind='bands', x=(0, 0), y=(1 - open_, 1), gloss=.05, vary=0, **k)
 
 
+def rough(wall, share=1.):
+    """A colour in coarse steps, so that buildings can share it: the lightness in fortieths (black in finer ones), the hue apart from it. Each of the three colours rounded by itself turned dark bronze to olive."""
+    v = np.array(wall, float) * share; m = max(v @ (.3, .59, .11), .008); step = 40 if m > .05 else 100; m2 = max(round(m * step), 1) / step
+    return ''.join(f'{round(255 * min(round(x / m * 6) / 6 * m2, 1.) ** (1 / 2.2)):02x}' for x in v)
+
+
 def louvres(wall):
     """The dark slats in front of machine floors and cooling towers, in the tone of the building."""
-    tone = ''.join(f'{round(255 * (int(max(v, .02) * .55 * 40 + .5) / 40) ** (1 / 2.2)):02x}' for v in wall); name = f'louvres {tone}'
+    tone = rough(wall, .55); name = f'louvres {tone}'
     return name if name in NAMES else slatted(name, tone, .42, .75, .7)
 
 
 def blind(wall):
     """A wall without windows in the colour of another."""
-    tone = ''.join(f'{round(255 * (int(v * 40 + .5) / 40) ** (1 / 2.2)):02x}' for v in wall); return look(f'blind {tone}', shone(tone, lambda m: m), kind='solid')
+    tone = rough(wall); return look(f'blind {tone}', shone(tone, lambda m: m), kind='solid')
 
 
 def topped(b, machines=None):
@@ -239,7 +245,7 @@ def curved(blocks):
 
 def hsbc():
     """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below). The volunteers drew the curve toward the library as a staircase; curved() joins its outer corners."""
-    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: same(curved(l)), title='452 Fifth Avenue (HSBC Tower)')
+    glass = strong('hsbc', '403c3a', '1d1b1b', '4a4543', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.24, .95), gloss=.3, vary=.15); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: same(curved(l)), title='452 Fifth Avenue (HSBC Tower)')
 
 
 def hutton():
@@ -653,7 +659,7 @@ def eleventh_450():
 
 def lyra():
     """Lyra, Pelli Clarke Pelli, 2022: two halves of glass of different height, with thin blue panels that draw a large grid over them (rockrose.com). Its slanting edges are not drawn; how large the grid is, is a guess."""
-    blue = style('lyra blue', '5f86ad', kind='solid', shine=.35, night=.2); sides = []
+    blue = style('lyra blue', '3f5a78', kind='solid', shine=.25, night=.1); sides = []
     def wall(z, n, c, lo, hi, a, tag, slope):
         if up(n): return None
         if a > 500: sides.append((np.array(c[:2]) + np.array(n[:2]) * .12, np.array([-n[1], n[0]]), a / (hi - lo), lo, hi))
@@ -1022,7 +1028,7 @@ LATER = (crowne_plaza, maybury, eleventh_450, lyra, ritz_nomad, one_high_line)
 
 def moma_tower():
     """53 West 53, Jean Nouvel, 2019: three shards of nearly black glass that lean together, held by a web of slanted beams one sees through the glass. Shape as before (Building of needles.py, from the published drawings); where each beam runs is made up, only that they cross irregularly is real."""
-    glass = strong('nouvel dark', '34393b', '14191c', '1d2224', bay=1.52, floor=4.1, kind='bands', x=(.05, .95), y=(.13, 1), shine=.04, gloss=.6, vary=.8); beam = strong('nouvel beam', '474b49', kind='solid'); b = Building('53 West 53', -2379, 3542.4, GRID)
+    glass = strong('nouvel dark', '323433', '161817', '1f2120', bay=1.52, floor=4.1, kind='bands', x=(.05, .95), y=(.13, 1), shine=.02, gloss=.35, vary=.4); beam = strong('nouvel beam', '474b49', kind='solid'); b = Building('53 West 53', -2379, 3542.4, GRID)
     def leaning(base, z0, top, hs):
         p, q = np.asarray(base, float), np.asarray(top, float); mid = p.mean(0)
         for i in range(4):
@@ -1066,7 +1072,7 @@ def nelson():
 
 def hilton():
     """New York Hilton, William B. Tabler, 1963: a thin slab with small folded windows of blue-grey glass on the long sides, blank ends of pale stone, and one tall floor with dark openings under the roof; below it a low block. Walls by eye."""
-    side = strong('hilton', '5f6872', '202a38', '3a4450', bay=2.75, floor=2.75, x=(.08, .92), y=(.14, .84), gloss=.45, vary=.45, deep=.3); end = strong('hilton end', 'bdb7aa', kind='solid'); top = strong('hilton top', 'b4b2ab', '2b3638', bay=9.2, floor=8.8, x=(.05, .95), y=(.12, .84), gloss=.4, vary=.6, night=.2); foot = masonry('lime store')
+    side = strong('hilton', '4f5257', '1d2126', '34383d', bay=2.75, floor=2.75, x=(.08, .92), y=(.14, .84), gloss=.3, vary=.2, deep=.3); end = strong('hilton end', 'bdb7aa', kind='solid'); top = strong('hilton top', 'b4b2ab', '2b3638', bay=9.2, floor=8.8, x=(.05, .95), y=(.12, .84), gloss=.4, vary=.6, night=.2); foot = masonry('lime store')
     return modelled('New York Hilton Midtown', 1023163, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 27 else end if abs(n[0]) > .7 else top if lo > 138 else side, cuts=[21, 140.6])
 
 
