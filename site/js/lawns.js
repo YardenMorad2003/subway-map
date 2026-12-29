@@ -16,6 +16,7 @@ import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND,
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
 import { lean } from './bytes.js';
+import { SURF } from './shore.js';
 import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, PLAN = 320, FINE = 1024, OPEN = 40, PARK = 41, PIER = 42, STREET = 50;   // metres: a square, a patch of it, the plan; pixels of the plan; what the plan says where no outline lies
@@ -152,10 +153,15 @@ const markFragment = `uniform float uDay, uLawn; ${SURFACE} ${FINISH} varying ve
   }`;
 
 const edgeVertex = 'attribute vec4 about; varying vec3 vWorld; varying vec4 vAbout; void main() { vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
-const edgeFragment = `uniform float uDay, uLawn, uWind; ${SURFACE} ${FINISH} varying vec3 vWorld; varying vec4 vAbout;
+const edgeFragment = `uniform float uDay, uLawn, uWind; uniform sampler2D uCoast; uniform vec4 uShoreBox; ${SURFACE} ${FINISH} ${SURF} varying vec3 vWorld; varying vec4 vAbout;
   void main() {
     float far = distance(vWorld, cameraPosition), a = uLawn * (1. - smoothstep(500., 850., far)); if (a <= .003) discard; int kind = int(vAbout.x + .5); vec2 p = vec2(vAbout.z, vAbout.w); float w = max(length(fwidth(p)) * .7, .002); vec3 c;
-    if (kind == 1) {   // p.y is metres from the edge of the land out to sea: wet ground, thin water, and two rows of foam that come and go
+    if (kind == 3) {
+      vec2 dx = dFdx(vWorld.xz), dy = dFdy(vWorld.xz), out_ = vec2(dFdx(p.y) * dy.y - dFdy(p.y) * dx.y, dFdy(p.y) * dx.x - dFdx(p.y) * dy.x); out_ *= sign(dx.x * dy.y - dx.y * dy.x) / max(length(out_), 1e-9);   // straight out to sea
+      vec2 at = (vWorld.xz + out_ * (9. - p.y) - uShoreBox.xy) * uShoreBox.z; if (uShoreBox.w > 0. && max(abs(at.x - .5), abs(at.y - .5)) < .5 && textureLod(uCoast, vec2(at.x, 1. - at.y), 0.).r > .5) discard;   // a pier begins here
+      vec4 s = surf(vWorld.xz, p.y, uWind); c = s.rgb; a *= s.a;
+    }
+    else if (kind == 1) {   // p.y is metres from the edge of the land out to sea: wet ground, thin water, and two rows of foam that come and go
       float go = uWind * .55, m = p.y + 1.1 * (cloudy(vec2(p.x / 5., 3.)) - .5) + .5 * (cloudy(vec2(p.x / 1.3, 9.)) - .5), run = -.7 + 1.1 * sin(go + 2.5 * cloudy(vec2(p.x / 23., 1.))), wet = smoothstep(-3.6, -2.2, m) * (1. - smoothstep(run - .1, run + .1, m)), thin = smoothstep(run - .1, run + .1, m) * (1. - smoothstep(2.5, 6., m));
       float next = 2.6 + .9 * sin(go * .8 + 2. + 2. * cloudy(vec2(p.x / 17., 5.))), lace = smoothstep(.40, .62, cloudy(vec2(p.x * 1.4, m * 2.6 - go)) * .6 + cloudy(vec2(p.x * 5., m * 7.)) * .4), foam = max(smoothstep(.0, .12, m - run) * (1. - smoothstep(.10, .85, m - run)) * mix(lace, 1., .45), .7 * smoothstep(.55, .0, abs(m - next)) * lace * step(.35, cloudy(vec2(p.x / 9., 2.)) + .1));
       c = mix(vec3(.150, .122, .085), vec3(.085, .125, .120), step(run, m)); c = mix(c, vec3(.66, .69, .67), foam); a *= max(max(wet * .62, thin * mix(.92, .62, smoothstep(.6, 3., m))), foam * .92) * (1. - smoothstep(160., 420., far));

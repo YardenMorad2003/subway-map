@@ -1,4 +1,4 @@
-"""What stands on the roofs of the 150 tallest towers: cooling fans in their pits, water tanks, window-washing cranes, dishes, masts and open steel. build.py calls crowned() at its end, crowns.txt says where.
+"""What stands on the roofs of the tallest towers: cooling fans in their pits, water tanks, window-washing cranes, dishes, masts and open steel. build.py calls crowned() at its end, crowns.txt says where.
 
 crowns.txt has a row for each tower: name | x y of the top (map metres) and the turn of its axes (degrees) | things, all in metres in these axes:
   P z floor x,y x,y ...     a sunken roof: its edge at height z, its floor, its corners
@@ -16,6 +16,7 @@ Places and sizes were read by eye from the city's photos from above of 2016 and 
 import json
 import os
 import sys
+import zlib
 
 import numpy as np
 import shapely
@@ -190,6 +191,55 @@ def warned(all_, least=150, half=.65):
     print(n, 'red warning lights on', towers, 'towers')
 
 
+# Finished after the city's last photo of spring 2024, which shows boards, steel and cranes there: those that tools/photo/sites.py found, and a few more seen by eye.
+SITES = """270 Park Avenue|8 Carlisle Street|520 Fifth Avenue|The Orchard|262 Fifth Avenue|50 West 66th Street|Lumen|45 Park Place|The Everly|The Brook|255 East 77th Street|The Rocklyn (625 Fulton Street)
+Tower on Bridge Street|125 West 57th Street|32 West 48th Street|1520 First Avenue|The Riverie (1 Java Street)|Aura (23-10 42nd Road)|The Delecor, 250 East 83rd Street|The Remi, 1026 Third Avenue
+The Treadwell, 249 East 62nd Street|280 Kent Avenue (being built)|104 Fleet Place|106 Fleet Place|277 Flatbush Avenue Extension|163 Willoughby Street|165 Willoughby Street|288 East 88th Street
+North Cove (375 West 207th Street)|10 West 55th Street|1440 Amsterdam Avenue|538 Third Avenue|One Nine Rockwell|Ray Harlem (National Black Theatre, 2033 Fifth Avenue)|147-35 95th Avenue
+La Central tower (Brook Avenue)|The Arches (224 East 135th Street)|Williamsburg Wharf (1)|Williamsburg Wharf (4)|Williamsburg Wharf (2)|570 Fulton Street|The Duchess, 300 East 83rd Street
+1357 Second Avenue|34 West 38th Street|Nevins Landing South|Westmark (395 Carroll Street)|498 Sackett Street|420 Carroll Street|Nevins Landing North|Trylon Tower|200 East 75th Street
+201 East 23rd Street|870 Atlantic Avenue|63rd Road tower|6208 Eighth Avenue (being built)|60 Norfolk Street|Beach 32nd Street house, Arverne|204 4th Avenue|33-71 Prince Street
+Miramar, north tower (415 West 207th Street)|64 University Place|544 Carroll Street|35 Jay Street|251 Douglass Street|1162 Broadway|280 Eighth Avenue|14 East 16th Street|971 Dean Street
+South Elliot Street|47 Willoughby Street|Maison 78 (1487 First Avenue)|250 West 49th Street|131-02 40th Road (1)"""
+NEW = {'new white': (.34, .33, .305), 'new grey': (.235, .226, .208), 'new gravel': (.15, .142, .128), 'new slate': (.105, .102, .098)}   # membrane, paving, gravel: made up, and which house has which
+
+
+def finished(all_):
+    """A plain new roof for them, with a machine house, fans and coolers, tanks on some and a window-washing crane on tall ones. All made up, but always the same for a building."""
+    names, plain, done, things = set(SITES.replace('\n', '|').split('|')), [], 0, 0
+    for b in all_:
+        if b.name not in names: continue
+        flat = [(k, float(p[0, 2]), shapely.Polygon(p[:, :2]).buffer(.02)) for k, (s, p) in enumerate(b.faces) if not s and len(p) > 2 and np.ptp(p[:, 2]) < .3 and p[0, 2] > 9]; names.discard(b.name)
+        if not flat: plain.append(b.name); continue
+        most = {}
+        for _, z, g in flat: most[round(z)] = most.get(round(z), 0) + g.area
+        main = max((z for z, a in most.items() if a > max(90, .12 * max(most.values()))), default=max(most)); main = max(z for _, z, _ in flat if round(z) == main); COLOUR.update(NEW); rng = np.random.default_rng(zlib.crc32(b.name.encode())); top, low, mat = [('new white', 'new grey', 'new grey'), ('new grey', 'new gravel', 'new white'), ('new gravel', 'new grey', 'new grey'), ('new white', 'new gravel', 'new gravel'), ('new slate', 'new grey', 'new grey')][rng.integers(5)]
+        for k, z, _ in flat: b.faces[k] = (kit.NAMES[look(top if z > main - 1 else low)], b.faces[k][1])
+        done += 1; g = max(shapely.get_parts(shapely.union_all([q for _, z, q in flat if abs(z - main) < .8])), key=lambda q: q.area); e = np.diff(np.array(g.exterior.coords), axis=0); e = e[np.hypot(*e.T).argmax()]; turn = np.degrees(np.arctan2(e[1], e[0]))
+        m = np.array(g.centroid.coords[0]); t = Top(b, (b.x + m[0], b.y + m[1], turn))
+        free = shapely.transform(g, lambda c: (c - m) @ t.R.T).buffer(-1.6); taken = [q for _, z, q in t.flat if z > main + 1]; free = shapely.difference(free, shapely.union_all(taken).buffer(1.2)) if taken else free; tall = main > 150
+
+        def spot(w, h, stay=True):
+            """A free place for something so large, along the roof or across it."""
+            nonlocal free
+            if free.is_empty: return None
+            x0, y0, x1, y1 = free.bounds
+            for _ in range(60):
+                u, v = (w, h) if rng.random() < .7 else (h, w); x, y = rng.uniform(x0, x1), rng.uniform(y0, y1); q = shapely.box(x - u / 2, y - v / 2, x + u / 2, y + v / 2)
+                if free.contains(q): free = shapely.difference(free, q.buffer(.9)) if stay else free; return x, y, u, v
+        box = lambda s: ','.join(f'{v:.1f}' for v in (s[0] - s[2] / 2, s[1] - s[3] / 2, s[0] + s[2] / 2, s[1] + s[3] / 2)); size = np.sqrt(g.area)
+        for _ in range(1 + int(min(3, g.area / 700))):   # a terrace or walkway of another kind, a foot high
+            if s := spot(rng.uniform(.25, .5) * size, rng.uniform(.12, .35) * size, False): t.prism(rect(*s), main, main + .3, look(mat), look(mat)); t.levels()
+        if not taken and (s := spot(.42 * size, .28 * size) or spot(.3 * size, .2 * size)): t.draw('B', ['+4.2', box(s)]); things += 1
+        d = min(3.4, max(2, .13 * size)); n = min(4, max(2, int(size / 9)))
+        if s := spot(n * (d + .5) + .3, d + .6): v = np.array([1., 0]) if s[2] > s[3] else np.array([0, 1.]); c, w = np.array(s[:2]), v * (n - 1) * (d + .5) / 2; t.draw('F', [f'{d:.1f}', '+3.2', '{:.2f},{:.2f}>{:.2f},{:.2f}*{}'.format(*(c - w), *(c + w), n)]); things += 1
+        if not tall and rng.random() < .55 and (s := spot(4.6, 4.6)): t.draw('T', ['4.2', '+6.2', f'{s[0]:.1f},{s[1]:.1f}']); things += 1
+        if tall and (s := spot(3.4, 3.4)): c = np.array(free.centroid.coords[0]) if not free.is_empty else np.zeros(2); v = c - s[:2]; v = v / max(np.hypot(*v), .1); t.draw('K', ['+3.4', f'{s[0]:.1f},{s[1]:.1f}', f'{s[0] + v[0] * .4 * size:.1f},{s[1] + v[1] * .4 * size:.1f}']); things += 1
+        for _ in range(int(min(24, 1 + g.area / 90))):
+            if s := spot(rng.uniform(1.6, 3.2), rng.uniform(1.2, 2)): t.draw('C', [f'+{rng.uniform(.9, 1.7):.1f}', box(s)]); things += 1
+    print(done, 'roofs of new houses instead of their building sites, with', things, 'made-up things on them; roofs of their own already:', plain, 'not there:', names)
+
+
 def crowned(all_):
     """Puts them on, for all drawn buildings together."""
     by = {b.name: b for b in all_}; n = sum(len(b.faces) for b in all_); towers = 0
@@ -198,7 +248,7 @@ def crowned(all_):
         if not b: continue
         t = Top(b, at); towers += 1
         for kind, *w in things: t.draw(kind, w)
-    print(towers, 'tall towers got what stands on their roofs,', sum(len(b.faces) for b in all_) - n, 'faces,', len(OWN), 'styles')
+    finished(all_); print(towers, 'tall towers got what stands on their roofs,', sum(len(b.faces) for b in all_) - n, 'faces,', len(OWN), 'styles')
 
 
 def clear(site):

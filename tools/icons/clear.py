@@ -28,6 +28,14 @@ TORN = [[(-1378, 2385), (-1409, 2399), (-1421, 2371), (-1390, 2357)],
 TOWERS = [(8880.5, 1549.5, 12.2), (8871.3, 1553.1, 10), (8884.1, 1559.9, 9.4)]   # the New York State Pavilion's lookout towers, x, y and radius of each: tools/places/rides.py draws them, and the city's list has the discs on top as a round house down to the ground
 
 
+def drawn(site):
+    """The ground of everything drawn by hand, or gone: no plain house may stand there."""
+    marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
+    if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
+    marks = np.r_[marks, [shapely.Polygon(r).buffer(1) for r in TORN]]
+    return np.r_[marks, [shapely.unary_union([shapely.Point(x, y).buffer(r + 1) for x, y, r in TOWERS])]]
+
+
 def near(site, marks):
     """[x, y, .06] for each building of d/ that stands mostly inside one of the marks: its first corner, as tools/places/clear.mjs wants it."""
     out, box = [], shapely.bounds(marks); cells = {(i, j) for a, b, c, d in box for i in range(int((a - 60) // CELL), int((c + 60) // CELL) + 1) for j in range(int((b - 60) // CELL), int((d + 60) // CELL) + 1)}
@@ -69,10 +77,7 @@ def far(site, marks, kind):
 
 
 if __name__ == '__main__':
-    site = sys.argv[1]; marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
-    if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
-    marks = np.r_[marks, [shapely.Polygon(r).buffer(1) for r in TORN]]
-    marks = np.r_[marks, [shapely.unary_union([shapely.Point(x, y).buffer(r + 1) for x, y, r in TOWERS])]]
+    site = sys.argv[1]; marks = drawn(site)
     places = near(site, marks)
     if places:
         with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
