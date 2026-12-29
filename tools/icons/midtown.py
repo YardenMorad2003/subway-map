@@ -66,8 +66,9 @@ def chanin(): c = '928370'; return modelled('Chanin Building', 1036152, plain((1
 
 
 def radiator():
-    black, gold = style('radiator', '282321', '3d362e', '1e1b18', bay=2.1, floor=3.4, x=(.28, .72), y=(.25, .85), deep=.4), style('radiator gold', 'bb903b', '362916', '99752f', bay=2.1, floor=3.4, x=(.3, .7), y=(.1, .8), shine=.25, night=.7, deep=.5)
-    return modelled('American Radiator Building', 1080745, plain((72, black), (999, gold), roof=gold), cuts=[72])
+    """The American Radiator Building, Raymond Hood, 1924: black brick all the way up; gold are the cornices and stepped blocks at the edge of every setback, and the pinnacled crown (landmark report LP-0878). How high each gold edge is, is by eye."""
+    black, gold, trim = style('radiator', '282321', '3d362e', '1e1b18', bay=2.1, floor=3.4, x=(.28, .72), y=(.25, .85), deep=.4), style('radiator gold', '9c7d45', '2b2217', '7c6234', bay=1.5, floor=5.5, x=(.3, .7), y=(.08, .72), shine=.2, night=.6, deep=.5), style('radiator trim', '94773f', kind='solid', shine=.15, night=.35)
+    steps = (29., 35.2, 43.5, 62.3, 66., 78.2, 83.5, 92.5); return modelled('American Radiator Building', 1080745, lambda z, n, c, lo, hi, a: gold if lo > 92 else None if abs(n[2]) > .9 else trim if hi - lo < 2.4 and min(abs(hi - v) for v in steps) < .4 else black, cuts=[v - 2.1 for v in steps] + [92.6])
 
 
 def plaza():

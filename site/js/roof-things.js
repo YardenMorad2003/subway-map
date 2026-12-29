@@ -13,7 +13,8 @@ const CELL = 2000, KINDS = Object.keys(SORT).length, NEAR = 130, SMALL = 170, ED
 /** For the vertices of the walls: folds up a box that this file draws. uTidy is the camera's x and z, and the square of the reach. */
 export const TIDY = `if (vKindAt == 9. && vWay > ${THING - 0.5}) { vec2 gap = (floor(spot / ${PATCH}.) + .5) * ${PATCH}. + modelMatrix[3].xz - uTidy.xy; if (dot(gap, gap) < uTidy.z) transformed = vec3(spot.x, 0., spot.y); }`;
 
-const NOISE = `float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+/** Shader code: chance, soft blots, thin lines and how solid a thing is. Needs uSurface and city.glass. */
+export const NOISE = `float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(vec3(i, 3.)), hash(vec3(i + vec2(1., 0.), 3.)), f.x), mix(hash(vec3(i + vec2(0., 1.), 3.)), hash(vec3(i + 1., 3.)), f.x), f.y); }
   float seam(float x, float h, float w) { return clamp((min(x + w * .5, h) - max(x - w * .5, -h)) / w, 0., 1.); }
   uniform highp sampler2DArray uSurface; float stuff(vec2 p, float size, int layer) { return texture(uSurface, vec3(p / size, float(layer))).r - .5; }

@@ -23,9 +23,9 @@ LINES = dict(kind='bands', bay=1.5, floor=3.9, x=(.05, .95), y=(.42, .96), gloss
 
 
 def calm(colour):
-    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green. Blue glass keeps two thirds of its blue: the sky that it mirrors adds the rest. As bright as before."""
+    """The low sun of the map is warm already: yellow and tan walls keep half of their colour, or they turn to butter, and brick is no redder than real brick, which sends back about twice as much red as green (from 1.82 times on, icons.js lays bricks on it). Blue glass keeps two thirds of its blue: the sky that it mirrors adds the rest. As bright as before."""
     red, green, blue = v = np.array([int(colour[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2
-    if red > .05 and 1.7 < red / max(green, .001) < 5: new = np.array([red, red / (1.7 + (red / green - 1.7) * .35), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
+    if red > .05 and 1.82 < red / max(green, .001) < 5: new = np.array([red, red / (1.9 + (red / green - 1.82) * .3), red / min(red / blue, 2.3 + max(red / blue - 2.3, 0) * .35)]); new *= v @ (.3, .59, .11) / (new @ (.3, .59, .11)); return ''.join(f'{int(round(k * 255)):02x}' for k in np.clip(new, 0, 1) ** (1 / 2.2))
     c = np.array([int(colour[i:i + 2], 16) for i in (0, 2, 4)], float); grey = c @ (.3, .59, .11); return ''.join(f'{int(round(v)):02x}' for v in np.clip(grey + (c - grey) * (.5 if c[0] >= c[1] > c[2] and c[1] - c[2] > .8 * (c[0] - c[1]) else .65 if c[2] > c[0] and c[2] >= c[1] else .85 if c[1] > c[0] else 1.), 0, 255))
 
 
@@ -321,7 +321,7 @@ def fuller():
 
 def french():
     """Russet brick, bands of coloured tile along every step, and the rising sun on the north and south of the water tower."""
-    brick, trim = wall('french', '7f523e', '1d1f22', '63392c', STONE, bay=2.2, floor=3.55), wall('french trim', 'a98350', '1f1b18', '7a3524', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
+    brick, trim = wall('french', '74574a', '1d1f22', '573c31', STONE, bay=2.2, floor=3.55), wall('french trim', '93795a', '1f1b18', '6b4236', bay=1.1, floor=1.5, x=(.24, .76), y=(.3, .75), gloss=.2, vary=0., night=.05); green, gold, red = solid('french green', '3f6a4b', night=.11), solid('french gold', 'b88d3c', night=.16), solid('french red', '8f3a26', night=.14)
     b = modelled('Fred F. French Building', 1035389, plain((14, wall('french foot', 'a79678', '1d1f22', None, STONE, bay=3.4, floor=7., x=(.2, .8), y=(.1, .85))), (116, brick), (999, solid('french slab', '96725a'))), cuts=[14, 116]); trimmed(b, 'east french', 'east french trim', 1.5, 3)
     for s, y in ((1, 2.95), (-1, -5.35)):
         m, low, w, h = -5.1, 117.6, 8.4, 9.8; at = lambda u, z, out: (m - s * u, y + s * out, z); b.face([at(-w, low, 0), at(w, low, 0), at(w, low + h, 0), at(-w, low + h, 0)], green); ray = np.radians(np.linspace(0, 180, 15)); far = [min(w * .97 / max(abs(np.cos(r)), 1e-6), h * .95 / max(np.sin(r), 1e-6)) for r in ray]
@@ -680,10 +680,9 @@ altman: 1017097 B. Altman Building (365 Fifth Avenue), 11"""
 def fourth():
     """Big ordinary houses between 40 and 72 m, 40th to 59th Street and east of Third Avenue below that. The city's shape; the wall is the nearest one here to the colour the aerial photo gives and to the year, so no more than a guess for most of them.
     Known: Lapidus's Summit Hotel in green glazed brick, the Beaux-Arts Apartments' bands of dark and light brick, Peter Cooper Village's red brick."""
-    w = wall; w('summit green', '6b8076', '222b2c', '56695f', bay=1.9, floor=2.75, x=(.16, .84), y=(.3, .84), gloss=.6, vary=.7, deep=.15); w('beaux arts', '9b927f', '1d2226', '4d4238', kind='bands', bay=2.2, floor=2.9, x=(.2, .8), y=(.3, .8), gloss=.6, vary=.7, deep=.15); w('village', '71483a', '20262b', None, BRICK, bay=2.7, floor=2.75, x=(.24, .76))
+    w = wall; w('summit green', '6b8076', '222b2c', '56695f', bay=1.9, floor=2.75, x=(.16, .84), y=(.3, .84), gloss=.6, vary=.7, deep=.15); w('beaux arts', '9b927f', '1d2226', '4d4238', kind='bands', bay=2.2, floor=2.9, x=(.2, .8), y=(.3, .8), gloss=.6, vary=.7, deep=.15)
     new = """summit green: 1036458 Summit Hotel (569 Lexington Avenue)
 beaux arts: 1038671 Beaux-Arts Apartments (310 East 44th Street); 1038755 Beaux-Arts Apartments (307 East 44th Street)
-village: 1083690 Peter Cooper Village (440 East 23rd Street); 1083692 Peter Cooper Village (510 East 23rd Street); 1083686 Peter Cooper Village (420 East 23rd Street); 1083682 Peter Cooper Village (390 First Avenue); 1083695 Peter Cooper Village (530 East 23rd Street)
 white1 homes: 1036911 153 East 57th Street; 1038044 249 East 48th Street; 1076271 The Blair House (200 East 58th Street); 1020204 The Parker Crescent (225 East 36th Street); 1020092 251 East 32nd Street; 1038777 330 East 46th Street; 1019877 225 East 27th Street; 1038613 210 East 58th Street; 1038591 209 East 56th Street; 1086869 420 East 55th Street
 white2 homes: 1036528 134 East 56th Street; 1020214 201 East 36th Street; 1082730 470 Second Avenue; 1038594 220 East 57th Street; 1039661 350 East 52nd Street; 1039970 333 East 55th Street; 1040536 411 East 57th Street; 1037565 230 East 44th Street; 1020345 200 East 38th Street; 1040468 433 East 56th Street; 1036912 157 East 57th Street; 1078270 425 East 54th Street
 white3 homes: 1021903 333 East 34th Street; 1036487 140 East 55th Street; 1040114 420 East 51st Street; 1019821 201 East 25th Street; 1038779 300 East 46th Street; 1040355 400 East 55th Street; 1040084 422 East 50th Street; 1020194 236 East 36th Street; 1020201 200 East 36th Street; 1040014 357 East 57th Street; 1039794 345 East 52nd Street
@@ -704,7 +703,9 @@ red brick: 1040145 400 East 52nd Street, 8; 1039951 360 East 55th Street, 8; 103
 brown brick: 1035370 346 Madison Avenue (Brooks Brothers), 10; 1036182 132 East 45th Street, 8; 1036060 598 Madison Avenue, 9; 1020567 Gramercy Medical Arts Building (310 East 22nd Street), 7
 white loft: 1038897 Albano Building (305 East 46th Street), 8; 1035770 551 Madison Avenue, 11; 1035394 366 Madison Avenue, 11
 lime loft: 1035741 Aeolian Building (689 Fifth Avenue), 14; 1040763 14 East 60th Street, 10; 1035320 Dylan Hotel (52 East 41st Street), 10; 1040759 30 East 60th Street, 9; 1081683 351 East 34th Street, 7; 1021900 321 East 34th Street, 7"""
-    return listed(new, old) + [raised('Cooper Gramercy (225 East 23rd Street)', 1087220, 'east grey granite', (70, 0)), raised('315 East 46th Street', 1090641, 'east steel', (45, 0)), raised('685 Lexington Avenue', 1036876, 'east silver glass', (65, 0)), raised('200 East 39th Street', 1090415, 'east ink piers', (49, 0), (65, 3))]
+    from lower import S; brick = S('9d6650', '474f53', floor=2.8, bay=3.1, x=(.26, .74), y=(.34, .8), gloss=.55, vary=.75, deep=.12)   # the wall that midrise.py gives the other sixteen
+    village = [tower(f'Peter Cooper Village ({where})', bin_, brick) for bin_, where in ((1083690, '440 East 23rd Street'), (1083692, '510 East 23rd Street'), (1083686, '420 East 23rd Street'), (1083682, '390 First Avenue'), (1083695, '530 East 23rd Street'))]
+    return listed(new, old) + village + [raised('Cooper Gramercy (225 East 23rd Street)', 1087220, 'east grey granite', (70, 0)), raised('315 East 46th Street', 1090641, 'east steel', (45, 0)), raised('685 Lexington Avenue', 1036876, 'east silver glass', (65, 0)), raised('200 East 39th Street', 1090415, 'east ink piers', (49, 0), (65, 3))]
 
 
 def racquet_club():
@@ -751,6 +752,7 @@ PLAIN, OLD = {'Racquet and Tennis Club', 'St. Vartan Armenian Cathedral', 'Citig
 
 
 def buildings():
-    before = old(); late = offices() + homes() + special() + second() + third() + fourth() + [rolex(), racquet_club(), vartan()]
+    before = old(); many = third() + fourth(); late = offices() + homes() + special() + second() + many + [rolex(), racquet_club(), vartan()]
     OLD.update(s for b in before for s, p in b.faces if s and np.ptp(p[:, 2]) > 8); OLD.update(NAMES[f'east {k}'] for k in ('buff brick', 'straw brick', 'grey brick', 'rose brick', 'red brick', 'brown brick', 'white loft', 'lime loft', 'buff loft', 'rose loft'))
+    for b in many: b.thrifty = True   # they may share walls with others that look alike: the table of walls is nearly full
     return [ledged(b) for b in [sided(b) for b in before] + late]
