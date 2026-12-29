@@ -19,15 +19,20 @@ def old(base, crown, shaft, foot, cap, band=1.07):
 
 
 
-def classic(base=11., crown=8., pair=False):
+def classic(base=11., crown=8., pair=False, own=False):
     """By type: an office building of 1895 to 1925, on the building's own bays and storeys. A base with wide windows, a shaft (windows in pairs if `pair`), a top under a cornice."""
-    g = dict(group=2, gap=.3, x=(.2, .8)) if pair else dict(x=(.27, .73))
+    g = dict(group=2, gap=.3, x=(.2, .8)) if pair else {} if own else dict(x=(.27, .73))   # own: the wide windows the building had
     return old(base, crown, S(y=(.22, .8), deep=.4, **g), S(wide=2, n=max(2, round(base / 3.8)), x=(.18, .82), y=(.12, .86), wall=.95, deep=.6), S(n=2, x=(.26, .74), y=(.1, .92), deep=.8))
 
 
 def deco(base=8., crown=7.):
     """By type: an office building of 1926 to 1933. A base with wide windows, then windows in upright rows between unbroken piers, the top a little lighter."""
     return dict(rel=True, rows=[(base, S(wide=2, n=max(2, round(base / 3.8)), x=(.16, .84), y=(.1, .88), wall=.93, deep=.6)), (base + .9, P(1.06)), (-crown, S(x=(.27, .73), y=(.14, .94), sill=.85, deep=.5)), (999, S(x=(.3, .7), y=(.1, .96), wall=1.06, deep=.6))])
+
+
+def flats(base=7.4, crown=6.4):
+    """By type: an apartment house of the 1920s. Two storeys of pale stone, brick above with the windows as they were, the top two storeys set off by a band."""
+    return dict(rel=True, rows=[(base, S(n=2, x=(.26, .74), y=(.2, .84), wall='a59e92', deep=.4)), (base + .6, P('a59e92')), (-crown, S(y=(.24, .8))), (-crown + .6, P('a59e92')), (999, S(n=2, x=(.28, .72), y=(.2, .86), deep=.5))])
 
 
 def ribbon(): return dict(rows=[(999, S(x=(.02, .98), y=(.3, .8), deep=.2))])   # by type: an office building of 1955 to 1965 with windows in unbroken bands
@@ -254,4 +259,41 @@ ROWS = [
     ('20 Broad Street', ribbon()),
     ('250 Broadway', ribbon()),
     ('222 Broadway', ribbon()),
+    ('135 William Street', classic()),
+    ('85 John Street', classic(base=8., crown=4.5)),
+    ('74 Wall Street', classic()),
+    ('17 John Street', classic(base=8., crown=4.5)),
+    ('45 John Street', classic()),
+    ('111 Fourth Avenue', classic(base=8., crown=4.5, pair=True)),
+    ('63 Prince Street', classic(base=8., crown=4.5)),
+    ('225 Lafayette Street', classic(base=8., crown=4.5, pair=True)),
+    ('59 Leonard Street', classic(base=8., crown=4.5)),
+    ('71 Nassau Street', classic()),
+    ('395 Broadway', classic(base=8., crown=4.5)),
+    ('176 Broadway', classic()),
+    ('148 Lafayette Street', classic(base=8., crown=4.5)),
+    ('583 Broadway', classic(base=8., crown=4.5, pair=True)),
+    ('111 William Street', classic()),
+    ('30 Wall Street', classic()),
+    ('120 Greenwich Street', classic()),
+    ('636 Broadway', classic(base=8., crown=4.5)),
+    ('9 Maiden Lane', classic()),
+    ('364 Broadway', classic(base=8., crown=4.5)),
+    ('335 Broadway', classic(base=8., crown=4.5)),
+    ('55 John Street', classic()),
+    ('Christodora House', classic()),
+    ('770 Broadway (Wanamaker Annex)', classic(base=14., crown=9., own=True)),
+    ('568 Broadway', classic(base=8.5, crown=4.5, own=True)),
+    ('Salvation Army Headquarters (120 West 14th Street)', deco()),
+    ('157 Varick Street', deco()),
+    # Apartment houses of the 1920s in Greenwich Village, by type, not looked up one by one.
+    ('29 Washington Square West', flats()),
+    ('24 Fifth Avenue', flats()),
+    ('40 Fifth Avenue', flats()),
+    ('302 West 12th Street', flats()),
+    ('299 West 12th Street', flats()),
+    ('37 Washington Square W', flats()),
+    ('2 Horatio Street', flats()),
+    ('20 Fifth Avenue', flats()),
+    ('45 Christopher Street', flats()),
 ]
