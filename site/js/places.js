@@ -9,9 +9,12 @@ import { Screens } from './screens.js';
 import { breath } from './helper.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
+// A place whose seed is 512 or more is level: with hills it stands as a whole at the height of the ground at its middle (hills.js, `place`), where others lean with the ground corner by corner.
 const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16, SEATS: 17, RIBS: 18, LAWN: 19 };   // as in tools/places/kit.py
 
-const PLACE = `attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
+const PLACE = `
+#define PLACED
+attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uNow;
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   /** Cloth in the wind: it hangs from its pole at x = 0. */
   vec3 waved(vec3 p) { float t = uNow * 3.1 + more.y * .7, a = min(p.x, 1.); p.z += a * (.17 * sin(p.x * 4.2 - t) + .07 * sin(p.x * 9.1 - t * 1.7 + p.y * 2.)); p.y -= p.x * p.x * .10 + a * .05 * sin(p.x * 3. - t * .8); return p; }`;
@@ -31,7 +34,7 @@ function placed(m, uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); const own = m.isMeshDepthMaterial;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${PLACE}`).replace('#include <beginnormal_vertex>', `vec3 way = normal; if (tint.a * 255. > ${MADE.FLAG - .5} && tint.a * 255. < ${MADE.FLAG + .5}) { float t = uNow * 3.1 + more.y * .7; way = normalize(vec3(-.6 * cos(position.x * 4.2 - t) * min(position.x * 2., 1.), 0., 1.)) * sign(normal.z); } vec3 objectNormal = turned(way);`)
-      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = more; vOwn = position * spot.w; vRaw = position; { vec3 e = cameraPosition - (modelMatrix * vec4(spot.x, more.x, spot.y, 1.)).xyz; float c = cos(spot.z), s = sin(spot.z); vEye = vec3(e.x * c - e.z * s, e.y, e.z * c + e.x * s); } vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open;`);
+      .replace('#include <begin_vertex>', `float made = floor(tint.a * 255. + .5); vec3 raw = made == ${MADE.FLAG}. ? waved(position) : position; vec3 transformed = turned(raw * spot.w) + vec3(spot.x, more.x, spot.y); vTint = vec4(tint.rgb, made); vMore = vec4(more.x, mod(more.y, 512.), more.zw); vOwn = position * spot.w; vRaw = position; { vec3 e = cameraPosition - (modelMatrix * vec4(spot.x, more.x, spot.y, 1.)).xyz; float c = cos(spot.z), s = sin(spot.z); vEye = vec3(e.x * c - e.z * s, e.y, e.z * c + e.x * s); } vSide = ${own ? 'vec3(0.)' : 'normal'}; vOpen = open;`);
     if (own) { s.vertexShader = s.vertexShader.replace(/vec3 way = normal;[^\n]*/, ''); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint;').replace('#include <map_fragment>', `if (vTint.a > ${MADE.WATER - .5} && vTint.a < ${MADE.SPRAY + .5}) discard;`); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
         if (vMore.w > 0. && vOwn.y < -.02) { vec3 hole = vEye + (vOwn - vEye) * (vEye.y / (vEye.y - vOwn.y)); if (abs(hole.x) > floor(vMore.w) * .05 || abs(hole.z) > fract(vMore.w) * 100.) discard; }   // what is sunk into the ground shows only through its own hole
