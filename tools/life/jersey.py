@@ -31,8 +31,8 @@ def lines():
         for l in v: yield k, l[0] if l[0] == 3 or l[1].endswith(('Street', 'Avenue')) else 0, np.cumsum(np.reshape(l[2:], (-1, 2)), 0) / 10   # 0: nobody parks there
 
 
-all_ = [(k, kind, p) for k, kind, p in lines() if len(p) > 1 and p[0, 0] < 3000 and p[0, 1] > -16000]; tree = shapely.STRtree([LineString(p) for _, _, p in all_]); kinds = looks(); own = {}
-P, K, C, L = [], [], [], []   # place and direction, row, square, line
+all_ = [(k, kind, p) for k, kind, p in lines() if len(p) > 1 and abs(p[0, 0]) < 32000 and abs(p[0, 1]) < 32000]; tree = shapely.STRtree([LineString(p) for _, _, p in all_]); kinds = looks(); own = {}
+P, K, L = [], [], []   # place and direction, row, line
 row = 0
 for n, (k, kind, p) in enumerate(all_):
     if not kind or k in city: continue
@@ -44,9 +44,9 @@ for n, (k, kind, p) in enumerate(all_):
         for side in (1, -1):
             s = np.arange(4 + luck.random() * 3, l - 4, 6.1); s = s + luck.random(len(s)) * .7; s = s[luck.random(len(s)) < (.82 if dense else .42)]
             if not len(s): continue
-            P.append(np.stack([ax + u * s + v * off * side, ay + v * s - u * off * side, np.full(len(s), np.arctan2(v, u)), np.full(len(s), float(side)), s], 1)); K.append(np.full(len(s), row)); C += [k] * len(s); L.append(np.full(len(s), n)); row += 1
-P, K, L, C = np.concatenate(P), np.concatenate(K), np.concatenate(L), np.array(C)
-a, b = tree.query(shapely.points(P[:, :2]), predicate='dwithin', distance=8.5); bad = np.zeros(len(P), bool); bad[a[b != L[a]]] = True   # not at a corner
+            P.append(np.stack([ax + u * s + v * off * side, ay + v * s - u * off * side, np.full(len(s), np.arctan2(v, u)), np.full(len(s), float(side)), s], 1)); K.append(np.full(len(s), row)); L.append(np.full(len(s), n)); row += 1
+P, K, L = np.concatenate(P), np.concatenate(K), np.concatenate(L); C = np.array([f'{i}_{j}' for i, j in np.floor(P[:, :2] / CELL).astype(int)])   # main streets run on beyond their square
+a, b = tree.query(shapely.points(P[:, :2]), predicate='dwithin', distance=8.5); bad = np.isin(C, [*city]); bad[a[b != L[a]]] = True   # not at a corner
 P, K, C = P[~bad], K[~bad], C[~bad]; files = collections.defaultdict(dict); total = 0
 two = lambda v: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.asarray(v).astype(int)); one = lambda v: np.asarray(v).astype(np.uint8).tobytes()
 for k in np.unique(C):
