@@ -222,9 +222,9 @@ ${ROOF}
     ]);
     this.changed = true;
   }
-  solid({ position, wall, look, spot, index }, material = this.wallFar) {
+  solid({ position, wall, look, spot, home, index }, material = this.wallFar) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true);
-    g.setAttribute('position', new THREE.BufferAttribute(position, position.length / wall.length * 4)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(position, position.length / wall.length * 4)); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); if (home) g.setAttribute('home', new THREE.BufferAttribute(home, 3)); g.setIndex(new THREE.BufferAttribute(index, 1));   // home: only drawn buildings on computers, for hills.js
     const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.renderOrder = -39; return m;   // before the ground, see floored()
   }
 
