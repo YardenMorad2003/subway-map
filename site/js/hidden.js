@@ -52,11 +52,11 @@ export function solids(list, v) {
   for (const [name, ox, oy, , faces] of list) {
     const edges = [], odd = new Map(), start = from; let roofs = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (let f = 0; f < faces; f++) {
-      const n = v[from + 1], a = from + 2, X = k => v[a + k % n * 3], Y = k => v[a + k % n * 3 + 1], Z = k => v[a + k % n * 3 + 2]; from = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;
-      for (let k = 0; k < n; k++) { nx += (Y(k) - Y(k + 1)) * (Z(k) + Z(k + 1)); ny += (Z(k) - Z(k + 1)) * (X(k) + X(k + 1)); nz += (X(k) - X(k + 1)) * (Y(k) + Y(k + 1)); low = Math.min(low, Z(k)); top = Math.max(top, Z(k)); }
+      const n = v[from + 1], a = from + 2; from = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;   // read straight from the list: three small functions for every face, and a fresh list of crossings for every row below, came to 700 MB of waste in this one piece of work
+      for (let k = 0; k < n; k++) { const p = a + k * 3, q = a + (k + 1) % n * 3, x = v[p], y = v[p + 1], z = v[p + 2], x2 = v[q], y2 = v[q + 1], z2 = v[q + 2]; nx += (y - y2) * (z + z2); ny += (z - z2) * (x + x2); nz += (x - x2) * (y + y2); if (z < low) low = z; if (z > top) top = z; }
       if (Math.abs(nz) > .5 * Math.hypot(nx, ny, nz)) { if (low > 60) roofs++; continue; }
-      if (low < 20 && top > 64) for (let k = 0; k < n; k++) if (Z(k) < 20 && Z(k + 1) < 20 && (X(k) !== X(k + 1) || Y(k) !== Y(k + 1))) {
-        const e = [ox * 10 + X(k) / 2, oy * 10 + Y(k) / 2, ox * 10 + X(k + 1) / 2, oy * 10 + Y(k + 1) / 2]; for (const q of [k, k + 1]) { const id = X(q) * 65536 + Y(q); if (!odd.delete(id)) odd.set(id, q === k ? [e[0], e[1]] : [e[2], e[3]]); } edges.push(e); x0 = Math.min(x0, e[0], e[2]); x1 = Math.max(x1, e[0], e[2]); y0 = Math.min(y0, e[1], e[3]); y1 = Math.max(y1, e[1], e[3]);
+      if (low < 20 && top > 64) for (let k = 0; k < n; k++) { const p = a + k * 3, q = a + (k + 1) % n * 3; if (!(v[p + 2] < 20 && v[q + 2] < 20 && (v[p] !== v[q] || v[p + 1] !== v[q + 1]))) continue;
+        const e = [ox * 10 + v[p] / 2, oy * 10 + v[p + 1] / 2, ox * 10 + v[q] / 2, oy * 10 + v[q + 1] / 2]; for (let s = 0; s < 2; s++) { const r = s ? q : p, id = v[r] * 65536 + v[r + 1]; if (!odd.delete(id)) odd.set(id, s ? [e[2], e[3]] : [e[0], e[1]]); } edges.push(e); x0 = Math.min(x0, e[0], e[2]); x1 = Math.max(x1, e[0], e[2]); y0 = Math.min(y0, e[1], e[3]); y1 = Math.max(y1, e[1], e[3]);
       }
     }
     const loose = [...odd.values()]; while (loose.length) { const [x, y] = loose.pop(); let best = -1, near = 40; loose.forEach((q, k) => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < near) { near = d; best = k; } }); if (best < 0) { loose.push(0); break; } edges.push([x, y, ...loose.splice(best, 1)[0]]); }   // a gap of up to 4 m, such as a doorway
@@ -64,12 +64,12 @@ export function solids(list, v) {
     const o = { edges: Float64Array.from(edges.flat()), start, faces, ox, oy, x0, y0, x1, y1 };
     for (let i = Math.floor(x0 / CELL / 10); i <= Math.floor(x1 / CELL / 10); i++) for (let j = Math.floor(y0 / CELL / 10); j <= Math.floor(y1 / CELL / 10); j++) { const k = i + '_' + j; let q = squares.get(k); if (!q) squares.set(k, q = { i, j, own: [] }); q.own.push(o); }
   }
-  let some = new Float64Array(1024); const cuts = [], out = [], fine = new Uint8Array(F * F), touched = new Uint8Array(N * N);
+  let some = new Float64Array(1024), cuts = new Float64Array(64); const out = [], fine = new Uint8Array(F * F), touched = new Uint8Array(N * N);
   for (const { i, j, own } of squares.values()) {
     fine.fill(0); touched.fill(0); const X0 = i * CELL * 10, Y0 = j * CELL * 10, clip = (a, b) => [Math.max(0, Math.floor(a / S)), Math.min(F - 1, Math.ceil(b / S))];
     for (const o of own) {
       const [c0, c1] = clip(o.x0 - X0, o.x1 - X0), [r0, r1] = clip(o.y0 - Y0, o.y1 - Y0), w = c1 - c0 + 1, foot = new Uint8Array(w * (r1 - r0 + 1)), up = new Uint8Array(foot.length).fill(255);
-      const paint = (e, n, put) => { let lo = 1e9, hi = -1e9; for (let k = 1; k < n; k += 2) { if (e[k] < lo) lo = e[k]; if (e[k] > hi) hi = e[k]; } for (let r = Math.max(r0, Math.floor((lo - Y0) / S)); r <= r1 && r * S + Y0 <= hi; r++) { const y = (r + .5) * S + Y0; cuts.length = 0; for (let k = 0; k < n; k += 4) if (e[k + 1] > y !== e[k + 3] > y) cuts.push(e[k] + (e[k + 2] - e[k]) * (y - e[k + 1]) / (e[k + 3] - e[k + 1]) - X0); if (cuts.length > 1) cuts.sort((a, b) => a - b); for (let k = 0; k + 1 < cuts.length; k += 2) for (let c = Math.max(c0, Math.ceil(cuts[k] / S - .5)); c <= c1 && (c + .5) * S <= cuts[k + 1]; c++) put((r - r0) * w + c - c0); } };
+      const paint = (e, n, put) => { let lo = 1e9, hi = -1e9; for (let k = 1; k < n; k += 2) { if (e[k] < lo) lo = e[k]; if (e[k] > hi) hi = e[k]; } for (let r = Math.max(r0, Math.floor((lo - Y0) / S)); r <= r1 && r * S + Y0 <= hi; r++) { const y = (r + .5) * S + Y0; let m = 0; for (let k = 0; k < n; k += 4) if (e[k + 1] > y !== e[k + 3] > y) { const x = e[k] + (e[k + 2] - e[k]) * (y - e[k + 1]) / (e[k + 3] - e[k + 1]) - X0; if (m === cuts.length) { const more = new Float64Array(m * 2); more.set(cuts); cuts = more; } let i = m++; while (i > 0 && cuts[i - 1] > x) { cuts[i] = cuts[i - 1]; i--; } cuts[i] = x; } for (let k = 0; k + 1 < m; k += 2) for (let c = Math.max(c0, Math.ceil(cuts[k] / S - .5)); c <= c1 && (c + .5) * S <= cuts[k + 1]; c++) put((r - r0) * w + c - c0); } };
       paint(o.edges, o.edges.length, k => { foot[k] = 1; }); let h = 0, at = o.start; const lower = k => { if (h < up[k]) up[k] = h; };
       for (let f = 0; f < o.faces; f++) {
         const n = v[at + 1], a = at + 2, end = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9; at = end; for (let p = a, q; p < end; p += 3) { q = p + 3 < end ? p + 3 : a; nx += (v[p + 1] - v[q + 1]) * (v[p + 2] + v[q + 2]); ny += (v[p + 2] - v[q + 2]) * (v[p] + v[q]); nz += (v[p] - v[q]) * (v[p + 1] + v[q + 1]); if (v[p + 2] < low) low = v[p + 2]; }
