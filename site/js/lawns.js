@@ -14,6 +14,7 @@ import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
 import { BASKET, BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
+import { outside } from './suburb-trees.js';
 import { lean } from './bytes.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, PLAN = 320, FINE = 1024, OPEN = 40, PARK = 41, PIER = 42, STREET = 50;   // metres: a square, a patch of it, the plan; pixels of the plan; what the plan says where no outline lies
@@ -80,9 +81,11 @@ const SURFACE = `
   }`;
 
 /** What city.js adds to the land, the parks and the piers: near the camera, a surface instead of the blurred photo. `kind` is one of the three above. */
-export const NEAR = kind => ({ code: `uniform float uLawn; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
+export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
     { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
-      seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); found = mix(found, lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen), k); } }
+      seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); vec3 made = lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen);
+      if (uBeyond > .5) made = mix(graded(found, .42, 1.35, .75) * .66 * mix(1., grit(0, p / 2.6), .5) * mix(1., grit(1, p / 13.), .4), made, max(.3, smoothstep(.25, .6, greenness(seen))));   // outside the city streets are only in the photo
+      found = mix(found, made, k); } }
     found = lofty(found, vec2(vSpot.x, -vSpot.y), ${kind === GREEN ? '1.' : '0.'});` });   // from the air, grass and the ground of woods are deeper than in the photos
 export const TELL = { YARD, GREEN, DECK };
 
@@ -262,7 +265,7 @@ export class Lawns {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param near the near trees, for their pictures of leaves and their wind; @param lanes the streets; @param dark the shadow's material */
   constructor(base, small, ask, real, near, lanes, dark, renderer) {
     Object.assign(this, { base, small, ask, lanes, renderer, near }); this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.land = []; this.changed = false; this.most = 1; this.fit = 1; this.budget = small ? 60000 : 130000; const up = new THREE.Vector3(0, 1, 0), sky = near.wind;
-    this.paved = []; this.close = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.rough = new THREE.WebGLRenderTarget(PLAN, PLAN, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.grows = null; this.turn = 0; this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
+    this.paved = []; this.close = { value: 0 }; this.beyond = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.rough = new THREE.WebGLRenderTarget(PLAN, PLAN, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.grows = null; this.turn = 0; this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
     const u = this.uniforms = { ...real, ...shared, ...dark.own, uGround: lanes.ground, uLawn: this.close, uWind: sky, uLeaves: near.sheet, uPlan: { value: this.plan.texture }, uPlanAt: this.planAt, uSunAt: { get value() { return sky.sun || up; } }, uDark: { get value() { return dark.opacity; } }, uPaints: { value: BRIGHT.map(c => new THREE.Color(c)) }, uBlooms: { value: BLOOM.map(c => new THREE.Color(c)) } };
     this.flat = floored(new THREE.ShaderMaterial({ vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: u, ...cover })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: u, ...cover, side: THREE.DoubleSide })); this.edge = floored(new THREE.ShaderMaterial({ vertexShader: edgeVertex, fragmentShader: edgeFragment, uniforms: u, ...cover }));
     // The plan: one number for each spot of ground.
@@ -323,7 +326,7 @@ export class Lawns {
   update(x, y, h, on, amount) {
     if (this.island.update(x, -y, h, on)) this.changed = true;
     if (this.small) { if (h < LOW && on) { if (this.low) { this.low(); this.low = null; } else if (!this.begun && this.quays) this.begin(); } else if (h > HIGH && this.begun && this.quays) this.letGo(); if (!this.begun) { this.object.visible = this.high.object.visible = false; this.close.value = 0; return; } }
-    if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } this.shore(x, -y); if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
+    if (this.high.update(x, -y, h, on)) this.changed = true; this.close.value = Math.max(0, amount) * (1 - THREE.MathUtils.smoothstep(h, 330, 520)); this.beyond.value = this.close.value && outside(x, -y) ? 1 : 0; this.object.visible = on && this.close.value > 0; if (!this.object.visible) { this.close.value = 0; return; } this.shore(x, -y); if (!this.have) return; this.lanes.pictures(); const now = performance.now(), reach = 560;
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
