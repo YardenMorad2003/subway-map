@@ -17,11 +17,11 @@ export const WEAR = `
   vec3 wear(vec3 c, vec2 q, float px) {
     float far = 1. - smoothstep(.85, 1.35, px); if (far <= 0.) return c; float own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
     // One roofing for each roof, by chance and by the kind of house: silver paint, tar, gravel, or the pale membrane the photo shows. Pale roofs are drawn towards it, dark ones are left as the photo has them.
-    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .34 ? .30 : pick < .56 ? .085 : pick < .76 ? .20 : .52; vec3 hue = pick < .34 ? vec3(.97, 1., 1.04) : pick < .56 ? vec3(.96, .98, 1.02) : pick < .76 ? vec3(1.09, 1., .86) : vec3(1.);
-      float pull = far * smoothstep(.20, .40, tone) * (pick < .76 ? .62 : 0.); c *= mix(vec3(1.), hue * clamp(goal / tone, .3, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
+    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .24 ? .27 : pick < .56 ? .045 + .035 * fract(own * 29.) : pick < .82 ? .11 + .06 * fract(own * 31.) : .52; vec3 hue = pick < .24 ? vec3(.97, 1., 1.04) : pick < .56 ? vec3(.96, .98, 1.02) : pick < .82 ? vec3(1.09, 1., .86) : vec3(1.);   // job 242: a quarter silver, a third tar, a quarter gravel, the rest as the photo has them, each a little different
+      float pull = far * smoothstep(.16, .34, tone) * (pick < .82 ? .92 : 0.); c *= mix(vec3(1.), hue * clamp(goal / tone, .06, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
     float much = min(1.25, far * (.8 + .5 * pale) * (.7 + .8 * fract(own * 47.7)));
     // Fields and patches.
-    float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .36 + (piece - .5) * .16;
+    float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .50 + (piece - .5) * .22;
     float tar = smoothstep(.80, .86, piece) * step(.35, field), silver = smoothstep(.13, .08, piece) * (1. - pale * .7);
     k *= 1. - .50 * tar; k *= 1. + .32 * silver;
     // Laps of the sheets, dark with dirt.
