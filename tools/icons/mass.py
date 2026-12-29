@@ -67,15 +67,15 @@ def spots(g, threads, most=1e9):
     return X, Y, H, own, mid, turn
 
 
-def measure(bin_, g, threads, most=1e9):
-    """The flat parts of its roof."""
+def measure(bin_, g, threads, most=1e9, apart=8, least=20):
+    """The flat parts of its roof. apart: how many steps of 25 cm two heights lie apart at least; least: the smallest part in square metres."""
     from scipy import ndimage
     X, Y, H, own, mid, turn = spots(g, threads, most); inside = H > -9
     # heights that many share, highest count first; every spot goes to the nearest of them
     v = H[inside]; n, at = np.histogram(v, np.arange(0, v.max() + 1.5, .25)); n = np.convolve(n, [1, 1, 1, 1, 1], 'same'); level = []
-    while n.max() > 60: j = int(n.argmax()); level.append(float(np.median(v[np.abs(v - at[j] - .12) < .7]))); n[max(0, j - 7):j + 8] = 0
+    while n.max() > 60: j = int(n.argmax()); level.append(float(np.median(v[np.abs(v - at[j] - .12) < .7]))); n[max(0, j - apart + 1):j + apart] = 0
     level = np.array(sorted(level)); near = np.abs(H[..., None] - level).argmin(-1); near[~inside] = -1; near = np.where(inside, ndimage.generic_filter(near, lambda q: np.bincount(q[q >= 0].astype(int)).argmax() if (q >= 0).any() else -1, 5), -1)
-    near = tidy(near, level)
+    near = tidy(near, level, least)
     # walls run along the building's axes: lines where many spots change height, and between them each field takes the height most of it has. The outline stays the footprint's
     lab = near + 2; lines = []
     for ax in (1, 0):
@@ -84,7 +84,7 @@ def measure(bin_, g, threads, most=1e9):
         lines.append([0, *sorted(at), lab.shape[ax]])
     for y0_, y1_ in zip(lines[1], lines[1][1:]):
         for x0_, x1_ in zip(lines[0], lines[0][1:]): q = lab[y0_:y1_, x0_:x1_]; n = np.bincount(q[q > 1].ravel(), minlength=2) if (q > 1).any() else None; q[...] = n.argmax() if n is not None else 1
-    lab = tidy(lab - 2, level, 12) + 2; out = []; xs, ys = X[0, 0] - .25, Y[0, 0] - .25
+    lab = tidy(lab - 2, level, .6 * least) + 2; out = []; xs, ys = X[0, 0] - .25, Y[0, 0] - .25
     for v in np.unique(lab[lab > 1]):
         z = level[v - 2]; cells = [shapely.box(xs + x0_ / 2, ys + y0_ / 2, xs + x1_ / 2, ys + y1_ / 2) for y0_, y1_ in zip(lines[1], lines[1][1:]) for x0_, x1_ in zip(lines[0], lines[0][1:]) if lab[y0_, x0_] == v]
         for t in shapely.get_parts(shapely.make_valid(shapely.intersection(shapely.union_all(cells), shapely.simplify(own, .3)))):
