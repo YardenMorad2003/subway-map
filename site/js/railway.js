@@ -188,7 +188,7 @@ export class Tracks {
   /** The files the detailed lines need: where the stairs are, and the streets, which columns stand clear of. */
   async start(base, roads) { const v = this.viaduct, get = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); [v.doors, v.roads] = await Promise.all([get('stairs.json').catch(() => ({})), Promise.resolve(roads || get('streets.json')).catch(() => null)]); v.ready = true; }
   /** Draw the lines near the camera as they are built. */
-  update(camera, on, budget) { const v = this.viaduct, more = v.update(camera, on && !!v.ready, budget); this.side.castShadow = this.piers.visible && v.gone.value < 200; for (const m of this.piers.children) m.castShadow = this.side.castShadow; return more; }
+  update(camera, on, budget) { const v = this.viaduct, more = v.update(camera, on && !!v.ready, budget); const near = this.piers.visible && v.gone.value < 200; this.side.castShadow = near || !v.small && this.piers.visible && camera.position.y > 300; for (const m of this.piers.children) m.castShadow = near; return more; }   // the detailed pieces throw none beyond 600 m
   /** Two columns and the beam on them every 15 m, by squares of 1400 m: place, turn, size and colour in ten numbers each. */
   columns(cells, a, b, half, steel, tone) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 15)), yaw = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
@@ -307,6 +307,7 @@ export class Trains {
 
   /** `cover` knows what the houses hide; it and the camera are those of the picture before, so there is some room to spare. */
   update(trains, camera, only, goal = 1000, cover = null, chosen = null, force = false) {
+    this.mesh.castShadow = goal < 1500;   // from higher up the shadows stay as they are while the view does (see next() in light.js), and trains would leave theirs behind
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };

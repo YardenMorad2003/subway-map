@@ -30,11 +30,11 @@ class Text:
         return np.array(out).reshape(-1, 2)
 
 
-def with_(text, more):
-    """A square of l/ with these rings (in metres from its corner) as boards."""
+def with_(text, more, kind=BOARDS):
+    """A square of l/ with these rings (in metres from its corner) as boards, or another kind of ground of its own."""
     t = Text(text); shapes = [(k, [t.line(t.n(), coarse(k)) for _ in range(t.n())]) for k in (t.n() for _ in range(t.n()))]; lines = [(k, t.n(), t.line(t.n())) for k in (t.n() for _ in range(t.n()))]
     n = t.n(); columns = [[t.n() for _ in range(n)] for _ in range(3)]; spots = t.line(n); marks = [(k, t.line(1), t.n(), t.n(), t.n()) for k in (t.n() for _ in range(t.n()))]; assert t.i == len(t.b)
-    shapes = [s for s in shapes if s[0] != BOARDS] + [(BOARDS, r) for r in more]; out = bytearray(); w = Trail(out, 0, 0); number(out, len(shapes))
+    shapes = [s for s in shapes if s[0] != kind] + [(kind, r) for r in more]; out = bytearray(); w = Trail(out, 0, 0); number(out, len(shapes))
     for k, rings in shapes:
         number(out, k); number(out, len(rings))
         for r in rings: number(out, len(r)); coarse(k) > 1 and w.rough(); w.go(r, coarse(k))
