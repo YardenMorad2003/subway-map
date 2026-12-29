@@ -117,7 +117,7 @@ export class Moves {
   /** shops.js says where people sometimes wait at a door: the first one's place, the way the line runs along the wall, and a number of the shop's own from 0 to 1. settle() puts them there by the hour. */
   queue(kind, x, y, dx, dy, seed) { const key = Math.round(x) + ' ' + Math.round(y); if (this.queues.has(key)) return; for (const q of this.queues.values()) if (abs(q.x - x) < 45 && abs(q.y - y) < 45) return; if (this.queues.size > 300) this.queues.delete(this.queues.keys().next().value); this.queues.set(key, { kind, x, y, dx, dy, seed, live: false }); }
   /** How many walk on one side of a street at this hour. */
-  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
+  wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.018 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
   /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
   shareOut(all, x, y, fresh) {
     const stroll = line(STROLL, this.hour), full = this.walk / this.close, most = this.most[1] * .8, sum = r => { let n = 0; for (const b of all) { let part = 0; for (let k = 0; k < 6; k++) { b.path.at((k + .5) / 6 * b.path.len, A); if (hypot(A.x - x, A.y - y) < r) part++; } if (part) n += part / 6 * (this.wanted(b, 1, stroll) + this.wanted(b, -1, stroll)); } return n; }, want = sum(full);
