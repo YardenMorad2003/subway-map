@@ -31,6 +31,10 @@ def single(all_):
     def ground(b): g = shapely.make_valid(np.array([shapely.Polygon(p[:, :2] + (b.x, b.y)) for _, p in b.faces])); return shapely.union_all(g[shapely.area(g) > .5])
     marks, high = np.array([ground(b) for b in all_]), [max(p[:, 2].max() for _, p in b.faces) for b in all_]; gone = set()
     for i, j in sorted({(min(p), max(p)) for p in shapely.STRtree(marks).query(marks, predicate='intersects').T.tolist() if p[0] != p[1]}):
+        new, old = (i, j) if getattr(all_[i], 'young', False) else (j, i)   # a house younger than the laser scan, and what the scan showed there before
+        if getattr(all_[new], 'young', False) and not getattr(all_[old], 'young', False) and high[old] < .8 * high[new] and marks[old].intersection(marks[new]).area > .5 * marks[old].area:
+            if old not in gone: gone.add(old); print('older than the house of today:', all_[old].name, f'({high[old]:.0f} m) gives way to', all_[new].name, f'({high[new]:.0f} m)')
+            continue
         same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]) or all_[i].name == all_[j].name)
         if i in gone or j in gone or same < (.2 if all_[i].name == all_[j].name and all_[i].file != all_[j].file else .5):
             if same > .2: print('look at', all_[i].name, 'and', all_[j].name, 'which share ground')
