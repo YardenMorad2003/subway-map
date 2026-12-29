@@ -23,7 +23,7 @@ from rims import rimmed
 from where import clear
 
 
-OLDER = {'368 Tenth Avenue', 'The Dahlia (212 West 95th Street)'}   # the city's model of 2014 on a lot where another file draws what stands there now (5 Manhattan West, and the new tower in uptown_new.py)
+OLDER = {'368 Tenth Avenue', 'The Dahlia (212 West 95th Street)', '1230 Madison Ave', '301 East 81st Street'}   # the city's model of 2014 on a lot where another file draws what stands there now (5 Manhattan West, and three towers in uptown_new.py)
 
 
 def from_(b, file): b.file = file; return b
