@@ -155,14 +155,40 @@ def wollman(q):
 
 
 def boathouse(q):
-    """The Prospect Park Boathouse: white glazed brick with round arches to the water, a red tile roof behind a terrace."""
-    s = Solid(); b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of('boathouse'))))); i = int(np.argmax([np.hypot(*(b[(j + 1) % 4] - b[j])) for j in range(4)])); d = unit(b[(i + 1) % 4] - b[i]); m = b.mean(0); e = np.array([-d[1], d[0]]); e = e if e[0] > 0 else -e; d = np.array([e[1], -e[0]]); L, W = 31.4, 12.4; P = lambda x, y: m + d * x + e * y   # e points away from the water, east
-    box = lambda x, X, y, Y: ccw([P(x, y), P(X, y), P(X, Y), P(x, Y)]); prism(s, box(-L / 2, L / 2, -W / 2, W / 2), 0, 6.2, CREAM, LEAD); parapet(s, box(-L / 2, L / 2, -W / 2, W / 2), 6.2, 7.2, .3, CREAM); prism(s, box(-L / 2 + 3, L / 2 - 3, -.6, W / 2 - .5), 6.2, 9., CREAM, lid=False); ridge_roof(s, box(-L / 2 + 3, L / 2 - 3, -.6, W / 2 - .5), 9., 11.8, TILE, .5, .5)
-    for x in (-L / 2 + 5.5, L / 2 - 5.5): prism(s, [P(x, 2.6) + v for v in ((-.6, -.6), (.6, -.6), (.6, .6), (-.6, .6))], 10, 13, CREAM)
-    if q == 0:
-        for k in range(9):
-            x = (k - 4) * 3.3; f = [P(x + 1.2 * c, -W / 2 - .05) for c in (-1, 1)]; h = [(*(P(x + 1.2 * np.cos(v), -W / 2 - .05)), 3.6 + 1.2 * np.sin(v)) for v in np.linspace(np.pi, 0, 7)]; g = [(*f[1], .3), (*f[0], .3), *h] if True else 0; s.sheet(g, HOLE)
-    prism(s, ccw([P(-20, -W / 2), P(20, -W / 2), P(20, -W / 2 - 11), P(-20, -W / 2 - 11)]), 0, .35, BUFF); return s
+    """The Prospect Park Boathouse of 1905 on the Lullwater: white terracotta, an arcade of nine round arches between half columns towards the water, a balustrade above it, a lower upper storey
+    set back under a hipped roof of red tile, and steps with lamps down to the water along the whole front. Outline and height are real; arches, columns, steps and lamps by memory."""
+    from central import flight, low_wall, wall   # central.py reads this file first
+    b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of('boathouse'))))); i = int(np.argmax([np.hypot(*(b[(j + 1) % 4] - b[j])) for j in range(4)])); d = unit(b[(i + 1) % 4] - b[i]); m = b.mean(0); e = np.array([-d[1], d[0]]); e = e if e[0] > 0 else -e; d = np.array([e[1], -e[0]])   # e points away from the water, east
+    s = Solid(); L, W, H, E = 15.7, 6.2, 5.9, 6.5; white, shade, glass, tile, bronze = CREAM, tone('b9b4a6', 'stone'), tone('2b3438', 'glass'), tone('8e4a32', 'blocks'), tone('2c3a33', 'bronze'); arches = [((k - 4) * 3.3 + L, 2.3, 3.0, 1.15) for k in range(9)]
+    # the lower storey: plinth, arcade to the water, plain arched windows behind and at the ends
+    s.box(-L - .25, L + .25, -W - .25, W + .25, 0, .45, shade, 'd')
+    wall(s, (L, -W), (-L, -W), .45, H, white, arches if q < 1 else [(a[0], a[1], a[2], a[3]) for a in arches], 8 if q < 1 else 4, .55, shade); s.face([(-L, -W + .55, .45), (L, -W + .55, .45), (L, -W + .55, 4.2), (-L, -W + .55, 4.2)], glass)
+    back = [((k - 3) * 3.9 + L, 1.6, 3.0, .8) for k in range(7)]; side = [(W * .5, 1.6, 3.0, .8), (W * 1.5, 1.6, 3.0, .8)]
+    wall(s, (-L, W), (L, W), .45, H, white, back if q < 1 else (), 6, .3, glass); wall(s, (L, W), (L, -W), .45, H, white, side if q < 1 else (), 6, .3, glass); wall(s, (-L, -W), (-L, W), .45, H, white, side if q < 1 else (), 6, .3, glass)
+    if q < 1:   # panes behind the openings
+        for (x0, y0), (x1, y1) in (((-L, W - .3), (L, W - .3)), ((L - .3, -W), (L - .3, W)), ((-L + .3, -W), (-L + .3, W))): s.sheet([(x0, y0, .45), (x1, y1, .45), (x1, y1, 4.2), (x0, y0, 4.2)], glass)
+        for y in (-.2 + .25, W - .1 - .25): s.sheet([(-L + 3., y, H), (L - 3., y, H), (L - 3., y, H + 2.6), (-L + 3., y, H + 2.6)], glass)
+    if q < 1:
+        for k in range(10): x = (k - 4.5) * 3.3; s.turned([(.3, .45), (.3, .7), (.24, .78), (.21, 4.55), (.3, 4.7), (.3, 4.85)], 8, white, x, -W - .12, 'b')   # half columns between the arches
+        for k in range(9): x = (k - 4) * 3.3; [s.beam((x + u, -W + .5, .5), (x + u, -W + .5, 3.0 + 1.1 * np.sqrt(max(1 - (u / 1.15) ** 2, 0))), .07, white) for u in (-.55, 0, .55)]; s.beam((x - 1.15, -W + .5, 3.0), (x + 1.15, -W + .5, 3.0), .09, white)   # the doors' bars
+    # entablature, cornice and balustrade
+    s.box(-L - .12, L + .12, -W - .32, W + .12, 4.85, 5.5, white, 'd'); s.moulded(2 * L + .2, 2 * W + .44, [(0, 5.5), (.12, 5.56), (.42, 5.78), (.42, H)], white, 0, -.1); s.face([(-L, -W, H), (L, -W, H), (L, W, H), (-L, W, H)], tone('6b6a66', 'matt'))
+    rail = [(-L, 0), (-L, -W - .15), (L, -W - .15), (L, 0)]
+    if q < 1:
+        low_wall(s, rail, H, .16, .34, white); low_wall(s, rail, H + .8, .14, .34, white)
+        for a, c in zip(rail, rail[1:]):
+            a, c = np.array(a), np.array(c); n = max(int(np.hypot(*(c - a)) / .42), 1)
+            for k in range(n + 1): u = a + (c - a) * k / n; (s.block(.36, .36, H, H + 1.05, white, *u) if k % 8 == 0 else s.turned([(.05, H + .16), (.1, H + .36), (.05, H + .8)], 4, white, *u))
+    else: low_wall(s, rail, H, .94, .3, white)
+    # the upper storey, set back from the water, and its roof
+    u0, u1, v0, v1 = -L + 3., L - 3., -.2, W - .1; top = [((k - 3) * 3.3 + (u1 - u0) / 2, 1.5, H + 1.5, .75) for k in range(7)]
+    wall(s, (u1, v0), (u0, v0), H, H + 3.4, white, top if q < 1 else (), 6, .25, glass); wall(s, (u1, v1), (u1, v0), H, H + 3.4, white); wall(s, (u0, v1), (u1, v1), H, H + 3.4, white, top if q < 1 else (), 6, .25, glass); wall(s, (u0, v0), (u0, v1), H, H + 3.4, white)
+    s.box(u0 - .3, u1 + .3, v0 - .3, v1 + .3, H + 3.4, H + 3.75, white, 'd'); o = .75; s.loft([[(u0 - o, v0 - o, H + 3.75), (u1 + o, v0 - o, H + 3.75), (u1 + o, v1 + o, H + 3.75), (u0 - o, v1 + o, H + 3.75)], [(u0 + 3.2, (v0 + v1) / 2 - .1, H + 5.9), (u1 - 3.2, (v0 + v1) / 2 - .1, H + 5.9), (u1 - 3.2, (v0 + v1) / 2 + .1, H + 5.9), (u0 + 3.2, (v0 + v1) / 2 + .1, H + 5.9)]], tile, 'b'); s.face([(u0 - o, v0 - o, H + 3.74), (u0 - o, v1 + o, H + 3.74), (u1 + o, v1 + o, H + 3.74), (u1 + o, v0 - o, H + 3.74)], shade)
+    for x in (u0 + 2.6, u1 - 2.6): s.block(1.1, 1.1, H + 3.4, H + 6.6, white, x, v1 - 1.2); s.block(1.3, 1.3, H + 6.6, H + 6.8, shade, x, v1 - 1.2)   # chimneys
+    # the terrace before the arcade and the steps into the water, with four lamps
+    s.box(-L - 2.5, L + 2.5, -W - 3.2, -W - .25, 0, .45, shade, 'd'); flight(s, L + 2.5, -L - 2.5, -W - 3.2, -W - 5.6, .45, -.35, 5, shade)
+    for x in ((-L - 2.2, L + 2.2) if q else (-L - 2.2, -5.2, 5.2, L + 2.2)): s.block(.7, .7, .45, 1.2, shade, x, -W - 2.8); s.turned([(.16, 1.2), (.07, 1.5), (.06, 3.6), (.16, 3.7)], 6, bronze, x, -W - 2.8); s.turned([(.05, 3.7), (.24, 3.9), (.2, 4.3), (.03, 4.5)], 6, tone('f3e7c4', 'lamp'), x, -W - 2.8, 'b')
+    out = Solid(); out.put(s, *m, turn=np.degrees(np.arctan2(d[1], d[0]))); return out
 
 
 def grove(q):
