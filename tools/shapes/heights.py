@@ -1,6 +1,6 @@
 """Sets right the height of houses that stand far too high or too low. The second source of outlines (Overture) has no height for many of them, so that gas station roofs, containers, sheds and garages stood there with two to six floors.
 
-usage: python3 tools/shapes/heights.py site/data      after tools/icons/ghosts.py, before tools/shapes/close.py; needs numpy and shapely; safe to run again
+usage: python3 tools/shapes/heights.py site/data      after tools/icons/ghosts.py, before tools/shapes/steps.py and close.py; needs numpy and shapely; safe to run again
 
 heights.json has a row for each: a point on its roof in map metres, the height the map had, the height above the ground beside it in the city's laser scan of 2017 (the height that 15 % of the points on the roof are above). Listed are the
 houses that the city's own list lacks, that the scan shows more than 4 m lower than the map, and that look the same in the city's photos of 2016 and 2024: 174 of 248, looked at one by one. The others were built or rebuilt since the scan, or are gone.
