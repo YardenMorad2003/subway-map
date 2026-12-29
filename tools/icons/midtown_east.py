@@ -680,10 +680,9 @@ altman: 1017097 B. Altman Building (365 Fifth Avenue), 11"""
 def fourth():
     """Big ordinary houses between 40 and 72 m, 40th to 59th Street and east of Third Avenue below that. The city's shape; the wall is the nearest one here to the colour the aerial photo gives and to the year, so no more than a guess for most of them.
     Known: Lapidus's Summit Hotel in green glazed brick, the Beaux-Arts Apartments' bands of dark and light brick, Peter Cooper Village's red brick."""
-    w = wall; w('summit green', '6b8076', '222b2c', '56695f', bay=1.9, floor=2.75, x=(.16, .84), y=(.3, .84), gloss=.6, vary=.7, deep=.15); w('beaux arts', '9b927f', '1d2226', '4d4238', kind='bands', bay=2.2, floor=2.9, x=(.2, .8), y=(.3, .8), gloss=.6, vary=.7, deep=.15); w('village', '71483a', '20262b', None, BRICK, bay=2.7, floor=2.75, x=(.24, .76))
+    w = wall; w('summit green', '6b8076', '222b2c', '56695f', bay=1.9, floor=2.75, x=(.16, .84), y=(.3, .84), gloss=.6, vary=.7, deep=.15); w('beaux arts', '9b927f', '1d2226', '4d4238', kind='bands', bay=2.2, floor=2.9, x=(.2, .8), y=(.3, .8), gloss=.6, vary=.7, deep=.15)
     new = """summit green: 1036458 Summit Hotel (569 Lexington Avenue)
 beaux arts: 1038671 Beaux-Arts Apartments (310 East 44th Street); 1038755 Beaux-Arts Apartments (307 East 44th Street)
-village: 1083690 Peter Cooper Village (440 East 23rd Street); 1083692 Peter Cooper Village (510 East 23rd Street); 1083686 Peter Cooper Village (420 East 23rd Street); 1083682 Peter Cooper Village (390 First Avenue); 1083695 Peter Cooper Village (530 East 23rd Street)
 white1 homes: 1036911 153 East 57th Street; 1038044 249 East 48th Street; 1076271 The Blair House (200 East 58th Street); 1020204 The Parker Crescent (225 East 36th Street); 1020092 251 East 32nd Street; 1038777 330 East 46th Street; 1019877 225 East 27th Street; 1038613 210 East 58th Street; 1038591 209 East 56th Street; 1086869 420 East 55th Street
 white2 homes: 1036528 134 East 56th Street; 1020214 201 East 36th Street; 1082730 470 Second Avenue; 1038594 220 East 57th Street; 1039661 350 East 52nd Street; 1039970 333 East 55th Street; 1040536 411 East 57th Street; 1037565 230 East 44th Street; 1020345 200 East 38th Street; 1040468 433 East 56th Street; 1036912 157 East 57th Street; 1078270 425 East 54th Street
 white3 homes: 1021903 333 East 34th Street; 1036487 140 East 55th Street; 1040114 420 East 51st Street; 1019821 201 East 25th Street; 1038779 300 East 46th Street; 1040355 400 East 55th Street; 1040084 422 East 50th Street; 1020194 236 East 36th Street; 1020201 200 East 36th Street; 1040014 357 East 57th Street; 1039794 345 East 52nd Street
@@ -704,7 +703,9 @@ red brick: 1040145 400 East 52nd Street, 8; 1039951 360 East 55th Street, 8; 103
 brown brick: 1035370 346 Madison Avenue (Brooks Brothers), 10; 1036182 132 East 45th Street, 8; 1036060 598 Madison Avenue, 9; 1020567 Gramercy Medical Arts Building (310 East 22nd Street), 7
 white loft: 1038897 Albano Building (305 East 46th Street), 8; 1035770 551 Madison Avenue, 11; 1035394 366 Madison Avenue, 11
 lime loft: 1035741 Aeolian Building (689 Fifth Avenue), 14; 1040763 14 East 60th Street, 10; 1035320 Dylan Hotel (52 East 41st Street), 10; 1040759 30 East 60th Street, 9; 1081683 351 East 34th Street, 7; 1021900 321 East 34th Street, 7"""
-    return listed(new, old) + [raised('Cooper Gramercy (225 East 23rd Street)', 1087220, 'east grey granite', (70, 0)), raised('315 East 46th Street', 1090641, 'east steel', (45, 0)), raised('685 Lexington Avenue', 1036876, 'east silver glass', (65, 0)), raised('200 East 39th Street', 1090415, 'east ink piers', (49, 0), (65, 3))]
+    from lower import S; brick = S('9d6650', '474f53', floor=2.8, bay=3.1, x=(.26, .74), y=(.34, .8), gloss=.55, vary=.75, deep=.12)   # the wall that midrise.py gives the other sixteen
+    village = [tower(f'Peter Cooper Village ({where})', bin_, brick) for bin_, where in ((1083690, '440 East 23rd Street'), (1083692, '510 East 23rd Street'), (1083686, '420 East 23rd Street'), (1083682, '390 First Avenue'), (1083695, '530 East 23rd Street'))]
+    return listed(new, old) + village + [raised('Cooper Gramercy (225 East 23rd Street)', 1087220, 'east grey granite', (70, 0)), raised('315 East 46th Street', 1090641, 'east steel', (45, 0)), raised('685 Lexington Avenue', 1036876, 'east silver glass', (65, 0)), raised('200 East 39th Street', 1090415, 'east ink piers', (49, 0), (65, 3))]
 
 
 def racquet_club():
