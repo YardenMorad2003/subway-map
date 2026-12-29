@@ -50,7 +50,7 @@ export class Earth {
   open(site) { return performance.now() > this.sites[site].pause; }
   get waiting() { return this.jobs.size + this.done.length; }
 
-  /** Load the coarse picture of everything; the rest follows as you move. */
+  /** Load the coarse picture of everything; the rest follows as you move. `listed`: pieces can be asked for, on computers while the coarse picture is still being unpacked; `ready`: it is there. */
   async start() {
     if (this.started) return this.started;
     this.workers = Array.from({ length: this.small ? 1 : 2 }, () => new Helper(new URL('./earth-worker.js', import.meta.url), this.small ? 4000 : 0, ({ data }) => {
@@ -59,7 +59,7 @@ export class Earth {
     }));
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
+      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); this.listed = !this.small; const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.store(this.whole, im.width, im); im.close?.(); this.ready = this.listed = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** How high the roofs are, for top(). Phones ask when the camera first comes down. */
@@ -98,7 +98,7 @@ export class Earth {
   }
   /** Ask for the pieces around (x, y), nearest first. `D` is how far away the camera is. */
   want(x, y, D, camera) {
-    const most = this.small ? 12 : 28; if (!this.ready || !this.on || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
+    const most = this.small ? 12 : 28; if (!this.listed || !this.on || this.jobs.size > most - 2) return; const z = -y, now = performance.now(), list = [], e = camera.position, last = this.levels.length - 1;
     const per = 2 * Math.tan(camera.fov * Math.PI / 360) / this.gl.drawingBufferHeight; SEEN.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const l of this.levels) {
       const near = l.live > 17; if (D > l.below || l.live > 18 && e.y < 45) continue; if (near) this.heights();   // near the street, streets.js and roof.js draw what no photo shows

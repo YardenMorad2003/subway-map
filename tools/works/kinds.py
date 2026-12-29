@@ -5,6 +5,7 @@ Made up: how high the containers are stacked, yard cranes, what stands inside a 
 import base64
 import json
 import math
+import os
 from collections import defaultdict
 
 import numpy as np
@@ -96,6 +97,15 @@ def parked(found):
     return out
 
 
+def under(cars):
+    """Without the trains below the halls of ../icons/stations.py, which nobody sees and which would stick out of the walls. The long hall in East New York is written there only as a shape."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../icons/stations.json')
+    if not os.path.exists(path): return cars
+    halls = [v[:4] for v in json.load(open(path)).values()] + [[4251.7, -5755.2, -87.7, [[-88, -79], [79, -79], [79, -49.5], [-88, -49.5]]]]; spin = lambda x, y, t, l: [(x + a * math.cos(t) - b * math.sin(t), y + a * math.sin(t) + b * math.cos(t)) for a, b in l]
+    over = shapely.union_all([shapely.make_valid(shapely.Polygon(spin(x, y, math.radians(t), l))) for x, y, t, l in halls]).buffer(4); shapely.prepare(over)
+    return {k: [c for c in l if not over.intersects(shapely.LineString([(c[0] + e * c[3] / 2 * math.cos(c[2]), c[1] + e * c[3] / 2 * math.sin(c[2])) for e in (-1, 1)]))] for k, l in cars.items()}
+
+
 def yards(found, site):
     """Stacks of containers, and the cranes on wheels that stand over them."""
     stacks, cranes = [], []; near = np.array([c[:2] for c in CRANES]); ring_ = lambda r: np.cumsum(np.array(r, float).reshape(-1, 2), 0) / 10; land = shapely.union_all([shapely.make_valid(shapely.Polygon(ring_(p[0]), [ring_(h) for h in p[1:]])) for p in json.load(open(site + '/base.json'))['land']]).buffer(-3); shapely.prepare(land)
@@ -170,6 +180,16 @@ def flyers(osm):
 def racks(): return [((a + c) / 2, (b + d) / 2, math.atan2(d - b, c - a), math.dist((a, b), (c, d)) + 1.6, 5.2, 2.2, 0, '#5a4c3e', chance(a, b)) for l in RACKS for (a, b), (c, d) in zip(l, l[1:])]
 
 
+def jibs(osm):
+    """Smaller cranes of harbours and shipyards; which way they point is made up."""
+    out, works = [], shapely.STRtree([shapely.make_valid(shapely.Polygon(r)) for o in osm if o[0] in 'am' and o[2].get('landuse') in ('industrial', 'port', 'railway') for r in ([o[3]] if o[0] == 'a' else [p[0] for p in o[3]]) if len(r) > 3])
+    for o in osm:
+        t = o[2]; x, y = middle(o)
+        if t.get('man_made') != 'crane' or 'seamark:type' not in t and not len(works.query(shapely.Point(x, y), 'intersects')) or t.get('crane:type') in ('gantry_crane', 'travel_lift', 'floor-mounted_crane', 'container_crane') or 'heritage' in t or min(math.dist((x, y), c[:2]) for c in CRANES) < 40 or any(math.dist((x, y), q[:2]) < 14 for q in out) or t.get('building') and not (-2200 < x < -1500 and -3400 < y < -2900) or 'addr:street' in t: continue
+        k = chance(x, y); out.append((x, y, k * 6.28, 1, 1, 1, 0, ('#8f3b2c', '#a58a3a', '#5f6d75', '#7f8583')[int(k * 97) % 4], k))
+    return out
+
+
 def service(fields):
     """Carts, lorries and tankers beside the planes, near the nose and clear of the way in."""
     out = defaultdict(list)
@@ -194,8 +214,19 @@ def write(items):
     return dict(n=len(items), x=text(np.diff(X, prepend=0), '<i4'), y=text(np.diff(Y, prepend=0), '<i4'), turn=text([int(v[2] / (2 * math.pi) * 65536) % 65536 for v in items], '<u2'), long=size(3), high=size(4), wide=size(5), foot=size(6), dye=text([at[v[7]] for v in items], 'u1'), seed=text([int(v[8] * 255) for v in items], 'u1'), colours=[c[1:] for c in tones])
 
 
-def kinds(osm, fields, stacked, found, buses, site):
-    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); pylons, wires, bulbs = lines(osm); carts = service(fields)
-    all_ = dict(crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
+def lots(found):
+    """Trailers and lone containers in lots; a coloured one is as often a container on the ground as a trailer."""
+    boxes_, trailers = [], []
+    for x, y, d, c in found:
+        v = np.asarray(c, float); lum = v.mean(); k = chance(x, y); h = math.radians(d) + (math.pi if chance(round(x / 40), round(y / 40)) < .5 else 0); bright = np.ptp(v) < 45 and lum > 120; v = (lum + (v - lum) * (1 if bright else 1.5)) * (1.02 if bright else .82); col = tone(np.round(np.clip(v, 0, 232) / 16) * 16)
+        if bright and k < .93 or k < .4: trailers.append((x, y, h, 13.4, 1, 1, 0, col, k))
+        else: boxes_.append((x, y, h, 12.2, 2.6 * (1 if k < .75 else 2), 2.44, 0, col, k))
+    return boxes_, trailers
+
+
+def kinds(osm, fields, stacked, found, buses, trailers, site):
+    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = under(parked(found)); pylons, wires, bulbs = lines(osm); carts = service(fields)
+    round_tanks = tanks(osm, site); tops = shapely.STRtree([shapely.Point(t[0], t[1]).buffer(t[3] + 2) for t in round_tanks]); trailers = [v for v in trailers if not len(tops.query(shapely.Point(v[0], v[1]), 'intersects'))]; lone, trailers = lots(trailers); stacks += lone
+    all_ = dict(trailer=trailers, crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=round_tanks, basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), jib=jibs(osm), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
     return {k: write(v) for k, v in all_.items() if v}, dict(at=TRAM[0], high=TRAM[1])
