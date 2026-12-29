@@ -3,6 +3,7 @@
 import { STACKED, plain } from './shapes.js';
 import { PATCH, SIDE, SORT, SPARE } from './roof-models.js';
 import { crowd } from './roof-crowd.js';
+import { free } from './bytes.js';
 
 const area = (X, Y) => { let a = 0; for (let q = 0, m = X.length; q < m; q++) { const e = (q + 1) % m; a += X[q] * Y[e] - X[e] * Y[q]; } return a / 200; };   // from 0.1 m to m²
 const inside = (X, Y, x, y) => { let on = false; for (let q = 0, m = X.length, e = m - 1; q < m; e = q++) if (Y[q] > y !== Y[e] > y && x < X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])) on = !on; return on; };
@@ -22,18 +23,18 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 class Rows {
   constructor(size) { this.size = size; this.n = 0; this.all = new Float64Array(4096 * size); this.slot = new Uint32Array(4096); }
   push(slot, ...v) {
-    const { n, size } = this; if (n === this.slot.length) for (const k of ['all', 'slot']) { const was = this[k]; this[k] = new was.constructor(was.length * 2); this[k].set(was); }
+    const { n, size } = this; if (n === this.slot.length) for (const k of ['all', 'slot']) { const was = this[k]; this[k] = new was.constructor(was.length * 2); this[k].set(was); free(was); }
     this.slot[n] = slot; for (let i = 0; i < size; i++) this.all[n * size + i] = v[i]; this.n++;
   }
   /** Sorted by slot, the lowest first, and where each slot starts: one for each patch of each kind. */
   sorted(slots) {
     const { n, size, all, slot } = this, start = new Uint32Array(slots + 1), out = new Float32Array(n * size), order = new Uint32Array(n).map((_, i) => i).sort((a, b) => slot[a] - slot[b] || all[a * size + 1] - all[b * size + 1] || a - b);
-    order.forEach((r, k) => { start[slot[r] + 1]++; for (let i = 0; i < size; i++) out[k * size + i] = all[r * size + i]; }); for (let k = 1; k < start.length; k++) start[k] += start[k - 1]; return [out, start];
+    order.forEach((r, k) => { start[slot[r] + 1]++; for (let i = 0; i < size; i++) out[k * size + i] = all[r * size + i]; }); for (let k = 1; k < start.length; k++) start[k] += start[k - 1]; for (const v of [all, slot, order]) free(v); return [out, start];
   }
 }
 
 /** `d` is what read() in shapes.js returns, `side` the square's side in metres, `more` what readTops() returns, or null where the scan was not read. */
-export function tops(d, palette, side, more) {
+export function tops(d, palette, side, more, few) {   // few: for a phone, which never draws the tops of parapets from further away
   const all = [], grid = new Map(), BOX = 250, cells = (x0, y0, x1, y1, f) => { for (let i = Math.floor(x0 / BOX); i <= Math.floor(x1 / BOX); i++) for (let j = Math.floor(y0 / BOX); j <= Math.floor(y1 / BOX); j++) f(i * 4096 + j); };
   const buildings = []; let r = 0, c = 0, s = 0, t = 0, bx = 0, by = 0;
   for (let b = 0; b < d.roofs.length; b++) {   // the same walk over the lists as in city()
@@ -64,7 +65,7 @@ export function tops(d, palette, side, more) {
       if (type[q] === 3 || long[q] < 3) continue; const e = (q + 1) % m, w = (q + m - 1) % m, meet = o => { const cross = ux[q] * uy[o] - uy[q] * ux[o], cos = ux[q] * ux[o] + uy[q] * uy[o]; if (Math.abs(cross) < .12) return 0; return Math.max(-1.6, Math.min(1.6, (type[o] > 1 ? -cos : 1 - cos) / Math.abs(cross) * -Math.sign(cross))); };
       const x = X[q] / 10, z = -Y[q] / 10, sort = type[q] + (R.size < 160 ? 4 : 0);   // small roofs have thinner parapets
       edges.push(patch(X[q] / 10, z), x, R.top / 10, z, X[e] / 10, -Y[e] / 10, R.rim / 10, meet(w), meet(e), sort + Math.floor(B.seed * 31) * 8, Math.round(B.rgb[0]) * 65536 + Math.round(B.rgb[1]) * 256 + Math.round(B.rgb[2]));
-      if (R.rim > 2 && R.size > 70 && type[q] < 2 && long[q] > 30) rims.push(third(x) * 3 + third(z + side), x, (R.top + R.rim) / 10, z, X[e] / 10, -Y[e] / 10, meet(w), meet(e), Math.floor(B.seed * 31) / 31);   // from further away only the top of a parapet shows
+      if (!few && R.rim > 2 && R.size > 70 && type[q] < 2 && long[q] > 30) rims.push(third(x) * 3 + third(z + side), x, (R.top + R.rim) / 10, z, X[e] / 10, -Y[e] / 10, meet(w), meet(e), Math.floor(B.seed * 31) / 31);   // from further away only the top of a parapet shows
     }
     if (R.size > 25) for (let q = 0; q < m; q++) { const p = patch(X[q] / 10, -Y[q] / 10); high[p] = Math.max(high[p], R.top / 10 + 4); low[p] = Math.min(low[p], R.top / 10); }
   }

@@ -13,9 +13,21 @@ export const quarter = t => (t % 4 >> 1) + (t >> 3) * 2;   // which quarter of t
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 
+// Under the Battery the tunnel to Brooklyn and the underpass of the FDR Drive run below the park. The city's drawing has their curbs and paint like any street's, and lanes and cars lay across the lawns and the East Coast Memorial
+// (tools/streets/tunnels.py takes the asphalt away). The lines are OpenStreetMap's (tunnel=yes), the outline is the park's, drawn in by 6 m. After a change here: node tools/life/far.mjs, for the cars seen from the air.
+const UNDER = [[-5533, -2809, -5541, -2837, -5550, -2889, -5557, -2954, -5559, -2998, -5557, -3051, -5550, -3110, -5532, -3199], [-5510, -3221, -5532, -3128, -5542, -3050, -5544, -3014, -5542, -2956, -5535, -2891, -5526, -2841, -5518, -2811], [-5642, -2838, -5629, -2906, -5588, -3044, -5574, -3083, -5538, -3136, -5525, -3149, -5487, -3178], [-5482, -3170, -5519, -3142, -5530, -3129, -5555, -3094, -5569, -3068, -5619, -2903, -5629, -2856, -5632, -2812]];
+const BATTERY = [-5705, -2876, -5657, -2863, -5635, -2812, -5513, -2810, -5444, -2833, -5456, -2985, -5439, -3028, -5402, -3075, -5402, -3090, -5417, -3107, -5419, -3181, -5443, -3179, -5446, -3159, -5473, -3149, -5489, -3182, -5483, -3194, -5504, -3227, -5544, -3186, -5614, -3103, -5696, -2978, -5710, -2929];
+const buried = (x, y) => { if (x < -5720 || x > -5400 || y < -3240 || y > -2800) return false; const B = BATTERY; let in_ = false; for (let a = 0, b = B.length - 2; a < B.length; b = a, a += 2) if (B[a + 1] > y !== B[b + 1] > y && x < (B[b] - B[a]) * (y - B[a + 1]) / (B[b + 1] - B[a + 1]) + B[a]) in_ = !in_; if (!in_) return false;
+  for (const l of UNDER) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dy = l[i + 3] - l[i + 1], u = Math.max(0, Math.min(1, ((x - l[i]) * dx + (y - l[i + 1]) * dy) / (dx * dx + dy * dy))); if (Math.hypot(l[i] + u * dx - x, l[i + 1] + u * dy - y) < 20) return true; } return false; };
+/** The lines of a square without those of the roads under the Battery. `at`: the square's corner on the map. */
+function unburied(all, at) {
+  if (!at || at[0] > -5400 || at[0] < -6300 || at[1] > -2800 || at[1] < -3800) return all; const keep = (list, step, o) => { const out = []; for (let i = 0; i < list.length; i += step) if (!buried(at[0] + list[i + o], at[1] + list[i + o + 1])) for (let k = 0; k < step; k++) out.push(list[i + k]); return out; };
+  return { marks: keep(all.marks, 7, 1), curbs: keep(all.curbs, 5, 0) };
+}
+
 /** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, `bus`, red lanes, and `more`, other lines that the square lacks; `at`, the square's corner on the map, tells where New York's taxis don't park */
 export function streets(b, pave = {}) {
-  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave); return dressed(out, edges, lines(b.slice(8 + ground)), pave);
+  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave); return dressed(out, edges, unburied(lines(b.slice(8 + ground)), pave.at), pave);
 }
 /** Paint, wear, lanes, parked cars and lamps for surfaces that are there: the second half of streets(), which suburb-streets.js needs too. `all` holds marks and curbs as lines() gives them, `edges` the rims of the roads;
  *  `parked`: other stretches of curb for cars and lamps than those the lanes are read from; `extra`: more for the list of cars, as kind, x, y, turn, 0. */

@@ -337,6 +337,7 @@ export class Shops {
       else if ('food cafe spa hair clothes gifts florist'.includes(kind) && r > .70 && !deep && dx > P + .9 && dx + dw < W - P - .9 && outside !== 'flowers') { pots = true; planters(k, MADE, dx + dw / 2, dw, .30, luck); }
     }
     if (this.queue && !this.small && !pots && WAITS[kind] && !shut && w.C > 3.4 && luck(39) < WAITS[kind]) { const u = dx + dw / 2, way = dx > W / 2 ? -1 : 1; this.queue(kind, w.X + w.tx * (b - u - way * .7) + w.nx * .75, w.Y + w.ty * (b - u - way * .7) + w.ny * .75, -w.tx * way, -w.ty * way, luck(40)); }
+    if (this.trade && !shut && kind !== 'empty') this.trade(w.X, w.Y);
     p.pools.push([where, spot, W, shut ? 0 : 1, late, rd]);
   }
   /** A word for the trade, for a board without a name. */

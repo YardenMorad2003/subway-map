@@ -3,6 +3,7 @@
 // lows() turns the roofs of a square into maps of how high everything within a few metres of a place is at least: only where houses stand without a gap is that more than 0.
 // From the camera, rays go out over these maps in all directions. For each, a table keeps up to which slope the houses met so far block it. A box is hidden when every ray towards it is
 // blocked higher than its top. When in doubt a box counts as seen, so nothing may go missing. Places are the map's x and y in metres, not the scene's.
+import { free } from './bytes.js';
 const CELL = 2000, RAYS = 1440, TURN = 2 * Math.PI, RINGS = [8, 14, 20, 28, 38, 50, 65, 85, 110, 145, 190, 250, 320, 410, 520, 660, 820, 1040, 1320, 1660], K = RINGS.length, SLACK = 1;   // SLACK: metres the camera may move before the table is worked out again
 const LEVELS = [[2.5, 1.25, 250], [5, 2.5, 830], [10, 5, 1700]];   // metres to a step of the map, the metres around a place that it speaks for, and up to which distance rays use it: as they fan out they need a coarser one
 const OPEN = /\barch\b/i;   // drawn towers one can look through
@@ -84,7 +85,7 @@ export function solids(list, v) {
   return out;
 }
 /** The maps of a square with houses from two files, the city's and New Jersey's; the finest one only if both still have it. */
-export function both(a, b) { return a && b ? a.map((v, l) => { const w = b[l]; if (!v || !w) return null; for (let i = 0; i < v.length; i++) if (v[i] < w[i]) v[i] = w[i]; return v; }) : a || b; }
+export function both(a, b) { return a && b ? a.map((v, l) => { const w = b[l]; if (!v || !w) return null; for (let i = 0; i < v.length; i++) if (v[i] < w[i]) v[i] = w[i]; free(w); return v; }) : a || b; }
 /** Put the towers of solids() into the maps of their square. */
 export function raise(maps, own) {
   if (!own || !maps?.[1]) return; const [fine, mid, wide] = maps, n = CELL / LEVELS[1][0], h = n / 2; for (let q = 0; q < own.at.length; q++) { const i = own.at[q], v = own.high[q]; if (mid[i] < v) mid[i] = v; if (fine) { const x = i % n * 2, y = Math.floor(i / n) * 2; for (const k of [y * n * 2 + x, y * n * 2 + x + 1, (y + 1) * n * 2 + x, (y + 1) * n * 2 + x + 1]) if (fine[k] < v) fine[k] = v; } }

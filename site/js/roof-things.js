@@ -136,7 +136,7 @@ export class Roofs {
   update(D) {
     const c = this.city, e = this.eye = c.things.eye, on = !!e && c.earth.amount > .5 && !c.earth.quiet && D < 3200 && e.position.y < (this.small ? UP : TOP) && c.near.visible; if (!on) { this.object.visible = false; this.uniforms.uTidy.value.z = 0; return; } this.object.visible = true;
     const x = e.position.x, y = -e.position.z, now = performance.now(), reach = this.small ? WIDE + 260 : RIM; for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
-      const k = i + '_' + j; if (!c.have.d.has(k)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); c.ask('roofs', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(g => { Object.assign(v, g); if (!this.small && this.cells.get(k) === v) this.rims(v); this.was.x = 1e9; c.changed = true; }).catch(e => { console.warn('Roofs did not load', e); v.failed = true; }); } v.used = now;
+      const k = i + '_' + j; if (!c.have.d.has(k)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); c.ask('roofs', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, few: this.small }).then(g => { Object.assign(v, g); if (!this.small && this.cells.get(k) === v) this.rims(v); this.was.x = 1e9; c.changed = true; }).catch(e => { console.warn('Roofs did not load', e); v.failed = true; }); } v.used = now;
     }
     for (const [k, v] of this.cells) if (v.used < now && this.cells.size > (this.small ? 2 : 8)) { this.cells.delete(k); for (const m of v.rims || []) { this.object.remove(m); m.geometry.dispose(); } }
   }
