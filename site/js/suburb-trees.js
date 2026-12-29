@@ -6,8 +6,8 @@ const SIDE = 2000, EDGE = 5, PX = SIDE / 512, N = 512 + EDGE * 2, GAP = 7.6, LEA
 const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile', ZOOM = 15, luck = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - floor(v); };
 let paper = null;
 
-/** The photo of a square with a rim of EDGE pixels. `from`: one of our sheets of 4 x 4 squares, for where other sites are out of reach, or null for the federal photo itself, which is sharper. */
-async function picture(from, i, j) {
+/** The photo of a square with a rim of EDGE pixels. `from`: one of our sheets of 4 x 4 squares, for where other sites are out of reach, or null for the federal photo itself, which is sharper. `hazy`: Connecticut's is pale, in places blue, so its darkest and brightest places are first brought to where New Jersey's are. */
+async function picture(from, i, j, hazy) {
   paper ||= new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); paper.clearRect(0, 0, N, N);
   if (from) {
     const image = await createImageBitmap(await fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }), { premultiplyAlpha: 'none' }), k = image.width / 2048, x = (i - floor(i / 4) * 4) * 512, y = (floor(j / 4) * 4 + 3 - j) * 512;
@@ -16,7 +16,11 @@ async function picture(from, i, j) {
   const west = i * SIDE - EDGE * PX, north = (j + 1) * SIDE + EDGE * PX, wide = N * PX, col = x => (x / 84478 - 73.95 + 180) / 360 * 2 ** ZOOM, row = y => (1 - Math.asinh(Math.tan((y / 111049 + 40.73) * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM, a = col(west), b = col(west + wide), c = row(north), d = row(north - wide), kx = N / (b - a), ky = N / (d - c), jobs = [];
   for (let p = floor(a); p < b; p++) for (let q = floor(c); q < d; q++) jobs.push(fetch(`${TILES}/${ZOOM}/${q}/${p}`, { referrerPolicy: 'no-referrer' }).then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return [await createImageBitmap(await r.blob()), (p - a) * kx, (q - c) * ky, kx + .6, ky + .6]; }));
   for (const [t, ...at] of await Promise.all(jobs)) { paper.drawImage(t, ...at); t.close(); }
-  const v = paper.getImageData(0, 0, N, N).data; for (let k = 0; k < v.length; k += 4) { const R = 255 * (v[k] / 255) ** .92, G = 255 * (v[k + 1] / 255) ** .92, B = 255 * (v[k + 2] / 255) ** .92, L = .3 * R + .59 * G + .11 * B; v[k] = (L + (R - L) * 1.22) * 1.02; v[k + 1] = (L + (G - L) * 1.22); v[k + 2] = (L + (B - L) * 1.22) * .95; }   // as outside() in earth-worker.js
+  const v = paper.getImageData(0, 0, N, N).data; if (hazy) for (let c = 0; c < 3; c++) {
+    const many = new Uint32Array(256), at = share => { let sum = 0, l = 0; while (l < 255 && (sum += many[l]) < share * N * N) l++; return l; }; for (let k = c; k < v.length; k += 4) many[v[k]]++;
+    const low = at(.02), high = max(low + 40, at(.98)), [to, end] = [[45, 195], [58, 197], [50, 190]][c]; for (let k = c; k < v.length; k += 4) v[k] = to + (v[k] - low) / (high - low) * (end - to);
+  }
+  for (let k = 0; k < v.length; k += 4) { const R = 255 * (v[k] / 255) ** .92, G = 255 * (v[k + 1] / 255) ** .92, B = 255 * (v[k + 2] / 255) ** .92, L = .3 * R + .59 * G + .11 * B; v[k] = (L + (R - L) * 1.22) * 1.02; v[k + 1] = (L + (G - L) * 1.22); v[k + 2] = (L + (B - L) * 1.22) * .95; }   // as outside() in earth-worker.js
   return v;
 }
 
@@ -60,8 +64,8 @@ async function dry(url, i, j) {
 
 const SORTS = [0, 0, 1, 1, 2, 2, 2, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 7];   // kinds of trees, about as often as they grow in the city
 /** The trees of a square, as felled() in shapes.js gives them; none inside the five boroughs, whose trees are listed. `land`: the file with the shores there. */
-export async function planted({ from, i, j, rings, land }) {
-  const [photo, ground] = await Promise.all([picture(from, i, j), dry(land, i, j)]), score = crowns(photo), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
+export async function planted({ from, i, j, rings, land, hazy }) {
+  const [photo, ground] = await Promise.all([picture(from, i, j, hazy), dry(land, i, j)]), score = crowns(photo), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
   const at = (x, y) => score[min(N - 1, floor((SIDE - y) / PX) + EDGE) * N + min(N - 1, floor(x / PX) + EDGE)];
   for (let b = 0; b < many; b++) for (let a = 0; a < many; a++) {
     const own = luck(a + i * many, b + j * many); let best = LEAST, x = 0, y = 0;   // of four places in each step of the grid the greenest
