@@ -6,7 +6,7 @@ import { list, rgb } from './lists.js';
 /** The pictures of thing-prints.js. */
 export const TILE = { AD: 0, BOARD: 1, METER: 2, NEWS: 3, DOGS: 4, PRICE: 5, MAP: 6, P: 7, ALARM: 8, PULL: 9, MAIL: 10, TIMES: 11, AD2: 12 };
 /** What a face is made of. The shader in things.js looks at this; CROSS added to a light makes it one for the street across. */
-export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20 }, CROSS = 32;
+export const MADE = { MATT: 0, PAINT: 1, GLASS: 2, LAMP: 3, RED: 4, AMBER: 5, GREEN: 6, HAND: 7, WALK: 8, SCREEN: 9, METAL: 10, STAIRS: 11, GLOBE: 12, CLEAR: 13, SIGN: 14, LENS: 15, TAIL: 16, EXTRA: 17, PRINT: 19, LIT: 20, CHROME: 21, RUBBER: 22 }, CROSS = 32;
 const { MATT, PAINT, GLASS, LAMP, RED, AMBER, GREEN, HAND, WALK, SCREEN, METAL, STAIRS, GLOBE, CLEAR, SIGN, EXTRA, PRINT, LIT } = MADE, { cos, sin, PI, max, min, hypot, abs } = Math;
 const STEEL = '#8f9497', YELLOW = '#d9a013';
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

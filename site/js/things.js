@@ -10,6 +10,7 @@ import { SUNK } from './street-shapes.js';
 import { geometry, made } from './maker.js';
 import { CROSS, KINDS, MADE } from './thing-shapes.js';
 import * as M from './thing-models.js';
+import { DELIVERY } from './thing-fine.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked, SPOT } from './cars.js';
 
@@ -19,11 +20,11 @@ const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYC
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each, and how far its middle is from the thing's own
-for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 34, 170, .3, .3], [M.SHARED, 26, 190, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 24, 150, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
+for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 24, 170, .3, .3], [M.SHARED, 18, 190, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 16, 150, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 16, 150, .58, .12, .515, .11]]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
-  [M.SHARED]: s => s % 10 < 6 ? '#16539c' : '#c9cfd2', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
+  [M.SHARED]: s => s % 10 < 8 ? ['#16539c', '#1a5aa6', '#144a8c'][s % 3] : '#c3c9cc', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [DELIVERY]: s => ['#1d1e20', '#2a2c2f', '#7a2420', '#243f66', '#3a3d40', '#c8ccce'][s % 6], [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
   [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
@@ -65,6 +66,8 @@ export function placed(m, uniforms) {
         if (made == ${MADE.PAINT}) { base *= pow(vTone.rgb, vec3(2.2)); shine = .55; }
         else if (made == ${MADE.GLASS}) shine = 1.;
         else if (made == ${MADE.METAL}) shine = .30;
+        else if (made == ${MADE.CHROME}) { shine = 1.; base *= .55; }
+        else if (made == ${MADE.RUBBER}) shine = .12;
         else if (made == ${MADE.LAMP}) glow = vec3(1.5, 1.22, .82) * night;
         else if (made <= ${MADE.WALK} && made >= ${MADE.RED}) { vec3 c = made == ${MADE.RED} ? vec3(1., .035, .02) : made == ${MADE.AMBER} ? vec3(1., .46, .02) : made == ${MADE.GREEN} ? vec3(.02, .86, .46) : made == ${MADE.HAND} ? vec3(1., .22, .02) : vec3(.86, .92, 1.); base = c * .06 + .012; glow = c * vOwn.w * mix(1.35, 1.0, uDay); }
         else if (made == ${MADE.SCREEN}) { bool back = abs(way.x) > abs(way.z); vec3 c = poster(vec2(back ? abs(vOwn.z) - .85 : vOwn.x, vOwn.y), floor(vOwn.w + .5) + (back ? 3. + step(0., vOwn.z) : step(0., way.z) * 7.), fine); base = c * .6; glow = c * mix(1.05, .22, uDay); shine = .25; }
@@ -77,11 +80,18 @@ export function placed(m, uniforms) {
         else if (made == ${MADE.CLEAR}) { clear = .34; shine = .9; }
         else if (made == ${MADE.SIGN}) glow = base * (vTint.a > 31.5 ? vec3(1., .86, .62) * 1.1 : vec3(1., .82, .5) * 1.25) * night;
         else if (made == ${MADE.LENS}) shine = .8; else if (made == ${MADE.TAIL}) shine = .6; else if (made == ${MADE.EXTRA}) shine = .3;
+        if (fine < .02 && (made == ${MADE.MATT} || made == ${MADE.PAINT} || made == ${MADE.METAL} || made == ${MADE.RUBBER})) {   // from close by nothing in a street is clean: dust low down, blotches, streaks that run down, all very faint
+          float near = 1. - smoothstep(.008, .02, fine), low = 1. - smoothstep(.0, .42, vOwn.y); vec3 q = vOwn.xyz * 7. + vOwn.w; vec3 f = fract(q), i = floor(q); f = f * f * (3. - 2. * f);
+          #define H(p) fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)
+          float blot = mix(mix(mix(H(i), H(i + vec3(1., 0., 0.)), f.x), mix(H(i + vec3(0., 1., 0.)), H(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(H(i + vec3(0., 0., 1.)), H(i + vec3(1., 0., 1.)), f.x), mix(H(i + vec3(0., 1., 1.)), H(i + vec3(1., 1., 1.)), f.x), f.y), f.z);
+          vec2 s = vec2((vOwn.x + vOwn.z) * 46., vOwn.y * 3.) + vOwn.w; vec2 sf = fract(s), si = floor(s); sf = sf * sf * (3. - 2. * sf); float run = mix(mix(H(vec3(si, 1.)), H(vec3(si + vec2(1., 0.), 1.)), sf.x), mix(H(vec3(si + vec2(0., 1.), 1.)), H(vec3(si + vec2(1., 1.), 1.)), sf.x), sf.y);
+          float worn = made == ${MADE.MATT} ? .6 : 1.; base *= 1. - near * worn * (.20 * (blot - .5) + .14 * smoothstep(.55, .95, run) * step(abs(way.y), .8 * length(way))); base = mix(base, vec3(.19, .175, .155) * (.6 + .5 * blot), near * low * low * .42);
+          if (made != ${MADE.MATT}) shine *= 1. - near * .5 * blot; }
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vTone.a;`)
       .replace('#include <opaque_fragment>', `
         if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.045 + .15 * max(dot(normal, vec3(viewMatrix[1])), 0.));   // what the street's lamps give, from above
         if (shine > 0.) { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), r = reflect(v, n); float edge = pow(1. - max(dot(-v, n), 0.), 4.), open = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .004), 0., 1.);
-          outgoingLight = mix(outgoingLight, sky(r), clamp(shine * (made == ${MADE.GLASS} ? .10 : .06) + shine * .60 * edge, 0., 1.));
+          outgoingLight = mix(outgoingLight, sky(r), clamp(shine * (made == ${MADE.GLASS} ? .10 : made == ${MADE.CHROME} ? .46 : .06) + shine * .60 * edge, 0., 1.));
           #if NUM_DIR_LIGHTS > 0
             outgoingLight += shine * open * uDay * vec3(1., .94, .84) * (1.5 * pow(max(dot(reflect(-directionalLights[0].direction, normal), normalize(vViewPosition)), 0.), 90.));
           #endif
@@ -96,7 +106,7 @@ let room = { rows: new Float64Array(16384 * 5), before: new Int32Array(16384) };
 function unpack(kind, x, y, turn, v, zone, put, keep) {
   const tx = -Math.sin(turn), ty = Math.cos(turn), road = v > 127 && (kind === M.DOCK || kind === M.HOOP) ? LOW - .1681469 : 0, at = (s, out = 0) => [x + tx * s + Math.cos(turn) * out, y + ty * s + Math.sin(turn) * out], luck = (s, k = 0) => chance(x + s * 3.1 + k * 17, y - s * 1.7);
   if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
-  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
+  if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(zone & 4 && luck(i, 5) < .3 ? DELIVERY : M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
   if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
   put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
 }
