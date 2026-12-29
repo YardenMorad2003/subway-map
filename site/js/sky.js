@@ -1,6 +1,7 @@
 // The sky of the realistic look: deeper overhead, hazy at the horizon, with a glow round the sun and slow clouds that take the light of the hour. The clouds are made up.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { GLOW } from './night.js';
 
 const SIDE = 256;
 /** Soft noise that repeats without a seam: r broad heaps, g fine crumbs, b long streaks. */
@@ -31,12 +32,13 @@ export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; un
 
 /** @param wind a uniform that counts seconds while the map moves */
 export function sky(wind) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...shared, uReal: { value: 0 }, uNoise: { value: noise() }, uWind: wind, uSunTint: { value: new THREE.Color() }, uSkyTint: { value: new THREE.Color() } },
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { ...shared, uReal: { value: 0 }, uNoise: { value: noise() }, uWind: wind, uSunTint: { value: new THREE.Color() }, uSkyTint: { value: new THREE.Color() }, uCity: GLOW },
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .999; }',
-    fragmentShader: `${SKY} uniform vec4 uFilm, uFrame; varying vec3 vDir;
+    fragmentShader: `${SKY} uniform vec4 uFilm, uFrame, uCity; varying vec3 vDir;
       void main() {
         deep += 2.4 * uFrame.z; vec3 d = normalize(vDir), c = skyAt(d); float s = max(dot(d, uSunWay), 0.); vec2 q = gl_FragCoord.xy * uFrame.xy - .5;
-        c += uSunTint * (pow(s, 1400.) * 2.2 * open + (pow(s, 90.) * .16 + pow(s, 14.) * .10) * (.35 + .65 * open)) * uDay; c *= 1. - .6 * uFilm.z * smoothstep(.12, .62, dot(q, q));
+        c += uSunTint * (pow(s, 1400.) * 2.2 * open + (pow(s, 90.) * .16 + pow(s, 14.) * .10) * (.35 + .65 * open)) * uDay; if (uCity.z > 0.) { float h = max(d.y, 0.), to = max(dot(normalize(d.xz + 1e-5), uCity.xy), 0.), part = mix(.12 + .88 * to * to * to, 1., uCity.w), cloud = (1. - open) / .92; c += vec3(.036, .025, .017) * uCity.z * part * (exp(-h * 9.) * (1. + .5 * cloud) + cloud * .30 * exp(-h * 2.2)); }   // the city's own light on haze and clouds (night.js)
+        c *= 1. - .6 * uFilm.z * smoothstep(.12, .62, dot(q, q));
         gl_FragColor = vec4(mix(uHaze, min(c, vec3(1.)), uReal), 1.);
         #include <colorspace_fragment>
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;   // or the soft change of its blue would show as stripes

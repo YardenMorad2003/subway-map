@@ -21,13 +21,13 @@ PAVE, ROAD, BANK, HOLE, TILE_ = tone('a39f93', 'blocks'), tone('5d5d5b', 'matt')
 TREES = []   # [x, y, half width, half depth, turn]: ground on which no tree may stand
 
 
-def wall(s, a, b, z0, z1, t, arches=(), n=8, deep=0., inside=None):
+def wall(s, a, b, z0, z1, t, arches=(), n=8, deep=0., inside=None, pointed=False):
     """An upright wall from a to b, seen from the left of that way. `arches`: (middle along the wall, width, height of the spring, rise) for each opening; `deep`: how far the openings reach back, `inside` their tone."""
     a, b = np.asarray(a, float), np.asarray(b, float); l = np.hypot(*(b - a)); d = (b - a) / l; back = np.array([d[1], -d[0]]) * deep; P = lambda u, z, o=0.: (*(a + d * u + back * o), z); u = 0.
     for m, w, spring, rise in sorted(arches):
         u0, u1 = m - w / 2, m + w / 2
         if u0 > u + 1e-6: s.face([P(u, z0), P(u0, z0), P(u0, z1), P(u, z1)][::-1], t)
-        curve = [(u0 + w * (1 - np.cos(v)) / 2, spring + rise * np.sin(v)) for v in np.linspace(0, np.pi, n + 1)]; line = [(u0, z0)] + curve + [(u1, z0)] if spring > z0 else curve
+        curve = [(u0 + w * (1 - np.cos(v)) / 2, spring + rise * np.sin(v)) for v in np.linspace(0, np.pi, n + 1)] if not pointed else [(u0 + w * f, spring + rise * (1 - abs(2 * f - 1) ** 1.8)) for f in np.linspace(0, 1, n + 1)]; line = [(u0, z0)] + curve + [(u1, z0)] if spring > z0 else curve
         s.face(([P(*c) for c in curve] + [P(u1, z1), P(u0, z1)])[::-1], t); u = u1
         if deep:
             for (p, q) in zip(line, line[1:]): s.face([P(*p), P(*p, 1.), P(*q, 1.), P(*q)][::-1], t if inside is None else inside)
@@ -234,3 +234,110 @@ def more():
 
 _first = build
 def build(): _first(); more()
+
+
+# ---- second part: the Mall's benches and lamps, Jane's Carousel in Brooklyn Bridge Park ----
+MALL = [(-1901, 4443), (-1876, 4529), (-1824, 4703), (-1813, 4740), (-1807, 4761), (-1793, 4807), (-1789, 4822)]   # the middle of the Mall's walk (OpenStreetMap), from the statues in the south to the stair above Bethesda Terrace
+MALL_WIDE, MALL_FROM, MALL_TO = 5.6, 95., 8.   # half the width of the walk; benches begin this far from the south end and stop this far before the north end
+LAMPGREEN, GLASS_, BENCHWOOD, BENCHIRON = tone('2f3a33', 'matt'), tone('f6e7bf', 'lamp'), tone('5f4a36', 'wood'), tone('2c2f2e', 'matt')
+
+
+def along(line, every, start=0., end=0.):
+    """Places every so many metres along a line, with the way the line runs there."""
+    l = shapely.LineString(line); n = int((l.length - start - end) / every); out = []
+    for i in range(n + 1): s_ = start + i * every; p = np.array(l.interpolate(s_).coords[0]); q = np.array(l.interpolate(min(s_ + 1, l.length)).coords[0]) - np.array(l.interpolate(max(s_ - 1, 0)).coords[0]); out.append((p, unit(q)))
+    return out
+
+
+def mall(q):
+    """The Mall: a row of benches along both edges of the walk, and the park's lamps between them. That benches line the Mall is real; where each one and each lamp stands is made up."""
+    s = Solid(); c = np.mean(MALL, 0)
+    for p, d in along(MALL, 2.3, MALL_FROM, MALL_TO):
+        e = np.array([-d[1], d[0]])
+        for g in (1, -1):
+            o = p - c + e * g * (MALL_WIDE - .45); f = -e * g; P = lambda u, v, z: (*(o + d * u + f * v), z)   # f: the way the bench looks
+            seat = [P(-.95, -.22, .43), P(.95, -.22, .43), P(.95, .24, .43), P(-.95, .24, .43)]; s.face(seat if g < 0 else seat[::-1], BENCHWOOD); back = [P(-.95, -.24, .45), P(.95, -.24, .45), P(.95, -.34, .88), P(-.95, -.34, .88)]; s.sheet(back, BENCHWOOD)
+            if q == 0:
+                front = [P(-.95, .24, .43), P(.95, .24, .43), P(.95, .24, .37), P(-.95, .24, .37)]; s.sheet(front, BENCHWOOD)
+                for u in (-.9, .9): s.sheet([P(u, .22, 0), P(u, .22, .43), P(u, -.24, .43), P(u, -.34, .88), P(u, -.3, 0)], BENCHIRON)
+    for i, (p, d) in enumerate(along(MALL, 24., 30., 6.)):
+        e = np.array([-d[1], d[0]])
+        for g in (1, -1):
+            x, y = p - c + e * g * (MALL_WIDE + .5) + d * (6 if g > 0 else -6); n = [6, 4][q]; s.turned([(.16, 0), (.13, .5), (.06, .7), (.05, 2.9), (.1, 3.0)], n, LAMPGREEN, x, y); s.turned([(.1, 3.0), (.24, 3.25), (.22, 3.55), (.05, 3.7)], n, GLASS_, x, y); s.turned([(.25, 3.55), (.03, 3.85)], n, LAMPGREEN, x, y, 'b')
+    return s
+
+
+def janes(q):
+    """Jane's Carousel under the Brooklyn Bridge: a carousel of 1922 in a square house of clear panes with a flat white roof (2011). Outline and height from OpenStreetMap; the horses are plain shapes."""
+    s = Solid(); w = 10.85; h = 7.; clear, frame, white = tone('b9cdd0', 'glass'), tone('d9dcda', 'metal'), tone('eceeed', 'matt'); n = [20, 10][q]
+    s.box(-w, w, -w, w, h - .45, h, white); s.box(-w, w, -w, w, 0, .12, tone('8f8c84', 'stone'))
+    for a, b in (((-w, -w), (w, -w)), ((w, -w), (w, w)), ((w, w), (-w, w)), ((-w, w), (-w, -w))):
+        a, b = np.array(a, float), np.array(b, float); m = [6, 2][q]
+        for i in range(m):
+            u, v = a + (b - a) * i / m, a + (b - a) * (i + 1) / m
+            if q == 0: s.beam((*u, .12), (*u, h - .45), .14, frame)
+            if not (q == 0 and i in (2, 3) and a[1] == -w and b[1] == -w): s.sheet([(*u, .12), (*v, .12), (*v, h - .45), (*u, h - .45)], clear)   # two panes stand open to the river walk
+    # the carousel: a round floor, a tent roof on a middle drum, horses in two rings
+    s.turned([(7.6, .12), (7.6, .4)], n, tone('7a5a3c', 'wood'), 0, 0, 'b'); s.turned([(1.5, .4), (1.5, 4.3)], 8, tone('c9b98f', 'matt')); s.turned([(7.9, 4.2), (7.9, 4.7)], n, tone('b5402f', 'matt')); s.turned([(7.9, 4.7), (.3, 6.1)], n, tone('d8c9a1', 'matt'), 0, 0, 'b')
+    horse = [tone(c_, 'matt') for c_ in ('e8e2d2', '6b4a33', '2f2c2a', 'b98a52')]
+    for r, k, off in ((6.6, [16, 8][q], 0.), (4.9, [12, 0][q], .25)):
+        for i in range(k):
+            v = (i + off) / k * 2 * np.pi; x, y = r * np.cos(v), r * np.sin(v); t = np.array([-np.sin(v), np.cos(v)]); z = 1.0 + .35 * (i % 2); s.beam((x, y, .4), (x, y, 4.3), .05, frame); s.beam((*(np.array([x, y]) - t * .75), z + .45), (*(np.array([x, y]) + t * .75), z + .45), .34, horse[i % 4], .5, True); s.beam((*(np.array([x, y]) + t * .7), z + .6), (*(np.array([x, y]) + t * 1.05), z + 1.15), .2, horse[i % 4], .26, True)
+    return s
+
+
+_second = build
+def build():
+    _second(); c = np.mean(MALL, 0); part('the mall', (mall(0), 260), (mall(1), 700), shade=False, step=.02); put('the mall', round(c[0], 1), round(c[1], 1))
+    two("jane's carousel", janes, 400, 4000, -3580.5, -2839.1, level=False); GONE.append([[-3591.4, -2828.2], [-3591.4, -2849.9], [-3569.7, -2850.0], [-3569.7, -2828.2]])
+
+
+# ---- third part: the gate of Green-Wood Cemetery, the five temple fronts of Snug Harbor ----
+BROWNSTONE, BROWNCAP, SLATE2, SLATERED, TEMPLE, TEMPLEROOF = tone('7d5f4c', 'blocks'), tone('8d6f5a', 'stone'), tone('56595c', 'matt'), tone('7a4a42', 'matt'), tone('d9d3c3', 'stone'), tone('7f8683', 'matt')
+HALLS = [([(-12781.6, -9508.1), (-12791.9, -9544.0), (-12807.7, -9539.5), (-12797.3, -9503.5)], 14.2, 6), ([(-12808.4, -9503.2), (-12817.9, -9535.9), (-12833.8, -9531.3), (-12824.4, -9498.6)], 14.6, 6), ([(-12833.8, -9492.6), (-12843.5, -9526.1), (-12865.4, -9519.8), (-12855.7, -9486.2)], 18.7, 8),
+         ([(-12889.7, -9512.7), (-12880.8, -9482.0), (-12865.1, -9486.6), (-12874.0, -9517.3)], 14.3, 6), ([(-12890.3, -9475.9), (-12900.9, -9512.7), (-12916.6, -9508.2), (-12906.0, -9471.3)], 15.2, 6)]   # the box round each hall and its height (OpenStreetMap), and how many columns stand before it (8 before the middle one is real, 6 before the others by memory)
+GATE = (-3767., -7982.3, 10.63)   # the middle of Green-Wood's gate, and how far its length is turned from east (degrees against the clock)
+
+
+def spire(s, x, y, w, z, Z, top, t, cap):
+    """A square pier that ends in a pointed stone roof with a finial."""
+    s.block(w, w, z, Z, t, x, y); s.moulded(w, w, [(0, Z), (.12, Z + .1), (.12, Z + .3)], cap, x, y); a = np.radians(45 + np.arange(4) * 90); r = w * .72; s.loft([np.c_[x + r * np.cos(a), y + r * np.sin(a), np.full(4, Z + .3)], np.c_[x + .08 * np.cos(a), y + .08 * np.sin(a), np.full(4, top)]], cap, 'b')
+
+
+def greenwood(q):
+    """The gate of Green-Wood Cemetery (Richard Upjohn, 1861 to 1865): two pointed arches of brownstone under gables, three spires, the middle one the highest, and a cottage with a steep slate roof at each end.
+    The outline is OpenStreetMap's. Heights are by memory (the middle spire about 32 m); the carvings over the arches are left out."""
+    s = Solid(); D = 2.2   # half the depth of the gate itself
+    for y, sgn in ((D, 1), (-D, -1)):
+        a, b = (-6.9, y), (6.9, y); wall(s, *((a, b) if sgn > 0 else (b, a)), 0, 9.2, BROWNSTONE, [(3.45, 4.9, 4.4, 3.6), (10.35, 4.9, 4.4, 3.6)], [8, 4][q], 2 * D if sgn > 0 and q == 0 else 0., pointed=True)
+        for x in (-3.45, 3.45): g = [(x - 3.3, y, 9.2), (x + 3.3, y, 9.2), (x, y, 14.6)]; s.face(g if sgn < 0 else g[::-1], BROWNSTONE)
+    for x in (-3.45, 3.45):
+        for g in (1, -1): r = [(x, D, 14.6), (x, -D, 14.6), (x + g * 3.3, -D, 9.2), (x + g * 3.3, D, 9.2)]; s.face(r if g > 0 else r[::-1], SLATE2)
+    spire(s, 0, 0, 2.6, 0, 17.5, 32., BROWNSTONE, BROWNCAP); [spire(s, x, 0, 2.2, 0, 13., 23.5, BROWNSTONE, BROWNCAP) for x in (-7.6, 7.6)]
+    if q == 0: [spire(s, x, y, .7, 9., 15.5, 18.2, BROWNSTONE, BROWNCAP) for x in (-1.6, 1.6) for y in (-1.6, 1.6)]
+    for x0, x1, y0, y1 in ((8.7, 21.4, -2.2, 3.4), (-34., -8.7, -8.6, 2.2)):   # the two cottages
+        p = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; prism(s, p, 0, 5., BROWNSTONE, lid=False); ridge_roof(s, p, 5., 10.2, SLATE2, .5, .3)
+        if q == 0:
+            for u in np.arange(x0 + 2, x1 - 1, 3.2):
+                for y, sgn in ((y1 + .04, 1), (y0 - .04, -1)): g = [(u - .5, y, 1.2), (u + .5, y, 1.2), (u + .5, y, 3.2), (u, y, 3.9), (u - .5, y, 3.2)]; s.face(g[::-1] if sgn > 0 else g, HOLE)
+    return s
+
+
+def temple(box, h, cols, q):
+    """One of Sailors' Snug Harbor's Greek Revival halls (1833 to 1880): a long house whose narrow end looks to the water, with a porch of columns under a gable. Columns are plain shafts with a block for a capital."""
+    b = ccw(box); l = [np.hypot(*(b[(i + 1) % 4] - b[i])) for i in range(4)]; north = np.array([.284, .959]); i = max((i for i in range(4) if l[i] < l[(i + 1) % 4] + 1e-6 or True), key=lambda i: (b[i] + b[(i + 1) % 4]) @ north - 1e6 * (l[i] > min(l) + .5)); A, B = b[i], b[(i + 1) % 4]; m = (A + B) / 2; e = unit(B - A); f = unit(m - b.mean(0)); c = b.mean(0); W, L = np.hypot(*(B - A)), max(l)
+    s = Solid(); P = lambda x, y: c + e * x + f * y - c; z = h * .7; porch = 3.4; body = ccw([P(-W / 2, -L / 2), P(W / 2, -L / 2), P(W / 2, L / 2 - porch), P(-W / 2, L / 2 - porch)]); prism(s, body, 0, z, TEMPLE, lid=False)
+    R = lambda x, y, zz: (*P(x, y), zz); o = .5; s.face([R(-W / 2 - o, -L / 2 - o, z), R(0, -L / 2 - o, h), R(0, L / 2 + o, h), R(-W / 2 - o, L / 2 + o, z)][::-1], TEMPLEROOF); s.face([R(W / 2 + o, -L / 2 - o, z), R(0, -L / 2 - o, h), R(0, L / 2 + o, h), R(W / 2 + o, L / 2 + o, z)], TEMPLEROOF)
+    for y, sgn in ((L / 2, 1), (-L / 2, -1)): g = [R(-W / 2 - o, y, z), R(W / 2 + o, y, z), R(0, y, h)]; s.face(g[::-1] if sgn > 0 else g, TEMPLE)
+    s.face([R(-W / 2 - o, -L / 2 - o, z - .02), R(W / 2 + o, -L / 2 - o, z - .02), R(W / 2 + o, L / 2 + o, z - .02), R(-W / 2 - o, L / 2 + o, z - .02)][::-1], TEMPLE); band = [P(-W / 2, L / 2 - .5), P(W / 2, L / 2 - .5), P(W / 2, L / 2), P(-W / 2, L / 2)]; prism(s, ccw(band), z - 1.5, z, TEMPLE, lid=False); prism(s, ccw([P(-W / 2 - .6, L / 2 - porch), P(W / 2 + .6, L / 2 - porch), P(W / 2 + .6, L / 2 + 1.6), P(-W / 2 - .6, L / 2 + 1.6)]), 0, .9, TEMPLE)
+    for k in range(cols): x = -W / 2 + .9 + k * (W - 1.8) / (cols - 1); xy = P(x, L / 2 - .7); s.turned([(.52, .9), (.44, z - 2.1), (.6, z - 1.9), (.6, z - 1.5)], [10, 6][q], TEMPLE, *xy)
+    if q == 0:
+        for k in range(cols - 1): x = -W / 2 + .9 + (k + .5) * (W - 1.8) / (cols - 1); a_ = P(x - .55, L / 2 - porch + .04); b_ = P(x + .55, L / 2 - porch + .04); s.face([(*b_, 1.4), (*a_, 1.4), (*a_, 4.0), (*b_, 4.0)], HOLE); s.face([(*b_, 5.4), (*a_, 5.4), (*a_, min(z - 2.2, 7.6)), (*b_, min(z - 2.2, 7.6))], HOLE)
+    return s, c
+
+
+_third = build
+def build():
+    _third(); x, y, t = GATE; two('green-wood gate', greenwood, 500, 5000, x, y, t)
+    for i, (box, h, cols) in enumerate(HALLS): v = [temple(box, h, cols, q) for q in (0, 1)]; part(f'snug harbor {i}', (v[0][0], 450), (v[1][0], 4000)); put(f'snug harbor {i}', *np.round(v[0][1], 1), seed=LEVEL); GONE.append([[round(a, 1), round(b, 1)] for a, b in box])
+    GONE.append([[-3800.4, -7984.2], [-3747.1, -7974.2], [-3745.0, -7985.8], [-3798.3, -7995.8]])

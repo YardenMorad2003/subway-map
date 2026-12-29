@@ -33,6 +33,19 @@ export function barriers(list) {
   const m = done(new THREE.Mesh(g, material)); m.userData.ball = [(x0 + x1) / 2, -(y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 2]; return m;
 }
 
+/** Steel guard rails: a beam on posts every 3.8 m, the road to the left of each piece. @param list x, y, x, y of every straight piece; @returns a mesh or null */
+export function rails(list) {
+  const n = list.length / 4; if (!n) return null; const P = [], N = [], C = []; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const face = (a, b, c, d, nx, nz, tone) => { for (const [p, s] of [[a, 1], [b, 1], [c, 1], [a, 1], [c, 1], [d, 1], [a, -1], [c, -1], [b, -1], [a, -1], [d, -1], [c, -1]]) { P.push(...p); N.push(nx * s, .25, nz * s); C.push(tone, tone, tone * 1.02); } };   // seen from both sides
+  for (let i = 0; i < n; i++) {
+    const ax = list[i * 4], ay = list[i * 4 + 1], bx = list[i * 4 + 2], by = list[i * 4 + 3], l = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / l, dy = (by - ay) / l, ux = -dy, uy = dx, at = (s, h, o = 0) => [ax + dx * s + ux * o, h, -(ay + dy * s + uy * o)];
+    face(at(0, .46, .06), at(l, .46, .06), at(l, .78, .06), at(0, .78, .06), ux, -uy, .66); for (let s = .4, m = Math.max(1, Math.round(l / 3.8)), k = 0; k <= m; k++, s = .4 + (l - .8) * k / m) face(at(s - .07, 0), at(s + .07, 0), at(s + .07, .74), at(s - .07, .74), ux, -uy, .5);
+    x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); y0 = Math.min(y0, ay, by); y1 = Math.max(y1, ay, by);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = done(new THREE.Mesh(g, material)); m.userData.ball = [(x0 + x1) / 2, -(y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 2]; return m;
+}
+
 const SLOT = [256, 160], WIDE = 4.4, HIGH = 2.75, FOOT = 2.1;
 /** Paint one board: white on green, the number of the exit in a tab on top, the number of the road, then where it leads. */
 function board(c, x, y, text) {

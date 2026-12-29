@@ -12,7 +12,7 @@ const chance = (x, y) => { const v = sin(x * 12.9898 + y * 78.233) * 43758.5453;
 export function read(b) {
   let at = 0; const number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; }, line = () => { const p = []; let x = 0, y = 0; for (let n = number(); n > 0; n--) { x += number(); y += number(); p.push(x / U, y / U); } return p; };
   const streets = [], drives = [], rounds = [], crossings = [];
-  for (let n = number(); n > 0; n--) { const [a, w, c, d] = b.subarray(at, at += 4); streets.push({ sort: a & 7, one: !!(a & 8), walk: [!!(a & 16), !!(a & 32)], curb: !!(a & 64), lamps: !!(a & 128), wide: w / 4, paint: c & 3, park: !!(c & 4), guest: !!(c & 16), ends: [d & 15, d >> 4], p: line() }); }
+  for (let n = number(); n > 0; n--) { const [a, w, c, d] = b.subarray(at, at += 4); streets.push({ sort: a & 7, one: !!(a & 8), walk: [!!(a & 16), !!(a & 32)], curb: !!(a & 64), lamps: !!(a & 128), wide: w / 4, paint: c & 3, park: !!(c & 4), deck: !!(c & 8), guest: !!(c & 16), ends: [d & 15, d >> 4], p: line() }); }
   for (let n = number(); n > 0; n--) { const f = b[at++]; drives.push({ car: !!(f & 1), box: !!(f & 2), pale: !!(f & 4), walk: !!(f & 16), p: line() }); }
   for (let n = number(); n > 0; n--) rounds.push([number() / U, number() / U, number() / U]);
   for (let n = number(); n > 0; n--) { const x = number() / U, y = number() / U; crossings.push([x, y, b[at] / 256 * PI, b[at + 1] / 4, b[at + 2]]); at += 3; }
@@ -32,7 +32,7 @@ function leg(s, end) {
 
 /** The shapes of one square. @param b its unpacked bytes; @param pave `at`: the square's corner on the map */
 export function suburb(b, pave = {}) {
-  const { streets, drives, rounds, crossings, masts, boards } = read(b), walls = [], P = [], A = [], edges = new Map(), marks = [], curbs = [], parked = [], extra = [], boxes = [];
+  const { streets, drives, rounds, crossings, masts, boards } = read(b), walls = [], rails = [], P = [], A = [], edges = new Map(), marks = [], curbs = [], parked = [], extra = [], boxes = [];
   const lists = Array.from({ length: 16 }, () => [[], [], [], [], []]), boxOf = Array.from({ length: 16 }, () => [1e9, 1e9, -1e9, -1e9]);   // 4: driveways, drawn before the sidewalks
   const tileOf = (x, y) => max(0, min(3, floor(y / TILE))) * 4 + max(0, min(3, floor(x / TILE)));
   const corner = (t, x, h, y, kind, way = 0, more = 0, aged = 0) => { P.push(x, h, -y); A.push(kind, way, more, aged); const q = boxOf[t]; if (x < q[0]) q[0] = x; if (y < q[1]) q[1] = y; if (x > q[2]) q[2] = x; if (y > q[3]) q[3] = y; return P.length / 3 - 1; };
@@ -121,9 +121,11 @@ export function suburb(b, pave = {}) {
         const cut = (both, right) => { const g0 = a.gore && (both || right) ? GORE : 0, g1 = c.gore && (both || right) ? GORE : 0; return [max(t0, lo + g0), min(t1, hi - g1)]; }, whole = [max(t0, lo), min(t1, hi)], most = s.sort > FAST;
         draw(SOLID, -half + gap[1], .15, ...cut(most, true)); if (s.one) draw(DOUBLE, half - gap[0], .34, ...cut(most, false)); else { draw(SOLID, half - gap[0], .15, ...whole); draw(DOUBLE, 0, .5, ...whole); }
         for (let k = 1; k < lanes; k++) if (s.one || k * 2 !== lanes) draw(DASH, half - gap[0] - room * k, .12, ...whole);
-        for (const side of [1, -1]) curbs.push((x0 + x1) / 2 - dy * (half - gap[side > 0 ? 0 : 1]) * side, (y0 + y1) / 2 + dx * (half - gap[side > 0 ? 0 : 1]) * side, turn, long, (side > 0 ? 4 : 0) | ((s.one ? 1 : -side) > 0 ? 8 : 0) | (i === 0 && a.many !== 2 ? 32 : 0) | (j === m - 1 && c.many !== 2 ? 64 : 0));
+        if (!s.paint) for (const side of [1, -1]) curbs.push((x0 + x1) / 2 - dy * (half - gap[side > 0 ? 0 : 1]) * side, (y0 + y1) / 2 + dx * (half - gap[side > 0 ? 0 : 1]) * side, turn, long, (side > 0 ? 4 : 0) | ((s.one ? 1 : -side) > 0 ? 8 : 0) | (i === 0 && a.many !== 2 ? 32 : 0) | (j === m - 1 && c.many !== 2 ? 64 : 0));
         if (s.sort === FAST && s.one && inside((x0 + x1) / 2, (y0 + y1) / 2)) walls.push(x0 - dy * (half - .35), y0 + dx * (half - .35), x1 - dy * (half - .35), y1 + dx * (half - .35));   // a concrete barrier in the middle
+        if (s.sort > FAST && inside((x0 + x1) / 2, (y0 + y1) / 2)) { const r0 = max(t0, from + (a.many > 2 ? GORE : 0)) - t0, r1 = min(t1, to - (c.many > 2 ? GORE : 0)) - t0; if (r1 - r0 > 3) rails.push(x0 + dx * r0 + dy * (half + .35), y0 + dy * r0 - dx * (half + .35), x0 + dx * r1 + dy * (half + .35), y0 + dy * r1 - dx * (half + .35)); }   // a steel rail outside a ramp
       } else if (long > .5) {
+        if (s.deck && inside((x0 + x1) / 2, (y0 + y1) / 2)) for (const side of [1, -1]) { const o = (half + (s.walk[side > 0 ? 0 : 1] ? STRIP + WALKS + .25 : .3)) * side; walls.push(x0 - dy * o, y0 + dx * o, x1 - dy * o, y1 + dx * o); }   // the walls of a bridge
         for (const side of [1, -1]) curbs.push((x0 + x1) / 2 - dy * half * side, (y0 + y1) / 2 + dx * half * side, turn, long, (side > 0 ? 4 : 0) | ((s.one ? 1 : -side) > 0 ? 8 : 0) | (i === 0 && a.many !== 2 ? 32 : 0) | (j === m - 1 && c.many !== 2 ? 64 : 0));
         const p0 = max(t0, lo), p1 = min(t1, hi); if (p1 - p0 > 1.5 && s.paint) { const cx = x0 + dx * ((p0 + p1) / 2 - t0), cy = y0 + dy * ((p0 + p1) / 2 - t0), draw = (kind, o, w) => marks.push(kind, cx - dy * o, cy + dx * o, turn, p1 - p0, w, t0 % 12);
           if (s.paint === 1 || s.paint === 2) draw(DOUBLE, 0, .5); if (s.paint === 2) { draw(DASH, half / 2, .12); draw(DASH, -half / 2, .12); } if (s.paint === 3) { const lanes = max(2, round(s.wide / 3.5)); for (let k = 1; k < lanes; k++) draw(DASH, -half + s.wide * k / lanes, .12); } }
@@ -152,7 +154,7 @@ export function suburb(b, pave = {}) {
   const quarters = []; for (let q = 0; q < 4; q++) { const own = drawn.filter(([v]) => quarter(v.t) === q), from = I.length; for (const k of [0, 1]) for (const [tile, l] of own) put(tile, l[k], k); quarters.push([from, I.length - from]); }
   for (const k of [2, 3]) for (const [tile, l] of drawn) put(tile, l[k], k);
   for (const [x, y, turn] of masts) if (inside(x, y)) extra.push(1, x, y, turn, 0);
-  const out = dressed({ quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles }, edges, { marks, curbs }, pave, parked, extra); out.boxes = new Float32Array(boxes); out.walls = new Float32Array(walls); out.boards = boards.filter(v => inside(v[0], v[1]));
+  const out = dressed({ quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles }, edges, { marks, curbs }, pave, parked, extra); out.boxes = new Float32Array(boxes); out.walls = new Float32Array(walls); out.rails = new Float32Array(rails); out.boards = boards.filter(v => inside(v[0], v[1]));
   return out;
 }
 
@@ -160,4 +162,10 @@ export function suburb(b, pave = {}) {
 export function lanes(b) {
   const out = []; for (const s of read(b).streets) { const p = s.p, h = s.wide / 2 - .7; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * h * .5, ey = dy / l * h * .5; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }
   return out;
+}
+
+/** The middle lines of a square's streets in the form of lanes() in street-walls.js, which finds the fronts of houses by them: [x0, y0, x1, y1, class] over and over, the class by how wide the street is (0: 7.5 m to the curb, 1: 6 m, 2: 4.6 m). */
+export function middles(b) {
+  const out = []; for (const s of read(b).streets) { if (s.sort >= FAST) continue; const p = s.p, k = s.wide > 13.5 ? 0 : s.wide > 10.8 ? 1 : 2; for (let i = 0; i + 3 < p.length; i += 2) out.push(p[i], p[i + 1], p[i + 2], p[i + 3], k); }
+  return new Float32Array(out);
 }

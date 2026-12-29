@@ -8,7 +8,7 @@ import { AIR, light } from './light.js';
 import { floored, shared } from './railway.js';
 import { made } from './maker.js';
 import { sheet } from './sheets.js';
-import { handOver } from './unpack.js';
+import { drawnOnce, handOver } from './unpack.js';
 
 const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7., 8., 10., 14., 15.), ELSE[12] = float[12](0., 2., 1., 11., 4., 5., 6., 7., 8., 9., 13., 15.);   // which names suit a picture
   uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; ${AIR}
@@ -95,7 +95,7 @@ export class Screens {
   /** Draws the sheet, on phones and in older browsers on the page itself. */
   async draw(side) {
     const own = () => { const c = document.createElement('canvas'); c.width = c.height = side; sheet(c); return Object.assign(new THREE.CanvasTexture(c), { flipY: false }); }, dress = t => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-    if (this.small || !self.OffscreenCanvas) { this.map.value = dress(own()); return; } this.map.value = dress(await made('adverts', side).then(d => handOver(new THREE.DataTexture(d, side, side)), own)); this.changed = true;
+    if (this.small || !self.OffscreenCanvas) { this.map.value = drawnOnce(dress(own())); return; } this.map.value = dress(await made('adverts', side).then(d => handOver(new THREE.DataTexture(d, side, side)), own)); this.changed = true;
   }
   update(camera, on, ms) {
     const h = camera.position.y, d = Math.hypot(camera.position.x - this.x, camera.position.z + this.y), here = d < 9000, all = !!this.boards && h < (this.small ? 700 : 2600); this.object.visible = on && (here || all); if (!this.object.visible) return;

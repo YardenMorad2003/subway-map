@@ -8,6 +8,8 @@
 // Measured: where the cuts are, how deep, how wide their floors and how far their slopes reach (see cuts.py). Made up: walls of concrete with a low wall on top (many have fences), steel girder bridges, their width,
 // the mouths of tunnels, and that a cut is at least 5.2 m deep.
 import * as THREE from 'three';
+import { floored } from './railway.js';
+import { lean } from './bytes.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
@@ -75,7 +77,7 @@ class Faces {
   }
   geometry(plain = false) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.p), 3)); if (!plain) { g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => Math.round(v * 127)), 3, true)); g.setAttribute('at', new THREE.BufferAttribute(Float32Array.from(this.a), 4)); g.setAttribute('road', new THREE.BufferAttribute(Float32Array.from(this.r), 4)); }
-    g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); return g;
+    g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); g.computeBoundingSphere(); return lean(g);   // the lists go back as soon as the graphics card has them
   }
 }
 
@@ -132,6 +134,7 @@ export class Cuts {
         }
         base *= mix(vec3(.065, .075, .105), vec3(1.), uDay * uDay); diffuseColor.rgb = base;   // at night the cut is the darkest place in the street`); };
     this.lidMaterial = new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: 'varying vec3 vPlace; void main() { vPlace = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.); }', fragmentShader: 'uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(0.); }' });
+    this.topMaterial = new THREE.MeshLambertMaterial(); this.topMaterial.onBeforeCompile = m.onBeforeCompile; this.topMaterial.customProgramCacheKey = () => 'cut-top'; floored(this.topMaterial);   // the street on a bridge is a flat thing like the streets beside it: with hills it goes into their picture and bends with the ground
     this.holeMaterial = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCutFar: this.far }, vertexShader: this.lidMaterial.vertexShader, fragmentShader: `uniform float uCutFar; varying vec3 vPlace; void main() { if (distance(vPlace, cameraPosition) > uCutFar) discard; gl_FragColor = vec4(${KEY}, 1.); }` }); this.holeMaterial.flat = true;
   }
   /** Without the file nobody has to wait for it. */
@@ -160,7 +163,7 @@ export class Cuts {
         const lidded = (a, b, c, d) => lid.face([A.spot(a, LID), B.spot(b, LID), B.spot(c, LID), A.spot(d, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
         if (covered) {
           lidded(A.L + A.ll, B.L + B.ll, -B.R - B.lr, -A.R - A.lr);
-          if (r.kind === HIGHWAY && s1 - s0 <= 60) top.face([A.spot(A.L, .04), B.spot(B.L, .04), B.spot(-B.R, .04), A.spot(-A.R, .04)], up, [[A.L, 0], [B.L, s1 - s0], [-B.R, s1 - s0], [-A.R, 0]], TOP, s1 - s0);   // the ground's picture shows the highway here as it lay before: a street of our own on the bridge
+          if (r.kind === HIGHWAY && s1 - s0 <= 60) top.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[A.L, 0], [B.L, s1 - s0], [-B.R, s1 - s0], [-A.R, 0]], TOP, s1 - s0);   // the ground's picture shows the highway here as it lay before: a street of our own on the bridge
           quad(down, UNDER, 0, [A, A.L, -DECK, [0, 0]], [B, B.L, -DECK, [0, 0]], [B, -B.R, -DECK, [0, 0]], [A, -A.R, -DECK, [0, 0]]);
           for (const [E, out, inn, shift] of [[A, A.back, A.on, THICK], [B, B.on, B.back, -THICK]]) {   // girder and wall along both edges of the bridge
             const l = E.L + THICK, rr = -E.R - THICK, wide = l - rr, at = (off, h, shift = 0) => E.spot(off, h, shift), top = RIM + .1;
@@ -179,7 +182,7 @@ export class Cuts {
       }
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
-      r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.material, 0); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
+      r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.topMaterial, -.9); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
       this.runs.push(r);
     }
     const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
@@ -206,6 +209,6 @@ export class Cuts {
   /** Before each picture. `on`: the realistic look is switched on. */
   update(camera, on) {
     this.object.visible = on && this.runs.length > 0; reach.value = this.object.visible ? FAR : 0; if (!this.object.visible) return; const p = camera.position;
-    for (const r of this.runs) { const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; r.top.visible = near && this.flat !== false; }   // with hills the tops would lie in the ground's net
+    for (const r of this.runs) { const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; r.top.visible = near; }
   }
 }

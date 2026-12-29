@@ -55,9 +55,9 @@ const wakes = uniforms => floored(new THREE.ShaderMaterial({ transparent: true, 
   fragmentShader: `${AIR} ${HAZE} ${NOISE} varying vec4 vAbout; varying vec2 vMore; varying vec3 vAt;
     void main() {
       float back = vAbout.x, beam = vAbout.z, wide = vMore.y, x = vAbout.y * wide, far = length(vAt - cameraPosition), w = max(fwidth(x), .01), behind = back - vMore.x * 2., soft = smoothstep(.25, 1.6, w); vec2 p = vAt.xz;
-      float fine = cloudy(p * 2.9 + 7.), rough = mix(cloudy(p * .9) * .45 + fine * .35 + cloudy(p * .23) * .3, .52, soft), middle = beam * (.75 + .012 * max(behind, 0.)), age = max(behind, 0.) / (38. + beam * 16.), churn = (1. - smoothstep(middle * .45, middle * 1.05, abs(x) + (rough - .5) * beam * 1.1)) * smoothstep(-2., 4., behind) * exp(-age);
-      float arm = beam * .9 + back * .165, off = (arm - abs(x)) / (.5 + beam * .10 + back * .02), crest = exp(-off * off * (off > 0. ? .22 : 1.6)) * exp(-back / (60. + beam * 14.)), comb = mix(pow(.5 + .5 * sin((back * .62 - abs(x) * 1.25) * 6.2832 / (3. + beam * .8) + rough * 2.4), 2.5), .3, smoothstep(1., 4., w));
-      float lace = smoothstep(.12 + .45 * age, .50 + .45 * age, mix(rough, fine, .35 * (1. - soft))), foam = clamp(churn * (.25 + .85 * lace) * 1.2 + crest * mix(1., comb, smoothstep(3., 26., back)) * smoothstep(.2, .72, rough + crest * .25) * .9, 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 260.);
+      float fine = cloudy(p * 2.9 + 7.), rough = mix(cloudy(p * .9) * .45 + fine * .35 + cloudy(p * .23) * .3, .52, soft), middle = beam * (.75 + .012 * max(behind, 0.)), age = max(behind, 0.) / (55. + beam * 22.), churn = (1. - smoothstep(middle * .45, middle * 1.05, abs(x) + (rough - .5) * beam * 1.1)) * smoothstep(-2., 4., behind) * exp(-age);
+      float arm = beam * .9 + back * .165, off = (arm - abs(x)) / (.5 + beam * .10 + back * .02), crest = exp(-off * off * (off > 0. ? .22 : 1.6)) * exp(-back / (95. + beam * 20.)), comb = mix(pow(.5 + .5 * sin((back * .62 - abs(x) * 1.25) * 6.2832 / (3. + beam * .8) + rough * 2.4), 2.5), .3, smoothstep(1., 4., w));
+      float lace = smoothstep(.12 + .45 * age, .50 + .45 * age, mix(rough, fine, .35 * (1. - soft))), foam = clamp(churn * (.25 + .85 * lace) * 1.2 + crest * mix(1., comb, smoothstep(3., 26., back)) * smoothstep(.2, .72, rough + crest * .25) * .9, 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 430.);
       float a = vAbout.w * max(foam * .9, slick); a *= 1. - smoothstep(.86, 1., abs(vAbout.y)); if (a < .004) discard; vec3 c = mix(vec3(.17, .25, .26), vec3(.74, .79, .80), foam / max(foam + slick, .001)) * mix(vec3(.04, .05, .07), vec3(1.), uDay);
       gl_FragColor = vec4(mix(aired(film(c), vAt - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)), a);
       #include <colorspace_fragment>
@@ -145,11 +145,11 @@ export class Boats {
     const N = this.steps = 15, g = new THREE.BufferGeometry(), I = []; for (let b = 0; b < most; b++) for (let i = 0; i + 1 < N; i++) { const q = (b * N + i) * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
     for (const [k, n] of [['position', 3], ['about', 4], ['more', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(most * N * 2 * n), n).setUsage(THREE.DynamicDrawUsage)); g.setIndex(I); const m = new THREE.Mesh(g, this.foam); m.frustumCulled = false; m.renderOrder = -29; m.position.y = LEVEL; return Object.assign(m, { most });
   }
-  trail(n, boat, t, half, beam, v, strong, p) {
-    const { position, about, more } = this.wake.geometry.attributes, N = this.steps, o = this.o, long = Math.min(v * 75, 170 + beam * 34); let x = p.x + Math.cos(p.a) * half, y = p.y + Math.sin(p.a) * half, a = p.a, gone = 0;
+  trail(n, boat, t, half, beam, v, strong, p, long_ = half * 2) {
+    const { position, about, more } = this.wake.geometry.attributes, N = this.steps, o = this.o, long = Math.min(v * 130, 300 + beam * 55); let x = p.x + Math.cos(p.a) * half, y = p.y + Math.sin(p.a) * half, a = p.a, gone = 0;
     for (let i = 0; i < N; i++) {
       const back = long * Math.pow(i / (N - 1), 1.5); if (back > half) { if (this.where(boat, t - (back - half) / v, o)) { x = o.x; y = o.y; a = o.a; } gone = back; } else { x = p.x + Math.cos(p.a) * (half - back); y = p.y + Math.sin(p.a) * (half - back); }
-      const wide = beam * 1.5 + 1.5 + back * .20, nx = -Math.sin(a), ny = Math.cos(a), fade = strong * (1 - Math.pow(i / (N - 1), 3)); for (const s of [0, 1]) { const q = (n * N + i) * 2 + s, e = s ? 1 : -1; position.setXYZ(q, x + nx * wide * e, 0, -(y + ny * wide * e)); about.setXYZW(q, back, e, beam, fade); more.setXY(q, half, wide); }
+      const wide = beam * 1.5 + 1.5 + back * .20, nx = -Math.sin(a), ny = Math.cos(a), fade = strong * (1 - Math.pow(i / (N - 1), 3)); for (const s of [0, 1]) { const q = (n * N + i) * 2 + s, e = s ? 1 : -1; position.setXYZ(q, x + nx * wide * e, 0, -(y + ny * wide * e)); about.setXYZW(q, back, e, beam, fade); more.setXY(q, long_ / 2, wide); }
     }
   }
   /** Each frame. `t` seconds of the week, `wave` seconds of the wind. */
@@ -161,7 +161,7 @@ export class Boats {
       const [half, beam] = SIZE[b.kind], big = b.big || 1, dx = p.x - c.x, dz = -p.y - c.z, far = Math.hypot(dx, dz, c.y), ahead = dx * d.x + dz * d.z - c.y * d.y; if (ahead < -half * 2 - 60 || far > half * px / 1.6 || far > 26000) continue;
       const k = this.kind(b.kind), fine = far < half * 5 + 110 && k.fine.n < k.fine.most; this.put(fine ? k.fine : k.far, p.x, p.y, p.a, big, b.own, b.roll);
       if (b.load) { const l = this.kind(b.load), r = 14 + 38.6; this.put(far < 260 ? l.fine : l.far, p.x + Math.cos(p.a) * r, p.y + Math.sin(p.a) * r, p.a, 1, null, .02); }
-      if (p.v > .8 && n < this.wake.most && far < 7000) { const v = p.v, load = b.load ? 77 : 0; this.trail(n++, b, t, load ? half + load : half * big, load ? 8.6 : beam * big, v, Math.min(1, v / (b.kind === 'sail' ? 9 : 5.5)) * (b.kind === 'ship' ? .6 : 1), { ...p }); }
+      if (p.v > .8 && n < this.wake.most && far < 7000) { const v = p.v, load = b.load ? 77 : 0; this.trail(n++, b, t, load ? half + load : half * big, load ? 8.6 : beam * big, v, Math.min(1, v / (b.kind === 'sail' ? 9 : 5.5)) * (b.kind === 'ship' ? .6 : 1), { ...p }, load ? half * 2 + load : half * big * 2); /* a tug that pushes a barge: from the barge's bow to the tug's stern */ }
     }
     const g = this.wake.geometry; this.wake.visible = n > 0; if (n) { g.setDrawRange(0, n * (this.steps - 1) * 6); for (const a of Object.values(g.attributes)) { a.clearUpdateRanges(); a.addUpdateRange(0, n * this.steps * 2 * a.itemSize); a.needsUpdate = true; } }
     for (const [k, v] of this.kinds) if (k !== 'mast' && k !== 'motor') { this.close(v.fine); this.close(v.far); }
