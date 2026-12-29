@@ -370,7 +370,7 @@ function realism(ms, dt, D, force) {
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.places.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); city.grounds?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); if (city.places.changed || city.grounds?.changed) { city.places.changed = false; if (city.grounds) city.grounds.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  city.works.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms / 1000); if (city.works.changed) { city.works.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.works?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms / 1000); if (city.works?.changed) { city.works.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.corners.update(camera, real && !e.quiet && !painted(), city.things.most); if (city.corners.changed) { city.corners.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1)); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -426,7 +426,7 @@ function top(kind, on) {
 
 /** The planes, loaded once the trains are running. */
 async function flights() {
-  try { planes = await new Planes(await fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); })).prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (!small) city.works.file.then(v => { planes.dress(v.fields); S.still = performance.now(); }).catch(e => console.warn('The airports did not load', e)); $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now(); }
+  try { planes = await new Planes(await fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); })).prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (!small) city.harbours.then(w => w.file).then(v => planes.dress(v.fields)).then(() => { S.still = performance.now(); }).catch(e => console.warn('The airports did not load', e)); $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now(); }
   catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
 }
 

@@ -216,7 +216,7 @@ def lots(found):
 
 def kinds(osm, fields, stacked, found, buses, trailers, site):
     stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); pylons, wires, bulbs = lines(osm); carts = service(fields)
-    lone, trailers = lots(trailers); stacks += lone
-    all_ = dict(trailer=trailers, crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), jib=jibs(osm), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
+    round_tanks = tanks(osm, site); tops = shapely.STRtree([shapely.Point(t[0], t[1]).buffer(t[3] + 2) for t in round_tanks]); trailers = [v for v in trailers if not len(tops.query(shapely.Point(v[0], v[1]), 'intersects'))]; lone, trailers = lots(trailers); stacks += lone
+    all_ = dict(trailer=trailers, crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=round_tanks, basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), jib=jibs(osm), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
     return {k: write(v) for k, v in all_.items() if v}, dict(at=TRAM[0], high=TRAM[1])
