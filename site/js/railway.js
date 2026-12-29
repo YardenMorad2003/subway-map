@@ -148,7 +148,7 @@ export class Tracks {
         const isUp = Math.max(t.pts[i][2], t.pts[i - 1][2]) > .4;
         if (up !== null && isUp !== up) { flush(); run = [t.pts[i - 1]]; }
         up = isUp; run.push(t.pts[i]);
-        if (isUp) { const a = t.pts[i - 1], b = t.pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' ? paint(t.routes) : '#aea89c'); walls.push([a, b, half, tone]); this.columns(posts, a, b, half, how === 'steel', tone); }
+        if (isUp) { const a = t.pts[i - 1], b = t.pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
       }
       flush();
     } yield;
@@ -174,9 +174,9 @@ export class Tracks {
   }
   sides(walls) {
     walls = walls.filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])); const N = walls.length, P = new Float32Array(N * 24), C = new Float32Array(N * 24), I = new Uint32Array(N * 18), FACES = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 2, 3, 6, 3, 7, 6]; let o = 0;
-    walls.forEach(([a, b, half, tone], k) => {
+    walls.forEach(([a, b, half, tone, bank], k) => {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l * half, ny = -(b[0] - a[0]) / l * half;
-      for (const s of [1, -1]) for (const y of [.5, -1.5]) for (const p of [a, b]) { C[o] = tone.r; P[o++] = p[0] + nx * s; C[o] = tone.g; P[o++] = Math.max(0, p[2] + y); C[o] = tone.b; P[o++] = -(p[1] + ny * s); }
+      for (const s of [1, -1]) for (const y of [.5, -1.5]) for (const p of [a, b]) { C[o] = tone.r; P[o++] = p[0] + nx * s; C[o] = tone.g; P[o++] = bank && y < 0 ? 0 : Math.max(0, p[2] + y); C[o] = tone.b; P[o++] = -(p[1] + ny * s); }
       FACES.forEach((f, i) => { I[k * 18 + i] = k * 8 + f; });
     });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
