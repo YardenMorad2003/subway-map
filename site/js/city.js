@@ -147,7 +147,7 @@ ${ROOF}
             mir = mix(mir, uHaze * .15 + vec3(.018, .019, .021), .85 * low_ * (1. - smoothstep(16., 52., vWall.y))); mir = mix(mir, min(mir, uSkyTop * .85), .8 * low_ * smoothstep(.25, .7, r.y));
             float dark_ = 1. - smoothstep(.02, .04, l), wy = fwidth(vWall.y / 3.9), band = smoothstep(.80 - wy, .80 + wy, fract(vWall.y / 3.9)) * (1. - smoothstep(.25, .7, wy)); mir += mix(uHaze, uSkyTop, .5) * dark_ * (.11 + .10 * band) * (1. - low_); glassy = max(glassy, dark_ * smoothstep(.2, .5, shine) * uReal * uDay);
             mir = mix(mir, vec3(dot(mir, vec3(.3, .59, .11))) * vec3(.99, 1., 1.03), .52 * aloft());   // from the air real glass is greyer than the sky it mirrors: it is coated, and hazy air lies between
-            old_ = mix(old_, outgoingLight * .32 * (1. - f) + mir * tint * f, glassy); }   // glass by day: what lies behind it is dark, and most of what one sees is the mirror image, in the tint of the pane
+            { float by_ = near * low_; f = mix(f, clamp(.09 + warp.x * 1.1 + .7 * edge, .04, .9), by_); old_ = mix(old_, outgoingLight * mix(.32, .92, by_) * (1. - f) + mir * tint * f, glassy); } }   // from the street and close by a pane shows what is behind it, and mirrors more or less from pane to pane (job 203)   // glass by day: what lies behind it is dark, and most of what one sees is the mirror image, in the tint of the pane
             outgoingLight = old_ + sunOn(r) * shine * (1. - .85 * glassy * (1. - aloft())); }
           outgoingLight = outgoingLight * (1. - .7 * uReal * min(glow, 1.)) + lampTone * glow * .9;\n#include <opaque_fragment>`);
     };

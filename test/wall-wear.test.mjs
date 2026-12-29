@@ -11,3 +11,7 @@ test('the close program uses it, glass is left alone', () => {
   const f = readFileSync(new URL('../site/js/facade.js', import.meta.url), 'utf8');
   assert.ok(f.includes("import { WEAR } from './wall-wear.js'")); assert.ok(f.includes('${WEAR}')); assert.ok(f.includes('if (k != 3) c = aged('));
 });
+test('what people do with a window (job 203) stays inside window() and uses straight ramps', async () => {
+  const { WINDOWS } = await import('../site/js/windows.js'), a = WINDOWS.indexOf('What people do with a window'), b = WINDOWS.indexOf('vec3 wood = paint'); assert.ok(a > 0 && b > a);
+  assert.ok(!/smoothstep|pow\(|for \(|texture/.test(WINDOWS.slice(a, b))); assert.match(WINDOWS, /\(1\. - bare\); return c;/);
+});
