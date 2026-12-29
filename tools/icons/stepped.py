@@ -116,7 +116,6 @@ ROWS = [
     ('233 Landing Road', 'new', '5e4138', 9, 32.8),
     ('4381 Post Road', 'school', '704b42', 11, 39.5),
     ('815 Eagle Avenue', 'white', 'f3dca7', 13, 38.2),
-    ('House near 2900 Goulden Avenue', 'school', 'a89e90', 6, 19.2),
     ('881 East 162nd Street', 'new', 'bb9a71', 8, 24.5),
     ('759 Eagle Avenue', 'new', '704b42', 8, 28.9),
     ('323 East 198th Street', 'white', 'e9d3a0', 6, 21.7),
