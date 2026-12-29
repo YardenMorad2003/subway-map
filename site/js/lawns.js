@@ -132,7 +132,7 @@ const flatFragment = `${PHOTO} ${SURFACE} ${LOFTY} ${FINISH} ${FALLEN} ${WORN} $
 
 const markVertex = `attribute vec4 place; attribute vec3 sort; varying vec2 vOn, vAt; varying vec3 vSort, vWorld; varying float vLong; void main() { float c = cos(place.z), s = sin(place.z); vec2 on = position.xy * vec2(place.w, sort.y), at = place.xy + vec2(on.x * c - on.y * s, on.x * s + on.y * c); vOn = on; vAt = at; vSort = sort; vLong = place.w; vec4 w = modelMatrix * vec4(at.x, 0., -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const markFragment = `uniform float uDay, uLawn; ${SURFACE} ${FINISH} varying vec2 vOn, vAt; varying vec3 vSort, vWorld; varying float vLong; float w;
-  float line(float d, float wide) { return clamp((wide * .5 - abs(d)) / w + .5, 0., 1.) * min(1., wide / w); }
+  float line(float d, float wide) { return clamp((wide * .5 - abs(d)) / w + .5, 0., 1.) * min(1., wide * 2.4 / w); }   // 2.4: a painted line is far lighter than the court, so from 100 m it still reads at a pixel of twice its width (job 234)
   float only(float d) { return clamp(d / w + .5, 0., 1.); }   // 1 where d is above 0
   float ring(vec2 p, float r, float wide) { return line(length(p) - r, wide); }
   float frame(vec2 p, vec2 h, float wide) { vec2 d = abs(p) - h; return max(line(d.x, wide) * only(wide * .5 - d.y), line(d.y, wide) * only(wide * .5 - d.x)); }
@@ -299,7 +299,7 @@ export class Lawns {
   /** @param ask loads and builds a square in the worker; @param real the photo's uniforms; @param near the near trees, for their pictures of leaves and their wind; @param lanes the streets; @param dark the shadow's material */
   constructor(base, small, ask, real, near, lanes, dark, renderer) {
     Object.assign(this, { base, small, ask, lanes, renderer, near }); this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.kinds = []; this.land = []; this.changed = false; this.most = 1; this.fit = 1; this.budget = small ? 60000 : 130000; const up = new THREE.Vector3(0, 1, 0), sky = near.wind;
-    this.paved = []; this.close = { value: 0 }; this.beyond = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.rough = new THREE.WebGLRenderTarget(PLAN, PLAN, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.grows = null; this.turn = 0; this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
+    this.paved = []; this.yards = []; this.close = { value: 0 }; this.beyond = { value: 0 }; this.plan = new THREE.WebGLRenderTarget(FINE, FINE, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.rough = new THREE.WebGLRenderTarget(PLAN, PLAN, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false }); this.grows = null; this.turn = 0; this.planAt = { value: new THREE.Vector3(1e9, 0, 0) };
     const u = this.uniforms = { ...real, ...shared, ...dark.own, uGround: lanes.ground, uLawn: this.close, uWind: sky, uLeaves: near.sheet, uPlan: { value: this.plan.texture }, uPlanAt: this.planAt, uSunAt: { get value() { return sky.sun || up; } }, uDark: { get value() { return dark.opacity; } }, uPaints: { value: BRIGHT.map(c => new THREE.Color(c)) }, uBlooms: { value: BLOOM.map(c => new THREE.Color(c)) } };
     this.flat = floored(new THREE.ShaderMaterial({ vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: u, ...cover })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: markVertex, fragmentShader: markFragment, uniforms: u, ...cover, side: THREE.DoubleSide })); this.edge = floored(new THREE.ShaderMaterial({ vertexShader: edgeVertex, fragmentShader: edgeFragment, uniforms: u, ...cover }));
     // The plan: one number for each spot of ground.
@@ -354,6 +354,11 @@ export class Lawns {
     this.begun = false; for (const [k, c] of this.cells) this.drop(k, c); this.high.letGo(); this.plan.dispose(); this.rough.dispose(); this.turn++; this.grows = this.spare = null; this.parts = -1; this.planAt.value.x = this.was.x = 1e9; const gone = m => { this.object.remove(m); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); };
     for (const t of this.patches) gone(t.m); this.patches = []; for (const k of this.kinds) if (k) { gone(k.near); gone(k.far); } this.kinds = []; forget();
   }
+  /** The front yards of a square's small houses, as small-houses.js laid them out: `c` is the square in fronts.js, which lets go of them. */
+  yard(c, v) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(v.yards, 3)); g.setAttribute('about', new THREE.BufferAttribute(v.yardKinds, 4)); g.setIndex(new THREE.BufferAttribute(v.yardIndex, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.flat); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = -18; m.updateMatrixWorld(); this.object.add(m); this.yards.push(m); this.changed = true;
+    c.yard = () => { this.object.remove(m); this.yards.splice(this.yards.indexOf(m), 1); g.dispose(); };
+  }
   drop(k, c) { c.dead = true; this.cells.delete(k); for (const m of c.meshes) { const g = m.geometry; this.object.remove(m); if (m.material === this.gleams) { g.deleteAttribute('position'); g.setIndex(null); } g.dispose(); } }
 
   /** Load the squares round the camera at (x, y), h metres up, and draw them if `on`; `amount` is how far the realistic look has faded in. */
@@ -365,13 +370,13 @@ export class Lawns {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 2 : 9)) this.drop(k, c); }
-    const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + this.paved.reduce((a, m) => a + m.id, 0) * 1e-3;
+    const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + [...this.paved, ...this.yards].reduce((a, m) => a + m.id, 0) * 1e-3;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
   }
   /** Draw the plan round (x, y). */
   look(x, y) {
     const { table, above, renderer } = this, gx = Math.round(x / 8) * 8, gz = -Math.round(y / 8) * 8, add = (m, mat, order) => { const t = new THREE.Mesh(m.geometry, mat); t.matrixAutoUpdate = false; t.matrix.copy(m.matrixWorld); t.matrix.setPosition(m.position); t.renderOrder = order; table.add(t); }, close = (b, m) => !b || Math.hypot(b.center.x + m.position.x - gx, b.center.z + m.position.z - gz) < b.radius + PLAN * .71; table.clear();
-    for (const [m, kind] of this.land) if (close(m.geometry.boundingSphere, m)) add(m, this.says[kind], kind === YARD ? 0 : 1); for (const c of this.cells.values()) if (c.ground) add(c.ground, this.says.own, 2); for (const c of this.lanes.cells.values()) for (const m of c.meshes) if (m.material === this.lanes.material && close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3); for (const m of this.paved) if (close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3);
+    for (const [m, kind] of this.land) if (close(m.geometry.boundingSphere, m)) add(m, this.says[kind], kind === YARD ? 0 : 1); for (const c of this.cells.values()) if (c.ground) add(c.ground, this.says.own, 2); for (const m of this.yards) if (close(m.geometry.boundingSphere, m)) add(m, this.says.own, 2); for (const c of this.lanes.cells.values()) for (const m of c.meshes) if (m.material === this.lanes.material && close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3); for (const m of this.paved) if (close(m.geometry.boundingSphere, m)) add(m, this.says.street, 3);
     above.position.set(gx, 50, gz); above.updateMatrixWorld(); const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, need = renderer.shadowMap.needsUpdate, alpha = renderer.getClearAlpha(), clear = renderer.getClearColor(new THREE.Color()), info = renderer.info.autoReset; renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = renderer.info.autoReset = false;
     renderer.setRenderTarget(this.plan); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(this.rough); renderer.clear(); renderer.render(table, above); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need; renderer.info.autoReset = info; this.planAt.value.set(gx, gz, 0); table.clear(); this.learn(gx, gz);
   }
@@ -397,9 +402,11 @@ export class Lawns {
       this.changed = true;
     }).catch(e => { console.warn('Parks did not load', e); this.cells.delete(k); }); return c;
   }
+  /** The open cuts are known now: squares that came before them lose what would stand in the openings (`holes`: their shapes). */
+  opened(holes) { this.paved.push(...holes); for (const c of this.cells.values()) if (c.early) this.fill(c, c.early); }
   /** Sort a square's things by patch, so that those near the camera are found at once. */
   fill(c, t) {
-    if (opening.has) { const keep = []; for (let q = 0; q < t.length; q += 5) if (!opening.has(c.i * CELL + t[q + 1], c.j * CELL + t[q + 2])) keep.push(t[q], t[q + 1], t[q + 2], t[q + 3], t[q + 4]); t = keep; }   // bushes, benches and fences on the old flat ground would hang in the air over a cut
+    if (opening.has) { const keep = []; for (let q = 0; q < t.length; q += 5) if (!opening.has(c.i * CELL + t[q + 1], c.j * CELL + t[q + 2])) keep.push(t[q], t[q + 1], t[q + 2], t[q + 3], t[q + 4]); t = keep; } c.early = opening.has ? null : t;   // bushes, benches and fences on the old flat ground would hang in the air over a cut
     const n = c.n = t.length / 5, patch = new Uint16Array(n), start = c.start = new Uint32Array(SIDE * SIDE + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))); c.spot = new Float32Array(n * 3); c.kind = new Uint8Array(n); c.own = new Float32Array(n);
     for (let q = 0; q < n; q++) { patch[q] = side(t[q * 5 + 1]) * SIDE + side(t[q * 5 + 2]); start[patch[q] + 1]++; } for (let q = 0; q < SIDE * SIDE; q++) start[q + 1] += start[q]; const next = start.slice();
     for (let q = 0; q < n; q++) { const a = next[patch[q]]++, kind = t[q * 5]; c.spot.set([t[q * 5 + 1], -t[q * 5 + 2], t[q * 5 + 3]], a * 3); c.kind[a] = kind; c.own[a] = kind >= MESH && kind <= GUARD ? Math.min(511, Math.round(t[q * 5 + 4] * 64)) : Math.min(511, t[q * 5 + 4]); } this.was.x = 1e9;

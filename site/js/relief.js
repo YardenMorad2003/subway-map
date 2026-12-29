@@ -14,7 +14,7 @@ export class Relief {
   constructor(city) { this.city = city; this.object = new THREE.Group(); this.meshes = new Map(); this.most = 1; this.busy = false; this.more = false; this.asked = null; this.faces = 0; this.rows = []; this.table = null; this.turn = 0; this.waiting = 0; this.escapes = false; }
   /** Before each picture. `eye` is the camera on the map: x, y, and h metres up. */
   update(eye, on) {
-    const { city } = this; on &&= this.most >= 1 && city.drawn && !!city.drew; this.object.visible = on; if (!on) { if (this.meshes.size) this.clear(); return; }
+    const { city } = this; on &&= this.most >= 1 && !!city.whole; this.object.visible = on; if (!on) { if (this.meshes.size) this.clear(); return; }
     if (!this.escapes) { this.escapes = true; city.ask('relief', 'icons.json', { relief: { escapes: true } }).then(out => city.fronts.extra(out.cells)).catch(e => console.warn('No fire escapes on drawn buildings', e)); }
     const t = city.styles.uStyle.value; if (t !== this.table) { this.table = t; this.write(this.rows); }
     this.fade(eye); const a = this.asked; if (this.busy || eye.h > 300 || a && !this.more && Math.hypot(eye.x - a.x, eye.y - a.y, eye.h - a.h) < 2) return;
@@ -23,13 +23,13 @@ export class Relief {
   }
   take({ keep, parts, rows, more }, at) {
     const { city } = this; this.more = more; if (rows.length) { this.rows.push(...rows); this.write(rows); } const stay = new Set(keep);
-    for (const p of parts) { this.drop(p.i); const m = p.plane ? this.mesh(p) : {}; m.at = at; m.faces = p.plane ? p.index.length / 3 : 0; this.meshes.set(p.i, m); if (m.isMesh) { this.object.add(m); this.move(m, city.eye || at); } }
+    for (const p of parts) { this.drop(p.i); const m = p.plane ? this.mesh(p, p.i) : {}; m.at = at; m.faces = p.plane ? p.index.length / 3 : 0; this.meshes.set(p.i, m); if (m.isMesh) { this.object.add(m); this.move(m, city.eye || at); } }
     for (const i of [...this.meshes.keys()]) if (!stay.has(i)) this.drop(i); this.faces = 0; for (const m of this.meshes.values()) this.faces += m.faces; city.changed = true;
   }
   /** A building's pieces. They throw no shadow: tried, and the shadow map is too coarse for a ledge of half a metre. */
-  mesh({ plane, out, dir, rank, wall, look, spot, index }) {
+  mesh({ plane, out, dir, rank, wall, look, spot, index }, i) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true), position = new THREE.BufferAttribute(new Float32Array(plane.length), 3); position.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('position', position); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.setAttribute('position', position); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setAttribute('home', new THREE.BufferAttribute(new Uint16Array(spot.length / 2).fill(i + 1), 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
     const box = new THREE.Box3().setFromArray(plane); g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 2;
     const m = new THREE.Mesh(g, this.city.wallNew); m.receiveShadow = true; m.renderOrder = -39; return Object.assign(m, { plane, out, dir, rank, moved: null });
   }
