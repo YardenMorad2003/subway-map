@@ -207,7 +207,7 @@ const AREA = 2000, joined = tiles => {
   for (const i of order) { const b = tiles[i].box, k = at[i].map(v => Math.floor(v / AREA)).join(), a = all.get(k) || all.set(k, { which: [], box: b.slice(), who: [] }).get(k); a.which.push(i); a.who.push(tiles[i].who); a.box = b.map((v, q) => (q < 2 ? Math.min : Math.max)(v, a.box[q])); } return [...all.values()];
 };
 /** The shapes for the shadows from afar, and those of the skyline, which say in `which` for which tiles of icons() they stand. The last that is asked about the drawn towers, only on computers. */
-const thrown = async raw => { const [list, v, last, styles, whose] = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return [...casts(list, v, last), ...whose ? skyline(list, v, last, styles, whose.map(a => a.who)).flatMap((g, i) => g ? [{ ...g, which: whose[i].which, box: whose[i].box }] : []) : []]; };
+const thrown = async raw => { const [list, v, last, styles, whose] = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return [...casts(list, v, last), ...whose ? casts(list, v, last, 8, 10) : [], ...whose ? skyline(list, v, last, styles, whose.map(a => a.who)).flatMap((g, i) => g ? [{ ...g, which: whose[i].which, box: whose[i].box }] : []) : []]; };
 onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, doors, size = 700, took } }) => {
   if (took) { ahead -= took; onward?.(); return; }
   if (few) most = 6; try {

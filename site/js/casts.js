@@ -41,13 +41,13 @@ export function houses(list, v, last, each) {
   });
 }
 /** The shadow shapes of all buildings of icons.json, joined into squares of 2 km: [{ position (whole numbers in steps of `unit` metres from `at`), index, starts: where in it each sector begins (see facing() in bytes.js) and, as the last, what is drawn whatever the sun does, box }]. What stands on legs, such as a bridge or a crane, keeps its own faces. */
-export function casts(list, v, last) {
+export function casts(list, v, last, side = SIDE, step = STEP) {
   const squares = new Map(); houses(list, v, last, ({ ox, oy, tall, F, faces, feet }) => {
-    const g = grid(F, faces, SIDE), w = g ? walls(g, STEP) : []; let round = 0; for (let i = 0; i < w.length; i += 6) round += Math.hypot(w[i] - w[i + 2], w[i + 1] - w[i + 3]) * (w[i + 4] < tall * .5 ? .5 : 1);
+    const g = grid(F, faces, side), w = g ? walls(g, step) : []; let round = 0; for (let i = 0; i < w.length; i += 6) round += Math.hypot(w[i] - w[i + 2], w[i + 1] - w[i + 3]) * (w[i + 4] < tall * .5 ? .5 : 1);
     const k = Math.floor(ox / CELL) + '_' + Math.floor(-oy / CELL); let s = squares.get(k); if (!s) squares.set(k, s = { x: (Math.floor(ox / CELL) + .5) * CELL, z: (Math.floor(-oy / CELL) + .5) * CELL, corners: new Map(), P: [], I: Array.from({ length: SECTORS + 1 }, () => []) });
     const corner = (x, y, z) => { const a = Math.max(-32767, Math.min(32767, Math.round((x - s.x) / UNIT))), b = Math.round(y / UNIT), c = Math.max(-32767, Math.min(32767, Math.round((z - s.z) / UNIT))), k = ((a + 32768) * 65536 + c + 32768) * 32768 + b; let i = s.corners.get(k); if (i === undefined) { s.corners.set(k, i = s.P.length / 4); s.P.push(a, b, c, 0); } return i; };
     if (feet > .3 * round) for (let i = 0; i < w.length; i += 6) { const [x, z, X, Z, h] = w.slice(i, i + 5), a = corner(x, 0, z), b = corner(X, 0, Z), c = corner(X, h, Z), d = corner(x, h, z); s.I[sector(z - Z, X - x)].push(a, b, c, a, c, d); }
     else for (const [from, n, nx, ny, nz, , all] of faces) if (all > 12) { const l = Array.from({ length: n }, (_, i) => corner(F[(from + i) * 3], F[(from + i) * 3 + 1], F[(from + i) * 3 + 2])); for (let i = 2; i < n; i++) s.I[SECTORS].push(l[0], l[i - 1], l[i]); }
   });
-  return [...squares.values()].map(({ x, z, P, I }) => { const starts = [0]; for (const l of I) starts.push(starts.at(-1) + l.length); const index = new (P.length < 262140 ? Uint16Array : Uint32Array)(starts.at(-1)); I.forEach((l, k) => index.set(l, starts[k])); const position = new Int16Array(P), [x0, y0, x1, y1, h] = boxOf(P.filter((_, i) => i % 4 < 3), index); return { at: [x, z], unit: UNIT, position, index, starts, box: [x0 * UNIT + x, y0 * UNIT - z, x1 * UNIT + x, y1 * UNIT - z, h * UNIT] }; });
+  return [...squares.values()].map(({ x, z, P, I }) => { const starts = [0]; for (const l of I) starts.push(starts.at(-1) + l.length); const index = new (P.length < 262140 ? Uint16Array : Uint32Array)(starts.at(-1)); I.forEach((l, k) => index.set(l, starts[k])); const position = new Int16Array(P), [x0, y0, x1, y1, h] = boxOf(P.filter((_, i) => i % 4 < 3), index); return { at: [x, z], unit: UNIT, rough: side > SIDE, position, index, starts, box: [x0 * UNIT + x, y0 * UNIT - z, x1 * UNIT + x, y1 * UNIT - z, h * UNIT] }; });
 }

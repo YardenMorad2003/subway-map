@@ -29,7 +29,7 @@ def rgb(v): return [round((int(v[i:i + 2], 16) / 255) ** 2.2, 4) for i in (0, 2,
 def style(name, wall, glass='20262c', sill=None, bay=1.5, floor=3.9, kind='strips', x=(.2, .8), y=(.25, .95), every=0, thick=0., shine=.0, gloss=.7, vary=.5, deep=0., start=0., night=0.):
     """Adds a style and returns its name. Colours are what a camera sees in daylight."""
     NAMES[name] = len(STYLES)
-    STYLES.append([bay, floor, dict(strips=0, bands=1, net=2, solid=3)[kind], every, *x, *y, *rgb(wall), shine, *rgb(sill or wall), thick, *rgb(glass), gloss, vary, deep, start, night]); assert len(STYLES) < 8192; return name
+    STYLES.append([bay, floor, dict(strips=0, bands=1, net=2, solid=3)[kind], every, *x, *y, *rgb(wall), shine, *rgb(sill or wall), thick, *rgb(glass), gloss, vary, deep, start, night]); assert len(STYLES) < 65536; return name   # before equal rows are merged; build.py checks the rows that are left
 
 
 def place(lat, lon): return (lon + 73.95) * 84478, (lat - 40.73) * 111049   # latitude and longitude to map metres
@@ -102,8 +102,8 @@ def bevelled(w, d, c, e=None): e = c if e is None else e; a, b = w / 2, d / 2; r
 
 
 def save(buildings, path, **more):
-    """Styles that no wall uses are left out: the table is a texture with a row for each, and 4,096 rows are the most that every graphics card takes."""
-    used = sorted({0} | {int(s) for b in buildings for s, _ in b.faces}); row = {s: i for i, s in enumerate(used)}; out, rows = [], []
+    """Styles that no wall uses are left out. The table is a texture with a row for each; site/js/icons.js stands them in columns of 4,096, which every graphics card takes, and the room is 16,384 rows."""
+    used = sorted({0} | {int(s) for b in buildings for s, _ in b.faces}); assert len(used) <= 16384, f'{len(used)} wall patterns, room for 16,384'; row = {s: i for i, s in enumerate(used)}; out, rows = [], []
     if 'base' in more: base = more['base']; more['base'] = {**base, 'first': sum(s < base['first'] for s in used), 'kinds': ''.join(base['kinds'][s - base['first']] for s in used if base['first'] <= s < base['first'] + len(base['kinds']))}   # rims.py adds its own after those
     for b in buildings:
         top = max(p[:, 2].max() for _, p in b.faces); rows.append([b.name, b.x, b.y, round(float(top), 1), len(b.faces)])

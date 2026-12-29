@@ -77,7 +77,7 @@ const PLACE = [0, 1, 2, 2, 3, 4, 5, 5];
 
 /** Corners and triangles, growing as needed. From nearby the map draws `fine` and `close`, from further off only `tall`, `far` and `small`, which make do with fewer of the same corners. Each list is kept apart for 3 x 3 tiles, so that those out of sight can be left out. */
 class Pile {
-  constructor() { this.n = 0; this.room(4096); this.tiles = Array.from({ length: 9 }, () => ({ tall: [], far: [], small: [], fine: [], close: [] })); this.open(0); }
+  constructor() { this.n = 0; this.room(4096); this.tiles = Array.from({ length: 9 }, () => ({ tall: [], far: [], small: [], fine: [], close: [], towers: [], blocks: [] })); this.open(0); }
   open(tile) { Object.assign(this, this.tiles[tile]); }
   room(n) { for (const [k, Kind, size] of [['position', Float32Array, 3], ['wall', Uint8Array, 4], ['look', Uint8Array, 4], ['spot', Int16Array, 2]]) { const v = new Kind(n * size); if (this[k]) v.set(this[k]); this[k] = v; } this.max = n; }
   /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
@@ -85,12 +85,12 @@ class Pile {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
     this.position[n * 3] = x / 10; this.position[n * 3 + 1] = up; this.position[n * 3 + 2] = -y / 10; for (let k = 0; k < 4; k++) this.wall[n * 4 + k] = b.rgb[k]; this.wall[n * 4 + 3] += way; this.look[n * 4] = b.axis; this.look[n * 4 + 1] = share * 255; this.look[n * 4 + 2] = b.seed; this.look[n * 4 + 3] = PLACE[b.front >> 5] + 6 * b.style; this.spot[n * 2] = b.x; this.spot[n * 2 + 1] = b.y; return this.n++;
   }
-  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the tall ones once more, their walls by the way they face, for shadows and views from afar (see facing() in bytes.js; `turned` says where each sector begins, where the roofs begin and where they end). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
+  /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the tall ones once more, and then both the tall ones and `far`, with still fewer corners, their walls by the way they face, for shadows and views from afar (see facing() in bytes.js; `turned` and `turned2` say where each sector begins, where the roofs begin and where they end). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
   done() {
-    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, { list: back, starts, rest } = facing(P, tiles.map(t => t.tall)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close']) + back.length + rest.length); let at = 0;
+    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, faced = [tiles.map(t => t.towers), tiles.flatMap(t => [t.towers, t.blocks])].map(l => facing(P, l)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close', 'towers', 'towers', 'blocks'])); let at = 0;
     const put = (...lists) => { const from = at; for (const l of lists) { index.set(l, at); at += l.length; } return [from, at - from]; }, split = (...lists) => { const [walls, roofs] = apart(P, ...lists); return [...put(walls, roofs), walls.length]; }, where = [...['tall', 'far', 'small'].map(k => tiles.map(t => put(t[k]))), tiles.map(t => split(t.fine, t.close))];
     tiles.forEach((t, k) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0; for (const l of [t.fine, t.close]) for (const v of l) { const x = P[v * 3], up = P[v * 3 + 1], y = -P[v * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (up > top) top = up; } about.set([x0, y0, x1, y1, top, ...where.flatMap(w => w[k])], k * 14); });
-    index.set(back, at); index.set(rest, at + back.length); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned: [...starts, back.length + rest.length].map(v => v + at) };
+    const [turned, turned2] = faced.map(({ list, starts, rest }) => { const from = at; put(list, rest); return [...starts, list.length + rest.length].map(v => v + from); }); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned, turned2 };
   }
 }
 
@@ -152,17 +152,20 @@ function slopes(pile, small, away, ring, X, Y, feet, P, turn) {
     const part = P.length > 1 ? under(P, k, ring) : ring; if (part.length < 6) continue; const first = pile.n; for (let i = 0; i < part.length; i += 2) pile.corner(part[i], part[i + 1], on(P[k], part[i], part[i + 1]), 1);
     if (part.length === 6) to.push(first, first + 1, first + 2); else for (const t of earcut(part)) to.push(first + t);
   }
-  if (away) for (let i = from; i < to.length; i++) away.push(to[i]);
+  for (const l of rougher(pile, away)) for (let i = from; i < to.length; i++) l.push(to[i]);
 }
 
-/** The corners worth keeping from afar: those that stick out by a metre, and those where the foot of the wall changes. */
-function fewer(X, Y, feet) {
+const ROUGH = 28;   // tenths of a metre: from 2 km away that is less than two pixels
+/** The lists that a house belongs in for views from afar: its own, and the one with still fewer corners. */
+const rougher = (pile, away) => !away ? [] : away === pile.small ? [away] : [away, away === pile.tall ? pile.towers : pile.blocks];
+/** The corners worth keeping from afar: those that stick out by a metre, or as many tenths as `by` says, and those where the foot of the wall changes. */
+function fewer(X, Y, feet, by = 10) {
   const m = X.length, out = []; if (m < 5) { for (let q = 0; q < m; q++) out.push(q); return out; }
   for (let q = 0; q < m;) {
     out.push(q); let e = q + 1;
     while (e < m && feet[e] === feet[q]) {
       const z = (e + 1) % m, dx = X[z] - X[q], dy = Y[z] - Y[q], d = Math.hypot(dx, dy); let fits = d > 0;
-      for (let w = q + 1; w <= e && fits; w++) { const a = X[w] - X[q], b = Y[w] - Y[q], along = a * dx + b * dy; fits = Math.abs(a * dy - b * dx) < 10 * d && along >= -10 * d && along <= d * d + 10 * d; } if (!fits) break; e++;
+      for (let w = q + 1; w <= e && fits; w++) { const a = X[w] - X[q], b = Y[w] - Y[q], along = a * dx + b * dy; fits = Math.abs(a * dy - b * dx) < by * d && along >= -by * d && along <= d * d + by * d; } if (!fits) break; e++;
     }
     q = e;
   }
@@ -179,9 +182,10 @@ function level(pile, small, away, ring, X, Y, feet, top, rim, turn) {
   }
   turn(-1); const flat = pile.n; if (rim) for (let q = 0; q < m; q++) pile.corner(X[q], Y[q], top / 10, 1); const v = q => { if (rim) return flat + q; for (let k = q * 8; k < q * 8 + 8; k++) if (up[k] >= 0) return up[k]; return crest(q); };
   const cut = m === 3 ? [0, 1, 2] : earcut(ring); for (const t of cut) to.push(v(t)); if (!away) return;
-  const few = fewer(X, Y, feet), n = few.length; if (n < 3) return;
-  for (let i = 0; i < n; i++) { const q = few[i], e = few[(i + 1) % n]; if (feet[q] < 0 || feet[q] > 0 && top + rim - feet[q] < 32) continue; turn(q); const own = !e && m % 2 > 0 && q === m - 1, c = crest(q), d = crest(e, own), drop = feet[q] > 0 && feet[q] < 50, a = drop ? pile.corner(X[q], Y[q], 0, 0, way(q)) : starts[q], b = drop ? pile.corner(X[e], Y[e], 0, 0, way(e, own)) : ends[(e || m) - 1]; away.push(a, b, c, c, b, d); } turn(-1);   // low walls between roofs are too small to see
-  if (n === m) for (const t of cut) away.push(crest(t)); else { const part = []; for (const q of few) part.push(X[q], Y[q]); for (const t of earcut(part)) away.push(crest(few[t])); }
+  for (const list of rougher(pile, away)) { let few = fewer(X, Y, feet, list === away ? 10 : ROUGH); if (few.length < 3) few = fewer(X, Y, feet); const n = few.length; if (n < 3) continue;
+    for (let i = 0; i < n; i++) { const q = few[i], e = few[(i + 1) % n]; if (feet[q] < 0 || feet[q] > 0 && top + rim - feet[q] < 32) continue; turn(q); const own = !e && m % 2 > 0 && q === m - 1, c = crest(q), d = crest(e, own), drop = feet[q] > 0 && feet[q] < 50, a = drop ? pile.corner(X[q], Y[q], 0, 0, way(q)) : starts[q], b = drop ? pile.corner(X[e], Y[e], 0, 0, way(e, own)) : ends[(e || m) - 1]; list.push(a, b, c, c, b, d); } turn(-1);   // low walls between roofs are too small to see
+    if (n === m) for (const t of cut) list.push(crest(t)); else { const part = []; for (const q of few) part.push(X[q], Y[q]); for (const t of earcut(part)) list.push(crest(few[t])); }
+  }
 }
 
 /** The colour of a lift or stair house on a building of colour [r, g, b]: of the same kind, but nobody cleans it, and much of it is coated. */

@@ -7,7 +7,7 @@ import { hushed } from './famous-list.js';
 import { shared } from './railway.js';
 import { readSigns, unzip } from './shapes.js';
 import { lean } from './bytes.js';
-const CELL = 2000, PART = 500, EM = 48, PAD = 6;   // EM: pixels to a letter's full height
+const CELL = 2000, PART = 500, PAD = 6;
 // Lettering: what every device has something like. [font, how wide to draw it, room between letters, all capitals, how tall]
 const [BOLD, NARROW, SERIF, SCRIPT, FINE, SLAB, NEON] = [0, 1, 2, 3, 4, 5, 6], FACES = [
   ['700 # "Helvetica Neue", Helvetica, Arial, sans-serif', 1, .0, 0, 1], ['700 # "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif', .80, .03, 1, 1], ['700 # Georgia, "Times New Roman", "Liberation Serif", serif', 1, .01, 0, 1.04],
@@ -18,18 +18,18 @@ const chance = (t, k) => { let h = k * 7919 + 17; for (let i = 0; i < t.length; 
 const TRADES = { eat: '8c1c13fff3df 1c1c1cf4e3b5 12372af3ead2 f3ead25b1a12 27323fffffff b5541cfff6e8 4a1a2cf6e6d8 1f3b57fff6df f6f2ea1c1c1c 5a3b22f8ecd6', food: 'c4201afff34d f0c4199b1410 0f6b36ffffff 16437effffff ffffffb3150f 0f6b36fff34d', hair: 'f4dfe67a1f4b 5c2a5effffff ffffff222222 9b2f56ffffff', shop: '111111ffffff f5f3ee1c1c1c 1f2f4dffffff 7c1f1fffffff e9e2d23a2c1c 274a3cffffff 3b3b3bffffff', care: 'ffffff0f6b4a 0f6b4affffff ffffff16437e' };
 export const trade = pair => { const k = pair.join(''); for (const t in TRADES) if (TRADES[t].includes(k)) return t; return 'chain'; };
 
-/** Every letter in use, drawn once into one picture. */
+/** Every letter in use, drawn once into one picture; `em` is how many pixels a letter's full height gets, fewer on phones so that all fit. */
 class Letters {
   constructor(side) {
     this.canvas = document.createElement('canvas'); this.canvas.width = this.canvas.height = this.side = side; this.g = this.canvas.getContext('2d', { willReadFrequently: false }); this.g.textBaseline = 'alphabetic'; this.g.fillStyle = '#fff';
-    this.at = new Map(); this.x = PAD; this.y = 0; this.row = Math.ceil(EM * 1.34) + PAD; this.g.fillRect(0, 0, 4, 4); this.x = 12;   // a white corner, for the boards
+    this.at = new Map(); this.em = side > 1024 ? 48 : 34; this.x = PAD; this.y = 0; this.row = Math.ceil(this.em * 1.34) + PAD; this.g.fillRect(0, 0, 4, 4); this.x = 12;   // a white corner, for the boards
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.generateMipmaps = true; this.texture.minFilter = THREE.LinearMipmapLinearFilter; this.texture.anisotropy = 8; this.texture.flipY = false;
   }
   /** Where a letter is in the picture, and how wide it is, 1 being its full height. */
   get(c, face = 0) {
-    const key = c + face; let l = this.at.get(key); if (l) return l; this.g.font = FACES[face][0].replace('#', EM + 'px'); const wide = this.g.measureText(c).width, w = Math.ceil(wide) + PAD * 2; if (this.x + w > this.side) { this.x = 0; this.y += this.row; }
+    const key = c + face; let l = this.at.get(key); if (l) return l; this.g.font = FACES[face][0].replace('#', this.em + 'px'); const wide = this.g.measureText(c).width, w = Math.ceil(wide) + PAD * 2; if (this.x + w > this.side) { this.x = 0; this.y += this.row; }
     if (this.y + this.row > this.side) return this.at.get('?0') || { u: 0, v: 0, w: 0, h: 0, wide: .5, pad: 0 };
-    if (c.trim()) this.g.fillText(c, this.x + PAD, this.y + EM + PAD / 2); l = { u: this.x / this.side, v: this.y / this.side, w: w / this.side, h: this.row / this.side, wide: wide / EM, pad: PAD / EM, blank: !c.trim() };
+    if (c.trim()) this.g.fillText(c, this.x + PAD, this.y + this.em + PAD / 2); l = { u: this.x / this.side, v: this.y / this.side, w: w / this.side, h: this.row / this.side, wide: wide / this.em, pad: PAD / this.em, blank: !c.trim() };
     this.at.set(key, l); this.x += w; this.texture.needsUpdate = true; return l;
   }
 }
@@ -84,13 +84,13 @@ export class Signs {
   }
   /** How a sign is made: lettering, kind (0 a painted board, 1 a box with light in it, 2 letters without a board) and trade. The same name always gets the same. */
   look(s) {
-    const t = this.trades[s.colour], a = chance(s.text, 1), b = chance(s.text, 2), pick = (...l) => { let v = a; for (const [p, f] of l) { if (v < p) return f; v -= p; } return BOLD; };
+    const t = this.trades[s.colour], a = chance(s.text, 1 + (s.salt || 0)), b = chance(s.text, 2 + (s.salt || 0)), pick = (...l) => { let v = a; for (const [p, f] of l) { if (v < p) return f; v -= p; } return BOLD; };
     const face = t === 'eat' ? pick([.26, SERIF], [.17, SCRIPT], [.20, FINE], [.17, NARROW], [.08, SLAB]) : t === 'food' ? pick([.45, NARROW], [.08, SLAB]) : t === 'hair' ? pick([.34, SCRIPT], [.34, FINE], [.12, SERIF]) : t === 'shop' ? pick([.32, FINE], [.24, SERIF], [.16, NARROW], [.08, SCRIPT]) : t === 'care' ? pick([.4, NARROW]) : BOLD;
     const made = t === 'eat' ? b < .52 ? 0 : b < .86 ? 2 : 1 : t === 'food' ? b < .7 ? 1 : 0 : t === 'hair' ? b < .5 ? 1 : b < .75 ? 2 : 0 : t === 'shop' ? b < .42 ? 0 : b < .8 ? 2 : 1 : b < .6 ? 1 : 2; return { face, made, trade: t };
   }
   /** Write `text`, its middle at (0, 0) of `at(u, y, out)`, no wider than `wide` and no taller than `tall` metres. `thick`: metres that solid letters stand out. Returns how wide it is. */
   write(out, text, face, at, n, { wide, tall, colour, glow = 0, spot, thick = 0, off = 0, side = .45 }) {
-    const [, squeeze, gap, capitals, high] = FACES[face], letters = [...(capitals ? text.toUpperCase() : text)].map(c => this.letters.get(c, face)), long = letters.reduce((a, l) => a + l.wide * squeeze + gap, -gap), k = Math.min(tall * 1.36 * high, wide / long), low = -k * .355, S = this.letters.side;   // k: metres to a letter's full height
+    const [, squeeze, gap, capitals, high] = FACES[face], letters = [...(capitals ? text.toUpperCase() : text)].map(c => this.letters.get(c, c > '\u2e80' ? BOLD : face)), long = letters.reduce((a, l) => a + l.wide * squeeze + gap, -gap), k = Math.min(tall * 1.36 * high, wide / long), low = -k * .355, S = this.letters.side, EM = this.letters.em;   // k: metres to a letter's full height
     const layers = thick ? k > .2 ? 4 : 2 : 0;
     for (let q = 0; q <= layers; q++) { let x = -long * k / 2; const o = off + (layers ? thick * q / layers : 0), shade = layers && q < layers ? side : 1;
       for (const l of letters) { if (!l.blank && l.w) { const a = x - l.pad * k * squeeze, b = a + l.w * S / EM * k * squeeze, top = low + (EM + PAD / 2) / EM * k, foot = top - l.h * S / EM * k; out.quad([at(a, foot, o), at(b, foot, o), at(b, top, o), at(a, top, o)], [l.u, l.v, l.w, l.h], n, colour, shade, glow * shade, spot); } x += (l.wide * squeeze + gap) * k; } }
