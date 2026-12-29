@@ -9,12 +9,14 @@ import os
 import numpy as np
 import shapely
 
-from stands import CONCRETE, DARK, GREY, LAMP, LINE, PALE, ROWS, STEEL, WHITE, Solid, at, bleacher, ccw, circle, mast, part, put, strip, tone, turned, unit
+from stands import APRON, CLOTH, COURT, CONCRETE, DARK, GREY, LAMP, LINE, PALE, ROWS, STEEL, WHITE, Bowl, Solid, at, bleacher, ccw, circle, mast, part, put, rounded, strip, tone, turned, unit
 
 OUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outlines.json')))
 SCHIST, SLATE, LEAD, BRICK, LIME, BUFF, TILE, WOOD, PLANKS = tone('86847c', 'blocks'), tone('5d625f', 'matt'), tone('a3a8a6', 'matt'), tone('8a4d3d', 'blocks'), tone('d5cfbf', 'stone'), tone('c9b48c', 'stone'), tone('a4513a', 'matt'), tone('8a6a4a', 'wood'), tone('9a7f60', 'wood')
-IRON, CREAM, WATER, POOL, JET, BASIN, SEDUM, GRASS, BLUE, GREEN, HOLE = tone('b7ad98', 'matt'), tone('ddd8ca', 'stone'), tone('4c6a68', 'water'), tone('4fa3b8', 'water'), tone('ffffff', 'spray'), tone('aaa59a', 'stone'), tone('5d5a42', 'lawn'), tone('4c6230', 'lawn'), tone('3f6c9c', 'matt'), tone('4f7f5c', 'matt'), tone('2a2c2c', 'matt')
-G, X, Z_ = {}, {}, {}
+IRON, CREAM, WATER, POOL, JET, BASIN, SEDUM, GRASS, BLUE, GREEN, HOLE = tone('b7ad98', 'matt'), tone('ddd8ca', 'stone'), tone('4c6a68', 'water'), tone('4fa3b8', 'water'), tone('ffffff', 'spray'), tone('aaa59a', 'stone'), tone('5d5a42', 'lawn'), tone('47552f', 'lawn'), tone('3f6c9c', 'matt'), tone('4f7f5c', 'matt'), tone('2a2c2c', 'matt')
+SEAM, HEDGE = tone('dfe3e2', 'matt'), tone('33492a', 'leaf')
+FLOWERS = [(tone('4b6a35', 'leaf'), tone(c, 'leaf')) for c in ('86564f', '58743a', '94823c', '4f6d38', '6a5f68', '9a9a80', '5d783e', '8c6239')]
+SPORT = [[(2640, 7013.8), (2627, 6987.8), (2731, 6925), (2746.6, 6954)], [(2616.6, 6972), (2599.4, 6943.6), (2707.6, 6881), (2722, 6909.8)]]
 E_ = unit(np.array([.8726, -.4885])); N_ = np.array([-E_[1], E_[0]])   # Manhattan's grid
 ring_of = lambda k: ccw(OUT[k]['ring'])
 centre = lambda k: (OUT[k]['x'], OUT[k]['y'])
@@ -204,6 +206,90 @@ def icahn(q):
     return s
 
 
+def tent(s, ring, z, rise, t, n=16, m=9, dips=0, dip=.12, power=.5, seams=None):
+    """A skin of cloth over a long outline: half ovals across it, one after another; with `dips`, it sags between so many arches."""
+    b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring)))); b = b if np.hypot(*(b[1] - b[0])) > np.hypot(*(b[2] - b[1])) else np.roll(b, -1, 0); o, u, v = b[0], b[1] - b[0], b[3] - b[0]; area = shapely.Polygon(ring); rows = []; F = 1.12
+    for i in range(n + 1):
+        f = .004 + .992 * i / n; cut = shapely.get_coordinates(shapely.intersection(area, shapely.LineString([o + u * f - v, o + u * f + v * 2]))); k = (cut - o) @ v / (v @ v); a, c = (k.min(), k.max()) if len(k) else (.5, .5); w = (c - a); h = rise * min(1., (4 * f * (1 - f)) ** power * F) * (1 if not dips else 1 - dip * abs(np.sin(np.pi * f * dips))) * min(1, w * 1.3) ** .5
+        rows.append([(*(o + u * f + v * ((a + c) / 2 + w / 2 * np.cos(x))), z + h * np.sin(x) ** .7) for x in np.linspace(np.pi, 0, m)])
+    for i in range(n):
+        for j in range(m - 1): f = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]; c = np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0]))[2]; s.face(f if c > 0 else f[::-1], seams if seams is not None and i % 2 else t)
+    return rows
+
+
+def bubble(k):
+    """A tennis hall held up by air."""
+    def make(q): s = Solid(); p = ring_of(k); p = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(p)))); prism(s, p, 0, .8, CONCRETE, CONCRETE); tent(s, grown(p, -.4), .8, 10.5, CLOTH, [18, 8][q], [11, 7][q], [9, 4][q], .03, .28, SEAM); return s
+    return make
+
+
+def amphitheater(q):
+    """Coney Island's open-air theater: white cloth over four steel arches."""
+    s = Solid(); rows = tent(s, ring_of('amphitheater'), 1.5, 17., CLOTH, [20, 8][q], [13, 7][q], 5 if q == 0 else 0, .14, .8, SEAM if q == 0 else None)
+    if q == 0: [s.pipe(np.array(rows[i]) + (0, 0, .5), .35, 5, WHITE) for i in (4, 8, 12, 16)]
+    return s
+
+
+def aviary(q):
+    """The Queens Zoo's aviary: the round lattice of the World's Fair of 1964, with a net over it."""
+    s = Solid(); p = ring_of('aviary'); R = np.sqrt(shapely.Polygon(p).area / np.pi); H = 17.4; r = (R * R + H * H) / (2 * H); m, n = [(30, 11), (16, 6), (10, 4)][q]; w = [.22, .45, .7][q]; low = np.arcsin(min(1, R / r)); t = tone('c3c7c4', 'metal'); base = H - r
+    P = lambda i, j: (r * np.sin(low * (1 - j / n)) * np.cos((i + j / 2) / m * 2 * np.pi), r * np.sin(low * (1 - j / n)) * np.sin((i + j / 2) / m * 2 * np.pi), base + r * np.cos(low * (1 - j / n)))
+    def bar(a, b):
+        a, b = np.array(a), np.array(b); mid = (a + b) / 2 - (0, 0, base); e = unit(np.cross(b - a, mid)) * w / 2; s.sheet([a - e, b - e, b + e, a + e], t)
+    for j in range(n):
+        for i in range(m):
+            if j > n * .7 and i % 2: continue
+            bar(P(i, j), P(i + 1, j)) if j else None; bar(P(i, j), P(i, j + 1)); bar(P(i + 1, j), P(i, j + 1))
+    s.turned([(R + .3, 0), (R + .3, 1.2)], [40, 20, 12][q], CONCRETE); return s
+
+
+def forest_hills(q):
+    """Forest Hills Stadium, the old home of the tennis championships: a horseshoe of benches, open to the east."""
+    s = Solid(); o = OUT['forest hills']; c = np.array([8471., -1148.5]) - (o['x'], o['y']); out = ccw(shapely.get_coordinates(shapely.convex_hull(shapely.Polygon(o['ring'])))); field = turned(rounded(47, 39, 7), -6, c[0] + 9.5, c[1]); shut = lambda a: -52 < (a + 180) % 360 - 180 < 36
+    b = Bowl(s, field, out, [44, 20][q], c, aisle=1.3 if q == 0 else 0, open_=shut); seat = tone('a9adab', 'seats'); green = tone('5f7f78', 'seats'); step = tone('b7a06a', 'matt') if q == 0 else None; b.tier(0, 1.2, .34, 5., green, step, 0); b.flat(.34, .38, 5., CONCRETE); b.tier(.38, 6., 1., 16., seat, step); b.wall(.38, 5., 6., CONCRETE, inside=True); b.wall(1., 0, 17., tone('b7ad9c', 'blocks')); b.wall(1., 16., 17., CONCRETE, inside=True); b.wall(0, 0, 1.2, tone('35523f', 'matt'), inside=True)
+    A, C = b.ring(0), b.ring(1.); n = len(b.a)
+    for i in range(n):
+        if b.open[i] != b.open[i - 1]: s.sheet([(*A[i], 0), (*C[i], 0), (*C[i], 16.), (*A[i], 1.2)], CONCRETE)
+    s.face(at(field, .1), APRON); T = lambda p: turned(p, 84, *c); s.face(at(T([(-11.9, -5.5), (11.9, -5.5), (11.9, 5.5), (-11.9, 5.5)]), .16), COURT)
+    if q == 0: [strip(s, *T(e), .15, .2) for e in (((-11.9, -5.5), (11.9, -5.5)), ((-11.9, 5.5), (11.9, 5.5)), ((-11.9, -5.5), (-11.9, 5.5)), ((11.9, -5.5), (11.9, 5.5)), ((-6.4, -4.1), (-6.4, 4.1)), ((6.4, -4.1), (6.4, 4.1)), ((0, -6), (0, 6)))]
+    return s
+
+
+def sportime(q):
+    """The two long halls of cloth and the house of blue metal in the middle of Randall's Island's tennis center. The halls are read off the city's photo of 2024."""
+    s = Solid(); c = np.array(centre('sportime')); p = ring_of('sportime'); prism(s, p, 0, 7., tone('8fa3b2', 'matt'), lid=False); ridge_roof(s, p, 7., 10.5, tone('7690a6', 'ribs'), .5, .02)
+    for r in SPORT: r = ccw(np.array(r) - c); prism(s, r, 0, .8, CONCRETE, CONCRETE); tent(s, grown(r, -.4), .8, 10.5, CLOTH, [22, 8][q], [11, 7][q], [11, 4][q], .03, .28, SEAM)
+    return s
+
+
+def zoo(q):
+    """Central Park Zoo: the pool of the sea lions with its rock, the white trellis beside it, and the glass roof of the rain forest."""
+    s = Solid(); c = np.array(centre('sea lions')); p = ring_of('sea lions'); prism(s, grown(p, 1.1), 0, .6, PALE, PALE); s.face(at(p, .64), tone('26403c', 'water')); rock = tone('9a907c', 'rock'); G = np.random.default_rng(4)
+    for x, y, r, h in ((0, 0, 3.0, 3.2), (.5, 3.2, 2.0, 2.2), (-.4, -3.3, 2.2, 1.9), (.9, -6, 1.3, 1.1)): n = 7; a = np.arange(n) / n * 2 * np.pi; k = G.uniform(.75, 1.2, n); s.loft([np.c_[x + r * f * k * np.cos(a), y + r * f * k * np.sin(a), np.full(n, .6 + h * z)] for f, z in ((1, 0), (.85, .5), (.45, 1))], rock, 'b')
+    a, b = np.array([-1855.6, 4239.4]) - c, np.array([-1875.6, 4193.9]) - c; d = unit(b - a); e = np.array([-d[1], d[0]]); L = np.hypot(*(b - a)); m = [15, 7][q]
+    for f in (-5, -1.7, 1.7, 5): s.beam((*(a + e * f), 4.6), (*(b + e * f), 4.6), .28, WHITE)
+    for i in range(m + 1):
+        x = a + d * L * i / m; s.beam((*(x - e * 5.4), 4.85), (*(x + e * 5.4), 4.85), .22, WHITE)
+        if i % 2 == 0: [s.turned([(.28, 0), (.24, 4.5)], 5, tone('8c5a49', 'blocks'), *(x + e * f)) for f in (-5, 5)]
+    o = np.array([-1903.3, 4179.4]) - c; ring = lambda r: turned(circle(r / np.cos(np.pi / 8), 8, a=np.pi / 8), 24, *o); g, h = tone('7d929a', 'glass'), tone('b9c0c0', 'metal'); s.loft([at(ring(14.4), 5.), at(ring(14.4), 9.7)], CONCRETE); A, B = ring(14.4), ring(9.); k = [6, 2][q]
+    for i in range(8):
+        for j in range(k):
+            P = lambda R, u: R[i] + (R[(i + 1) % 8] - R[i]) * u; u, v = j / k, (j + 1) / k; s.face([(*P(A, u), 9.7), (*P(A, v), 9.7), (*P(B, v), 12.8), (*P(B, u), 12.8)], g)
+            if q == 0: s.beam((*P(A, u), 9.75), (*P(B, u), 12.85), .16, h)
+    s.loft([at(ring(9.), 12.8), at(ring(9.), 13.3)], h); s.face(at(ring(9.), 13.3), tone('77797a', 'matt'))
+    if q == 0: [s.turned([(.9, 13.3), (.9, 14.2)], 8, h, o[0] + x, o[1] + y, 'b') for x in (-2.4, 2.4) for y in (-3, 0, 3)]
+    return s
+
+
+def bed(s, kind, p, q, seed):
+    """A flower bed, a hedge or shrubs. Which flowers grow where is made up."""
+    p = ccw(p); i = seed % len(FLOWERS)
+    if kind: prism(s, p, 0, 1.1 if kind == 1 else 1.5, HEDGE); return
+    prism(s, p, 0, .4, FLOWERS[i][0]); r = shapely.simplify(shapely.buffer(shapely.Polygon(p), -.55), .15)
+    for g in shapely.get_parts(r):
+        if g.geom_type == 'Polygon' and g.area > 2 and not len(g.interiors): prism(s, shapely.get_coordinates(g), .4, .62, FLOWERS[i][1])
+
+
 def fountain(o, q):
     s = Solid(); p = ccw(o['ring']); c = p.mean(0); p = p - c; area = shapely.Polygon(p).area; box = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(p)))); u, v = box[1] - box[0], box[2] - box[1]; u, v = (u, v) if np.hypot(*u) > np.hypot(*v) else (v, u); long_ = np.hypot(*u) / max(np.hypot(*v), .1); H = o['high']; n = o['jets'] if q == 0 else max(4, o['jets'] // 3)
     prism(s, p, 0, .5, BASIN, BASIN); w = p + (0 - p) * min(.5, .45 / np.sqrt(area / np.pi)); s.face(at(w, .52), WATER)
@@ -238,6 +324,12 @@ def build():
         a, b, w = ends(k); mk = lambda q: (s := Solid(), arched(s, a, b, w, rise, thick, deck, side, op=op, n=[18, 8][q], open_=open_ and q == 0))[0]; two(k, mk, 500, 5000, *centre(k))
     for i, f in enumerate(o['fountains'][3:]): v = [fountain(f, q) for q in (0, 1)]; name = f'fountain {i}'; part(name, (v[0][0], 500), (v[1][0], 2500), shade=False); put(name, *np.round(v[0][1], 1))
     v = [fountain(o['fountains'][0], q) for q in (0, 1)]; part('bosque fountain', (v[0][0], 500), (v[1][0], 2500), shade=False); put('bosque fountain', *np.round(v[0][1], 1)); part('met fountain', (met(0), 600), (met(1), 3000)); [put('met fountain', x, y) for x, y in ((-1077.7, 5413.4), (-1040.2, 5480.8))]
+    for k in ('bubble 1', 'bubble 2', 'bubble 3'): two('tennis hall ' + k[-1], bubble(k), 600, 8000, *centre(k), shade=False)
+    two('sportime', sportime, 700, 8000, *centre('sportime'), shade=False); two('amphitheater', amphitheater, 700, 8000, *centre('amphitheater')); two('forest hills stadium', forest_hills, 700, 8000, *centre('forest hills'), reach=8.); two('central park zoo', zoo, 600, 3000, *centre('sea lions'), shade=False)
+    part('aviary', (aviary(0), 350), (aviary(1), 1000), (aviary(2), 4000), shade=False); put('aviary', *centre('aviary'))
+    left = list(o['beds']); i = 0
+    while left:
+        c = np.mean(left[0][1], 0); near = [r for r in left if np.hypot(*(np.mean(r[1], 0) - c)) < 160]; left = [r for r in left if r not in near]; s = Solid(); [bed(s, r[0], np.subtract(r[1], c), 0, int(abs(r[1][0][0] * 10))) for r in near]; part(f'beds {i}', (s, 1800), shade=False, step=.02); put(f'beds {i}', *np.round(c, 1)); i += 1
     # rows of benches, those near each other in one part
     left = list(o['rows']); i = 0
     while left:
@@ -247,4 +339,4 @@ def build():
 
 
 def outline(k): return [[round(OUT[k]['x'] + x, 1), round(OUT[k]['y'] + y, 1)] for x, y in OUT[k]['ring']]
-GONE = [outline(k) for k in ('belvedere', 'belvedere pavilion', 'belvedere hut', 'delacorte', 'bandshell', 'carousel', 'davis center', 'gottesman pool', 'boathouse', 'prospect carousel', 'concert pavilion', 'peristyle', 'icahn stand', 'lakeside roof', 'lakeside round rink')] + [np.round(circle(10.5, 12, -5491., -3092.), 1).tolist()]
+GONE = [outline(k) for k in ('belvedere', 'belvedere pavilion', 'belvedere hut', 'delacorte', 'bandshell', 'carousel', 'davis center', 'gottesman pool', 'boathouse', 'prospect carousel', 'concert pavilion', 'peristyle', 'icahn stand', 'lakeside roof', 'lakeside round rink', 'aviary', 'amphitheater', 'forest hills', 'bubble 1', 'bubble 2')] + [[[2543, 7010], [2560, 7092], [2645, 7050], [2752, 6955], [2712, 6876], [2590, 6930], [2522, 6990]]] + [np.round(circle(10.5, 12, -5491., -3092.), 1).tolist()]
