@@ -16,12 +16,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import shapely
 
+from bricks import fired
 from ground import floors
 from heights import settled
 from kit import ALIKE, STYLES, save
 from tops import dress
 from crowns import clear as clear_tops, crowned, lit
-from rims import rimmed
+from ledges import narrow, painted
+from rims import famous, rimmed
 from where import clear
 
 
@@ -111,5 +113,5 @@ PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); roofed(all_); dress(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); rimmed(all_); settled(all_); crowned(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); os.environ.get('UNFIRED') or fired(all_); looked_up(all_); merged(all_); lit(all_); base = floors(all_); slim = narrow(all_, famous()); rimmed(all_); painted(slim); settled(all_); crowned(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site); importlib.import_module('plain').back(site); clear_tops(site)
