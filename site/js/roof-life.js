@@ -150,7 +150,7 @@ export class RoofLife {
   /** Sort the places by patch, so that those near the camera are found at once. */
   sort(v, { P, points: p }) {
     const rows = []; for (let q = 0; q < P; q++) {
-      const kind = p.kind[q], x = p.x[q] / 10, y = p.y[q] / 10, z = p.z[q] / 10, a = p.a[q] / 10, b = p.b[q] / 10, turn = p.turn[q] / 256 * Math.PI, h = p.h[q] / 20, tone = [p.tone[q * 3] / 255, p.tone[q * 3 + 1] / 255, p.tone[q * 3 + 2] / 255];
+      const kind = p.kind[q], x = p.x[q] / 10, y = p.y[q] / 10, z = p.z[q] / 10, a = p.a[q] / 10, b = p.b[q] / 10 || a, turn = p.turn[q] / 256 * Math.PI, h = p.h[q] / 20, tone = [p.tone[q * 3] / 255, p.tone[q * 3 + 1] / 255, p.tone[q * 3 + 2] / 255];
       if (kind === KIND.SOLAR) {   // rows of panels, each tilted a little towards the sun
         const deep = 1.02, step = h > .3 ? 1.55 : 1.06, n = Math.max(1, Math.round(b * 2 / step)), t = turn > Math.PI / 2 ? turn - Math.PI : turn; for (let k = 0; k < n; k++) { const o = (k - (n - 1) / 2) * step; rows.push([kind, x - Math.sin(t) * o, y + Math.cos(t) * o, z, a, deep / 2, t, h, ...tone]); } continue;
       } rows.push([kind, x, y, z, a, b, turn, h, ...tone]);
