@@ -39,7 +39,7 @@ export const FACADE = `
   const int START[9] = int[9](${FIRST_OF.join(', ')});
   const vec2 SIZE[9] = vec2[9](vec2(1.68, 1.608), vec2(2.6), vec2(2.2), vec2(3.6), vec2(2.4), vec2(2.), vec2(1.1), vec2(7., 9.), vec2(3.7, 2.56));   // metres to one square of the materials: 0 brick 1 limestone 2 brownstone 3 concrete 4 stucco 5 painted metal 6 granite 7 grime 8 rough blocks
   /** How much of a stretch w wide around x lies between a and b of every whole number: what a pixel sees of a pattern, however small it gets. */
-  float share(float x, float a, float b, float w) { vec2 e = x + vec2(-.5, .5) * w, f = floor(e) * (b - a) + clamp(fract(e) - a, 0., b - a); return clamp((f.y - f.x) / w, 0., 1.); }
+  float share(float x, float a, float b, float w) { vec2 e = x + vec2(-.5, .5) * w, f = floor(e) * (b - a) + clamp(fract(e) - a, 0., b - a); return mix(clamp((f.y - f.x) / w, 0., 1.), b - a, smoothstep(.7, 1.6, w)); }
   float inside(float a, float b, float x, float w) { float k = .5 / w; return clamp((x - a) * k + .5, 0., 1.) - clamp((x - b) * k + .5, 0., 1.); }   // straight ramps: called a hundred times, curved ones cost Windows seconds of translating
   float line(float x, float half_, float w) { return clamp((half_ - abs(x)) * .5 / w + .5, 0., 1.); }
   /** Finds where along its wall a place is: metres from one end, and the wall's length, or 0 if unknown. Corners are on whole tenths of a metre, which gives the wall's exact direction back: without that, bricks close by would tremble. */
