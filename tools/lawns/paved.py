@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Squares paved with stone inside the parks, such as those in front of the Metropolitan Museum and of Brooklyn Borough Hall, as ground of the kind PAVED (16) in site/data/l/. The city's map of the parks has only their outlines, lawns and courts, and what is grey and lies in a park was drawn as lawn.
 
-usage: python3 tools/lawns/paved.py WORK site/data      after pack.py and lots.py; what it added before goes first. Needs opencv; about a minute the first time, for its photos in WORK
+usage: python3 tools/lawns/paved.py WORK site/data      after pack.py and lots.py; what it added before goes first. Needs opencv; about a minute the first time, for its photos in WORK.
+       python3 tools/lawns/paved.py WORK site/data --tidy      only takes out pavement that doesn't lie in one of those parks
 
 Parks in Manhattan, and the squares in ALSO. Outlines of the parks: NYC Open Data y6ja-fw4f. Measured in the city's photo of 2016, which shows Manhattan in summer: paved is what is bright, without green or brown, at least 5 m wide and 150 m2 large, and not in any outline that l/ has already. What trees cover stays as it was.
 """
@@ -95,10 +96,24 @@ def find(work, park, taken, corner):
     return out
 
 
+def tidy(site, parks):
+    """Takes out what an earlier version of this tool found in the bare spring photo of the other boroughs: marshes, meadows and the floor of woods."""
+    all_ = shapely.union_all(parks).buffer(3); shapely.prepare(all_); n = area = 0
+    for f in sorted(os.listdir(f'{site}/l')):
+        v = json.load(open(f'{site}/l/{f}')); new = False
+        for k in v:
+            corner = np.array(k.split('_'), int) * CELL; shapes, *rest = read(v[k]); keep = [s for s in shapes if s[0] != PAVED or len(s[1][0]) > 2 and all_.intersects(shapely.Point(shapely.make_valid(shapely.Polygon(s[1][0] + corner)).representative_point()))]
+            if len(keep) == len(shapes): continue
+            n += len(shapes) - len(keep); area += sum(shapely.Polygon(r[0], [q for q in r[1:] if len(q) > 2]).area for kind, r in shapes if kind == PAVED and len(r[0]) > 2) - sum(shapely.Polygon(r[0], [q for q in r[1:] if len(q) > 2]).area for kind, r in keep if kind == PAVED); v[k] = write(keep, *rest); new = True
+        if new: open(f'{site}/l/{f}', 'w').write(json.dumps(v, separators=(',', ':')))
+    print(n, 'pieces of pavement outside the chosen parks gone,', round(area / 1e4, 1), 'hectares')
+
+
 if __name__ == '__main__':
     work, site = sys.argv[1:3]; os.makedirs(f'{work}/photo', exist_ok=True); os.makedirs(f'{work}/raw', exist_ok=True); raw = f'{work}/raw/parks.geojson'
     if not os.path.exists(raw): urllib.request.urlretrieve('https://data.cityofnewyork.us/resource/y6ja-fw4f.geojson?$limit=20000', raw)
     parks = [(shapely.make_valid(shapely.transform(shape(f['geometry']), metres)), f['properties']) for f in json.load(open(raw))['features'] if f['geometry']]; parks = [g for g, p in parks if p.get('landuse') not in WILD and ((p.get('parknum') or '?')[0] == 'M' or any(g.intersects(shapely.Point(x, y).buffer(r)) for x, y, r in ALSO))]; tree = shapely.STRtree(parks); n = area = 0
+    if '--tidy' in sys.argv: tidy(site, parks); sys.exit()
     for f in sorted(os.listdir(f'{site}/l')):
         v = json.load(open(f'{site}/l/{f}')); new = False
         for k in v:
