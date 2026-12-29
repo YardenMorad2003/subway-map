@@ -3,7 +3,7 @@
 // Every corner has a colour, what it is MADE of, and its place on its face (metres along, metres up), from which the shader draws ribs, windows, rungs and lattices, so that a crane costs a few hundred triangles.
 import { list, rgb } from './lists.js';
 
-export const MADE = { PAINT: 0, OWN: 1, GLASS: 2, STACK: 3, LATTICE: 4, TANK: 5, LID: 6, WATER: 7, CAR: 8, CARTOP: 9, BUS: 10, BUSTOP: 11, HEAP: 12, WINDOWS: 13, TUNNEL: 14, LAMP: 15, CONCRETE: 16, RED: 17, GRID: 18, PAD: 19, BANDS: 20, TRUSS: 21 };
+export const MADE = { PAINT: 0, OWN: 1, GLASS: 2, STACK: 3, LATTICE: 4, TANK: 5, LID: 6, WATER: 7, CAR: 8, CARTOP: 9, BUS: 10, BUSTOP: 11, HEAP: 12, WINDOWS: 13, TUNNEL: 14, LAMP: 15, CONCRETE: 16, RED: 17, GRID: 18, PAD: 19, BANDS: 20, WIRE: 21 };
 const M = MADE, { cos, sin, PI, hypot, abs, max, min } = Math, minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = hypot(...a) || 1; return a.map(v => v / l); };
 
 export class Kit {
@@ -98,6 +98,16 @@ const SHAPES = {
   /** Steel gates of a switchyard, 14 m wide and 11 m high, with their wires. */
   gate(k) { for (const z of [-7, 7]) k.beam([0, 0, z], [0, 11, z], .8, .8, '#8b908f', M.LATTICE); k.beam([0, 10.4, -7], [0, 10.4, 7], .9, .9, '#8b908f', M.LATTICE); for (const z of [-4.5, 0, 4.5]) { k.beam([0, 9.8, z], [0, 7.8, z], .22, .22, '#6b4a3c'); } }
   ,
+  /** A lattice mast of a high-voltage line, 34 m high, its arms across the line. */
+  pylon(k) {
+    const C = '#ffffff', L = M.OWN, t = k.fine ? .28 : .42, foot = 3.4, neck = .8; for (const a of [-1, 1]) for (const b of [-1, 1]) k.beam([a * foot, 0, b * foot], [a * neck, 21, b * neck], t, t, C, L); for (const a of [-1, 1]) for (const b of k.fine ? [-1, 1] : [0]) k.beam([a * neck, 21, b * neck], [a * .3, 34, b * .3], t, t, C, L);
+    for (const [y, w] of [[21.5, 7.6], [25.5, 6.4], [29.5, 5.2]]) for (const s of [-1, 1]) { k.beam([0, y, s * .6], [0, y + .3, s * w], t * .9, t * .9, C, L); k.beam([0, y + 2, s * .5], [0, y + .4, s * w], t * .6, t * .6, C, L); if (k.fine) k.beam([0, y + .2, s * w], [0, y - 1.6, s * w], .16, .16, '#5d4a40'); }
+    if (k.fine) for (const [y0, y1] of [[0, 7], [7, 13], [13, 17.5], [17.5, 21]]) { const r = y => foot + (neck - foot) * y / 21, [p, q] = [r(y0), r(y1)]; for (const s of [-1, 1]) { k.beam([-p, y0, s * p], [q, y1, s * q], .15, .15, C, L); k.beam([p, y0, s * p], [-q, y1, s * q], .15, .15, C, L); k.beam([s * p, y0, -p], [s * q, y1, q], .15, .15, C, L); k.beam([s * p, y0, p], [s * q, y1, -q], .15, .15, C, L); } }
+  },
+  /** Six wires from mast to mast, one metre long, hanging one metre; how much higher than the lowest two each pair is stands in `own`, since the sag is stretched. */
+  wire(k) { const n = k.fine ? 10 : 5; for (const [y, w] of [[0, 7.6], [4, 6.4], [8, 5.2]]) for (const z of [-w, w]) for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(j => { const t = j / n; return [t - .5, 1 - 4 * t * (1 - t), z]; }); k.quad([a[0], a[1], a[2] - .06], [b[0], b[1], b[2] - .06], [b[0], b[1], b[2] + .06], [a[0], a[1], a[2] + .06], '#33373a', M.WIRE, [y, 0, y, 0, y, 0, y, 0]); } },
+  /** A water tower: a ball on a stem that widens at the foot; one metre in radius and height. */
+  ball(k) { k.round(0, 0, [[0, .55], [.10, .28], [.55, .22], [.62, .5], [.70, .86], [.81, 1], [.90, .86], [.97, .5], [1, .02]], '#ffffff', M.OWN, k.fine ? 20 : 10); },
   /** A cabin of the tramway, red, hung from its trolley 7 m above. */
   cabin(k) { k.box(-3.3, 3.3, -9.2, -8.4, -1.95, 1.95, '#a8201f'); k.box(-3.3, 3.3, -8.4, -6.9, -1.95, 1.95, '#2a3338', M.GLASS); k.box(-3.3, 3.3, -6.9, -6.2, -1.95, 1.95, '#b3231f', 0, { below: true, top: '#d9dcd9' }); for (const s of [-1, 1]) k.beam([0, -6.2, s * .5], [0, -.3, s * .3], .28, .28, '#8c9192'); k.box(-2.9, 2.9, -.5, .2, -.95, .95, '#54595b'); }
 };

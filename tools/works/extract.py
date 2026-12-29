@@ -8,8 +8,8 @@ import osmium
 import osmium.filter
 
 KEYS = {'aeroway': None, 'aerialway': None, 'railway': {'rail', 'subway', 'light_rail', 'yard', 'turntable', 'platform', 'station'},
-        'man_made': {'crane', 'storage_tank', 'gasometer', 'silo', 'chimney', 'wastewater_plant', 'wastewater_basin', 'clarifier', 'container_terminal', 'works', 'pier', 'quay'}, 'landuse': {'railway', 'port', 'depot', 'harbour', 'industrial'},
-        'amenity': {'bus_station', 'ferry_terminal', 'bus_depot'}, 'power': {'plant', 'substation', 'transformer'}, 'industrial': None, 'water': {'wastewater', 'basin'}, 'building': {'storage_tank', 'silo', 'hangar', 'container', 'tank', 'digester', 'transportation', 'train_station'}}
+        'man_made': {'crane', 'storage_tank', 'gasometer', 'silo', 'chimney', 'water_tower', 'wastewater_plant', 'wastewater_basin', 'clarifier', 'container_terminal', 'works', 'pier', 'quay'}, 'landuse': {'railway', 'port', 'depot', 'harbour', 'industrial'},
+        'amenity': {'bus_station', 'ferry_terminal', 'bus_depot'}, 'power': {'plant', 'substation', 'transformer', 'line', 'tower'}, 'industrial': None, 'water': {'wastewater', 'basin'}, 'building': {'storage_tank', 'silo', 'hangar', 'container', 'tank', 'digester', 'transportation', 'train_station'}}
 X, Y = (lambda lon: round((lon + 73.95) * 84478, 2)), (lambda lat: round((lat - 40.73) * 111049, 2)); points = lambda nodes: [[X(n.lon), Y(n.lat)] for n in nodes if n.location.valid()]; out = []
 for o in osmium.FileProcessor(sys.argv[1]).with_locations().with_areas(osmium.filter.KeyFilter(*KEYS)).with_filter(osmium.filter.KeyFilter(*KEYS)):
     t = dict(o.tags)

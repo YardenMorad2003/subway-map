@@ -11,7 +11,7 @@ import { within } from './cull.js';
 
 const CELL = 500, TOP = 4200, { max, min, hypot, floor } = Math;   // metres: the squares of the lists; how high the camera may be
 /** For each kind: how near the detailed shape is used, how far it is drawn at all, and how high it is. */
-const REACH = { crane: [700, 9000, 90], gantry: [500, 4200, 25], stack: [0, 3600, 15], tank: [700, 7500, 30], basin: [600, 4500, 8], pool: [0, 4000, 4], car: [420, 3800, 5], wagon: [0, 3400, 5], tanker: [350, 3000, 5], engine: [350, 2600, 5], bus: [350, 2600, 4], trailer: [300, 2600, 5], carts: [450, 1100, 3], lift: [450, 1500, 6], fuel: [450, 1500, 4], chimney: [900, 9000, 160], heap: [500, 5000, 20], copter: [400, 1800, 5], pad: [0, 3000, 1], transformer: [400, 1800, 6], gate: [300, 1800, 12] };
+const REACH = { crane: [700, 9000, 90], gantry: [500, 4200, 25], stack: [0, 3600, 15], tank: [700, 7500, 30], basin: [600, 4500, 8], pool: [0, 4000, 4], car: [420, 3800, 5], wagon: [0, 3400, 5], tanker: [350, 3000, 5], engine: [350, 2600, 5], bus: [350, 2600, 4], trailer: [300, 2600, 5], carts: [450, 1100, 3], lift: [450, 1500, 6], fuel: [450, 1500, 4], chimney: [900, 9000, 160], heap: [500, 5000, 20], pylon: [380, 3600, 40], wire: [300, 1300, 40], ball: [500, 6000, 45], copter: [400, 1800, 5], pad: [0, 3000, 1], transformer: [400, 1800, 6], gate: [300, 1800, 12] };
 const NOISE = 'float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float cloudy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y); }';
 /** spot: x, z, direction, height of its foot; big: length, height, width; dye: its own colour and a number of its own. */
 const PLACE = `attribute vec4 spot, dye; attribute vec3 big; vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }`;
@@ -23,7 +23,7 @@ function painted(uniforms) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); placed(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint; attribute vec2 own; varying vec4 vTint, vDye; varying vec2 vOwn; varying vec3 vWhere, vBig, vShape, vUp;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(turned(normal / big));')
-      .replace('#include <begin_vertex>', 'vec3 transformed = turned(position * big) + vec3(spot.x, spot.w, spot.y); vTint = tint; vDye = dye; vOwn = own; vWhere = transformed; vBig = big; vShape = position; vUp = normal;');
+      .replace('#include <begin_vertex>', 'vec3 transformed = turned(position * big) + vec3(spot.x, spot.w, spot.y); vTint = tint; if (abs(tint.a * 255. - '+MADE.WIRE+'.) < .5) transformed.y += own.x * big.z; vDye = dye; vOwn = own; vWhere = transformed; vBig = big; vShape = position; vUp = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; varying vec4 vTint, vDye; varying vec2 vOwn; varying vec3 vWhere, vBig, vShape, vUp; vec3 reflected(vec3 r, float rough); ${NOISE}
       float bit(float x, float a, float b, float w) { return clamp((x - a) / w + .5, 0., 1.) * clamp((b - x) / w + .5, 0., 1.); }`)
       .replace('#include <color_fragment>', `

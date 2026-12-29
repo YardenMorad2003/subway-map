@@ -30,6 +30,7 @@ def find(poly, source, ways, high, name):
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]; p = Photo(min(xs) - 60, min(ys) - 60, max(xs) + 60, max(ys) + 60, 18, source); a = p.a.astype(np.float32); m = p.metre
     a = gaussian_filter(a, (.35, .35, 0)); top, low = a.max(2), a.min(2); lum = a.mean(2); sat = (top - low) / np.maximum(top, 1); base = np.median(lum[(sat < .12)]); print(name, a.shape, 'asphalt', round(float(base)))
     green = (a[..., 1] > a[..., 0] * 1.02) & (a[..., 1] > a[..., 2] * 1.02) & (sat < .35); box = ((sat > .23) & (lum > 48) & ~(green & (sat < .22)) & ~((a[..., 2] >= top - 1) & (lum < 62))) | (lum > base + 58)
+    box &= ~((lum < .52 * base) & (a[..., 2] >= top - 6))   # shade is dark and blue
     n = int(17 / m); big = maximum_filter(minimum_filter((lum > base + 45).astype(np.uint8), n), int(n * 1.25)); box &= big == 0; soft = box.astype(np.float32)   # large white roofs are no boxes
     cx, cy, R = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, math.hypot(max(xs) - min(xs), max(ys) - min(ys)) / 2 + 20; step = .5; best = []
     def lay(deg, both=False):
@@ -38,10 +39,9 @@ def find(poly, source, ways, high, name):
         for long in (L, L // 2) if both else (L,):
             f = lambda z: uniform_filter1d(uniform_filter1d(z, long, axis=1), W, axis=0); cover = f(M); mean = [f(z) for z in C]; res += [cover, mean, np.sqrt(sum(uniform_filter1d((uniform_filter1d(z, W, axis=0) - k) ** 2, long, axis=1) for z, k in zip(C, mean)))]
         return res
-    if ways is None:
-        t = []
-        for d in range(0, 180, 6): _, _, cover, _, spread = lay(d); t.append((float(((cover > .8) & (spread < 34)).mean()), d))
-        t.sort(reverse=True); ways = [t[0][1]]; ways += [d for s, d in t[1:] if min(abs(d - e) % 180 for e in ways) > 20 and min(180 - abs(d - e) % 180 for e in ways) > 20 and s > t[0][0] * .35][:1]; print('  directions', ways, [(round(s, 4), d) for s, d in t[:6]])
+    if ways is None:   # the long sides of the boxes make most of the edges in the picture
+        gx, gy = np.gradient(gaussian_filter(lum, .8), axis=1), -np.gradient(gaussian_filter(lum, .8), axis=0); u, v = np.meshgrid(np.arange(a.shape[1]), np.arange(a.shape[0])); near = maximum_filter(soft, 5) > 0; strong = np.hypot(gx, gy) * near; along = (np.degrees(np.arctan2(gy, gx)) + 90) % 180; hist = np.bincount((along * 2).astype(int).ravel() % 360, np.minimum(strong, 60).ravel() ** 2, 360); hist = np.convolve(np.r_[hist[-6:], hist, hist[:6]], np.ones(13) / 13, 'same')[6:-6]
+        ways = [int(hist.argmax()) / 2]; rest = hist * (np.minimum(np.abs(np.arange(360) / 2 - ways[0]), 180 - np.abs(np.arange(360) / 2 - ways[0])) > 20); ways += [int(rest.argmax()) / 2] if rest.max() > hist.max() * .3 else []; print('  directions', ways)
     layers = []
     for d in ways:   # the exact direction
         tries = [(float(((c := lay(d + e))[2] > .82).__and__(c[4] < 30).mean()), d + e) for e in (-2, -1, 0, 1, 2)]; d = max(tries)[1]; layers.append((d, *lay(d, True)))

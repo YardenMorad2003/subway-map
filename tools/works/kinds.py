@@ -13,7 +13,7 @@ from scipy.spatial import cKDTree
 
 from by_eye import CRANES, HEAPS, TRAM
 from photo import Photo
-from plain import boxes
+from plain import boxes, shapes
 from trains import A_LINES, KIND, source
 
 CELL = 500; TALL = .25; chance = lambda *v: math.sin(sum(a * b for a, b in zip(v, (12.9898, 78.233, 37.719)))) * 43758.5453 % 1; tone = lambda c: '#%02x%02x%02x' % tuple(max(0, min(255, int(v))) for v in c); rgb = lambda s: [int(s[i:i + 2], 16) for i in (1, 3, 5)]
@@ -40,19 +40,22 @@ def tanks(osm, site):
     out, cells = [], defaultdict(list)
     for o in osm:
         t = o[2]
-        if not (t.get('man_made') in ('storage_tank', 'gasometer', 'silo') or t.get('building') in ('storage_tank', 'silo', 'tank', 'digester')) or o[0] == 'n' or t.get('location') in ('roof', 'underground'): continue
+        if not (t.get('man_made') in ('storage_tank', 'gasometer', 'silo') or t.get('building') in ('storage_tank', 'silo', 'tank', 'digester')) or o[0] == 'n' or t.get('location') in ('roof', 'underground') or t.get('water') == 'wastewater': continue
         g = shape(o)
         if g is None or g.area < 6 or 4 * math.pi * g.area / g.length ** 2 < .86: continue
         r = math.sqrt(g.area / math.pi); h = height(t) or (r * 1.6 if r < 3 else 9.5 if r < 5 else 11.5 if r < 9 else 13.5 if r < 20 else 14.6); x, y = g.centroid.x, g.centroid.y; cells[int(x // 700), int(y // 700)].append((x, y, r + .12, h + .15, t))
+    open_ = shapely.STRtree([shape(o) for o in osm if (o[2].get('water') == 'wastewater' or o[2].get('man_made') == 'wastewater_basin') and o[0] != 'n' and len(ring(o)) > 3])   # basins mapped twice
+    for k in cells: cells[k] = [v for v in cells[k] if not len(open_.query(shapely.Point(v[:2]), 'within'))]
     known = cKDTree([v[:2] for l in cells.values() for v in l])
     for x, y, w, _, _, h in crowds(site):
         if known.query((x, y))[0] > w * .2: cells[int(x // 700), int(y // 700)].append((x, y, w * .2 + .2, max(6 if w < 25 else 10, h * TALL), {}))
     for (i, j), l in cells.items():
+        if not l: continue
         src = source(i * 700 + 350, j * 700 + 350); p = Photo(min(v[0] for v in l) - 5, min(v[1] for v in l) - 5, max(v[0] for v in l) + 5, max(v[1] for v in l) + 5, 18, src) if src else None
         for x, y, r, h, t in l:
             c = (205, 206, 200)
             if p:
-                a = np.linspace(0, 2 * math.pi, 40, False); q = np.concatenate([p.at(x + np.cos(a) * r * f, y + np.sin(a) * r * f) for f in (.25, .5, .7)]); c = np.median(q[np.argsort(q.sum(1))][len(q) // 3:], 0); lum = c.mean(); c = lum + (c - lum) * min(1.1, 34 / max(np.ptp(c), 1)); c = c * (min(max(lum, 95) * 1.06, 222) / max(lum, 1))   # a tank's paint is never loud
+                a = np.linspace(0, 2 * math.pi, 40, False); q = np.concatenate([p.at(x + np.cos(a) * r * f, y + np.sin(a) * r * f) for f in (.25, .5, .7)]); c = np.median(q[np.argsort(q.sum(1))][len(q) // 3:], 0); lum = c.mean(); c = lum + (c - lum) * min(1, 26 / max(np.ptp(c), 1)); c = c * (min(max(lum, 95) * 1.06, 222) / max(lum, 1))   # a tank's paint is never loud
             out.append((x, y, chance(x, y) * 6.28, r, h, r, 0, tone(np.round(np.asarray(c) / 8) * 8), chance(x, y, 3)))
     return out
 
@@ -97,10 +100,11 @@ def yards(found, site):
     """Stacks of containers, and the cranes on wheels that stand over them."""
     stacks, cranes = [], []; near = np.array([c[:2] for c in CRANES]); ring_ = lambda r: np.cumsum(np.array(r, float).reshape(-1, 2), 0) / 10; land = shapely.union_all([shapely.make_valid(shapely.Polygon(ring_(p[0]), [ring_(h) for h in p[1:]])) for p in json.load(open(site + '/base.json'))['land']]).buffer(-3); shapely.prepare(land)
     for name, l in found.items():
+        q = np.array([v[:2] for v in l]); roofs = shapely.STRtree(shapes(site, *q.min(0) - 60, *q.max(0) + 60)); within = set(roofs.query(shapely.points(q), 'within')[0].tolist()); l = [v for i, v in enumerate(l) if i not in within and not (sum(v[4]) < 225 and v[4][2] >= v[4][0])]   # a white roof or dark shade is no box
         for x, y, d, tiers, c, long in l:
             a = math.radians(d)
             if np.hypot(*(near - (x, y)).T).min() < 30 or not land.contains(shapely.Point(x, y)): continue
-            v = np.asarray(c, float); lum = v.mean(); v = (lum + (v - lum) * 1.7) * (.80 if v.max() - v.min() > 30 else .95); stacks.append((x, y, a, long, tiers * 2.6, 2.44, 0, tone(np.round(v / 16) * 16), chance(x, y)))
+            v = np.asarray(c, float); lum = v.mean(); v = (lum + (v - lum) * 1.5) * (.80 if v.max() - v.min() > 30 else .95); stacks.append((x, y, a, long, tiers * 2.6, 2.44, 0, tone(np.round(v / 16) * 16), chance(x, y)))
         if name in ('newark', 'apm', 'bayonne', 'howland'):
             some = sorted((s for s in l if s[3] > 1), key=lambda s: chance(s[0], s[1], 7)); put = []
             for x, y, d, *_ in some:
@@ -131,6 +135,24 @@ def power(osm):
             if r > 9 or h < 9: continue
             k = chance(x, y); chimneys.append((x, y, k * 6, r, h, r, 0, '#8f6a55' if h < 45 and k < .6 else '#aaa79e' if k < .85 else '#c9c8c2', .8 if h > 75 and k > .3 else .2))
     return gates, boxes, chimneys
+
+
+def lines(osm):
+    """High-voltage lines: the towers that volunteers mapped, wires between them. Water towers."""
+    pylons, wires, bulbs, seen = [], [], [], set(); masts = {(round(o[3][0][0]), round(o[3][0][1])) for o in osm if o[0] == 'n' and o[2].get('power') == 'tower'}
+    for o in osm:
+        t = o[2]
+        if t.get('power') == 'line' and o[0] in 'wa' and t.get('location', 'overhead') == 'overhead':
+            p = o[3]; high = 24 if (lambda v: v.isdigit() and int(v) < 100000)(t.get('voltage', '').split(';')[0]) else 34
+            for i, (x, y) in enumerate(p):
+                a, b = p[max(0, i - 1)], p[min(len(p) - 1, i + 1)]; h = math.atan2(b[1] - a[1], b[0] - a[0]); at = (round(x / 6), round(y / 6)); k = chance(x, y)
+                if at not in seen and (round(x), round(y)) in masts: seen.add(at); pylons.append((x, y, h, high / 34, high / 34, high / 34, 0, '#8e9391' if k < .7 else '#6f6a62', k))
+                if i: (u, v) = p[i - 1]; l = math.dist((u, v), (x, y)); sag = max(1.5, l * l / 5200); wires.append(((x + u) / 2, (y + v) / 2, math.atan2(y - v, x - u), l, sag, high / 34, max(3, high * .72 - sag), '#33373a', k)) if 20 < l < 900 else None
+        if t.get('man_made') == 'water_tower':
+            x, y = middle(o)
+            if math.dist((x, y), (1468, 12497)) < 50 or math.dist((x, y), (-5939, 4947)) < 50 or any(math.dist((x, y), q[:2]) < 12 for q in bulbs): continue   # two towers of stone, no steel balls
+            g = shape(o) if o[0] != 'n' else None; k = chance(x, y); r = min(13, max(5, math.sqrt(g.area / math.pi))) if g is not None and g.area > 30 else 7 + 3 * k; h = height(t) or 26 + 14 * k; bulbs.append((x, y, k * 6, r, h, r, 0, '#cfd8dc' if k < .7 else '#a9c2cf', k))
+    return pylons, wires, bulbs
 
 
 def flyers(osm):
@@ -170,7 +192,7 @@ def write(items):
 
 
 def kinds(osm, fields, stacked, found, buses, site):
-    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); carts = service(fields)
-    all_ = dict(crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pad=pads, copter=copters, heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
+    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); pylons, wires, bulbs = lines(osm); carts = service(fields)
+    all_ = dict(crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=tanks(osm, site), basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
     return {k: write(v) for k, v in all_.items() if v}, dict(at=TRAM[0], high=TRAM[1])
