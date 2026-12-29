@@ -89,7 +89,7 @@ def exchange_place():
     dark = W('58758c', '3d5a70', '4a667c', bay=1.5, floor=3.05, x=(.05, .95), y=(.18, .97), gloss=1, shine=.35, vary=.45); mid = W('c6baa2', '42505a', bay=4.2, floor=4.4, x=(.12, .88), y=(.14, .88), deep=.5)
     out.append(built('55 Hudson Street', (27.2, mid), (189, dark), panes('9fb2bd', '587b90', floor=5, bay=1.5)))   # opens in 2027; stood here as one block as wide as its lot
     out.append(built('Vantage, second tower', (18, W('a89f90', '414d55', bay=4, floor=4.4, x=(.12, .88))), W('7f929d', '56758a', '6a8293', bay=1.5, floor=3.05, x=(.04, .96), y=(.2, .96), gloss=1, shine=.3)))
-    out.append(built('International Financial Center', (9, W('c9c6bd', '3b464c', bay=4.6, floor=4.4, x=(.1, .9))), (85, bands('dfddd6', '3f5a6c', floor=3.9, bay=1.6, y=(.4, .84), gloss=.9)), W('dedcd5', '30383c', bay=7, floor=7, x=(.14, .86), y=(.3, .62), deep=.8)))
+    out.append(built('International Financial Center', (9, W('d0c7b2', '3b464c', bay=4.6, floor=4.4, x=(.1, .9))), (85, W('dcd3be', '3a464e', floor=3.9, bay=5.2, x=(.08, .92), y=(.46, .78), gloss=.85, deep=.2)), W('dcd3be', '30383c', bay=7, floor=7, x=(.14, .86), y=(.3, .62), deep=.8)))
     out.append(built('351 Marin Boulevard', (24, W('8f8a80', '414d55', bay=4, floor=4., x=(.12, .88))), W('9aa3a6', '56707f', '7f8d93', bay=2.9, floor=3.05, x=(.1, .9), y=(.16, .92), gloss=.95, shine=.2)))
     out.append(built('Paulus Hook Towers', (5, W('b9ad98', '39434a', bay=4, floor=4.6)), W('c4ae8d', '454d50', bay=3.3, floor=2.8, x=(.18, .82), y=(.3, .84), deep=.4))); out.append(built('Warren Street lofts', (5, W('c9bb9e', '3e474b', bay=4, floor=4.6)), brick('96513e', '434e54', bay=3.6, floor=3.3, x=(.16, .84), y=(.2, .84))))
     return out
