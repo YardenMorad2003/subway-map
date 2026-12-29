@@ -11,7 +11,7 @@ import { ALONE, BOX, BRAKE, BUS, CAR, CELL, COME, HOUR, LEAVE, MANY, PATCH, PULL
 const FILES = 6, { min, max, floor, hypot } = Math;
 const LEAST = 45;   // metres: how near the cars come that nobody else draws, see ALONE
 /** top, near, middle, far: how high the camera may be, and how far each form reaches, in metres. room: how many parked cars, and hops of the traffic, fit in the list of each form. cells: how many squares are kept. Phones get half of it, 0.9 megabytes of lists. */
-const WIDE = { top: 1900, near: 560, middle: 1250, far: 2700, room: [[2600, 2400], [9000, 7000], [22000, 20000]], cells: 14 }, SLIM = { top: 1400, near: 260, middle: 800, far: 2200, room: [[700, 600], [4000, 3000], [11000, 9000]], cells: 6 };
+const WIDE = { top: 1900, near: 500, middle: 1000, far: 2700, room: [[2600, 2400], [9000, 7000], [22000, 20000]], cells: 14 }, SLIM = { top: 1400, near: 260, middle: 800, far: 2200, room: [[700, 600], [4000, 3000], [11000, 9000]], cells: 6 };
 /** Shapes: length, width, height of the bonnet, height of the roof; then where the cabin begins and ends on the bonnet's height and on the roof's, in parts of the length. Those of a van or truck are its box. */
 const SHAPES = { [CAR]: [4.75, 1.84, .98, 1.46, -.41, .21, -.26, .05], [SUV]: [4.75, 1.96, 1.10, 1.74, -.485, .23, -.42, .06], [VAN]: [5.8, 2.06, 1.30, 2.45, -.5, .33, -.495, .21], [BOX]: [7.5, 2.5, 1.95, 3.35, -.5, .20, -.5, .20], [BUS]: [12.1, 2.6, 1.25, 3.1, -.5, .5, -.495, .492] };
 /** Colours of private cars, and of vans and trucks, as shares. A lot between 0 and 1 finds its place in the list. */
@@ -45,7 +45,7 @@ const PLACE = `vec2 at = spot.xy; float look = spot.w, one = luck(spot.x * .37 +
   vec3 objectNormal = normalize(vec3(normal.x * on.x - normal.z * on.y, normal.y, normal.x * on.y + normal.z * on.x));`;
 const PAINT = `float part = mod(floor(vOn.w), 16.), night = 1. - uDay, alpha = vShow; bool goes = vOn.w > 16.; vec3 base = vPaint, glow = vec3(0.); if (alpha < .01) discard;
   vec3 pane = mix(vec3(.018, .021, .025), uHaze, .10 * uDay);
-  if (part == ${SHADE}.) { vec2 e = abs(vec2(vOn.x * 2., vOn.y)); float soft = (1. - smoothstep(.72, 1., e.x)) * (1. - smoothstep(.55, 1., e.y)); base = vec3(0.); alpha *= soft * .62; if (goes && night > .5) { glow = vec3(1., .86, .62) * .34; alpha *= (.5 - vOn.x) * .8; } }
+  if (part == ${SHADE}.) { vec2 e = abs(vec2(vOn.x * 2., vOn.y)); float soft = (1. - smoothstep(.72, 1., e.x)) * (1. - smoothstep(.55, 1., e.y)); base = vec3(0.); alpha *= soft * .62; if (goes && night > .5) { glow = vec3(1., .90, .70) * 1.15; alpha *= (.5 - vOn.x) * .62; } }
   else if (part == ${GLASS}.) { if (vKind < 1.5 || vKind > 3.5) base = pane; else if (vKind < 2.5 && vOn.x > .12) base = pane; }
   else if (part == ${FLAT}.) {   // windscreen, roof and rear window, from above
     vec4 c = uCabin[int(vKind + .5)]; float x = vOn.x, in_ = step(c.x, x) * step(x, c.y); if (vKind < 1.5) base = mix(base, mix(pane, vPaint, step(c.z, x) * step(x, c.w) * step(abs(vOn.y), .80)), in_ * step(abs(vOn.y), .93)); else if (vKind < 2.5 && x > c.w && x < c.y) base = pane; else if (vKind < 3.5 && x > c.y && x < c.y + .025) base *= .15; }
