@@ -178,7 +178,7 @@ async function cuts(url) { if (!/wide\.json$/.test(url)) return null; const all 
 let materials = null; const spans = new Map();
 /** What stands on this square's hand-drawn buildings, or null where the scan of roofs was not read. */
 let standing = null; const onTowers = async (looks, cell) => { const f = await (standing ||= load(looks.replace('looks.json', 'tops.json')).catch(() => ({}))); return f[cell] ? readTops(await unzip(f[cell])) : null; };
-const shaped = async (raw, cell, from, few, lanes) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && curbs(lanes))); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
+const shaped = async (raw, cell, from, few, lanes) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && [curbs(lanes, false), curbs(lanes, true)])); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));
 /** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
