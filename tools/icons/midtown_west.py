@@ -39,12 +39,25 @@ def post(c): return shone(c, lambda m: m * .5 if m < .4 else .2 + (m - .4) * 1.1
 def real(c, kind=1): return ''.join(f'{round(v):02x}' for v in true([[int(c[i:i + 2], 16) for i in (0, 2, 4)]], [kind])[0])   # what a colour named as it looks in full sun really gives back; famous-kit.js does the same with its colours
 
 
+CASTS = dict(charcoal=((1., 1., 1.06), .72, .5), bronze=((1.3, .95, .68), .66, .45), teal=((.68, 1.08, 1.02), .85, .75), grey=((.96, 1., 1.05), .92, .66), silver=((.95, 1., 1.06), 1.3, .8))   # the colour a glass has of its own: red, green and blue against each other, how light, how much it mirrors. Without it all glass takes the blue of the sky, and the towers look alike from the air
+CAST = {name: c for c, names in dict(   # by what I know of each tower, not measured
+    charcoal='b1633, six1155, roche, stevens, ts11, sky, macklowe, yards55, random, six1325', bronze='six1166, b888, the set, fifth650, moxy, museum tower', teal='orion, atelier, mima, b785, random high',
+    grey='ts5, ts4 glass, eugene, six1285, ts11 glass, javits, eventi, cassa, aro, helena, b745', silver='gem, fifth660, bryant7, mw5, baccarat').items() for name in names.split(', ')}
+
+
+def cast(name, c, much=1.):
+    """The colour c with the cast of that glass; much: 0 keeps the colour, 1 replaces it, at the same lightness but for the cast's own."""
+    if name not in CAST or not c: return c
+    tint, light, _ = CASTS[CAST[name]]; v = np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2; m = v @ (.3, .59, .11); t = np.array(tint) / (np.array(tint) @ (.3, .59, .11)) * m
+    return ''.join(f'{round(255 * min(x, 1.) ** (1 / 2.2)):02x}' for x in (v + (t - v) * much) * (1 + (light - 1) * much))
+
+
 def style(name, wall, glass='20262c', sill=None, twin=False, **k):
     """Adds a wall, in the light and dark it has on a real street. twin: it also stands in detail in site/js/famous-*.js and keeps the colour it has there."""
     if twin: return strong(name, real(wall), real(glass, 3), sill and real(sill), **k)
     if k.get('kind') == 'solid': return strong(name, wall, glass, sill, **k)
-    if k.get('gloss', .7) >= .95: return strong(name, post(wall), pane(glass), sill and post(sill), **k)
-    f = lambda c: soot(calm(c)); return strong(name, f(wall), pane(glass), sill and f(sill), **k)
+    f = post if k.get('gloss', .7) >= .95 else lambda c: soot(calm(c)); k = {**k, 'gloss': k.get('gloss', .7) * (CASTS[CAST[name]][2] if name in CAST else 1)}
+    return strong(name, cast(name, f(wall), .5), cast(name, pane(glass)), sill and cast(name, f(sill), .75), **k)
 
 
 def look(name, *a, **k): return name if name in NAMES else style(name, *a, **k)   # walls that several buildings share
@@ -217,9 +230,16 @@ def langham():
     b.faces = [(s, lean(p)) for s, p in b.faces]; return b
 
 
+def curved(blocks):
+    """Joins the parts that reach the top and takes the small steps out of their outline: an inner corner with a short side next to it goes, the outer ones stay. The lower part beside it gives way."""
+    top = max(q[2] for q in blocks); high = [q for q in blocks if q[2] == top]; g = shapely.union_all([q[0].buffer(.05, join_style='mitre') for q in high]).buffer(-.05, join_style='mitre').simplify(.1)
+    p = shapely.get_coordinates(shapely.geometry.polygon.orient(g).exterior)[:-1]; e = np.roll(p, -1, 0) - p; b = np.roll(e, 1, 0); inner = b[:, 0] * e[:, 1] - b[:, 1] * e[:, 0] < 0; short = np.minimum(np.hypot(*e.T), np.hypot(*b.T)) < 2.6
+    new = shapely.Polygon(p[~(inner & short)]); return [(new, *high[0][1:])] + [(q[0].difference(new), *q[1:]) for q in blocks if q[2] < top]
+
+
 def hsbc():
-    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below)."""
-    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: [(*q[:7], 'a', 'a') for q in l], title='452 Fifth Avenue (HSBC Tower)')
+    """452 Fifth Avenue: a tower of dark glass by Attia & Perkins, 1985, nearly black from the air, bent around the Knox Hat Building of 1902 (drawn below). The volunteers drew the curve toward the library as a staircase; curved() joins its outer corners."""
+    glass = strong('hsbc', '343231', '16181a', '1f1f1f', bay=1.5, floor=3.85, kind='bands', x=(.04, .96), y=(.3, .95), gloss=.4, vary=.6); return parted('HSBC Tower', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else glass, AREA, change=lambda l: same(curved(l)), title='452 Fifth Avenue (HSBC Tower)')
 
 
 def hutton():
@@ -265,13 +285,13 @@ def screened(b, edge, white, fold=None):
 
 def times_square_tower():
     """7 Times Square, SOM, 2004: dark blue-green glass with the braces showing as many fine diagonals; a screen of white metal around the machines whose lower edge falls toward Broadway, and above it an open triangle of white trusses. Outline and heights are volunteers'; how the lines and the screen run is read from pictures from the air."""
-    glass = strong('tst', '4b5c60', '15272d', '34474c', bay=1.52, floor=4.05, x=(.05, .95), y=(.24, .97), shine=.35, gloss=1, vary=1.); line = look('tst line', '77868a', kind='solid', shine=.2); white = slatted('white screen', 'cfd1d1', .72, 1.35, .45); frame = strong('white truss', 'c9cccc', '6a7073', 'b0b4b4', bay=6.5, floor=13., kind='net', every=13., thick=.07, x=(0, 1), y=(.05, 1), gloss=.1, vary=.1)
+    glass = strong('tst', '4b5c60', '15272d', '34474c', bay=1.52, floor=4.05, x=(.05, .95), y=(.24, .97), shine=.35, gloss=1, vary=1.); line = look('tst line', '46565a', kind='solid', shine=.3); white = slatted('white screen', 'cfd1d1', .72, 1.35, .45); frame = strong('white truss', 'c9cccc', '6a7073', 'b0b4b4', bay=6.5, floor=13., kind='net', every=13., thick=.07, x=(0, 1), y=(.05, 1), gloss=.1, vary=.1)
     b = parted('Times Square Tower', lambda z, n, c, lo, hi, a, tag, slope: (False if z > 220 else None) if up(n) or slope and abs(n[2]) > .5 else frame if hi > 218.5 else glass, AREA, change=same, title='Times Square Tower (7 Times Square)')
     screened(b, lambda q: 211 - 20 * (q[0] + 19) / 38.5, white, line)
     for p, q, out in (((-19, -29.1), (19.4, -28.8), (0, -1)), ((20.4, -27.3), (5.4, 27.4), (.96, .27)), ((-20.7, 27.3), (-20.4, -27.6), (-1, 0)), ((3.6, 29.1), (-19.6, 28.9), (0, 1))):
         p, q = np.array(p) + np.array(out) * .3, np.array(q) + np.array(out) * .3; fall = .24 * np.hypot(*(q - p))
-        for z in np.arange(26, 184, 11.5): b.face([(*p, z + fall), (*q, z), (*q, z + .45), (*p, z + fall + .45)], line)
-        for z in np.arange(32, 170, 46): b.face([(*p, z), (*q, z + 1.6 * fall), (*q, z + 1.6 * fall + .45), (*p, z + .45)], line)
+        for z in np.arange(26, 184, 11.5): b.face([(*p, z + fall), (*q, z), (*q, z + .32), (*p, z + fall + .32)], line)
+        for z in np.arange(32, 170, 46): b.face([(*p, z), (*q, z + 1.6 * fall), (*q, z + 1.6 * fall + .32), (*p, z + .32)], line)
     return b
 
 
