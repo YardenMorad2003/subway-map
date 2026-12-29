@@ -3,9 +3,9 @@ import test from 'node:test'; import assert from 'node:assert'; import fs from '
 const read = f => JSON.parse(fs.readFileSync(new URL('../site/data/' + f, import.meta.url)));
 test('cuts.json: every cut has a floor below the ground, walls outside its floor and bridges inside its length', () => {
   const { runs } = read('cuts.json'); assert.ok(runs.length >= 20);
-  for (const [half, v, bridges, ends] of runs) {
-    assert.ok(half === 4.4 || half === 8.6); assert.equal(v.length % 9, 0); assert.ok(v.length >= 36); assert.equal(bridges.length % 3, 0); assert.equal(ends.length, 2); let deep = 0;
-    for (let i = 0; i < v.length; i += 9) { const [, , d, fl, tl, fr, tr, ll, lr] = v.slice(i, i + 9); deep = Math.max(deep, d); assert.ok(d >= 0 && d <= 90); assert.ok(fl >= half * 10 && fr >= half * 10); assert.ok(tl === 0 || tl > fl); assert.ok(tr === 0 || tr > fr); assert.ok(ll >= 0 && ll <= 250 && lr >= 0 && lr <= 250); }
+  for (const [half, v, bridges, ends, kind = 0, lanes] of runs) {   // kind 2: a sunken highway, with its carriageways
+    assert.ok(kind === 2 ? half > 2 && half < 25 && lanes.length === v.length / 9 * 6 : half === 4.4 || half === 8.6); assert.equal(v.length % 9, 0); assert.ok(v.length >= 36); assert.equal(bridges.length % 3, 0); assert.equal(ends.length, 2); let deep = 0;
+    for (let i = 0; i < v.length; i += 9) { const [, , d, fl, tl, fr, tr, ll, lr] = v.slice(i, i + 9); deep = Math.max(deep, d); assert.ok(d >= 0 && d <= 90); assert.ok(kind === 2 ? fl > 0 && fr > 0 : fl >= half * 10 && fr >= half * 10); assert.ok(tl === 0 || tl > fl); assert.ok(tr === 0 || tr > fr); assert.ok(ll >= 0 && ll <= 250 && lr >= 0 && lr <= 250); }
     assert.ok(deep >= 40); for (let k = 0; k < bridges.length; k += 3) assert.ok(bridges[k] > 0 && bridges[k] < v.length / 9 * 20 && bridges[k + 1] > 2 && Math.abs(bridges[k + 2]) <= 1.2);
   }
 });
