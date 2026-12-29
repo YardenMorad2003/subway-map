@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def colour(rgb, by=1.):
     """A plain style in about this colour (linear numbers), one of a few hundred for the whole city."""
-    v = [int(np.clip(round(c ** (1 / 2.2) * 255), 0, 255)) for c in shared(np.asarray(rgb) * by)]; return plain(''.join(f'{q:02x}' for q in v))
+    v = [int(np.clip(round(c ** (1 / 2.2) * 255), 0, 255)) for c in shared(np.asarray(rgb) * by, 14)]; return plain(''.join(f'{q:02x}' for q in v))
 
 
 def plain(hex_, **q):
