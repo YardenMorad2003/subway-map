@@ -51,6 +51,31 @@ const ROADS = [
   { arches: 19.8, paint: '#78827c', wide: 17, path: [[-938, 9655, 21], [-922, 9683, 24], [-903, 9719, 24], [-875, 9769, 24], [-826, 9857, 23], [-788, 9926, 21], [-749, 9996, 18], [-736, 10020, 13.5]] },
   { paint: '#4c5852', wide: 27, path: [[-990, 9756, 6], [-925, 9841, 8], [-845, 9958, 10], [-801, 10021, 9], [-758, 10090, 9], [-715, 10165, 10]] },
 ];
+/** The swing bridges over the Harlem River: a truss on each side of the road that turns on a round pier in the middle of the river. a, b: the ends of the turning span on the map, from the lanes and river piers of bridges.json;
+ *  h: the deck, half: from the road's middle to a truss. Known: place, length, height of the deck. By eye and from memory of each bridge: the outline of the truss (`top`: metres above the deck at the ends and in the middle;
+ *  `curve`: a bowed top chord instead of a peaked one) and its paint. The trusses do not turn. */
+const SWING = [
+  { name: 'Willis Avenue', a: [1756, 8145], b: [1850, 8207], h: 11, half: 10.5, top: [7.5, 15], curve: 1, paint: '#7c8a90' },
+  { name: 'Third Avenue', a: [1420, 8581], b: [1534, 8647], h: 10.5, half: 11.5, top: [8, 12], curve: 1, paint: '#6e7a84' },
+  { name: 'Madison Avenue', a: [1366, 9345], b: [1462, 9342], h: 9.6, half: 10.5, top: [7.5, 17], paint: '#878c84' },
+  { name: '145th Street', a: [1378, 9939], b: [1496, 9940], h: 10.6, half: 11.5, top: [8, 13], curve: 1, paint: '#6b7e8e' },
+  { name: 'Macombs Dam', a: [1300, 10888], b: [1428, 10901], h: 10.5, half: 8.6, top: [8, 20], paint: '#8c897f' },
+];
+function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
+  const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
+  const top = s => { const u = abs(2 * s / L - 1); return r.h + r.top[0] + (r.top[1] - r.top[0]) * (r.curve ? 1 - u * u : 1 - u); }, low = r.h - .5, at = Array.from({ length: n + 1 }, (_, k) => L * k / n); g.color(r.paint, STEEL);
+  for (const q of [-1, 1]) for (let k = 0; k <= n; k++) {
+    const s = at[k], o = q * r.half; g.bar(spot(s, o, low), spot(s, o, top(s)), .55, .55, fwd, false, !fine); if (!k) continue; const z = at[k - 1];
+    g.bar(spot(z, o, top(z)), spot(s, o, top(s)), .6, .8, null, false, false); g.bar(spot(z, o, low), spot(s, o, low), .6, 1.1, null, false, false);
+    if (k <= n / 2) g.bar(spot(z, o, low), spot(s, o, top(s)), .4, .4, null, false); else g.bar(spot(z, o, top(z)), spot(s, o, low), .4, .4, null, false);   // diagonals lean to the middle, where the span hangs from its tower
+    if (fine && top(s) - r.h > 9 && top(z) - r.h > 9) { if (k <= n / 2) g.bar(spot(z, o, top(z)), spot(s, o, low), .3, .3, null, false); else g.bar(spot(z, o, low), spot(s, o, top(s)), .3, .3, null, false); }
+  }
+  for (let k = 0; k <= n; k++) { const s = at[k]; if (top(s) - r.h < 6.2) continue; g.bar(spot(s, -r.half, top(s)), spot(s, r.half, top(s)), .45, .6, fwd, false, false); if (fine && k) { const z = at[k - 1]; g.bar(spot(z, k % 2 ? -r.half : r.half, top(z)), spot(s, k % 2 ? r.half : -r.half, top(s)), .3, .3, null, false); }
+    if (k === 0 || k === n || k === n / 2) for (const q of [-1, 1]) g.bar(spot(s, q * r.half, top(s)), spot(s, q * (r.half - 3), top(s) - 2.6), .4, .4, fwd, false); }   // struts across the top, and knee braces at the portals
+  g.color('#9a968c', CONCRETE); const m = 8, R = min(r.half, 8.5); for (let k = 0; k < m; k++) { const a = k / m * 2 * Math.PI, b = (k + 1) / m * 2 * Math.PI, c = (u, h) => spot(L / 2 + R * Math.cos(u), R * Math.sin(u), h), v = (a + b) / 2; g.face([c(a, -1), c(b, -1), c(b, low - 1.2), c(a, low - 1.2)], [tx * Math.cos(v) - ty * Math.sin(v), 0, -(ty * Math.cos(v) + tx * Math.sin(v))], [[a * R, 0], [b * R, 0], [b * R, low], [a * R, low]], low); }   // the round pier it turns on
+  g.color(r.paint, STEEL, .8); g.bar(spot(L / 2 - R, 0, low - .9), spot(L / 2 + R, 0, low - .9), R * 1.6, .7, side, true, false);
+}
+
 /** How far x, y lies from the middle of a road of ROADS. */
 const off = (r, x, y) => { let d = 1e9; for (let i = 1; i < r.path.length; i++) { const a = r.path[i - 1], b = r.path[i], dx = b[0] - a[0], dy = b[1] - a[1], k = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); d = min(d, hypot(a[0] + dx * k - x, a[1] + dy * k - y)); } return d; };
 /** Places every `step` metres along a path, the ends included: [x, y, h, tx, ty]. */
@@ -83,7 +108,8 @@ export const ends = {
   /** The same for a whole deck with the corners `all`, X and Y from the map's origin: the paint, if a third of the deck lies in such an approach. */
   tint(all, X, Y) { let hit = 0, n = 0, c = null; for (let i = 0; i < all.length; i += max(1, all.length >> 4)) { n++; const v = ends.paint(X + all[i][0], Y + all[i][1]); if (v) { hit++; c = v; } } return hit * 3 >= n ? c : null; },
   /** What stands under the raised roads of ROADS that begin in the square `key` of X, Y. P turns x, y, h of that square into a place. */
-  under(g, key, fine, MADE, P, X, Y) { for (const r of ROADS) if (r.arches && Math.floor(r.path[0][0] / 1000) + '_' + Math.floor(r.path[0][1] / 1000) === key) arches(g, r, fine, MADE, P, X, Y); },
+  under(g, key, fine, MADE, P, X, Y) { for (const r of ROADS) if (r.arches && Math.floor(r.path[0][0] / 1000) + '_' + Math.floor(r.path[0][1] / 1000) === key) arches(g, r, fine, MADE, P, X, Y);
+    for (const r of SWING) if (Math.floor(r.a[0] / 1000) + '_' + Math.floor(r.a[1] / 1000) === key) swing(g, r, fine, MADE, P, X, Y); },
   /** The stone approaches of the bridge that g builds, into its frame. MADE: the materials of bridge-shapes.js. */
   build(g, fine, MADE) {
     const { STONE, STEEL } = MADE;
