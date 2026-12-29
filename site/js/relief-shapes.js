@@ -75,9 +75,9 @@ export class Reliefs {
   /** The buildings with a wall within `reach` metres of the eye (x, y on the map, h up), nearest first: [number, metres]. */
   near(x, y, h, reach) { const b = this.box, out = []; for (let i = 0, n = this.list.length; i < n; i++) { if (this.skip[i]) continue; const q = i * 5, d = hypot(max(b[q] - x, 0, x - b[q + 2]), max(b[q + 1] - y, 0, y - b[q + 3]), max(0, h - b[q + 4])); if (d < reach) out.push([i, d]); } return out.sort((a, b) => a[1] - b[1]); }
   /** A row of the table for something that is not the wall itself; the same colour gets the same row. Returns the wall's own row when the room is used up. */
-  row(from, rgb, shine = 0) {
+  row(from, rgb, shine = 0) {   // -9 where a wall says how often a thick pier comes: a piece of trim, not a bare wall towards the neighbours, which styled() gives another brick
     const c = rgb.map(v => round(clamp(v, .004, .9) * 96) / 96), k = c.join() + (shine > .3 ? shine : ''); let id = this.added.get(k); if (id !== undefined) return id; if (this.added.size >= this.spare) return from;
-    const s = this.styles[from].slice(0, 24); s[2] = 3; s[3] = 0; s[8] = c[0]; s[9] = c[1]; s[10] = c[2]; s[11] = shine; s[12] = c[0]; s[13] = c[1]; s[14] = c[2]; s[23] = 0; id = this.styles.length + this.added.size; this.added.set(k, id); this.rows.push([id, s]); return id;
+    const s = this.styles[from].slice(0, 24); s[2] = 3; s[3] = -9; s[8] = c[0]; s[9] = c[1]; s[10] = c[2]; s[11] = shine; s[12] = c[0]; s[13] = c[1]; s[14] = c[2]; s[23] = 0; id = this.styles.length + this.added.size; this.added.set(k, id); this.rows.push([id, s]); return id;
   }
   /** Which side of each upright face of a building is the outside: their corners do not always go round the same way. Above a place outside there is no roof, or a ledge with its underside. */
   outside(i) {
@@ -132,9 +132,9 @@ export class Reliefs {
       if (tallOld && home && r.bricks && fract(own * 5) < .62) { w.low = low; w.stone = this.row(w.id, [.40, .365, .31].map(v => v * (.85 + .3 * own))); }
       const oldFront = windows && masonry && r.old && w.peak > 12, belt = start + cy * (1 + floor(fract(own * 19.3) * 2)), courses = tallOld && home ? [[own < .75, low], [own > .3, under], [own >= .75 && belt < low - 1, belt]] : [[oldFront, belt]];   // and every old front has a belt of stone over its first or second floor, painted or not
       for (const [on, y0] of courses) { if (!on || y0 - .12 < max(ya, w.ya + 1.5) || y0 + .32 > min(yb, w.yb - 1.5)) continue; const a = w.across(y0 - .14, y0 + .34); if (a && a[1] > ua && a[0] < ub) { w.box(a[0], a[1], y0 - .12, y0 + .32, 0, .17, trim(), 'f' + lies(y0)); w.shade(a[0], a[1], y0 - .12, .5, .5); } }
-      // The top of a wall of stone or brick: a cornice on brackets where the windows are old ones, else a plain coping.
+      // The top of a wall of stone or brick: a cornice on brackets where the windows are old ones, else a plain coping; also on towers with wide windows and on bays and penthouses of one or two floors, where a cornice would look like a loose ring.
       if (masonry && w.peak - w.yb < .06 && w.peak > ya && w.peak - 1 < yb) {
-        const p = w.poly, n = p.length, classic = (r.old || r.punched) && windows && fract(own * 13.7) < .72, d = classic ? clamp(.3 + .014 * w.peak, .4, .95) * (.75 + .5 * fract(own * 3.1)) : .09, H = classic ? clamp(d, .45, .7) : .28, t = classic ? trim() : w.id;
+        const p = w.poly, n = p.length, classic = (r.old || r.punched) && windows && r.x1 - r.x0 < .72 && w.peak - w.ya > 2.2 * cy && fract(own * 13.7) < .72, d = classic ? clamp(.3 + .014 * w.peak, .4, .95) * (.75 + .5 * fract(own * 3.1)) : .09, H = classic ? clamp(d, .45, .7) : .28, t = classic ? trim() : w.id;
         for (let k = 0, j = n - 2; k < n; j = k, k += 2) { if (abs(p[k + 1] - w.peak) > .06 || abs(p[j + 1] - w.peak) > .06) continue; const a = max(min(p[k], p[j]), ua), b = min(max(p[k], p[j]), ub); if (b - a < 1.2) continue; const e = lies(w.peak);
           if (!classic) { if (w.up(a + .02, b - .02)?.[0] < w.peak - .5) { w.box(a, b, w.peak - H, w.peak, 0, d, t, 'f' + e, 0, t, TONE, .3); w.shade(a, b, w.peak - H, .2, .75); } continue; }
           if (!(w.up(a + .02, b - .02)?.[0] < w.peak - 1.2)) continue; const whole = a - min(p[k], p[j]) < .01 && max(p[k], p[j]) - b < .01;
