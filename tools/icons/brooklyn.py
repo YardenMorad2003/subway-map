@@ -15,7 +15,7 @@ from boroughs import true
 from fold import unfolded
 from kit import Building, circle, rect
 
-HERE = os.path.dirname(os.path.abspath(__file__)); MINE = {}
+HERE = os.path.dirname(os.path.abspath(__file__)); MINE, ROWS = {}, {}
 
 
 def bricks(c):
@@ -24,10 +24,14 @@ def bricks(c):
 
 
 def wall(colour, glass='343b40', sill=None, **k):
-    """A style by its looks. thrifty() in build.py lets most of them share a row with one that nobody could tell from it."""
+    """A style by its looks; one of the others here if that is half as close as what thrifty() in build.py takes for the same."""
     key = repr((colour, glass, sill, sorted(k.items())))
-    if key not in MINE: MINE[key] = f'brooklyn {len(MINE)}'; kit.style(MINE[key], true(colour), true(glass, True), true(sill) if sill else None, **{**dict(gloss=.6, vary=.55), **k}); v = kit.STYLES[-1]; v[8:11] = bricks(kit.shared(v[8:11], 24)); v[12:15] = kit.shared(v[12:15], 24)
-    return MINE[key]
+    if key in MINE: return MINE[key]
+    name = f'brooklyn {len(MINE)}'; kit.style(name, true(colour), true(glass, True), true(sill) if sill else None, **{**dict(gloss=.6, vary=.55), **k}); v = kit.STYLES[-1]; v[8:11] = bricks(kit.shared(v[8:11], 24)); v[12:15] = kit.shared(v[12:15], 24)
+    for m, r in ROWS.items():
+        if all(abs(a - b) <= d / 2 for a, b, d in zip(r, v, kit.ALIKE)) and (r[9] < .55 * r[8]) == (v[9] < .55 * v[8]): kit.STYLES.pop(); del kit.NAMES[name]; name = m; break
+    else: ROWS[name] = v
+    MINE[key] = name; return name
 
 
 # How a kind of building is walled: its windows; `floor` where the tax records say nothing; base: (floors, colour or None for the wall's own, windows); top: (floors, colour, windows); back: another colour on yards and lot lines; cap: a cornice (how far out, how high)
