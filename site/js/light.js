@@ -108,27 +108,40 @@ export function groundShade(over = '', wet = {}) {
 }
 
 const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** What the camera sees, on the ground plan: from where, which way, and how far to each side of it, as angles. Looking steeply down it is all around. */
+function sight(camera) {
+  const m = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, x = -m[8], z = -m[10], l = Math.hypot(x, z), low = l - Math.hypot(m[4], m[6]) / p[5];   // the edge of the picture where it opens widest
+  return { x: m[12], z: m[14], way: Math.atan2(x, z), wide: low > .1 && l > .1 ? Math.max(Math.atan2(1 / p[0], low), Math.atan2(1 / p[0], l)) : Math.PI };
+}
+/** Whether the shadow of what stands in a box can fall into the picture, for boxes as [x, y, x, y, height] of the map, even after the camera has gone `room` metres or turned by nine degrees; `holds` says if it still is as near. */
+function falls(s, room, sun) {
+  const wide = s.wide + .15; if (wide > 1.45) { const all = () => true; all.holds = t => t.wide > 1.3; return all; }
+  const back = room / Math.sin(wide), x = s.x - Math.sin(s.way) * back, z = s.z - Math.cos(s.way) * back, sides = [-1, 1].map(k => { const a = s.way + k * (wide + Math.PI / 2); return [Math.sin(a), Math.cos(a)]; }), low = Math.max(sun.y, .05);
+  const test = (b, at = 0) => { const h = b[at + 4], u = -sun.x / low * h, v = -sun.z / low * h, x0 = b[at] + Math.min(u, 0) - x, x1 = b[at + 2] + Math.max(u, 0) - x, z0 = -b[at + 3] + Math.min(v, 0) - z, z1 = -b[at + 1] + Math.max(v, 0) - z; return sides.every(([p, q]) => Math.min(p * x0, p * x1) + Math.min(q * z0, q * z1) < 0); };
+  test.holds = t => Math.hypot(t.x - s.x, t.z - s.z) < room && Math.abs(Math.atan2(Math.sin(t.way - s.way), Math.cos(t.way - s.way))) + t.wide < wide; return test;
+}
 /** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
 export class TwoShadows {
   constructor(sun, side) {
     const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
     this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
     this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
-    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; this.before?.(f, half * 2 / this.side, this.way); return f; }; s.updateMatrices = () => this.settle();
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; this.before?.(f, half * 2 / this.side, this.way, this.high && this.maps[this.due[i]].was.falls); return f; }; s.updateMatrices = () => this.settle();
     this.deep = 4990; s.normalBias = .3; s.radius = 1.4;
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
-    this.way = way; this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    this.way = way; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
   /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
   next(both, high, city) {
+    this.high = high;
     if (this.goal > this.deep || this.goal < this.deep * .75 && this.deep > 4990) { this.deep = this.goal > 4990 ? this.goal * 1.15 : 4990; both = true; }
     if (both || !this.maps.every(m => m.place)) this.due = [0, 1];
-    else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01; }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
+    else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01 || !w.falls.holds(this.sight); }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
     else this.due = [this.turn++ % 3 === 2 ? 0 : 1];
-    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city }; } this.shadow.needsUpdate = true;
+    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = true;
   }
   settle() {
     az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both

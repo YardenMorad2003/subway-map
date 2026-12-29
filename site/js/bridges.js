@@ -108,6 +108,7 @@ function crossed(traffic) {
 }
 
 const FINE = 420, GREAT = 700, SEEN = 7000, SQUARE = 2000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
+const FAINT = 8500;   // and from here on a computer shows the light shape of a great bridge, as phones do
 const SHADE = [1100, 700];   // from here on a great bridge, or a raised road, throws the shadow of its light shape instead of its own
 export class Bridges {
   /** @param ask has the worker build something; @param uReal how far the realistic look has faded in; base: where the data is; earth: the photos from above (earth.js) */
@@ -128,7 +129,7 @@ export class Bridges {
   }
   /** The light shapes of the great bridges that phones show from afar throw the shadows on a computer when the camera is far. */
   async shades() {
-    this.shade = []; let from = 0; for (const file of ['bridges-far.json', 'raised.json']) { const n = file === 'raised.json' ? this.great.length - from : 0, p = n || !from ? await this.ask('bridges', file, { what: { far: 1 } }) : null; if (!p) break; p.shapes.forEach((g, k) => this.shade[from + k] = this.caster(g, p.great[k].x, p.great[k].y)); from += p.shapes.length; } this.was = null; this.changed = true;
+    this.shade = []; let from = 0; for (const file of ['bridges-far.json', 'raised.json']) { const n = file === 'raised.json' ? this.great.length - from : 0, p = n || !from ? await this.ask('bridges', file, { what: { far: 1 } }) : null; if (!p) break; p.shapes.forEach((g, k) => { const { x, y } = p.great[k]; this.shade[from + k] = this.caster(g, x, y); if (from) return; const m = (this.faint ||= [])[k] = this.solid(g); m.castShadow = m.visible = false; m.position.set(x, 0, -y); m.updateMatrixWorld(); this.object.add(m); }); from += p.shapes.length; } this.was = null; this.changed = true;
   }
   /** Something that shows only in the shadow maps: `on` says whether it is wanted, shaded() lets it be seen while they are drawn, and update() hides it again. */
   caster({ position, index }, x, y) {
@@ -203,10 +204,10 @@ export class Bridges {
     if (this.casters) for (const m of this.casters) m.visible = false; if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time, hour); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
     const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); } for (const v of this.level) v.d = hypot(max(v.x - p.x, 0, p.x - v.x - SQUARE), max(v.y + p.z, 0, -p.z - v.y - SQUARE));
     if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
-    const light = this.shade && this.great.map(() => 1e9); if (light) { for (const v of this.items) if (v.always) light[v.of] = min(light[v.of], v.d); this.shade.forEach((m, k) => m.on = light[k] >= SHADE[0] && light[k] < SEEN); }
+    const light = this.shade && this.great.map(() => 1e9); if (light) { for (const v of this.items) if (v.always) light[v.of] = min(light[v.of], v.d); this.shade.forEach((m, k) => m.on = light[k] >= SHADE[0] && light[k] < SEEN); this.faint?.forEach((m, k) => m.visible = light[k] >= FAINT); }
     let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
     for (const v of this.items) {
-      const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]), fine = show && d < v.near;
+      const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]) && !(v.always && light && light[v.of] >= FAINT && this.faint?.[v.of]), fine = show && d < v.near;
       if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; if (v.shade) { this.object.remove(v.shade); this.casters.delete(v.shade); v.shade.geometry.dispose(); v.shade = null; } }
       const own = v.shade ? d < SHADE[1] : v.always && light ? !(light[v.of] >= SHADE[0] && this.shade[v.of]) : d < 1600; if (v.shade) v.shade.on = show && !own && d < 2600;
       const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = own; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp); if (v.box && v.plain?.mesh) v.plain.mesh.geometry.setDrawRange(0, d * pixel > 2 ? v.plain.mesh.userData.light : Infinity);   // far off, parapets, undersides and columns are smaller than a pixel

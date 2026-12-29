@@ -36,10 +36,10 @@ export class Shore {
           a *= 1. - smoothstep(2600., 5200., far); if (a < .01) discard; gl_FragColor = vec4(mix(aired(film(gl_FragColor.rgb * uTone), ray), uHaze, smoothstep(uHazeNear, uHazeFar, far)), a);
           #include <colorspace_fragment>
         }` }));
-    for (const b of blocks) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.position, 3)); g.setAttribute('away', new THREE.BufferAttribute(b.away, 4)); g.setIndex(new THREE.BufferAttribute(b.index, 1)); g.computeBoundingSphere(); for (const v of [g.attributes.position, g.attributes.away, g.index]) v.onUpload(function () { this.array = null; }); const m = new THREE.Mesh(g, this.material); m.renderOrder = -16.5; this.object.add(m); }
+    for (const b of blocks) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.position, 3)); g.setAttribute('away', new THREE.BufferAttribute(b.away, 4)); g.setIndex(new THREE.BufferAttribute(b.index, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); for (const v of [g.attributes.position, g.attributes.away, g.index]) v.onUpload(function () { this.array = null; }); const m = new THREE.Mesh(g, this.material); m.renderOrder = -16.5; this.object.add(m); }
   }
   update(camera, D, on, amount) {
     const h = camera.position.y, show = on ? Math.max(0, Math.min(1, amount)) * THREE.MathUtils.smoothstep(h, 25, 90) * (1 - THREE.MathUtils.smoothstep(D, 3000, 5000)) : 0; this.object.visible = show > 0; if (!show) return;
-    this.uniforms.uShow.value = show; this.uniforms.uPlan.value = this.city.water.plan?.texture; this.uniforms.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
+    this.uniforms.uShow.value = show; this.uniforms.uPlan.value = this.city.water.plan?.texture; this.uniforms.uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight; for (const m of this.object.children) m.visible = m.geometry.boundingBox.distanceToPoint(camera.position) < 5200;   // from there on it is all faded out
   }
 }
