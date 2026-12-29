@@ -8,6 +8,7 @@ import json
 from stands import *
 
 OUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outlines.json')))
+LEVEL = 512   # as in central.py
 GONE = []   # outlines whose plain buildings go, for tools/icons/clear.py
 STEELY, ALU, ALU2, PANEL, SLAT = tone('4d5358', 'seats'), tone('a9b0b4', 'ribs'), tone('7d858a', 'ribs'), tone('5a6f80', 'glass'), tone('d9dbd8', 'ribs')
 STAIR, NAVY, BLUE, RED, FROST, FOLD, SILVER = tone('a5a39c', 'stone'), tone('23304a', 'seats'), tone('32507c', 'seats'), tone('8c2f2f', 'seats'), tone('e9ebea', 'matt'), tone('dfe2e2', 'metal'), tone('aab0b4', 'seats')
@@ -131,6 +132,6 @@ def yankee(q):
 
 def build():
     for name, make in (('metlife', metlife), ('red bull arena', harrison), ('etihad', etihad), ('grandstand', grandstand), ('court 17', seventeen)):
-        o = OUT[name]; part(name + ' stadium', (make(0), 700), (make(1), 2200), (make(2), 9000), reach=9., step=(.01, .02, .05)); put(name + ' stadium', o['x'], o['y']); gone(o)
+        o = OUT[name]; part(name + ' stadium', (make(0), 700), (make(1), 2200), (make(2), 9000), reach=9., step=(.01, .02, .05)); put(name + ' stadium', o['x'], o['y'], seed=LEVEL); gone(o)   # LEVEL: with hills the whole stadium stands on the ground at its middle (places.js); corner by corner the concrete came to lie over the turf
     part('outer courts', (outer_courts(0), 600), (outer_courts(1), 3000), reach=6., step=.02); put('outer courts', 8759, 2110); [gone(None, r) for r in OUT['tennis center']['stands']]
     part('citi field lights', (citi(0), 700), (citi(1), 1600), (citi(2), 5000), shade=False, step=.02); put('citi field lights', 8760, 2960); part('yankee stadium lights', (yankee(0), 700), (yankee(1), 5000), shade=False, step=.02); put('yankee stadium lights', 1984, 11059)
