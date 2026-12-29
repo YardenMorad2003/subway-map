@@ -12,7 +12,7 @@ import { AIR } from './light.js';
 import { small as phone } from './small.js';
 import { OVER, wet } from './above.js';
 import { FALLEN } from './litter.js';
-import { handOver, opened } from './unpack.js';
+import { drawnOnce, handOver, opened } from './unpack.js';
 import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 import { lean } from './bytes.js';
@@ -154,7 +154,7 @@ function signs() {
   g.save(); g.scale(1, 1.55); const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }, line = (...p) => { g.beginPath(); p.forEach((v, i) => i % 2 || g[i ? 'lineTo' : 'moveTo'](v, p[i + 1])); g.stroke(); };
   ring(66, 560, 46); ring(190, 560, 46); line(66, 560, 104, 490, 168, 490, 128, 560, 66, 560); line(128, 560, 96, 470); line(190, 560, 160, 460, 186, 452); line(78, 468, 114, 468); g.lineWidth = 34; line(40, 190, 128, 110, 216, 190); line(40, 290, 128, 210, 216, 290); g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 200px Arial, Helvetica, sans-serif'; for (const [t, y] of [['ONLY', 270], ['BUS', 760]]) { g.save(); g.translate(384, y); const k = 236 / g.measureText(t).width; g.scale(k, 2.35); g.fillText(t, 0, 0); g.restore(); }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return drawnOnce(t);
 }
 
 const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
