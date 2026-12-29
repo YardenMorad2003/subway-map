@@ -265,3 +265,20 @@ for _n in ('London Terrace, Tenth Avenue tower', 'London Terrace, Ninth Avenue t
 for _n in ('Woodstock Tower', 'Windsor Tower', 'Tudor Tower', 'Prospect Tower'):
     F(_n, 'LP-1579 (Tudor City Historic District) and memory: red-brown brick with stone and terra cotta in Tudor forms at the foot and the top, small casement windows', 'windows in pairs, widths', '80574a',
       [('*', [(999, '2/3.8*', dict(win=.95, gap=.35, y=(.28, .82)))])], floor=2.9)
+
+F('1270 Avenue of the Americas', 'LP-1446 (Rockefeller Center) and memory: limestone piers from the street to the top, single windows, spandrels a little darker', 'widths', LIME, [('*', [(999, '1/2.7*', dict(win=1.35, sill='a8a190', y=(.3, .94), deep=.3))])], floor=3.6)
+F('1407 Broadway', M + 'level bands of windows right around the block, with glazed brick of a blue-green between them', 'the tone of the brick, heights', '6d8c84', [('*', [(999, 'b1.5*', dict(sill='30403c', y=(.38, .94), deep=.1, vary=.5))])], floor=3.6)
+F('717 Fifth Avenue (Corning Glass Building)', M + 'a slab of green-tinted glass from top to bottom, thin metal lines, dark green glass between the floors', 'tones, the size of the panes', '3d5a50', [('*', [(999, 'b1.5*', dict(sill='7d8a86', glass='2f4a42', y=(.3, 1.), shine=.5, gloss=1., deep=.04, vary=.3))])], floor=3.7)
+F('Colgate-Palmolive Building', M + 'level bands of windows and pale bands between them, stepping back at the top', 'tones, heights', 'bfc0bc', [('*', [(999, 'b1.5*', dict(sill='383b3e', y=(.36, .92), deep=.1, vary=.6))])], floor=3.7)
+F('99 Park Avenue', M + 'panels of pressed aluminium with single windows, as on the Socony-Mobil Building', 'widths', STEEL, [('*', [(999, '1/1.65*', dict(win=.95, y=(.3, .84), shine=.45, deep=.1))])], floor=3.8)
+for _n in ('261 Madison Avenue', '477 Madison Avenue', '112 West 34th Street'):
+    F(_n, M + 'white brick in level bands with bands of windows between them, stepping back like a wedding cake', 'heights of the bands', WHITE, [('*', [(999, 'b1.5*', dict(sill='383b3e', y=(.36, .92), deep=.1, vary=.6))])], floor=3.7)
+F('640 Fifth Avenue', M + 'limestone with level bands of windows', 'heights of the bands', LIME, [('*', [(999, 'b1.5*', dict(sill='383b3e', y=(.38, .9), deep=.15, vary=.6))])], floor=3.7)
+for _n, _c in (('Warwick Hotel', 'a08565'), ('Ritz-Carlton Central Park (St. Moritz)', 'b09c7c'), ('Park Central Hotel', '9a7f62'), ('Stewart Hotel', '9c7d5e')):
+    F(_n, M + 'a hotel of tan to brown brick over a stone base, single windows evenly spaced', 'widths, the tone', _c, [('*', [(13, 'keep'), (999, '1/2.9*', dict(win=1.25, y=(.24, .82)))])], floor=3.1)
+F('New York Athletic Club', M + 'limestone below and pale brick above, some club floors with very tall windows', 'which floors are the tall ones (here the lowest above the base), widths', 'b0a58f', [('NW', [(13, 'keep'), (29, '1/4.4*', dict(wall=LIME, win=2.2, floor=8, y=(.1, .9), deep=.7)), (999, '1/2.9*', dict(win=1.3, y=(.24, .84)))])], floor=3.6)
+for _n in ('521 Fifth Avenue', '535 Fifth Avenue', '515 Madison Avenue (DuMont Building)', '444 Madison Avenue (Newsweek Building)', '261 Fifth Avenue', '245 Fifth Avenue'):
+    F(_n, M + 'a brick tower of the late 1920s in buff, piers running up to the setbacks, single windows with darker spandrels', 'widths, the tones', 'a8946f', [('*', [(999, '1/2.6*', dict(win=1.35, sill='8f7c5c', y=(.28, .92), deep=.3))])], floor=3.6)
+for _n in ('1450 Broadway (Continental Building)', 'Bricken Casino Building (1410 Broadway)', '530 Seventh Avenue', '1440 Broadway'):
+    F(_n, M + 'Garment District lofts in buff brick, windows in pairs between piers', 'widths', 'ab9773', [('*', [(999, '2/4.4*', dict(win=1.35, gap=.25, sill='947f5e', y=(.26, .9), deep=.3))])], floor=3.7)
+F('10 Park Avenue', M + 'orange-tan brick, upright rows of windows, some in shallow bays', 'widths; the bays are flat here', 'a8845f', [('*', [(999, '1/2.7*', dict(win=1.4, sill='8f6f50', y=(.26, .9), deep=.35))])], floor=3.1)
