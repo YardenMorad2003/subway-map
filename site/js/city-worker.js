@@ -35,12 +35,12 @@ function likely(x, y, h, floor, suburb = false) {
   if (suburb && kind === HOUSE && of) { const clad = a > .16, some = of.filter(i => looks.palette[i][0] < looks.palette[i][2] * 1.45 === clad); return some[Math.floor(b * some.length)] ?? of[0]; }   // outside the city five of six houses have boards on their walls, not bricks
   return of ? of[Math.floor(b * of.length)] : 0;
 }
-/** Per corner: `spot` is a place at the building in whole metres, `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style. */
+/** Per corner: `spot` is a place at the building in whole metres (of the whole map in lists for all of it, where 16 bits end 33 km out), `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style. */
 const paint = (W, L, at, axis, foot, seed, way = 0, style = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, style * 6); };
 
 /** `tiled`: a square of houses outside the city, in tiles. `tops` then has a byte for each roof from tools/photo/roofs.py, and `hues` their colours; `bare`: nothing on the roofs; `few`: with the least corners, for phones. */
 function buildings(list, ox, oy, known, tiled = false, few = false, tops = null, hues = null, bare = false) {
-  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(Int16Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null;
+  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(tiled ? Int16Array : Float32Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null;
   const lone = k => !rowed[k] && Math.abs(Math.abs(area(outlines[k])) - 130) < 90, usually = tiled && list.filter((b, k) => lone(k)).map(b => b[0] / 10).sort((a, b) => a - b), most = tiled && Math.max(9.5, 1.6 * (usually[usually.length >> 1] || 0));   // a small house that stands alone and is far taller than its neighbours was measured with the tree above it
   list.forEach((b, k) => {
     const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
@@ -96,7 +96,7 @@ function models(list, known) {
     const q = P.length / 3, at = own?.length === list.length ? own[n] : 0, [top, crown] = spire(v), style = usual(looks.palette[at]?.[3] ?? 0, top / 10, scatter(x, y)); n++; for (let k = 0; k < v.length; k += 3) { P.push((x + v[k]) / 10, v[k + 2] / 10, -(y + v[k + 1]) / 10); A.push(Math.round(x / 10), Math.round(-y / 10)); paint(W, L, at, 172, v[k + 2] > crown ? 255 : Math.max(0, v[k + 2]) / top * 255, .5, 0, style); }
     for (const t of i) I.push(q + t);
   }
-  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Int16Array(A), index: new Uint32Array(I), high: tops(P, I) };
+  return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index: new Uint32Array(I), high: tops(P, I) };
 }
 /** Famous buildings from tools/icons: flat faces, one after another, each a style, a number of corners and the corners in steps of 5 cm. Style 0 is a roof with the photo on it. Also where their walls meet the ground, for shops.js: [x, y of one end, way along it, length, colour] over and over; and the ground floors of tools/icons/ground.py apart from these, with their outer side to the left: also height, width of a bay, what it is, whose. */
 function icons({ styles, list, base = { first: 1e9 } }, v, few) {
