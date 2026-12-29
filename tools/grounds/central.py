@@ -526,7 +526,7 @@ def domed_tomb(q):
 
 def gatehouse(q):
     """Calvary's gatehouse of 1892 on Greenpoint Avenue: red brick with steep slate roofs and a round corner tower. Outline and height are mapped; the shape of the roofs, the tower and the windows are by memory and eye."""
-    s = Solid(); brick, trim, slate, glass = tone('6e3a2f', 'matt'), tone('b9a58c', 'stone'), tone('4b4e55', 'matt'), tone('232a33', 'glass'); w, d, h = 7.6, 6.2, 6.4
+    s = Solid(); brick, trim, slate, glass = tone('5c3932', 'matt'), tone('b9a58c', 'stone'), tone('4b4e55', 'matt'), tone('232a33', 'glass'); w, d, h = 7.6, 6.2, 6.4
     s.box(-w, w, -d, d, 0, h, brick, 'du'); s.box(-w - .1, w + .1, -d - .1, d + .1, -.2, .7, trim, 'd'); s.box(-w - .15, w + .15, -d - .15, d + .15, h, h + .3, trim, 'd')
     z, r = h + .3, 11.; A, B, C, D, U, V = (-w - .4, -d - .4, z), (w + .4, -d - .4, z), (w + .4, d + .4, z), (-w - .4, d + .4, z), (-w + 4.4, 0, r), (w - 4.4, 0, r); s.face([A, B, V, U], slate); s.face([C, D, U, V], slate); s.face([B, C, V], slate); s.face([D, A, U], slate)
     s.turned([(2.1, 0), (2.1, 9.2), (2.35, 9.3), (2.35, 9.6), (0, 12.5)], 10, brick, w - .3, -d + .3); s.turned([(2.36, 9.3), (2.36, 9.6)], 10, trim, w - .3, -d + .3); s.turned([(2.4, 9.6), (0, 12.5)], 10, slate, w - .3, -d + .3)
