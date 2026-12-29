@@ -1,6 +1,6 @@
 // The city's buildings as they really are: every step of a roof, slopes, parapets, stair heads and water towers.
 // tools/shapes/pack.py describes the packed form. Lengths are in 0.1 m until they become corners.
-import { apart, facing, bytes, free } from './bytes.js';
+import { Grown, apart, facing, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
@@ -103,10 +103,11 @@ export function readSigns(bytes) {
 const PLACE = [0, 1, 2, 2, 3, 4, 5, 5];
 
 /** Corners and triangles, growing as needed. From nearby the map draws `fine` and `close`, from further off only `tall`, `far` and `small`, which make do with fewer of the same corners. Each list is kept apart for 3 x 3 tiles, so that those out of sight can be left out. */
+const LISTS = ['tall', 'far', 'small', 'fine', 'close', 'towers', 'blocks'];
 class Pile {
-  constructor() { this.n = 0; this.room(4096); this.tiles = Array.from({ length: 9 }, () => ({ tall: [], far: [], small: [], fine: [], close: [], towers: [], blocks: [] })); this.open(0); }
+  constructor() { this.n = 0; this.room(4096); this.tiles = Array.from({ length: 9 }, () => Object.fromEntries(LISTS.map(k => [k, new Grown()]))); this.open(0); }
   open(tile) { Object.assign(this, this.tiles[tile]); }
-  room(n) { for (const [k, Kind, size] of [['position', Float32Array, 3], ['wall', Uint8Array, 4], ['look', Uint8Array, 4], ['spot', Int16Array, 2]]) { const v = new Kind(n * size); if (this[k]) v.set(this[k]); this[k] = v; } this.max = n; }
+  room(n) { for (const [k, Kind, size] of [['position', Float32Array, 3], ['wall', Uint8Array, 4], ['look', Uint8Array, 4], ['spot', Int16Array, 2]]) { const v = new Kind(n * size); if (this[k]) { v.set(this[k]); free(this[k]); } this[k] = v; } this.max = n; }
   /** `up` is the height in metres, `share` how far up its wall this corner is, 0 to 1. `way` is how far along its wall, 1 to 7, or 0 if that isn't known: facade.js reads the length of the wall from it. It rides along with the kind of wall. */
   corner(x, y, up, share, way = 0) {
     const n = this.n; if (n === this.max) this.room(n * 2); const b = this.brush;
@@ -114,10 +115,11 @@ class Pile {
   }
   /** The triangles come in the order tall, far, small, and then for each tile its full shape, the walls before the roofs; last the tall ones once more, and then both the tall ones and `far`, with still fewer corners, their walls by the way they face, for shadows and views from afar (see facing() in bytes.js; `turned` and `turned2` say where each sector begins, where the roofs begin and where they end). `tiles` holds fourteen numbers for each: x, y, x, y and height of the box around it, where its tall, far, small and full triangles begin and how many corners they take, and how many of the last belong to walls. */
   done() {
-    const { n, tiles } = this, sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, faced = [tiles.map(t => t.towers), tiles.flatMap(t => [t.towers, t.blocks])].map(l => facing(P, l)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close', 'towers', 'towers', 'blocks'])); let at = 0;
-    const put = (...lists) => { const from = at; for (const l of lists) { index.set(l, at); at += l.length; } return [from, at - from]; }, split = (...lists) => { const [walls, roofs] = apart(P, ...lists); return [...put(walls, roofs), walls.length]; }, where = [...['tall', 'far', 'small'].map(k => tiles.map(t => put(t[k]))), tiles.map(t => split(t.fine, t.close))];
+    const { n } = this, tiles = this.tiles.map(t => Object.fromEntries(LISTS.map(k => [k, t[k].all]))), sum = names => tiles.reduce((s, t) => s + names.reduce((q, k) => q + t[k].length, 0), 0), tall = sum(['tall']), big = tall + sum(['far']), far = big + sum(['small']), about = new Float32Array(9 * 14), P = this.position, faced = [tiles.map(t => t.towers), tiles.flatMap(t => [t.towers, t.blocks])].map(l => facing(P, l)), index = new (n < 65536 ? Uint16Array : Uint32Array)(far + sum(['fine', 'close', 'towers', 'towers', 'blocks'])); let at = 0;
+    const put = (...lists) => { const from = at; for (const l of lists) { index.set(l, at); at += l.length; } return [from, at - from]; }, split = (...lists) => { const [walls, roofs] = apart(P, ...lists); const out = [...put(walls, roofs), walls.length]; free(walls); free(roofs); return out; }, where = [...['tall', 'far', 'small'].map(k => tiles.map(t => put(t[k]))), tiles.map(t => split(t.fine, t.close))];
     tiles.forEach((t, k) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0; for (const l of [t.fine, t.close]) for (const v of l) { const x = P[v * 3], up = P[v * 3 + 1], y = -P[v * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (up > top) top = up; } about.set([x0, y0, x1, y1, top, ...where.flatMap(w => w[k])], k * 14); });
-    const [turned, turned2] = faced.map(({ list, starts, rest }) => { const from = at; put(list, rest); return [...starts, list.length + rest.length].map(v => v + from); }); return { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned, turned2 };
+    const [turned, turned2] = faced.map(({ list, starts, rest }) => { const from = at; put(list, rest); const all = [...starts, list.length + rest.length].map(v => v + from); free(list); free(rest); return all; }), out = { position: P.slice(0, n * 3), wall: this.wall.slice(0, n * 4), look: this.look.slice(0, n * 4), spot: this.spot.slice(0, n * 2), index, tall, big, far, tiles: about, turned, turned2 };
+    for (const k of ['position', 'wall', 'look', 'spot']) free(this[k]); for (const t of this.tiles) for (const k of LISTS) t[k].end(); return out;
   }
 }
 
@@ -179,7 +181,7 @@ function slopes(pile, small, away, ring, X, Y, feet, P, turn) {
     const part = P.length > 1 ? under(P, k, ring) : ring; if (part.length < 6) continue; const first = pile.n; for (let i = 0; i < part.length; i += 2) pile.corner(part[i], part[i + 1], on(P[k], part[i], part[i + 1]), 1);
     if (part.length === 6) to.push(first, first + 1, first + 2); else for (const t of earcut(part)) to.push(first + t);
   }
-  for (const l of rougher(pile, away)) for (let i = from; i < to.length; i++) l.push(to[i]);
+  for (const l of rougher(pile, away)) for (let i = from; i < to.length; i++) l.push(to.v[i]);
 }
 
 const ROUGH = 28;   // tenths of a metre: from 2 km away that is less than two pixels
@@ -261,7 +263,7 @@ export function siding(p, k, seed, i) {
 }
 
 export function city(d, palette, side, more = [], behind = null) {
-  const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = [], [fronts, backs, forms, shared] = together(d, palette, v => STYLES[v]?.kind ?? -1);   // walls that reach the ground, for front-places.js
+  const high = new Uint8Array(WIDE * WIDE), fine = new Uint8Array(FINE * FINE), piles = Array.from({ length: 9 }, () => new Pile()), ninth = v => Math.max(0, Math.min(8, Math.floor(v * .9 / side))), third = v => ninth(v) / 3 | 0, edge = i => d.edge[i >> 2] >> (i & 3) * 2 & 3; let r = 0, c = 0, f = 0, s = 0, t = 0, row = 0, bx = 0, by = 0; const walls = new Grown(Float64Array, 4096), [fronts, backs, forms, shared] = together(d, palette, v => STYLES[v]?.kind ?? -1);   // walls that reach the ground, for front-places.js
   for (let b = 0; b < d.roofs.length; b++) {
     bx += d.x[c]; by += d.y[c]; const pile = piles[third(bx) + third(by) * 3], small = d.small[b] & 1, v = Math.sin(bx * 1.29898 + by * 7.8233) * 43758.5453, own = v - Math.floor(v), k = .97 + own * .06, first = r, parts = [], streets = [], end = r + d.roofs[b];
     const known = STYLES[forms[b]], given = d.style[b] > 127 ? d.row[row++] * 8 + 4 : own * 255, seed = shared[b] < 0 ? given : shared[b];   // houses of one row share their number
@@ -296,11 +298,11 @@ export function city(d, palette, side, more = [], behind = null) {
     let deck = 0; for (let e = t + d.many[b]; t < e; t++) { const h = d.h[t] / 10, on = d.on[t], up = on === STACKED ? deck : d.top[first + on] / 10; if (on !== STACKED) deck = up + h; if (!slight(d.w[t] * 2, d.d[t] * 2, h)) thing(pile, bx + d.tx[t], by + d.ty[t], up, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h); }
   }
   for (const [x, y, up, w, dd, turn, h, rgb] of more) if (!slight(w, dd, h)) { const pile = piles[third(x) + third(y) * 3], v = Math.sin(x * 1.29898 + y * 7.8233) * 43758.5453; pile.open(ninth(x) % 3 + ninth(y) % 3 * 3); pile.brush = { rgb: [...rgb, 16], front: 0, axis: turn / Math.PI * 2 % 1 * 255, seed: (v - Math.floor(v)) * 255, style: 0, x: 0, y: 0 }; thing(pile, x, y, up, w, dd, turn, h); }
-  behind?.(walls, (x, y) => {
+  behind?.(walls.all, (x, y) => {
     const pile = piles[third(x * 10) + third(y * 10) * 3]; pile.open(ninth(x * 10) % 3 + ninth(y * 10) % 3 * 3); const b = pile.brush = { rgb: null, front: 0, axis: 0, seed: 0, style: 0, x: Math.round(x), y: Math.round(-y) };
     return [pile.close, (x, y, up, rgb) => { b.rgb = [...rgb, SHINGLE * 16]; return pile.corner(x * 10, y * 10, up, 1); }];
   });
-  const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls); } return parts;
+  const parts = piles.filter(p => p.n).map(p => p.done()); if (parts.length) { parts[0].high = high; parts[0].low = lows(fine); parts[0].walls = new Float32Array(walls.all); } walls.end(); return parts;
 }
 /** The walls of a drawn building are cut into pieces, one above the other. For every piece how high the whole wall goes that it belongs to, in steps of 5 cm, or 0 if nothing of the same colour stands right on it: rain, soot and the ledge at the top in styled() go by that. */
 // Room for the walls of one building, kept from building to building: an object for each wall of 9,000 buildings was 100 MB of waste on the way.

@@ -377,8 +377,15 @@ export class Lawns {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 2 : 9)) this.drop(k, c); }
+    const there = this.streetsThere(x, y, now); if (there !== this.there) { this.there = there; this.changed = true; this.was.x = 1e9; } if (!there) { this.object.visible = false; this.close.value = this.beyond.value = 0; return; }
     const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + [...this.paved, ...this.yards].reduce((a, m) => a + m.id, 0) * 1e-3;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
+  }
+  /** Are the streets round (x, y) there? Near the eye the ground itself is drawn as grass (NEAR, for yards and verges), and only the streets on top of it make it a street: someone who pressed Street level just after opening stood on a lawn with parked cars, for as long as the streets of the square took to come. A square that never comes stops counting after a minute. */
+  streetsThere(x, y, now) {
+    const l = this.lanes; if (!l.have) return false; const since = this.since ||= new Map(); let all = true;
+    for (const [k, c] of l.cells) { if (c.meshes.length) { since.delete(k); continue; } const [i, j] = k.split('_').map(v => parseInt(v)); if (Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > 230) continue; if (!since.has(k)) since.set(k, now); if (now - since.get(k) < 60000) all = false; }
+    for (const k of since.keys()) if (!l.cells.has(k)) since.delete(k); return all;
   }
   /** Draw the plan round (x, y). */
   look(x, y) {

@@ -3,7 +3,8 @@ import { MADE, slab } from './front-kit.js';
 
 const TONE = MADE.CLOTH, WHITE = '#ffffff', free = null, all = { x: free, y: free, z: free };
 /** One metre each way, on the wall from its foot upwards; the side against the wall is left out. */
-const block = k => k.box(0, 1, 0, 1, -.5, .5, WHITE, TONE, 'x');
+const CORE = [-2, .5, 0];   // every face looks mostly away from the wall, as the wall does, and only a little to its own side: a thin thing that juts from a wall is lit as the wall is. With true directions the under sides and ends fell into the wall's own shadow and stayed grey in the sun
+const block = k => { for (const p of [[[1, 0, -.5], [1, 0, .5], [1, 1, .5], [1, 1, -.5]], [[0, 1, -.5], [1, 1, -.5], [1, 1, .5], [0, 1, .5]], [[0, 0, .5], [1, 0, .5], [1, 0, -.5], [0, 0, -.5]], [[0, 0, .5], [0, 1, .5], [1, 1, .5], [1, 0, .5]], [[0, 0, -.5], [1, 0, -.5], [1, 1, -.5], [0, 1, -.5]]]) k.face(p, WHITE, TONE, CORE); };
 /** A bracket of sheet metal, hanging from y = 0 down to -1 and reaching 1 out: a scroll from the side, straight in the cheap shape. */
 function bracket(k, fine) {
   if (!fine) { k.box(0, 1, -.38, 0, -.5, .5, WHITE, TONE, 'xY'); k.box(0, .42, -1, -.38, -.5, .5, '#e4e4e4', TONE, 'xY'); return; }
