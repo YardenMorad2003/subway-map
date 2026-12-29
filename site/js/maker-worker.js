@@ -1,6 +1,6 @@
 // Builds shapes for maker.js.
 import { carShape } from './car-shapes.js';
-import { adverts, glow, slopes } from './drawn.js';
+import { adverts, glow, slopes } from './sheets.js';
 import { front } from './front-shapes.js';
 import { cyclist } from './life-shapes.js';
 import { people } from './person-build.js';

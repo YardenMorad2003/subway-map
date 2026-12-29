@@ -12,7 +12,7 @@ import { free } from './bytes.js';
 
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
 /** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. to: how far the square of pieces is moved from the place looked at towards the camera, as roofs near it need the sharpest photo. from: which of our own sheets, 2 to 32 km wide, has the place.
- *  live: the city's own photo at this zoom of the web map, and New Jersey's; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 26 MB on the graphics chip. */
+ *  live: the city's own photo at this zoom of the web map, and those of the states of New Jersey and (on computers) New York; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 26 MB on the graphics chip. */
 const LEVELS = SMALL
   ? [{ size: 125, n: 6, below: 800, skip: .85, from: 0, live: 19, to: .3 }, { size: 250, n: 5, below: 1500, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 5, below: 5600, skip: 26, from: 0, zoom: 16 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
   : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20, to: .45 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 26, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 7, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 400, from: 2 }];
@@ -39,7 +39,7 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE
 export class Earth {
   constructor(base, small, renderer, wind) {
     this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0;
-    this.tops = new Map(); this.sites = { city: { lost: 0, pause: 0 }, nj: { lost: 0, pause: 0 }, usgs: { lost: 0, pause: 0 } };
+    this.tops = new Map(); this.sites = Object.fromEntries(['city', 'nj', 'ny', 'usgs'].map(k => [k, { lost: 0, pause: 0 }]));
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
     this.levels = LEVELS.map((l, i) => { const v = { ...l, i, row: ROWS[i], texture: new THREE.ExternalTexture(), held: new Map(), sheets: new Set() }; this.uniforms['uP' + i] = { value: v.texture }; return v; });
@@ -59,19 +59,24 @@ export class Earth {
     }));
     return this.started = (async () => {
       const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
-      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.room(); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
+      const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.store(this.whole, im.width, im); im.close?.(); this.ready = true;
     })().catch(e => { this.started = null; throw e; });
   }
   /** How high the roofs are, for top(). Phones ask when the camera first comes down. */
   heights() { this.high ||= fetch(this.base + 'p/tall.json').then(r => r.json()).then(v => { this.tall = v; this.tops.clear(); }, () => {}); }
   /** Each state was photographed in another light; this evens it out. */
   gain(x, z) { return this.light.gain[this.state(x, z)]; }
-  /** 5 is New Jersey, 0 wherever there is no state (tools/photo/index.py). */
+  /** Which state's photo shows a place outside the city, see earth-worker.js; null where there is none. New York lies east of the Hudson and north of a line from there to the north-west; its photo of 2021 is the softest of Westchester and Rockland, that of 2023 of Long Island. */
+  abroad(x, y) {
+    const s = this.state(x, -y), line = y > 29980 ? 4220 - (y - 29980) * 1.694 : y > 13500 ? (y - 13500) * .256 : 8000; if (s && s !== 5) return null;
+    return x > line ? SMALL ? null : y < 15500 + (x - 13000) * .35 ? 'ny23' : 'ny21' : s || x < -5000 ? 'nj20' : null;
+  }
+  /** 5 is New Jersey, 1 to 4 are other states, 0 is New York and wherever two meet (tools/photo/index.py). */
   state(x, z) { const t = this.light; return +(t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0); }
   ask(what) { return new Promise((ok, no) => { const id = this.next++; this.jobs.set(id, { ok, no }); this.workers[(what.live ? Math.floor(what.live[0] / 500) + Math.floor(what.live[1] / 500) & 1 : id) % this.workers.length].send({ id, tight: this.pack, ...what }); }); }
 
-  /** Make the empty textures. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
-  room() { this.table.image.data.fill(0); this.table.needsUpdate = true; for (const l of this.levels) { l.held.clear(); this.store(l.texture, l.n * PIECE, null); } }
+  /** Make the empty texture of a level, when its first piece is there: that keeps the graphics chip busy for a while. A pixel takes half a byte instead of four, see etc.js for phones and bc1.js for computers, or where that is not possible two. */
+  room(l) { this.store(l.texture, l.n * PIECE, null); }
   store(t, side, image) {
     const { gl, inside } = this; if (t.sourceTexture) gl.deleteTexture(t.sourceTexture);
     t.sourceTexture = gl.createTexture(); this.renderer.state.bindTexture(gl.TEXTURE_2D, t.sourceTexture); this.plain();
@@ -108,11 +113,11 @@ export class Earth {
     list.sort((a, b) => a[0] - b[0]); for (const [, l, i, j, slot] of list.slice(0, most - this.jobs.size)) this.load(l, i, j, slot);
   }
   load(l, i, j, slot, alone) {
-    const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null;
+    const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
     if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live] };
     else if (side === PIECE && own) what = own;
-    else if (l.live && west < -5000 && this.state(west, -north) % 5 === 0 && this.open('nj') && this.open('usgs') && !alone) { if (l.live < 20) what = { site: 'nj', live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
+    else if (l.live && !alone && this.open('usgs') && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
     this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {
@@ -129,6 +134,7 @@ export class Earth {
     if (!this.ready) return false; const gl = this.gl, dirty = new Set(); let n = force ? 99 : this.small ? 1 : 4;
     while (this.done.length && n--) {
       const { l, slot, mine, piece } = this.done.shift(); if (l.held.get(slot) !== mine) { piece.close?.(); n++; continue; }
+      if (!l.texture.sourceTexture) { this.room(l); if (!force) { this.done.unshift({ l, slot, mine, piece }); break; } }
       this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); this.plain(); this.put(slot % l.n * PIECE, Math.floor(slot / l.n) * PIECE, piece); piece.close?.(); mine.fade = .01; dirty.add(l);
     }
     if (!this.pack) for (const l of dirty) { this.renderer.state.bindTexture(gl.TEXTURE_2D, l.texture.sourceTexture); gl.generateMipmap(gl.TEXTURE_2D); } if (dirty.size) this.renderer.state.unbindTexture();

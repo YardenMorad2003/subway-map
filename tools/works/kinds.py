@@ -5,6 +5,7 @@ Made up: how high the containers are stacked, yard cranes, what stands inside a 
 import base64
 import json
 import math
+import os
 from collections import defaultdict
 
 import numpy as np
@@ -94,6 +95,15 @@ def parked(found):
             else:
                 lum = sum(col) / 3; k = chance(*s); name = 'tanker' if (lum < 75 or lum > 150) and k < .55 else 'wagon'; v = np.asarray(col, float); v = lum + (v - lum) * 1.3; low = lum < 70; out[name].append((*s, h, l - .4, .62 if low and name == 'wagon' else 1, 1, .25, tone(np.round(v * .92 / 12) * 12), chance(*s, 1)))
     return out
+
+
+def under(cars):
+    """Without the trains below the halls of ../icons/stations.py, which nobody sees and which would stick out of the walls. The long hall in East New York is written there only as a shape."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../icons/stations.json')
+    if not os.path.exists(path): return cars
+    halls = [v[:4] for v in json.load(open(path)).values()] + [[4251.7, -5755.2, -87.7, [[-88, -79], [79, -79], [79, -49.5], [-88, -49.5]]]]; spin = lambda x, y, t, l: [(x + a * math.cos(t) - b * math.sin(t), y + a * math.sin(t) + b * math.cos(t)) for a, b in l]
+    over = shapely.union_all([shapely.make_valid(shapely.Polygon(spin(x, y, math.radians(t), l))) for x, y, t, l in halls]).buffer(4); shapely.prepare(over)
+    return {k: [c for c in l if not over.intersects(shapely.LineString([(c[0] + e * c[3] / 2 * math.cos(c[2]), c[1] + e * c[3] / 2 * math.sin(c[2])) for e in (-1, 1)]))] for k, l in cars.items()}
 
 
 def yards(found, site):
@@ -215,7 +225,7 @@ def lots(found):
 
 
 def kinds(osm, fields, stacked, found, buses, trailers, site):
-    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = parked(found); pylons, wires, bulbs = lines(osm); carts = service(fields)
+    stacks, gantries = yards(stacked, site); round_, pools = basins(osm); gates, transformers, chimneys = power(osm); pads, copters = flyers(osm); cars = under(parked(found)); pylons, wires, bulbs = lines(osm); carts = service(fields)
     round_tanks = tanks(osm, site); tops = shapely.STRtree([shapely.Point(t[0], t[1]).buffer(t[3] + 2) for t in round_tanks]); trailers = [v for v in trailers if not len(tops.query(shapely.Point(v[0], v[1]), 'intersects'))]; lone, trailers = lots(trailers); stacks += lone
     all_ = dict(trailer=trailers, crane=[(x, y, h, 1, 1, 1, 0, c, chance(x, y)) for x, y, h, c in CRANES], gantry=gantries, stack=stacks, tank=round_tanks, basin=round_, pool=pools, **cars, bus=buses, gate=gates, transformer=transformers, chimney=chimneys, pylon=pylons, wire=wires, ball=bulbs, pad=pads, copter=copters, rack=racks(), jib=jibs(osm), heap=[(x, y, chance(x, y) * 6, r, h, r * (.8 + .3 * chance(y, x)), 0, c, .5) for x, y, r, h, c in HEAPS], **carts)
     for k, v in all_.items(): print(f'  {k}: {len(v)}')
