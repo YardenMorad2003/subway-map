@@ -396,7 +396,6 @@ George Washington Hotel (23 Lexington Avenue) | 1018041 | 49.6 | -28.8 | NSW | 2
 155 East 23rd Street | 1018046 | 24.3 | -28.7 | S | 3.9 | sand | broad | sand | red | cornice=sand
 321 Third Avenue (rear) | 1082137 | 32.5 | -29 | SW | 3.9 | lime | broad | ash | buff | bare
 201 East 23rd Street | 1091824 | 64 | -29.7 | SW | 3.2 | iron | glass | iron | grey | all bare base=2 shed=grey
-200 East 24th Street | 1019782 | 50.8 | -29 | NW | 2.9 | orange | new | orange | orange | all bare shed=rose
 159 West 24th Street | 1014971 | 25.6 | -29 | S | 3.75 | wine | broad | wine | red | cornice=brown
 164 West 25th Street | 1014995 | 46.3 | -29 | N | 3.75 | sand | broad | sand | rose | cornice=sand
 160 West 25th Street | 1014994 | 58 | -29 | N | 3.05 | lime | one | lime | pale | all bare shed=white
@@ -477,7 +476,6 @@ Appellate Division Courthouse (27 Madison Avenue) | 1016743 | 17.2 | -28.9 | SW 
 365 Park Avenue South | 1018122 | 43.7 | -29.3 | SW | 2.9 | wine | new | wine | brown | all bare shed=brown
 137 East 25th Street | 1018106 | 37 | -28.6 | NS | 3.75 | wine | broad | wine | red | cornice=brown
 160 East 26th Street | 1018115 | 23.8 | -28.6 | NE | 3.9 | sand | one | sand | red | cornice=sand
-341 Third Avenue | 1019821 | 46 | -29.1 | SW | 3.05 | buff | new | buff | buff | all bare shed=buff
 291 Seventh Avenue | 1015032 | 42.2 | -29 | W | 3.9 | pale | broad | pale | red | cornice=pale
 158 West 27th Street | 1015055 | 46.4 | -29 | N | 3.75 | sand | broad | sand | tan | cornice=sand
 153 West 27th Street | 1015062 | 45.8 | -29 | S | 3.75 | sand | broad | sand | tan | cornice=sand
@@ -592,7 +590,6 @@ Marble Collegiate Church | 1015764 | 65.2 | -28.9 | ES | 3.9 | pale | broad | pa
 89 Madison Avenue | 1016920 | 65.4 | -28.6 | NW | 3.75 | buff | pair | ash | tan | bare
 99 Madison Avenue | 1016929 | 66 | -29 | SW | 3.75 | red | triple | red | tan | bare
 38 East 29th Street | 1016915 | 38.3 | -28.6 | N | 3.9 | pale | broad | ash | ash | bare
-420 Park Avenue South | 1088542 | 64.7 | -28.8 | NE | 3.75 | black | glass | iron | grey | all bare base=2 shed=grey
 105 East 29th Street | 1018241 | 48.6 | -28.9 | S | 3.9 | rose | triple | rose | red | top=2 cornice=rose
 117 East 29th Street | 1018245 | 23.4 | -28.9 | S | 3.9 | red | triple | red | rose | top=2 cornice=red
 118 East 29th Street | 1018235 | 25.3 | -29.3 | N | 3.05 | sand | one | lime | rose | cornice=iron
@@ -835,8 +832,6 @@ Greenwich Savings Bank Building (1352 Broadway) | 1015241 | 27.5 | -25.1 | ESW |
 138 East 36th Street | 1018923 | 34.3 | -28.9 | N | 3.2 | red | one | red | tan | top=1 cornice=red
 144 East 36th Street | 1018922 | 33.7 | -28.8 | N | 3.9 | buff | triple | ash | ash | bare
 538 Third Avenue | 1091704 | 87.2 | -28.9 | NE | 3.9 | orange | pair | orange | orange | all bare shed=rose
-200 East 36th Street | 1020201 | 54.6 | -29.6 | NW | 2.9 | white | wide | white | white | all bare shed=white
-543 Third Avenue | 1020214 | 51.6 | -29.2 | SW | 2.9 | white | wide | white | white | all bare shed=white
 148 West 37th Street | 1015249 | 50.8 | -28.9 | N | 3.9 | pale | broad | pale | rose | 
 134 West 37th Street | 1015247 | 49 | -28.9 | N | 3.9 | ash | triple | lime | wine | top=2 cornice=copper
 1372 Broadway | 1080609 | 46.1 | -25.8 | SW | 3.05 | ash | new | ash | rose | cornice=copper
@@ -881,7 +876,6 @@ Union League Club | 1017184 | 42.4 | -28.5 | NE | 3.75 | red | one | red | red |
 303 Lexington Avenue | 1019090 | 54.5 | -28.9 | SW | 3.05 | sand | one | lime | red | top=1 bare
 148 East 37th Street | 1018994 | 35.1 | -29 | N | 3.05 | white | wide | white | white | all bare shed=white
 156 East 37th Street | 1018971 | 33.6 | -29 | N | 3.2 | buff | home | buff | ash | top=1 cornice=buff
-201 East 37th Street | 1020333 | 39.7 | -28.9 | SW | 2.9 | orange | new | orange | orange | all bare shed=rose
 108 West 39th Street | 1015273 | 63.7 | -28.6 | N | 3.9 | tan | steel | lime | tan | top=2 bare
 107 West 38th Street | 1015267 | 49.3 | -28.5 | S | 3.75 | wine | broad | wine | wine | top=2 bare
 1020th Avenue of the Americas | 1015987 | 21.4 | -29 | SW | 3.9 | buff | triple | buff | rose | cornice=buff
@@ -924,7 +918,6 @@ Church of Our Saviour (59 Park Avenue) | 1019119 | 26.1 | -28.9 | NW | 3.2 | lim
 138 East 38th Street | 1019107 | 46.6 | -28.9 | NW | 3.2 | red | one | red | rose | top=1 bare
 137 East 38th Street | 1019141 | 39.8 | -29.5 | S | 3.2 | red | one | red | red | top=1 bare
 155 East 38th Street | 1019272 | 55.9 | -29.3 | ES | 2.9 | white | wide | white | white | all bare shed=white
-575 Third Avenue | 1020345 | 44.8 | -29 | NW | 2.9 | orange | new | orange | orange | all bare shed=rose
 1032nd Avenue of the Americas | 1016019 | 20.7 | -29 | NW | 3.9 | rose | broad | rose | rose | cornice=rose
 Bryant Park Studios (80 West 40th Street) | 1016060 | 52.8 | -28.9 | NW | 3.9 | rose | broad | sand | tan | cornice=copper
 66 West 40th Street | 1016059 | 66.1 | -28.9 | N | 3.9 | ash | broad | ash | red | cornice=ash
@@ -947,9 +940,7 @@ Engineers' Club (32 West 40th Street) | 1016055 | 61.6 | -29.3 | N | 3.75 | red 
 118 East 40th Street | 1019492 | 49.2 | -28.9 | N | 3.05 | tan | home | tan | tan | 
 149 East 39th Street | 1019482 | 38.5 | -29.2 | S | 2.9 | orange | new | orange | orange | all bare shed=rose
 148 East 39th Street | 1019150 | 59.9 | -29.5 | N | 3.05 | sand | one | lime | red | top=1 bare
-593 Third Avenue | 1090415 | 46.2 | -29 | NW | 3.2 | buff | home | buff | gold | all bare shed=tan
 1435 Broadway | 1022562 | 23.9 | -17.7 | E | 3.9 | tan | steel | tan | tan | bare
-1431 Broadway | 1022561 | 42.8 | -22.4 | ES | 3.9 | buff | pair | buff | red | bare
 15 East 40th Street | 1035315 | 46.6 | -28.5 | S | 3.9 | pale | broad | pale | red | cornice=pale
 290 Madison Avenue | 1035317 | 22.9 | -28.5 | E | 4.1 | buff | pair | buff | rose | bare
 124 East 40th Street | 1019491 | 35.6 | -28.9 | NE | 3.9 | buff | pair | lime | tan | top=2 bare
