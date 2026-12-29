@@ -31,6 +31,10 @@ def single(all_):
     def ground(b): g = shapely.make_valid(np.array([shapely.Polygon(p[:, :2] + (b.x, b.y)) for _, p in b.faces])); return shapely.union_all(g[shapely.area(g) > .5])
     marks, high = np.array([ground(b) for b in all_]), [max(p[:, 2].max() for _, p in b.faces) for b in all_]; gone = set()
     for i, j in sorted({(min(p), max(p)) for p in shapely.STRtree(marks).query(marks, predicate='intersects').T.tolist() if p[0] != p[1]}):
+        new, old = (i, j) if getattr(all_[i], 'young', False) else (j, i)   # a house younger than the laser scan, and what the scan showed there before
+        if getattr(all_[new], 'young', False) and not getattr(all_[old], 'young', False) and high[old] < .8 * high[new] and marks[old].intersection(marks[new]).area > .5 * marks[old].area:
+            if old not in gone: gone.add(old); print('older than the house of today:', all_[old].name, f'({high[old]:.0f} m) gives way to', all_[new].name, f'({high[new]:.0f} m)')
+            continue
         same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]) or all_[i].name == all_[j].name)
         if i in gone or j in gone or same < (.2 if all_[i].name == all_[j].name and all_[i].file != all_[j].file else .5):
             if same > .2: print('look at', all_[i].name, 'and', all_[j].name, 'which share ground')
@@ -42,14 +46,6 @@ def single(all_):
         while b.name in names: b.name = f'{first} ({n})'; n += 1
         names.add(b.name)
     return out
-
-def named(all_):
-    """No name stands twice in the list: the second house at an address becomes "..., building 2"."""
-    seen = {}
-    for b in all_:
-        n = seen[b.name] = seen.get(b.name, 0) + 1
-        if n > 1: b.name = f'{b.name}, building {n}'
-
 
 def roofed(all_):
     """A level face with a pattern of windows is a roof that was taken for a wall: it gets the photo from above, like other roofs. Which way it faces says nothing, the city's model turns some over."""
@@ -95,10 +91,10 @@ def thrifty(all_, base, most=150):
     print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.2f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
     if only: all_ = [b for b in all_ if any(o.lower() in b.name.lower() for o in only)]
-    all_ = single(all_); named(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
+    all_ = single(all_); roofed(all_); dress(all_); merged(all_); base = floors(all_); rimmed(all_); settled(all_); thrifty(all_, base); save(all_, f'{site}/icons.json', base=base)
     if not only: clear(site)

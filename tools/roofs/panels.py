@@ -149,7 +149,7 @@ def tile(q):
                     px, py = x + cu * ca - cv * sa, y + cu * sa + cv * ca
                     z_ = F[r + 1 : r + h - 1, c + 1 : c + w - 1].mean() / max(20, B_[r : r + h, c : c + w].mean())
                     l_, b_ = float(np.median(B_[r : r + h, c : c + w])), float(np.median(cv2.remap(blue, mx, my, 1)[r : r + h, c : c + w]))
-                    if (z_ > 0.08 or z_ > 0.045 and b_ < 18 and l_ > 75) and (b_ < 24 or z_ > 0.12) and (l_ > 70 or z_ > 0.14):
+                    if (z_ > 0.08 or z_ > 0.045 and b_ < 18 and l_ > 75) and (b_ < 24 or z_ > 0.12) and (l_ > 70 or z_ > 0.14) and (l_ < 150 or z_ > 0.15):
                         out.append((px, py, w * 0.25 + 0.2, h * 0.25 + 0.2, a, float(top[k]), float(z_), l_, b_))
                     q = np.array([[-w, -h], [w, -h], [w, h], [-w, h]]) * 0.125 @ np.array([[ca, sa], [-sa, ca]]) + [px, py]
                     b = seen.astype(np.uint8)
