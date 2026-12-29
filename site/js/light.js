@@ -93,13 +93,13 @@ export function setLight(m, way, day, amount, D) {
   return { sun, sky };
 }
 
-/** The shadow lying on the ground, which has its light painted in already: takes away the sun where something stands in its way, and part of the sky's light between houses. It is drawn straight after the streets, so that lines and layers above them keep their colours. */
-export function groundShade() {
+/** The shadow lying on the ground, which has its light painted in already: takes away the sun where something stands in its way, and part of the sky's light between houses. On water, which is dark already, it is deeper from the air, or a bridge would throw none that one can see (`over` and `wet` of above.js). It is drawn straight after the streets, so that lines and layers above them keep their colours. */
+export function groundShade(over = '', wet = {}) {
   const m = new THREE.ShadowMaterial({ opacity: .3, transparent: false, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), own = m.own = { uSunPart: vec(.5, .5, .5), uAmount: { value: 0 } };
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, own); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { float free = openAt(vGround); free = pow(free, 1. + 1.3 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+    Object.assign(s.uniforms, own, wet); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN} ${over}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
+      if (uAmount > 0.) { float free = openAt(vGround); free = pow(free, 1. + 1.3 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;
