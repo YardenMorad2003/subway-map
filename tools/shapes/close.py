@@ -28,8 +28,18 @@ def corners(q, corner):
     run = np.cumsum(d, 0); at = np.repeat(np.arange(len(n)), n); return (run - run[first][at] + begin[at]) / 10 + corner, at, of
 
 
+def reaching(f):
+    """The houses that reach beyond the square they belong to: outlines and heights."""
+    out = []
+    for k, v in json.load(open(f)).items():
+        q = Square(v)
+        if not len(q.n): continue
+        c = np.array([int(a) for a in k.split('_')]) * CELL; S, _ = q.shapes(c); b = shapely.bounds(S); w = (b[:, :2] < c + 1.5).any(1) | (b[:, 2:] > c + CELL - 1.5).any(1); out.append((shapely.to_wkb(S[w]), q.top[q.n > 2][w] / 10))
+    return out
+
+
 def close(job):
-    f, marks = job; all_ = json.load(open(f)); found, area = 0, 0.
+    f, marks, others, high_ = job; beyond = shapely.STRtree(others); all_ = json.load(open(f)); found, area = 0, 0.
     for k, v in all_.items():
         q = Square(v)
         if not len(q.n): continue
@@ -40,9 +50,9 @@ def close(job):
             here = np.zeros(len(I))
             for w in (.4, 1.): a, b = tree.query(shapely.points(p[I] + e[I] * t + out * w), predicate='within'); np.maximum.at(here, a, top[ok[b]])
             a, b = tree.query(shapely.points(p[I] + e[I] * t - out * .4), predicate='within'); other = of[ok[b]] != of[at[I[a]]]; np.maximum.at(here, a[other], top[ok[b[other]]])   # another house in the same place has its own wall there
-            high = np.minimum(high, here)
+            a, b = beyond.query(shapely.points(p[I] + e[I] * t + out * .4), predicate='within'); np.maximum.at(here, a, high_[b]); high = np.minimum(high, here)
         m = p[I] + e[I] / 2; high[np.unique(marks.query(shapely.points(m - out * .4), predicate='within')[0])] = np.inf
-        go = (low[I] - high > SAME) & np.all((m > corner + 3) & (m < corner + CELL - 3), 1); J = I[go]; h = high[go]   # at the rim of a square the neighbour may be in the next one
+        go = low[I] - high > SAME; J = I[go]; h = high[go]
         if not len(J): continue
         found += len(J); area += float((long_[J] * (low[J] - h)).sum()); up = h > .6; q.edge[J] = np.where(up, 2, 0); foot[J] = np.where(up, h - .3, 0); q.foot = np.round(foot[q.edge == 2] * 10).astype(np.int64); all_[k] = q.text()
     if found: json.dump(all_, open(f, 'w'), separators=(',', ':'))
@@ -50,5 +60,7 @@ def close(job):
 
 
 if __name__ == '__main__':
-    with Pool(3) as pool: marks = shapely.STRtree(drawn(sys.argv[1])); done = pool.map(close, [(f, marks) for f in sorted(glob.glob(f'{sys.argv[1]}/d/*.json'))], 1)
+    files = sorted(glob.glob(f'{sys.argv[1]}/d/*.json')); marks = shapely.STRtree(drawn(sys.argv[1]))
+    with Pool(3) as pool:
+        far = [r for part in pool.map(reaching, files, 1) for r in part]; others, high = shapely.from_wkb(np.concatenate([a for a, _ in far])), np.concatenate([b for _, b in far]); done = pool.map(close, [(f, marks, others, high) for f in files], 1)
     print(sum(n for n, _ in done), 'walls closed,', round(sum(a for _, a in done) / 1e4, 1), 'ha of them')

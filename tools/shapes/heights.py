@@ -1,9 +1,10 @@
-"""Sets right the height of houses that stand far too high: the second source of outlines (Overture) has no height for many of them, so that gas station roofs, containers, sheds and garages stood there with two to six floors.
+"""Sets right the height of houses that stand far too high or too low. The second source of outlines (Overture) has no height for many of them, so that gas station roofs, containers, sheds and garages stood there with two to six floors.
 
 usage: python3 tools/shapes/heights.py site/data      after tools/icons/ghosts.py, before tools/shapes/close.py; needs numpy and shapely; safe to run again
 
 heights.json has a row for each: a point on its roof in map metres, the height the map had, the height above the ground beside it in the city's laser scan of 2017 (the height that 15 % of the points on the roof are above). Listed are the
 houses that the city's own list lacks, that the scan shows more than 4 m lower than the map, and that look the same in the city's photos of 2016 and 2024: 174 of 248, looked at one by one. The others were built or rebuilt since the scan, or are gone.
+The last 63 rows are parts of 42 houses that are on the city's list: all 809,000 houses there were compared with the map, 1,287 differ by more than 6 m; these are the ones where list and scan agree against the map and the photos show no new building: 34 were too high (two halls of Rockefeller University with 75 m instead of 17 and 38), 8 too low.
 """
 import json
 import os
@@ -35,4 +36,4 @@ if __name__ == '__main__':
         if len(low) > n: json.dump(d, open(f, 'w'), separators=(',', ':'))
     if low:
         gone = clear.far(site, np.array([g.buffer(.5) for g, _ in low]), 'f'); stay = [(g, h) for g, h in low if g.geom_type == 'Polygon' and (h >= missing.TALL or g.area >= missing.WIDE)]; missing.far(site, stay); print(gone, 'out of f/,', len(stay), 'into it again')
-    print(len(rows), 'on the list,', len(low), 'made lower')
+    print(len(rows), 'on the list,', len(low), 'set right')
