@@ -120,11 +120,11 @@ const cut = (image, x, y, tight) => { two.drawImage(image, x, y, SIDE, SIDE, 0, 
 async function work() {
   if (busy) return; busy = true;
   while (queue.length) {
-    const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight, state }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
+    const [{ id, url, sx, sy, side, live, site, gain, list, under, photo, over, tight, state, near }] = queue.splice(Math.max(0, queue.findIndex(j => j.url && j.url === open?.url)), 1);
     try {
       let piece; if (live) {
-        const abroad = async (list, over) => best(list, (await outside(under, gain)).data, over, STATES[photo][1]), beyond = state && (await abroad(state)).data;
-        const im = url ? await best(list, await part(url, sx, sy, side), over, undefined, beyond) : under ? await abroad(list, over) : await outside(list, gain); if (beyond) free(beyond); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
+        const abroad = async (list, over) => best(list, under ? (await outside(under, gain)).data : await part(near.url, near.sx, near.sy, near.side), over, STATES[photo][1]), beyond = state && (await abroad(state)).data;
+        const im = url ? await best(list, await part(url, sx, sy, side), over, undefined, beyond) : photo ? await abroad(list, over) : await outside(list, gain); if (beyond) free(beyond); piece = tight ? PACK[tight](im.data, SIDE, COPIES) : await createImageBitmap(im); free(im.data); }
       else if (sx === undefined) { const image = await createImageBitmap(await file(url)); files.delete(url); piece = image; if (tight) { piece = { width: image.width, parts: [] }; for (let y = 0; y < image.width; y += SIDE) for (let x = 0; x < image.width; x += SIDE) piece.parts.push(cut(image, x, y, tight)); image.close(); } }
       else piece = tight ? cut(await sheet(url), sx, sy, tight) : await createImageBitmap(await sheet(url), sx, sy, SIDE, SIDE);
       postMessage({ id, piece, site }, piece.parts?.map(v => v.buffer) || [piece.buffer || piece]);
@@ -135,8 +135,10 @@ async function work() {
 onmessage = async ({ data: j }) => {
   if (j.tight === 'etc') most = 90;
   try {
-    const { live, under: zoom, url, photo, lean } = j, below = () => tiles(TILES, [...live.slice(0, 3), zoom]);
-    [j.list, , j.over, j.under] = await Promise.all([live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url), url && file(url), live && (url ? newer(url.replace(/0\/[^/]*$/, 'new.json'), live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
+    const { live, under: zoom, url, photo, lean, near } = j, main = live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url);
+    /** The federal photo below a state's, for its green. That site is slow on some days: a second and a half after the state's own tiles are there, our own coarser copy does (`near`, a piece of a sheet); after six seconds where that is so coarse that roofs turn green, too. */
+    const below = () => { const all = tiles(TILES, [...live.slice(0, 3), zoom]); return near ? Promise.race([all, main.then(() => new Promise(ok => setTimeout(ok, near.wait, null)))]).catch(() => main.then(() => null)) : all; };
+    [j.list, , j.over, j.under] = await Promise.all([main, url && file(url), live && (url ? newer(url.replace(/0\/[^/]*$/, 'new.json'), live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
     if (lean) { for (const o of j.over) if (o.moved) j.list.push(...o.moved); j.over = j.over.filter(o => !o.moved); }
     // Where the city's photo ends, its tiles are PNG files with clear parts, all others JPEG. The state's photo goes on from there; it has no level as fine as the city's finest, where the next one shows instead.
     if (url && photo && (await Promise.all(j.list.map(async t => !t || new Uint8Array(await t[0].slice(0, 1).arrayBuffer())[0] === 137))).includes(true)) { if (!zoom) return postMessage({ id: j.id, error: 'the photo ends here' }); [j.state, j.under] = await Promise.all([tiles(STATES[photo][0], live, true), below()]); }

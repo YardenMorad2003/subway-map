@@ -6,15 +6,17 @@ const SIDE = 2000, EDGE = 5, PX = SIDE / 512, N = 512 + EDGE * 2, GAP = 7.6, LEA
 const TILES = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile', ZOOM = 15, luck = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - floor(v); };
 let paper = null;
 
-/** The photo of a square with a rim of EDGE pixels. `from`: one of our sheets of 4 x 4 squares, for where other sites are out of reach, or null for the federal photo itself, which is sharper. `hazy`: Connecticut's is pale, in places blue, so its darkest and brightest places are first brought to where New Jersey's are. */
-async function picture(from, i, j, hazy) {
+/** The photo of a square with a rim of EDGE pixels. `from`: one of our sheets of 4 x 4 squares, or further out of 16 x 16, for where other sites are out of reach, or null for the federal photo itself, which is sharper. `hazy`: Connecticut's is pale, in places blue, so its darkest and brightest places are first brought to where New Jersey's are. */
+async function picture(from, i, j, hazy, hurry) {
   paper ||= new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); paper.clearRect(0, 0, N, N);
   if (from) {
-    const image = await createImageBitmap(await fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }), { premultiplyAlpha: 'none' }), k = image.width / 2048, x = (i - floor(i / 4) * 4) * 512, y = (floor(j / 4) * 4 + 3 - j) * 512;
+    const image = await createImageBitmap(await fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }), { premultiplyAlpha: 'none' }), n = /p\/2\//.test(from) ? 16 : 4, k = image.width / 512 / n, x = (i - floor(i / n) * n) * 512, y = (floor(j / n) * n + n - 1 - j) * 512;
     paper.drawImage(image, (x - EDGE) * k, (y - EDGE) * k, N * k, N * k, 0, 0, N, N); image.close(); return paper.getImageData(0, 0, N, N).data;
   }
   const west = i * SIDE - EDGE * PX, north = (j + 1) * SIDE + EDGE * PX, wide = N * PX, col = x => (x / 84478 - 73.95 + 180) / 360 * 2 ** ZOOM, row = y => (1 - Math.asinh(Math.tan((y / 111049 + 40.73) * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM, a = col(west), b = col(west + wide), c = row(north), d = row(north - wide), kx = N / (b - a), ky = N / (d - c), jobs = [];
-  for (let p = floor(a); p < b; p++) for (let q = floor(c); q < d; q++) jobs.push(fetch(`${TILES}/${ZOOM}/${q}/${p}`, { referrerPolicy: 'no-referrer' }).then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return [await createImageBitmap(await r.blob()), (p - a) * kx, (q - c) * ky, kx + .6, ky + .6]; }));
+  for (let p = floor(a); p < b; p++) for (let q = floor(c); q < d; q++) jobs.push((async () => {   // that site is slow on some days, and now and then says no: `hurry`, where our own photo can stand in, waits four seconds, otherwise it is asked up to three times
+      for (let n = hurry ? 1 : 3; ; await new Promise(r => setTimeout(r, 2000))) try { const r = await fetch(`${TILES}/${ZOOM}/${q}/${p}`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(hurry ? 4000 : 20000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return [await createImageBitmap(await r.blob()), (p - a) * kx, (q - c) * ky, kx + .6, ky + .6]; } catch (e) { if (!--n) throw e; }
+    })());
   for (const [t, ...at] of await Promise.all(jobs)) { paper.drawImage(t, ...at); t.close(); }
   const v = paper.getImageData(0, 0, N, N).data, raw = hazy && v.slice(); if (hazy) for (let c = 0; c < 3; c++) {   // by sixteenths of the square, because the light changes in the middle of some
     const S = N / 4, many = Array.from({ length: 16 }, () => new Uint32Array(256)), of = (x, y) => floor(y / S) * 4 + floor(x / S), at = (m, share) => { let left = share * m.reduce((n, q) => n + q, 0), l = 0; while (l < 255 && (left -= m[l]) > 0) l++; return l; };
@@ -66,8 +68,8 @@ async function dry(urls, i, j) {
 
 const SORTS = [0, 0, 1, 1, 2, 2, 2, 4, 4, 5, 5, 5, 5, 5, 6, 7, 7, 7];   // kinds of trees, about as often as they grow in the city
 /** The trees of a square, as felled() in shapes.js gives them; none inside the five boroughs, whose trees are listed. `land`: the files with the shores there. `roads`: the outlines of its roads, where we have them (New Jersey across from Manhattan): a crown over the road belongs to a tree on the sidewalk, so it is moved there. */
-export async function planted({ from, i, j, rings, land, hazy, roads }) {
-  const [photo, ground] = await Promise.all([picture(from, i, j, hazy), dry(land, i, j)]), score = crowns(photo), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
+export async function planted({ from, i, j, rings, land, hazy, roads, hurry }) {
+  const [photo, ground] = await Promise.all([picture(from, i, j, hazy, hurry), dry(land, i, j)]), score = crowns(photo), house = built(rings), many = Math.ceil(SIDE / GAP), X = new Uint16Array(many * many), Y = new Uint16Array(many * many), K = new Uint8Array(many * many); let n = 0;
   const road = roads?.length ? built(roads, 1) : null, spots = new Map(), spot = (x, y) => floor(x / 5) * 1000 + floor(y / 5);
   /** The nearest place beside the road, a step behind the curb; null in the middle of a wide one, or where another tree was moved to already. */
   const beside = (x, y) => {
