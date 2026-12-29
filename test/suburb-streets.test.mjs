@@ -55,7 +55,7 @@ test('the roof of a mall gets rows of machines, all of them on the roof', async 
 test('a back yard: a fence along the back, one side and a shed, all within the yard', async () => {
   const { shapes } = await import('../site/js/suburb-yard-shapes.js'), yard = (x, y, turn, lb, ls, bits) => [x * 32 & 255, x * 32 >> 8, y * 32 & 255, y * 32 >> 8, turn, lb * 4, ls * 4, bits];
   const out = shapes(new Uint8Array([...yard(500, 400, 0, 20, 10, 0 | 4 | 8 | 32), ...yard(1500, 1400, 64, 16, 8, 2 | 4 | 16)]));
-  assert.equal(out.length, 4); const [a, , , d] = out; assert.equal(a.P.length, (2 * 6 + 5 * 6) * 3, 'two sheets and a shed'); assert.equal(d.P.length, 2 * 5 * 6 * 3, 'two hedges'); assert.equal(a.P.length, a.N.length); assert.equal(a.P.length, a.C.length);
+  assert.equal(out.length, 4); const [a, , , d] = out; assert.equal(a.P.length, ((8 + 4) * 6 + 5 * 6) * 3, 'panels of two fences and a shed'); assert.equal(d.P.length, ((7 + 4) * 3 + 2 * 2) * 6 * 3, 'two hedges of bushes'); assert.equal(a.P.length, a.N.length); assert.equal(a.P.length, a.C.length);
   for (let i = 0; i < a.P.length; i += 3) { assert.ok(a.P[i] >= 499.9 && a.P[i] <= 520.1 && -a.P[i + 2] >= 399.9 && -a.P[i + 2] <= 410.1, 'the house side is to the left of the back line'); assert.ok(a.P[i + 1] >= 0 && a.P[i + 1] < 3); }
   for (let i = 0; i < d.P.length; i += 3) assert.ok(d.P[i] > 1490 && d.P[i] < 1501 && -d.P[i + 2] > 1399 && -d.P[i + 2] < 1417);
 });

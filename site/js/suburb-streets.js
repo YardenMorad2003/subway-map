@@ -161,7 +161,9 @@ export function suburb(b, pave = {}) {
 
 /** The outlines of a square's roads alone, as rings in metres from its corner, for the trees: a strip for every street, a little narrower than the road, so that a tree moved off it stands in the grass before the sidewalk. */
 export function lanes(b) {
-  const out = []; for (const s of read(b).streets) { const p = s.p, h = s.wide / 2 - .7; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * h * .5, ey = dy / l * h * .5; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }
+  const v = read(b), out = [], strip = (p, h, more) => { for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * more, ey = dy / l * more; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }, disc = (x, y, r) => { const ring = []; for (let k = 0; k < 8; k++) ring.push(x + r * cos(k * PI / 4), y + r * sin(k * PI / 4)); out.push([ring]); };
+  for (const s of v.streets) { const p = s.p, h = s.wide / 2 - .7; strip(p, h, h * .5); if (s.sort < FAST) for (const e of [0, p.length - 2]) disc(p[e], p[e + 1], h + TURN[s.sort] * .7); }   // and the round corners where streets meet, or trees stand in the mouth of a side street
+  for (const d of v.drives) strip(d.p, DRIVE / 2 - .3, 0); for (const [x, y, r] of v.rounds) disc(x, y, max(3, r - .7));   // driveways and turning circles
   return out;
 }
 
