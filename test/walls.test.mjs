@@ -1,5 +1,5 @@
 // The sums that shapes on walls share with the walls' shader are written twice, once for the graphics card and once for the worker. The numbers in both must be the same.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import zlib from 'zlib'; import { balcony, pane, trimOf, wallColour } from '../site/js/walls-same.js'; import { FIRST_OF, MANY, STYLES, THREES, WIDE, likely, styleOf, together } from '../site/js/wall-styles.js'; import { read as unpack } from '../site/js/shapes.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import zlib from 'zlib'; import { balcony, pane, trimOf, wallColour } from '../site/js/walls-same.js'; import { FIRST_OF, MANY, STYLES, THREES, WIDE, likely, styleOf, together } from '../site/js/wall-styles.js'; import { read as unpack, wholly } from '../site/js/shapes.js';
 const read = f => fs.readFileSync(new URL('../site/js/' + f, import.meta.url), 'utf8'), facade = read('facade.js'), stone = read('masonry.js'), same = read('walls-same.js'), styles = read('wall-styles.js');
 const part = (s, from, to) => { const i = s.indexOf(from); assert.ok(i >= 0, from); return s.slice(i, s.indexOf(to, i)); }, numbers = s => (s.match(/(?<![\w.])\d*\.\d+/g) || []).map(Number).filter(v => v % 1 && (v < 1 || v % .5));   // fractions only: whole numbers are written with a dot in shaders, and halves tell one choice from the next
 const every = f => STYLES.forEach((s, i) => { const sub = i - FIRST_OF[s.kind]; for (let b = 0; b < 256; b += 5) f(s, styleOf(s.kind, sub, b / 255), b / 255); });
@@ -34,4 +34,10 @@ test('windows in groups fill the wall in whole groups and never leave it', () =>
   }
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
   for (const o of [{ 3: -1 }, { 3: 4 }, { 2: 2 }, { 2: 3 }, { 11: .4 }, { 21: 0 }, { 6: .1, 7: .95 }]) for (let whim = 0; whim < 1; whim += .1) assert.equal(together(style(o), whim, 40), 0);   // looked up, with thick piers, nets, blank walls, metal, flush glass, from floor to floor
+});
+test('groups of windows stay where only the balconies are ruled out', () => { const s = [2.6, 2.8, 1, -2, .1, .7, .3, .8, .3, .2, .15, 0, .3, .2, .15, 0, .02, .02, .02, .7, .5, .3, 0, 0]; let some = 0; for (let whim = 0; whim < 1; whim += .05) { const by = together(s, whim, 42); assert.equal(by, together(s.with(3, 0), whim, 42)); some += by === 3; } assert.ok(some > 10); });
+test('a wall cut into pieces knows how high all of it goes', () => {
+  const stone = [2, 3, 0, 0, 0, 1, 0, 1, .4, .4, .4, 0], dark = stone.with(8, .1), box = (style, a, b, low, high, y = 0) => [style, 4, a, y, low, b, y, low, b, y, high, a, y, high], W = new Int32Array(8);
+  const walls = [box(0, 0, 400, 0, 300), box(0, 0, 200, 300, 500), box(0, 200, 400, 300, 500), box(0, 0, 400, 500, 520, 100), box(1, 0, 400, 500, 600), box(0, 600, 1000, 0, 300), box(0, 600, 700, 300, 400)]; wholly([7, 7, ...walls.flat()], 2, walls.length, [stone, dark], W);
+  assert.deepEqual([...W], [500, 0, 0, 0, 0, 0, 0, 0]);   // two strips above count together; not what stands back, has another colour or covers little of it
 });
