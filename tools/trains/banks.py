@@ -167,6 +167,14 @@ for name in ('network', 'rail'):
     for i, w in enumerate(ask):
         v = g[i * 5:i * 5 + 5]; high[w] = None not in v and v[2] - median(v[:2] + v[3:]) >= 2
     for (k, part, *_), c in zip(own, C): solid[k].append(high[k, part] if c is None else c == BANK or c not in ('2410', '2430') and k[0] in best and k[1] in best)
+    rough = defaultdict(list)
+    for (k, *_), c in zip(own, C): rough[k].append(c is None)
+    for ids in [t[2] for t in net['tracks']]:   # outside the city: what most of the 200 m around a place are, so that not every ditch and every rough spot makes a bridge
+        run = [(k, i) for k in ((min(a, b), max(a, b)) for a, b in zip(ids, ids[1:])) if k in solid for i in (range(len(solid[k])) if ids.index(k[0]) < ids.index(k[1]) else reversed(range(len(solid[k]))))]
+        v = [solid[k][i] for k, i in run]; sums = [0]
+        for x in v: sums.append(sums[-1] + x)
+        for n, (k, i) in enumerate(run):
+            if rough[k][i]: a, b = max(0, n - 17), min(len(v), n + 18); solid[k][i] = 2 * (sums[b] - sums[a]) > b - a
     bank = set(); bare = set(); cuts = {}
     for k, on in solid.items():
         a, b = k; p, q = spot(a), spot(b); L = math.dist(p, q); n = len(on); gaps = crossings(p, q) if any(on) else []
@@ -197,7 +205,7 @@ for name in ('network', 'rail'):
         moved[a, b] = new
     for a, b in bare:   # a bridge from corner to corner
         if a in bank and b in bank: p, q = spot(a), spot(b); N.extend((round((p[0] + q[0]) * 5), round((p[1] + q[1]) * 5), round((N[a * 3 + 2] + N[b * 3 + 2]) / 2))); moved[a, b] = [len(N) // 3 - 1]
-    for ids in lines:
+    for ids in [t[2] for t in net['tracks']]:   # the trains' ways don't need them, because these corners lie on straight lines
         out = [ids[0]]
         for a, b in zip(ids, ids[1:]): out += (moved.get((a, b)) or moved.get((b, a), [])[::-1]) + [b]
         ids[:] = out
