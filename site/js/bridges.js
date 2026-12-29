@@ -148,7 +148,8 @@ export class Bridges {
   }
   /** A road as the map from high up draws it, flat on the ground, without the part that would lie on the water below a great bridge: a list of what is left. */
   ashore(pts) {
-    const list = (this.great || []).filter(b => pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }   // most roads are nowhere near a great bridge
+    const list = (this.great || []).filter(b => hypot(max(x0 - b.x, 0, b.x - x1), max(y0 - b.y, 0, b.y - y1)) < b.s[1] - b.s[0] && pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
     const wet = (x, y) => list.some(b => { const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v; return Math.abs((y - b.y) * u - (x - b.x) * v) < b.half + 10 && s > b.wet[0] && s < b.wet[1]; }), out = [[]];
     const add = p => { if (wet(p[0], p[1])) out.at(-1).length && out.push([]); else out.at(-1).push(p); }; pts.forEach((p, i) => { add(p); const q = pts[i + 1], n = q ? floor(hypot(q[0] - p[0], q[1] - p[1]) / 15) : 0; let was = wet(p[0], p[1]); for (let k = 1; k < n; k++) { const at = [0, 1, 2].map(c => p[c] + (q[c] - p[c]) * k / n), now = wet(at[0], at[1]); if (now !== was) add(at); was = now; } }); return out.filter(l => l.length > 1);
   }
