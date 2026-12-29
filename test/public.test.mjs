@@ -18,5 +18,5 @@ test('the drawing code knows every kind of public building', () => {
 test('the built file of names of public buildings is sound', () => {
   const f = new URL('../site/data/public.json', import.meta.url); if (!fs.existsSync(f)) return;   // made by tools/signs/public.py after the buildings are built
   const list = JSON.parse(fs.readFileSync(f, 'utf8')).list; assert.ok(list.length >= 300);
-  for (const r of list) { const [x, y, z, turn, room, kind, text, sub] = r; assert.ok(r.length >= 7 && r.length <= 8 && Math.abs(x) < 60000 && Math.abs(y) < 60000 && z > 2 && z < 8 && turn >= 0 && turn < 360 && room > 2 && kind >= 0 && kind < 7 && text.length > 2 && text === text.toUpperCase() && (sub === undefined || sub.length > 5), JSON.stringify(r)); }
+  for (const r of list) { const [x, y, z, turn, room, kind, text, sub] = r; assert.ok(r.length >= 7 && r.length <= 8 && Math.abs(x) < 60000 && Math.abs(y) < 60000 && z > 2 && z < 8 && turn >= 0 && turn < 360 && room > 2 && kind >= 0 && kind < 8 && text.length > 2 && text === text.toUpperCase() && (sub === undefined || sub.length > 1), JSON.stringify(r)); }
 });

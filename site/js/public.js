@@ -1,4 +1,4 @@
-// Public buildings say what they are: over the door of a school, a library, a fire house, a police station, a city hospital, a courthouse or a museum stands its official name.
+// Public buildings say what they are: over the door of a school, a library, a fire house, a police station, a city hospital, a courthouse, a museum or a post office stands its official name.
 // Data: site/data/public.json, made by tools/signs/public.py from the city's Facilities Database. Real: the name and the building. Made up: the wall, the height, the size, the typeface,
 // the tablet behind the words, the door, the lamps and the flag (what such buildings in New York usually have: red doors of fire houses, green lamps of police stations).
 // Drawn with the letters of the shop signs and the materials of lettering.js, so with real hills each stands at the level of its house. Without the file nothing is drawn.
@@ -15,6 +15,7 @@ const KINDS = [
   { face: FINE, ink: C('1d3557'), board: C('e6e6e2'), doors: [C('3a4650')], frame: C('a9adb0'), w: 3.2, h: 2.6, lamp: null, flag: false, glow: .5 },                                                    // hospital
   { face: SERIF, ink: C('34322f'), board: C('c9c4b8'), doors: [C('3a2c1e')], frame: C('b5afa2'), w: 2.4, h: 3.0, lamp: C('f2e6c4'), flag: true, glow: 0 },                                              // courthouse
   { face: SERIF, ink: C('c9a24a'), board: C('2a2725'), doors: [C('2a2725')], frame: C('8a8478'), w: 2.4, h: 2.7, lamp: null, flag: false, glow: .3 },                                                   // museum
+  { face: FINE, ink: C('f2f2f0'), board: C('1b3266'), doors: [C('2a3a52')], frame: C('9aa0a6'), w: 2.4, h: 2.6, lamp: null, flag: true, glow: .3 },                                                     // post office
 ];
 const RED = C('9c1f26'), WHITE = C('e8e6e0'), BLUE = C('232a52'), POLE = C('b8b4aa'), GLASS = C('27323a');
 

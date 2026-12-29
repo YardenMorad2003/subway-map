@@ -1,4 +1,4 @@
-"""Public buildings say what they are: the official name of a school, library, fire house, police station, city hospital, courthouse or museum over its door.
+"""Public buildings say what they are: the official name of a school, library, fire house, police station, city hospital, courthouse, museum or post office over its door.
 
 usage: python3 tools/signs/public.py site/data            reads d/, s/, icons.json and tools/signs/public_list.json, writes site/data/public.json and takes out of s/ the shop signs that named such a building
        python3 tools/signs/public.py --fetch              renews tools/signs/public_list.json from the city's Facilities Database (NYC Open Data, set ji82-xba5)
@@ -21,7 +21,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/public_list.json'
-KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum']   # the order public.js knows
+KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post']   # the order public.js knows
 TYPES = {'ELEMENTARY SCHOOL - PUBLIC': 0, 'HIGH SCHOOL - PUBLIC': 0, 'JUNIOR HIGH-INTERMEDIATE-MIDDLE SCHOOL - PUBLIC': 0, 'K-8 SCHOOL - PUBLIC': 0, 'SECONDARY SCHOOL - PUBLIC': 0, 'K-12 ALL GRADES SCHOOL - PUBLIC': 0,
          'PUBLIC LIBRARY': 1, 'FIREHOUSE': 2, 'POLICE STATION': 3, 'HOSPITAL': 4, 'COURTHOUSE': 5, 'MUSEUM': 6, 'PUBLIC MUSEUMS AND SITES': 6}
 CELL, SHOP = 2000, 3.2   # metres: a square of the data; half the room a shop's sign is given along a wall
@@ -61,6 +61,7 @@ def said(name, kind, boro):
     if kind == 5:
         if '/' in t or 'PLOTS' in t or 'BOROUGH HALL' in t: return None
         return re.split(r' ?\(', t)[0].strip(), ''
+    if kind == 7: return 'UNITED STATES POST OFFICE', t
     if 'MUSEUM' not in t or re.search(r'INC\.|FOUNDATION|ASSOCIATION|FRIENDS|CORP', t) or any(a in t for a in ALREADY): return None
     return re.split(r' ?[(,]| - | AT THE ', t)[0].strip().replace(' & ', ' AND '), ''
 
@@ -73,7 +74,9 @@ def fetch():
         k = TYPES[r['factype']]
         if 'latitude' not in r or not 40.4 < float(r['latitude']) < 41 or k == 4 and r.get('optype') != 'Public': continue   # hospitals: only the city's own
         out.append([r['facname'], k, round(float(r['latitude']), 5), round(float(r['longitude']), 5), r.get('boro', ''), int(float(r.get('bin', 0) or 0))])
-    json.dump(dict(source="NYC Facilities Database (Department of City Planning), NYC Open Data set ji82-xba5: name, kind (see KINDS in public.py), latitude, longitude, borough, building number", list=out), open(LIST, 'w'), separators=(',', ':'), ensure_ascii=False); print(len(out), 'facilities')
+    post = json.load(urllib.request.urlopen('https://data.cityofnewyork.us/resource/bdha-6eqy.json?$limit=2000', timeout=120))   # the city's list of post offices, set bdha-6eqy
+    for r in post: lon, lat = r['the_geom']['coordinates']; out.append([r['name'], 7, round(lat, 5), round(lon, 5), '', int(float(r.get('bin', 0) or 0))])
+    json.dump(dict(source="NYC Facilities Database (Department of City Planning), NYC Open Data set ji82-xba5, and for kind 7 the city's list of post offices, set bdha-6eqy: name, kind (see KINDS in public.py), latitude, longitude, borough, building number", list=out), open(LIST, 'w'), separators=(',', ':'), ensure_ascii=False); print(len(out), 'facilities')
 
 
 def squares(site):
@@ -143,7 +146,7 @@ def without(files, all_, gone):
 
 
 # A shop sign that says what a public building is (they came from registers of businesses and got a shop front): the name over the door replaces it.
-SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM']
+SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL']
 
 
 def free(p0, p1, near, need):
@@ -176,6 +179,7 @@ def main(a):
     import fronts_south
     site = a[0]; all_, _ = fronts_south.read(os.path.join(site, 'icons.json')); styles = fronts_south.STYLES; hulls = np.array([shapely.MultiPoint(np.vstack([p[:, :2] for s, p in b.faces]) + (b.x, b.y)).convex_hull for b in all_], object); drawn = shapely.STRtree(hulls)
     hung, texts, files, packs = shops(site); low = hung[:, 2] < 7; spots = shapely.points(hung[:, :2]); hangs = shapely.STRtree(spots) if len(hung) else None; high = 0; gone = np.zeros(len(hung), bool)
+    known = json.load(open(os.path.join(site, 'lettering.json')))['list'] if os.path.exists(os.path.join(site, 'lettering.json')) else []   # words that tools/signs/lettering.py puts on well-known buildings
     houses = squares(site); rings = np.array([shapely.Polygon(r) for r, _, _ in houses], object); tree = shapely.STRtree(rings); out = []; lost = 0; marks = []
     for rank, x, y, kind, text, sub in one:
         pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 3.7; got = None
@@ -190,13 +194,14 @@ def main(a):
         j = hangs.query(shapely.LineString([p0, p1]), predicate='dwithin', distance=2.5) if hangs is not None else []; near = hung[[q for q in j if low[q] and not gone[q]]][:, :2] if len(j) else np.zeros((0, 2))
         u, long, clear = free(p0, p1, near, need); (X, Y) = p0 + (p1 - p0) * u / max(float(np.hypot(*(p1 - p0))), 1e-6)
         if not clear: z = 5.6; high += 1   # shops all along the wall: the name goes above their signs, without a door of its own
-        if any(math.hypot(X - mx, Y - my) < 9 for mx, my in marks): lost += 1; continue   # two kinds in one house share a door: the first keeps it
+        if any(math.hypot(X - mx, Y - my) < 9 for mx, my in marks): lost += 1; continue
+        if any(math.hypot(X - r[0], Y - r[1]) < 60 and re.search(SAME[kind], r[10].upper()) for r in known): lost += 1; continue   # its name is cut into its front already   # two kinds in one house share a door: the first keeps it
         marks.append((X, Y)); row = [round(X, 1), round(Y, 1), z, round(turn) % 360, round(min(long - 1.5, 16), 1), kind, text]
         if sub: row.append(sub)
         out.append(row)
     if gone.any(): without(files, packs, gone)
     about = 'Names of public buildings over their doors, from the NYC Facilities Database (tools/signs/public.py): [x, y, metres above the ground (5 and more: above shop signs, no door is drawn), where the wall looks in degrees from east, room in metres, kind (' + ', '.join(KINDS) + '), name, smaller second line]. Sorted from the most seen places outwards. Wall, height and size are made up.'
-    json.dump(dict(about=about, list=out), open(os.path.join(site, 'public.json'), 'w'), separators=(',', ':'), ensure_ascii=False); print(int(gone.sum()), 'shop signs that named a public building taken out of s/;', len(out), 'public buildings named,', high, 'of them above shops, without a door;', lost, 'without a wall')
+    json.dump(dict(about=about, list=out), open(os.path.join(site, 'public.json'), 'w'), separators=(',', ':'), ensure_ascii=False); print(int(gone.sum()), 'shop signs that named a public building taken out of s/;', len(out), 'public buildings named,', high, 'of them above shops, without a door;', lost, 'without a wall or named already')
 
 
 if __name__ == '__main__': main(sys.argv[1:])
