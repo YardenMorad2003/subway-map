@@ -22,7 +22,7 @@ import numpy as np, shapely, shapely.ops
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..'), os.path.join(HERE, '..', 'jersey')]
 CELL, U, HOME = 2000, 4, (-2999., 3109.)   # Times Square
 SORT = dict(residential=0, living_street=1, service=1, unclassified=2, tertiary=3, tertiary_link=1, secondary=4, secondary_link=1, primary=5, primary_link=1)
-WIDE = {0: 9.0, 1: 6.2, 2: 8.6, 3: 10.6, 4: 12.2, 5: 13.4}; ONE = {0: 7.4, 1: 5.2, 2: 7.2, 3: 8.0, 4: 8.6, 5: 9.0}; LANE = {0: 3.2, 1: 3.0, 2: 3.2, 3: 3.3, 4: 3.4, 5: 3.5}   # metres from curb to curb, two-way and one-way; a lane where the map counts them
+WIDE = {0: 9.3, 1: 6.6, 2: 8.8, 3: 10.4, 4: 12.0, 5: 12.4}; ONE = {0: 7.8, 1: 5.6, 2: 7.6, 3: 8.0, 4: 8.6, 5: 7.8}; LANE = {0: 3.2, 1: 3.0, 2: 3.2, 3: 3.3, 4: 3.4, 5: 3.5}   # metres from curb to curb, two-way and one-way; a lane where the map counts them
 DRIVE = dict(least=45, most=420, far=42, wide=3.0)   # houses that get a driveway, by their floor area; how far from the street at most
 number = lambda v: int(v) if v and v.isdigit() else 0
 P2 = lambda c: (int(np.floor(c[0] / CELL)), int(np.floor(c[1] / CELL)))
@@ -115,7 +115,7 @@ def houses(site, cells):
     return [h for h in out if len(h) > 2]
 
 
-def walks(segs, ways, homes):
+def walks(segs, ways, homes, floor):
     """Which side of each street has a sidewalk. From the map where it says so or draws the sidewalks of the neighbourhood; else a guess from how close the houses stand."""
     side = [w for w in ways if w[3].get('footway') == 'sidewalk']; lines = np.array([shapely.LineString(w[2].astype(float)) for w in side], object); tree = shapely.STRtree(lines); told = collections.Counter(); mids = shapely.STRtree(homes)
     for s in segs:
@@ -124,16 +124,22 @@ def walks(segs, ways, homes):
             pts = shapely.points(p + sign * n * (s['w'] / 2 + 4.4)); hit = np.zeros(len(pts), bool)
             if len(lines): a, _ = tree.query(pts, predicate='dwithin', distance=4.2); hit[a] = True
             got.append(hit.mean())
-        s['dense'] = len(mids.query(g, predicate='dwithin', distance=38)) / max(long, 40) * 100; t = s['t']; both = t.get('sidewalk:both') or t.get('sidewalk'); l, r = t.get('sidewalk:left'), t.get('sidewalk:right'); yes = lambda v: v in ('yes', 'separate')
+        near = mids.query(g, predicate='dwithin', distance=38); s['got'] = got; s['dense'] = len(near) / max(long, 40) * 100; s['built'] = np.minimum(floor[near], 1500).sum() / 150 / max(long, 40) * 100   # houses, and floor in units of a house, to 100 m of street
+    spots = shapely.STRtree(shapely.points([s['c'][len(s['c']) // 2] for s in segs])); drawn = np.array([max(s['got']) > .45 for s in segs])
+    for k, s in enumerate(segs):
+        t = s['t']; got = s['got']; both = t.get('sidewalk:both') or t.get('sidewalk'); l, r = t.get('sidewalk:left'), t.get('sidewalk:right'); yes = lambda v: v in ('yes', 'separate')
         if both in ('both', 'yes', 'separate') and not (l or r): s['walk'] = [True, True]; told['said by the map'] += 1
         elif both in ('left', 'right'): s['walk'] = [both == 'left', both == 'right']; told['said by the map'] += 1
         elif both in ('no', 'none') and max(got) < .3: s['walk'] = [False, False]; told['said by the map'] += 1
         elif l or r: s['walk'] = [yes(l), yes(r)]; told['said by the map'] += 1
         elif max(got) > .45: s['walk'] = [got[0] > .45, got[1] > .45]; told['drawn on the map'] += 1
-        elif len(lines) and len(tree.query(g, predicate='dwithin', distance=260)) > 3 and s['sort'] != 5: s['walk'] = [False, False]; told['none drawn where the neighbours have theirs drawn'] += 1
-        else: v = s['dense'] > (9.5 if s['sort'] in (0, 1, 2) else 6.5); s['walk'] = [v, v]; told['guessed from the houses'] += 1; s['guess'] = True
+        else:
+            around = spots.query(s['g'], predicate='dwithin', distance=350)
+            if len(around) > 5 and drawn[around].mean() > .4: s['walk'] = [False, False]; told['none drawn where most neighbours have theirs drawn'] += 1   # there the map is complete
+            else: v = max(s['dense'], s['built']) > (9.5 if s['sort'] in (0, 1, 2) else 6.); s['walk'] = [v, v]; told['guessed from the houses'] += 1; s['guess'] = True
         s['curb'] = any(s['walk']) or s['dense'] > 4.5 or s['sort'] >= 4; s['lamps'] = s['sort'] >= 3 or s['dense'] > 7
     print('sidewalks:', dict(told), '| with one:', sum(any(s['walk']) for s in segs), 'of', len(segs), '| guessed yes:', sum(any(s['walk']) for s in segs if s.get('guess')))
+    known = [s for s in segs if not s.get('guess') and s['sort'] == 0 and 'sidewalk' in s['t']]; print('the guess, tried on', len(known), 'neighbourhood streets where the map says: right for', sum((s['dense'] > 9.5 or s['built'] > 9.5) == any(s['walk']) for s in known))
 
 
 def drives(segs, ways, homes, shapes):
@@ -194,7 +200,7 @@ if __name__ == '__main__':
         if s['t'].get('width', '').replace('.', '').isdigit(): w = float(s['t']['width']) if 4 < float(s['t']['width']) < 30 else w
         s['w'] = min(w, 30.); s['paint'] = (3 if lanes > 1 else 0) if s['one'] else 2 if lanes >= 4 else 1 if k >= 3 or lanes >= 2 and k == 2 and 'lanes' in s['t'] else 0
     own = {(i, j) for i, j in {P2(s['c'][len(s['c']) // 2]) for s in segs}}; shapes = shapely.polygons([shapely.LinearRing(h) for h in houses(site, {(i + a, j + b) for i, j in own for a in (-1, 0, 1) for b in (-1, 0, 1)})]); shapes = shapes[shapely.is_valid(shapes)]; homes = shapely.centroid(shapes); print(len(shapes), 'houses')
-    walks(segs, d['ways'], homes)
+    walks(segs, d['ways'], homes, shapely.area(shapes))
     from streets import halts   # tools/jersey: who stops at a corner
     nodes = [n for n in d['nodes'] if n[3]['highway'] in ('stop', 'traffic_signals', 'crossing')]; halts(segs, nodes)
     # crossings, at an end of a street or between corners
