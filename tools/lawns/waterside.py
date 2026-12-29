@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parks on the water: lawns, fields, beds and trees on the park piers and along the rivers, where the city's own drawings have nothing.
+"""Parks on the water, campuses and housing estates: lawns, fields, beds and trees on the park piers, along the rivers and between the houses of CAMPUS, where the city's own drawings have nothing.
 
 Hudson River Park, Brooklyn Bridge Park, Hunters Point South, Gantry Plaza and Domino Park are not run by the city's parks department, so its drawings of lawns and
 fields (tools/lawns/gather.py) leave them out, and the map showed the bare decks of the photo of 2016, when some of them were not built yet.
@@ -10,8 +10,8 @@ usage: python3 tools/lawns/waterside.py gather FOLDER site/data     reads pieces
                                                                     which site/js/new-parks.js lays over the photo from afar (needs numpy and shapely)
 Run the second after tools/lawns/pack.py, shores.py, paved.py and island.py and after a new set of trees (tools/tight.py, tools/trees/canopy.py). Running it again changes nothing.
 
-Real, from OpenStreetMap: outlines of lawns, beds, fields, courts, playgrounds, sand, squares for walking, and where each mapped tree stands. Only what lies on a pier or within NEAR metres
-of the water is taken, and only where the map has no lawn, field or bed yet. A tree is planted only where none stands within 3 m, and only on the map's land or piers.
+Real, from OpenStreetMap: outlines of lawns, beds, fields, courts, playgrounds, sand, squares for walking, and where each mapped tree stands. Only what lies on a pier, within NEAR metres
+of the water or in one of the boxes of CAMPUS is taken, and only where the map has no lawn, field or bed yet. A tree is planted only where none stands within 3 m, and only on the map's land or piers.
 Guessed: what is left of the parks in NEW, which opened after the photo was taken, is drawn as stone paving, and at Hunters Point South as tall grass.
 Made up: the kind and size of each tree (by its place), and the trees in the few mapped woods (one in about 45 square metres).
 """
@@ -26,6 +26,12 @@ GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRA
 NEW = {'Domino Park': 16, 'Pier 97': 16, 'Pier 26': 16, 'Gansevoort Peninsula': 16, 'Pier 76': 16, 'Hunter’s Point South Waterfront Park': 2}   # opened after the photo was taken: what is left of them is stone (16), or tall grass (2)
 NEAR = 170; SOURCE = os.path.join(HERE, 'waterside.json'); coarse = lambda k: 8 if k < 3 or k == 18 else 1
 BOXES = [(round(-74.0135 + (lat + .0025 - 40.72) * .37 - .0085, 5), round(lat, 3), round(-74.0135 + (lat + .0025 - 40.72) * .37 + .0015, 5), round(lat + .005, 3)) for lat in np.arange(40.700, 40.775, .005)] + [(-74.003, 40.690, -73.990, 40.6975), (-74.003, 40.6975, -73.990, 40.705), (-73.964, 40.737, -73.955, 40.743), (-73.964, 40.743, -73.955, 40.749), (-73.970, 40.712, -73.964, 40.717)]
+
+
+# campuses and housing estates, which the city's parks department doesn't draw either: Columbia, City College, Stuyvesant Town and Peter Cooper Village, Queensbridge, Co-op City, Starrett City (west, south, east, north)
+CAMPUS = [(-73.9655, 40.8055, -73.9585, 40.8105), (-73.9535, 40.8170, -73.9465, 40.8235), (-73.9830, 40.7285, -73.9775, 40.7365), (-73.9775, 40.7285, -73.9725, 40.7365), (-73.9490, 40.7525, -73.9410, 40.7580), (-73.8340, 40.8680, -73.8280, 40.8740), (-73.8280, 40.8680, -73.8220, 40.8740),
+          (-73.8340, 40.8740, -73.8280, 40.8800), (-73.8280, 40.8740, -73.8220, 40.8800), (-73.8880, 40.6440, -73.8820, 40.6540), (-73.8820, 40.6440, -73.8760, 40.6540)]
+BOXES += CAMPUS; INLAND = shapely.union_all([shapely.box((w + 73.95) * 84478, (s - 40.73) * 111049, (e + 73.95) * 84478, (n - 40.73) * 111049) for w, s, e, n in CAMPUS])
 
 
 def outlines(list_):
@@ -76,14 +82,14 @@ def kind_of(t):
 
 def gather(folder, site):
     import osm
-    land, whole = ground(site); shore = shapely.boundary(land); shapely.prepare(shore); shapely.prepare(land); shapes, spots, n = [], [], 0
+    land, whole = ground(site); shore = shapely.boundary(land); shapely.prepare(shore); shapely.prepare(land); shapely.prepare(INLAND); shapes, spots, n = [], [], 0; far = lambda g: land.contains(g) and shore.distance(g) > NEAR and not INLAND.intersects(g)   # neither at the water nor on a campus or estate
     for i, (t, g) in sorted(osm.everything(folder).items()):
         if g.geom_type == 'Point':
-            if t.get('natural') == 'tree' and (not land.contains(g) or shore.distance(g) < NEAR): spots.append([round(v * 10) for v in g.coords[0]])
+            if t.get('natural') == 'tree' and not far(g): spots.append([round(v * 10) for v in g.coords[0]])
             continue
         k = kind_of(t)
         if k is None or g.geom_type == 'LineString' or g.area < 4 or g.area > 40000: continue
-        if land.contains(g) and shore.distance(g) > NEAR: continue
+        if far(g): continue
         for q in shapely.get_parts(shapely.make_valid(g.simplify(.15))):
             if q.geom_type == 'Polygon' and q.area > 4: shapes.append([k, [[int(v) for v in np.round(np.array(r.coords)[:-1] * 10).ravel()] for r in (q.exterior, *q.interiors)]]); n += 1
     # squares for walking, and the ground of parks built after the photo of 2016, as far as nothing else is mapped there
@@ -91,7 +97,7 @@ def gather(folder, site):
     for i, (t, g) in sorted(every.items()):
         if g.geom_type in ('Point', 'LineString') or g.area < 30: continue
         new = t.get('name') in NEW and (t.get('leisure') == 'park' or t.get('man_made') == 'pier'); walk = t.get('highway') in ('pedestrian', 'footway') and not t.get('layer', '0').startswith('-') and t.get('location') not in ('roof', 'rooftop', 'underground') and g.area < 40000
-        if not (new or walk) or (land.contains(g) and shore.distance(g) > NEAR): continue
+        if not (new or walk) or far(g): continue
         k = NEW.get(t.get('name'), PAVED) if new else PAVED
         for q in shapely.get_parts(shapely.make_valid(g.difference(taken).buffer(-.6).buffer(.6).simplify(.2))):
             if q.geom_type == 'Polygon' and q.area > 25: shapes.append([k, [[int(v) for v in np.round(np.array(r.coords)[:-1] * 10).ravel()] for r in (q.exterior, *q.interiors)]])

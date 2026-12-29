@@ -15,10 +15,12 @@ export const WEAR = `
   float lot(vec2 p, float size, float px, float key) { vec2 u = p / size, i = floor(u - .5), f = u - .5 - i; float e = clamp(px / size, .03, .5); f = smoothstep(.5 - e, .5 + e, f); return mix(mix(hash(vec3(i, key)), hash(vec3(i + vec2(1., 0.), key)), f.x), mix(hash(vec3(i + vec2(0., 1.), key)), hash(vec3(i + 1., key)), f.x), f.y); }
   /** What years leave on a flat roof, to be seen from 45 to about 500 m: fields coated at different times, patches of tar and of silver, laps, rust that ran, rings where water stood, the footprints of machines that are gone. All made up; on average the roof keeps the photo's tone. q: metres along the building, px: metres to a pixel. */
   vec3 wear(vec3 c, vec2 q, float px) {
-    float far = 1. - smoothstep(.85, 1.35, px); if (far <= 0.) return c; float own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
+    float far = 1. - smoothstep(.85, 1.35, px), own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
     // One roofing for each roof, by chance and by the kind of house: silver paint, tar, gravel, or the pale membrane the photo shows. Pale roofs are drawn towards it, dark ones are left as the photo has them.
-    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .34 ? .30 : pick < .56 ? .085 : pick < .76 ? .20 : .52; vec3 hue = pick < .34 ? vec3(.97, 1., 1.04) : pick < .56 ? vec3(.96, .98, 1.02) : pick < .76 ? vec3(1.09, 1., .86) : vec3(1.);
-      float pull = far * smoothstep(.20, .40, tone) * (pick < .76 ? .62 : 0.); c *= mix(vec3(1.), hue * clamp(goal / tone, .3, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
+    /* From every height, also far up where nothing else of this shows: New York's roofs are mostly dark tar and grey silver paint, a tenth white. Shares and tones by eye (job 242). */
+    { float pick = fract(own * 83.3 + vKind * .37), goal = pick < .30 ? (.125 + .06 * fract(own * 61.7)) : pick < .68 ? (.045 + .045 * fract(own * 29.1)) : pick < .86 ? .105 : .30; vec3 hue = pick < .30 ? vec3(.97, 1., 1.04) : pick < .68 ? vec3(.97, .99, 1.03) : pick < .86 ? vec3(1.06, 1., .90) : vec3(1.);
+      float pull = smoothstep(.07, .20, tone) * (pick < .86 ? .85 : .5); c = mix(c, vec3(tone), .45 * pull); c *= mix(vec3(1.), hue * clamp(goal / tone, .2, 1.), pull); tone = grey(c); pale = smoothstep(.16, .42, tone); }
+    if (far <= 0.) return c;
     float much = min(1.25, far * (.8 + .5 * pale) * (.7 + .8 * fract(own * 47.7)));
     // Fields and patches.
     float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .36 + (piece - .5) * .16;
