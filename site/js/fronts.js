@@ -3,6 +3,7 @@
 //
 // As with the things in the street, each kind has a detailed shape for nearby and a cheap one further out, each drawn in one go from a list that is written anew when the camera has moved a few metres.
 import { behind } from './hidden.js';
+import { free } from './bytes.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
@@ -98,7 +99,7 @@ function placed(m, uniforms) {
 const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 200]), 1, 1, 1); t.needsUpdate = true; return t; };
 
 /** What each thing holds on to where the ground slopes, for hills.js: ALONG, it runs along with the ground; WALL, with the house; ALONE, it stands upright on the ground at its middle; a height: from the ground below up to the house's level at that height. */
-const ALONG = 0, WALL = -1, ALONE = -2, HELD = { step: .3, 'iron stoop': 2.2, 'stone stoop': 2.2, 'side stoop': 2.2, porch: .3, canopy: 2.2, shed: ALONG, 'cellar doors': ALONG, 'iron fence': ALONG, 'flower bed': ALONG, paving: ALONG, plant: ALONE, bags: ALONE, bin: ALONE, table: ALONE, pot: ALONE };
+const ALONG = 0, WALL = -1, ALONE = -2, HELD = { step: .3, 'iron stoop': 2.2, 'stone stoop': 2.2, 'side stoop': 2.2, porch: .3, canopy: 2.3, shed: ALONG, 'cellar doors': ALONG, 'iron fence': ALONG, 'flower bed': ALONG, paving: ALONG, plant: ALONE, bags: ALONE, bin: ALONE, table: ALONE, pot: ALONE };
 
 export class Fronts {
   /** `ask` is City.ask. `shops` is how far shops.js draws shops, with awnings of their own. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
@@ -142,7 +143,7 @@ export class Fronts {
   extra(cells) { for (const [k, list] of Object.entries(cells)) { const [i, j] = k.split('_').map(Number), c = { used: Infinity, i, j, n: 0 }; this.cells.set(k + '_r', c); this.fill(c, list, new Float32Array(0)); } this.extras = Object.keys(cells).length; }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, own = i + '_' + j, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
-    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes, v.plain); this.onshops?.(k, v.shops); if (v.yardIndex.length) this.onyards?.(c, v); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
+    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes, v.plain); this.onshops?.(k, v.shops); if (v.yardIndex.length) this.onyards?.(c, v); } for (const l of [v.list, v.homes, v.plain]) free(l); }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
   }
   /** Sort a square's things by patch, in each those seen from far first. */
   fill(c, list, homes, plain = new Float32Array(0)) {

@@ -27,3 +27,7 @@ test('every corner of a drawn building keeps the number of its building when the
   const out = tiles({ position, home, index, ends, wall: new Uint8Array(C * 4), look: new Uint8Array(C * 4), spot: new Float32Array(C * 2), fine: new Uint8Array(C) }, 100); let n = 0;
   assert.ok(out.length > 1); for (const t of out) { assert.equal(t.home.length * 3, t.position.length); for (let i = 0; i < t.home.length; i++, n++) assert.equal(t.home[i], Math.floor(t.position[i * 3] / 50) + 1); } assert.equal(n, C);
 });
+test('the walls of houses, near and far, are told how far their foot was pulled down', () => {
+  const city = fs.readFileSync(new URL('../site/js/city.js', import.meta.url), 'utf8'), hills = fs.readFileSync(new URL('../site/js/hills.js', import.meta.url), 'utf8'), rule = hills.match(/\/(\\bvFoot\\b)\/\.test\(text\)/); assert.ok(rule);   // a rule that only knew 'vec2 vFoot' left the near walls out, and they were stretched to the ground
+  const shaders = city.split('s.vertexShader = s.vertexShader').slice(1).map(t => t.slice(0, t.indexOf('s.fragmentShader'))).filter(t => t.includes('attribute vec4 wall, look; attribute vec2 spot;')); assert.equal(shaders.length, 2); for (const t of shaders) { assert.match(t, new RegExp(rule[1])); assert.match(t, /vFoot = vec2\(0\.\)/); }
+});
