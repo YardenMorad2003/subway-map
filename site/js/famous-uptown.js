@@ -191,3 +191,26 @@ export function macys(m) {
     const [ax, ay] = w.at(u - half, 3.42), [bx, by] = w.at(u + half, 3.42), f = m.wall([ax, ay], [bx, by]); f.text("MACY'S", half + .5, 4.4, .42, white, { d: .01, wide: 1.1 }); if (fine) { const pts = []; for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .13 : .3; pts.push([half - 1.9 + Math.cos(a) * r, 4.58 + Math.sin(a) * r, .012]); } for (let k = 0; k < 10; k++) f.quad([[half - 1.9, 4.58, .012], pts[k], pts[(k + 1) % 10], [half - 1.9, 4.58, .012]], [0, 0, 1], red); } };
   canopy(walls[2], 150, 6); canopy(walls[2], 52, 5); canopy(walls[5], walls[5].L / 2, 6); canopy(walls[0], walls[0].L / 2, 5); canopy(walls[8], 38, 4);
 }
+
+/** The two lowest floors of a house in relief along its measured outline, with the looks made from a few words: o.colour and o.blocks of the stone, o.frame of the windows, o.arch for round-headed openings, o.bay, o.G, o.T, o.plain (walls left blank), o.door: [wall, colour]. Returns the walls and the looks. */
+function lower(m, outline, o) {
+  let a = 0; for (let i = 0; i < outline.length; i++) { const p = outline[i], q = outline[(i + 1) % outline.length]; a += p[0] * q[1] - q[0] * p[1]; } if (a < 0) outline = [...outline].reverse();
+  const stone = m.look('stone', { colour: o.colour, skin: o.skin ?? 1, blocks: o.blocks || [1.5, .5, .012, .5], bond: .5, dirt: 1.3, vary: o.vary ?? .9, night: .25 }), trim = m.look('mouldings', { colour: o.trim || o.colour, skin: o.skin ?? 1, grain: .7, relief: .6, dirt: 1.3, night: .2 }), shop = m.look('ground floor glass', { kind: o.grille ? 'window' : 'shop', colour: o.frame || '#2b2a27', panes: o.panes || [2, 1], bar: o.grille ? .07 : .05, frame: .09, glass: o.glass || '#3a3630', blinds: 0, lit: o.lit ?? 1.4 }), sash = m.look('sash', { kind: 'window', colour: o.frame || '#34322e', panes: o.upper || [2, 2], bar: .04, frame: .08, blinds: .4, lit: .5 }), doors = m.look('doors', { kind: 'shop', colour: o.door?.[1] || '#8a6c35', panes: [3, 1], bar: .06, frame: .1, glass: '#2c2a26', lit: 1.4 });
+  const plain = o.plain || [], walls = foot(m, outline, { bay: o.bay, G: o.G, T: o.T, stone, trim, shop, sash, plain: i => plain.includes(i), arch: !!o.arch, door: o.door ? { wall: o.door[0], glass: doors } : undefined });
+  walls.forEach((w, i) => { if (!plain.includes(i)) w.mould(0, w.L, o.T - .5, PROFILE.cornice(.5, o.ledge ?? .35), trim); }); return { walls, stone, trim, doors };
+}
+
+/** Federal Reserve Bank of New York on Liberty Street (1924): its two lowest floors, great blocks of stone with round-headed barred windows, as on a palace of Florence. The outline is measured; the bays and heights are by eye. */
+export function fed(m) { lower(m, [[52.74, -42.22], [54.53, -41.1], [56.79, -19.55], [55.22, -17.57], [-50.87, 41.54], [-55, 39.69], [-65.04, -3.17]], { colour: '#b3a892', blocks: [1.7, .62, .05, 1.2], vary: 1.6, arch: true, grille: true, panes: [3, 6], glass: '#23262a', lit: .4, frame: '#1f1f1d', bay: 6.6, G: 7.4, T: 13.9, ledge: .5, door: [4, '#3a342a'] }); }
+
+/** Cooper Union's Foundation Building on Cooper Square (1859): its two lowest floors of brownstone with round arches all round. The outline is measured; the bays and heights are by eye. */
+export function cooperUnion(m) { lower(m, [[8.92, 29.41], [-13.8, 22.81], [-12.69, 19.08], [-20.6, 16.83], [-4.73, -29.52], [20.65, -29.01], [20.74, 29.38], [9.92, 26.18]], { colour: '#6f5647', trim: '#765c4c', blocks: [1.3, .45, .012, .5], arch: true, frame: '#2a211c', glass: '#2c2a28', lit: .9, bay: 4.3, G: 5.6, T: 10.2, door: [3, '#3a2a20'] }); }
+
+/** Saks Fifth Avenue (1924): its two lowest floors, show windows between piers of pale stone on Fifth Avenue and both side streets. The outline is measured; the bays and heights are by eye. */
+export function saks(m) { lower(m, [[-29.16, -30.82], [29.2, -30.87], [29.18, -22.86], [31.53, -22.86], [31.6, 26.97], [31.55, 30.84], [-29.16, 30.89], [-31.62, 28.03], [-31.63, -28.25]], { colour: '#d0c9b8', bay: 5.6, G: 5.8, T: 10.6, plain: [1, 2, 3, 4], frame: '#3a3024', lit: 1.8, door: [7, '#8a6c35'] }); }
+
+/** Tiffany & Co. at Fifth Avenue and 57th Street (1940): its two lowest floors, polished stone with small show windows and the door on the avenue. The outline is measured; the bays and heights are by eye, and the clock over the door is left out. */
+export function tiffany(m) { lower(m, [[-18.78, 12.87], [-18.66, -13.03], [18.75, -12.82], [18.61, 10.76], [18.57, 13.09]], { colour: '#bfb3a6', skin: 6, blocks: [2.2, 1.1, .006, .2], vary: .5, bay: 6.2, G: 6.2, T: 10.4, plain: [1, 2, 3], frame: '#5c5a55', lit: 2, door: [0, '#6a6a68'] }); }
+
+/** Bloomingdale's between Lexington and Third Avenue: its two lowest floors all round the block, show windows between dark piers. The outline is measured; the bays and heights are by eye. */
+export function bloomingdales(m) { lower(m, [[34.69, 29.45], [4.16, 29.21], [4.16, 31.15], [-64.13, 30.63], [-63.65, -29.9], [-45.1, -29.78], [-45.09, -31.43], [20.88, -30.95], [20.89, -29.74], [64.07, -29.4], [63.59, 31.36], [34.68, 31.1]], { colour: '#8f8a80', skin: 6, blocks: [1.8, .9, .008, .3], vary: .6, bay: 6, G: 5.6, T: 10, frame: '#1f1f1d', lit: 1.8, door: [3, '#8a6c35'] }); }

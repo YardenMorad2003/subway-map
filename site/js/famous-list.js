@@ -55,6 +55,11 @@ export const FAMOUS = [
   { name: 'Bowery Savings Bank (Capitale)', file: 'uptown', draw: 'bowerySavings', x: -3818.8, y: -1236.2, turn: 163.06, r: 45, cut: 15.6, takes: [[-34.5, -11.2, -1, -31, 4.8, 99]], quiet: [-35, -11, -31, 4.5] },
   { name: 'Gould Memorial Library', file: 'uptown', draw: 'gould', x: 3051.2, y: 14293.3, turn: 154.06, r: 45, takes: [[-29.5, -10, -1, -23.5, 8.3, 99]] },
   { name: "Macy's Herald Square", file: 'uptown', draw: 'macys', x: -3300.6, y: 2311.6, turn: -29.24, r: 125, cut: 10.8 },
+  { name: 'Federal Reserve Bank of New York', file: 'uptown', draw: 'fed', x: -4948.6, y: -2401.9, turn: -29.24, r: 80, cut: 13.9 },
+  { name: 'Cooper Union Foundation Building', file: 'uptown', draw: 'cooperUnion', x: -3422.4, y: -66.7, turn: -29.24, r: 40, cut: 10.2 },
+  { name: 'Saks Fifth Avenue', file: 'uptown', draw: 'saks', x: -2276.3, y: 3112.3, turn: -29.24, r: 48, cut: 10.6 },
+  { name: 'Tiffany & Co.', file: 'uptown', draw: 'tiffany', x: -2008.9, y: 3620.4, turn: -29.24, r: 28, cut: 10.4 },
+  { name: "Bloomingdale's, 59th Street", file: 'uptown', draw: 'bloomingdales', x: -1451.3, y: 3577.2, turn: -29.24, r: 75, cut: 10 },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
