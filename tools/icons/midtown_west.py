@@ -920,7 +920,7 @@ def pitched(b):
 def mcalpin(b):
     """Red tiles along the light courts and 33rd Street on the roof of the Hotel McAlpin; their places are on the city's aerial photo of 2016, their slope is a guess."""
     if not b.name.startswith('Herald Towers'): return b
-    tile = look('mcalpin tiles', '8e4f48', kind='solid', shine=.27); z = max(p[:, 2].max() for _, p in b.faces if np.ptp(p[:, 2]) < .2 and shapely.Polygon(p[:, :2]).area > 300)
+    tile = look('mcalpin tiles', '7a4439', kind='solid'); z = max(p[:, 2].max() for _, p in b.faces if np.ptp(p[:, 2]) < .2 and shapely.Polygon(p[:, :2]).area > 300)
     for (x0, y0), (x1, y1), side in (((-3187., 2165.3), (-3161.1, 2150.8), 1), ((-3192.6, 2154.1), (-3164.6, 2138.4), -1), ((-3198.9, 2117.7), (-3175.1, 2104.4), 1)):
         a, c = ((np.array(v) - (b.x, b.y)) @ b.R.T for v in ((x0, y0), (x1, y1))); u = (c - a) / np.hypot(*(c - a)); n = np.array([-u[1], u[0]]) * side; e, f = a + n * 2.6, c + n * 2.6
         b.face([(*a, z + .3), (*c, z + .3), (*f, z + 2.2), (*e, z + 2.2)][::side], tile); b.face([(*e, z + 2.2), (*f, z + 2.2), (*f, z), (*e, z)][::side], tile)
