@@ -26,9 +26,9 @@ export const WEAR = `
     if (far <= 0.) return c;
     float much = min(1.25, far * (.8 + .5 * pale) * (.7 + .8 * fract(own * 47.7)));
     // Fields and patches.
-    float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .36 + (piece - .5) * .16;
-    float tar = smoothstep(.80, .86, piece) * step(.35, field), silver = smoothstep(.13, .08, piece) * (1. - pale * .7);
-    k *= 1. - .50 * tar; k *= 1. + .32 * silver;
+    float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .26 + (piece - .5) * .10;
+    float tar = smoothstep(.86, .92, piece) * step(.35, field), silver = smoothstep(.09, .05, piece) * (1. - pale * .7);   /* fewer and fainter since job 262: from 300 m the squares read as a chessboard */
+    k *= 1. - .34 * tar; k *= 1. + .20 * silver;
     // Laps of the sheets, dark with dirt.
     float broad = 1.9 + fract(own * 9.7), lap = seam((.5 - abs(fract(q.y / broad) - .5)) * broad, .06, w); k *= 1. - .46 * lap * (1. - smoothstep(.25, .6, px)) * (.4 + .6 * field);
     // Grime that lies in the low places, and rings where puddles dried.
