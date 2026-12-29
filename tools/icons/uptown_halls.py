@@ -199,7 +199,7 @@ def st_ignatius(): return city('St Ignatius', plain(windows('st ignatius', 'bdb4
 
 OLD = [   # name, model, brick or stone, trim below, trim's height, roof, crown from (0 none), the rest
     ('The Belnord', 'Belnord', 'c8bda8', 'bdb29e', 10, '7a7a74', 0, dict(bay=2.9, floor=3.8, x=(.31, .69), y=(.18, .78))),
-    ('Yeshiva University, Zysman Hall', 'Zysman Hall', 'a78a69', '9c8a72', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
+    ('Gottesman Library, Yeshiva University', 'Zysman Hall', '8c6a57', '6f5547', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
 ]
 
 
