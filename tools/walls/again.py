@@ -5,7 +5,8 @@ With the table that styles.npz (tools/windows) was made for as OLD_TABLE, a wall
 Needs raw/fisp.csv (tools/photo/fetch.sh) and raw/nycha.json (NYC Open Data phvi-damg, as GeoJSON) in $PHOTO_WORK; raw/parts.pkl, buildings and their parts from Overture Maps (tools/icons/parts.py), if it is there.
 
 What is different from colours.py:
-- What an older building without a record is made of is learned from records and photos together, first the stuff, then, where the stuff is brick, which brick. On landmarks over 20 m it was not shown, light or dark is right for 77 of 100, before 72.
+- What an older building without a record is made of is learned from records and photos together, first the stuff, then, where the stuff is brick, which brick. First the stuff is drawn, the likeliest mostly but not always, then the colour within it. Where facade inspectors wrote "brick", only which brick is open.
+- How often that is right: records hidden for whole parts of town, 800 m wide, light or dark comes out right for 75 of 100 landmarks with a colour on record (always saying dark: 68) and for 68 of 100 over 20 m (always saying light: 58). Before round five it was 71 and 65; an easier test had said 77.
 - Behind a front there is plain brick that nobody ever cleaned: sides and backs of older buildings are darker, duller and seldom pale, unless the photos say so.
 - Light fronts from before 1950 carry soot, on some more, on some less (made up).
 - Newer houses are glass only where a record says so or where glass is common; looks.py took most of them for glass, in all of the city. Of 160 newer towers above 59th Street and in the Bronx, looked up one by one, about 30 were glass, 70 red or brown brick, 35 tan, 25 grey or white panels: modern() follows that.
@@ -38,6 +39,7 @@ from true import LUM, true
 
 CELL = 2000; share, num = C.share, C.num; FAM_OF = np.full(len(C.PAL), -1)
 for i_, v_ in enumerate(C.FAMILY.values()): FAM_OF[num(v_)] = i_
+GROUP = np.where(FAM_OF >= 0, FAM_OF, np.where(C.KIND == K.IRON, 8, np.where(C.KIND == K.HOUSE, 9, 10))); LUCK = .5   # the stuff each colour of the palette belongs to; 1 would give every stuff as often as it is likely, 0 always the likeliest
 BRICK = [0, 1, 2, 3, 4]   # families that are bricks: red, dark, tan, white, grey
 BACK = .5 * share(K.RED) + .2 * share(K.DARK) + .17 * share(K.TAN) + .03 * share(K.BUFF) + .10 * share(K.GREY)   # common brick
 # red, green, blue (of the light, in thousandths) of building bricks: US Geological Survey, Spectral Library 7 (GDS347, 348, 350, 353, 354), and ECOSTRESS library of JPL (0413UUUBRK, 0097UUUBRK), seen in daylight. Dark red, medium red, bare red and smooth red ones span real()'s reds
@@ -82,14 +84,17 @@ def buildings(facts):
     return D
 
 
+def rows(d): return (d.bbl.str[:6] + d.cls + d.year.astype(str) + (d.h // 1.5).astype(int).astype(str)).values.astype(object)   # the same for houses of a row: block, class, year and height
+
+
 def stuff():
     """What every older building is probably made of: [building, family], and how likely that is cast iron or wood."""
     n = len(D); seen = SEEN.sum((1, 2)); mean = (LOOK * SEEN[..., None]).sum((1, 2)) / np.maximum(seen, 1e-6)[:, None]; mean[seen < 3] = np.nan; letter = D.cls.str[:1]; tall = D.h.values > 20
-    X = np.c_[D.h, np.log(D.area + 1), np.where(D.year > 1700, D.year, np.nan), pd.to_numeric(D.bbl.str[:1], errors='coerce'), pd.factorize(letter, sort=True)[0], np.minimum(pd.factorize(D.cls, sort=True)[0], 250), np.where(SEEN[..., None] > 2, LOOK, np.nan).reshape(n, -1), SEEN.reshape(n, -1), mean]
+    X = np.c_[D.h, np.log(D.area + 1), np.where(D.year > 1700, D.year, np.nan), pd.to_numeric(D.bbl.str[:1], errors='coerce'), pd.factorize(letter, sort=True)[0], np.minimum(pd.factorize(D.cls, sort=True)[0], 250), np.where(SEEN[..., None] > 2, LOOK, np.nan).reshape(n, -1), SEEN.reshape(n, -1), mean, .4885 * D.x + .8726 * D.y, .8726 * D.x - .4885 * D.y, *(D.inspected.fillna('').astype(str).str.contains(w, case=False).astype(float) for w in ('brick', 'stone|terra', 'concrete'))]   # the last ones: how far uptown and how far east, and what the facade inspectors wrote
     old = ((D.year > 1700) & (D.year < 1946) & (letter.isin(list('CDSOKLHEMWRNIP')) | D.cls.isin(['A4', 'A5', 'A9', 'B1', 'B3', 'B9']) & (D.year < 1931) & D.bbl.str[:1].isin(['1', '2', '3']))).values; out = []
     for m, y, weight, more, width in ((C.STUFF >= 0, C.STUFF, 3., 5., 11), (np.isin(C.FAM, BRICK), C.FAM, 4., 8., len(C.FAMILY))):
         g = HistGradientBoostingClassifier(max_iter=120 if width == 11 else 100, learning_rate=.06, max_leaf_nodes=15 if width == 11 else 12, min_samples_leaf=25, l2_regularization=more, early_stopping=False, random_state=1).fit(X[m], y[m], sample_weight=np.where(tall[m], weight, 1.)); p = np.zeros((n, width), np.float32); p[np.ix_(old, g.classes_)] = g.predict_proba(X[old]); out.append(p)
-    U, B = out; return U[:, :8] + U[:, 8:9] * B, U[:, 9:11]
+    U, B = out; made, rest = U[:, :8] + U[:, 8:9] * B, U[:, 9:11]; row = pd.factorize(rows(D))[0]; many = np.bincount(row)[:, None]; mean = lambda v: np.stack([np.bincount(row, c) for c in v.T], 1)[row] / many[row]; return np.where(old[:, None], mean(made), 0), np.where(old[:, None], mean(rest), 0)   # houses of a row were built together
 
 
 def tint(b, s, e, luck):
@@ -122,12 +127,21 @@ def painted(b, front):
 
 def choose(b):
     """Kinds and true colours of some buildings: sides, front."""
-    P, fit = C.prior(b, np.zeros((len(D), 11))), C.fits(b, 1, C.MODEL); sure = np.array([C.likely(r)[1] for r in D.iloc[b].itertuples()]); q = np.flatnonzero((sure == .75) & (MADE[b].sum(1) + REST[b].sum(1) > 0) & (D.h.values[b] < 120)); P[q] = .12 * P[q] + .88 * (MADE[b[q]] @ C.BY[:8] + REST[b[q]] @ C.BY[9:11])
+    P, fit = C.prior(b, np.zeros((len(D), 11))), C.fits(b, 1, C.MODEL); told = [C.likely(r) for r in D.iloc[b].itertuples()]; sure = np.array([v[1] for v in told]); q = np.flatnonzero(np.isin(sure, (.75, .85)) & (MADE[b].sum(1) + REST[b].sum(1) > 0) & (D.h.values[b] < 120)); made, rest = MADE[b[q]].copy(), REST[b[q]].copy()
+    for i, n in enumerate(q):   # where the inspectors wrote "brick", only which brick is open
+        if sure[n] == .85:
+            ok = set(FAM_OF[num(told[n][0])]); ok |= set(BRICK) if 0 in ok else set(); may = np.isin(np.arange(8), list(ok)); left = made[i, may].sum()
+            if left > .02: made[i] = np.where(may, made[i], 0) / left; rest[i] = 0
+            else: made[i] = [share(told[n][0])[FAM_OF == g].sum() for g in range(8)]; rest[i] = 0
+    P[q] = .12 * P[q] + .88 * (made @ C.BY[:8] + rest @ C.BY[9:11])
     L = fit[q]   # the photos had their say about the stuff, now they only choose within it
     for i, names in enumerate(C.FAMILY.values()): k = FAM_OF == i; top = L[:, k].max(1, keepdims=True); L[:, k] -= top + np.log((np.exp(L[:, k] - top) * share(names)[k]).sum(1, keepdims=True) + 1e-30)
     k = FAM_OF < 0; L[:, k] -= L[:, k].max(1, keepdims=True); fit[q] = L
-    seed = pd.util.hash_array((D.bbl.str[:6] + D.cls + D.year.astype(str) + (D.h // 1.5).astype(int).astype(str)).values[b].astype(object)); luck = np.stack([np.random.default_rng(int(s)).gumbel(size=len(C.PAL)) for s in seed]); spread = lambda side: (.3 + .7 * np.exp(-SEEN[b, side].sum(1) / 8))[:, None]   # houses of a row get the same luck
-    wide = spread(1); wide[q] = np.maximum(wide[q], .45); front = (np.log(P + 1e-12) + fit + luck * wide).argmax(1); kind = C.KIND[front]
+    seed = pd.util.hash_array(rows(D.iloc[b])); luck = np.stack([np.random.default_rng(int(s)).gumbel(size=len(C.PAL)) for s in seed]); spread = lambda side: (.3 + .7 * np.exp(-SEEN[b, side].sum(1) / 8))[:, None]   # houses of a row get the same luck
+    wide = spread(1); wide[q] = np.maximum(wide[q], .45)
+    # first the stuff, with some luck, then the colour within it: judged one by one, a stuff with many colours in the palette would lose to one with few
+    mass = np.stack([P[q][:, GROUP == g].sum(1) for g in range(11)], 1); mine = (np.log(mass + 1e-9) + np.where(D.h.values[b[q]] > 20, .7, 1)[:, None] * LUCK * np.stack([np.random.default_rng(int(s) ^ 0x5bd1).gumbel(size=11) for s in seed[q]]).reshape(-1, 11)).argmax(1); fit[q] = np.where(GROUP[None] == mine[:, None], fit[q], -1e6)
+    front = (np.log(P + 1e-12) + fit + luck * wide).argmax(1); kind = C.KIND[front]
     old = (D.year.values[b] < 1946) & (D.h.values[b] < 110) & np.isin(kind, [K.BRICK, K.ROW, K.STONE, K.IRON]); pale = np.isin(kind, [K.STONE, K.IRON]) | np.isin(front, num(K.BROWN + K.ROWLIGHT + K.ROWPAINT)) | np.isin(FAM_OF[front], [2, 3, 4, 6, 7]); own = np.zeros_like(P); own[np.arange(len(b)), front] = 1
     Q = np.where(old[:, None], np.where(pale[:, None], .1 * own + .9 * BACK, .45 * own + .55 * BACK), own); side = np.where(old, (np.log(Q + 1e-7) + C.fits(b, 0, C.MODEL) + luck * spread(0)).argmax(1), front)
     s, f = (real(b, i, e, tint(b, i, e, luck[:, 0]), luck[:, 1]) for i, e in ((0, side), (1, front))); f = f * np.where((D.year.values[b] < 1950) & (kind != K.HOUSE), 1 - np.clip(((f / 255) ** 2.2 @ LUM - .24) / .12, 0, 1) * .32 * np.random.default_rng(7).random(len(D))[b], 1)[:, None] ** (1 / 2.2)
