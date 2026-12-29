@@ -3,7 +3,19 @@
 <head>
 <meta charset="utf-8">
 <script>if (location.hostname.endsWith('github.io') && matchMedia('(pointer: coarse)').matches && !/[?&]full\b/.test(location.search)) location.replace('phone/' + location.search + location.hash);   // phones and tablets: the lighter map, until this version has run on a real phone; then take this line away, the next one stays</script>
-<script>if (location.hostname.endsWith('github.io') && !/[?&]full\b/.test(location.search)) try { const v = JSON.parse(localStorage.getItem('subway-map-open')); if (v && v.make === 3 && (v.level > 2 || v.open && v.level > 0 && Date.now() - v.at < 6e5)) { localStorage.setItem('subway-map-open', JSON.stringify({ ...v, level: 3, open: false })); location.replace('phone/' + location.search + location.hash); } } catch {}   // a phone that closed the map twice (see js/careful.js) gets the lighter one of 27 December</script>
+<script>/* The way out for phones, see js/careful.js: a phone that closed the map gets the lighter one of 27 December at once, because Safari shows an error page when that happens twice. ?again, a button there, tries this one once more, a step lighter. */
+if (location.hostname.endsWith('github.io')) try {
+  const key = 'subway-map-open', v = JSON.parse(localStorage.getItem(key)), age = v ? Date.now() - v.at : 0, reload = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
+  if (v && v.make === 4) {
+    if (v.open && (age < 12e4 || reload && age < 6e5)) Object.assign(v, { was: v.level, level: Math.min(2, v.level + 1), open: false, gone: Date.now(), why: 'closed' }); else if (/[?&]again\b/.test(location.search)) v.gone = 0;
+    localStorage.setItem(key, JSON.stringify(v)); if (v.gone) location.replace('phone/' + location.search + location.hash);
+  }
+} catch {}
+if (matchMedia('(pointer: coarse)').matches && location.hostname.endsWith('github.io')) {
+  window.lighter = why => { try { const key = 'subway-map-open', v = JSON.parse(localStorage.getItem(key)) || {}; localStorage.setItem(key, JSON.stringify({ ...v, make: 4, was: v.level || 0, level: Math.min(2, (v.level || 0) + 1), open: false, gone: Date.now(), why })); } catch {} location.replace('phone/' + location.search + location.hash); };   // for what goes wrong while the page still lives
+  addEventListener('error', e => { if (e.message && !window.subway && navigator.onLine) window.lighter('error: ' + e.message.slice(0, 120)); });   // before the map stands, an error means that it never will
+  setTimeout(() => { const e = document.querySelector('#loading p'); if (e && !window.subway) e.insertAdjacentHTML('afterend', '<a href="phone/">Open the lighter map</a>'); }, 3e4);
+}</script>
 <title>Live 3D subway map</title>
 <meta name="claude:search" content="A 3D map of the New York City subway with every train moving along its track. Drag, tilt and zoom over the city, tap a train to see its next stops, ride along with it, or tap a station for upcoming arrivals.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
