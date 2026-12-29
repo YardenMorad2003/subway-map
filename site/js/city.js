@@ -11,7 +11,7 @@ import { RoofLife } from './roof-life.js';
 import { STEP, WIDE } from './shapes.js';
 import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
-import { OWN, STYLED, table } from './icons.js';
+import { OWN, STYLED, cell, table } from './icons.js';
 import { Trees } from './trees.js';
 import { suburban } from './suburb-trees.js';
 import { FALLEN } from './litter.js';
@@ -84,7 +84,7 @@ export class City {
       s.uniforms.uDay = shared.uDay; Object.assign(s.uniforms, this.glass, this.styles, real);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 wall, look; attribute vec2 spot; varying vec4 vPlain; varying vec3 vWall; varying float vShade; uniform highp sampler2D uStyle;').replace('#include <begin_vertex>', `#include <begin_vertex>
         float kindOf = floor(wall.a * 255. / 16. + .5), row = floor(wall.a * 255. + .5) - kindOf * 16.; bool drawn = kindOf == ${OWN}.; vPlain = vec4(pow(wall.rgb, vec3(2.2)), kindOf == 9. ? 0. : kindOf > 10.5 ? -1. : .22); vWall = vec3(modelMatrix * vec4(position, 1.)); vShade = drawn || kindOf == 9. && row < .5 ? look.r : (.804 + .0196 * floor(look.b * 8.96)) * (.72 + .28 * look.g);
-        if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ivec2(1, id_), 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ivec2(2, id_), 0).rgb, texelFetch(uStyle, ivec2(4, id_), 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
+        if (drawn) { int id_ = int(look.b * 255. + .5) + 256 * int(look.a * 255. + .5); vec4 b = texelFetch(uStyle, ${cell(1, 'id_')}, 0); float some = (b.y - b.x) * (b.w - b.z); vPlain = vec4(mix(texelFetch(uStyle, ${cell(2, 'id_')}, 0).rgb, texelFetch(uStyle, ${cell(4, 'id_')}, 0).rgb, clamp(some, 0., 1.) * .8), 0.); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uDay, uSolid, uGlassTo, uHole; varying vec4 vPlain; varying vec3 vWall; varying float vShade; ' + ABOVE + WALLS_ABOVE)
         .replace('#include <color_fragment>', `diffuseColor.rgb *= vShade; { float up = abs(fract(vWall.y / 3.7) - .54), w = fwidth(vWall.y / 3.7); vec3 n = cross(dFdx(vWall), dFdy(vWall)); bool level = abs(n.y) > .6 * length(n); diffuseColor.rgb = mix(diffuseColor.rgb, wallAbove(level && vPlain.a > -.5 ? vec3(.30, .29, .28) : vPlain.rgb * (1. - max(vPlain.a, 0.) * mix(smoothstep(.26 + w, .26 - w, up), .52, smoothstep(.3, .8, w))), .5, false) * mix(vec3(.16, .19, .27), vec3(1.), uDay), uReal); }`)
         .replace('#include <opaque_fragment>', `diffuseColor.a = mix(uSolid, 1., max(smoothstep(uGlassTo, uGlassTo * 1.25 + 1., length(vViewPosition)), uHole > 0. ? smoothstep(uHole, uHole * 1.5, length(vViewPosition.xy) / max(vViewPosition.z, .1)) : 0.)); if (uHole > 0. && diffuseColor.a < 1.) diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * min(.25, min(1. - diffuseColor.a, diffuseColor.a - uSolid) * 2.);\n#include <opaque_fragment>`);
@@ -129,7 +129,7 @@ ${ROOF}
 
             real *= mix(vec3(.16, .19, .27), vec3(1.), uDay);
           }
-          if (upright && uReal < 1. && (vKind < 8.5 || vKind == ${OWN}. && texelFetch(uStyle, ivec2(0, int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5)), 0).z < 2.5)) {
+          if (upright && uReal < 1. && (vKind < 8.5 || vKind == ${OWN}. && texelFetch(uStyle, ${cell(0, '(int(vSeed * 255. + .5) + 256 * int(vFront * 64. + .5))')}, 0).z < 2.5)) {
             vec2 g = at / vec2(3.4, 3.7), f = fract(g), aa = wide / vec2(3.4, 3.7);
             float sharp = 1. - smoothstep(.35, .9, max(aa.x, aa.y)), pane = step(.22, f.x) * step(f.x, .78) * step(.28, f.y) * step(f.y, .8) * step(3., vWall.y);
             diffuseColor.rgb *= 1. - .26 * pane * sharp * uDay;
