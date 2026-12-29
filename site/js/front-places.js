@@ -3,7 +3,7 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 import { bytes } from './bytes.js';
-import { NO_DOOR, pack, pave, plan } from './rowhouses.js';
+import { NO_DOOR, PORCH, pack, pave, plan } from './rowhouses.js';
 import { pane, trimOf, wallColour } from './walls-same.js';
 import { THREES, styleOf } from './wall-styles.js';
 export const SHOP = 17;   // numbers for each wall with shops, for shops.js: where its end is, x and y; the way along it, x and y; length; top of the shops; height; face and seed as in facade.js; kind; colour; metres to the curb; 1 under a sidewalk shed; which units have room for an awning, a bit each; 1 with tables outside
@@ -99,7 +99,9 @@ export async function places(cell, make, ground, real, about = null) {
     if (k === 1 && !shops) plan(v, { add, luck, clear, curb, free: (a, b, d) => { const [x, y] = v.at(a); return solid.hit(x + v.nx * d, y + v.ny * d, v.tx, v.ty, b - a) >= b - a; }, busy, shed, homes, STEP, BIN, hung: () => hash(face, v.house, 7) < v.style.escape });
     if (v.paved) pave(add, v, k === 1 && !shops, luck);
     if (long < 1.6) return;
-    if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
+    const wood = about && k === 5 && !shops && n > 1.5 && v.flag < NO_DOOR - 4 && long > 4.4 && long < 11 && high > 4.4 && v.grey > .2 && luck(60) < .7 ? min(2.1, C - 2.9) : 0, porch = wood > 1.25 && clear(.1, long - .1, wood);   // wooden houses across the Hudson that stand back from the sidewalk
+    if (porch) { add(PORCH, long / 2, 0, 0, 0, wood, 1, own < .5 ? -long + .3 : long - .3, luck(61), luck(62) < .8 ? [.72, .72, .70] : v.trim); if (luck(7) < .35) add(BIN, own < .5 ? long - .5 : .5, wood + .35, 0, (luck(8) - .5) * .2, 1, 1, 1, luck(11), [.05, .055, .06]); }
+    else if (k === 5 && !shops && n > .5 && v.flag < NO_DOOR - 4) { const s = ((own < .5 ? 0 : n - 1) + .5) * cx; if (clear(s - .7, s + .7, .9) && long > 3) { add(STEP, s, 0, 0, 0, 1, 1, 1, luck(3), luck(2) < .5 ? [.33, .32, .30] : [.22, .10, .07]); if (luck(4) < .5) add(HOOD, s, 0, 2.72, 0, 1.6, 1, 1, luck(5), [.70, .70, .68]); if (luck(7) < .35 && long > 6) for (let q = 0; q < 2; q++) { const at = own < .5 ? long - .5 - q * .68 : .5 + q * .68; add(BIN, at, .4, 0, (luck(q + 8) - .5) * .2, 1, 1, 1, luck(q + 11), [.05, .055, .06]); } } }
 
     // A lobby in the middle: on some a canopy, out to the curb where there is a doorman.
     const lobby = !shops && long > 8 && k !== 3 && k !== 1 && k < 5, mid = long / 2;

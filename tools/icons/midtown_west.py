@@ -449,7 +449,7 @@ ROWS = [   # title, building number, wall, and for some: up to which height the 
     ('Radio City Music Hall', 1083862, lambda: look('radio city', 'd0c4aa', '2b2e30', 'c3b69b', twin=True, bay=4.6, floor=6.4, x=(.38, .62), y=(.2, .74), deep=.35, gloss=.5, vary=.3), 9),
     # towers of the twenties and thirties, right in the city's model with all their setbacks
     ('Navarre Building (512 Seventh Avenue)', 1014460, lambda: masonry('tan loft'), 13), ('Bricken Casino Building (1410 Broadway)', 1015274, buff, 13), ('1400 Broadway', 1015266, lambda: masonry('tan loft a'), 13), ('1450 Broadway (Continental Building)', 1022568, lambda: masonry('grey loft'), 13), ('10 Times Square (Bricken Textile Building)', 1022569, lambda: masonry('greybrown loft'), 13), ('PENN 11', 1015175, lambda: masonry('tan loft b'), 13),
-    ('Salmon Tower (11 West 42nd Street)', 1034198, limestone, 13), ('Park Central Hotel', 1024878, tan, 13), ('New York Athletic Club', 1023750, tan, 13), ('Ritz-Carlton Central Park (St. Moritz)', 1035256, tan, 13), ('Warwick Hotel', 1034786, tan, 13), ('Trump Parc (Barbizon-Plaza)', 1069595, tan, 13), ('Row NYC (Hotel Lincoln)', 1024711, tan, 13), ('Fisk Building', 1024899, grey, 13),
+    ('Park Central Hotel', 1024878, tan, 13), ('New York Athletic Club', 1023750, tan, 13), ('Ritz-Carlton Central Park (St. Moritz)', 1035256, tan, 13), ('Warwick Hotel', 1034786, tan, 13), ('Trump Parc (Barbizon-Plaza)', 1069595, tan, 13), ('Row NYC (Hotel Lincoln)', 1024711, tan, 13), ('Fisk Building', 1024899, grey, 13),
     ('Peninsula New York (Gotham Hotel)', 1034801, limestone, 13), ('University Club', 1034800, lambda: look('university club', 'd6c7b4', '2b2d2f', bay=4.6, floor=13.5, x=(.3, .7), y=(.16, .62), deep=.9, gloss=.5, night=.12)),
     ('Knickerbocker Hotel', 1022579, lambda: look('knickerbocker', 'ab7a66', '2c2e30', 'c4b59c', bay=2.7, floor=3.8, x=(.27, .73), y=(.2, .8), deep=.35, gloss=.55), 12, lambda: look('green copper', '7d9a8b', '2f3836', bay=4.6, floor=5, x=(.34, .66), y=(.15, .7), deep=.3)), ('Candler Building', 1024663, lambda: look('candler', 'e4ddca', '2c2f31', 'd2cab5', bay=2.2, floor=3.8, x=(.24, .76), y=(.24, .82), deep=.35, gloss=.6), 14),
     # brick and stone after the war
@@ -539,8 +539,9 @@ def arch(b, x, y, half, low, spring, look):
 
 def public_library():
     """The New York Public Library, Carrere & Hastings, 1911: white marble; on Fifth Avenue a porch with three great arches between coupled Corinthian columns, five arched windows and columns on either side, and a small temple front at each end; toward Bryant Park tall narrow windows for the book stacks (landmark reports LP-0246 and LP-0880)."""
-    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '8a8a84', twin=True, kind='solid'); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
-    b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); f = 43.4; m = -2.3; held = len(b.faces)
+    c = 'e0dbcf'; wall = style('nypl', c, '33383b', twin=True, sill='d3cdbf', bay=5.4, floor=21, x=(.3, .7), y=(.26, .72), deep=.8, gloss=.6, vary=.3, night=.12); marble = style('nypl marble', c, twin=True, kind='solid', night=.15); dark = style('nypl arch', '4a4640', twin=True, kind='solid', night=.35); roof = style('nypl roof', '7d6f61', '5b4f45', twin=True, bay=1.15, floor=40, x=(0, .16), y=(0, 1), shine=.31, gloss=.02, vary=.05); hall = style('nypl reading room', '4a4a46', twin=True, kind='solid', night=.3); stacks = style('nypl stacks', c, '33383b', twin=True, bay=3.1, floor=29, x=(.3, .7), y=(.14, .84), deep=.8, gloss=.6, vary=.2, night=.12)
+    b = parted('New York Public Library', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else stacks if c[0] < -41 and a > 900 else marble if c[0] > 36 else wall, 'measured', change=lambda l: [q for q in same(l) if q[0].area > 4]); b.faces = [(s, p) for s, p in b.faces if p[:, 2].max() < 35.6 and p[:, 2].min() < 35.2]   # the city's model has the hipped roofs as steps; they are drawn as slopes below, to the same height
+    f = 43.4; m = -2.3; held = len(b.faces)
     b.box(f + 1.2, m, 3.6, 34, 0, 3.6, marble, marble); b.box(f + 1.2, m, 3.4, 33, 16.6, 20, marble, marble); b.box(f - 1.2, m, 5.6, 31, 20, 24.4, marble, marble); b.box(f + 4.2, m, 3, 26, 0, 1.8, marble, marble)
     for k in (-1, 0, 1): arch(b, f + .1, m + 9.6 * k, 2.9, 3.7, 11.6, dark)
     for y in (-14.4, -5.6, -4., 4., 5.6, 14.4): column(b, f + 1.6, m + y, 3.6, 16.6, .72, marble)
@@ -552,6 +553,10 @@ def public_library():
         for s in (-1, 1): b.face([(39.2, y + 6.6 * s, 19.4), (39.2, y, 22.6), (34, y, 22.6), (34, y + 6.6 * s, 19.4)], roof)
         for k in (-4.8, -1.6, 1.6, 4.8): column(b, 39., y + k, 2.6, 17.6, .55, marble, 6)
     b.faces[held:] = [(look, np.c_[p[:, :2], np.interp(p[:, 2], [0, 3.6, 16.6, 20, 24.4], [0, 5.6, 17.8, 21, 29.3])]) for look, p in b.faces[held:]]   # porch and columns were drawn for a lower body than the one the city measured (parts-measured.json, which site/js/famous-fifth.js stands on)
+    b.loft([(35.44, [(-44.1, -50.5), (-13.8, -50.5), (-13.8, 45.9), (-44.1, 45.9)]), (39.7, [(-28.95, -35.4), (-28.95, -35.4), (-28.95, 30.8), (-28.95, 30.8)])], roof)   # over the reading room; above 35.38 m these stay when the model of famous-fifth.js stands here
+    x0, x1, s, r, n = -29, 24.6, -17.5, -2.1, 13.2; b.face([(x0, s, 35.44), (x1, s, 35.44), (x1, r, 39.2), (x0, r, 39.2)], roof); b.face([(x1, n, 35.44), (x0, n, 35.44), (x0, r, 39.2), (x1, r, 39.2)], roof); b.face([(x1, s, 35.4), (x1, n, 35.4), (x1, r, 39.2)], marble); b.face([(x1, s, 27.4), (x1, n, 27.4), (x1, n, 35.4), (x1, s, 35.4)], marble)
+    for y in (31.3, 22.9, 14.6, -19.2, -27.5, -35.9): arch(b, -14.02, y, 2.05, 22.1, 26.2, hall)   # the reading room looks into the courts through the same great windows as towards the park
+    for x in (-10.4, -2.7, 5): b.wall((x + 1.4, 12.72), (x - 1.4, 12.72), 26.5, 31.5, hall); b.wall((x - 1.4, -17.02), (x + 1.4, -17.02), 26.5, 31.5, hall)   # made up
     return b
 
 
@@ -942,7 +947,7 @@ LOFTS = [
     ('Herald Towers (Hotel McAlpin)', 1015859, 'orange flat', 14, 'w'), ('498 Seventh Avenue (Garment Center Capitol)', 1014445, 'buff loft', 14), ('135 West 50th Street', 1022708, 'steel ribbon', 0, 'ew'),
     ('112 West 34th Street', 1015201, 'steel ribbon', 0, 'ew'), ('200 Fifth Avenue', 1015583, 'lime store', 0), ('424 Fifth Avenue (Lord & Taylor)', 1016004, 'grey store', 0), ('1440 Broadway', 1022563, 'sand pier', 14, 'e'),
     ('Gotham West', 1083785, 'white grid', 0, 'e'), ('3 Columbus Circle', 1024900, '=w250', 0), ('260 West 37th Street', 1083624, 'sand loft', 14, 'e'), ('330 West 34th Street', 1013553, 'tan store', 12, 'e'),
-    ('InterContinental Times Square', 1088460, '=b785', 0, 'ew'), ('The Caroline', 1086050, 'sand house', 9, 'e'), ('522 Fifth Avenue', 1034212, 'lime punched', 14, 'ws'), ('200 Central Park South', 1024918, 'sand house', 0),
+    ('InterContinental Times Square', 1088460, '=b785', 0, 'ew'), ('The Caroline', 1086050, 'sand house', 9, 'e'), ('200 Central Park South', 1024918, 'sand house', 0),
     ('530 Fifth Avenue', 1034227, 'grey ribbon', 0), ('515 West 52nd Street (Clinton Park)', 1087777, 'greybrown grid', 0, 'w'), ('500 Seventh Avenue', 1014459, 'brown loft', 14),
     ('50 Rockefeller Plaza (Associated Press Building)', 1083859, '=rock', 0, 'w'), ('1350 Avenue of the Americas', 1034815, 'fins', 0), ('410 Tenth Avenue', 1012843, 'greybrown store', 0),
     ('444 West 56th Street', 1026841, 'grey works', 0), ('455 West 37th Street', 1088764, '=link', 0, 'e'), ('125 West 55th Street', 1076176, '=six1325', 0, 'w'), ('Hudson Hotel (353 West 57th Street)', 1026317, 'red flat', 14),
@@ -962,7 +967,7 @@ LOFTS = [
     ('Parc Vendome, north', 1087148, 'sand flat', 10), ('25 West 43rd Street', 1034206, 'white store', 14, 'ew'), ('640 Fifth Avenue', 1034516, 'lime ribbon', 0, 'nw'), ('1430 Broadway', 1015281, 'tan ribbon', 0, 's'),
     ('440 Ninth Avenue', 1013562, 'brown loft', 14, 'e'), ('424 West 33rd Street', 1012841, 'sand works', 0), ('521 West 57th Street', 1027074, 'dark works', 0, 'w'), ('362 Seventh Avenue', 1014343, 'brown loft', 14),
     ('539 West 46th Street', 1083798, 'buff works', 0), ('Martinique New York on Broadway', 1083630, 'sand flat', 16, 'e'), ('100 West 26th Street', 1085978, 'sand house', 0),
-    ('475 Tenth Avenue', 1012493, 'white works', 0, 'w'), ('1245 Broadway', 1090786, '=b1633', 0), ('Sofitel New York', 1085873, 'lime punched', 14, 'w'), ('33 West 42nd Street (Aeolian Hall)', 1034197, 'white store', 14, 'ew'),
+    ('475 Tenth Avenue', 1012493, 'white works', 0, 'w'), ('1245 Broadway', 1090786, '=b1633', 0), ('Sofitel New York', 1085873, 'lime punched', 14, 'w'),
     ('519 Eighth Avenue', 1013576, 'tan loft', 14, 's'), ('315 West 38th Street', 1013643, 'greybrown loft', 14, 'e'), ('777 Avenue of the Americas', 1015043, 'greybrown house', 9),
     ("World's Tower Building", 1022564, 'sand pier', 16, 'ew'), ('330 West 39th Street', 1088826, 'brown grid', 0, 'ew'), ('1380 Avenue of the Americas', 1035037, 'brown house', 7), ('2 Bryant Park', 1034195, '=w250', 0),
     ('14 West 33rd Street', 1083631, 'red loft', 8, 'e'), ('680 Fifth Avenue', 1034532, 'white ribbon', 0, 'ws'), ('Herald Center', 1015199, '=hsbc', 0, 'w'), ('Hotel Carter (250 West 43rd Street)', 1085096, 'tan flat', 12, 'ew'),
@@ -1000,7 +1005,7 @@ LOFTS = [
     ('London Terrace 455', 1082711, 'terrace flat', 8, 'ew'), ('London Terrace 420', 1082712, 'terrace flat', 8, 'ew'), ('London Terrace 430', 1082713, 'terrace flat', 8, 'ew'),
     ('London Terrace 440', 1082714, 'terrace flat', 8, 'ews'), ('London Terrace 450', 1082715, 'terrace flat', 8, 'ew'), ('London Terrace 460', 1082716, 'terrace flat', 8, 'ew'),
     ('London Terrace 415', 1082717, 'terrace flat', 8, 'ew'), ('Chelsea Houses, north', 1083581, 'brown tower', 0), ('Chelsea Houses, south', 1083580, 'brown tower', 0), ('570 Seventh Avenue', 1024649, 'buff loft', 14, 'enw'),
-    ('315 Seventh Avenue', 1015096, 'tan loft', 14, 'es'), ('130 West 30th Street', 1015150, 'tan pier', 14), ('24 West 40th Street', 1016053, 'lime loft', 14, 'e'), ('475 West 57th Street', 1026878, 'red house', 0),
+    ('315 Seventh Avenue', 1015096, 'tan loft', 14, 'es'), ('130 West 30th Street', 1015150, 'tan pier', 14), ('475 West 57th Street', 1026878, 'red house', 0),
     ('368 Tenth Avenue', 1089695, '=orion', 0), ('145 West 57th Street', 1023723, 'grey ribbon', 0, 'ew'), ('25 West 51st Street', 1034511, 'lime ribbon', 0, 'w'), ('448 West 37th Street', 1012896, 'brown works', 0, 'w'),
     ('207 West 25th Street', 1014211, 'tan store', 0, 'e'), ('36 West 44th Street', 1034205, 'buff loft', 10, 'e'), ('Windsor Park (100 West 58th Street)', 1023732, 'sand flat', 10, 'w'),
     ('Quin Hotel (101 West 57th Street)', 1023730, 'sand flat', 10, 'w'), ('1366 Avenue of the Americas', 1034856, 'white house', 0, 'n'), ('350 West 51st Street', 1025183, 'red house', 0),
@@ -1010,7 +1015,7 @@ LOFTS = [
     ('555 Eighth Avenue', 1013623, 'rust loft', 10, 'w'), ('50 West 30th Street', 1089969, '=six1166', 0, 'e'), ('109 West 24th Street', 1014982, 'brown grid', 0, 'ew'), ('535 Eighth Avenue', 1013599, 'rust loft', 10, 'ws'),
     ('320 West 36th Street', 1090332, '=w250', 0, 'w'), ('63 West 35th Street', 1015885, 'rust house', 0, 'e'), ('350 Seventh Avenue', 1014290, 'brown loft', 10, 'nw'), ('250 West 49th Street', 1091090, 'dark grid', 0, 'ew'),
     ('545 West 25th Street', 1087496, 'grey ribbon', 0, 'w'), ('220 Fifth Avenue', 1015650, 'lime store', 0, 'w'), ('509 West 55th Street', 1077358, 'red house', 0), ('135 West 36th Street', 1015239, 'terrace loft', 10, 'enw'),
-    ('590 Fifth Avenue', 1034485, '=link', 0, 'nws'), ('8 West 40th Street', 1016048, 'lime loft', 0, 'ew'), ('37 West 47th Street', 1034477, 'lime loft', 0, 'n'), ('106 West 56th Street', 1023395, 'tan grid', 0, 'w'),
+    ('590 Fifth Avenue', 1034485, '=link', 0, 'nws'), ('37 West 47th Street', 1034477, 'lime loft', 0, 'n'), ('106 West 56th Street', 1023395, 'tan grid', 0, 'w'),
     ('30 West 39th Street', 1090669, '=continental', 0, 'w'), ('1776 Broadway', 1024901, 'red loft', 10, 'en'), ('141 West 36th Street', 1015238, 'sand store', 0, 'e'), ('264 West 40th Street', 1014511, 'lime loft', 10, 'e'),
     ('World Tower (110 West 40th Street)', 1080614, 'buff store', 0), ('494 Eighth Avenue', 1014419, 'buff loft', 10, 'es'), ('305 West 48th Street', 1090721, 'grey grid', 0, 'e'),
     ('594 Eighth Avenue', 1014491, 'buff loft', 10, 'e'), ('114 West 40th Street', 1087857, 'red house', 0, 'ew'), ('589 Eighth Avenue', 1013646, 'lime loft', 10, 'ws'), ('Wellington Hotel', 1083722, 'terrace flat', 8, 'e'),
