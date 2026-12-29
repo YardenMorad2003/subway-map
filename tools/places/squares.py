@@ -514,6 +514,18 @@ def pool(q):
         r.face([(-I, I, z), (I, I, z), (4.6, 4.6, z), (-4.6, 4.6, z)][::-1], tone('26353a', 'water')); r.face([(-4.6, 4.6, z), (4.6, 4.6, z), (4.6, 4.6, z - 6), (-4.6, 4.6, z - 6)][::-1], tone('3a4143', 'stone')); q or r.face([(-4.55, 4.5, z + .02), (4.55, 4.5, z + .02), (4.4, 4.3, z - 6), (-4.4, 4.3, z - 6)][::-1], MIST); s.put(r, turn=k * 90)
     s.face([(-4.6, -4.6, z - 6), (4.6, -4.6, z - 6), (4.6, 4.6, z - 6), (-4.6, 4.6, z - 6)], dark); return s
 
+def tiled(s, size=7.):
+    """The same flat faces cut into squares of so many metres. With hills each corner is lifted to the ground below it and nothing in between: in the middle of a floor 80 m long the ground came through as a dark patch."""
+    import shapely
+    out = Solid()
+    for p, t in s.l:
+        whole = shapely.Polygon(p[:, :2]); x, y, X, Y = whole.bounds
+        for i in range(int(np.floor(x / size)), int(np.ceil(X / size))):
+            for j in range(int(np.floor(y / size)), int(np.ceil(Y / size))):
+                for piece in shapely.get_parts(whole.intersection(shapely.box(i * size, j * size, (i + 1) * size, (j + 1) * size))):
+                    if piece.geom_type == 'Polygon' and piece.area > .01: out.face([(u, v, p[0, 2]) for u, v in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], t)
+    s.l = out.l
+
 def memorial_paving(s):
     """The stone floor of the memorial's plaza and of the square around the Oculus: pale grey granite, with holes for the two pools. The outlines are read off our own map from above; real are only the pools' places."""
     import shapely
@@ -526,6 +538,7 @@ def memorial_paving(s):
             if piece.geom_type == 'Polygon' and piece.area > 1: s.face([(*(e * x + f * y), .12) for x, y in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], stone)
     oculus = np.array([(-5229.5, -2006.6), (-5218.4, -1994.1), (-5115.3, -2037.3), (-5125.1, -2061.0), (-5150.1, -2098.6), (-5249.0, -2069.3)]) - o
     s.face([(*p, .12) for p in oculus][::-1], stone)
+    tiled(s)
 
 def atlas_base(q): s = Solid(); s.block(4.2, 4.2, 0, .3, DARK); s.loft([[(-1.5, -1.5, .3), (1.5, -1.5, .3), (1.5, 1.5, .3), (-1.5, 1.5, .3)], [(-1.0, -1.0, 4.2), (1.0, -1.0, 4.2), (1.0, 1.0, 4.2), (-1.0, 1.0, 4.2)]], GREY, 'b'); return s
 def holley(q): s = Solid(); s.block(4.6, 3.2, 0, .2, LIME); s.block(3.2, 1.2, .2, .9, LIME); pedestal(s, .8, .75, 2.1, LIME, .7, panel=q < 1, k=.6); [(s.block(.4, .5, .9, 1.9, LIME, e * 1.3, 0), s.block(.6, .25, .9, 1.6, LIME, e * .8, 0), s.moulded(.4, .5, [(0, 1.85), (.08, 1.95), (.08, 2.05)], LIME, e * 1.3, 0)) for e in (-1, 1)]; return s

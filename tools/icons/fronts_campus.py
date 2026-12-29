@@ -7,7 +7,7 @@ build.py calls fronted() right after fronts_bronx.fronted(), whose recipes are u
 Where each front comes from: LIST is the materials in the Landmarks Preservation Commission's list of designated buildings; MEM is memory alone, with no photograph at hand that day.
 These buildings are well known and much photographed, but nothing here was checked against a picture: take every entry as a careful guess. Widths, heights of floors and exact shades are by eye.
 """
-from fronts_east import masonry, MINE
+from fronts_east import masonry, curtain, MINE
 from fronts_bronx import banded, grid, tinted, PALE, LIME
 
 LIST = "the Landmarks Commission's list of designated buildings"
@@ -82,7 +82,39 @@ MORE = {
     'Bronx County Courthouse': (LIST + ' (limestone, 1931 to 1933)', '', 'windows in upright strips between limestone piers, a foot of darker granite: from memory', piers('aea798', 2.6, sill='6f7472', base=(5., '8f8a86'), cap=('aea798', 1.2))),
 }
 
-TABLE = {**COLUMBIA, **CCNY, **HOSPITALS, **FORDHAM, **SCHOOLS, **MORE}
+# The last job of the night: best-known buildings of Newark, Staten Island and the Bronx that still had a front by type. No photo was looked at: all from memory, numbers, widths and shades by eye.
+M2 = (MEM, '')
+LATE = {
+    'Newark Penn Station': (*M2, 'pale limestone, tall windows of the waiting room between piers: from memory', piers('b5ad9c', 4.2, sill='6a6f70', base=(4.5, 'a39c8d'), cap=('b5ad9c', 1.))),
+    'Hahne & Co.': (*M2, 'the old department store: red-brown brick, wide windows, show windows at the foot, limestone lines: from memory', masonry('6c493f', 5., None, n=2, gap=.25, x=(.14, .86), y=(.2, .84), sill=TRIM, deep=.4, base=(5., TRIM, dict(bay=5., floor=5., x=(.08, .92), y=(.08, .86), deep=.6)), cap=(TRIM, 1.))),
+    'Military Park Building': (*M2, 'an office tower of the 1920s: buff brick over a limestone foot, single windows: from memory', masonry('a08c72', 2.6, None, x=(.3, .7), y=(.22, .8), sill=TRIM, deep=.35, base=(8., TRIM, dict(bay=5.2, floor=4., x=(.2, .8), y=(.12, .86))), cap=(TRIM, 1.2))),
+    'Federal courthouse and post office, Newark': (*M2, 'limestone, tall windows between piers above a plain foot: from memory', piers('b3ac9d', 3.6, sill='6c7070', base=(4.5, 'a8a192'), cap=('b3ac9d', 1.2))),
+    'Rodino Federal Building': (*M2, 'a slab of the 1960s: a pale concrete grid with a deep window in every field: from memory', grid('b4afa4', 1.9)),
+    '80 Park Plaza': (*M2, 'pale precast bands and dark ribbons of glass: from memory', banded('b9b4a8', glass='2c3338', y=(.38, .9), bay=1.5)),
+    'One Gateway Center': (*M2, 'dark bronze glass in a dark frame, upright lines: from memory', curtain('3a3632', '2e2b28', 1.5, None, y=(.3, .96), spandrel='33302c', shine=.3, gloss=.85)),
+    'Two Gateway Center': (*M2, 'dark glass in a dark frame, like its neighbour: from memory', curtain('3a3836', '2e2c2a', 1.5, None, y=(.3, .96), spandrel='33312e', shine=.3, gloss=.85)),
+}
+
+LATE.update({
+    'One Newark Center': (*M2, 'red granite with level bands of dark glass: from memory', banded('8a5f55', glass='2d3338', y=(.34, .9), bay=1.5)),
+    'Newark Legal Center': (*M2, 'pale stone and bands of grey glass: from memory', banded('b0aa9e', glass='39444a', y=(.3, .9), bay=1.5)),
+    'Prudential Center': (*M2, 'the arena: red brick, tall glass between piers: from memory', piers('7d5143', 4., sill='7d5143', glass='3a474e')),
+    'New Jersey Performing Arts Center': (*M2, 'red brick with wide fields of glass: from memory', masonry('84584a', 4.5, None, x=(.12, .88), y=(.12, .88), sill='84584a', glass='3b484f', deep=.4)),
+    'Staten Island Borough Hall': (*M2, 'red brick with limestone round the windows and a limestone foot: from memory', masonry('7f5549', 3.4, None, x=(.3, .7), y=(.16, .84), sill=TRIM, deep=.4, base=(4.5, TRIM, dict(bay=3.4, floor=4.5, x=(.3, .7), y=(.2, .8))), cap=(TRIM, 1.))),
+    'Staten Island Courthouse': (*M2, 'limestone, tall windows between piers: from memory', piers('b4ad9e', 3.4, sill='6c7070', cap=('b4ad9e', 1.2))),
+    'St. George Ferry Terminal': (*M2, 'walls of glass in a pale frame, as rebuilt in 2005: from memory', curtain('52626a', 'b5b6b2', 2.4, None, y=(.14, .96), spandrel='9fa3a2', shine=.3, gloss=.85)),
+})
+
+LATE.update({
+    'Bronx County Hall of Justice': (*M2, 'the courthouse of 2007: a long wall of pale, slightly green glass in a light frame: from memory', curtain('6b7f84', 'b9bcb8', 1.6, None, y=(.08, .97), spandrel='8e9c9d', shine=.35, gloss=.9)),
+    'Bronx High School of Science': (*M2, 'a school of the 1950s: buff brick and long level windows: from memory', banded('a8926f', y=(.36, .84), bay=1.8)),
+    'BronxCare Hospital Center (1650 Grand Concourse)': (*M2, 'buff brick, plain single windows: from memory', masonry('a48e70', 3., None, x=(.3, .7), y=(.26, .78), sill=TRIM, deep=.3)),
+    '1775 Grand Concourse (telephone building)': (*M2, 'a telephone building: buff brick with upright strips of windows between piers, a limestone foot: from memory', piers('9c8566', 2.8, sill='6e6a60', base=(5., TRIM))),
+    '52nd Police Precinct Station House': (LIST + ' (red brick, 1904 to 1906)', '', 'red brick with wide eaves, single windows: widths', masonry('7c4f42', 3.2, None, x=(.3, .7), y=(.2, .8), sill='8e7a68', deep=.4)),
+    '41st Police Precinct Station House ("Fort Apache")': (*M2, 'a station house like a small Renaissance palace: pale stone foot, buff brick above, a strong cornice: from memory', masonry('a3906f', 3.2, None, x=(.3, .7), y=(.18, .82), sill=TRIM, deep=.4, base=(4.5, TRIM, dict(bay=3.2, floor=4.5, x=(.3, .7), y=(.2, .8))), cap=(TRIM, 1.))),
+})
+
+TABLE = {**COLUMBIA, **CCNY, **HOSPITALS, **FORDHAM, **SCHOOLS, **MORE, **LATE}
 
 
 def fronted(all_):
