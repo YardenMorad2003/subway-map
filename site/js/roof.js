@@ -15,7 +15,7 @@ export const ROOF = `
   float lot(vec2 p, float size, float px, float key) { vec2 u = p / size, i = floor(u - .5), f = u - .5 - i; float e = clamp(px / size, .03, .5); f = smoothstep(.5 - e, .5 + e, f); return mix(mix(hash(vec3(i, key)), hash(vec3(i + vec2(1., 0.), key)), f.x), mix(hash(vec3(i + vec2(0., 1.), key)), hash(vec3(i + 1., key)), f.x), f.y); }
   /** What years leave on a flat roof, to be seen from 45 to about 500 m: fields coated at different times, patches of tar and of silver, laps, rust that ran, rings where water stood, the footprints of machines that are gone. All made up; on average the roof keeps the photo's tone. q: metres along the building, px: metres to a pixel. */
   vec3 wear(vec3 c, vec2 q, float px) {
-    float far = 1. - smoothstep(.55, .95, px); if (far <= 0.) return c; float own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
+    float far = 1. - smoothstep(.85, 1.35, px); if (far <= 0.) return c; float own = vSeed, tone = grey(c), pale = smoothstep(.16, .42, tone), w = max(px, .03); q += vec2(own * 37., fract(own * 5.3) * 41.);
     float much = min(1.25, far * (.8 + .5 * pale) * (.7 + .8 * fract(own * 47.7)));
     // Fields and patches.
     float field = lot(q, 7.3 + 4. * fract(own * 3.1), px, own * 13. + 1.), piece = lot(q.yx + 3., 2.9, px, own * 17. + 2.), k = 1. + (field - .5) * .36 + (piece - .5) * .16;
@@ -28,6 +28,15 @@ export const ROOF = `
     // The footprint of a machine that is gone: a paler rectangle with a dark edge.
     vec2 g = vec2(13., 11.), i = floor(q / g), h = q - i * g; if (hash(vec3(i, own * 5. + 21.)) < .22) { vec2 half_ = .7 + 1.3 * vec2(hash(vec3(i, own + 22.)), hash(vec3(i, own + 23.))), at = 2.6 + (g - 5.2) * vec2(hash(vec3(i, own + 24.)), hash(vec3(i, own + 25.))), d = abs(h - at) - half_; float e = max(d.x, d.y); k *= 1. + .16 * (1. - smoothstep(-w, w, e)) - .34 * seam(e, .12, w); }
     c *= mix(1., k * 1.12, much);
+    // What is too small to be drawn from this far, painted with its shade: hatches, vents and little machines, now and then a duct or a path of pads. Nearer than about 150 m real shapes stand there instead (roof-things.js).
+    float away = distance(vWall, cameraPosition), bits = far * smoothstep(90., 150., away) * (1. - smoothstep(750., 900., away)); if (bits > 0.) {
+      float t0 = vAxis * 1.5707963, busy = (vKind > 1.5 && vKind < 3.5 || vKind > 5.5 ? 1.35 : .8) * (.35 + 1.1 * fract(own * 61.7)); vec2 fall = vec2(-.3 * cos(t0) + .55 * sin(t0), -.3 * sin(t0) - .55 * cos(t0));
+      vec2 gb = vec2(4.3, 3.7), ib = floor(q / gb), hb = q - ib * gb; float pick = hash(vec3(ib, own * 3. + 31.));
+      if (pick < .30 * busy) { vec2 half_ = .35 + .75 * vec2(hash(vec3(ib, own + 32.)), hash(vec3(ib, own + 33.))), at = 1.25 + (gb - 2.5) * vec2(hash(vec3(ib, own + 34.)), hash(vec3(ib, own + 35.))), d = abs(hb - at) - half_, ds = abs(hb - at - fall * (.5 + 2.5 * hash(vec3(ib, own + 37.)))) - half_; float in_ = 1. - smoothstep(-w, w, max(d.x, d.y)), shade = (1. - smoothstep(-w, w, max(ds.x, ds.y))) * (1. - in_); c = mix(c, hash(vec3(ib, own + 36.)) < .45 ? c * .46 : mix(c, vec3(.56, .57, .56), .45 + .35 * pick / (.30 * busy)), in_ * bits); c *= 1. - .42 * shade * bits; }
+      vec2 gd = vec2(31., 8.5), id = floor(q / gd), hd = q - id * gd; float line = hash(vec3(id, own * 3. + 41.));
+      if (line < .16 * busy) { bool duct = hash(vec3(id, own + 42.)) < .6; float y0 = 1.5 + (gd.y - 3.) * hash(vec3(id, own + 43.)), a = gd.x * .45 * hash(vec3(id, own + 44.)), b = gd.x * (.55 + .45 * hash(vec3(id, own + 45.))), ends = 1. - smoothstep(-w, w, max(a - hd.x, hd.x - b)), half_ = duct ? .30 : .36, in_ = seam(hd.y - y0, half_, w) * ends; if (duct) { c *= 1. - .40 * seam(hd.y - y0 - fall.y * 1.4, half_, w) * ends * (1. - in_) * bits; c = mix(c, mix(c, vec3(.60, .61, .60), .7) * (.92 + .16 * step(.5, fract(hd.x / 2.4))), in_ * bits); } else c = mix(c, c * 1.22 + .02, in_ * bits * step(.12, fract(hd.x / .9))); }
+    }
+
     // Rust runs from where iron stood, down the fall of the roof.
     float run = puff(vec2(q.x / .9, q.y / 6.5) + own * 77.), rust = smoothstep(.70, .86, run) * smoothstep(.45, .7, puff(q / 9. + 31.)); c = mix(c, tone * vec3(.92, .60, .40), rust * .7 * much);
     return c;

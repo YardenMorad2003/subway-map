@@ -4,6 +4,7 @@
 // Looked up in the Historic American Engineering Record's photographs and drawings of each bridge (Library of Congress, public domain: NY-18 Brooklyn, NY-127 Manhattan, NY-128 Williamsburg,
 // NY-19 Queensboro, NY-129 George Washington, NY-303 Verrazzano-Narrows, NY-301 Triborough, NY-88 Hell Gate, NY-305 Bronx-Whitestone, NY-306 Throgs Neck) and in Carol Highsmith's colour
 // photographs of 2018 there: which parts a bridge has and how they are shaped. Sizes of the new parts are by eye from those pictures unless a line says otherwise; nothing here is measured.
+import { ends } from './bridge-ends.js';
 const { min, max, abs, hypot, sqrt, sin, cos, PI, ceil } = Math;
 let K, STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE, WOOD, RAILING, UNDER, BEACON;   // from bridge-shapes.js, which cannot be imported here: it imports this file
 
@@ -108,6 +109,7 @@ function balcony(g, T) {
 }
 
 export const finer = {
+  ends,   // the approaches: bridge-ends.js
   /** bridge-shapes.js hands over what it has: MADE, TOWERS, portal, crossed, steps, cable. */
   set kit(k) { K = k; ({ STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE, WOOD, RAILING, UNDER, BEACON } = k.MADE); },
   fix(b) { const f = FIX[b.name]; return f && !b.fixed ? { ...b, ...f, fixed: true } : b; },
@@ -132,7 +134,7 @@ export const finer = {
   },
   /** Added to the frame of a bridge: seen from afar too, unless `fine` is asked. */
   more(g, fine) {
-    const { b } = g;
+    const { b } = g; if (!g.coarse) ends.build(g, fine, K.MADE);
     if (b.tower === 'hell') for (const [s, q] of [[b.feet[0] - 14, -1], [b.feet[1] + 14, 1]]) { const end = q < 0 ? b.s[0] : b.s[1], face = s + q * 9.6, h = g.high(end); if (abs(end - face) > .5) { g.color('#948f87', STONE); g.block((end + face) / 2 + q * .4, 0, h - 2.6, h - .06, abs(end - face) + .8, b.half * 2 - 1.6); } }   // a sill of stone round the stub of red deck that reached out of each tower toward the viaduct
     if (b.kind !== 'hung' || !fine) return; const at = K.cable(b, g), [e0, e1] = b.ends, t = b.towers.map(v => v[0]), up = b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0, hung = s => g.high(s) + (b.truss ? b.truss * up : 0) - .2;
     if (b.ropes) {   // hangers are groups of ropes, each group held by a band round the cable

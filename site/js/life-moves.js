@@ -41,7 +41,7 @@ const flip = p => { const out = []; for (let i = p.length - 2; i >= 0; i -= 2) o
 export class Moves {
   /** @param streets,things what streets.js and things.js have loaded: their `cells` */
   constructor(streets, things, small) {
-    this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
+    this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.queues = new Map(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
     this.far = this.full = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1; this.high = 0;   // metres from the camera that cars and people reach; how many there may be
   }
 
@@ -113,7 +113,9 @@ export class Moves {
     this.cars = this.cars.filter(v => { const far = hypot(v.x - x, v.y - y) > reach + 60 || v.lost > 3; if (far) this.leave(v); return !far; }); for (const p of this.folk) p.gone = hypot(p.x - x, p.y - y) > walk + 45; this.folk = this.folk.filter(p => !(p.with || p).gone);
     if (first && !this.warming) { this.warming = true; const now = this.clock; for (let i = 60; i > 0; i--) { this.clock = now - i * STEP; this.step(x, y, up, hour); } this.clock = now; this.warming = false; }   // so that cars have already queued at the lights
   }
-  empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); this.set.clear(); }
+  empty() { for (const v of this.cars) this.leave(v); this.cars = []; this.folk = []; this.crossing.clear(); this.set.clear(); for (const q of this.queues.values()) q.live = false; }
+  /** shops.js says where people sometimes wait at a door: the first one's place, the way the line runs along the wall, and a number of the shop's own from 0 to 1. settle() puts them there by the hour. */
+  queue(kind, x, y, dx, dy, seed) { const key = Math.round(x) + ' ' + Math.round(y); if (this.queues.has(key)) return; for (const q of this.queues.values()) if (abs(q.x - x) < 45 && abs(q.y - y) < 45) return; if (this.queues.size > 300) this.queues.delete(this.queues.keys().next().value); this.queues.set(key, { kind, x, y, dx, dy, seed, live: false }); }
   /** How many walk on one side of a street at this hour. */
   wanted(b, side, stroll) { const room = b.room[side > 0 ? 0 : 1]; return room < 1.7 ? 0 : b.path.len * (.006 + .36 * b.busy ** 1.4) * (b.main ? 1.45 : .7) * min(1.5, room / 4.5) * stroll * (1 + .35 * min(2, this.round(b, side).gates || 0)); }
   /** Where more would walk than there may be, everyone is a little closer to the camera, and each street gets the same share. Streets that have just loaded take theirs from the others. */
@@ -240,6 +242,10 @@ export class Moves {
   /** People on benches and stoops, round the subway stairs and in the squares without cars: patch by patch of 100 m, once each as it comes near. */
   settle(x, y, all) {
     const reach = this.walk + 20, stroll = line(STROLL, this.hour), cold = this.month < 3 || this.month > 9 ? .42 : 1, dark = this.hour > 21 || this.hour < 7 ? .4 : 1; if (this.walk <= 0) return;
+    for (const q of this.queues.values()) {   // a line at a door: for coffee in the morning, for lunch and supper; short at other hours
+      const d = hypot(q.x - x, q.y - y); if (q.live) { if (d > reach + 60) q.live = false; continue; } if (d > reach) continue; q.live = true; const h = this.hour, rush = q.kind === 'cafe' ? h > 7 && h < 10.5 ? 1 : h > 14 && h < 16.5 ? .6 : h > 6 && h < 19 ? .3 : 0 : h > 11.5 && h < 14 ? 1 : h > 18 && h < 20.5 ? .85 : h > 10 && h < 23 ? .25 : 0;
+      for (let i = 0, n = floor(rush * (2 + q.seed * 3.6) + random() * .8); i < n && this.folk.length < this.most[1] - 8; i++) { const s = i * .66 + (random() - .5) * .16, t = (random() - .5) * .22; this.stay(q.x + q.dx * s - q.dy * t, q.y + q.dy * s + q.dx * t, atan2(-q.dy, -q.dx) + (random() - .5) * .6, someone(this.month, this.hour, 'stand'), 0, null, 0, .42); }
+    }
     for (const key of this.set) { const [, u, v] = key.split(' '); if (hypot(u * 100 + 50 - x, v * 100 + 50 - y) > reach + 150) this.set.delete(key); }
     for (let u = floor((x - reach) / 100); u <= floor((x + reach) / 100); u++) for (let v = floor((y - reach) / 100); v <= floor((y + reach) / 100); v++) {
       const cx = u * 100 + 50, cy = v * 100 + 50, i = floor(cx / CELL), j = floor(cy / CELL), at = (u - i * 20) * 20 + v - j * 20, hot = busy(cx, cy), X = i * CELL, Y = j * CELL; if (hypot(cx - x, cy - y) > reach + 70) continue;
