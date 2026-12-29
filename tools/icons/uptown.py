@@ -13,6 +13,7 @@ import uptown_landmarks
 import uptown_quads
 import uptown_roofs
 import uptown_tiles
+import uptown_steeples
 import uptown_wings
 import uptown_spires
 import uptown_halls
@@ -279,7 +280,7 @@ def alike(some, wide=1.):
 
 
 def buildings():
-    tonight = uptown_campus.buildings() + uptown_large.buildings() + uptown_spires.buildings() + uptown_quads.buildings() + uptown_landmarks.buildings() + uptown_roofs.buildings() + uptown_tiles.buildings() + uptown_listed.buildings() + uptown_wings.buildings()
+    tonight = uptown_campus.buildings() + uptown_large.buildings() + uptown_spires.buildings() + uptown_quads.buildings() + uptown_landmarks.buildings() + uptown_roofs.buildings() + uptown_tiles.buildings() + uptown_listed.buildings() + uptown_wings.buildings() + uptown_steeples.buildings()
     alike(tonight)
     out = [f() for f in MORE + [uptown_new.obelisk]] + uptown_halls.buildings() + uptown_bronx.buildings() + uptown_old.buildings() + tonight
     for name in ROWS: out.append(SPECIAL[name]() if name in SPECIAL else uptown_new.NEW[name]() if name in uptown_new.NEW else uptown_new.stepped(name) if name in uptown_new.STEPPED else uptown_bronx.SPECIAL[name]() if name in uptown_bronx.SPECIAL else uptown_old.SPECIAL[name]() if name in uptown_old.SPECIAL else ruppert(name) if name.startswith('Ruppert') else tower(name, EXTRA.get(name), simple=HUGE.get(name) or (uptown_bronx.EASY if name in HEAVY or name.startswith(uptown_bronx.EVEN) else None)))
