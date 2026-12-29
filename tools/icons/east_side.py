@@ -326,4 +326,7 @@ OTHERS = {1047024, 1047486, 1048064, 1086085, 1043154}   # tall ones among them,
 
 
 @lean
-def buildings(): return by_rule() + [f() for f in HAND]
+def buildings():
+    out = by_rule() + [f() for f in HAND]
+    for b in out: b.thrifty = True   # see build.py: they take the wall of an earlier building where it looks the same
+    return out

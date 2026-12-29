@@ -8,7 +8,7 @@ import numpy as np
 import shapely
 
 import kit
-from kit import NAMES, Building, Model, bevelled, circle, dressed, merged, modelled, notched, place, plain, rect, sliced, style
+from kit import shared, NAMES, Building, Model, bevelled, circle, dressed, merged, modelled, notched, place, plain, rect, sliced, style
 
 GRID, HERE = -29.24, os.path.dirname(os.path.abspath(__file__)); SAME = {}
 
@@ -22,9 +22,14 @@ def real(colour, glass=False, shine=0.):
     return ''.join(f'{round(min(q * k, 1.) ** (1 / 2.2) * 255):02x}' for q in v)
 
 
+def near_by(hex_, steps):
+    """The nearest of the colours that walls share (kit.shared), so that the table of styles stays short."""
+    return ''.join(f'{round(min(v, 1.) ** (1 / 2.2) * 255):02x}' for v in shared([(int(hex_[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)], steps))
+
+
 def look(name, **q):
     """A style, or the one that is already in the table with the same numbers. Colours as in photographs, see real()."""
-    s = q.get('shine', 0.); q = {k: real(v, k == 'glass', s) if k in ('wall', 'sill', 'glass') and v else v for k, v in q.items()}; k = json.dumps(q, sort_keys=True)
+    s = q.get('shine', 0.); n = 18 if q.get('kind') == 'solid' else 26; q = {k: near_by(real(v, k == 'glass', s), n) if k in ('wall', 'sill', 'glass') and v else v for k, v in q.items()}; k = json.dumps(q, sort_keys=True)
     if k not in SAME: SAME[k] = style(name, **{**q, 'x': tuple(q.get('x', (.2, .8))), 'y': tuple(q.get('y', (.25, .95)))})
     return SAME[k]
 
