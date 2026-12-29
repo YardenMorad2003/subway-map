@@ -59,7 +59,7 @@ def trimmed(m, marks):
     return {**m, 'name': m['name'] if high > .8 * m['h'] else '', 'h': round(float(min(m['h'], high)), 1), 'v': np.reshape(m['v'], (-1, 3))[used].ravel().tolist(), 'i': new.ravel().tolist()}
 
 
-WRONG = [(-131, 4137), (8879, 1552), (8872, 1544), (1622, 8856)]   # towers on the city's list that nobody sees: 524 East 74th Street was never built (an empty lot in the photo of 2024), the New York State Pavilion's lookouts (tools/places/rides.py draws them), a second copy of The Arches
+WRONG = [(-131, 4137), (8879, 1552), (8872, 1544), (1622, 8856), (-1747, 2344), (-1865, 2503), (-4263, -1497), (-2906, -17437), (-585, 3528), (-534, 3531), (-4803, -2272)]   # towers of the lists that nobody sees: 524 East 74th Street was never built (an empty lot in the photo of 2024), nor anything at 305 East 44th and 211 East 45th Street (no building on the city's list, low roofs in the photo), the jail at 124 White Street is torn down, the New York State Pavilion's lookouts (tools/places/rides.py draws them), a second copy of The Arches; the Parachute Jump as a block (tools/places/rides.py draws it), and 1194 and 1196 York Avenue and 102 Fulton Street twice, 75 and 66 m high over the 17, 38 and 37 m that they have
 
 
 def clear(site):

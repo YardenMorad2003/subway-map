@@ -1,4 +1,6 @@
-"""The last towers that still stood as one block with one roof: 64 in the shape of the laser scan of 2017 (mass.py), 16 younger ones with steps by eye from the city's photo of 2024.
+"""The last towers that still stood as one block with one roof: 68 in the shape of the laser scan of 2017 (mass.py), 25 younger ones with steps by eye from the city's photo of 2024.
+
+The last 16 rows are tall blocks that came without a lot number: 13 towers, and three small houses (423 Madison Avenue, 156 West 28th Street, 1129 Broadway) that stood on the map up to 88 m high. Nine of the 13 are younger than the scan; their heights are those the map's data had, and only two of them (2330 Broadway, 532 Neptune Avenue) were checked against the filings with the city. 110 John Street, 644 East 14th Street and 31 Porte Plaza were building sites in the photo of 2024. The chimney's height is measured, its taper a guess.
 
 Measured: outlines, and steps and heights of those the scan shows. From the city's list: heights of the younger ones. 80 Clarkson Street has the heights that its architects give, which tower stands where is a guess; TSX Broadway is
 higher than the hotel on whose frame it stands by a guess. Material and colour: what is generally known of the house, else by eye from its roof and time, see `sure`. Made up: which kind of window of midrise.py a house gets, and
@@ -11,6 +13,7 @@ import mass
 from midrise import S, house
 from ornament import parapets
 from scanned import fewer
+from industry import stack
 from kit import circle
 from uptown_kit import hung, solid
 
@@ -102,6 +105,23 @@ ROWS = [
     ('16 East 204th Street', 2129282, Q, '8f7565', 21, 72, 'NESW'),
     ('Ebbets Field Apartments, 1720 Bedford Avenue', 3388702, T, '8f5a48', 25, 64, 'NESW'),
     ('Johnson Avenue, new tower', 3425699, 'glass', '7f8688', 19, 65, 'NESW'),
+    # tall blocks of the city's list that carry no lot
+    ('222 East 40th Street', 1082154, 'bands', 'a48f7c', 37, 116, 'NESW'),
+    ('301 East 50th Street', 1085119, 'glass', '87908f', 29, 99, 'NESW'),
+    ('237 East 34th Street', 1020151, Q, 'a58a74', 22, 65, 'NS'),
+    ('140 Washington Street', 1001063, Q, 'ab9680', 21, 70, 'NESW'),
+    ('110 John Street, new tower', 1091784, 'glass', '6f7f88', 38, 131.5, 'NESW'),
+    ('111 West 28th Street', 1015112, 'glass', '7f898d', 34, 111.5, 'NESW', dict(side='8d8f8f')),
+    ('1 Park Row', 1085949, 'glass', '857668', 23, 74, 'NESW'),
+    ('644 East 14th Street', 1004945, Q, 'a39a8c', 24, 71.3, 'NESW'),
+    ('2330 Broadway', 1033121, 'setback', 'b8ad99', 19, 70.1, 'NESW'),
+    ('2505 Broadway', 1033645, 'setback', 'b5a994', 18, 64, 'NESW'),
+    ('Henry Street, tower between Market and Catherine Street', 64001, 'glass', '8b8f8f', 21, 69.2, 'NESW'),
+    ('532 Neptune Avenue', 3426198, Q, 'a9a294', 22, 71, 'NESW'),
+    ('31 Porte Plaza', 3429716, Q, '97705c', 20, 67.7, 'NESW'),
+    ('423 Madison Avenue', 1035451, 'office', 'a99c88', 5, 21, 'NS', dict(base=(), top=(), cornice=())),
+    ('156 West 28th Street', 1086712, 'office', '94735f', 4, 16, 'NS', dict(base=(), top=(), cornice=())),
+    ('1129 Broadway', 1086728, 'office', 'a89c8a', 2, 8, 'NESW', dict(base=(), top=(), cornice=())),
 ]
 # what the houses are known for; the colours of all others are a guess
 sure = {'718 Fifth Avenue', 'TSX Broadway', 'Renaissance Hotel, Two Times Square', 'Museum of Modern Art, west wing', '300 East 50th Street', 'Yorkville Towers', 'Carnegie Park, 200 East 94th Street', 'General Grant Houses, 450 West 123rd Street (1)',
@@ -118,4 +138,5 @@ def tower(name, bin_, kind, wall, floors, high, free, own=None):
 
 
 def buildings():
-    first = len(kit.STYLES); return fewer([tower(*r) for r in ROWS], first)
+    first = len(kit.STYLES); chimney = kit.Building('Chimney at 501 East 59th Street', -784.9, 3179.1); stack(chimney, -784.9, 3179.1, 92, 5.6, 4.4, solid('8f6250'), ((0, 5, solid('6b5148')),))   # height from the scan, brick by a guess
+    return [*fewer([tower(*r) for r in ROWS], first), chimney]
