@@ -7,7 +7,7 @@ import { ROW } from '../site/js/front-places.js';
 
 const house = (k, sub, seed, long = 12, high = 18, flags = 2) => { const cx = 2.4, n = Math.round(long / cx), cy = 3.05; return new Float32Array([100, 200, .3, long, high, 0, n, long / n, cy, Math.floor((high - .9) / cy), seed, k, sub, 0x808080, flags, 150]); };
 
-test('the kinds are those of front-shapes.js', () => { assert.equal(KINDS[BLOCK].name, 'block'); assert.equal(KINDS[FINE].name, 'small block'); assert.equal(KINDS[BRACKET].name, 'cornice bracket'); assert.equal(HOUSE, 16); });
+test('the kinds are those of front-shapes.js', () => { assert.equal(KINDS[BLOCK].name, 'block'); assert.equal(KINDS[FINE].name, 'small block'); assert.equal(KINDS[BRACKET].name, 'cornice bracket'); assert.equal(KINDS[COLUMN].name, 'half column'); assert.equal(HOUSE, 16); });
 
 test('rows lie on the wall and name shapes there are', () => {
   for (const k of [0, 2, 4, 6, 7]) for (let sub = 0; sub < 13; sub++) for (const seed of [.1, .3, .52, .77, .93]) {
