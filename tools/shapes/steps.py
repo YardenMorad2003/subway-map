@@ -6,7 +6,8 @@ LIST: [[x, y, height], ...], a point on the roof in map metres and the height th
 
 The city's 3-D model of 2014 gives most houses their steps. Those it lacks, or knows as the house before, only have the outline on the ground and one height, that of the highest roof. steps.json has a row for each house that is measured:
 the point on its roof, the height the map had, middle and turn, and the flat parts of its roof with their heights, as mass.py of tools/icons finds them in the city's laser scan of 2017 (to about half a metre; heights less than 3 m apart are one, and parts under 25 to 90 m2 go to their
-neighbour, a pitched roof comes out as steps). What isn't in the scan any more, or not yet, isn't in the list. The house keeps its colours, its kind of windows and which walls look onto a street.
+neighbour). Listed are houses with a flat roof
+and clearly lower wings or yards that the city's list doesn't have as built since the scan: a sloping roof would come out as stairs. The house keeps its colours, its kind of windows and which walls look onto a street.
 Rows with "eye" are nine towers younger than the scan. Their towers, wings and yards were read by eye off the city's photo of 2024, to a metre or two; the top is the city's height, those of the lower parts are guesses. For 80 Clarkson Street, still a pit in
 that photo, only the two towers of 137 and 122 m, which one stands on West Street and the limestone are known (New York YIMBY, 2025); where exactly they stand, their steps and the base are made up.
 """
@@ -61,6 +62,11 @@ def walls(flats, old):
     return out
 
 
+def starting(rings, at):
+    """The same rings, but the house begins at the corner nearest to where it began before: tools/walls/put.py and tools/windows/put.py know houses by that place."""
+    far_, k, i = min((float(np.hypot(*(p - at).T).min()), k, int(np.hypot(*(p - at).T).argmin())) for k, (p, *_) in enumerate(rings)); p, f, z, e = rings[k]; return [(np.roll(p, -i, 0), np.roll(f, -i), z, np.roll(e, -i)), *rings[:k], *rings[k + 1:]]
+
+
 def edges(q, b, corner):
     """The edges of a house of a square, in map metres."""
     from close import corners
@@ -82,7 +88,7 @@ def put(site, rows):
                 flats = parts(r); have = lambda b: sorted(q.top[ok[of == b]] / 10)
                 if any(len(have(of[s])) == len(flats) and np.allclose(have(of[s]), sorted(z for z, _ in flats), atol=.11) and shapely.union_all(S[of == of[s]]).symmetric_difference(shapely.union_all([g for _, g in flats])).area < 30 for s in hit): break   # done before
                 b = of[hit[0]]; own = np.flatnonzero(of == b); whole = shapely.union_all(S[own])
-                kind = int(q.kind[ok[hit[0]]]); look = [min(range(len(paint)), key=lambda e: 1e4 * (paint[e][3] != r['wall'][3]) + sum(abs(v - w) for v, w in zip(paint[e][:3], r['wall'])))] * 2 if 'wall' in r else [q.wall[b], q.face[b]]; todo.setdefault((name, k), []).append((walls(flats, edges(q, b, c)), *look, q.small[b], r.get('style', q.style[b]) if q.styled else 0, 24 if kind & 7 else kind, c)); at = q.start[b] / 10 + c; gone.append([round(float(at[0]), 1), round(float(at[1]), 1), .06])
+                kind = int(q.kind[ok[hit[0]]]); look = [min(range(len(paint)), key=lambda e: 1e4 * (paint[e][3] != r['wall'][3]) + sum(abs(v - w) for v, w in zip(paint[e][:3], r['wall'])))] * 2 if 'wall' in r else [q.wall[b], q.face[b]]; todo.setdefault((name, k), []).append((starting(walls(flats, edges(q, b, c)), q.start[b] / 10 + c), *look, q.small[b], r.get('style', q.style[b]) if q.styled else 0, 24 if kind & 7 else kind, c)); at = q.start[b] / 10 + c; gone.append([round(float(at[0]), 1), round(float(at[1]), 1), .06])
                 for g in S[own]: low.append(g.buffer(.5))
                 r['now'] = [(g, z) for z, h in flats if z >= TALL or whole.area >= WIDE and h.area > 200 for g in shapely.get_parts(shapely.simplify(h, .5)) if g.geom_type == 'Polygon' and not len(g.interiors)] + [(shapely.Polygon(g.exterior), z) for z, g in flats if len(g.interiors) and (z >= TALL or whole.area >= WIDE)]; break
     if not gone: return 0

@@ -2,7 +2,7 @@
 
 usage: python3 tools/walls/put.py TABLE site/data       TABLE comes from again.py; safe to run again, and needed again after tools/shapes/pack.py
 
-known.json comes last: houses of Ladies' Mile and Madison Square North whose front the city's landmark reports (LP-1609, LP-2097) describe, by a place inside them, [x, y, front, side or null, address], colours that take the nearest place of their kind in the palette.
+known.json comes last: houses of Ladies' Mile and Madison Square North whose front the city's landmark reports (LP-1609, LP-2097) describe, and 80 Clarkson Street (limestone, New York YIMBY 2025), by a place inside them, [x, y, front, side or null, address], colours that take the nearest place of their kind in the palette.
 A table with a `palette` of its own replaces the one of looks.json, place by place (see again() in again.py): the numbers in d/, tall.json and the rest stay good.
 Two bytes for each building, both a place in the palette of looks.json: its sides and back, and its street front. Buildings the table doesn't know keep theirs.
 """
