@@ -11,7 +11,7 @@ import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
 import { lean } from './bytes.js';
-import { WAITS, board, cellar, chest, cooler, pole, crates, delivery, planters, posters } from './shop-life.js';
+import { GLASS, WAITS, board, cellar, chest, cooler, pole, crates, delivery, planters, posters } from './shop-life.js';
 import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
@@ -295,6 +295,11 @@ export class Shops {
       const spots = [[L + .12, doorL - .1], [doorR + .1, R - .12]].filter(([u, U]) => U - u > .8); if (kind !== 'empty') { if (!deep) note(luck(11) < .5 ? 1 : 6, dx + dw / 2 - .13, 1.32, .30); if (eats && spots.length) note(luck(12) < .6 ? 0 : 7, spots[0][0], 1.05, .46); if ((kind === 'deli' || kind === 'bank') && spots.length) note(3, spots.at(-1)[1] - .45, 1.75, .5); if ((kind === 'clothes' || kind === 'shoes' || kind === 'tools') && luck(13) < .4 && spots.length) note(2, spots[0][0] + .1, 1.35, .72); if (luck(14) < .4 && spots.length) note(luck(15) < .5 ? 4 : 5, spots.at(-1)[1] - .62, 1.15, .6); }
       else for (const [u, U] of spots) { k.face([[u, sill, G + .008], [U, sill, G + .008], [U, 2.45, G + .008], [u, 2.45, G + .008]], [.42, .36, .27], MATT); if (luck(36) < .55 && sill < .9 && !this.small) posters((c, a, y, h) => { k.face([[a, y, G + .012], [a + h * .84, y, G + .012], [a + h * .84, y + h, G + .012], [a, y + h, G + .012]], [.92, .92, .92], PICTURE, { layer: at.papers, tex: [[c % 4 / 4 + .004, .996], [c % 4 / 4 + .246, .996], [c % 4 / 4 + .246, .504], [c % 4 / 4 + .004, .504]] }); }, u, U, luck); }   // paper over the windows, and posters on the paper
       if (kind !== 'empty' && kind !== 'bank' && spots.length && luck(16) < .55) { const s = spots[0], c = [new THREE.Color('#ff2a1c'), new THREE.Color('#2a7bff'), new THREE.Color('#ff5fa0')][floor(luck(17) * 2.4)], u = (s[0] + s[1]) / 2; this.signs.write(p.ink, 'OPEN', 6, (q, y, o) => where(u + q, 2.08 + y, G + .02 + o), N, { wide: .7, tall: .19, colour: c, glow: 1.4, spot: [...spot, -1] }); }
+      // Stuck-on letters low on the glass, and on some a second line high up (job 255; made-up words for the trade); never on a shop with a real name whose trade is only guessed).
+      if (!this.small && GLASS[kind] && spots.length && luck(86) < .55 && (!v.sign || WORDS.some(([r, t]) => t === kind && r.test(v.sign.text))) && this.signs.letters.y < this.signs.letters.side * .8) {
+        const s = spots.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a), says = GLASS[kind], i = floor(luck(87) * says.length), u = (s[0] + s[1]) / 2, wide = min(s[1] - s[0] - .2, 3.4), c = new THREE.Color(['#e9e6da', '#e9e6da', '#d8b24a', '#e8e8e8', '#c8281e'][floor(luck(88) * 5)]), face = [1, 0, 4, 1][floor(luck(89) * 4)];
+        if (wide > .9) { this.signs.write(p.ink, says[i], face, (q, y, o) => where(u + q, sill + .17 + y, G + .012 + o), N, { wide, tall: .14, colour: c, glow: .3, spot: [...spot, -1] }); if (says.length > 1 && luck(90) < .4 && T > 2.75) this.signs.write(p.ink, says[(i + 1) % says.length], face, (q, y, o) => where(u + q, 2.38 + y, G + .012 + o), N, { wide, tall: .12, colour: c, glow: .3, spot: [...spot, -1] }); }
+      }
     }
     // Shutters: down in a few shops by day, in more of them at night.
     const roll = [[.30, .31, .32], [.22, .24, .26], [.34, .30, .24], [.12, .16, .15]][floor(luck(18) * 4)]; if (shut || late) k.small = false, k.box(L, R, 0, T, 0, .125, roll, RIBS, 'TB', { layer: luck(19) < .6 ? .1 + luck(20) * .8 : 0, when: shut ? 0 : 1 }); if (shut || late || luck(21) < .25) { k.small = false; k.box(L - .06, R + .06, T - .26, T + .04, 0, .36, roll.map(c => c * .9), RIBS, 'T'); k.small = true; for (const u of [L, R - .07]) k.box(u, u + .07, 0, T - .26, 0, .15, roll, METAL, 'TB'); }
@@ -343,7 +348,7 @@ export class Shops {
       const near = dx > W / 2 ? W - P / 2 : P / 2;   // the pier beside the door
       if (kind === 'hair' && P > .2 && (/barber|haircut/i.test(sign?.text || '') ? luck(83) < .8 : luck(83) < .12)) pole(k, MADE, near, 1.42, D, luck);
       if ('food bar pizza cafe'.includes(kind) && P > .3 && !shut && luck(84) < .45) {   // a menu in a flat case with a lamp over it
-        const a = near - .14, b = near + .14, y = 1.22, Y = 1.66, c = luck(85) < .6 ? 0 : 7, x = c % 4 / 4, z = c > 3 ? .5 : 0; k.small = true; k.box(a, b, y, Y, D, D + .045, [.05, .045, .04], PAINT, ''); k.face([[a + .02, y + .02, D + .047], [b - .02, y + .02, D + .047], [b - .02, Y - .02, D + .047], [a + .02, Y - .02, D + .047]], [1, 1, 1], PICTURE, { layer: at.papers, tex: [[x + .004, z + .496], [x + .246, z + .496], [x + .246, z + .004], [x + .004, z + .004]] }); k.box(a + .03, b - .03, Y, Y + .03, D, D + .09, [.08, .08, .08], METAL, ''); k.box(a + .05, b - .05, Y - .004, Y, D + .05, D + .085, [1, .78, .5], LAMP, 'LRF');
+        const a = near - .14, b = near + .14, y = 1.22, Y = 1.66, c = 0, x = c % 4 / 4, z = c > 3 ? .5 : 0; k.small = true; k.box(a, b, y, Y, D, D + .045, [.05, .045, .04], PAINT, ''); k.face([[a + .02, y + .02, D + .047], [b - .02, y + .02, D + .047], [b - .02, Y - .02, D + .047], [a + .02, Y - .02, D + .047]], [1, 1, 1], PICTURE, { layer: at.papers, tex: [[x + .004, z + .496], [x + .246, z + .496], [x + .246, z + .004], [x + .004, z + .004]] }); k.box(a + .03, b - .03, Y, Y + .03, D, D + .09, [.08, .08, .08], METAL, ''); k.box(a + .05, b - .05, Y - .004, Y, D + .05, D + .085, [1, .78, .5], LAMP, 'LRF');
       }
       if (plain && !deep && !shut && T > 2.78 && luck(81) < .26) cooler(k, MADE, dx + dw / 2, 2.30, G, luck);
       const hatch = plain && !w.lobby && !w.tables && room_ > 1.2 && luck(80) < .30, spot_ = wide > 1.5 && !(hatch && wide > 1.7) ? (other[0] + other[1]) / 2 : side[1] - side[0] > 2.6 && outside !== 'fruit' && !hatch ? (dx > W / 2 ? side[0] + .75 : side[1] - .75) : 0;

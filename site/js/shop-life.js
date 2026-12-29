@@ -63,6 +63,10 @@ export function pole(k, M, u, y, o) {
 export function posters(note, u0, u1, luck) {
   const h = .62, w = h * .84; let n = 0; for (let u = u0 + .08; u + w < u1 - .05 && n < 5; u += w + .03, n++) { if (luck(92 + n) < .2) continue; const which = luck(95 + n) < .6 ? 4 : 5; note(which, u, 1.02 + (luck(98 + n) - .5) * .05, h); if (luck(101 + n) < .35) note(which === 4 ? 5 : 4, u + .02, 1.67, h); }
 }
+/** What stands in stuck-on letters low on a shop's glass, by trade: what is sold or done there, as such letters say all over the city. Invented; never a name. */
+export const GLASS = { deli: ['COLD DRINKS · SANDWICHES · ATM', 'COFFEE · BAGELS · NEWSPAPERS', 'HOT FOOD · SALAD BAR'], market: ['FRESH MEAT · PRODUCE · DAIRY', 'WE DELIVER'], pizza: ['SLICES · PIES · HEROS', 'FREE DELIVERY', 'CATERING FOR ALL OCCASIONS'], food: ['LUNCH SPECIAL 11 - 3', 'TAKE OUT · CATERING', 'FREE DELIVERY'], cafe: ['ESPRESSO · TEA · PASTRIES', 'BREAKFAST ALL DAY'], bar: ['HAPPY HOUR 4 - 7', 'KITCHEN OPEN LATE'],
+  hair: ['WALK-INS WELCOME', 'CUTS · SHAVES · FADES', 'COLOR · CUT · BLOW DRY'], spa: ['MANICURE · PEDICURE · WAXING', 'WALK-INS WELCOME'], laundry: ['WASH · DRY · FOLD', 'DROP OFF SERVICE', 'SAME DAY SERVICE'], wine: ['WINES · SPIRITS', 'WE DELIVER'], tools: ['KEYS MADE · PAINT · PLUMBING', 'HOUSEWARES · ELECTRICAL'], phones: ['REPAIRS · UNLOCKING · ACCESSORIES', 'WE FIX SCREENS'], office: ['NOTARY PUBLIC', 'FAX · COPIES · PASSPORT PHOTOS', 'WALK-INS WELCOME'],
+  shoes: ['SHOE REPAIR · SHINE', 'NEW STYLES WEEKLY'], pharmacy: ['PRESCRIPTIONS', 'FREE DELIVERY'], clothes: ['NEW ARRIVALS', 'ALTERATIONS'], gifts: ['CARDS · BALLOONS · TOYS', 'GIFT WRAPPING'], florist: ['WEDDINGS · FUNERALS · DELIVERY', 'FRESH CUT DAILY'], books: ['NEW · USED · RARE', 'WE BUY BOOKS'] };
 /** Which shops have people waiting at the door now and then, and how often (0 to 1 of them). */
 export const WAITS = { cafe: .22, pizza: .20, food: .16 };
 
