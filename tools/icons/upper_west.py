@@ -39,7 +39,8 @@ def wall(tone, plan, floor=3.1, glass='1d2226', sill=None, start=None, **own):
     """A style from the tables above; tone is a name or a colour. The table of styles is short, so what only a house or two would need takes the next best."""
     if tone in FEW: plan = dict(triple='pair', close='single', estate='wide', panes='panes' if tone == 'grey' else 'wide').get(plan, plan)
     elif plan == 'panes' and tone in ('rust', 'tan', 'buff', 'wine', 'red'): plan = 'wide'
-    if floor in (2.95, 3.3): floor = 2.8 if plan in ('wide', 'estate') else 3.1
+    if plan == 'estate' or plan == 'close' and tone not in ('red', 'buff'): plan = 'wide' if plan == 'estate' else 'single'
+    if floor in (2.95, 3.3): floor = 2.8 if plan == 'wide' else 3.1
     c = calm(BRICKS.get(tone) or FEET.get(tone) or tone); n = f'uws {tone} {plan} {floor} {glass} {sill} {start} {sorted(own.items())}'
     if n in NAMES: return n
     return style(n, c, glass, sill or dim(c, .86), floor=floor, start=round(FOOT % floor, 2) if start is None else start, **{**PLANS[plan], **own})
@@ -68,7 +69,8 @@ def street(a, b=None):
     i, d = t.query_nearest(shapely.Point(a), return_distance=True, all_matches=False); return d[0]
 
 
-HIGH = {1089703: 50.3, 1056462: 46.3, 1079453: 38.2, 1085591: 38.2, 1028830: 54.9}   # not in the model: the outline drawn up to the height in the city's list
+HIGH = {1089703: 50.3, 1056462: 46.3, 1079453: 38.2, 1085591: 38.2, 1028830: 54.9, 1090817: 56.4}   # not in the model, or as the house before it: the outline drawn up to the height in the city's list
+SCALE = {1030505: .83, 1030534: .78, 1030891: .84}   # too high in the model by the laser scan of 2017
 
 
 def upright(ground, high):
@@ -81,7 +83,7 @@ def upright(ground, high):
 class House:
     """A building of the city's model taken apart: level roofs, and walls as shapes of (way along, height) with their outward side."""
     def __init__(self, bin_):
-        faces, ground, self.at = Model.read(bin_); faces = faces or upright(ground, HIGH[bin_]); self.roofs, self.walls, self.slopes = [], [], []; at = np.array([*self.at, 0]); self.ground = shapely.make_valid(shapely.transform(ground, lambda p: p - self.at))
+        faces, ground, self.at = Model.read(bin_); faces = upright(ground, HIGH[bin_]) if bin_ in HIGH else [p * (1, 1, SCALE.get(bin_, 1)) for p in faces]; self.roofs, self.walls, self.slopes = [], [], []; at = np.array([*self.at, 0]); self.ground = shapely.make_valid(shapely.transform(ground, lambda p: p - self.at))
         for p in faces:
             p = p - at; n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0) / 2; l = np.linalg.norm(n)
             if l < .4: continue
@@ -354,10 +356,10 @@ def museum():
     def block(x0, x1, y0, y1, high, look=brick): b.box((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0, high + up, look, None)
     def wing(x0, x1, y0, y1, eaves, ridge, along, look=stone): b.box((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0, eaves + up, look, False); gable(b, x0, x1, y0, y1, eaves + up, ridge + up, None, plain, along)
     def pavilion(x0, x1, y0, y1, eaves, ridge): b.box((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0, eaves + up, stone, False); deep = min(x1 - x0, y1 - y0) / 2 - .4; q = Building('', 0, 0); hipped(q, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], eaves + up, ridge - eaves, deep, None); [b.face(p, None) for _, p in q.faces]
-    def tower(x, y, r, eaves, tip): ring = lambda r, k=14: circle(x, y, r, k); b.loft([(0, ring(r)), (eaves + up - 6, ring(r))], wall('91847a', 'foot', 6.4, bay=2.6, x=(.32, .68), y=(.18, .82), deep=.5, start=1.2)); b.loft([(eaves + up - 6, ring(r + .4)), (eaves + up - 5.2, ring(r + .4))], plain); b.loft([(eaves + up - 5.2, ring(r)), (eaves + up, ring(r))], wall('91847a', 'panes', 5.2, bay=1.6, x=(.2, .8), y=(.1, .85), deep=.6, start=round(eaves + up - 5.2, 1) % 5.2)); b.loft([(eaves + up, ring(r + .7)), (eaves + up + (tip - eaves) * .5, ring(r * .55)), (tip + up, ring(.1))], tiles)
+    def tower(x, y, r, eaves, tip): ring = lambda r, k=14: circle(x, y, r, k); b.loft([(0, ring(r)), (eaves + up - 6, ring(r))], wall('91847a', 'foot', 6.4, bay=2.6, x=(.32, .68), y=(.18, .82), deep=.5, start=1.2)); b.loft([(eaves + up - 6, ring(r + .4)), (eaves + up - 5.2, ring(r + .4))], plain); b.loft([(eaves + up - 5.2, ring(r)), (eaves + up, ring(r))], wall('91847a', 'panes', 5.2, bay=1.6, x=(.2, .8), y=(.1, .85), deep=.6, start=2.4)); b.loft([(eaves + up, ring(r + .7)), (eaves + up + (tip - eaves) * .5, ring(r * .55)), (tip + up, ring(.1))], tiles)
     wing(-142, -84, -27, -5, 29, 33.5, 'x'); wing(-44, 16, -27, -5, 29, 33.5, 'x'); pavilion(-85, -43, -27.4, -5, 32, 41.5); pavilion(14, 34, -30.6, -7, 34, 43); pavilion(-163, -141, -28, -6, 34, 43)   # along 77th Street
     wing(-159.5, -139, -6, 44, 30, 34.5, 'y'); wing(13.5, 34, -7, 42, 30, 34.5, 'y')   # on Columbus Avenue and on Central Park West
-    for v in ((39.1, -32.5, 6.4, 38, 49), (-164, -34, 6.2, 37, 47), (-83.8, -33, 4.6, 31.5, 38.5), (-40.6, -33, 4.6, 31.5, 38.5)): tower(*v)
+    for v in ((39.1, -32.5, 6.4, 38, 49), (-164, -34, 6.2, 38, 47.5), (-83.8, -33, 4.6, 32.8, 38.8), (-40.6, -33, 4.6, 32.8, 38.8)): tower(*v)
     block(-37, 14, -5, 4, 35); block(-34, 13.4, 4, 37, 13); block(-78, -50, -5, 54, 32); block(-50, -37, -5, 37, 24); block(-134, -78, 9, 24, 24); block(-139, -78, -5, 9, 8); block(-130, -100, 24, 43, 29); block(-100, -78, 24, 28, 24); block(-77, -46, 54, 79, 14)
     front = [(-79, 43), (-79, 98), (-123, 98), (-123, 96), (-133, 94), (-137, 89), (-141, 87), (-141, 77), (-139, 75), (-141, 68), (-150, 67), (-152, 61), (-158, 59), (-158, 43)]; pale = solid('b3a598'); b.prism(front, 0, 31, pale, None); glass = solid('2b3338', .25); w = np.linspace(0, 2 * np.pi, 13)[:-1]   # the Gilder Center of 2023: outline from the city's list, five storeys, its cave-like openings by eye
     for (ax, ay), (cx, cy) in zip(front[4:], front[5:]):

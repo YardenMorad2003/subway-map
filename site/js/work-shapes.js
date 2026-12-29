@@ -108,6 +108,13 @@ const SHAPES = {
   wire(k) { const n = k.fine ? 10 : 5; for (const [y, w] of [[0, 7.6], [4, 6.4], [8, 5.2]]) for (const z of [-w, w]) for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(j => { const t = j / n; return [t - .5, 1 - 4 * t * (1 - t), z]; }); k.quad([a[0], a[1], a[2] - .06], [b[0], b[1], b[2] - .06], [b[0], b[1], b[2] + .06], [a[0], a[1], a[2] + .06], '#33373a', M.WIRE, [y, 0, y, 0, y, 0, y, 0]); } },
   /** A wall of wooden piles at a ferry slip, one metre long, high and wide. */
   rack(k) { k.box(-.5, .5, 0, 1, -.5, .5, '#ffffff', M.WOOD); },
+  /** A harbour crane on a portal that turns: 9 m to the platform, a jib of 34 m. */
+  jib(k) {
+    const O = '#ffffff', own = M.OWN, t = k.fine ? .7 : .9; for (const x of [-4.2, 4.2]) { for (const z of [-4.2, 4.2]) { k.beam([x, .4, z], [x * .55, 9, z * .55], t, t, O, own); k.box(x - 1, x + 1, 0, .9, z - .5, z + .5, DARK); } k.beam([x * .85, 2.6, -4], [x * .85, 2.6, 4], .5, .6, O, own); }
+    k.box(-2.9, 2.9, 8.7, 9.5, -2.9, 2.9, O, own, { below: true }); k.box(-5.2, 1.8, 9.9, 13.4, -1.8, 1.8, O, own, { below: true, top: '#a8aba6' }); k.box(1.8, 3.4, 10.4, 13, -1.8, -.2, '#dfe3e0', M.WINDOWS, { below: true }); k.box(-6.8, -5.2, 9.9, 12.2, -1.6, 1.6, '#55595a', M.CONCRETE, { below: true });
+    for (const z of [-1.2, 1.2]) { k.beam([-2.6, 13.4, z], [-1, 21, z * .4], .45, .45, O, own); k.beam([1.6, 13, z], [-1, 21, z * .4], .4, .4, O, own); k.beam([2, 11.6, z], [25, 34, z * .25], .55, .7, O, own); } if (k.fine) for (let i = 1; i < 9; i++) { const u = i / 9, w = 1.2 * (1 - .75 * u); k.beam([2 + 23 * u, 11.6 + 22.4 * u, -w], [2 + 23 * (u + .08), 11.6 + 22.4 * (u + .08), w], .22, .22, O, own); }
+    k.beam([-1, 21, 0], [25, 34, 0], .14, .14, DARK); k.beam([25, 34, 0], [25, 12, 0], .12, .12, DARK); k.box(24.5, 25.5, 11, 12, -.5, .5, '#d8a21c', 0, { below: true });
+  },
   /** A water tower: a ball on a stem that widens at the foot; one metre in radius and height. */
   ball(k) { k.round(0, 0, [[0, .55], [.10, .28], [.55, .22], [.62, .5], [.70, .86], [.81, 1], [.90, .86], [.97, .5], [1, .02]], '#ffffff', M.OWN, k.fine ? 20 : 10); },
   /** A cabin of the tramway, red, hung from its trolley 7 m above. */

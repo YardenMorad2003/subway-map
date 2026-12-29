@@ -9,7 +9,7 @@ export function within(planes, x0, y0, x1, y1, top) {
 }
 /** How far a place is from a box, both in the map's x and y. */
 export const gap = (b, x, y) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
-const spread = v => { let r = 0; for (let i = 0; i < 12; i++) r |= (v >> i & 1) << 2 * i; return r; };
+const SPREAD = Int32Array.from({ length: 4096 }, (_, v) => { let r = 0; for (let i = 0; i < 12; i++) r |= (v >> i & 1) << 2 * i; return r; }), spread = v => SPREAD[v & 4095];
 
 /** A mesh whose triangles are sorted by tiles of `size` metres, neighbours after each other, so that those in sight make few runs. With `kept` they stay in their order, for shapes that lie on top of each other, and are only cut into pieces about that long. */
 export class Tiled {
@@ -19,8 +19,10 @@ export class Tiled {
       let from = 0, x0, x1, z0, z1; const none = () => { x0 = z0 = Infinity; x1 = z1 = -Infinity; }, close = to => { if (to > from) this.tiles.push({ box: boxOf(p, all, undefined, from, to), start: from, count: to - from }); from = to; none(); }; none();
       for (let i = 0; i < all.length; i += 3) { const v = all[i] * 3, x = p[v], z = p[v + 2]; if (Math.max(x1, x) - Math.min(x0, x) > size || Math.max(z1, z) - Math.min(z0, z) > size) close(i); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } close(all.length);
     } else {
-      for (let i = 0; i < all.length; i += 3) { const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, k = spread(Math.floor((p[a] + p[b] + p[c]) / 3 / size) + 2048) | spread(Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size) + 2048) << 1; let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(all[i], all[i + 1], all[i + 2]); }
-      let at = 0; const sorted = new Uint32Array(all.length); for (const k of [...lists.keys()].sort((a, b) => a - b)) { const l = lists.get(k); sorted.set(l, at); this.tiles.push({ key: k, box: boxOf(p, l), start: at, count: l.length }); at += l.length; } g.setIndex(once(new THREE.BufferAttribute(sorted, 1)));
+      const keys = new Int32Array(all.length / 3); let l = null;   // counted first, so that no list has to grow
+      for (let i = 0; i < all.length; i += 3) { const a = all[i] * 3, b = all[i + 1] * 3, c = all[i + 2] * 3, key = keys[i / 3] = spread(Math.floor((p[a] + p[b] + p[c]) / 3 / size) + 2048) | spread(Math.floor((p[a + 2] + p[b + 2] + p[c + 2]) / 3 / size) + 2048) << 1; if (l?.key !== key) { l = lists.get(key); if (!l) lists.set(key, l = { key, count: 0, at: 0 }); } l.count += 3; }
+      let at = 0; const sorted = new Uint32Array(all.length), tiles = [...lists.values()].sort((a, b) => a.key - b.key); for (const t of tiles) { t.at = at; at += t.count; } for (let i = 0; i < all.length; i += 3) { if (l.key !== keys[i / 3]) l = lists.get(keys[i / 3]); sorted[l.at++] = all[i]; sorted[l.at++] = all[i + 1]; sorted[l.at++] = all[i + 2]; }
+      for (const { key, count, at } of tiles) this.tiles.push({ key, box: boxOf(p, sorted, undefined, at - count, at), start: at - count, count }); g.setIndex(once(new THREE.BufferAttribute(sorted, 1)));
     }
     this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
   }
