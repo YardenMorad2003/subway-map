@@ -136,6 +136,18 @@ export const WOOD = KINDS.length; for (const ends of [0, 1, 2, 3]) KINDS.push({ 
   if (fine) { k.turned(-.42, 0, [[.24, 8.3], [.24, 9.2], [.1, 9.3]], 8, grey, MATT, 'ab'); k.box(-.3, 0, 8.6, 8.7, -.03, .03, grey, MATT); }
   const arm = [[.1, 7.95, 0], [.9, 8.75, 0], [2.15, 9.03, 0]]; k.pipe(arm, .035, fine ? 6 : 3, grey, MATT); k.box(1.92, 2.74, 8.98, 9.08, -.14, .14, '#8d9193', MATT); k.face([[2.14, 8.955, -.10], [2.62, 8.94, -.115], [2.62, 8.94, .115], [2.14, 8.955, .10]], '#e9e4d4', MADE.LAMP);
 } });
+/** Wheeled bins put out at the curb, as the city has asked of small houses since 2024: dark for trash, a blue lid for metal, glass and plastic, a brown one for food scraps. Sizes after the common 240 litre bin, 0.58 m wide and 1.07 m high;
+ *  that they stand at a lamp, and how many, is made up. Last in the list, so that the numbers of the others stay. */
+export const BINS = KINDS.length; KINDS.push({ name: 'wheeled bins', draw: (k, fine) => {
+  const bin = (z, x, turn, body, lid, open) => k.put(x, 0, z, turn, () => {
+    const ring = (y, a, b, o = 0) => [[o - a, y, b], [o + a, y, b], [o + a, y, -b], [o - a, y, -b]]; if (!fine) { k.loft([ring(.05, .25, .22), ring(1.0, .36, .29)], body, MATT, 'b'); k.box(-.38, .38, 1.0, 1.05, -.30, .30, lid, MATT, 'y'); return; }
+    k.loft([ring(.05, .25, .22), ring(.16, .27, .235), ring(.92, .345, .28), ring(.94, .365, .295), ring(1.0, .365, .295)], body, COAT, 'a'); k.box(-.40, -.345, .93, .985, -.26, .26, body, MATT);   // the rim, and the bar the truck's lift takes
+    const up = open ? .07 : 0; k.loft([[[-.385, 1.0, .31], [.385, 1.0 + up, .31], [.385, 1.0 + up, -.31], [-.385, 1.0, -.31]], [[-.385, 1.035, .31], [.385, 1.035 + up, .31], [.385, 1.035 + up, -.31], [-.385, 1.035, -.31]], [[-.33, 1.065, .26], [.33, 1.065 + up, .26], [.33, 1.065 + up, -.26], [-.33, 1.065, -.26]]], lid, COAT, 'ab', false, [0, 1.03, 0]); k.box(.385, .41, 1.005 + up, 1.03 + up, -.12, .12, lid, MATT, 'x');
+    k.pipe([[-.40, 1.0, -.20], [-.47, .985, -.20], [-.47, .985, .20], [-.40, 1.0, .20]], .014, 5, body, MATT); for (const d of [-1, 1]) k.pipe([[-.27, .10, d * .225], [-.27, .10, d * .275]], .10, 8, '#17181a', RUBBER, 'ab');   /* not both(): that mirrors after put() has moved the bin */ k.pipe([[-.27, .10, -.225], [-.27, .10, .225]], .012, 4, '#55595c', METAL);
+    k.box(.3, .318, .52, .66, -.10, .10, '#e9e6da', MATT, 'x'); for (const y of [.30, .42]) k.box(.262, .29, y, y + .012, -.2, .2, '#1d1f21', MATT, 'x');
+  });
+  bin(-.36, 0, .06, '#2c2e30', '#2c2e30'); bin(.34, .03, -.09, '#2f3133', '#1f4f8f', true); bin(1.02, -.02, .2, '#4a3524', '#5a3d26');
+} });
 /** Is a place, in the map's metres, in New Jersey, and not in the middle of Hoboken, Jersey City or Newark, where the wires lie under the street? The line follows the middle of the Hudson, the Kill van Kull and the Arthur Kill roughly. */
 export function wired(x, y) {
   const lon = -73.95 + x / 84478, lat = 40.73 + y / 111049, line = [[40.5, -74.25], [40.64, -74.2], [40.645, -74.045], [40.7, -74.045], [40.7, -74.027], [40.75, -74.015], [40.8, -73.984], [40.85, -73.954], [41., -73.89]]; let west = -74.3;
