@@ -24,7 +24,7 @@ import kit
 from kit import circle, rect
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OWN = {}
-COLOUR = dict(ring=(.46, .46, .44), case=(.40, .40, .385), vent=(.12, .122, .125), wall=(.30, .295, .28), house=(.33, .325, .31), wood=(.16, .11, .07), lid=(.36, .27, .18), legs=(.05, .05, .05), steel=(.30, .31, .32), white=(.62, .62, .60), dark=(.09, .09, .092))
+COLOUR = dict(ring=(.46, .46, .44), case=(.40, .40, .385), vent=(.12, .122, .125), wall=(.30, .295, .28), house=(.33, .325, .31), wood=(.16, .11, .07), lid=(.27, .235, .19), legs=(.05, .05, .05), steel=(.30, .31, .32), white=(.62, .62, .60), dark=(.09, .09, .092))
 
 
 def look(name):
@@ -138,10 +138,11 @@ class Top:
             for k in range(int(n)): self.bar((*(a + s * k), z - high / 2), (*(r + s * k), z - high / 2), (wide, high), 'steel')
 
 
-LIT = {'Chrysler Building': (264, .6), '40 Wall Street': (223, .62), '20 Exchange Place': (217, .52), 'One Worldwide Plaza': (205, .68), 'CitySpire': (230, .62), 'Waldorf Astoria': (171, .58), 'Bloomberg Tower': (237, .7), 'Deutsche Bank Center': (213, .64),
+LIT = {'Chrysler Building': (264, .6), '40 Wall Street': (223, .62), '20 Exchange Place': (217, .52), 'One Worldwide Plaza': (205, .68), 'CitySpire': (230, .62), 'Waldorf Astoria': (171, .58), 'Bloomberg Tower': (237, .62), 'Deutsche Bank Center': (213, .64),
        '30 Hudson Yards': (351, .52), '570 Lexington Avenue (General Electric Building)': (181, .66), '500 Fifth Avenue': (206, .54), '10 East 40th Street': (170, .6), 'Four Seasons Hotel': (196, .56), '1585 Broadway (Morgan Stanley)': (197, .62), 'Paramount Building': (116, .6),
        'Goldman Sachs Tower (30 Hudson Street)': (206, .64), 'Steinway Tower': (400, .54), 'The Brooklyn Tower': (308, .58), '30 Rockefeller Plaza': (215, .45), 'The Sherry-Netherland': (142, .58), 'The Pierre': (147, .58), 'Barclay Tower': (190, .5), 'Woolworth Building': (205, .6),
-       'Manhattan Municipal Building': (141, .6), 'Consolidated Edison Building': (124, .62), 'Helmsley Building': (139, .64), 'One Vanderbilt': (330, .6), 'Citigroup Center': (247, .6), 'Williamsburgh Savings Bank Tower': (142, .62), '383 Madison Avenue': (209, .66)}
+       'Manhattan Municipal Building': (141, .6), 'Consolidated Edison Building': (124, .62), 'Helmsley Building': (139, .64), 'One Vanderbilt': (330, .6), 'Citigroup Center': (247, .5), 'Williamsburgh Savings Bank Tower': (142, .62), '383 Madison Avenue': (209, .66),
+       'Bank of America Tower': (262, .5)}
 # From what height a crown is lit at night, and how strongly: below .55 icons.js floodlights the wall in its own colour, from there to .85 that turns into a lamp. That these are lit is common knowledge, how strongly is a guess.
 
 
@@ -174,24 +175,26 @@ def crowned(all_):
 def clear(site):
     """What tools/shapes/on_roofs.py found in the same places goes, and what stands in a pit goes down to its floor. on_roofs.py calls this at its end, build.py too; safe to run again."""
     sys.path.insert(0, HERE + '/../shapes'); from on_roofs import packed, unzip
-    tops = json.load(open(f'{site}/tops.json')); fans, pits = [], []
+    tops = json.load(open(f'{site}/tops.json')); fans, tanks_, pits = [], [], []
     for name, at, things in rows():
         a = np.radians(at[2]); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); there = lambda g: shapely.transform(g, lambda c: c @ R + at[:2])
+        discs = [shapely.Point(*p).buffer(float(w[0]) / 2 + 1.5) for kind, *w in things if kind in 'TGD' for p in points(w[2:])]
+        if discs: tanks_ += [there(g) for g in shapely.get_parts(shapely.union_all(discs).buffer(-1))]
         for kind, *w in things:
             if kind in 'FD': fans.append(there(shapely.union_all([shapely.Point(*p).buffer(float(w[0]) / 2 + .5) for p in points(w[2:])]).convex_hull))
             elif kind == 'P': pits.append((there(shapely.Polygon(points(w[2:]))), float(w[0]), float(w[1])))
-    gone = down = 0; tree, deep = shapely.STRtree(fans), shapely.STRtree([p[0] for p in pits])
+    gone = down = 0; tree, drums, deep = shapely.STRtree(fans), shapely.STRtree(tanks_), shapely.STRtree([p[0] for p in pits])
     for k, v in tops.items():
         raw = unzip(v); n = int(np.frombuffer(raw[:4], '<u4')[0]); i, j = map(int, k.split('_'))
         if not n: continue
-        b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n).copy(); two = lambda q: b[q].astype(int) | b[q + 1].astype(int) << 8; p = shapely.points(two(2) / 10 + i * 2000, two(4) / 10 + j * 2000); keep = np.ones(n, bool); z = two(0).copy(); q, _ = tree.query(p, 'within'); tanks = b[7] == 0; keep[q[~tanks[q]]] = False; gone += int((~keep).sum())
+        b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n).copy(); two = lambda q: b[q].astype(int) | b[q + 1].astype(int) << 8; p = shapely.points(two(2) / 10 + i * 2000, two(4) / 10 + j * 2000); keep = np.ones(n, bool); z = two(0).copy(); q, _ = tree.query(p, 'within'); tanks = b[7] == 0; keep[q[~tanks[q]]] = False; q, h = drums.query(p, 'within'); wide = np.where(tanks, 3.14 * (b[6] / 5.) ** 2, b[6] * .4 * b[7] * .4); keep[q[wide[q] < 2.2 * shapely.area(drums.geometries[h])]] = False; gone += int((~keep).sum())   # a tank may stand on top of a large box
         for q, h in zip(*deep.query(p, 'within')):
             edge, floor = pits[h][1:]
             if abs(two(0)[q] / 10 - edge) < .45: z[q] = round(floor * 10); down += 1
             elif two(0)[q] / 10 > edge and any(abs(two(0)[o] / 10 + b[9][o] / 10 - two(0)[q] / 10) < .3 and p[o].distance(p[q]) < max(b[6][o], b[7][o]) / 5 + .5 and abs(two(0)[o] / 10 - edge) < .45 for o in np.flatnonzero(shapely.contains(pits[h][0], p))): z[q] += round((floor - edge) * 10)   # on top of one that went down
         if keep.all() and (z == two(0)).all(): continue
         b[0], b[1] = z & 255, z >> 8; tops[k] = packed(np.uint32(keep.sum()).tobytes() + b[:, keep].tobytes())
-    json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':')); print(gone, 'boxes gave way to drawn cooling fans,', down, 'things stand on the floor of a sunken roof')
+    json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':')); print(gone, 'boxes and tanks gave way to drawn ones,', down, 'things stand on the floor of a sunken roof')
 
 
 if __name__ == '__main__': clear(sys.argv[1])
