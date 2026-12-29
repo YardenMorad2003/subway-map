@@ -8,7 +8,7 @@ import { small } from './small.js';
 import { breath } from './helper.js';
 
 const LONG = [32, 40, 66], MOST = 900, CLOSE = 1300;   // metres nose to tail for small, usual and wide-body planes; how many can be drawn; how near the detailed shape is used
-const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
+const planeScale = d => Math.max(1, Math.pow(d / 2500, .5));   /* near true size: 1.4 times at 5 km, 2.8 times at 20 km (it was 5 and 16 times, and at dusk a plane was as long as a tower is high); a tap still finds a plane within 14 to 30 pixels, see labels.js */
 
 export class Planes extends Flights {
   constructor(raw) {

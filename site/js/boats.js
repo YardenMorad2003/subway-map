@@ -18,7 +18,9 @@ const WARM = [.04, .04, .1, .35, .75, 1, 1, 1, 1, .6, .2, .06];
 const season = () => { try { const at = +new URLSearchParams(location.search).get('at') || Date.now() / 1000; return WARM[+new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric' }).format(new Date(at * 1000)) - 1]; } catch { return 1; } };
 /** Where containers are handled (Red Hook, Sunset Park, Bayonne, Port Newark and Elizabeth, Howland Hook): x, y, metres around. A barge of containers tied up anywhere else carries a heap instead (our rule). */
 const BOXES = [[-5070, -5000, 1300], [-5240, -7770, 1300], [-10140, -7220, 2200], [-16900, -5550, 4800], [-19430, -9990, 2200]];
-const BERTHED = [[-4208, 4109, 5.753, 'cruise'], [-744, 1699, 2.89, 'gantry'], [-715, 1764, 2.89, 'gantry'], [-5121, 1743.5, 3.06, 'range']];   /* and the two gantries of Gantry Plaza, which are no ships but stand at the water's edge (their places by eye from the shore's outline) */
+const BERTHED = [[-4208, 4109, 5.753, 'cruise'], [-744, 1699, 2.89, 'gantry'], [-715, 1764, 2.89, 'gantry'], [-5121, 1743.5, 3.06, 'range'], [-5107.3, 5233, -.586, 'way'], [-5115.7, 5124.7, -2.615, 'way']];
+/** Floating landings nobody mapped, by eye: the two beside the ferry terminal at Port Imperial in Weehawken, where the terminal stood alone in the water. x, y, and the way to the shore. */
+const LANDINGS = [[-5112, 5226, -.55, -.83], [-5120, 5132, -.5, .86]];   /* and the two gantries of Gantry Plaza, which are no ships but stand at the water's edge (their places by eye from the shore's outline) */
 
 /** Where each corner of a boat goes. `place`: x, z, direction, size; `paint`: its own colour, and how much it rolls. Used for the picture and for the mirror. */
 export const AFLOAT = `attribute vec4 place, paint; uniform float uWave;
@@ -49,7 +51,7 @@ function painted(uniforms) {
         else if (made == ${MADE.SAIL}) { base *= 1. - .10 * among(fract(vOwn.y / 1.6) * 1.6, 0., .05, w.y); gloss = 0.; }
         else if (made == ${MADE.HULL}) { base = mix(base, base * vec3(.62, .56, .46), .5 * smoothstep(.55, .85, cloudy(vec2(vOwn.x * .9 + seed, vOwn.y * .22))) * (1. - smoothstep(.4, 2., fine))); base = mix(vec3(.050, .022, .018), base, smoothstep(-w.y, w.y, vOwn.y - .28)); base = mix(vec3(.018, .024, .016), base, smoothstep(0., .5, vOwn.y + .25)); gloss = .16; }
         if (glass > 0.) { base = mix(base, vec3(.018, .024, .028), glass); float lit = step(.18, dice(vec2(floor(vOwn.x / 4.6), floor(vShape.y / 2.6)) + seed)); glow += vec3(1., .82, .55) * glass * night * lit * .85; }
-        gloss = mix(gloss, 1., glass); diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = solid;`)
+        gloss = mix(gloss, 1., glass); diffuseColor.rgb = base * mix(vec3(.075, .09, .125), vec3(1.), uDay); diffuseColor.a = solid;`)
       .replace('#include <opaque_fragment>', `if (gloss > 0.) { vec3 v = normalize(vWhere - cameraPosition), n = normalize(normal * mat3(viewMatrix)), r = reflect(v, n); float edge = .04 + .96 * pow(1. - max(dot(-v, n), 0.), 5.); outgoingLight = mix(outgoingLight, reflected(r, .15 * (1. - glass)), gloss * edge * (1. - .6 * night) + glass * .22 * uDay); }
         #ifdef DOUBLE_SIDED
           if (made == ${MADE.SAIL}) outgoingLight += diffuseColor.rgb * .22 * uDay;   // light through the cloth
@@ -91,7 +93,7 @@ export class Boats {
     const w = city.water.uniforms; this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uWave: { value: 0 }, uShoreBox: w.uShoreBox, uPlan: { value: null } }; this.material = painted(this.uniforms); this.foam = wakes({ ...shared, uShoreBox: w.uShoreBox, uPlan: this.uniforms.uPlan });
   }
   async start(base) {
-    const d = await fetch(base + 'water.json').then(r => { if (!r.ok) throw new Error('water.json'); return r.json(); }), b = unpack(d.wet.bits, Uint8Array); this.city.water.wetness = { ...d.wet, bits: b }; const ways = d.lines.map(v => new Way(v)), quays = d.landings;
+    const d = await fetch(base + 'water.json').then(r => { if (!r.ok) throw new Error('water.json'); return r.json(); }), b = unpack(d.wet.bits, Uint8Array); this.city.water.wetness = { ...d.wet, bits: b }; const ways = d.lines.map(v => new Way(v)), quays = [...d.landings, ...LANDINGS];
     this.piers = d.berths.map(v => { const l = []; for (let i = 0; i < v.length; i += 3) l.push({ x: v[i], y: v[i + 1], a: v[i + 2], by: null, seen: 0 }); return l; });
     d.ferry.forEach((all, day) => { for (const [colour, ...v] of all) { const trips = []; for (let i = 0; i < v.length; i += 2) { const [k, ...all] = d.patterns[v[i + 1]], n = all.length / 4, stops = all.slice(0, n * 3); trips.push({ from: v[i], way: ways[k], stops, to: v[i] + stops[n * 3 - 1], berths: all.slice(n * 3) }); } this.list.push({ kind: 'nyc', at: this.timed(trips, day), roll: .25 }); } });
     for (const [k, kind, minutes, every, first, last, ...berths] of d.shuttles) this.shuttle(ways[k], kind, minutes, every, first, last, berths);

@@ -13,7 +13,7 @@ const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are n
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
 /** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.5, .4, .07, .3) };   // uSky, uSkyAt: see SHARE
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.35, .28, .05, .38) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
@@ -87,7 +87,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
           #if NUM_DIR_LIGHTS > 0
             ${SKYSHARE ? `irradiance += directionalLights[0].color * vec3(.40, .30, .21) * (uFilm.y * warm * .55 * smoothstep(-.02, .12, uSunWay.y) * min(.35 + .032 * max(here.y, 0.), 1.));   // the wall across the street stands in the sun: its warm light on what faces it` : `irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));`}
           #endif
-          if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(9., 6.2, 3.4), uAirFrom.z) * uAirFrom.y * ${SKYSHARE ? '(1. - .85 * yard) *' : ''} (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 6. * uAirFrom.z));   // what the street lamps throw on the lower floors
+          if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(12.5, 7.6, 3.4), uAirFrom.z) * uAirFrom.y * ${SKYSHARE ? '(1. - .85 * yard) *' : ''} (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 13. * uAirFrom.z));   // what the street lamps throw on the lower floors
           if (uAirFrom.y > 0.) irradiance += vec3(4.6, 4.0, 5.6) * (1. + 1.6 * uAirFrom.z) * screensAt(here.xz) * exp(-max(here.y - 6., 0.) / (46. + 60. * uAirFrom.z)) * (1.8 - .9 * abs(face.y));   // Times Square, in the light of its screens
         } }
     #endif\n` + C.lights_fragment_end;
@@ -105,7 +105,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
 const HOURS = [
-  [-.16, '#121824', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
+  [-.16, '#231d1a', '#040711', '#b4c4e6', .50, '#a3b3d6', .98, '#8d8578', '#000000'],
   [-.07, '#7482a8', '#223c7a', '#93a8da', .50, '#9db2e6', 1.80, '#807c80', '#7c4424'],
   [.00, '#dcb096', '#3a5a9c', '#ff924c', 5.20, '#b2c0ec', 1.78, '#968a88', '#b85c22'],
   [.10, '#e4ccb0', '#4470b4', '#ffc07a', 6.40, '#c2cdf0', 1.66, '#ae9c8c', '#94602a'],
