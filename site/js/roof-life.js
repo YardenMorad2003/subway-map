@@ -107,7 +107,7 @@ function placed(m, uniforms) {
 /** Bytes of a square: see tools/roofs/pack.py. */
 function read(b) {
   const v = new DataView(b.buffer, b.byteOffset), [P, S, R, C] = [0, 4, 8, 12].map(k => v.getUint32(k, true)); let at = 16; const take = n => b.subarray(at, at += n), two = n => { const lo = take(n), hi = take(n), out = new Uint16Array(n); for (let i = 0; i < n; i++) out[i] = lo[i] | hi[i] << 8; return out; };
-  const points = { kind: take(P), x: two(P), y: two(P), z: two(P), a: take(P), b: take(P), turn: take(P), h: take(P), tone: take(P * 3) }, shapes = { kind: take(S), z: two(S), turn: take(S), rings: take(S), tone: take(S * 3) }, rings = take(R), x = two(C), y = two(C); return { P, S, points, shapes, rings, x, y };
+  const points = { kind: take(P), x: two(P), y: two(P), z: two(P), a: take(P), b: take(P), turn: take(P), h: take(P), tone: take(P * 3) }, shapes = { kind: take(S), z: two(S), turn: take(S), rings: take(S), tone: take(S * 3), rise: take(S * 2) }, rings = take(R), x = two(C), y = two(C); return { P, S, points, shapes, rings, x, y };
 }
 
 export class RoofLife {
@@ -138,12 +138,12 @@ export class RoofLife {
   }
   /** Lawns and decks, with an edge, as one mesh in tiles. */
   lay(v, { S, shapes, rings, x, y }) {
-    const P = [], K = [], T = [], I = [], { kind, z, turn, tone } = shapes; let r = 0, c = 0; 
+    const P = [], K = [], T = [], I = [], { kind, z, turn, tone, rise } = shapes; let r = 0, c = 0; 
     for (let s = 0; s < S; s++) {
-      const up = kind[s] ? .16 : .11, top = z[s] / 10 + up, seed = chance(x[c] || 1, y[c] || 2), a = turn[s] / 256 * Math.PI, all = [], first = P.length / 3, put = (px, h, py, on) => { P.push(px, h, py); K.push(kind[s], a, seed, on); T.push(tone[s * 3] / 255, tone[s * 3 + 1] / 255, tone[s * 3 + 2] / 255); };
+      const up = kind[s] ? .16 : .11, top = z[s] / 10 + up, gx = (rise[s] - 128) / 200, gy = (rise[S + s] - 128) / 200, seed = chance(x[c] || 1, y[c] || 2), a = turn[s] / 256 * Math.PI, all = [], first = P.length / 3, x0 = x[c] / 10, y0 = y[c] / 10, put = (px, h, py, on) => { P.push(px, h + gx * (px - x0) + gy * (-py - y0), py); K.push(kind[s], a, seed, on); T.push(tone[s * 3] / 255, tone[s * 3 + 1] / 255, tone[s * 3 + 2] / 255); };
       for (let q = 0; q < shapes.rings[s]; q++, r++) { const ring = []; for (let n = 0; n < rings[r]; n++, c++) ring.push(new THREE.Vector2(x[c] / 10, y[c] / 10)); all.push(ring); }
       const [outer, ...holes] = all, flat = all.flat(); for (const p of flat) put(p.x, top, -p.y, 1); for (const t of THREE.ShapeUtils.triangulateShape(outer, holes)) I.push(...t.map(n => first + n));
-      for (const ring of all) for (let n = 0; n < ring.length; n++) { const p = ring[n], q = ring[(n + 1) % ring.length], at = P.length / 3; put(p.x, top, -p.y, 0); put(q.x, top, -q.y, 0); put(q.x, top - up, -q.y, 0); put(p.x, top - up, -p.y, 0); I.push(at, at + 1, at + 2, at, at + 2, at + 3); }
+      if (!gx && !gy) for (const ring of all) for (let n = 0; n < ring.length; n++) { const p = ring[n], q = ring[(n + 1) % ring.length], at = P.length / 3; put(p.x, top, -p.y, 0); put(q.x, top, -q.y, 0); put(q.x, top - up, -q.y, 0); put(p.x, top - up, -p.y, 0); I.push(at, at + 1, at + 2, at, at + 2, at + 3); }
     }
     if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(K, 4)); g.setAttribute('tone', new THREE.Float32BufferAttribute(T, 3)); g.setIndex(I);
     const m = v.floor = new THREE.Mesh(g, this.floor); m.position.set(v.i * CELL, 0, -v.j * CELL); m.receiveShadow = true; v.tiled = new Tiled(m, TILE); this.object.add(m);
