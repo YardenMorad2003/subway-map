@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Squares paved with stone inside the parks, such as those in front of the Metropolitan Museum and of Brooklyn Borough Hall, as ground of the kind PAVED (16) in site/data/l/. The city's map of the parks has only their outlines, lawns and courts, and what is grey and lies in a park was drawn as lawn.
 
-usage: python3 tools/lawns/paved.py WORK site/data      after pack.py and lots.py; what it added before goes first. Needs opencv; about five minutes the first time, for 200 MB of photos in WORK
+usage: python3 tools/lawns/paved.py WORK site/data      after pack.py and lots.py; what it added before goes first. Needs opencv; about a minute the first time, for its photos in WORK
 
-Outlines of the parks: NYC Open Data y6ja-fw4f. Measured in the city's photo of 2016, taken in summer in most boroughs: paved is what is bright, without green or brown, at least 5 m wide and 150 m2 large, and not in any outline that l/ has already. What trees cover stays as it was.
+Parks in Manhattan, and the squares in ALSO. Outlines of the parks: NYC Open Data y6ja-fw4f. Measured in the city's photo of 2016, which shows Manhattan in summer: paved is what is bright, without green or brown, at least 5 m wide and 150 m2 large, and not in any outline that l/ has already. What trees cover stays as it was.
 """
 import json
 import math
@@ -23,6 +23,7 @@ from read import metres
 
 PAVED, PARKLAND, Z = 16, 18, 18
 URL = 'https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2016/MapServer/tile/%d/%d/%d'
+ALSO = [(-3410, -4100, 60)]   # outside Manhattan the photo is from early spring, and bare woods look like pavement: there only squares looked at one by one, so far that of Borough Hall in Brooklyn
 WILD = {'Nature Area', 'Cemetery', 'Undeveloped', 'Lot', 'Parkway', 'Strip', 'Managed Sites', 'Retired N/A', 'Golf Course'}
 
 
@@ -61,7 +62,7 @@ def write(shapes, lines, columns, spots, marks):
 
 def stone(im):
     """Which pixels are pavement: bright, and neither green nor brown."""
-    b, g, r = (cv2.GaussianBlur(im, (0, 0), 1.1)[..., k].astype(int) for k in range(3)); l = (r * 3 + g * 6 + b) / 10; return (l > 62 + 14 * (g > b + 2)) & (l < 236) & (g - np.maximum(r, b) < 5) & (r - b < 16) & (g - b < 12)
+    b, g, r = (cv2.GaussianBlur(im, (0, 0), 1.1)[..., k].astype(int) for k in range(3)); l = (r * 3 + g * 6 + b) / 10; return (l > 92) & (l < 236) & (g - np.maximum(r, b) < 3) & (r - b < 16) & (r - b > -16) & (g - b < 10)
 
 
 def find(work, park, taken, corner):
@@ -90,14 +91,14 @@ def find(work, park, taken, corner):
             h = order[0][h][0]
         g = shapely.make_valid(shapely.Polygon(ring(k), holes)).buffer(.5).simplify(.55)
         for p in shapely.get_parts(g):
-            if p.geom_type == 'Polygon' and p.area > 150: out.append([np.asarray(r.coords)[:-1] - corner for r in (p.exterior, *p.interiors)])
+            if p.geom_type == 'Polygon' and p.area > 150 and p.area > 1.6 * p.length: out.append([np.asarray(r.coords)[:-1] - corner for r in (p.exterior, *p.interiors)])
     return out
 
 
 if __name__ == '__main__':
     work, site = sys.argv[1:3]; os.makedirs(f'{work}/photo', exist_ok=True); os.makedirs(f'{work}/raw', exist_ok=True); raw = f'{work}/raw/parks.geojson'
     if not os.path.exists(raw): urllib.request.urlretrieve('https://data.cityofnewyork.us/resource/y6ja-fw4f.geojson?$limit=20000', raw)
-    parks = [(shapely.make_valid(shapely.transform(shape(f['geometry']), metres)), f['properties']) for f in json.load(open(raw))['features'] if f['geometry']]; parks = [g for g, p in parks if p.get('landuse') not in WILD]; tree = shapely.STRtree(parks); n = area = 0
+    parks = [(shapely.make_valid(shapely.transform(shape(f['geometry']), metres)), f['properties']) for f in json.load(open(raw))['features'] if f['geometry']]; parks = [g for g, p in parks if p.get('landuse') not in WILD and ((p.get('parknum') or '?')[0] == 'M' or any(g.intersects(shapely.Point(x, y).buffer(r)) for x, y, r in ALSO))]; tree = shapely.STRtree(parks); n = area = 0
     for f in sorted(os.listdir(f'{site}/l')):
         v = json.load(open(f'{site}/l/{f}')); new = False
         for k in v:
