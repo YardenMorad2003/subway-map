@@ -120,7 +120,7 @@ export class Earth {
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
     if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, gain: this.gain(west, -north) } : {} };
     else if (side === PIECE && own) what = own;
-    else if (l.live && !alone && this.open('usgs') && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
+    else if (l.live && !alone && this.open('usgs') && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
     this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {

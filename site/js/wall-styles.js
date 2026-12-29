@@ -79,6 +79,7 @@ const list = [
   [5, 'ranch house', { bay: 3.7, floor: 2.7, pane: [.20, .80, .34, .81], sash: [PICTURE, SLIDE], rhythm: TURNS, by: .14, over: [BOARDS, SHUTTERS], deep: .09, frame: WHITE }],
   [5, 'recent house', { bay: 3.1, floor: 2.95, pane: [.27, .73, .22, .82], sash: [SLIDE, ONE], rhythm: CENTRE, by: .12, over: FRAMED, deep: .12, frame: WHITE, balcony: 1 }],
   [5, 'two-family house, 1950s', { bay: 3.3, floor: 2.75, pane: [.18, .82, .32, .81], sash: [SLIDE, PICTURE, ONE], rhythm: ENDS, by: -.08, over: [BARE, FLAT], sill: .05, deep: .09, frame: [WHITE, METAL] }],
+  [5, 'wooden row house', { bay: 1.95, floor: 3.0, pane: [.27, .73, .20, .80], sash: [ONE, TWO], over: [BOARDS, LEDGE], crown: [WOODEN, BRACKETS], attic: 1, deep: .12, frame: [WHITE, CREAM], trim: PALE }],   // Union City, Jersey City
   // 6: works, garages, stores
   [6, 'daylight factory', { bay: 5.0, floor: 4.3, pane: [.06, .94, .27, .90], sash: STEEL, over: BARE, sill: .06, pier: .12, crown: PARAPET, deep: .22, frame: GREEN, courses: SLABS }],
   [6, 'brick mill', { bay: 2.7, floor: 4.0, pane: [.24, .76, .22, .80], sash: [NINE, STEEL], arch: LOW, where: ALL, over: SOLDIERS, crown: [PARAPET, BRACKETS], deep: .30, frame: [GREEN, DARK], pier: .10 }],
@@ -112,4 +113,10 @@ export const choice = (v, a) => { const b = floor(fract(v) * 16 + .001), c = flo
 export function styleOf(kind, sub, seed) {
   const n = STYLES[FIRST_OF[kind] + min(sub, MANY[kind] - 1)].numbers, at = k => n[KEYS.indexOf(k)], a = fract(seed * 61.7);
   return { bay: at('bay') * (.92 + .16 * fract(seed * 3.7)), floor: at('floor') * (.95 + .10 * seed), pane: n.slice(4, 8), rhythm: at('rhythm'), by: at('by'), arch: at('arch'), where: at('where'), over: choice(at('over'), a), attic: at('attic'), balcony: at('balcony'), escape: at('escape'), low: at('low'), sash: choice(at('sash'), fract(seed * 23.3)), trim: choice(at('trim'), a), pier: at('pier'), stone: at('stone'), crown: choice(at('crown'), fract(seed * 31.1)) };
+}
+
+/** Do the windows of a wall stand in groups? 0 one like the other, 1 two and two, 2 three and three, 3 one, two, one and so on: made up, by chance from house to house, for windows in brick or stone whose rhythm nobody looked up (-1 in the fourth column of the table, where the thick piers are, says that somebody did). Only where whole groups fit without much stretching. See styled(). */
+export function together(style, whim, long) {
+  const [bay, , kind, every, x0, x1, y0, y1] = style, share = x1 - x0; if (every !== 0 || kind > 1 || style[11] >= .3 || style[21] <= .05 || bay < 1.7 || bay > 4.4 || share < .28 || share > .64 || y1 - y0 > .72 || share * bay > 2.3) return 0;
+  for (const by of whim < .26 ? [0] : whim < .56 ? [1] : whim < .82 ? [3, 1] : [2, 1]) { const m = by > 2 ? 4 : by + 1, n = Math.round(long / bay / m), f = long / (n * m * bay); if (!by || n > (m > 3 ? 0 : 1) && f > .84 && f < 1.19) return by; } return 0;
 }
