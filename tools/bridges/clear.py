@@ -4,7 +4,7 @@
 usage: python3 tools/bridges/clear.py site/data      (run it again after tools/shapes/pack.py, tools/tight.py or tools/streets/pack.py or tools/lawns/pack.py; what is cleared already is left alone)
 
 A building stays in its list, so that nothing else has to be packed anew, but all its corners fall on one point.
-wet.json holds the outlines of the roads on the water, in metres: what tools/streets/pack.py had outside the map's land, where the city's map has a bridge.
+wet.json holds the outlines of the roads on the water, in metres: what tools/streets/pack.py had outside the map's land, where the city's map has a bridge. below.json (below.py) has those over parks.
 """
 import base64
 import json
@@ -176,9 +176,21 @@ def roads(b, cell, wet):
     return done
 
 
+def surfaces(b, cell):
+    """All outlines of a square of g/, in metres."""
+    v = numbers(bytes(b[8:8 + int.from_bytes(b[:4], 'little')]))[0]; at = 0; out = []
+    for t in range(16):
+        ox, oy = cell[0] * 2000 + t % 4 * 500, cell[1] * 2000 + t // 4 * 500; count = v[at]; at += 1
+        for _ in range(count):
+            many = v[at + 2]; at += 3; rings = []
+            for _ in range(many): c = v[at]; rings.append(np.cumsum(np.array(v[at + 1:at + 1 + 2 * c]).reshape(-1, 2), 0) / 10 + (ox, oy)); at += 1 + 2 * c
+            if many and len(rings[0]) > 2: out.append(shapely.make_valid(shapely.Polygon(rings[0], [r for r in rings[1:] if len(r) > 2])))
+    return out
+
+
 if __name__ == '__main__':
     site = sys.argv[1]; towers = [(b['at'][0] + b['way'][0] * t[0], b['at'][1] + b['way'][1] * t[0]) for b in json.load(open(f'{site}/bridges.json'))['great'] for t in b.get('towers') or []]
-    wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wet.json')))]); shapely.prepare(wet)
+    wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for f in ('wet.json', 'below.json') for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f)))]); shapely.prepare(wet)
     beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers + [q[:2] for q in ALSO] for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}
     f = f'{site}/piers.json'; piers = json.load(open(f)); gone, text = fenders(piers[0], towers)
     if gone: json.dump([text, *piers[1:]], open(f, 'w'), separators=(',', ':'))
