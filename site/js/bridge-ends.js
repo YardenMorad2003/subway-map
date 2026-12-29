@@ -59,6 +59,10 @@ const SWING = [
   { name: 'Third Avenue', a: [1420, 8581], b: [1534, 8647], h: 10.5, half: 11.5, top: [8, 12], curve: 1, paint: '#6e7a84' },
   { name: 'Madison Avenue', a: [1366, 9345], b: [1462, 9342], h: 9.6, half: 10.5, top: [7.5, 17], paint: '#878c84' },
   { name: '145th Street', a: [1378, 9939], b: [1496, 9940], h: 10.6, half: 11.5, top: [8, 13], curve: 1, paint: '#6b7e8e' },
+  { name: 'University Heights', a: [2915, 14771], b: [2987, 14731], h: 9.9, half: 8.4, top: [7, 16], paint: '#7f8a86' },
+  // lift bridges: the span between two towers goes up. `lift`: the towers' height above the water. The Triborough's span over the Harlem River and the Broadway Bridge, whose upper deck with the subway is the truss's top.
+  { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
+  { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, paint: '#737d78' },
   { name: 'Macombs Dam', a: [1300, 10888], b: [1428, 10901], h: 10.5, half: 8.6, top: [8, 20], paint: '#8c897f' },
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
@@ -72,6 +76,16 @@ function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   }
   for (let k = 0; k <= n; k++) { const s = at[k]; if (top(s) - r.h < 6.2) continue; g.bar(spot(s, -r.half, top(s)), spot(s, r.half, top(s)), .45, .6, fwd, false, false); if (fine && k) { const z = at[k - 1]; g.bar(spot(z, k % 2 ? -r.half : r.half, top(z)), spot(s, k % 2 ? r.half : -r.half, top(s)), .3, .3, null, false); }
     if (k === 0 || k === n || k === n / 2) for (const q of [-1, 1]) g.bar(spot(s, q * r.half, top(s)), spot(s, q * (r.half - 3), top(s) - 2.6), .4, .4, fwd, false); }   // struts across the top, and knee braces at the portals
+  if (r.lift) {   // two towers of four legs each, braced, with the wheels' house on top and the weight that balances the span
+    for (const [s0, q] of [[0, -1], [L, 1]]) { const legs = [s0 + q * 1.2, s0 + q * 9], T = r.lift, steps = max(2, round((T - r.h) / 9)); g.color(r.paint, STEEL);
+      for (const s of legs) for (const e of [-1, 1]) g.bar(spot(s, e * r.half, .5), spot(s, e * r.half, T), 1.1, 1.1, fwd, false, false);
+      for (let k = 0; k < steps; k++) { const y0 = r.h + 6 + (T - r.h - 6) * k / steps, y1 = r.h + 6 + (T - r.h - 6) * (k + 1) / steps; for (const e of [-1, 1]) { g.bar(spot(legs[0], e * r.half, y0), spot(legs[1], e * r.half, y1), .4, .4, null, false); g.bar(spot(legs[1], e * r.half, y0), spot(legs[0], e * r.half, y1), .4, .4, null, false); g.bar(spot(legs[0], e * r.half, y1), spot(legs[1], e * r.half, y1), .5, .5, null, false, false); }
+        if (fine) for (const s of legs) { g.bar(spot(s, -r.half, y0), spot(s, r.half, y1), .35, .35, fwd, false); g.bar(spot(s, r.half, y0), spot(s, -r.half, y1), .35, .35, fwd, false); } for (const s of legs) g.bar(spot(s, -r.half, y1), spot(s, r.half, y1), .5, .5, fwd, false, false); }
+      g.color(r.paint, STEEL, .9); g.bar(spot(s0 + q * 5.1, 0, T + 1.6), spot(s0 + q * 5.1, 0, T + 5), r.half * 2 + 1.5, 10.5, fwd, true, false);   // the house of the wheels
+      g.color('#8e8a80', CONCRETE); g.bar(spot(s0 + q * 5.1, 0, T - 16), spot(s0 + q * 5.1, 0, T - 9), r.half * 2 - 3, 4.2, fwd, true, false);   // the weight, up while the span is down
+      g.bar(spot(s0 + q * 5.1, 0, -1), spot(s0 + q * 5.1, 0, min(4, r.h - 2)), r.half * 2 + 5, 13, fwd, true, false); }
+    return;
+  }
   g.color('#9a968c', CONCRETE); const m = 8, R = min(r.half, 8.5); for (let k = 0; k < m; k++) { const a = k / m * 2 * Math.PI, b = (k + 1) / m * 2 * Math.PI, c = (u, h) => spot(L / 2 + R * Math.cos(u), R * Math.sin(u), h), v = (a + b) / 2; g.face([c(a, -1), c(b, -1), c(b, low - 1.2), c(a, low - 1.2)], [tx * Math.cos(v) - ty * Math.sin(v), 0, -(ty * Math.cos(v) + tx * Math.sin(v))], [[a * R, 0], [b * R, 0], [b * R, low], [a * R, low]], low); }   // the round pier it turns on
   g.color(r.paint, STEEL, .8); g.bar(spot(L / 2 - R, 0, low - .9), spot(L / 2 + R, 0, low - .9), R * 1.6, .7, side, true, false);
 }
