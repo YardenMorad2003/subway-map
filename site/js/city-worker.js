@@ -188,8 +188,11 @@ const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw
 /** From this style on come parapets and small things on roofs. */
 const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
 const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
-/** Tiles of icons() joined into squares of AREA metres for the skyline: [{ which tiles, the box around them, the numbers of the buildings in them }]. */
-const AREA = 2000, joined = tiles => { const all = new Map(); tiles.forEach(({ box: b, who }, i) => { const k = [b[0] + b[2], b[1] + b[3]].map(v => Math.floor(v / 2 / AREA)).join(), a = all.get(k) || all.set(k, { which: [], box: b.slice(), who: new Set() }).get(k); a.which.push(i); a.box = b.map((v, q) => (q < 2 ? Math.min : Math.max)(v, a.box[q])); for (const w of who) a.who.add(w); }); return [...all.values()]; };
+/** Tiles of icons() joined into squares of AREA metres for the skyline: [{ which tiles, the box around them, for each the numbers of the buildings in it }], tiles side by side one after another. */
+const AREA = 2000, joined = tiles => {
+  const all = new Map(), at = tiles.map(({ box: b }) => [b[0] + b[2], b[1] + b[3]].map(v => v / 2)), order = tiles.map((_, i) => i).sort((i, j) => Math.round(at[i][1] / 350) - Math.round(at[j][1] / 350) || at[i][0] - at[j][0]);
+  for (const i of order) { const b = tiles[i].box, k = at[i].map(v => Math.floor(v / AREA)).join(), a = all.get(k) || all.set(k, { which: [], box: b.slice(), who: [] }).get(k); a.which.push(i); a.who.push(tiles[i].who); a.box = b.map((v, q) => (q < 2 ? Math.min : Math.max)(v, a.box[q])); } return [...all.values()];
+};
 /** The shapes for the shadows from afar, and those of the skyline, which say in `which` for which tiles of icons() they stand. The last that is asked about the drawn towers, only on computers. */
 const thrown = async raw => { const [list, v, last, styles, whose] = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return [...casts(list, v, last), ...whose ? skyline(list, v, last, styles, whose.map(a => a.who)).flatMap((g, i) => g ? [{ ...g, which: whose[i].which, box: whose[i].box }] : []) : []]; };
 onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700, took } }) => {
