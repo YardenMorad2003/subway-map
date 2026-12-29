@@ -140,6 +140,10 @@ function line(f, c, s0, s1, fine, shift) {
     if (fine && !ground) for (const s of [-1, 1]) f.run(min(s * (half + .08), s * (half - .34)), max(s * (half + .08), s * (half - .34)), .85, .97, s0, s1);
     f.color('#6b655d', BED); f.pull([[half - .28, -.10], [-half + .28, -.10]], s0, s1, true); f.color(concrete, CONCRETE);
     for (let j = 0; j < frames.length; j++) { const s = frames[j], w = way.at(s), h = w[2]; if (h < 3.6 || h > 36) continue; const len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len];
+      if (wired && h > 9 && hypot(w[0] - 2365, w[1] - 5835) < 2900) {   // Hell Gate's approach (job 213): tall concrete piers 30 m apart, each two legs joined by a round arch below the deck
+        if (round(s / SPAN - .5) % 2) continue; const leg = half - 1.5, rise = min(5, h * .22), open = leg - 1.3;
+        for (const q of [-1, 1]) { f.post(s, q * leg, 0, h - 2.2, 2.6, 2.4); if (fine) f.post(s, q * leg, 0, 1.2, 3.2, 3.0, 31); for (let i = 0; i < 5; i++) { const x = open * sqrt(1 - ((i + .5) / 5) ** 2), y = -2.5 - rise * (1 - (i + .5) / 5); if (leg - 1.2 - x > .15) f.bar(f.spot(0, q * x, y, w), f.spot(0, q * (leg - 1.2), y, w), 2.2, rise / 5, along, true); } }
+        f.bar(f.spot(0, -half - .3, -2.0, w), f.spot(0, half + .3, -2.0, w), 2.9, 1.0, along, true); continue; }
       f.bar(f.spot(0, -half + .25, -1.65, w), f.spot(0, half - .25, -1.65, w), 1.25, .85, along, true); for (const q of half > 6 ? [-1, 0, 1] : [-1, 1]) f.post(s, q * (half - 1.25), 0, h - 2.0, 1.15, 1.0);
       if (fine) for (const q of half > 6 ? [-1, 0, 1] : [-1, 1]) { f.post(s, q * (half - 1.25), 0, .5, 1.45, 1.3, 31); }
     }
