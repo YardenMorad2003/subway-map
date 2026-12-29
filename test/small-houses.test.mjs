@@ -15,7 +15,7 @@ test('a house 5 m behind the sidewalk gets a yard that ends there, with openings
     const out = [], lots = []; let way = 0; const beside = (x, dx) => dx > 0 ? X + 7.5 - x : x - X + 1.5;
     S.smallHouse([wall], { chance: (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); }, walk: (x, y, dx, dy, far) => dy > .5 ? 5 - y : far, curb: (x, y) => 8.5 - y, solid: (x, y, dx, dy, far) => Math.abs(dx) > .5 ? Math.min(far, beside(x, dx)) : far, inside: () => way, clear: () => true, lot: (...a) => lots.push(a), push: (...a) => out.push(a) });
     if (!lots.length) continue; yards++; assert.ok(wall.yard); for (const [, , c] of lots) for (const [x, y] of c) assert.ok(y < 5.2 && x > X - .8 && x < X + 6.8, `${x - X} ${y}`);
-    for (const [kind, x, y, , , sx, , sz] of out) { if (kind === S.CLOSED) assert.ok(sx < 4.2 && Math.abs(sz) <= 6); if (kind === S.FENCE || kind === S.HEDGE) { fences++; assert.ok(y > 0 && y < 5); if (Math.abs(y - 4.88) < .01) assert.ok(Math.abs(x - X - wall.doorway) > sz / 2 + .5 || wall.gate !== undefined); } }
+    for (const [kind, x, y, , , sx, , sz] of out) { if (kind === S.CLOSED) { assert.ok(sx < 4.2 && Math.abs(sz) <= 6); assert.equal(sz > 0, wall.own > .5); assert.ok(lots[0][0] === S.PAVED || lots.some(([ground, , c]) => ground === S.PAVED && Math.abs((c[0][0] + c[1][0]) / 2 - X - (sz > 0 ? 5.28 : .72)) < .01)); } if (kind === S.FENCE || kind === S.HEDGE) { fences++; assert.ok(y > 0 && y < 5); if (Math.abs(y - 4.88) < .01) assert.ok(Math.abs(x - X - wall.doorway) > sz / 2 + .5 || wall.gate !== undefined); } }
   }
   assert.ok(yards > 55); assert.ok(fences > 60);
 });
