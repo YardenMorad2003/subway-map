@@ -2,16 +2,39 @@
 import numpy as np
 
 from kit import modelled, plain, style
+from rhythm import ruled
 
 
 def empire_state():
-    c = 'a9a294'; wall = style('empire', c, '2b2f33', '787a79', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, vary=.6, deep=.3); steel = style('empire mast', '979a9a', '31393f', '8b8e8e', bay=2.2, floor=6, x=(.28, .72), y=(0, 1), shine=.3, gloss=.7, night=.8); spire = style('empire spire', '808587', kind='solid', shine=.3, night=.3); top = style('empire top', c, '2b2f33', '787a79', bay=2.95, floor=3.72, x=(.24, .76), y=(.3, .92), gloss=.6, deep=.3, night=.55)
-    return modelled('Empire State Building', 1015862, plain((262, wall), (322, top), (374, steel), (999, spire), steep=.75), cuts=[262, 322, 374])
+    """The windows as the landmark report counts them (LP-2000): upright strips behind nickel-chrome steel, two side by side almost everywhere; on 33rd and 34th Street above the 30th floor three sections of three bays, on the sides two, three and two strips, in the middle twice two; on Fifth Avenue
+    and at the back seven pairs up to the 72nd floor, six bays up to the 81st, five above. The width of strips and piers is by eye."""
+    c = 'a9a294'; g = dict(bay=1.5, floor=3.65, x=(.06, .94), y=(.3, .94), gloss=.7, vary=.6, deep=.12, shine=.25); pane = style('empire', '8f9291', '2b2f33', '6b6e6f', **g); lit = style('empire top', '8f9291', '2b2f33', '6b6e6f', night=.55, **g); stone, crown = style('empire stone', c, kind='solid'), style('empire stone top', c, kind='solid', night=.55)
+    steel = style('empire mast', '979a9a', '31393f', '8b8e8e', bay=2.2, floor=6, x=(.28, .72), y=(0, 1), shine=.3, gloss=.7, night=.8); spire = style('empire spire', '808587', kind='solid', shine=.3, night=.3)
+    foot = style('empire foot', c, '2b2f33', '787a79', bay=1.9, floor=3.8, x=(.06, .94), y=(.2, .96), gloss=.6, vary=.5, deep=.5, every=3, thick=.3)
+    b = modelled('Empire State Building', 1015862, plain((322, stone), (374, steel), (999, spire), steep=.75), cuts=[322, 374])
+
+    def bays(win, wall):
+        """How many windows stand side by side in each bay of a wall as wide as this. In the hollow middle the city's model has every strip and every pier by itself."""
+        rows = [(2.9, []), (3.6, [2]), (8, [1]), (10, [2]), (13, [2, 2]), (17, [1, 2, 1]), (18.5, [2] * 3), (20.8, [2, 3, 2]), (23, [1, 1, 2, 1, 1]), (26, [2] * 4), (31, [2] * 5), (38, [1, 2, 2, 2, 2, 1]), (45, [2] * 7)]
+        def columns(w):
+            n = next((v for top, v in rows if w <= top), [2] * round(w / 5.7))
+            if not n: return [(w, wall)]
+            if w < 3.6: return [(w, win)]
+            pier = (w - 1.5 * sum(n) - .1) / (len(n) + .2); out = [(pier * .6, wall)]
+            for k, v in enumerate(n): out += [(1.5 * v, win), (pier * (1 if k < len(n) - 1 else .6), wall)]
+            return out
+        return columns
+    return ruled(b, 'empire stone', [(25.2, foot), *[(z, bays(pane, stone)) for z in (80.7, 95.3, 114.7, 266.4)], *[(z, bays(lit, crown)) for z in (299.1, 315.3)], (999, crown)])
 
 
 def chrysler():
-    c = 'a5a29b'; wall = style('chrysler', c, '2a2e32', '767675', bay=2.55, floor=3.6, x=(.26, .74), y=(.27, .86), gloss=.6, vary=.6, deep=.25); steel = style('chrysler steel', 'a1a5a8', '575b5d', '8c9195', bay=.9, floor=50, x=(.4, .6), y=(0, 1), shine=.6, gloss=.5, vary=.1, night=.12); spire = style('chrysler spire', 'a8abad', kind='solid', shine=.6, night=.3); lit = style('chrysler lights', '313940', kind='solid', shine=.5, night=1.2)
-    b = modelled('Chrysler Building', 1036156, lambda z, n, c, lo, hi, a: (None if z < 214 else spire) if abs(n[2]) > .8 else wall if z < 213 else steel if z < 283 else spire, cuts=[213, 283]); tiers = {}
+    """The walls as the landmark report describes them (LP-0992): white and grey brick with a regular grid of windows up to the 16th floor, upright strips with aluminium between them up to the 24th, bands above; on the shaft three strips in the middle of each side, each parted by a marble
+    pier, and corners banded with black brick. Widths and the depth of the grey are by eye."""
+    c = 'b5b2aa'; stone = style('chrysler stone', c, kind='solid'); g = dict(floor=3.6, gloss=.7, vary=.6, deep=.08); wall = style('chrysler', c, '2a2e32', 'a19f99', bay=2.7, kind='bands', x=(.24, .76), y=(.27, .80), **g); upright = style('chrysler strips', c, '2a2e32', '747676', bay=2.7, x=(.22, .78), y=(.27, .84), **g)
+    middle = style('chrysler middle', 'c4c1b9', '2a2e32', '6f6e6b', bay=1.55, x=(.08, .92), y=(.3, .92), **g); corner = style('chrysler corner', c, '2a2e32', '535150', bay=2.3, kind='bands', x=(.2, .8), y=(.3, .80), **g); steel = style('chrysler steel', 'a1a5a8', '575b5d', '8c9195', bay=.9, floor=50, x=(.4, .6), y=(0, 1), shine=.6, gloss=.5, vary=.1, night=.12); spire = style('chrysler spire', 'a8abad', kind='solid', shine=.6, night=.3); lit = style('chrysler lights', '313940', kind='solid', shine=.5, night=1.2)
+    b = modelled('Chrysler Building', 1036156, lambda z, n, c, lo, hi, a: (None if z < 214 else spire) if abs(n[2]) > .8 else wall if z < 213 else steel if z < 283 else spire, cuts=[213, 283])
+    shaft = lambda w: [(w, corner)] if w < 10 else [(1.45, stone), (3.1, middle), (1.45, stone), (3.1, middle), (1.45, stone), (3.1, middle), (1.45, stone)] if w < 20 else [((w - 14.4) / 2, corner), (.95, stone), (3.1, middle), (1.6, stone), (3.1, middle), (1.6, stone), (3.1, middle), (.95, stone), ((w - 14.4) / 2, corner)]
+    b = ruled(b, 'chrysler', [(66.6, wall), (89.9, upright), (113.3, corner), (999, shaft)]); tiers = {}
     for k, p in b.faces:   # the arches of the crown stand one behind the other on each side; each gets its fan of triangular windows
         p = np.c_[p[:, :2] @ b.R.T, p[:, 2]]; n = np.cross(p[1] - p[0], p[2] - p[0]); n = n / max(np.linalg.norm(n), 1e-9); side = int(np.argmax(np.abs(n[:2])))
         if p[:, 2].min() < 230 or p[:, 2].max() > 288 or abs(n[side]) < .99: continue
