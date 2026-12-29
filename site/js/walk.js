@@ -1,6 +1,6 @@
 // People walking, bikes and cars, street by street and hour by hour. All of it is our estimate (see tools/walk/, tools/bike/ and tools/cars/).
 import * as THREE from 'three';
-import { bytes } from './bytes.js';
+import { bytes, once } from './bytes.js';
 import { shared } from './railway.js';
 
 // Colours run from quiet to busy; pace is in metres an hour; lo and span set the ends of the colour scale.
@@ -46,7 +46,7 @@ export class Flow {
 
     const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n;
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('ends', new THREE.InstancedBufferAttribute(ends, 4)); g.setAttribute('info', new THREE.InstancedBufferAttribute(info, 4)); g.setAttribute('lift', new THREE.InstancedBufferAttribute(y, 2));
+    g.setAttribute('ends', new THREE.InstancedBufferAttribute(ends, 4)); g.setAttribute('info', new THREE.InstancedBufferAttribute(info, 4)); g.setAttribute('lift', new THREE.InstancedBufferAttribute(y, 2)); once(g.attributes.ends); once(g.attributes.info);
     this.streets = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms,
       vertexShader: `${FLOW} attribute vec4 ends, info; attribute vec2 lift; varying float vF, vD, vPick, vAcross; uniform float uPick;
         void main() {
