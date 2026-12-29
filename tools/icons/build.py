@@ -23,12 +23,18 @@ from rims import rimmed
 from where import clear
 
 
+OLDER = {'368 Tenth Avenue', 'The Dahlia (212 West 95th Street)'}   # the city's model of 2014 on a lot where another file draws what stands there now (5 Manhattan West, and the new tower in uptown_new.py)
+
+
 def single(all_):
-    """Where two files draw the same building (the same ground and the same height), the one with more faces stays."""
+    """Where two files draw the same building (the same ground and the same height), the one with more faces stays. On the same ground but much lower it is the house that stood there before: the higher one stays."""
+    all_ = [b for b in all_ if b.name not in OLDER]
     def ground(b): g = shapely.make_valid(np.array([shapely.Polygon(p[:, :2] + (b.x, b.y)) for _, p in b.faces])); return shapely.union_all(g[shapely.area(g) > .5])
     marks, high = np.array([ground(b) for b in all_]), [max(p[:, 2].max() for _, p in b.faces) for b in all_]; gone = set()
     for i, j in sorted({(min(p), max(p)) for p in shapely.STRtree(marks).query(marks, predicate='intersects').T.tolist() if p[0] != p[1]}):
-        same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area * (min(high[i], high[j]) > .85 * max(high[i], high[j]))
+        same = marks[i].intersection(marks[j]).area / marks[i].union(marks[j]).area; alike = min(high[i], high[j]) > .85 * max(high[i], high[j])
+        if same > .65 and not alike and not {i, j} & gone: less, more = sorted((i, j), key=lambda k: high[k]); gone.add(less); print('stood there before:', all_[less].name, 'gives way to', all_[more].name); continue
+        same *= alike
         if i in gone or j in gone or same < .5:
             if same > .2: print('look at', all_[i].name, 'and', all_[j].name, 'which share ground')
             continue
