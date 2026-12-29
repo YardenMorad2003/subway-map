@@ -15,6 +15,10 @@ const joined = (a, b) => { const all = { n: a.n + b.n }; for (const k of ['x', '
 const SIZES = [1.05, 4.05, 4.9].map(v => v / .88);   // how wide a tree is at each of the 16 steps it is stored in; tools/trees/canopy.py has the same
 const width = t => SIZES[0] + SIZES[1] * t + SIZES[2] * t ** 3;
 
+// Trees on a roof of the city's list: how high it is, and its outline in map metres. Riverside State Park lies on the sewage works beside the Hudson (tools/roofs/riverside.py plants them).
+const ROOFS = { '-1_5': [21.2, [-657, 10683, -668, 10675, -757, 10493, -804, 10406, -637, 10322, -473, 10603, -445, 10629, -400, 10710, -364, 10753, -318, 10835, -391, 10868, -424, 10819, -532, 10877, -592, 10763, -623, 10676]] };
+const lofty = k => { const r = ROOFS[k]; if (!r) return null; const [h, p] = r; return (x, z) => { let odd = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > -z !== p[j + 1] > -z && x < (p[j] - p[i]) * (-z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) odd = !odd; return odd ? h : 0; }; };
+
 export class Trees {
   constructor(base, small, renderer) {
     this.base = base; this.small = small; this.object = new THREE.Group(); this.cells = new Map(); this.packs = new Map(); this.most = 1; this.size = { value: 1 }; this.near = new NearTrees(this, renderer); this.waiting = 0; this.low = !small; this.grown = small ? 0 : 1; this.litter = new Litter(this); this.loaded = 0; this.object.add(this.near.object, this.litter.object);
@@ -50,7 +54,7 @@ export class Trees {
   /** Show the trees around (x, y), all of them close by and a thinner sample of larger ones further out. */
   update(x, y, D, on, camera, dt = 9) {
     const eye = camera?.position, up = eye ? eye.y : D; if (this.small) { if (up < LOW) this.low = true; else if (up > HIGH && this.low) this.release(); on &&= this.low; }
-    this.sparse = D > 350; this.aloft.value = THREE.MathUtils.smoothstep(up, 35, 130);
+    this.sparse = D > 350; this.aloft.value = THREE.MathUtils.smoothstep(up, 8, 55);
     this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = this.small ? Math.min(Math.max(D * 1.4, 700), 1500) : Math.min(Math.max(D * 1.4, 700 + 1100 * THREE.MathUtils.smoothstep(up, 60, 250)), 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
     const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3)) * (this.small ? 1 : 1 + .1 * this.aloft.value);   // seen from the air the crowns of a wood touch; from there on the photo's own green stands in for them
     if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
@@ -70,14 +74,14 @@ export class Trees {
   /** `plant(k, i, j)`, if there is one, gives the trees outside the city, which are in no list: see suburb-trees.js. */
   load(k, i, j, file) {
     const c = { used: 0, parts: [], k, i, j }; let p = this.files.has(file) ? this.packs.get(file) : Promise.resolve({}); if (!p) { p = fetch(`${this.base}t/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > (this.small ? 1 : 4)) this.packs.delete(this.packs.keys().next().value); }
-    this.waiting++; p.then(all => Promise.all([all[k] && unzip(all[k]).then(felled), this.plant?.(k, i, j), this.raised?.cell === k && this.raised.ground()])).then(([listed, planted, high]) => {
+    this.waiting++; p.then(all => Promise.all([all[k] && unzip(all[k]).then(felled), this.plant?.(k, i, j), this.raised?.cell === k ? this.raised.ground() : lofty(k)])).then(([listed, planted, high]) => {
       const b = listed?.n && planted?.n ? joined(listed, planted) : listed?.n ? listed : planted;
       if (c.dead || !b?.n) return; const { n, x, y, kind } = b, i0 = i * CELL, j0 = -j * CELL, side = 4096 / WIDE, count = new Int32Array(WIDE * WIDE), where = new Uint8Array(n);
       let hop = Math.max(1, Math.round(n * .618034)); for (const part = (a, b) => b ? part(b, a % b) : a; part(hop, n) > 1;) hop++;   // jumping about the list this way, any first trees of a part are an even sample of it
       for (let q = 0; q < n; q++) count[where[q] = Math.floor(x[q] / side) + WIDE * Math.floor(y[q] / side)]++;
       const parts = Array.from(count, (n, at) => n && { n: 0, x: i * CELL + at % WIDE * PART, y: j * CELL + Math.floor(at / WIDE) * PART, side: PART, cell: c, wood: 0, t: new Float32Array(n * 4) });
       for (let i = 0, q = 0; i < n; i++, q = (q + hop) % n) {
-        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = width(((v & 15) + (q * .7548777) % 1 - .5) / 15) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998; if (high) p.t[e + 3] += 8 * Math.round(high(i0 + p.t[e], j0 + p.t[e + 1]) * 10);   // on a hill of Little Island: tenths of a metre, in eights
+        const p = parts[where[q]], a = p.n++, e = a * 4, own = (q * .618034) % 1, v = kind[q]; p.t[e] = x[q] / 4096 * CELL; p.t[e + 1] = -y[q] / 4096 * CELL; p.t[e + 2] = width(((v & 15) + (q * .7548777) % 1 - .5) / 15) * (v & 128 ? -1 : 1); p.t[e + 3] = (v >> 4 & 7) + own * .998; if (high) p.t[e + 3] += 8 * Math.round(high(i0 + p.t[e], j0 + p.t[e + 1]) * 10);   // on a hill of Little Island, or on a roof: tenths of a metre, in eights
       }
       for (const p of parts) {
         if (!p) continue; for (let e = 2; e < p.t.length; e += 4) p.wood += p.t[e] ** 2; p.wood = this.small ? 0 : THREE.MathUtils.smoothstep(p.wood * Math.PI * .77 / PART ** 2, .15, .4);   // how much of the ground is under leaves
