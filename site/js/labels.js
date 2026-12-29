@@ -30,7 +30,7 @@ export class Labels {
     }
     const W = c.width / d, H = c.height / d, X = x - pad - (centre ? w / 2 : 0), Y = y - H / 2; this.g.drawImage(c, centre ? X : Math.round(X * d) / d, centre ? Y : Math.round(Y * d) / d, W, H);
   }
-  project(x, y, z, camera) { const v = this.v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
+  project(x, y, z, camera) { const v = this.v.set(x, y + (this.hills?.lift(x, -z) || 0), z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x + 1) / 2 * this.w, (1 - v.y) / 2 * this.h] : null; }
 
   /** A small plane seen from above, nose up. */
   glyph(color, r) {

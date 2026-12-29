@@ -49,7 +49,7 @@ export function ribbon(lines, material) {
 /** For everything flat on the ground: draw it behind all that is already there. Buildings come first, so the ground they hide costs nothing. */
 export function floored(m) {
   const back = 'gl_Position.z = gl_Position.w * .999999 - .05;';   // the last part keeps rounding from cutting off the near end of very large triangles; it must stay under twice camera.near
-  m.depthTest = true; m.depthWrite = false;
+  m.depthTest = true; m.depthWrite = false; m.flat = true;   // flat: for hills.js
   if (m.isShaderMaterial) { const end = m.vertexShader.lastIndexOf('}'); m.vertexShader = m.vertexShader.slice(0, end) + ' ' + back + ' }'; }
   else { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + back); }; }
   return m;
