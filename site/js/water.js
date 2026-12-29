@@ -115,7 +115,7 @@ export class Water extends THREE.Mesh {
     const grid = size / 8, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, key = [cx, cz, size, this.lands.length].join(); if (key === this.shoreKey) return; this.shoreKey = key;
     const a = this.above, h = size / 2, s = this.stage, b = this.blur.material.uniforms; a.left = a.bottom = -h; a.right = a.top = h; a.position.set(cx, 500, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld();
     this.apart(r => {
-      s.children = this.lands; s.overrideMaterial = this.white; r.setRenderTarget(this.plan); r.clear(); const kept = this.lands.map(m => m.geometry.groups); for (const { geometry: g } of this.lands) g.groups = [{ start: 0, count: g.index.count, materialIndex: 0 }]; r.render(s, a); this.lands.forEach((m, i) => m.geometry.groups = kept[i]);   // all of it, also what is not in sight
+      s.children = this.lands; s.overrideMaterial = this.white; r.setRenderTarget(this.plan); r.clear(); for (const m of this.lands) m.userData.tiled.pick(b => b[2] > cx - h && b[0] < cx + h && b[3] > -cz - h && b[1] < h - cz); r.render(s, a);   // all that lies in this square, also what is not in sight; before the picture itself cull() picks anew
       s.children = []; s.overrideMaterial = null;
       const near = Math.max(30, size / this.n * 2.5) / size, wide = Math.max(260, size / this.n * 6) / size, lod = v => Math.max(0, Math.log2(v * this.n / 2.4)); b.uWide.value.set(near, wide, lod(near), lod(wide));
       for (const [from, to, dx, dz] of [[this.plan, this.half, 1, 0], [this.half, this.shore, 0, 1]]) { b.uFrom.value = from.texture; b.uWay.value.set(dx, dz); r.setRenderTarget(to); r.render(this.blur, this.none); }
