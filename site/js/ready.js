@@ -40,7 +40,7 @@ export class Ready {
   /** Orders programs before there is anything to draw with them, one after the other: the longest take many seconds on Windows, and so they are made while the map still loads. */
   async early(list) { const o = blank(), n = blank(); n.geometry.setAttribute('normal', n.geometry.attributes.position); for (const m of list) { await breath(); this.spent = 0; this.has(m.flatShading === false || m.isShadowMaterial ? n : o, m); } }   // what is shaded softly is drawn with shapes that have normals
   /** Writing out a program and handing it over takes some milliseconds too, so a picture orders only a few. */
-  time(what) { if (this.spent > 12) return null; const from = performance.now(), r = what(); this.spent += performance.now() - from; return r; }
+  time(what) { if (this.spent > 12 && !this.rush) return null; const from = performance.now(), r = what(); this.spent += performance.now() - from; return r; }
   order(o, m) {
     const { renderer } = this, own = () => [...renderer.properties.get(m).programs?.values() || []], had = new Set(own()), kept = o.material, r = { done: false, programs: [] };
     o.material = m; try { renderer.compile({ traverseVisible() {}, traverse(f) { f(o); } }, this.camera, this.scene); } finally { o.material = kept; }
@@ -68,7 +68,7 @@ export class Ready {
   shade(...lists) { if (this.holds) for (const l of lists) for (const o of l) if (o.visible && o.isMesh) { if (!this.casts(o)) { o.visible = false; this.dim = true; } else if (!this.fits(o)) { o.visible = false; this.dim = true; this.gone++; this.queue++; } } }
   /** The simplest way out: the first of its stand-ins that is ready. */
   other(o, m) { while (m = this.instead.get(m)) if (this.has(o, m)) return m; return null; }
-  /** `rush`: behind the loading screen nobody sees a picture stutter, so all shapes may go to the graphics card at once (main.js).
+  /** `rush`: behind the loading screen nobody sees a picture stutter, so all shapes may go to the graphics card at once and all programs be ordered (main.js).
    *  Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
   hold(shadows) {
     this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(this.rush ? Infinity : ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;

@@ -11,6 +11,7 @@ for (let r = 0; r < runs; r++) for (const base of bases) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1511, height: 812 } }), c = await p.context().newCDPSession(p);
   p.on('pageerror', e => console.log('page error: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) console.log(m.text().slice(0, 300)); });
   if (net) { await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: net * 125000, uploadThroughput: net * 125000 }); }
+  if (process.env.SAY) p.on('console', m => { if (m.text().includes(process.env.SAY)) console.log(m.text()); });
   if (photos) await p.context().route(/tiles\.arcgis\.com|basemap\.nationalmap|maps\.nj\.gov/, async r => { await new Promise(ok => setTimeout(ok, photos)); r.fulfill({ body: photo, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' } }).catch(() => {}); });
   await p.addInitScript(view => {
     addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '#scene { visibility: hidden }' })));   // or the browser, having no graphics card here, would read every picture back
