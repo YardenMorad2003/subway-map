@@ -1,4 +1,4 @@
-// Public buildings say what they are: over the door of a school, a library, a fire house, a police station, a city hospital, a courthouse, a museum or a post office stands its official name; a theatre known by name has it on a marquee (kind 9, list made by tools/signs/stages.py).
+// Public buildings say what they are: over the door of a school, a library, a fire house, a police station, a city hospital, a courthouse, a museum or a post office stands its official name; a theatre known by name has it on a marquee (kind 9, list made by tools/signs/stages.py), and an apartment house or estate that the map knows by name has it on a tablet (kind 10, from the names in icons.json).
 // Data: site/data/public.json, made by tools/signs/public.py from the city's Facilities Database. Real: the name and the building. Made up: the wall, the height, the size, the typeface,
 // the tablet behind the words, the door, the lamps and the flag (what such buildings in New York usually have: red doors of fire houses, green lamps of police stations).
 // Drawn with the letters of the shop signs and the materials of lettering.js, so with real hills each stands at the level of its house. Without the file nothing is drawn.
@@ -18,6 +18,7 @@ const KINDS = [
   { face: FINE, ink: C('f2f2f0'), board: C('1b3266'), doors: [C('2a3a52')], frame: C('9aa0a6'), w: 2.4, h: 2.6, lamp: null, flag: true, glow: .3 },                                                     // post office
   { face: SERIF, ink: C('c9a24a'), board: C('1d2420'), doors: [C('3a2416'), C('4a1a16'), C('20301f')], frame: C('8d867a'), w: 2.4, h: 3.0, lamp: C('f2e6c4'), flag: false, glow: .2 },                          // church, synagogue, mosque
   { face: SLAB, ink: C('1c1512'), board: C('efe6cf'), doors: [C('5a4630'), C('3a3a3c'), C('4a2a22')], frame: C('6b5630'), w: 5.6, h: 2.5, lamp: null, flag: false, glow: 0 },                                                    // theatre, concert hall, cinema: a marquee, see build()
+  { face: SERIF, ink: C('2f2b26'), board: C('c7c0b0'), doors: [C('2a2016')], frame: C('b5afa2'), w: 2, h: 2.6, lamp: null, flag: false, glow: 0 },                                                    // apartment house or estate known by name: only the name, cut in a stone tablet (its entrance is drawn by shops.js)
 ];
 const RED = C('9c1f26'), WHITE = C('e8e6e0'), BLUE = C('232a52'), POLE = C('b8b4aa'), GLASS = C('27323a');
 
@@ -36,7 +37,7 @@ export class Public {
     });
     this.parts = [...parts.values()]; this.signs.changed = true;
     // made-up shops keep away from these doors (shops.js asks before it puts one): the places of the doors, sorted into squares of 16 m
-    const doors = new Map(), cell = (x, y) => Math.floor(x / 16) + '_' + Math.floor(y / 16); for (const [x, y, z] of list) if (z < 5) { const k = cell(x, y); doors.get(k)?.push(x, y) || doors.set(k, [x, y]); }
+    const doors = new Map(), cell = (x, y) => Math.floor(x / 16) + '_' + Math.floor(y / 16); for (const [x, y, z, , , kind] of list) if (z < 5 && kind !== 10) { const k = cell(x, y); doors.get(k)?.push(x, y) || doors.set(k, [x, y]); }
     this.keepOut = (x, y, half) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = doors.get(cell(x + i * 16, y + j * 16)); if (l) for (let q = 0; q < l.length; q += 2) if (Math.hypot(l[q] - x, l[q + 1] - y) < half + 2.6) return true; } return false; };
   }
   /** Names within reach of (x, y) are written once and stay; further away they are hidden. They are small, so only near the eye. */
@@ -73,7 +74,7 @@ export class Public {
       const long = this.signs.write(ink, s.text, K.face, (a, u, o) => at(a, up + u, o), n, { wide: wide - tall, tall: tall * (K.face === FINE ? 1.36 : 1), colour: K.ink, glow: K.glow, spot, thick: 0, off: OFF, side: 1 });
       let longest = long; if (s.sub) longest = Math.max(long, this.signs.write(ink, s.sub, K.face === SLAB ? FINE : K.face, (a, u, o) => at(a, up - tall * .95 - small * .5 + u, o), n, { wide: wide - tall, tall: small * (K.face === SERIF ? 1 : 1.36), colour: K.ink, glow: K.glow, spot, thick: 0, off: OFF, side: 1 }));
       const w = longest / 2 + tall * .8, top = up + tall * .95, foot = up - tall * .95 - (s.sub ? small * 1.6 : 0); box(-w, w, foot, top, OFF - .05, OFF - .05, K.board, K.glow * .35);
-      if (fine && s.z < 5) {
+      if (fine && s.z < 5 && s.kind !== 10) {
         // the door under it: frame, leaves, a strip of glass in each
         const half = K.w / 2, h = Math.min(K.h, foot - .25), leaf = K.doors[s.i % K.doors.length], leaves = s.kind === 2 ? 1 : 2; box(-half - .18, half + .18, 0, h + .18, .14, .14, K.frame);
         for (let l = 0; l < leaves; l++) { const a = -half + l * K.w / leaves + .03, b = -half + (l + 1) * K.w / leaves - .03; flat(a, b, .04, h, .17, leaf);
