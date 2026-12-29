@@ -26,11 +26,12 @@ export const MASONRY = `
   }
   /** Chance for one of the four sides of a house. The bounds lie slantwise to the streets of Manhattan, so that no wall is on one. */
   float sideOf(vec3 fn) { return hash(vec3(vHouse * 251. + .5, step(0., dot(fn.xz, vec2(1.36, -.39))) + 2. * step(0., dot(fn.xz, vec2(.39, 1.36))) + 3.5, 7.)); }
-  /** Blank brick walls towards the neighbours, also those of drawn buildings: common brick is duller than that of a front, pinkish, brown or grey from house to house, and about one wall in four was painted white, cream or grey, which has worn off in places. who: sideOf(); n: sooty() there; q: the place on it; least: from which chance on it stays brick. */
+  /** Blank brick walls towards the neighbours, also those of drawn buildings: common brick is duller than that of a front, pinkish, brown or grey from house to house, now and then as red as new, and about one wall in four was painted, which has worn off in places: white, grey, red, brown, cream or pink, as often as the city's landmark reports name these colours for painted fronts. who: sideOf(); n: sooty() there; q: the place on it; least: from which chance on it stays brick. */
   vec3 party(vec3 wall, float who, float n, float least, vec2 q) {
     float a = fract(who * 37.7), b = fract(who * 173.3), l = dot(wall, vec3(.3, .59, .11)), up = floor(q.y / 4.3), cell = hash(vec3(floor(q.x / 5.7 + .37 * up), up, who * 99.)), mended = (cell < .10 ? .86 : cell > .92 ? 1.13 : 1.) * (1. + .10 * (fract(cell * 57.) - .5));   // here and there a piece in newer brick or an older coat
-    if (who < least) return mix(a < .42 ? vec3(.47, .46, .43) : a < .72 ? vec3(.45, .41, .33) : vec3(.30, .305, .30), wall, .08 + .30 * smoothstep(-.02, .18, n + .06 * b)) * (.84 + .24 * b) * mended;
-    vec3 dull = mix(vec3(l), wall, .48) * (a < .34 ? vec3(1.02, .97, .98) : a < .60 ? vec3(.96, .98, .92) : a < .82 ? vec3(.78, .81, .85) : vec3(1.14, 1.11, 1.07)); return mix(wall, dull * (.80 + .28 * b) * mended, smoothstep(1.15, 1.5, wall.r / max(wall.b, .004)));
+    if (who < least && wall.r < wall.b * 1.7) a = a < .62 ? a : .9;   // nobody paints a stone tower red
+    if (who < least) return mix(a < .40 ? vec3(.47, .46, .43) : a < .62 ? vec3(.30, .305, .30) : a < .77 ? vec3(.235, .082, .060) : a < .86 ? vec3(.155, .088, .060) : a < .96 ? vec3(.47, .405, .28) : vec3(.40, .26, .225), wall, .08 + .30 * smoothstep(-.02, .18, n + .06 * b)) * (.84 + .24 * b) * mended;
+    vec3 dull = mix(vec3(l), wall, .34 + .56 * b * b) * (a < .34 ? vec3(1.02, .97, .98) : a < .60 ? vec3(.96, .98, .92) : a < .82 ? vec3(.78, .81, .85) : vec3(1.14, 1.11, 1.07)); return mix(wall, dull * (.80 + .28 * b) * mended, smoothstep(1.15, 1.5, wall.r / max(wall.b, .004)));
   }
   /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted; the style may say which. */
   vec3 trimOf(int k, vec3 wall) {
