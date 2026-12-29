@@ -22,7 +22,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/public_list.json'
-KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post', 'worship', 'stage']   # the order public.js knows
+KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post', 'worship', 'stage', 'home']   # the order public.js knows
 TYPES = {'ELEMENTARY SCHOOL - PUBLIC': 0, 'HIGH SCHOOL - PUBLIC': 0, 'JUNIOR HIGH-INTERMEDIATE-MIDDLE SCHOOL - PUBLIC': 0, 'K-8 SCHOOL - PUBLIC': 0, 'SECONDARY SCHOOL - PUBLIC': 0, 'K-12 ALL GRADES SCHOOL - PUBLIC': 0,
          'PUBLIC LIBRARY': 1, 'FIREHOUSE': 2, 'POLICE STATION': 3, 'HOSPITAL': 4, 'COURTHOUSE': 5, 'MUSEUM': 6, 'PUBLIC MUSEUMS AND SITES': 6}
 CELL, SHOP = 2000, 3.2   # metres: a square of the data; half the room a shop's sign is given along a wall
@@ -121,6 +121,18 @@ WORSHIP = r'Church|Cathedral|Synagogue|Temple|Chapel|Mosque|Basilica|Meeting Hou
 NOT = r'(Church|Chapel|Cathedral|Temple) (Street|Avenue|Parkway|Place|Court)|Hotel|Hospital|School|Tower|Building|Apartments|Terminal|Theat|Library|Academy|College|Residence|Ferry|Square|Park\b|Hall\b|House\b(?<!Meeting House)|Rectory|Convent|Parish|Center|Centre|Enclave'
 
 
+HOME = re.compile(r"\b(Apartments?|Towers?|Houses?|Court|Arms|Gardens|Terrace|Manor|Village|Condominiums?|Lofts|Residences?|Cooperative|Mews|Chambers|Dwellings|Homes)\b|^The \w")
+NOT_HOME = re.compile(r"Hotel|Inn\b|Suites|Church|Chapel|Cathedral|Synagogue|Temple|Mosque|School|Academy|Hospital|Medical|Station|Terminal|Library|Museum|College|University|Cent(er|re)|Bank|Building|Courthouse|Court House|(Supreme|County|Criminal|Family|Civil|Federal|District|Municipal) Court|Hall\b|Theat|Opera|Stadium|Arena|Mall|Market|Garage|Office|Club|Factory|Warehouse|Exchange|Custom|Fire|Police|Prison|Jail|Pier|Armory|Institute|Foundation|Society|Company|Headquarters|Studios?\b|Tower$|Plaza|Dorm|Nursing|Clinic|Shelter|Department|Store|Park\b|^The (High Line|Shed|Vessel|Cloisters|Met|Frick|Battery|Oculus|Edge|Morgan|Spiral)\b", re.I)
+
+
+def home(name):
+    """The name of an apartment house or estate among the names of the drawn buildings (icons.json), or None. 'The Brevard (245 East 54th Street)' gives THE BREVARD, 'Baruch Houses (7)' BARUCH HOUSES.
+    Names that are an address, that we made up ('House of 9 floors, Hoboken') or that say another use (hotel, church, offices) give None."""
+    n = re.sub(r'\s*\(\d+\)$', '', name); n = re.split(r' \(|, ', n)[0].strip(); n = re.sub(r'\s+\d+[A-Z]?$', '', n)
+    if re.match(r'\d', n) or re.match(r'(House|Building|Office building|Tower|Block|Hall|Loft)s? (of|near|on|at) ', n) or NOT_HOME.search(n) or not HOME.search(n) or not 5 <= len(n) <= 30: return None
+    return n.upper()
+
+
 def worship(name):
     """The name of a house of worship among the names of the drawn buildings (icons.json), or None. 'St. Brigid's Church (119 Avenue B)' gives ST. BRIGID'S CHURCH."""
     head = re.split(r' \(|, ', name)[0].strip()
@@ -161,7 +173,7 @@ def without(files, all_, gone):
 
 
 # A shop sign that says what a public building is (they came from registers of businesses and got a shop front): the name over the door replaces it.
-SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL', r'CHURCH|CATHEDRAL|SYNAGOGUE|TEMPLE|CHAPEL|MOSQUE', r'THEAT|PLAYHOUSE|CINEMA|MUSIC HALL|OPERA|BALLROOM']
+SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL', r'CHURCH|CATHEDRAL|SYNAGOGUE|TEMPLE|CHAPEL|MOSQUE', r'THEAT|PLAYHOUSE|CINEMA|MUSIC HALL|OPERA|BALLROOM', r'$^']
 
 
 def free(p0, p1, near, need):
@@ -204,9 +216,14 @@ def main(a):
     for k, b in enumerate(all_):
         w = worship(b.name)
         if w: one.append((float(np.hypot(seen[:, 0] - b.x, seen[:, 1] - b.y).min()), b.x, b.y, 8, w, '', k))
+    homes = {}   # an estate of many houses says its name once, on the house nearest to where people look
+    for k, b in enumerate(all_):
+        h = None if worship(b.name) else home(b.name)
+        if h: r = (float(np.hypot(seen[:, 0] - b.x, seen[:, 1] - b.y).min()), b.x, b.y, 10, h, '', k); homes[h] = min(homes.get(h, r), r)
+    one += homes.values()
     one.sort(key=lambda r: r[0])
     for rank, x, y, kind, text, sub, *which in one:
-        pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 4.5 if kind == 9 else 3.7; got = None; drawn_one = False
+        pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 4.5 if kind == 9 else 3.9 if kind == 10 else 3.7; got = None; drawn_one = False
         i = which or drawn.query(pt, predicate='dwithin', distance=4.); shape = None
         if len(i):
             k = min(i, key=lambda k: shapely.distance(hulls[k], pt) - (2 if shapely.contains(hulls[k], pt) else 0)); got = on_drawn(all_[k], styles, z, open_); shape = hulls[k]; drawn_one = True
@@ -219,7 +236,7 @@ def main(a):
         u, long, clear = free(p0, p1, near, need); (X, Y) = p0 + (p1 - p0) * u / max(float(np.hypot(*(p1 - p0))), 1e-6)
         if not clear: z = 5.6; high += 1   # shops all along the wall: the name goes above their signs, without a door of its own
         if any(math.hypot(X - mx, Y - my) < 9 for mx, my in marks): lost += 1; continue
-        if any(math.hypot(X - r[0], Y - r[1]) < 60 and re.search(SAME[kind], r[10].upper()) for r in known): lost += 1; continue   # its name is cut into its front already   # two kinds in one house share a door: the first keeps it
+        if any(math.hypot(X - r[0], Y - r[1]) < 60 and (re.search(SAME[kind], r[10].upper()) or kind == 10 and text.removeprefix('THE ') in r[10].upper()) for r in known): lost += 1; continue   # its name is cut into its front already   # two kinds in one house share a door: the first keeps it
         if kind == 9 and len(i) and shape is not None and got is not None and drawn_one: z += .01   # a drawn building has an entrance of its own (ground-floors.js): public.js then draws no doors under the marquee
         marks.append((X, Y)); row = [round(X, 1), round(Y, 1), z, round(turn) % 360, round(min(long - 1.5, 16), 1), kind, text]
         if sub: row.append(sub)
