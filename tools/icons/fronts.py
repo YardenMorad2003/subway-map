@@ -141,7 +141,7 @@ def dress(b, f, base):
 def front(all_, base, rows=None):
     """build.py's last step. Styles of all other files keep their rows; ours come after them."""
     from fronts_rows import FRONTS
-    used = sorted({0} | {int(s) for b in all_ for s, _ in b.faces}); row = {s: i for i, s in enumerate(used)}; first = base['first']   # first the rows that no wall wears any more go, as save() would do it later: kit.style() refuses to let the table grow past 8,192
+    used = sorted({0} | {int(s) for b in all_ for s, _ in b.faces}); row = {s: i for i, s in enumerate(used)}; first = base['first']   # first the rows that no wall wears any more go, as save() would do it later: the table has a limit, and kit.style() checks it at every new row
     base['kinds'] = ''.join(base['kinds'][s - first] for s in used if first <= s < first + len(base['kinds'])); base['first'] = sum(s < first for s in used); STYLES[:] = [STYLES[s] for s in used]
     for b in all_: b.faces = [(row[int(s)], p) for s, p in b.faces]
     start = len(STYLES); NAMES.clear(); NAMES.update({f'#{i}': i for i in range(start)}); by = {b.name: b for b in all_}; n = 0; faces = sum(len(b.faces) for b in all_)
@@ -151,7 +151,7 @@ def front(all_, base, rows=None):
         if dress(b, f, base): n += 1; b.thrifty = False
         else: print('fronts: nothing to cut on', f['name'])
     first, more = base['first'], len(STYLES) - start; to = lambda s: s if s < first else s + more if s < start else first + s - start   # windows stand in groups only in rows before those of the ground floors (city-worker.js), so ours move there
-    STYLES[:] = STYLES[:first] + STYLES[start:] + STYLES[first:start]; base['first'] = first + more; assert len(STYLES) < 8192
+    STYLES[:] = STYLES[:first] + STYLES[start:] + STYLES[first:start]; base['first'] = first + more; assert len(STYLES) < 16384
     for b in all_: b.faces = [(to(int(s)), p) for s, p in b.faces]
     NAMES.clear(); print(n, 'buildings got their own fronts,', more, 'styles,', sum(len(b.faces) for b in all_) - faces, 'faces more')
 

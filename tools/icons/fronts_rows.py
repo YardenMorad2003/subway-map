@@ -10,7 +10,19 @@ BRONZE, BLACK, IRON = '3f3327', '2e2e2e', '4a4640'
 FRONTS = []
 
 
-def F(name, seen, guess, wall, fronts, **more): FRONTS.append(dict(name=name, seen=seen, guess=guess, wall=wall, fronts=fronts, **more))
+def calm(h, most=2.4):
+    """A brick no redder than bricks measured in a laboratory are (red to green at most 2.4 in linear light, see bricks.py); brightness stays."""
+    c = [(int(h[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]
+    if c[0] <= most * c[1]: return h
+    l = .3 * c[0] + .59 * c[1] + .11 * c[2]; c = [1, 1 / most, 1 / most ** 1.5]; k = l / (.3 * c[0] + .59 * c[1] + .11 * c[2])
+    return ''.join(f'{round(min(1, v * k) ** (1 / 2.2) * 255):02x}' for v in c)
+
+
+def F(name, seen, guess, wall, fronts, **more):
+    for _, zones in fronts:
+        for z in zones:
+            if len(z) > 2 and 'wall' in z[2]: z[2]['wall'] = calm(z[2]['wall'])
+    FRONTS.append(dict(name=name, seen=seen, guess=guess, wall=calm(wall), fronts=fronts, **more))
 
 
 F('Peninsula New York (Gotham Hotel)', 'LP-1697: limestone; five bays on Fifth Avenue, six on 55th Street, one window in each; floors 4 to 6 rusticated with heavy window frames; a two-storey arcade under the cornice',
@@ -159,3 +171,97 @@ F('Church Missions House (281 Park Avenue South)', 'LP-1044: rock-faced granite 
   'three windows to a bay, widths', LIME, [('WN', [(26, '3/4.2*', dict(win=1.0, gap=.2, y=(.14, .9), deep=.5)), (999, 'keep')])], floor=4.3)
 F('Madison Belmont Building (181 Madison Avenue)', 'LP-2425: a three-storey base faced with granite; paired rectangular windows with red metal sash above',
   'widths, the tan of the brick', 'a08666', [('WN', [(13, 'keep'), (999, '2/4.4*', dict(win=1.3, gap=.3, sill='8a6a4a', y=(.24, .88)))])], floor=3.7)
+
+F('600 Fifth Avenue', 'LP-1447: limestone like the rest of Rockefeller Center; a tower set back from a seven-storey base; the stone spandrels under the windows lie slightly behind the upright piers',
+  'widths of piers and windows', LIME, [('*', [(999, '1/2.7*', dict(win=1.35, sill='a8a190', y=(.3, .94), deep=.3))])], floor=3.6)
+F('229 West 43rd Street', 'LP-2091: a limestone base and a shaft of light brick under a terra cotta top; groups of three double-hung windows with deep reveals',
+  'widths, the tone of the brick, single height of the stone base', 'b3a892', [('NSE', [(14, '3/5.6*', dict(wall=LIME, win=1.3, gap=.3, y=(.16, .88), deep=.5)), (999, '3/5.6*', dict(win=1.25, gap=.3, y=(.24, .84), deep=.5))])], floor=3.9)
+F('130 West 30th Street', 'LP-2101: on the street a middle of eight bays, a grid of large metal windows, terra cotta spandrels and thin bronze piers; one bay of brick with a single window on either side',
+  'widths, the buff of the brick', 'a58f6c', [('N', [(14, 'keep'), (999, '1/3.2 g2.3* 1/3.2', dict(win=1.3, sill='8c8068', y=(.3, .96), deep=.25))])], floor=3.7)
+F('200 Park Avenue South (Everett Building)', 'LP-1540: white terra cotta with a little green and orange ornament; a two-storey base; eight bays on Park Avenue South',
+  'three windows to a bay as in other lofts of its kind, widths', 'c4c0b4', [('ES', [(12, 'keep'), (999, '3/5.4*', dict(win=1.5, gap=.15, y=(.26, .9), deep=.35))])], floor=4.0)
+F('214 West 29th Street', 'LP-2689: wide brick piers run up the front to the setbacks; three windows in each bay, with sills of mottled terra cotta',
+  'widths, the tan of the brick', '9c8062', [('N', [(999, '3/5.0*', dict(win=1.15, gap=.2, sill='8a7458', y=(.28, .9), deep=.35))])], floor=3.6)
+F('224 West 29th Street', 'LP-2689 (the lower, western tower of the pair): the same piers and bays of three windows',
+  'widths, the tan of the brick', '9c8062', [('N', [(999, '3/5.0*', dict(win=1.15, gap=.2, sill='8a7458', y=(.28, .9), deep=.35))])], floor=3.6)
+F('242 West 30th Street', 'LP-2690: light brick; the third to seventh storeys twelve bays wide, one window each',
+  'width of the windows, the shade of the brick', 'b3a78f', [('N', [(999, '1/1.92*', dict(win=1.15, y=(.26, .86)))])], floor=3.6)
+F('Summit Hotel (569 Lexington Avenue)', 'LP-2176: the curving north and south walls are of light green glazed brick with dark green mosaic tile; the west wall has no windows',
+  'the tile is drawn as dark strips between the windows of each floor; heights and both greens', '9db3a2', [('NS', [(999, 'b1.6*', dict(sill='2f4a40', y=(.36, .9), deep=.1, vary=.5))])], floor=2.9)
+F('Beaux-Arts Apartments (307 East 44th Street)', 'LP-1668: above a two-storey limestone base level bands of brick; the usual window is a wide casement in three parts, so that windows and dark brick read as one band',
+  'heights of the bands, both tones of brick', 'b7aa90', [('*', [(999, 'b1.5*', dict(sill='4d3f39', y=(.34, .9), deep=.15, vary=.5))])], floor=3.1)
+F('Beaux-Arts Apartments (310 East 44th Street)', 'LP-1669, the twin across the street: the same bands',
+  'heights of the bands, both tones of brick', 'b7aa90', [('*', [(999, 'b1.5*', dict(sill='4d3f39', y=(.34, .9), deep=.15, vary=.5))])], floor=3.1)
+F('30 West 44th Street', 'LP-2379: brick and limestone, three bays wide, with a large window group in the middle of the second storey',
+  'widths; the red of the brick', RED, [('N', [(13, '1/5.0*', dict(wall=LIME, win=2.4, floor=6.5, y=(.1, .88), deep=.6)), (999, '1/5.0*', dict(win=1.9, sill=LIME, y=(.2, .86), deep=.45))])], floor=3.9)
+F('Bryant Park Studios (80 West 40th Street)', 'LP-1542: a two-storey base of grooved terra cotta with three double-height arches; the front on 40th Street five bays wide, with very large studio windows towards the park',
+  'the studio windows as one pane two floors high, widths, the pink of the brick', '9d6f5c', [('N', [(12, '1/4.2*', dict(wall=LIME, win=2.7, floor=12, y=(.1, .86), deep=.8)), (999, '1/4.2*', dict(win=2.7, floor=7.4, y=(.12, .88), sill=LIME, deep=.5))]), ('W', [(12, 'keep'), (999, '1/3.6*', dict(win=1.5, sill=LIME, y=(.22, .86)))])], floor=3.7)
+F('180 West 58th Street', 'LP-0254 (Alwyn Court): terra cotta ornament all over; pilasters divide the Seventh Avenue side into four bays and 58th Street into five; windows in three parts',
+  'widths; the ornament itself is not drawn', 'b6b0a0', [('NW', [(999, '3/4.75*', dict(win=1.2, gap=.25, sill='a39c8b', y=(.2, .88), deep=.55))])], floor=3.5)
+F('161 West 36th Street', 'LP-2424 (Mills Hotel No. 3): a three-storey limestone base, nine storeys of cream brick, four of terra cotta; small windows in groups',
+  'pairs of windows, widths', 'b9ae96', [('WS', [(12, 'keep'), (-13, '2/3.5*', dict(win=.95, gap=.4, y=(.28, .82))), (999, '2/3.5*', dict(wall=CREAM, win=.95, gap=.4, y=(.26, .84), deep=.4))])], floor=2.9)
+F('Union League Club', 'LP-2389: red brick with limestone trim; arched windows in shallow arches, quoins and a large pediment',
+  'widths and heights; the arches are square here', '80503f', [('EN', [(9, 'keep'), (19, '1/3.7*', dict(win=1.7, floor=10, sill=LIME, y=(.1, .88), deep=.5)), (999, '1/3.7*', dict(win=1.4, sill=LIME, y=(.22, .84), deep=.35))])], floor=3.7)
+F('Hotel Chelsea', 'LP-0215 says little; from memory of the building: dark red brick, single windows, brownstone bands at the floors, iron balconies across the front',
+  'everything but the brick; the balconies are not drawn', '7c493d', [('N', [(999, '1/2.8*', dict(win=1.25, sill=BROWNSTONE, y=(.2, .86), deep=.35))])], floor=4.0)
+
+F('University Club', 'LP-0263 says little; from memory of the building: pink granite, three very tall storeys with arched windows, a row of small square windows above each of them',
+  'everything but the stone: widths, heights, and the arches are square here', '9d9089', [('ES', [(9.5, '1/4.7*', dict(win=2.2, floor=9.5, y=(.16, .9), deep=.8, sill='8d807a')), (13.5, '1/4.7*', dict(win=1.2, floor=4, y=(.25, .7), deep=.5)), (23, '1/4.7*', dict(win=2.2, floor=9.5, y=(.12, .9), deep=.8, sill='8d807a')), (27, '1/4.7*', dict(win=1.2, floor=4, y=(.25, .7), deep=.5)), (36, '1/4.7*', dict(win=2.2, floor=9, y=(.12, .9), deep=.8, sill='8d807a')), (39.5, '1/4.7*', dict(win=1.2, floor=3.5, y=(.25, .7), deep=.5)), (999, 'solid')])], floor=4)
+F('30 East 30th Street', 'LP-2428 (Martha Washington Hotel): twelve storeys of red brick with limestone trim, fronts on 29th and on 30th Street',
+  'single windows, widths, the stone foot', '86503f', [('NS', [(12, '1/2.8*', dict(wall=LIME, win=1.4, y=(.18, .86), deep=.4)), (999, '1/2.8*', dict(win=1.2, sill=LIME, y=(.24, .82), deep=.3))])], floor=3.4)
+F('123 West 44th Street', 'LP-1242 (Hotel Gerard): a two-storey limestone base, eleven storeys of tawny brown Roman brick, the front six bays wide; plain brick side walls',
+  'widths; the bowed bays and gables are not drawn', '8d694b', [('S', [(999, '1/2.65*', dict(win=1.3, sill=LIME, y=(.22, .84), deep=.4))])], floor=3.4)
+F('Hotel Wolcott (4 West 31st Street)', 'LP-2423: pink brick and limestone under a copper-covered mansard',
+  'widths; the heavy stone frames are only a pale edge', 'a67868', [('N', [(999, '1/3.6*', dict(win=1.6, sill=LIME, y=(.2, .86), deep=.55))])], floor=3.6)
+F('Stewart and Company (402 Fifth Avenue)', 'LP-2185 and memory of the building: terra cotta in pale cream with blue panels, wide windows in three parts',
+  'widths, the blue', 'c2c0b6', [('EN', [(999, '3/6.3*', dict(win=1.75, gap=.12, sill='5d7896', y=(.26, .9), deep=.3))])], floor=4.0)
+F('386 Fifth Avenue', 'LP-2027 (Gorham Building): limestone in the manner of a Florentine palace; from memory: plain middle storeys and a two-storey loggia of columns under a deep cornice',
+  'widths, heights of the zones', LIME, [('EN', [(-9, '1/3.4*', dict(win=1.5, y=(.2, .84), deep=.4)), (-1.5, '1/3.4*', dict(win=2.2, floor=7.5, y=(.06, .94), deep=.9)), (0, 'solid', dict(wall='5a4a3a'))])], floor=4.0)
+F('4 Lexington Avenue', 'LP-2065 (Russell Sage Foundation): rock-faced sandstone of a light brown colour with a pinkish cast, rectangular windows',
+  'widths, height of the tall first storeys', 'a48a76', [('EN', [(16, '1/3.6*', dict(win=1.9, floor=10, y=(.1, .9), deep=.7)), (999, '1/3.6*', dict(win=1.4, y=(.22, .84), deep=.45))])], floor=3.8)
+F('128 West 44th Street', 'LP-0859 (Lambs Club): a marble ground floor, red Flemish-bond brick above between stone quoins, tall French windows with columns on the second floor',
+  'widths', '8a5243', [('N', [(999, '1/4.0*', dict(win=1.7, sill=MARBLE, y=(.18, .86), deep=.45))])], floor=3.8)
+F('284 Fifth Avenue', 'LP-2153 (The Wilbraham): eight storeys of Philadelphia brick, brownstone and cast iron under a mansard',
+  'widths, single windows', '7f4f40', [('ES', [(999, '1/2.9*', dict(win=1.35, sill=BROWNSTONE, y=(.2, .86), deep=.45))])], floor=3.6)
+F('Century Building', 'LP-1539: red brick with pale stone trim, fronts on 17th and 18th Street',
+  'widths, two windows to a bay', '87503f', [('NS', [(5, 'keep'), (999, '2/4.2*', dict(win=1.3, gap=.35, sill='b4ad9c', y=(.2, .86), deep=.4))])], floor=4.3)
+
+# From here on mostly buildings without a landmark report: what is under `seen` is remembered, not looked up, and no photograph was open
+M = 'no report and no photograph; from memory of the building: '
+F('Tiffany & Co.', M + 'a plain front of pale limestone and marble with a grid of single upright windows, seven storeys; the glass storeys on top are of 2023',
+  'widths and heights', 'bdb7a8', [('WN', [(39, '1/3.9*', dict(win=1.6, floor=4.85, y=(.22, .74), deep=.4)), (999, 'keep')])], floor=4.85)
+F('745 Fifth Avenue (Squibb Building)', M + 'white marble at the foot, white brick above, plain, single windows in upright rows',
+  'widths', WHITE, [('*', [(999, '1/2.6*', dict(win=1.3, sill='b5b2a8', y=(.28, .88), deep=.25))])], floor=3.6)
+F('200 Fifth Avenue', M + 'a wide loft front of limestone and pale brick, windows in threes between piers',
+  'widths', 'b5ad9b', [('ENS', [(999, '3/6.0*', dict(win=1.45, gap=.2, y=(.24, .88), deep=.35))])], floor=4.0)
+F('Masonic Hall (71 West 23rd Street)', M + 'limestone below, grey-buff brick above, windows in pairs',
+  'all of it but the materials', 'aa9f8c', [('SW', [(14, '2/5.0*', dict(wall=LIME, win=1.5, gap=.4, y=(.16, .88), deep=.4)), (999, '2/5.0*', dict(win=1.3, gap=.45, y=(.24, .84)))])], floor=4.0)
+F('10 Times Square (Bricken Textile Building)', M + 'buff brick, piers running up to the setbacks, single windows with darker spandrels',
+  'widths, the tones', 'a8946f', [('*', [(999, '1/2.6*', dict(win=1.35, sill='8f7c5c', y=(.28, .92), deep=.3))])], floor=3.6)
+F('Fisk Building', M + 'a limestone base, grey-buff brick above, windows in pairs',
+  'widths, the tones', 'a89c86', [('*', [(13, 'keep'), (999, '2/4.6*', dict(win=1.25, gap=.4, y=(.24, .84)))])], floor=3.6)
+F('Trump Parc (Barbizon-Plaza)', M + 'tan brick, single windows, a stone base',
+  'widths', 'b09c7c', [('*', [(13, 'keep'), (999, '1/2.9*', dict(win=1.25, y=(.24, .82)))])], floor=3.1)
+F('250 Park Avenue (Postum Building)', M + 'a limestone base and buff brick above, single windows evenly spaced',
+  'widths', 'ae9e80', [('*', [(18.5, '1/2.9*', dict(wall=LIME, win=1.5, y=(.18, .88), deep=.4)), (999, '1/2.9*', dict(win=1.35, y=(.24, .84)))])], floor=3.6)
+F('295 Madison Avenue (Lefcourt Colonial)', M + 'tan brick with piers running up the slender tower, pale stone at the foot',
+  'widths, the tones', 'a88a66', [('*', [(999, '1/2.35*', dict(win=1.2, sill='8e7454', y=(.28, .92), deep=.3))])], floor=3.5)
+F('15 East 26th Street (Madison Square Building)', M + 'a pale loft front, stone below and light brick above, windows in threes',
+  'widths', 'b3ab99', [('*', [(999, '3/5.8*', dict(win=1.4, gap=.2, y=(.24, .88), deep=.3))])], floor=3.9)
+F('498 Seventh Avenue (Garment Center Capitol)', M + 'buff brick lofts, windows in threes between piers',
+  'widths', 'a8946f', [('*', [(999, '3/5.8*', dict(win=1.4, gap=.2, sill='937f5e', y=(.26, .9), deep=.3))])], floor=3.7)
+F('Lefcourt Manhattan Building', M + 'buff brick, windows in pairs between piers',
+  'widths', 'ab9773', [('*', [(999, '2/4.4*', dict(win=1.35, gap=.25, sill='947f5e', y=(.26, .9), deep=.3))])], floor=3.7)
+F('1350 Broadway (Herald Square Building)', M + 'tan brick with upright piers, single windows',
+  'widths', 'a48c6a', [('*', [(999, '1/2.5*', dict(win=1.3, sill='8c7656', y=(.28, .92), deep=.3))])], floor=3.6)
+F('Times Square Hotel', M + 'brown brick over a limestone base, single windows',
+  'widths', '94765b', [('*', [(12, 'keep'), (999, '1/2.6*', dict(win=1.15, y=(.24, .82)))])], floor=3.0)
+F('Navarre Building (512 Seventh Avenue)', M + 'tan brick, piers running up the tower, darker spandrels',
+  'widths, the tones', 'a58a68', [('*', [(999, '1/2.5*', dict(win=1.3, sill='8a7252', y=(.28, .93), deep=.3))])], floor=3.6)
+for _n in ('London Terrace, Tenth Avenue tower', 'London Terrace, Ninth Avenue tower', 'London Terrace 425', 'London Terrace 435', 'London Terrace 445', 'London Terrace 455', 'London Terrace 420', 'London Terrace 430', 'London Terrace 440',
+           'London Terrace 450', 'London Terrace 460', 'London Terrace 415'):
+    F(_n, M + 'red-brown brick, small windows single and in pairs, pale stone trim low down', 'the order of singles and pairs, widths', '7f5647',
+      [('*', [(999, '2/4.6* 1/2.4*', dict(win=1.1, gap=.4, y=(.26, .82)))])], floor=2.95)
+for _n in ('Woodstock Tower', 'Windsor Tower', 'Tudor Tower', 'Prospect Tower'):
+    F(_n, 'LP-1579 (Tudor City Historic District) and memory: red-brown brick with stone and terra cotta in Tudor forms at the foot and the top, small casement windows', 'windows in pairs, widths', '80574a',
+      [('*', [(999, '2/3.8*', dict(win=.95, gap=.35, y=(.28, .82)))])], floor=2.9)
