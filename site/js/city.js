@@ -7,6 +7,7 @@ import { ABOVE, WALLS_ABOVE, asphalt, split, WET } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
+import { RoofLife } from './roof-life.js';
 import { STEP, WIDE } from './shapes.js';
 import { Signs } from './signs.js';
 import { OWN, STYLED, table } from './icons.js';
@@ -72,7 +73,7 @@ export class City {
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
-    this.roofs = new Roofs(small, this, near); this.famous = new Famous(this.base, small, near, this.glass);
+    this.roofs = new Roofs(small, this, near); this.roofLife = small ? null : new RoofLife(this.base, this, near); this.famous = new Famous(this.base, small, near, this.glass);
     this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color;   // see facade.js
     this.wallPlain = this.wallMat.clone(); this.wallPlain.defines = {}; this.wallPlain.color = this.wallMat.color; this.instead = new Map([[this.wallNew, this.wallOwn], [this.wallMat, this.wallFar], [this.wallOwn, this.wallPlain], [this.wallFar, this.wallPlain]]);   // see ready.js
     this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
@@ -140,7 +141,7 @@ ${ROOF}
     this.shadow.receiveShadow = true; this.shadow.renderOrder = -10.5; this.shadow.position.y = .02;
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal, this.base, real);
-    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, this.works.object, ...(this.grounds ? [this.grounds.object] : []), this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
+    this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, this.works.object, ...(this.grounds ? [this.grounds.object] : []), this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, ...this.roofLife ? [this.roofLife.object] : [], this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const late = extra?.what && !extra.what.plan ? extra.far : kind === 'solids' ? 700 : LATER[file], real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
@@ -323,7 +324,7 @@ ${ROOF}
     } catch (e) { console.warn('No trees for a square outside the city', e); return null; }
   }
   update(x, y, reach, D, camera) {
-    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D);
+    this.focus = { x, y, ex: camera.position.x, ey: -camera.position.z }; if (!this.have) return; this.at = null; this.updateNear(x, y, reach, D); this.updateLarge(x, y, D); this.things.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet, Date.now() / 1000); this.roofs.update(D); this.roofLife?.update(D);
     this.fronts.update(x, y, D, this.earth.amount > .5 && !this.earth.quiet && !(this.scale < .98) && (this.glass.uSolid.value > .98 || this.blocked), this.have.d, this.lanes.have, this.blocked ? D * .9 : 0);
     this.shops.update(D, this.fronts.object.visible && this.signs.object.visible, this.fronts.most); if (this.shops.changed) { this.shops.changed = false; this.changed = true; }
     for (const [k, c] of this.cells) if (c.low?.[0]) { const [i, j] = k.split('_').map(Number), gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > 900) c.low[0] = null; }   // the finest map takes most of the room, and is of use only close by
@@ -393,7 +394,7 @@ ${ROOF}
   drop(k, c) { c.dead = true; this.version++; for (const [g, m] of c.parts) { g.remove(m); m.geometry.dispose(); } this.cells.delete(k); }
   /** How solid buildings look, 0 to 1, up to `reach` metres from the camera. Further off they stay solid, and with a `hole` also what lies further than that from the middle of the view (the tangent of the angle). */
   see(solid, reach, hole = 0) {
-    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = this.wallNew.alphaToCoverage = this.wallPlain.alphaToCoverage = solid < 1; this.roofs.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
+    this.wallMat.alphaToCoverage = this.wallFar.alphaToCoverage = this.wallOwn.alphaToCoverage = this.wallNew.alphaToCoverage = this.wallPlain.alphaToCoverage = solid < 1; this.roofs.see(solid); this.roofLife?.see(solid); this.famous.see(solid);   // while it is on, the graphics card also draws the walls behind other walls: a third more time on a laptop
     this.glass.uSolid.value = solid; this.glass.uGlassTo.value = reach; this.glass.uHole.value = hole;
   }
   set squash(v) { this.scale = this.near.scale.y = this.tall.scale.y = this.mid.scale.y = this.icons.scale.y = this.roofs.object.scale.y = this.bridges.object.scale.y = Math.max(v, .001); }
