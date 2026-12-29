@@ -97,7 +97,7 @@ export class OpenSky {
     if (city.earth.amount <= 0 || !force && !this.early()) { light.uAround.value[0] = 0; return; }
     if (strong > 0 && !this.todo.length) {
       const size = D < 130 ? 700 : D < 350 ? 1200 : D < 900 ? 2000 : !this.sky || D < 1800 ? 3600 : D < 3600 ? 6400 : 11000, grid = size / n * 32, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, trees = [...city.trees.cells.values()].reduce((a, c) => a + c.parts.length, 0), key = [cx, cz, size, city.near.children.length, city.icons.children.length, trees, city.scale].join();
-      if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), ...(this.sky ? [0, 1].map(k => () => { this.scan.uniforms.uWhich.value = k; this.paint(this.scan, this.raw, size, [0, k * n, n, n]); }) : []), () => { if (this.sky) for (const k of [0, 1]) { this.even.uniforms.uWhich.value = k; this.paint(this.even, this.share, 0, [0, k * n, n, n]); } this.size = size; this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
+      if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), ...(this.sky ? [0, 1, 2, 3, 4, 5, 6, 7].map(k => () => { this.scan.uniforms.uWhich.value = k >> 2; this.paint(this.scan, this.raw, size, [0, (k >> 2) * n, n, n], this.eye, [0, (k >> 2) * n + (k & 3) * n / 4, n, n / 4]); }) : []), /* the scan in eight strips, one a frame, so that no frame pays for more than the old light did */ () => { if (this.sky) for (const k of [0, 1]) { this.even.uniforms.uWhich.value = k; this.paint(this.even, this.share, 0, [0, k * n, n, n]); } this.size = size; this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
     }
     if (!this.todo.length) {   // look around
       const p = camera.position, low = D < 700 && strong > 0, seen = [low ? Math.round(p.x / 9) + '_' + Math.round(p.z / 9) + '_' + Math.round(p.y / 4) : 'high', Math.round(sky.uWind.value / 6), [...sky.uHaze.value.toArray(), ...sky.uSunTint.value.toArray(), ...light.uSunWay.value].map(v => Math.round(v * 40)).join('_'), this.key].join();
@@ -106,9 +106,9 @@ export class OpenSky {
     do this.todo.shift()?.(); while (force && this.todo.length); if (force && this.box && !this.seen) this.update(city, x, z, D, strong, camera, sky, ms, true);
   }
   /** Draw without disturbing the main picture. */
-  paint(what, target, size, view, eye = this.eye) {
+  paint(what, target, size, view, eye = this.eye, strip, keep) {
     const r = this.renderer, was = r.getRenderTarget(), clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shades = r.shadowMap.autoUpdate; r.setClearColor(0, 0); r.autoClear = r.shadowMap.autoUpdate = false; if (size && what.uniforms) what.uniforms.uSize.value = size; if (view) target.viewport.set(...view); else target.viewport.set(0, 0, target.width, target.height);
-    r.setRenderTarget(target); if (target.depthBuffer) r.clear(); for (const w of [what].flat()) r.render(w, eye); r.setRenderTarget(was); r.setClearColor(colour, clear); r.autoClear = auto; r.shadowMap.autoUpdate = shades;
+    target.scissorTest = !!strip; if (strip) target.scissor.set(...strip); r.setRenderTarget(target); if (target.depthBuffer && !keep) r.clear(); for (const w of [what].flat()) r.render(w, eye); r.setRenderTarget(was); r.setClearColor(colour, clear); r.autoClear = auto; r.shadowMap.autoUpdate = shades;
   }
   heights(city, cx, cz, size) {
     const a = this.above; a.left = a.bottom = -size / 2; a.right = a.top = size / 2; a.position.set(cx, 800, cz); a.lookAt(cx, 0, cz); a.updateProjectionMatrix(); a.updateMatrixWorld(); city.object.updateMatrixWorld();
@@ -116,7 +116,21 @@ export class OpenSky {
       if (Math.abs(p.x + 250 - cx) > size / 2 + 260 || Math.abs(p.y + 250 + cz) > size / 2 + 260 || !p.mesh.visible) continue; if (!p.crown) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.card); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('tree', p.mesh.geometry.attributes.tree); g.instanceCount = p.n; p.crown = new THREE.Mesh(g, this.leaves); p.crown.frustumCulled = false; p.crown.matrixAutoUpdate = false; }
       p.crown.matrixWorld.makeTranslation(p.mesh.position.x, 0, p.mesh.position.z); crowns.push(p.crown);
     }
+    if (this.sky) return this.portions(city, cx, cz, size, crowns, a);
     city.above(cx, -cz, size, size / this.n); this.stage.children = [city.near, city.icons, city.tall]; this.crowns.children = crowns; this.paint([this.stage, this.crowns], this.high, 0, null, a); this.stage.children = []; this.crowns.children = [];
+  }
+  /** `?sky`: the same picture of heights, but for wide squares from simpler shapes and at most about 180,000 triangles a frame (350,000 for the small squares, which were drawn at once before); the rest follows in the next frames, before anything reads it. The main picture chooses again what it shows before each frame, so each portion asks the city anew. */
+  portions(city, cx, cz, size, crowns, a, from = 0) {
+    const step = size / this.n, count = g => (g.groups.length ? g.groups.reduce((n, q) => n + q.count, 0) : Number.isFinite(g.drawRange.count) ? g.drawRange.count : g.index?.count ?? g.attributes.position.count) / 3;
+    city.above(cx, -cz, size, step, step > 6 ? 'big' : 'far', step > 12 ? 3 : step > 6 ? 2 : step > 3 ? 1 : 0); const all = []; for (const g of [city.near, city.icons, city.tall]) g.traverseVisible(m => { if (m.isMesh) all.push(m); });
+    let to = from, sum = 0; while (to < all.length && (to === from || sum + count(all[to].geometry) < (step > 3 ? 180000 : 350000))) sum += count(all[to++].geometry);
+    this.stage.children = all.slice(from, to); this.paint(this.stage, this.high, 0, null, a, null, from > 0); this.stage.children = [];
+    this.todo.unshift(to < all.length ? () => this.portions(city, cx, cz, size, crowns, a, to) : () => this.crownsNext(crowns, a));
+  }
+  /** The trees' crowns last, as they are written over the roofs: two triangles each, at most about 180,000 a frame. */
+  crownsNext(crowns, a, from = 0) {
+    let to = from, sum = 0; while (to < crowns.length && (to === from || sum + crowns[to].geometry.instanceCount * 2 < 180000)) sum += crowns[to++].geometry.instanceCount * 2;
+    this.crowns.children = crowns.slice(from, to); this.paint(this.crowns, this.high, 0, null, a, null, true); this.crowns.children = []; if (to < crowns.length) this.todo.unshift(() => this.crownsNext(crowns, a, to));
   }
   /** How thickly the trees stand around a place in the map's axes, 0 to 1: about a dozen within 28 metres close the roof of leaves over a street. */
   leafy(city, x, z) {
