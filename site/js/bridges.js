@@ -111,6 +111,7 @@ export class Bridges {
   }
   /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. In the city streets lie a little lower than the land. */
   async highways() {
+    fetch(this.base + 'flows.json').then(r => r.json()).then(v => this.flow.learn(v)).catch(e => console.warn('No traffic counts for the highways', e));
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
     for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
@@ -169,10 +170,10 @@ export class Bridges {
   }
   drop(v, k) { const q = v[k]; if (!q) return; if (q.wait) q.dead = true; if (q.object) { this.object.remove(q.object); for (const c of q.object.children) c.geometry.dispose(); } v[k] = null; }
   /** Choose what to show from where the camera is. `pixel`: how much of the view a pixel takes; `cars`: traffic may show. */
-  update(camera, pixel, high, cars, time, D) {
+  update(camera, pixel, high, cars, time, D, hour = 12) {
     this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6, p = camera.position;
     if (this.small && this.low !== p.y < (this.low ? 1500 : 700)) { this.low = !this.low; this.was = null; if (this.low && !this.woken) this.wake().catch(e => console.warn('Bridges did not load', e)); }
-    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time, hour); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
     const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); } for (const v of this.level) v.d = hypot(max(v.x - p.x, 0, p.x - v.x - SQUARE), max(v.y + p.z, 0, -p.z - v.y - SQUARE));
     if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
     let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
@@ -182,6 +183,6 @@ export class Bridges {
       const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
-    this.flow.update(this.all, p, cars && this.low, time);
+    this.flow.update(this.all, p, cars && this.low, time, hour);
   }
 }

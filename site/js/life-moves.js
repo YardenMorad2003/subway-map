@@ -124,9 +124,9 @@ export class Moves {
   }
   /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come. */
   fill(b, all) {
-    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .5 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
+    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => all || hypot(px - x, py - y) > r;
     if (this.reach) for (let i = 0; i < b.lanes.length && this.cars.length < room; i++) {
-      const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.6 : 1.4 : .9) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
+      const [, dir, sort] = b.lanes[i], per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
       const l = this.lane(b, i); let n = floor(want + random()) - l.list.length; if (!all && (n < 1 || random() > .35)) continue; if (!all) n = 1;
       for (; n > 0 && this.cars.length < room; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); }
     }
