@@ -11,7 +11,7 @@ import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
 import { handOver, opened } from './unpack.js';
 import { lean } from './bytes.js';
-import { WAITS, board, crates, delivery, planters, posters } from './shop-life.js';
+import { WAITS, board, cellar, chest, cooler, crates, delivery, planters, posters } from './shop-life.js';
 import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 50, WIDE = 512, HIGH = 304;
@@ -335,6 +335,14 @@ export class Shops {
       const r = luck(37), o = min(.95, room_ * .6), eats = 'deli market food pizza bar wine cafe'.includes(kind); k.small = true;
       if (eats && r < .10 && outside !== 'fruit' && outside !== 'flowers') { delivery(k, MADE, side[0] + .55 + (side[1] - side[0] - 1.1) * luck(38), o + .25, luck); } else if ((kind === 'deli' || kind === 'market' || kind === 'wine' || kind === 'bar') && r < .40 && outside !== 'fruit' || zone === 'zh' && (kind === 'gifts' || kind === 'tools' || kind === 'food') && r < .55) { crates(k, MADE, side[0] + .35, .34, luck); }
       else if ('food cafe spa hair clothes gifts florist'.includes(kind) && r > .70 && !deep && dx > P + .9 && dx + dw < W - P - .9 && outside !== 'flowers') { pots = true; planters(k, MADE, dx + dw / 2, dw, .30, luck); }
+    }
+    // What belongs to the house rather than to the day (job 255, made up): steel cellar doors in the sidewalk, an air conditioner in the light over the door, an ice chest at a deli.
+    if (!this.small && kind !== 'bank' && !w.shed) {
+      const other = dx > W / 2 ? [dx + dw + .25, W - P] : [P, dx - .25], wide = other[1] - other[0], plain = 'deli market food pizza bar wine laundry tools hair gifts shoes cafe empty'.includes(kind);
+      if (plain && !w.lobby && !w.tables && room_ > 1.2 && luck(80) < .30) { if (wide > 1.7) cellar(k, MADE, (other[0] + other[1]) / 2, .14, luck); else if (side[1] - side[0] > 3.4 && outside !== 'fruit' && outside !== 'flowers') cellar(k, MADE, side[1] - .95, .14, luck); }
+      if (plain && !deep && !shut && T > 2.78 && luck(81) < .26) cooler(k, MADE, dx + dw / 2, 2.30, G, luck);
+      const hatch = plain && !w.lobby && !w.tables && room_ > 1.2 && luck(80) < .30, spot_ = wide > 1.5 && !(hatch && wide > 1.7) ? (other[0] + other[1]) / 2 : side[1] - side[0] > 2.6 && outside !== 'fruit' && !hatch ? (dx > W / 2 ? side[0] + .75 : side[1] - .75) : 0;
+      if ((kind === 'deli' || kind === 'market' || kind === 'wine') && !shut && spot_ && room_ > 1.5 && !w.tables && luck(82) < .35) { const [u, y, o] = chest(k, MADE, spot_, .12, luck); if (this.signs.letters.y < this.signs.letters.side * .8) this.signs.write(p.ink, 'ICE', 0, (q, v, d) => where(u + q, y + v, o + d), N, { wide: .9, tall: .30, colour: new THREE.Color('#0c2f9c'), glow: .1, spot: [...spot, -1] }); }
     }
     if (this.queue && !this.small && !pots && WAITS[kind] && !shut && w.C > 3.4 && luck(39) < WAITS[kind]) { const u = dx + dw / 2, way = dx > W / 2 ? -1 : 1; this.queue(kind, w.X + w.tx * (b - u - way * .7) + w.nx * .75, w.Y + w.ty * (b - u - way * .7) + w.ny * .75, -w.tx * way, -w.ty * way, luck(40)); }
     if (this.trade && !shut && kind !== 'empty') this.trade(w.X, w.Y);
