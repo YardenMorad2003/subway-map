@@ -31,7 +31,7 @@ def lines():
         for l in v: yield k, l[0] if l[0] == 3 or l[1].endswith(('Street', 'Avenue')) else 0, np.cumsum(np.reshape(l[2:], (-1, 2)), 0) / 10   # 0: nobody parks there
 
 
-all_ = [(k, kind, p) for k, kind, p in lines() if len(p) > 1 and p[0, 0] < 3000 and p[0, 1] > -16000]; tree = shapely.STRtree([LineString(p) for _, _, p in all_]); kinds = looks(); own = {}
+all_ = [(k, kind, p) for k, kind, p in lines() if len(p) > 1 and abs(p[0, 0]) < 32000 and abs(p[0, 1]) < 32000]; tree = shapely.STRtree([LineString(p) for _, _, p in all_]); kinds = looks(); own = {}
 P, K, L = [], [], []   # place and direction, row, line
 row = 0
 for n, (k, kind, p) in enumerate(all_):
