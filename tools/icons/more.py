@@ -7,7 +7,7 @@ ROWS = [
     ('383 Madison Avenue', 1035404, '978f85', '323a40', None, dict(bay=1.6, floor=4, x=(.2, .8), y=(.3, .85), **STONE)),
     ('200 West Street', 1087239, '6d797e', '576770', '616e74', dict(bay=1.5, floor=4.2, x=(.03, .97), y=(.14, 1), shine=.6, gloss=1, vary=.2)),
     ('1251 Avenue of the Americas (Exxon Building)', 1022706, 'b2ada2', '272a2e', '69635d', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
-    ('1221 Avenue of the Americas (McGraw-Hill Building)', 1022693, '8e6959', '252629', '634d44', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
+    ('1221 Avenue of the Americas (McGraw-Hill Building)', 1022693, '80675d', '252629', '584a43', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
     ('1211 Avenue of the Americas (Celanese Building)', 1022678, 'ada79b', '272a2e', '625e57', dict(bay=1.55, floor=3.8, x=(.36, .98), y=(.3, 1), **STONE)),
     ('1271 Avenue of the Americas (Time & Life Building)', 1022709, 'aba69e', '44545d', '767f82', dict(bay=1.5, floor=3.8, x=(.08, .92), y=(.2, .98), every=6, thick=.34, gloss=.9)),
     ('1290 Avenue of the Americas (Sperry Rand Building)', 1034510, 'aba69c', '2d3237', None, dict(bay=1.6, floor=3.8, x=(.3, .8), y=(.25, .95), **STONE)),

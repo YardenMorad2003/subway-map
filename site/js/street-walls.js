@@ -4,7 +4,7 @@
 // Real: brick or wood, a shop downstairs or not, how old, for how many families, where those are known; which way a house faces, from its outline and the street. Made up: colours, the kind of front that goes with it, stoops, bays, cornices, and everything about the shops.
 import { Net } from './front-places.js';
 export const SIDE = 32, FRONT = 128, NO_DOOR = 160, SHOPS = 255;   // what a wall is, as `front` in shapes.js; SIDE is one between neighbours
-const [BRICK, ROW, SLAB, HOUSE, WORKS] = [0, 1, 4, 5, 6], FAR = 25, HALF = [7.5, 6, 4.6, 4.6], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json
+const [BRICK, ROW, SLAB, HOUSE, WORKS] = [0, 1, 4, 5, 6], FAR = 25, HALF = [7.5, 6, 4.6, 4.6, , , , , , 0], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json; 9: the edge of a railway, rails.json
 
 /** Is there anything known about this square? The box of the squares in fronts-nj.json. */
 export const known = (i, j) => i >= -13 && i <= -2 && j >= -5 && j <= 5;
@@ -22,8 +22,8 @@ export function lanes(all, i, j, size) {
 }
 
 /** Curbs to both sides of the streets, for places() in front-places.js where no plan of the sidewalks is at hand. The road lies to the right of each line. */
-export function curbs(lanes) {
-  const net = new Net(); for (let q = 0; q < lanes.length; q += 5) { const [a, b, c, d, kind] = lanes.subarray(q, q + 5), l = hypot(c - a, d - b), h = HALF[kind] ?? 4.6, x = -(d - b) / l * h, y = (c - a) / l * h; net.add(a + x, b + y, c + x, d + y); net.add(c - x, d - y, a - x, b - y); } return net;
+export function curbs(lanes, rails = false) {   // rails: only the edges of railways, else all but those
+  const net = new Net(); for (let q = 0; q < lanes.length; q += 5) { const [a, b, c, d, kind] = lanes.subarray(q, q + 5); if (rails !== (kind === 9)) continue; const l = hypot(c - a, d - b), h = HALF[kind] ?? 4.6, x = -(d - b) / l * h, y = (c - a) / l * h; net.add(a + x, b + y, c + x, d + y); net.add(c - x, d - y, a - x, b - y); } return net;
 }
 
 /** The houses of a square and its streets. `rings`: outlines in metres, against the clock. */
@@ -57,8 +57,8 @@ export const steep = facts => facts > 127 || (facts >> 3 & 3) === 3;
 /** Old wooden or brick houses of three whole storeys have flat roofs there, and so do shops and everything large: so the state's photo of 2020 shows in Jersey City, Union City, North Bergen and Newark. */
 export const level = (facts, h, size = 0) => size > 320 || (facts & 4) > 0 || !steep(facts) && (facts & 3) > 0 && (facts >> 3 & 3) < 2 && h > 8.4;
 
-// Brick and brownstone, yellow brick and cream paint, white and pale grey, grey, blue and red paint. How often each comes was estimated by eye in two free photos of November 2021 (Harsimus Cove and Hoboken, by King of Hearts, Wikimedia Commons, CC BY-SA 4.0): half red or brown, a quarter yellow or cream, one in six white or pale grey. Which house gets which is chance.
-const red = p => p[0] < 150 && p[0] > p[2] * 1.18 && p[0] < p[2] * 2.4, cream = p => p[0] >= 150 && p[0] > p[2] * 1.12, pale = p => p[0] >= 150 && p[0] <= p[2] * 1.12, coat = p => p[0] < 150 && !red(p);
+// Brick and brownstone, yellow brick and cream paint, white and pale grey, grey, blue, red and yellow paint. How often each comes was estimated by eye in two free photos of November 2021 (Harsimus Cove and Hoboken, by King of Hearts, Wikimedia Commons, CC BY-SA 4.0): half red or brown, a quarter yellow or cream, one in six white or pale grey. Which house gets which is chance.
+const red = p => p[0] < 150 && p[0] > p[2] * 1.18 && p[0] < p[2] * 2.4, cream = p => p[0] >= 150 && p[0] > p[2] * 1.12 && p[0] < p[2] * 1.8, pale = p => p[0] >= 150 && p[0] <= p[2] * 1.12, coat = p => !red(p) && !cream(p) && !pale(p);
 
 /** Kind of wall, style in wall-styles.js and which colours suit, for a house of `size` square metres with a front `wide` metres long; null leaves it as likely() has it. `a`, `b`: the house's own numbers, 0 to 1. */
 export function dressed(facts, h, size, wide = Math.sqrt(size) * .7, brick, a, b) {
