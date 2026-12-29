@@ -191,6 +191,28 @@ TABLE = {
     3063566: 'court b8ab92 Kings County Savings Bank (135 Broadway)', 3251753: 'court d5ccb8 Dime Savings Bank of Williamsburgh (209 Havemeyer Street)', 3395903: 'court d0c7b4 Green-Wood Cemetery Chapel',
     3324462: 'flat b08a5f Imperial Apartments (1198 Pacific Street)', 3324461: 'flat b08a5f Imperial Apartments, west wing', 3055110: 'court 96543f Pratt Institute Library',
     3003212: "office 914f3d St. Peter's Hospital (274 Henry Street)",
+    # towers further out, and the older apartment houses of the Heights
+    3328133: 'nycha 9a6450 393 Powell Street', 3035751: 'nycha 9b6751 Kingsborough Houses, 1733 Bergen Street', 3042881: 'nycha a06a54 95 Marcus Garvey Boulevard', 3326948: 'nycha 96614d 112 Christopher Avenue (1)',
+    3326947: 'nycha 96614d 112 Christopher Avenue (2)', 3326949: 'nycha 96614d 112 Christopher Avenue (3)', 3327013: 'nycha 96614d 163 Christopher Avenue (1)', 3327014: 'nycha 96614d 163 Christopher Avenue (2)',
+    3327015: 'nycha 96614d 163 Christopher Avenue (3)', 3084013: 'nycha 96614d 365 Sackman Street', 3333397: 'nycha 9c6850 28 Belmont Avenue (1)', 3333398: 'nycha 9c6850 28 Belmont Avenue (2)',
+    3348344: 'nycha 9c6850 28 Belmont Avenue (3)', 3055374: 'wide b8a58c 21 St James Place', 3055375: 'wide b8a58c 309 Lafayette Avenue', 3055377: 'wide b8a58c 333 Lafayette Avenue',
+    3054410: 'frame b89a80 Tower at Myrtle and Washington Avenues', 3054897: 'wide 8f5f4c Willoughby Walk (215 Willoughby Avenue)', 3054896: 'wide 8f5f4c Willoughby Walk (195 Willoughby Avenue)',
+    3054892: 'wide 8f5f4c Willoughby Walk (185 Hall Street)', 3324661: 'slab a8876c 214 Thomas S. Boyland Street (1)', 3324663: 'slab a8876c 214 Thomas S. Boyland Street (2)', 3343250: 'slab 8a5d4a Linden Plaza (1)',
+    3343253: 'slab 8a5d4a Linden Plaza (2)', 3343256: 'slab 8a5d4a Linden Plaza (3)', 3343259: 'slab 8a5d4a Linden Plaza (4)', 3095889: 'slab 8a5d4a Linden Plaza (5)', 3103615: 'bands b9a284 Brookdale Hospital (1275 Linden Boulevard)',
+    3071469: 'nycha a87860 84 Humboldt Street', 3206459: 'wide b89f80 1655 Flatbush Avenue', 3106612: 'nycha a06a54 710 East New York Avenue', 3082700: 'nycha a06a54 7 Hegeman Avenue', 3326602: 'wide b29376 1371 Linden Boulevard (1)',
+    3326603: 'wide b29376 1371 Linden Boulevard (2)', 3326604: 'wide b29376 1407 Linden Boulevard (1)', 3342488: 'wide b29376 1407 Linden Boulevard (2)', 3074262: 'office a98468 Wyckoff Heights Medical Center Hospital',
+    3251969: 'slab a27b62 1380 East New York Avenue (1)', 3333363: 'slab a27b62 1380 East New York Avenue (2)', 3121396: 'wide b79c80 1169 Ocean Avenue', 3206621: 'wide c0a888 1401 Ocean Avenue',
+    3126839: 'wide b59b7e 455 Ocean Parkway', 3124349: 'wide b8a284 135 Ocean Parkway', 3126159: 'wide a5745c 370 Ocean Parkway', 3324970: 'nycha 9c6850 159 Marcus Garvey Boulevard',
+    3322532: 'balc b08c70 Shore Towers (9000 Shore Road, 1)', 3322534: 'balc b08c70 Shore Towers (9000 Shore Road, 2)', 3114604: 'wide b69a7c Patio Gardens (590 Flatbush Avenue)', 3000250: 'frame 9aa0a2 156 Tillary Street',
+    3000479: 'frame 9aa0a2 291 Livingston Street', 3327710: 'office a08670 Kings County Hospital (451 Clarkson Avenue, 1)', 3327712: 'office a08670 Kings County Hospital (451 Clarkson Avenue, 2)',
+    3327713: 'office a08670 Kings County Hospital (451 Clarkson Avenue, 3)', 3327558: 'office a5806a Kingsbrook Hospital (585 Schenectady Avenue)', 3048072: 'office b0886c 480 Albany Avenue',
+    3329626: 'mill a5705a 475 Marcy Avenue (1)', 3338520: 'mill a5705a 475 Marcy Avenue (2)', 3001882: 'flat 9a5c48 161 Henry Street', 3001909: 'flat b08c6c 25 Monroe Place', 3002033: 'grand 8e5a48 The Arlington (62 Montague Street)',
+    3001968: 'flat 96543f The Montague (103 Montague Street)', 3001940: 'flat a9775c 200 Hicks Street', 3001510: 'flat c7b294 160 Columbia Heights', 3002201: 'flat a5745c 68 Remsen Street', 3001725: 'flat a56a52 41 Clark Street',
+    3001883: 'flat a56f58 153 Henry Street', 3000163: 'loft c9c0ae 81 Prospect Street', 3335874: 'frame a5694f 65 Washington Street', 3332462: 'mill c9c2b3 325 Gold Street', 3000286: 'office c7b392 397 Bridge Street',
+    3006392: 'frame c0a98c 110 Fourth Avenue', 3006476: 'frame b08a6e 126 Fourth Avenue', 3397206: 'frame b9b0a2 438 Fourth Avenue', 3021814: 'frame b9b0a2 426 Fourth Avenue', 3321769: 'slab b38c70 2914 West 31st Street (2)',
+    3321770: 'slab b38c70 2914 West 31st Street (3)', 3322051: 'nycha a06a52 3021 West 25th Street (2)', 3322052: 'nycha a06a52 3021 West 25th Street (3)', 3336071: 'nycha 9c5d49 229 Hoyt Street (3)',
+    3321978: 'wide 7d4a3b 475 Carlton Avenue (3)', 3321975: 'slab b27f60 173 South Elliott Place (2)', 3321615: 'slab 9e7259 3202 Neptune Avenue (2)', 3033791: 'bands b5876a Medgar Evers College (115 Crown Street)',
+    3000249: 'frame 9aa0a2 125 Flatbush Avenue Extension', 3063291: 'frame b59a7c 185 South 4th Street', 3063406: 'frame 8f8b84 367 Wythe Avenue', 3059903: 'wide a08268 55 Ross Street',
 }
 KINDS |= {
     'stores': dict(look=dict(bay=4.6, x=(.3, .7), y=(.3, .74), glass='34393b', deep=.4), floor=4.4),   # warehouses by the water, small openings in thick walls
