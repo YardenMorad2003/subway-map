@@ -28,10 +28,10 @@ def known(palette, cells):
 
 
 if __name__ == '__main__':
-    table, site = sys.argv[1:3]; T = np.load(table); newer = next((f for f in (table.replace('.npz', '-7.npz'), table.replace('.npz', '-6.npz'), table.replace('.npz', '-5.npz')) if os.path.exists(f)), '')   # -6: -5 with the tones seen in the 1980s tax photos (tax_learn.py); -7: the same with dark brick a step lighter (lift.py before tax_learn.py)
+    table, site = sys.argv[1:3]; T = np.load(table); newer = next((f for f in (table.replace('.npz', '-8.npz'), table.replace('.npz', '-7.npz'), table.replace('.npz', '-6.npz'), table.replace('.npz', '-5.npz')) if os.path.exists(f)), '')   # -6: -5 with the tones seen in the 1980s tax photos (tax_learn.py); -7: the same with dark brick a step lighter (lift.py before tax_learn.py); -8: four more colours of siding for guessed houses (siding.py)
     if 'palette' not in T and newer: T = np.load(newer); print('taking', newer)   # a table with a palette of its own means nothing to earlier versions of this file, so it lies beside the old one
     tree = cKDTree(np.c_[T['x'], T['y']]); side, front = T['side'], T['front']
-    if 'palette' in T: d = json.load(open(f'{site}/looks.json')); assert [p[3] for p in d['palette']] == T['palette'][:, 3].tolist(), 'the kinds of the palette have changed'; d['palette'] = T['palette'].tolist(); d['true'] = 1; json.dump(d, open(f'{site}/looks.json', 'w'), separators=(',', ':'))
+    if 'palette' in T: d = json.load(open(f'{site}/looks.json')); n = min(len(d['palette']), len(T['palette'])); assert n >= 251 and [p[3] for p in d['palette']][:n] == T['palette'][:n, 3].tolist(), 'the kinds of the palette have changed'; d['palette'] = T['palette'].tolist(); d['true'] = 1; json.dump(d, open(f'{site}/looks.json', 'w'), separators=(',', ':'))   # a table may add colours at the end (siding.py), up to 255
     told = known(json.load(open(f'{site}/looks.json'))['palette'], CELL); total = new = by_report = 0
     for f in sorted(glob.glob(f'{site}/d/*.json')):
         d = json.load(open(f)); changed = False
