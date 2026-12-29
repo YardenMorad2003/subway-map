@@ -9,8 +9,11 @@ function bracket(k, fine) {
   if (!fine) { k.box(0, 1, -.38, 0, -.5, .5, WHITE, TONE, 'xY'); k.box(0, .42, -1, -.38, -.5, .5, '#e4e4e4', TONE, 'xY'); return; }
   slab(k, [[0, 0], [0, -1], [.14, -1], [.20, -.86], [.34, -.74], [.44, -.56], [.56, -.40], [.80, -.32], [.96, -.22], [1, -.10], [1, 0]], -.5, .5, WHITE, TONE); k.box(0, .30, -.94, -.80, -.62, .62, '#f2f2f2', TONE, 'x'); k.box(.84, 1.03, -.12, -.02, -.62, .62, '#f2f2f2', TONE, 'x');
 }
+/** Half a round column against the wall: one metre tall and wide, half a metre out before it is stretched. */
+function column(k, fine) { const n = fine ? 8 : 4, at = i => { const a = Math.PI * i / n; return [Math.sin(a), -Math.cos(a) / 2]; }; for (let i = 0; i < n; i++) { const [x0, z0] = at(i), [x1, z1] = at(i + 1); k.face([[x0, 0, z0], [x0, 1, z0], [x1, 1, z1], [x1, 0, z1]], WHITE, TONE); } }
 export const HOUSE_KINDS = [
   { name: 'block', draw: block, flat: true, near: 0, far: 58, size: [1, 1, 1], hold: all },
   { name: 'small block', draw: block, flat: true, near: 0, far: 36, size: [1, 1, 1], hold: all },
   { name: 'cornice bracket', draw: bracket, flat: true, near: 24, far: 58, size: [1, 1, 1], hold: all },
+  { name: 'half column', draw: column, flat: true, near: 22, far: 58, size: [1, 1, 1], hold: all },
 ];

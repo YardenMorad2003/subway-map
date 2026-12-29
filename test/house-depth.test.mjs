@@ -1,7 +1,7 @@
 // The blocks of house-depth.js: every row names a shape there is, lies on its wall, and a house stays cheap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCK, BRACKET, FINE, HOUSE, note, trimmed } from '../site/js/house-depth.js';
+import { BLOCK, BRACKET, COLUMN, FINE, HOUSE, note, trimmed } from '../site/js/house-depth.js';
 import { KINDS } from '../site/js/front-shapes.js';
 import { ROW } from '../site/js/front-places.js';
 
@@ -13,8 +13,8 @@ test('rows lie on the wall and name shapes there are', () => {
   for (const k of [0, 2, 4, 6, 7]) for (let sub = 0; sub < 13; sub++) for (const seed of [.1, .3, .52, .77, .93]) {
     const h = house(k, sub, seed), r = trimmed(h, 0, ROW); assert.equal(r.length % ROW, 0); assert.ok(r.length / ROW < 400, `too many blocks: ${r.length / ROW}`);
     for (let o = 0; o < r.length; o += ROW) {
-      assert.ok([BLOCK, FINE, BRACKET].includes(r[o])); const along = (r[o + 1] - 100) * Math.sin(.3) - (r[o + 2] - 200) * Math.cos(.3);
-      assert.ok(along > -.5 && along < 12.5, `beside the wall: ${along}`); assert.ok(r[o + 3] > .2 && r[o + 3] < 18.2, `height ${r[o + 3]}`); assert.ok(r[o + 5] > 0 && r[o + 5] < .7 && r[o + 6] > 0 && r[o + 7] > 0 && r[o + 7] <= 8.01);
+      assert.ok([BLOCK, FINE, BRACKET, COLUMN].includes(r[o])); assert.ok(r[o + 9] > 0, 'a colour'); const along = (r[o + 1] - 100) * Math.sin(.3) - (r[o + 2] - 200) * Math.cos(.3);
+      assert.ok(along > -.5 && along < 12.5, `beside the wall: ${along}`); assert.ok(r[o + 3] >= 0 && r[o + 3] < 18.2, `height ${r[o + 3]}`); assert.ok(r[o + 5] > 0 && r[o + 5] < .7 && r[o + 6] > 0 && r[o + 7] > 0 && r[o + 7] <= 8.01, `size ${r.subarray(o, o + ROW)}`);
     }
   }
 });
