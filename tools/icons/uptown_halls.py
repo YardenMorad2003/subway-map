@@ -62,11 +62,6 @@ def juilliard():
 
 # ---- museums ----
 
-def natural_history():
-    """The castle on 77th Street."""
-    c = '9d8779'; w = look('amnh', wall=c, glass='34383b', sill='8a7264', bay=4.6, floor=7.4, x=(.27, .73), y=(.16, .84), gloss=.5, deep=.6); roof = solid('5d5450', 0, .01); return city('Natural History', plain(w, slope=roof), title='American Museum of Natural History, 77th Street', least=.8)
-
-
 def rose_center():
     """A white ball in a cube of glass, and the great arch of the Roosevelt Memorial on Central Park West."""
     c = 'c4b2a0'; w = look('amnh park', wall=c, glass='3a4044', sill='ab9a89', bay=5.2, floor=7.6, x=(.3, .7), y=(.18, .8), gloss=.5, deep=.6); stone = solid('d2c4b2', 0, .05); roof = solid('6d716f'); steel = solid('aeb6bb', .3, .04); granite = solid('6f6c69'); dark = solid('2f3539', .4, .08)
@@ -203,7 +198,6 @@ def st_ignatius(): return city('St Ignatius', plain(windows('st ignatius', 'bdb4
 # ---- old apartment houses ----
 
 OLD = [   # name, model, brick or stone, trim below, trim's height, roof, crown from (0 none), the rest
-    ('The Ansonia', 'Ansonia', 'cfc6b4', 'c6bca8', 12, '676b6d', 0, dict(bay=2.9, floor=3.75, x=(.29, .71), y=(.14, .8), sill='a9a295', deep=.4)),
     ('The Belnord', 'Belnord', 'c8bda8', 'bdb29e', 10, '7a7a74', 0, dict(bay=2.9, floor=3.8, x=(.31, .69), y=(.18, .78))),
     ('Yeshiva University, Zysman Hall', 'Zysman Hall', 'a78a69', '9c8a72', 5, '7a8f80', 0, dict(bay=3.2, floor=4.2, x=(.32, .68), y=(.2, .78))),
 ]
@@ -228,4 +222,4 @@ def apthorp():
 
 
 def buildings():
-    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, natural_history, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
+    return [f() for f in (met_opera, geffen, koch, beaumont, juilliard, rose_center, met_museum, breuer, frick, historical, hewitt, city_museum, cloisters, islamic, low_library, butler, riverside, tomb, st_john, emanu_el, armory, st_jean, st_ignatius, apthorp)] + [old(*r) for r in OLD]
