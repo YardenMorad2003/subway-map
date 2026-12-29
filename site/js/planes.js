@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import { Flights, WEEK, pairs } from './flights.js';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Tiled, within } from './cull.js';
-import { breath } from './helper.js';
-import { airfield } from './airfield.js';
 import { planePaint, planeShape } from './plane-shapes.js';
 import { small } from './small.js';
+import { breath } from './helper.js';
 
 const LONG = [32, 40, 66], MOST = 900, CLOSE = 1300;   // metres nose to tail for small, usual and wide-body planes; how many can be drawn; how near the detailed shape is used
 const planeScale = d => Math.max(1, Math.pow(d / 750, .85));
@@ -41,7 +40,7 @@ export class Planes extends Flights {
     this.fine = small ? null : mesh(true); this.plain = mesh(false); return small ? [this.plain] : [this.plain, this.fine];
   }
   /** Real ground for the airports. `fields`: from works.json, whose stands must be settled first. */
-  async dress(fields) { const all = new THREE.Group(); for (const _ of airfield(fields, this.raw.airports, all)) await breath(); all.visible = false; this.object.add(this.field = all); }
+  async dress(fields) { const { airfield } = await import('./airfield.js'), all = new THREE.Group(); for (const _ of airfield(fields, this.raw.airports, all)) await breath(); all.visible = false; this.object.add(this.field = all); }
   /** Planes on stands that the timetable leaves empty: made up, so nothing can be asked about them. */
   park() {
     this.parked = [];
