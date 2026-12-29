@@ -19,6 +19,8 @@ const table = [   // width, height and middle of the crown (in half crowns), and
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary
 /** 0 for someone in the street, 1 for a camera high above the trees. */
 export const ALOFT = 'float aloft() { return smoothstep(8., 55., cameraPosition.y); }';
+/** The clumps of leaves of one crown, -1 in the gaps between them to 1 on them, at a place on its card. */
+export const CLUMPS = 'float clumps(vec2 q, float own) { q = q * 2.7 + own * vec2(61., 37.); return sin(q.x * 1.9 + 1.7 * sin(q.y * 1.3 + own * 9.)) * sin(q.y * 2.3 + 1.3 * sin(q.x * 1.5)) + .35 * sin(q.x * 4.7 + q.y * 1.1) * sin(q.y * 5.3 - q.x * 1.7); }';
 export const KINDS = {
   uniform: { value: table.map(t => new THREE.Vector3(...t)) },
   shape: `uniform vec3 uKind[8]; const vec3 GREEN[8] = vec3[8](${table.map(t => `vec3(${t.slice(3)})`)});
@@ -26,8 +28,12 @@ export const KINDS = {
     float swap(vec2 span, float own) { return mix(span.x + 9., span.y - 6., fract(own * 29.)); }   // at what distance the card takes over: every tree has its own, so that few are half gone at a time
     float lamp(float size, float own, float height) { return size < 0. && fract(own * 17.) < .6 ? smoothstep(12., 3.5, height) : 0.; }   // trees in the sidewalk, whose size is stored as less than nothing, may stand by a street light
     ${ALOFT}
+    /** No two trees of a kind have the same build: how much wider and higher this one's crown is. Made up; the height moves little, because it is measured. */
+    vec2 build(float own) { return vec2(mix(.84, 1.17, fract(own * 71.)), mix(.93, 1.08, fract(own * 113.))); }
     /** From the air a wood is deep and a little dusty, with trees of olive among those of a dark, cool green. */
-    vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.60, .72, .84), vec3(.90, .92, .78), smoothstep(.15, 1., fract(own * 47.))), up) : c; }
+    vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(), f = fract(own * 47.);
+      vec3 tone = f < .32 ? vec3(.60, .72, .80) : f < .50 ? vec3(.80, .84, .60) : f < .76 ? vec3(.62, .80, .92) : f < .97 ? vec3(.70, .92, .68) : vec3(.86, .94, .72);   /* made up: dark and cool, olive, bluish, fresh green, and now and then a yellower one */
+      c = mix(c, c * tone * 1.12, .45); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), tone * 1.02, .8), up) : c; }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
@@ -53,7 +59,7 @@ const RING = 8, RINGS = 40;   // metres; trees are put in rings around the camer
 export class NearTrees {
   constructor(trees, renderer) {
     this.trees = trees; this.renderer = renderer; this.small = trees.small; this.object = new THREE.Group(); this.far = { value: new THREE.Vector2(-2, -1) };   // where the flat cards begin to show, and are all there
-    this.reach = this.small ? 100 : 250; this.whole = this.small ? 9 : 20; this.most = this.small ? 45000 : 200000; this.out = 0; this.full = { value: this.whole }; this.tended = this.small ? 24 : 70; this.close = { value: this.tended }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
+    this.reach = this.small ? 100 : 250; this.whole = this.small ? 9 : 20; this.most = this.small ? 45000 : 180000; this.out = 0; this.full = { value: this.whole }; this.tended = this.small ? 24 : 70; this.close = { value: this.tended }; this.sheet = { value: new THREE.ExternalTexture() }; this.wind = { value: 0 }; this.pictures = { value: null };
     this.at = new THREE.Vector3(1e9, 0, 0); this.turn = new THREE.Quaternion(); this.view = new THREE.Matrix4(); this.frustum = new THREE.Frustum(); this.visit = 0; this.empty();
     renderer?.domElement.addEventListener('webglcontextrestored', () => this.release());
   }
@@ -90,12 +96,12 @@ export class NearTrees {
       Object.assign(s.uniforms, { uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 tree, leaf, face; attribute vec3 hub; uniform float uSize, uFull, uWind, uFall; uniform vec2 uFar; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; uniform vec3 uSunWay; ${KINDS.shape}`).replace('#include <begin_vertex>', `
-        int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid = middle(sort, big), foot = max(mid - big * uKind[sort].y, .4), top = mid + big * uKind[sort].y, a = own * 61.; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
+        int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid = middle(sort, big), foot = max(mid - big * uKind[sort].y * build(own).y, .4), top = mid + big * uKind[sort].y * build(own).y, a = own * 61.; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
         bool wood = sheet >= ${ROUGH} && sheet <= ${SMOOTH}, spray = !wood; vec3 mirror = vec3(fract(own * 23.) < .5 ? 1. : -1., 1., 1.), eye = cameraPosition - modelMatrix[3].xyz - vec3(0., lift, 0.); float far = distance(eye, vec3(tree.x, mid, tree.y)), keep = clamp(uFull / far, ${LEAST.toFixed(2)}, 1.), rank = face.w;
         float shown = clamp(rank < 0. ? (.1 - rank * .9 - keep) * 10. : (keep - rank * .9) * 10., 0., 1.), grown = spray ? shown * min(inversesqrt(keep), ${GROWN}) : shown, pick = fract(dot(hub, vec3(17.3, 9.1, 23.7)));
         vec2 season = autumn(sort, own, uFall); if (sheet == ${IVY}) { season = vec2(0.); grown = tree.z > 4. && fract(own * 37.) < .10 ? shown : 0.; } else if (sheet < ${ROUGH} && fract(pick * 7.3) < season.y * .75) sheet = ${BARE};
         vec3 at = hub * mirror; at.xz *= wood && hub.y < -1. ? 1. : 1. + .13 * sin(hub.y * 2.6 + own * 90.) * smoothstep(-1., -.4, hub.y); if (spray) at *= 1. - .10 * (max(grown, 1.) - 1.) * step(-.9, hub.y);   // larger sprays move inwards, or the crown would swell; and no two crowns bulge alike
-        at.xz = turn * at.xz * uKind[sort].x * big; at.y = at.y < -1. ? (at.y + 2.) * foot : foot + (at.y + 1.) * .5 * (top - foot); at.xz += tree.xy;
+        at.xz = turn * at.xz * uKind[sort].x * build(own).x * big; at.y = at.y < -1. ? (at.y + 2.) * foot : foot + (at.y + 1.) * .5 * (top - foot); at.xz += tree.xy;
         vec3 out3 = position * mirror * big, look = eye - at; float close = length(look); vec3 f = face.xyz * mirror; f.xz = turn * f.xz; float facing = spray ? abs(dot(f, look)) / close : 1.;
         if (spray) grown *= smoothstep(1.2, 2.6, close) * smoothstep(.17, .5, facing);   // sprays right in front of the camera, or seen from the side, are not drawn
         out3.xz = turn * out3.xz; float bend = at.y / 14.; vec3 transformed = at + out3 * grown;
@@ -153,7 +159,7 @@ export class NearTrees {
     this.camera = camera;
     const p = camera.position, low = p.y < 62,   // from higher up the cards look better: a crown shown with few sprays has holes
        e = camera.projectionMatrix.elements, lens = e[0] * 31 + e[5] + this.trees.share, slow = this.trees.most < 1 ? .6 : 1;
-    const goal = low ? min(this.reach * slow * (1 - .6 * min(max(p.y - 22, 0) / 40, 1)), this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
+    const goal = low ? min(this.reach * slow * (1 - .78 * min(max(p.y - 15, 0) / 30, 1)), this.goal ?? 1e9) : 0, far = this.out += max(-dt * 90, min(dt * 90, goal - this.out)); this.far.value.set(far * .84, max(far, .01)); this.full.value = min(this.whole * slow, far * .25); this.close.value = min(this.tended * slow, far * .5);
     if (!this.stale && lens === this.lens && far === this.last && p.distanceToSquared(this.at) < 9 && this.turn.dot(camera.quaternion) ** 2 > .9998) return;
     this.stale = false; this.lens = lens; this.last = far; this.at.copy(p); this.turn.copy(camera.quaternion); this.pick(far, low);
     // Too many of them: come a little closer next time.
