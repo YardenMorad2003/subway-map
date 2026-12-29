@@ -255,7 +255,6 @@ ROWS = [
     ('61 Ninth Avenue', 1090217, 'glass', '97a3a5', 9, 32, 'NE'),
     ('438 East 12th Street', 1090470, 'white', '8a6a58', 7, 28, 'NES'),
     ('163 West 21st Street', 1090668, 'white', 'aa7259', 15, 42, 'NS'),
-    ('206 East 4th Street', 1004990, 'pier', 'cdbb96', 5, 24, 'NESW'),
     ('230 East 20th Street', 1090463, 'white', 'cfc8b8', 18, 69, 'NESW'),
     # houses of 12 floors and more; kind and colour from year, use, listed material and the measured colour of the walls
     ('8 Stone Street', 1087618, 'white', 'cdbb96', 43, 124, 'N'),

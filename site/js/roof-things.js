@@ -55,11 +55,9 @@ const thingFragment = `
   else if (of == ${OF.GLASS}) { vec2 g = vec2(at.x / .62, at.z / .8); float bars = seam((.5 - abs(fract(g.x) - .5)) * .62, .022, w); c = mix(vec3(.16, .20, .205) * (1. + dirt * .9), vec3(.34, .35, .345), bars); gloss = .9 * (1. - bars); glow = step(.62, seed2) * (1. - bars) * .55; }
   else if (of == ${OF.BLACK}) c = vec3(.035); else if (of == ${OF.WHITE}) c = vec3(.55, .56, .56) * (1. + dirt * .3); else if (of == ${OF.CLAY}) c = vec3(.33, .13, .07) * (1. + dirt * .6);
   else if (of == ${OF.LAMP}) { c = vec3(.5, .47, .40); glow = seed < .7 ? 2.6 : 0.; }
-  #ifdef PHOTOGRAPHED
   if (of == ${OF.WALL} || of == ${OF.BRICK}) c = wallAbove(c, seed, false);
   float seen = smoothstep(.045, .10, px) * smoothstep(.7, .8, side.y) * step(vSize.z * .7, at.y); if (of == ${OF.WOOD} || of == ${OF.CONE} || of == ${OF.STEEL}) seen = 0.; if (of == ${OF.FANS}) seen *= 1. - .6 * smoothstep(50., 90., vFlat.y);   // photos of tall buildings lean, so their fans are not where they should be
   vec2 east = dFdx(vFlat.xz), north = dFdy(vFlat.xz); if (seen > 0.) c = mix(c, roofAbove(photo(vFlat.xz, east, north), 0.), seen);
-  #endif
   c *= mix(.72, 1., smoothstep(0., .5, at.y));   // the sky reaches less far down
   diffuseColor.rgb = max(c, 0.) * mix(vec3(.16, .19, .27), vec3(1.), uDay); diffuseColor.a = solid(vViewPosition);`;
 const thingLight = `
@@ -96,10 +94,10 @@ export class Roofs {
   constructor(small, city, surface) {
     this.small = small; this.city = city; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.uniforms = { uTidy: { value: new THREE.Vector4(0, 0, 0, 0) } }; this.was = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.looking = new THREE.Vector3(); this.frustum = new THREE.Frustum(); this.mix = new THREE.Matrix4();
     const uniforms = this.shared = { uDay: shared.uDay, uHaze: shared.uHaze, ...surface, ...city.glass }, solid = { flatShading: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-    const photo = small ? '' : `\n#define PHOTOGRAPHED\n#define vWall vFlat\n${PHOTO}${WALLS_ABOVE}`;
+    const photo = `\n#define vWall vFlat\n${PHOTO}${WALLS_ABOVE}`;
     const stuff = (vertex, place, fragment, light, more = {}) => { const m = new THREE.MeshLambertMaterial(solid), seen = light && photo; m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms, more, seen ? city.earth.uniforms : {}); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${vertex}`).replace('#include <begin_vertex>', place); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${vertex.match(/varying[^;]*;/g).join(' ')} ${seen ? seen + NOISE.replace('uniform float uDay, ', 'uniform float ') : NOISE}`).replace('#include <color_fragment>', fragment); if (light) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', light); }; m.customProgramCacheKey = () => fragment.length + '' + !!more.uSmall; return m; };
     this.far = { value: SMALL }; this.big = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: { value: 0 } }); this.little = stuff(thingVertex, thingPlace, thingFragment, thingLight, { uSmall: this.far }); this.edge = stuff(edgeVertex, edgePlace, edgeFragment); this.rim = stuff(rimVertex, rimPlace, rimFragment, '', { uRim: this.reach = { value: new THREE.Vector4(0, EDGE, RIM, 1) } }); this.strip = new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3); this.shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); this.shade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${edgeVertex}`).replace('#include <begin_vertex>', edgePlace); };
-    this.kinds = []; this.edges = this.border(this.edge, small ? 3000 : 8000); this.dark();
+    this.kinds = []; this.edges = this.border(this.edge, small ? 5000 : 8000); this.dark();
     const move = this.object.updateMatrixWorld; this.object.updateMatrixWorld = force => { if (this.object.visible) this.place(); move.call(this.object, force); };
   }
   see(solid) { this.rim.alphaToCoverage = this.big.alphaToCoverage = this.little.alphaToCoverage = this.edge.alphaToCoverage = solid < 1; }
@@ -145,17 +143,17 @@ export class Roofs {
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
   place() {
     const e = this.eye; if (!e) return; const p = e.position; e.getWorldDirection(this.looking); const fov = e.projectionMatrix.elements[0], ready = this.ready(p); if (ready === this.whole && p.distanceTo(this.was) < 3 && this.looking.dot(this.way) > .9997 && fov === this.fov) return; this.was.copy(p); this.way.copy(this.looking); this.fov = fov; this.whole = ready;
-    this.frustum.setFromProjectionMatrix(this.mix.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)); const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, ex = Math.round(p.x), ez = Math.round(p.z), scale = this.small ? .7 : 1, wide = ready ? Math.floor(WIDE * scale * Math.min(1, Math.max(0, (UP - p.y) / 150))) : 0, tidy = this.uniforms.uTidy.value.set(ex, ez, wide * wide + .5, 0); if (!wide) tidy.z = 0;
-    this.far.value = SMALL * scale; for (const m of this.object.children) if (!m.fixed) m.n = 0; const near = [];
+    this.frustum.setFromProjectionMatrix(this.mix.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)); const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, ex = Math.round(p.x), ez = Math.round(p.z),  wide = ready ? Math.floor(WIDE * Math.min(1, Math.max(0, (UP - p.y) / 150))) : 0, tidy = this.uniforms.uTidy.value.set(ex, ez, wide * wide + .5, 0); if (!wide) tidy.z = 0;
+    this.far.value = SMALL; for (const m of this.object.children) if (!m.fixed) m.n = 0; const near = [];
     if (wide) for (const c of this.cells.values()) {
       if (!c.edge) continue; const cx = c.i * CELL, cz = -c.j * CELL, lo = (v, o) => Math.max(0, Math.floor((v - o - wide) / PATCH) + SPARE), hi = (v, o) => Math.min(SIDE - 1, Math.floor((v - o + wide) / PATCH) + SPARE);
       for (let a = lo(ex, cx); a <= hi(ex, cx); a++) for (let b = lo(ez, cz - CELL); b <= hi(ez, cz - CELL); b++) {
         const mx = cx + (a - SPARE + .5) * PATCH, mz = cz - CELL + (b - SPARE + .5) * PATCH, gx = mx - ex, gz = mz - ez, flat = gx * gx + gz * gz; if (flat >= tidy.z) continue; const at = a * SIDE + b, up = p.y - c.high[at], d = Math.max(0, Math.hypot(Math.sqrt(flat), Math.max(0, up)) - 25); if (!this.sees(mx, mz, c.high[at])) continue;
-        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL * scale || !above)) break; if (!above && (q === SORT.CONDENSER || q === SORT.SKYLIGHT)) continue; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR * scale && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
-        if (above && d < EDGE * scale && c.edgeAt[at] < c.edgeAt[at + 1]) near.push([d, c, at]);
+        const above = p.y > c.low[at] - 1; for (let q = 0; q < KINDS; q++) { if (q >= MADE_UP && (d > SMALL || !above)) break; if (!above && (q === SORT.CONDENSER || q === SORT.SKYLIGHT)) continue; const s = q * SIDE * SIDE + at, from = c.thingAt[s], to = c.thingAt[s + 1]; if (from === to) continue; const k = this.kind(q), fine = q >= MADE_UP || d < NEAR && (above || q === SORT.TANK); this.copy(fine ? k.near : k.far, k.far, c, from, to, cx - ox, cz - oz, fine); }
+        if (above && d < EDGE && c.edgeAt[at] < c.edgeAt[at + 1]) near.push([d, c, at]);
       }
     }
-    near.sort((a, b) => a[0] - b[0]); const E = this.edges, [A, B, C] = E.lists.map(l => l.array); let last = EDGE * scale;
+    near.sort((a, b) => a[0] - b[0]); const E = this.edges, [A, B, C] = E.lists.map(l => l.array); let last = EDGE;
     for (const [d, c, at] of near) {
       const x = c.i * CELL - ox, z = -c.j * CELL - oz, to = c.edgeAt[at + 1]; for (let k = c.edgeAt[at]; k < to && E.n < E.most; k++) { const o = k * 10, v = c.edge; if (v[o + 1] > p.y + 1) break; const n = E.n++ * 4; A[n] = v[o] + x; A[n + 1] = v[o + 1]; A[n + 2] = v[o + 2] + z; A[n + 3] = v[o + 6]; B[n] = v[o + 3] + x; B[n + 1] = v[o + 4] + z; B[n + 2] = v[o + 5]; B[n + 3] = Math.floor(v[o + 7] * 100); C[n / 2] = v[o + 9]; C[n / 2 + 1] = v[o + 8]; }
       if (E.n >= E.most) { last = d; break; }
