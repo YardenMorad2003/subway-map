@@ -118,7 +118,7 @@ function portico(m, o) {
   const { X, C, y0, y1, F, B, E, cols, r } = o, order = o.order || 'corinthian', mid = (y0 + y1) / 2, [sx, sa, sb, sn, st] = o.steps || [0, mid, mid, 0, 0], P = C - r * 1.9, front = C - r * 1.1, over = o.over ?? .3, half = o.half || 1.2;
   // The steps and the floor of the portico.
   const s = m.wall([sx, sb], [sx, sa]); if (sn) m.solid(() => { s.steps(0, s.L, F, sn, st, tread); if (o.cheeks) for (const y of [sb + o.cheeks / 2, sa - o.cheeks / 2]) { m.box(sx - sn * st / 2, y, sn * st, o.cheeks, 0, F * .55, stone, { top: trim }); m.box(sx - o.cheeks / 2, y, o.cheeks, o.cheeks, 0, F + .9, stone, { top: trim }); } });
-  m.poly([[P, y0, F], [X, y0, F], [X, y1, F], [P, y1, F]], tread); for (const [a, b] of [[[X, y1], [P, y1]], [[P, y1], [P, sb]], [[P, sa], [P, y0]], [[P, y0], [X, y0]]]) { const w = m.wall(a, b); if (w.L > .05) w.panel(0, w.L, 0, F, stone); }
+  m.poly([[P, y0, F], [X, y0, F], [X, y1, F], [P, y1, F]], tread); for (const [a, b] of [[[X, y1], [P, y1]], [[P, y1], [P, sb]], [[P, sa], [P, y0]], [[P, y0], [X, y0]]]) { const w = m.wall(a, b); if (w.L > .05 && !(o.open && a[0] === b[0])) w.panel(0, w.L, 0, F, stone); }
   // The wall behind the columns.
   const w = m.wall([X, y1], [X, y0]), holes = []; for (let i = 0; i + 1 < cols.length; i++) { const u = y1 - (cols[i] + cols[i + 1]) / 2, d = o.doors.includes(i); holes.push({ u0: u - half, u1: u + half, z0: F + (d ? .05 : 1.3), z1: F + (o.head || 5.4), glass: d ? doors : sash, deep: .6, arch: d ? o.arch : undefined }); for (const [a, b] of o.rows || []) holes.push({ u0: u - half + .1, u1: u + half - .1, z0: F + a, z1: F + b, glass: sash, deep: .5 }); }
   w.openings(0, w.L, F, B, holes, stone, sash); if (fine) for (const h of holes) { w.surround(h, .26, .1, trim); if (h.z0 < F + 2 && !h.arch) w.mould(h.u0 - .4, h.u1 + .4, h.z1 + .32, PROFILE.cornice(.34, .3), trim, { caps: true }); }
@@ -151,4 +151,21 @@ export function low(m) {
 /** Brooklyn Museum (1897): the portico over the glass entrance. Six Ionic columns on their podium, the wall behind them, the entablature and the pediment. The columns' places, the width and the heights are measured; doors, windows and mouldings by memory; leaves stand in for the figures in the pediment. The glass pavilion below stays the plain shape. */
 export function brooklynMuseum(m) {
   portico(m, { X: -46.2, C: -50.85, y0: -23.6, y1: 6.5, F: 8.9, B: 25.5, E: 29, cols: Array.from({ length: 6 }, (_, i) => 5.35 - i * 5.55), r: .9, order: 'ionic', doors: [1, 2, 3], head: 6.2, rows: [[8.6, 12.4]], ped: 4.6, orn: 'foliage', colour: '#d5cfc1', blocks: [1.7, .6, .01, .35], half: 1.5, blocksOn: 0 });
+}
+
+/** New-York Historical Society on Central Park West (1908): the middle of the front, six Ionic columns standing on the ground floor before the wall, with the attic over them. The columns' places and the heights are measured; windows and mouldings by memory. */
+export function historical(m) {
+  portico(m, { X: -26.62, C: -27.42, y0: -13.7, y1: 13.7, F: 7, B: 17.2, E: 19.4, cols: Array.from({ length: 6 }, (_, i) => 12 - i * 4.8), r: .66, order: 'ionic', doors: [], head: 5.6, rows: [[6.7, 8.9]], attic: 4.75, open: true, colour: '#c9c5bb', blocks: [1.5, .55, .012, .4], half: 1.25, over: 0 });
+  const stone = m.look('ground floor', { colour: '#c4c0b6', skin: 6, blocks: [1.6, .5, .03, .6], bond: .5, dirt: 1.2, night: .3 }), doors = m.look('doors', { kind: 'shop', colour: '#4f4330', panes: [2, 3], bar: .09, frame: .14, glass: '#2a2824', lit: 1 }), sash = m.look('low windows', { kind: 'window', colour: '#3c3a34', panes: [2, 3], bar: .05, frame: .1, blinds: .2, lit: .5 });
+  const w = m.wall([-28.67, 13.7], [-28.67, -13.7]), holes = [-12, -7.2, -2.4, 2.4, 7.2, 12].map(y => ({ u0: 13.7 - y - 1.1, u1: 13.7 - y + 1.1, z0: 1.4, z1: 5.2, glass: sash, deep: .5 })); holes.push({ u0: 13.7 - 1.5, u1: 13.7 + 1.5, z0: .05, z1: 5.4, glass: doors, deep: .8 });
+  w.openings(0, w.L, 0, 7, holes.filter(h => h.glass === doors || Math.abs((h.u0 + h.u1) / 2 - 13.7) > 3), stone, sash); w.mould(0, w.L, 6.6, PROFILE.cornice(.4, .3), m.look('mouldings'));
+}
+
+/** Metropolitan Opera House at Lincoln Center (1966): the front on the plaza. Five round arches of travertine as high as the house, the glass wall set back in them, the balcony across it. The width and the height are measured; the arches' width, the balcony and the glass by memory; the two great paintings behind the glass are left out. */
+export function opera(m) {
+  const fine = m.fine, stone = m.look('travertine', { colour: '#e2dbca', skin: 6, blocks: [1.4, 2.8, .006, .25], bond: 0, dirt: 1.05, vary: .6, night: .6 }), glass = m.look('glass wall', { kind: 'shop', colour: '#6b6250', panes: [5, 9], bar: .05, frame: .08, glass: '#3a3026', lit: 2.2 }), brass = m.look('balcony', { colour: '#d9d2c2', skin: 6, night: .8 }), floor = m.look('plaza steps', { colour: '#cfc8b8', skin: 6, dirt: .9 });
+  const w = m.wall([68.45, -20.75], [68.45, 30.95]), L = w.L, bay = L / 5, T = 34.35, holes = Array.from({ length: 5 }, (_, i) => ({ u0: i * bay + 1.15, u1: (i + 1) * bay - 1.15, z0: .05, z1: 30.6, arch: 'round', glass, deep: 2.4 }));
+  w.openings(0, L, 0, T, holes, stone, glass, { side: stone }); w.mould(0, L, T - .25, PROFILE.band(.25, .12), stone);
+  for (const h of holes) { w.block(h.u0, h.u1, 9.6, 10.1, -1.2, brass, { d0: -2.4, shade: false }); if (fine) { w.block(h.u0, h.u1, 10.1, 11.1, -1.2, brass, { d0: -1.28, shade: false }); for (const u of [h.u0 + (h.u1 - h.u0) / 3, h.u0 + (h.u1 - h.u0) * 2 / 3]) w.block(u - .09, u + .09, .05, 26, -2.2, stone, { d0: -2.4, shade: false }); } }
+  m.solid(() => w.steps(-1, L + 1, .3, 2, .5, floor));
 }

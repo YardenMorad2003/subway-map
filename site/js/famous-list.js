@@ -50,6 +50,8 @@ export const FAMOUS = [
   { name: 'Tweed Courthouse', file: 'uptown', draw: 'tweed', x: -4694.3, y: -1847.3, turn: -119.24, r: 62, takes: [[-39, -10, -1, -27.3, 10.2, 99]], quiet: [-39, -10, -27, 10] },
   { name: 'Low Library', file: 'uptown', draw: 'low', x: -1000, y: 8687.3, turn: 60.76, r: 60, takes: [[-43.5, -20.6, -1, -29.3, 20.6, 99]], quiet: [-43.5, -20, -29, 20] },
   { name: 'Brooklyn Museum', file: 'uptown', draw: 'brooklynMuseum', x: -1160, y: -6558.4, turn: -105.14, r: 110, takes: [[-53.8, -24.2, -1, -45.9, 7, 99]] },
+  { name: 'New-York Historical Society', file: 'uptown', draw: 'historical', x: -2050, y: 5475.9, turn: 150.76, r: 50, takes: [[-29.6, -14.2, -1, -26.9, 14.2, 99]] },
+  { name: 'Metropolitan Opera House', file: 'uptown', draw: 'opera', x: -2932.2, y: 4755, turn: -29.24, r: 90, takes: [[67.6, -21.6, -1, 69.6, 31.8, 99]] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
