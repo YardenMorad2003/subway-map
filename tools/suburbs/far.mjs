@@ -1,0 +1,23 @@
+// The parked cars of the suburbs for the view from the air: the same cars that site/js/suburb-streets.js puts along the curbs and on the driveways near the camera, added to site/data/v/.
+//   node tools/suburbs/far.mjs site/data      (after tools/suburbs/streets.py and after tools/life/jersey.py, which leaves the streets of these squares empty; a minute)
+// All of these cars are made up, as near the camera. Their colours are drawn by lot and are not those of the cars drawn close by.
+// The packed form is the one of site/js/far-cars-data.js. Each of these cars is a row of its own, marked by a whole turn more in its direction (4096), so running this twice doesn't add them twice.
+// They come after the cars of the parking lots, which carry the mark ALONE: far-cars.js then keeps drawing the lots close by, and hides these where the streets draw their own cars.
+import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import path from 'path';
+const here = path.dirname(fileURLToPath(import.meta.url)), { suburb } = await import(path.join(here, '../../site/js/suburb-streets.js')), site = process.argv[2], CELL = 2000, FILES = 6, MARK = 4096, SHAPE = { 9: 0, 10: 1, 11: 2, 12: 3 };
+const index = JSON.parse(fs.readFileSync(site + '/index.json')), cells = JSON.parse(fs.readFileSync(site + '/w/index.json')).cells, chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); }, SHARE = [.24, .2, .17, .15, .07, .06, .04, .03, .04];   // white, black, greys, blues, red, green, beige: TINTS
+const tint = r => { let k = 0; while (k < SHARE.length - 1 && r > SHARE[k]) r -= SHARE[k++]; return k; }, files = new Map(), read = f => { if (!files.has(f)) files.set(f, fs.existsSync(`${site}/v/${f}.json`) ? JSON.parse(fs.readFileSync(`${site}/v/${f}.json`)) : {}); return files.get(f); };
+const streets = new Map(), open = f => { if (!streets.has(f)) { if (streets.size > 3) streets.delete(streets.keys().next().value); streets.set(f, JSON.parse(fs.readFileSync(`${site}/w/${f}.json`))); } return streets.get(f); }; let total = 0, squares = 0; const listed = new Set(index.v || []);
+for (const k of cells) {
+  const [i, j] = k.split('_').map(Number), f = `${Math.floor(i / FILES)}_${Math.floor(j / FILES)}`, text = open(f)[k]; if (!text) continue; const { along } = suburb(zlib.inflateRawSync(Buffer.from(text, 'base64')), { at: [i * CELL, j * CELL] }), cars = [];
+  for (let q = 0; q < along.length; q += 5) if (along[q] in SHAPE && along[q + 1] >= 0 && along[q + 1] < CELL && along[q + 2] >= 0 && along[q + 2] < CELL) cars.push([along[q + 1], along[q + 2], along[q + 3], SHAPE[along[q]] * 12 + tint(chance(along[q + 1] + i, along[q + 2] + j))]);
+  // what the square has already, without the cars this tool added before
+  const old = read(f)[k] ? zlib.inflateRawSync(Buffer.from(read(f)[k], 'base64')) : Buffer.alloc(16), [rows, n, runs, starts] = new Uint32Array(old.buffer.slice(old.byteOffset, old.byteOffset + 16)); let at = 16; const one = m => old.subarray(at, at += m), two = m => { const lo = one(m), hi = one(m); return Array.from(lo, (v, q) => v | hi[q] << 8); };
+  const X = two(rows), Y = two(rows), way = two(rows), many = [...one(rows)], gap = [...one(n)], look = [...one(n)], rest = old.subarray(at), keep = { X: [], Y: [], way: [], many: [], gap: [], look: [] };
+  for (let r = 0, c = 0; r < rows; c += many[r++]) if (way[r] < MARK) { keep.X.push(X[r]); keep.Y.push(Y[r]); keep.way.push(way[r]); keep.many.push(many[r]); keep.gap.push(...gap.slice(c, c + many[r])); keep.look.push(...look.slice(c, c + many[r])); }
+  for (const [x, y, turn, l] of cars) { keep.X.push(Math.min(65535, Math.round(x * 16))); keep.Y.push(Math.min(65535, Math.round(y * 16))); keep.way.push((Math.round((turn / 2 / Math.PI + 4) * 4096) & 4095) + MARK); keep.many.push(1); keep.gap.push(0); keep.look.push(l); }
+  if (!keep.many.length) continue; const lows = v => [...v.map(q => q & 255), ...v.map(q => q >> 8)], raw = Buffer.concat([Buffer.from(new Uint32Array([keep.many.length, keep.look.length, runs, starts]).buffer), Buffer.from([...lows(keep.X), ...lows(keep.Y), ...lows(keep.way), ...keep.many, ...keep.gap, ...keep.look]), rest]);
+  read(f)[k] = zlib.deflateRawSync(raw, { level: 9 }).toString('base64'); listed.add(k); total += cars.length; squares++;
+}
+let size = 0; for (const [f, v] of files) { const t = JSON.stringify(v); fs.writeFileSync(`${site}/v/${f}.json`, t); size += t.length; }
+index.v = [...listed].sort(); fs.writeFileSync(site + '/index.json', JSON.stringify(index)); console.log(total, 'parked cars in', squares, 'squares;', files.size, 'files of', Math.round(size / 1024), 'KB together');

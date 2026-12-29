@@ -2,18 +2,19 @@
 
 usage: python3 tools/suburbs/streets.py WORK site/data [KM]     (needs numpy and shapely; after fetch.py; two minutes; run it after anything that writes site/data/g/ or m/)
 
-Covers what lies within KM (40) of Times Square and has no streets in site/data/g/ yet: outside the city, Hudson County and Newark. Motorways, bridges and tunnels are left to the photo.
-Real (OpenStreetMap): where each street runs and what sort it is, one-way streets, lane counts where given, marked crossings, signals, most stop signs, turning circles, some sidewalks and driveways.
-Worked out: the width from curb to curb, by the sort of street and its lanes (WIDE; checked against the states' photos, see README); sidewalks where nobody mapped them, by how close the houses
+Covers what lies within KM (40) of Times Square and has no streets in site/data/g/ yet: outside the city, Hudson County and Newark. Bridges and tunnels are left to the photo, and so is every street where it passes under a bridge.
+Real (OpenStreetMap): where each street and highway runs and what sort it is, what the boards at exits say, one-way streets, lane counts where given, marked crossings, signals, most stop signs, turning circles, some sidewalks and driveways.
+Worked out: where signal masts and boards stand, how wide highways are (3.6 m a lane and shoulders); the width from curb to curb, by the sort of street and its lanes (WIDE; checked against the states' photos, see README); sidewalks where nobody mapped them, by how close the houses
 stand (walks()); which streets have a curb stone and lamps; stop signs at corners that have none on the map (the smaller street stops).
 Made up: every driveway that is not on the map (one beside each small house, DRIVE), the cars on them, mailboxes, where cars park along the curb.
 
 A file w/I_J.json holds 6 x 6 squares of 2 km, each the base64 of deflated bytes; whole numbers take one byte for every 7 bits, sign last, lengths in quarters of a metre from the square's corner:
   streets: how many, then for each four bytes and its line (number of points, the first, then steps):
-     A: sort (0 residential, 1 small, 2 unclassified, 3 tertiary, 4 secondary, 5 primary) | one way 8 | sidewalk left 16 | right 32 | curb stone 64 | lamps 128
+     A: sort (0 residential, 1 small, 2 unclassified, 3 tertiary, 4 secondary, 5 primary, 6 highway, 7 ramp) | one way 8 | sidewalk left 16 | right 32 | curb stone 64 | lamps 128
      B: width in quarters of a metre      C: paint (0 none, 1 double yellow, 2 that and a dashed line each side, 3 dashes between lanes one way) | cars park 4 | belongs to a neighbouring square 16
      D: the start in the low half, the end in the high: goes on in something not drawn 1 | stop line 2 | crossing 4 lines, 8 zebra
   driveways: how many, then for each a byte (a car stands there 1, mailbox at the curb 2, concrete 4, on the map 8, crosses a sidewalk 16), and its line from the curb to the house
+  after the crossings: signal masts (x, y, the way their lights look, 256 = a whole turn), then the green boards at exits (x, y, the way they look, length of the text, the text, lines parted by |)
   turning circles: how many, then x, y and radius;   crossings between corners: how many, then x, y, direction of the street (256 = half a turn), width of the road, kind (1 lines, 2 zebra)
 A street lies in the square of its middle and may reach out of it. Squares also get the streets of their neighbours that end at one of their corners (16 in C), so that every corner can be shaped alone.
 """
@@ -21,8 +22,8 @@ import base64, collections, glob, json, os, pickle, re, sys, zlib
 import numpy as np, shapely, shapely.ops
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(HERE, '..'), os.path.join(HERE, '..', 'jersey')]
 CELL, U, HOME = 2000, 4, (-2999., 3109.)   # Times Square
-SORT = dict(residential=0, living_street=1, service=1, unclassified=2, tertiary=3, tertiary_link=1, secondary=4, secondary_link=1, primary=5, primary_link=1)
-WIDE = {0: 9.3, 1: 6.6, 2: 8.8, 3: 10.4, 4: 12.0, 5: 12.4}; ONE = {0: 7.8, 1: 5.6, 2: 7.6, 3: 8.0, 4: 8.6, 5: 7.8}; LANE = {0: 3.2, 1: 3.0, 2: 3.2, 3: 3.3, 4: 3.4, 5: 3.5}   # metres from curb to curb, two-way and one-way; a lane where the map counts them
+SORT = dict(residential=0, living_street=1, service=1, unclassified=2, tertiary=3, tertiary_link=1, secondary=4, secondary_link=1, primary=5, primary_link=1, motorway=6, trunk=6, motorway_link=7, trunk_link=7)
+WIDE = {0: 9.3, 1: 6.6, 2: 8.8, 3: 10.4, 4: 12.0, 5: 12.4}; ONE = {0: 7.8, 1: 5.6, 2: 7.6, 3: 8.0, 4: 8.6, 5: 7.8}; TURN = [4.5, 3.5, 4.5, 6, 7.5, 9, 9, 9]; LANE = {0: 3.2, 1: 3.0, 2: 3.2, 3: 3.3, 4: 3.4, 5: 3.5}   # metres from curb to curb, two-way and one-way; a lane where the map counts them
 DRIVE = dict(least=45, most=420, far=42, wide=3.0)   # houses that get a driveway, by their floor area; how far from the street at most
 number = lambda v: int(v) if v and v.isdigit() else 0
 P2 = lambda c: (int(np.floor(c[0] / CELL)), int(np.floor(c[1] / CELL)))
@@ -63,6 +64,7 @@ def chains(ways, keep):
     """Streets cut wherever they meet and joined again where only a note on the map changes; none longer than 280 m."""
     use = [w for w in ways if w[3]['highway'] in SORT and (w[3]['highway'] != 'service' or w[3].get('name') and not w[3].get('service')) and w[3].get('area') != 'yes']
     other = collections.Counter(n for w in ways if w[3]['highway'] not in ('footway', 'pedestrian') and w[3].get('service') not in ('driveway', 'parking_aisle', 'drive-through') for n in set(w[1])); many = collections.Counter(n for w in use for n in w[1]); bits = []
+    over = np.array([shapely.LineString(w[2].astype(float)).buffer((number(w[3].get('lanes')) or 2) * 1.8 + 2.2, cap_style='flat') for w in ways if w[3].get('bridge', 'no') != 'no' and w[3]['highway'] not in ('footway', 'pedestrian', 'service')], object); above = shapely.STRtree(over); gone = set()   # under a bridge the photo shows the bridge
     for _, nodes, c, t in use:
         if t.get('oneway') == '-1': nodes, c, t = nodes[::-1], c[::-1], {**t, 'oneway': 'yes'}
         up = t.get('bridge', 'no') != 'no' or t.get('tunnel', 'no') != 'no' or number(t.get('layer', '0').lstrip('-')) != 0; key = (t['highway'], t.get('name'), t.get('oneway') == 'yes' or t.get('junction') in ('roundabout', 'circular'), t.get('lanes'), up, t.get('sidewalk'), t.get('sidewalk:both'), t.get('sidewalk:left'), t.get('sidewalk:right')); a = 0
@@ -83,14 +85,24 @@ def chains(ways, keep):
         if k in done: continue
         done.add(k); c, b, ids = grow(k, c, b, ids)
         if not key[2]: r, a, back = grow(k, c[::-1], a, ids[::-1]); c, ids = r[::-1], back[::-1]
-        g = shapely.LineString(c); long = g.length
-        if long < 1 or key[4] or not keep(g): continue
-        parts = int(np.ceil(long / 280)); cuts = [a]; pieces = []
-        for q in range(parts):   # long streets in pieces, so that each lies near its square
-            p = shapely.get_coordinates(shapely.ops.substring(g, long * q / parts, long * (q + 1) / parts)); pieces.append(p)
-            if q < parts - 1: cuts.append(fake); fake -= 1
-        cuts.append(b); legs = lambda n: len(at[n]) if n >= 0 else 2
-        for q, p in enumerate(pieces): out.append(dict(c=p, a=cuts[q], b=cuts[q + 1], kind=key[0], name=key[1], one=key[2], t=t, ids=ids, ends=(legs(cuts[q]), legs(cuts[q + 1])), open=[n >= 0 and other[n] > len(at[n]) or n >= 0 and len(at[n]) == 1 and other[n] > 1 for n in (cuts[q], cuts[q + 1])]))
+        whole = shapely.LineString(c)
+        if whole.length < 1 or key[4]: continue
+        runs = [(whole, a, b)]; hit = above.query(whole, predicate='intersects')
+        if len(hit):
+            rest = whole.difference(shapely.union_all(over[hit]))
+            if whole.length - rest.length > 4:
+                runs = []
+                for p in sorted((p for p in shapely.get_parts(rest) if p.geom_type == 'LineString' and p.length > 6), key=lambda p: whole.project(shapely.Point(p.coords[0]))):
+                    e = [a if whole.project(shapely.Point(p.coords[0])) < .05 else fake, b if whole.project(shapely.Point(p.coords[-1])) > whole.length - .05 else fake - 1]; gone.update(n for n in e if n < 0); fake -= 2; runs.append((p, *e))
+        for g, a, b in runs:
+            long = g.length
+            if not keep(g): continue
+            parts = int(np.ceil(long / 280)); cuts = [a]; pieces = []
+            for q in range(parts):   # long streets in pieces, so that each lies near its square
+                p = shapely.get_coordinates(shapely.ops.substring(g, long * q / parts, long * (q + 1) / parts)); pieces.append(p)
+                if q < parts - 1: cuts.append(fake); fake -= 1
+            cuts.append(b); legs = lambda n: len(at[n]) if n >= 0 else 2
+            for q, p in enumerate(pieces): out.append(dict(c=p, a=cuts[q], b=cuts[q + 1], kind=key[0], name=key[1], one=key[2], t=t, ids=ids, first=q == 0 and a >= 0, ends=(legs(cuts[q]), legs(cuts[q + 1])), open=[n in gone or n >= 0 and other[n] > len(at[n]) or n >= 0 and len(at[n]) == 1 and other[n] > 1 for n in (cuts[q], cuts[q + 1])]))
     return out
 
 
@@ -175,6 +187,39 @@ def drives(segs, ways, homes, shapes):
     return out
 
 
+def meet(segs, nodes):
+    """Corners with a highway or a ramp, which halts() leaves out: signals where the map has them, else the ramp stops. Then for every corner where its curbs turn, as site/js/suburb-streets.js shapes them:
+    signal masts for two of them where there are signals, and the green boards where a ramp leaves a highway."""
+    lit = shapely.STRtree(shapely.points([(x, y) for _, x, y, t in nodes if t['highway'] == 'traffic_signals'])); at = collections.defaultdict(list); masts, boards, met = [], [], []; unit = lambda v: v / (np.hypot(*v) or 1)
+    for s in segs:
+        g = s['g']; long = g.length
+        for e, n in enumerate((s['a'], s['b'])): a, b = (shapely.get_coordinates(g.interpolate(v))[0] for v in ((0, min(4, long / 2)) if e == 0 else (long, max(long / 2, long - 4)))); at[n].append(dict(s=s, e=e, p=a, v=unit(b - a), turn=np.arctan2(*(b - a)[::-1]), half=s['w'] / 2))
+    for n, legs in at.items():
+        if len(legs) < 3: continue
+        c = legs[0]['p']; fast = [l for l in legs if l['s']['sort'] >= 6]
+        if fast and len(fast) < len(legs):
+            if len(lit.query(shapely.Point(c), 'dwithin', 24)): [l['s']['lit'].__setitem__(l['e'], True) for l in legs]
+            else: [l['s']['halt'].__setitem__(l['e'], True) for l in fast if l['s']['sort'] == 7 and l['e'] == 1 and not any(o['s']['sort'] == 7 for o in legs if o is not l)]
+        if len(fast) == len(legs):
+            for l in fast:
+                s = l['s']; t = s['t']
+                if s['sort'] == 7 and l['e'] == 0 and s.get('first') and t.get('destination') and s['g'].length > 30:
+                    words = [w.strip() for w in t['destination'].split(';') if w.strip()][:2]; road = t.get('destination:ref', '').split(';')[0].strip(); text = '|'.join(([('EXIT ' + t['junction:ref'])] if t.get('junction:ref') else []) + ([road] if road else []) + words)[:80]; p = l['p'] + l['v'] * 14 + np.array([l['v'][1], -l['v'][0]]) * (l['half'] + 2.6); any(np.hypot(p[0] - q[0], p[1] - q[1]) < 25 for q in boards[-6:]) or boards.append((p[0], p[1], np.arctan2(-l['v'][1], -l['v'][0]), text))
+            continue
+        legs.sort(key=lambda l: l['turn']); spots = []; [l.__setitem__('k', k) for k, l in enumerate(legs)]
+        for a, b in zip(legs, legs[1:] + legs[:1]):
+            d = (b['turn'] - a['turn']) % (2 * np.pi)
+            if not .3 < d < np.pi - .26: continue
+            h = np.sin(d / 2); r = min(TURN[max(a['s']['sort'], b['s']['sort'])], 10 * np.tan(d / 2)); p = c + (a['v'] * b['half'] + b['v'] * a['half']) / np.sin(d) + unit(a['v'] + b['v']) * (r * (1 / h - 1) + .75); spots.append((p, a, b))
+        shine = any(l['s']['lit'][l['e']] for l in legs); poles = []
+        if shine and spots:
+            far = max(spots, key=lambda q: np.hypot(*(q[0] - spots[0][0]))); poles = [spots[0]] + ([far] if far is not spots[0] else [])
+            for p, a, b in poles: masts.append((p[0], p[1], np.arctan2(-b['v'][1], -b['v'][0])))
+        met.append(dict(c=c, lit=shine, spots=[(p, a['k'], b['k'], any(p is q[0] for q in poles)) for p, a, b in spots], legs=[dict(v=l['v'], half=l['half'], name=l['s']['name'], sort=l['s']['sort'], flow=(1 if l['e'] == 0 else -1) if l['s']['one'] else 0, halt=l['s']['halt'][l['e']], long=l['s']['g'].length) for l in legs]))
+    print(len(masts), 'signal masts,', len(boards), 'green boards,', len(met), 'corners')
+    return masts, boards, met
+
+
 def number_(out, v):
     v = int(v); v = v * 2 if v >= 0 else -v * 2 - 1
     while v > 127: out.append(v & 127 | 128); v >>= 7
@@ -195,14 +240,17 @@ if __name__ == '__main__':
         return k not in have or shapely.intersection(g, have[k]).length < .25 * g.length
     segs = chains(d['ways'], keep); print(len(segs), 'streets,', round(sum(shapely.LineString(s['c']).length for s in segs) / 1000), 'km')
     for s in segs:
-        s['g'] = shapely.LineString(s['c']); s['sort'] = k = SORT[s['kind']]; lanes = number(s['t'].get('lanes')); s['lanes'] = lanes; w = (ONE if s['one'] else WIDE)[k]
-        if lanes > (1 if s['one'] else 2): w = max(w, lanes * LANE[k] + (1.2 if k >= 4 else 2.2))
+        s['g'] = shapely.LineString(s['c']); s['sort'] = k = SORT[s['kind']]; lanes = number(s['t'].get('lanes')); s['lanes'] = lanes; w = (ONE if s['one'] else WIDE).get(k, 8.)
+        if lanes > (1 if s['one'] else 2): w = max(w, lanes * LANE.get(k, 3.6) + (1.2 if k >= 4 else 2.2))
         if s['t'].get('width', '').replace('.', '').isdigit(): w = float(s['t']['width']) if 4 < float(s['t']['width']) < 30 else w
-        s['w'] = min(w, 30.); s['paint'] = (3 if lanes > 1 else 0) if s['one'] else 2 if lanes >= 4 else 1 if k >= 3 or lanes >= 2 and k == 2 and 'lanes' in s['t'] else 0
+        if k >= 6: lanes = s['lanes'] = min(6, lanes) or (1 if k == 7 else (3 if s['kind'] == 'motorway' else 2) if s['one'] else 4); w = lanes * 3.6 + (3.0 if k == 7 else 3.6 if s['one'] else 2.4)   # with the shoulders
+        s['w'] = min(w, 30.); s['paint'] = 0 if k >= 6 else (3 if lanes > 1 else 0) if s['one'] else 2 if lanes >= 4 else 1 if k >= 3 or lanes >= 2 and k == 2 and 'lanes' in s['t'] else 0
     own = {(i, j) for i, j in {P2(s['c'][len(s['c']) // 2]) for s in segs}}; shapes = shapely.polygons([shapely.LinearRing(h) for h in houses(site, {(i + a, j + b) for i, j in own for a in (-1, 0, 1) for b in (-1, 0, 1)})]); shapes = shapes[shapely.is_valid(shapes)]; homes = shapely.centroid(shapes); print(len(shapes), 'houses')
     walks(segs, d['ways'], homes, shapely.area(shapes))
+    for s in segs:
+        if s['sort'] >= 6: s['walk'] = [False, False]; s['curb'] = s['lamps'] = False
     from streets import halts   # tools/jersey: who stops at a corner
-    nodes = [n for n in d['nodes'] if n[3]['highway'] in ('stop', 'traffic_signals', 'crossing')]; halts(segs, nodes)
+    nodes = [n for n in d['nodes'] if n[3]['highway'] in ('stop', 'traffic_signals', 'crossing')]; halts(segs, nodes); masts, boards, met = meet(segs, nodes); pickle.dump(met, open(f'{work}/corners.pkl', 'wb'))
     # crossings, at an end of a street or between corners
     where = collections.defaultdict(list); [where[n].append(k) for k, s in enumerate(segs) for n in s['ids']]; between = collections.defaultdict(list)
     for s in segs: s['cross'] = [0, 0]; s['park'] = s['sort'] <= 3 and s['curb'] and s['w'] >= 8.4 and s['dense'] > 6
@@ -221,6 +269,7 @@ if __name__ == '__main__':
     rounds = collections.defaultdict(list); ends = {n: k for k, s in enumerate(segs) for n in (s['a'], s['b'])}
     for n, x, y, t in d['nodes']:
         if t['highway'] in ('turning_circle', 'turning_loop') and n in ends and (x, y) not in rounds[P2((x, y))]: s = segs[ends[n]]; rounds[P2((x, y))].append((x, y, max(8.5, min(14.5, s['w'] * 1.25))))
+    posts = collections.defaultdict(list); [posts[P2(m)].append(m) for m in masts]; green = collections.defaultdict(list); [green[P2(m)].append(m) for m in boards]
     ways_ = drives(segs, d['ways'], homes, shapes); lots = collections.defaultdict(list); [lots[P2(c[0])].append((c, f)) for c, f in ways_]
     # pack: every square with its own streets and those of its neighbours that meet them
     mine = collections.defaultdict(list); at = collections.defaultdict(list)
@@ -230,7 +279,7 @@ if __name__ == '__main__':
         homes_ = {segs[k]['cell'] for k in legs} | {spot[n]}
         for c in homes_: guests[c].update(k for k in legs if segs[k]['cell'] != c)
     files = collections.defaultdict(dict); total = 0; os.makedirs(f'{site}/w', exist_ok=True); [os.remove(f) for f in glob.glob(f'{site}/w/*.json')]
-    for cell in sorted(set(mine) | set(guests) | set(lots)):
+    for cell in sorted(set(mine) | set(guests) | set(lots) | set(green)):
         o = np.array(cell) * CELL; b = bytearray(); rows = [(k, 0) for k in mine.get(cell, [])] + [(k, 16) for k in sorted(guests.get(cell, []))]; number_(b, len(rows))
         for k, guest in rows:
             s = segs[k]; end = [(1 if s['open'][e] else 0) | (2 if s['halt'][e] or s['lit'][e] and (not s['one'] or e == 1) else 0) | s['cross'][e] << 2 for e in (0, 1)]
@@ -241,6 +290,10 @@ if __name__ == '__main__':
         for x, y, rad in r: number_(b, round((x - o[0]) * U)); number_(b, round((y - o[1]) * U)); number_(b, round(rad * U))
         r = between.get(cell, []); number_(b, len(r))
         for x, y, a, w, kind in r: number_(b, round((x - o[0]) * U)); number_(b, round((y - o[1]) * U)); b += bytes([int(round(a / np.pi * 256)) & 255, int(round(w * 4)), kind])
+        r = posts.get(cell, []); number_(b, len(r))
+        for x, y, a in r: number_(b, round((x - o[0]) * U)); number_(b, round((y - o[1]) * U)); b.append(int(round(a / np.pi * 128)) & 255)
+        r = green.get(cell, []); number_(b, len(r))
+        for x, y, a, text in r: number_(b, round((x - o[0]) * U)); number_(b, round((y - o[1]) * U)); q = text.encode(); b += bytes([int(round(a / np.pi * 128)) & 255, len(q)]) + q
         z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); files[cell[0] // 6, cell[1] // 6][f'{cell[0]}_{cell[1]}'] = base64.b64encode(z.compress(bytes(b)) + z.flush()).decode()
     for (i, j), v in files.items(): t = json.dumps(v, separators=(',', ':')); total += len(t); open(f'{site}/w/{i}_{j}.json', 'w').write(t)
     json.dump(dict(cells=sorted(k for v in files.values() for k in v), about='tools/suburbs/streets.py'), open(f'{site}/w/index.json', 'w'), separators=(',', ':'))
