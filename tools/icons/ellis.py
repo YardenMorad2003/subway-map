@@ -22,7 +22,7 @@ def looks():
     """The styles of this file; a roof without one shows the photo from above."""
     brick, stone, stucco, glass, white = tone(.195, .092, .066), tone(.42, .385, .32), tone(.33, .30, .255), tone(.035, .042, .05), tone(.55, .55, .53)
     s = lambda n, wall, g=glass, sill=None, **k: kit.style('ellis ' + n, wall, g, sill, **{**dict(kind='strips', gloss=.6, vary=.5), **k})
-    solid = dict(tile=tone(.30, .125, .08), brick=brick, stone=stone, stucco=stucco, copper=tone(.17, .30, .245), white=white, dark=tone(.05, .05, .05), glass=glass, soot=tone(.28, .22, .17), grey=tone(.25, .25, .24), granite=tone(.30, .285, .26), eaves=tone(.075, .07, .06), gutter=tone(.22, .30, .26), asphalt=tone(.10, .10, .10), steel=tone(.12, .17, .155), lead=tone(.20, .21, .21), deck=tone(.33, .31, .28), blue=tone(.03, .07, .17), timber=tone(.12, .095, .07))
+    solid = dict(tile=tone(.30, .125, .08), brick=tone(.255, .102, .066), stone=stone, stucco=stucco, copper=tone(.17, .30, .245), white=white, dark=tone(.05, .05, .05), glass=glass, soot=tone(.28, .22, .17), grey=tone(.25, .25, .24), granite=tone(.30, .285, .26), eaves=tone(.075, .07, .06), gutter=tone(.22, .30, .26), asphalt=tone(.10, .10, .10), steel=tone(.12, .17, .155), lead=tone(.20, .21, .21), deck=tone(.33, .31, .28), blue=tone(.03, .07, .17), timber=tone(.12, .095, .07))
     L = {k: kit.style('ellis ' + k, v, kind='solid') for k, v in solid.items()}
     dim = tone(.185, .086, .061); L['hall'] = s('hall', brick, sill=dim, bay=4.4, floor=5.6, x=(.22, .78), y=(.16, .76), deep=.4, start=.8); L['kitchens'] = s('kitchens', brick, sill=dim, bay=4.2, floor=5.2, x=(.24, .76), y=(.2, .78), deep=.35, start=.6)
     L['ward'] = s('ward', stucco, sill=tone(.30, .275, .235), bay=2.7, floor=4.2, x=(.27, .73), y=(.18, .74), deep=.14, start=.95); L['wing'] = s('wing', brick, sill=dim, bay=3.2, floor=4.5, x=(.29, .71), y=(.18, .76), deep=.14, start=1.5)
@@ -233,11 +233,13 @@ SHORE = [(82.2, 130.2), (81.8, 84.6), (126.2, 23.7), (79.6, -21.3), (78.8, -63.0
 
 
 def shore():
-    """The wall of granite all around, with its pale coping, and the wall of names on the lawn beside the hall: a ring of steel plates about a metre high."""
+    """The wall of granite all around, with its pale coping, and the wall of names on the lawn beside the hall: a ring of steel plates about a metre high; the flagpole at the eastern point."""
     L = kept(); b = Building('Ellis Island sea wall', *AT, TURN); p = np.array(SHORE, float); q = np.roll(p, -1, 0); d = (q - p) / np.hypot(*(q - p).T)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]   # p runs clockwise, so n points to the water
     before = np.roll(n, 1, 0); m = (before + n) / (1 + (before * n).sum(1))[:, None]; inner = p - 1.1 * m; far = np.roll(inner, -1, 0)
-    for k in range(len(p)): b.wall(q[k], p[k], -2.6, .32, L['granite']); b.face([(*p[k], .32), (*inner[k], .32), (*far[k], .32), (*q[k], .32)][::-1], L['stone']); b.wall(inner[k], far[k], -.1, .32, L['stone'])
-    a = np.radians(np.arange(-28, 303, 12.)); r = np.c_[37.5 + 37.2 * np.cos(a), 84 + 37.2 * np.sin(a)]; s = np.c_[37.5 + 36.4 * np.cos(a), 84 + 36.4 * np.sin(a)]
+    for k in range(len(p)):
+        for s, t in ((0, 1),) if k != 14 else ((0, .9), (.947, 1)):   # a gap where the bridge arrives
+            o, e, i, j = (x + (y - x) * r for x, y, r in ((p[k], q[k], s), (p[k], q[k], t), (inner[k], far[k], s), (inner[k], far[k], t))); b.wall(e, o, -2.6, .32, L['granite']); b.face([(*e, .32), (*j, .32), (*i, .32), (*o, .32)], L['stone']); b.wall(i, j, -.1, .32, L['stone'])
+    flag(b, 117.5, 20, 33, 200); a = np.radians(np.arange(-28, 303, 12.)); r = np.c_[37.5 + 37.2 * np.cos(a), 84 + 37.2 * np.sin(a)]; s = np.c_[37.5 + 36.4 * np.cos(a), 84 + 36.4 * np.sin(a)]
     for k in range(len(a) - 1): b.wall(r[k], r[k + 1], 0, 1.15, L['lead']); b.wall(s[k + 1], s[k], 0, 1.15, L['lead']); b.face([(*r[k], 1.15), (*r[k + 1], 1.15), (*s[k + 1], 1.15), (*s[k], 1.15)], L['white'])
     return b
 
@@ -248,9 +250,9 @@ def bridge():
     path = [(0, .1), (9, 1.0), (60, 1.75), (130, 2.6), (175, 3.0), (300, 3.0), (l - 12, 1.2), (l, .1)]
     for (s, h), (t, k) in zip(path, path[1:]):
         s, t = at(s), at(t); b.face([(s, -w, h), (t, -w, k), (t, 2.6, k), (s, 2.6, h)], L['grey']); b.face([(s, 2.6, h + .15), (t, 2.6, k + .15), (t, w, k + .15), (s, w, h + .15)], L['brick'])   # the road, and a footway of red boards
-        for v, look in ((-w, 'timber'), (w, 'timber')): q = [(s, v, h - .9), (t, v, k - .9), (t, v, k + .1), (s, v, h + .1)]; b.face(q if v < 0 else q[::-1], L[look]); b.beam((s, v, h + 1.1), (t, v, k + 1.1), .12, L['steel']); b.beam((s, v, h + .6), (t, v, k + .6), .07, L['steel'])
+        for v, look in ((-w, 'timber'), (w, 'timber')): q = [(s, v, h - .9), (t, v, k - .9), (t, v, k + .1), (s, v, h + .1)]; b.face(q if v < 0 else q[::-1], L[look]); b.beam((s, v, h + 1.1), (t, v, k + 1.1), .12, L['steel'])
     up = lambda t: np.interp(t, *zip(*path))
-    for t in np.arange(13.4, l - 8, 13.4): b.prism([(at(t) - .5, -w - .3), (at(t) + .5, -w - .3), (at(t) + .5, w + .3), (at(t) - .5, w + .3)], up(t) - 1.7, up(t) - .8, L['timber'], False); [b.box(at(t), v, .55, .55, -2.4, up(t) - 1.6, L['timber'], False) for v in (-3.6, 0, 3.6)]
+    for t in np.arange(13.4, l - 8, 13.4): [b.wall(*(p if v else p[::-1]), up(t) - 1.7, up(t) - .8, L['timber']) for v in (0, 1) for p in ([(at(t) - .5 + v, -w - .3), (at(t) - .5 + v, w + .3)],)]; [b.prism(circle(at(t), v, .36, 3), -2.4, up(t) - 1.6, L['timber'], False) for v in (-3.4, 0, 3.4)]
     for n, t in enumerate(np.arange(13.4, l - 8, 26.8)): v = -w - .2; b.box(at(t), v, .16, .16, up(t), up(t) + 6.4, L['steel'], False); b.beam((at(t), v, up(t) + 6.4), (at(t), v + 1.6, up(t) + 6.7), .18, L['steel'])
     return b
 
@@ -280,6 +282,27 @@ def harbour():
         c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn)); at = lambda x, y, z: (u + x * c - y * s, v + x * s + y * c, z)
         for y in (-w / 2 + .5, w / 2 - .5): b.beam(at(-h + 1.2, y, 6.5), at(h * .3, y, 6.5), .1, W); [b.beam(at(x, y, 5.5), at(x, y, 7.8 if roofed and x > -h * .3 else 6.5), .1, W) for x in np.linspace(-h + 1.2, h * .3, 7)]
         for x in np.arange(-h + 2.4, h * .26 if not roofed else -h * .25, 1.7): [b.face([at(x, y, 5.95), at(x + .5, y, 5.95), at(x + .5, y + 2.6, 5.95), at(x, y + 2.6, 5.95)], L['blue']) for y in (-w / 2 + .9, w / 2 - 3.5)]
+    return b
+
+
+def flag(b, u, v, high, turn):
+    """A flagpole with the stars and stripes, about 9 m long."""
+    b.box(u, v, .36, .36, 0, high, 'ellis white', False); c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn)); red = kit.style('ellis stripes', tone(.42, .035, .05), tone(.62, .62, .60), bay=9, floor=.74, x=(0, 1), y=(.5, 1), gloss=.1, vary=.0, kind='bands')
+    for look, l, z in ((red, 9., high - 5.6), ('ellis blue', 3.8, high - 3.2)):
+        for k in (-1, 1): p, q = (u + s * .03 * k * (look != red), v - c * .03 * k * (look != red)), (u + l * c + s * .03 * k * (look != red), v + l * s - c * .03 * k * (look != red)); b.wall(*((p, q) if k > 0 else (q, p)), z, high - .5, look)
+
+
+def liberty():
+    """Liberty Island's museum of 2019, younger than the scans: its outline is the photo's of 2024, its heights come from the length of its shadow there beside the statue's, to about 2 m; the terrace on its roof with the broad steps, and the pavilion with a green roof where visitors are checked. Where walls are glass is a guess."""
+    L = kept(); b = Building('Statue of Liberty Museum', -8130, -4350); f = lambda *p: [(-86 + .1 * x, 40 - .1 * y, z) for x, y, z in p]   # places in the picture of 10 cm that they were read from
+    glass = kit.style('liberty museum', tone(.40, .36, .31), tone(.05, .07, .075), bay=3.1, floor=16, x=(.05, .95), y=(.03, .86), gloss=.9, vary=.12); wing = [(520, 212, 8.8), (585, 237, 8.8), (468, 352, 8.8), (485, 385, 8.8), (610, 632, 8.8), (497, 697, 8.8), (412, 562, 8.8), (455, 528, 8.8), (382, 408, 8.8)]
+    green = [(585, 237, 11), (650, 163, 13), (800, 187, 13), (918, 125, 14), (905, 170, 13), (850, 232, 10.4), (795, 340, 8.4), (960, 465, 3.4), (835, 520, 3.4), (765, 595, 5), (610, 632, 9), (485, 385, 9.4), (468, 352, 9.6)]; mid = (700, 380, 9.4)
+    walls = lambda p, look, round_=True: [b.face([(*e[:2], 0), (*a[:2], 0), a, e], look) for a, e in list(zip(f(*p), f(*p[1:], p[0])))[:None if round_ else -1]]; lid = lambda p: b.flat([q[:2] for q in f(*p)][::-1], p[0][2])   # the picture's y runs down, so its corners run clockwise
+    walls(wing, L['white']); lid(wing); walls(green, glass); [b.face(f(e, a, mid), None) for a, e in zip(green, green[1:] + green[:1])]
+    top = [(850, 232, 8.4), (960, 180, 8.4), (1195, 222, 8.4), (1045, 368, 8.4), (860, 275, 8.4), (795, 340, 8.4)]; rail = [(*p[:2], 9.5) for p in top]; walls(rail[:4], L['stone'], False); lid(top); steps = [(860, 275, 8.4), (1045, 368, 8.4), (1152, 415, .1), (1035, 580, .1), (960, 465, 3.4), (795, 340, 8.4)]
+    b.face(f(steps[1], steps[0], steps[5], steps[4]), None); b.face(f(steps[2], steps[1], steps[4], steps[3]), None); walls(steps[1:3], L['stone'], False); low = [(960, 465, 3.4), (1035, 580, .1), (920, 545, .1), (775, 590, .1), (835, 520, 3.4)]; b.face(f(*low)[::-1], None)
+    peak = [(918, 125, 14), (955, 112, 15.5), (1005, 190, 9.5), (925, 185, 13)]; walls(peak, L['stone']); b.face(f(*peak)[::-1], L['stone'])
+    q = [(-7979.3 + 8130, -4458.4 + 4350), (-7950.3 + 8130, -4464.6 + 4350), (-7951.7 + 8130, -4480.1 + 4350), (-7982.2 + 8130, -4474 + 4350)]; b.prism(q[::-1], 0, 4.7, L['ward'], None); flag(b, -8083.4 + 8130, -4376 + 4350, 35, 35)
     return b
 
 
@@ -325,4 +348,4 @@ def centred(b):
     v = np.concatenate([p for _, p in b.faces])[:, :2]; m = np.round((v.min(0) + v.max(0)) / 2, 1); b.x, b.y = round(b.x + m[0], 1), round(b.y + m[1], 1); b.faces = [(s, p - (*m, 0)) for s, p in b.faces]; b.tops, b.foot = True, False; return b
 
 
-def buildings(): return [centred(b) for b in (hall(), works(), first(), second(), shore(), harbour(), bridge())] + [terminal()]
+def buildings(): return [centred(b) for b in (hall(), works(), first(), second(), shore(), harbour(), bridge(), liberty())] + [terminal()]

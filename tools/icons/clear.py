@@ -21,7 +21,8 @@ from tight import pack, signed, steps, two, unpack
 from where import outlines, under
 
 CELL = 2000
-TORN = [[(-1378, 2385), (-1409, 2399), (-1421, 2371), (-1390, 2357)]]   # still on the city's list, but gone in its photos of 2022 and 2024: a temporary house on the lawn of the United Nations
+TORN = [[(-1378, 2385), (-1409, 2399), (-1421, 2371), (-1390, 2357)],
+        [(-8051.6, -4440.9), (-8042.2, -4436.3), (-8011.3, -4479.4), (-8014.1, -4487.8), (-8022.5, -4485.9), (-8045, -4455)]]   # still on the city's list, but gone in its photos of 2022 and 2024: a temporary house on the lawn of the United Nations, and the tent on Liberty Island where visitors were checked
 TOWERS = [(8880.5, 1549.5, 12.2), (8871.3, 1553.1, 10), (8884.1, 1559.9, 9.4)]   # the New York State Pavilion's lookout towers, x, y and radius of each: tools/places/rides.py draws them, and the city's list has the discs on top as a round house down to the ground
 
 
