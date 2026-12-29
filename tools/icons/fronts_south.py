@@ -61,7 +61,7 @@ class Maker:
         r, k = self.row, dict(s.k); wall = self.colour(k.pop('wall', None), r[8:11]); glass = self.colour(k.pop('glass', None), r[16:19]); sill = k.pop('sill', None); sill = self.colour(sill, r[12:15]) if sill is not None else None
         if 'n' in k: k['floor'] = round((z1 - z0) / k.pop('n'), 3)
         if 'bays' in k: k['bay'] = round(k.pop('on') / k.pop('bays'), 3)
-        k.setdefault('bay', r[0]); k.setdefault('floor', r[1]); k.setdefault('x', (r[4], r[5])); k.setdefault('y', (r[6], r[7])); k.setdefault('shine', r[11]); k.setdefault('gloss', r[19]); k.setdefault('vary', r[20]); k.setdefault('deep', r[21]); k.setdefault('night', r[23]); k.setdefault('start', round(z0, 2)); name = self.name()
+        k.setdefault('bay', r[0]); k.setdefault('floor', r[1]); k.setdefault('x', (r[4], r[5])); k.setdefault('y', (r[6], r[7])); k.setdefault('shine', r[11]); k.setdefault('gloss', r[19]); k.setdefault('vary', r[20]); k.setdefault('deep', r[21]); k.setdefault('night', r[23]); k.setdefault('start', round(z0 % k['floor'], 2)); name = self.name()   # floors counted from the zone's foot; as a rest, so that zones on the same grid of floors share a row
         if 'group' in k:
             n = k.pop('group'); gap = k.pop('gap', .22); x = k.pop('x'); bay = k.pop('bay'); rhythm.grouped(name, bay * n, n, (x[1] - x[0]) * bay, gap, wall, glass=glass, sill=sill, **k)
         else:
