@@ -35,7 +35,7 @@ import { Flow, Followed, Docks, Gates, FEET, BIKES, CARS } from './walk.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SIDE = matchMedia('(min-width: 800px), (max-height: 500px) and (orientation: landscape)');   // SIDE: panels sit beside the map, not under it
 const params = new URLSearchParams(location.search), shift = params.has('at') ? +params.get('at') - Date.now() / 1000 : 0;   // ?at=<epoch> replays a moment
-const careful = new Careful(small);
+const careful = new Careful(touch);
 const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
