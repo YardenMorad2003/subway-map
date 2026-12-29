@@ -70,12 +70,23 @@ export function pitched(r, h, seed, sign, size) {
 function block(x, y, low, high, l, d, c, s, rgb) {
   const at = [[-l, -d], [l, -d], [l, d], [-l, d]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]); return [[...at.map(p => [...p, low]), ...at.map(p => [...p, high])], [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7], rgb];
 }
-/** Machines for air on a large flat roof, more on a larger one. Made up: the photos show that shops and schools have them, not where. */
+const WIDE = 1400, MOST = 150;   // square metres from which a roof gets rows of machines; how many boxes one roof may have
+/** Machines for air on a large flat roof, more on a larger one, and from WIDE on in rows, with roof lights on wide low halls. Made up: the photos show that shops, schools and warehouses have them, not where; a parking deck gets them too, which is wrong there. */
 export function machines(r, h, seed, size) {
   const n = size < 320 ? h > 6.5 && size > 45 && lot(seed * 31.3) < .4 ? 1 : 0 : Math.min(7, 1 + Math.floor(size / 520)), out = []; if (!n) return out; const { c, s, U, V } = turned(r), a = Math.min(...U), b = Math.max(...U), d = Math.min(...V), e = Math.max(...V), fits = (u, v) => [[-4, -4], [4, -4], [4, 4], [-4, 4]].every(([p, q]) => inside(r, (u + p) * c - (v + q) * s, (u + p) * s + (v + q) * c)), row = d + (e - d) * (.3 + .4 * lot(seed * 17.9));
   if (size < 320) {   // one thing on a small flat roof: the head of the stairs, a hatch or an air machine
     const which = lot(seed * 73.1), u = a + (b - a) * (.24 + .52 * lot(seed * 19.3)), v = d + (e - d) * (.24 + .52 * lot(seed * 57.7)), long = b - a > e - d, box = (l, w, tall, rgb) => { if ([[-l, -w], [l, -w], [l, w], [-l, w]].every(([p, q]) => inside(r, (u + p * 1.4) * c - (v + q * 1.4) * s, (u + p * 1.4) * s + (v + q * 1.4) * c))) out.push(block(u * c - v * s, u * s + v * c, h, h + tall, l, w, c, s, rgb)); };
     if (which < .27) box(long ? 1.6 : .95, long ? .95 : 1.6, 2.3, which < .13 ? [126, 99, 86] : [172, 166, 156]); else if (which < .65) box(.6, .5, .5, [118, 120, 122]); else box(.55, .55, .95, [186, 187, 184]);
+    return out;
+  }
+  if (size >= WIDE) {   // the roof of a store, a mall or a warehouse: machines in rows as the bays of the hall run, a few larger ones, and on wide low halls rows of roof lights
+    const long = b - a > e - d, [p0, p1, q0, q1] = long ? [a, b, d, e] : [d, e, a, b], at = (p, q) => long ? [p, q] : [q, p], gap = 15 + 9 * lot(seed * 3.3), bay = 22 + 12 * lot(seed * 5.9), halls = h < 13 && size > 3200 && lot(seed * 29.1) < .6;
+    const put = (p, q, l, w, tall, rgb) => { const [u, v] = at(p, q); if (out.length < MOST && fits(u, v)) out.push(block(u * c - v * s, u * s + v * c, h, h + tall, long ? l : w, long ? w : l, c, s, rgb)); };
+    for (let q = q0 + bay * (.35 + .3 * lot(seed * 11.1)), j = 0; q < q1 - 5; q += bay, j++) for (let p = p0 + gap * (.4 + .5 * lot(seed * 13.3 + j)), i = 0; p < p1 - 5; p += gap, i++) {
+      const x = lot(seed * 91.7 + i * .618 + j * .377); if (x < .28) continue; const big = x > .93, grey = 142 + 62 * lot(x * 37.3);
+      put(p + (lot(x * 9.1) - .5) * 3, q + (lot(x * 7.3) - .5) * 2.4, big ? 3.6 : 1.3 + .9 * lot(x * 13.7), big ? 2.6 : 1 + .5 * lot(x * 3.1), big ? 2.6 : 1 + .8 * lot(x * 5.3), big ? [150, 146, 138] : [grey, grey, grey * .98]);
+    }
+    if (halls) for (let q = q0 + bay * (.85 + .3 * lot(seed * 11.1)); q < q1 - 5; q += bay) for (let p = p0 + 7; p < p1 - 6; p += 9) put(p, q, 2.2, .75, .32, [196, 210, 216]);   // roof lights, between the rows of machines
     return out;
   }
   for (let k = 0; k < n; k++) { const x = lot(seed * 91.7 + k * .618), u = a + (b - a) * (.08 + .84 * x), v = lot(seed * 7.7 + k * .377) < .6 ? row : d + (e - d) * lot(seed * 47.1 + k * .713); if (!fits(u, v)) continue; const big = .8 + .6 * lot(x * 13.7), grey = 150 + 60 * lot(x * 37.3); out.push(block(u * c - v * s, u * s + v * c, h, h + 1.1 + .7 * lot(x * 5.3), 1.5 * big, 1. * big, c, s, [grey, grey, grey * .98])); }

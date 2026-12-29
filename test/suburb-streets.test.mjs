@@ -47,3 +47,8 @@ test('a highway with a ramp gets lanes, a barrier, a board, and no curb', () => 
   assert.ok(kinds.filter(k => k === 1).length >= 4, 'dashes between three lanes'); assert.ok(kinds.includes(0), 'a white line before the shoulder'); assert.ok(kinds.includes(2), 'a yellow line on the left');
   const things = []; for (let i = 0; i < out.along.length; i += 5) things.push(out.along[i]); assert.ok(things.includes(1), 'the signal mast'); assert.ok(!things.includes(0), 'no lamps'); assert.ok(out.ways.length >= 2, 'lanes for cars');
 });
+test('the roof of a mall gets rows of machines, all of them on the roof', async () => {
+  const { machines } = await import('../site/js/low-houses.js'), r = [0, 0, 120, 0, 120, 70, 60, 70, 60, 40, 0, 40], small = machines([0, 0, 30, 0, 30, 20, 0, 20], 8, .37, 600), wide = machines(r, 9, .37, 6600);
+  assert.ok(small.length <= 7); assert.ok(wide.length > 15 && wide.length <= 150, `${wide.length} boxes`);
+  for (const [corners, faces] of wide) { assert.equal(faces.length, 30); for (const [x, y, z] of corners) { assert.ok(x > 0 && x < 120 && y > 0 && y < 70 && !(x < 60 && y > 40), 'inside the outline'); assert.ok(z >= 9 && z < 12); } }
+});
