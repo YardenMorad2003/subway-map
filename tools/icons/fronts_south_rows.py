@@ -231,7 +231,7 @@ ROWS = [
     ('40 Exchange Place', classic()),
     ('52 William Street', classic(base=8.)),
     ('42 Broadway', classic(pair=True, base=14.)),
-    ('55 Fifth Avenue', classic()),
+    ('55 Fifth Avenue', old(12., 8., S(x=(.27, .73), y=(.22, .8), deep=.4), S(wide=2, n=3, x=(.18, .82), y=(.12, .86), wall='b3ab9c', deep=.6), S(n=2, x=(.26, .74), y=(.1, .92), wall='b3ab9c', deep=.8), band='b3ab9c')),   # base and top storeys pale, as the still shows them (job 187)
     ('291 Broadway', classic(pair=True)),
     ('15 Maiden Lane', classic(base=8.)),
     ('170 Broadway', classic()),
