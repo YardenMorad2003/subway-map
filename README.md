@@ -150,7 +150,8 @@ Then open http://localhost:8080. There is nothing to install or build, but you n
   the dark room or the pale blind behind it and the windows of a front differ. `window()` in `site/js/windows.js` adds, by
   the window's own numbers and a habit of the house: an air conditioner in the lower sash with pleated panels beside it, a
   lower sash pushed up, plants on the sill inside, window guards on some houses, storm frames of bare aluminium on others.
-  All made up; from the air and from afar nothing changes. Paint only, no triangles.
+  Each house also has a habit: most of its blinds of one cloth, all slatted in one house and none in the next, heavy
+  curtains of one colour. All made up; from the air and from afar nothing changes. Paint only, no triangles.
 - Ground floors where none was drawn (job 175): a drawn building whose wall pattern runs down to the sidewalk and that
   `tools/icons/ground.py` gave no lobby gets one from `site/js/ground-floors.js`, built by `shops.js` near the eye, on
   computers only: an entrance with canopy on its longest street wall (with the house number if the name starts with one), a
