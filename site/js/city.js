@@ -37,7 +37,7 @@ import { Famous } from './famous.js';
 import { KINDS as THINGS } from './thing-shapes.js';
 import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
-import { SECTORS, free, lean, once, shaded } from './bytes.js';
+import { SECTORS, faced, free, lean, once, shaded } from './bytes.js';
 import { sort } from './tiling.js';
 const NOTHING = [{ start: 0, count: 0, materialIndex: 1 }], T = 14, CELL = 2000, AFAR = 30000, LATER = { 'bridges.json': 700, 'tall_nj.json': 800, 'piers.json': 900, 'tall_metro.json': 5200, 'wide.json': 5200 }, COST = { bridges: .2, packed: .4, icons: 5 };   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js. COST: how much of a worker's time some kinds of work take, next to a square of houses. LATER: files for the whole map that can wait as long as a square so far away; others come first
 
@@ -68,6 +68,7 @@ export class City {
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade(OVER, rivers)));
     this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.life.moves.lawns = this.lawns; this.trees.raised = this.lawns.island; this.lawns.paved = this.fronts.paved; this.lawns.cover = this.cover; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
+    { const { water } = this; Object.assign(this.lawns.edge.uniforms, { uShoreBox: water.uniforms.uShoreBox, uCoast: { get value() { return water.plan?.texture || null; } } }); }   // which land lies off a beach: a pier
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat);
     this.tint = { uTint: { value: null }, uTintBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uTintOn: { value: 0 } };
@@ -175,7 +176,7 @@ ${ROOF}
 
   async start(first) {
     const mesh = ({ position, index }, mat, order, size = 2000) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); return m;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(g, mat); m.renderOrder = order; const t = new Tiled(m, size); lean(g); this.flats.push(t); m.userData.parts = () => t.parts(); m.userData.tiled = t; return m;
     }, stand = this.stand = async (g, own = true) => {   // cut into tiles by tiling.js; phones get the drawn buildings in several parts
       if (g.styles) { this.styles.uStyle.value.dispose(); this.styles.uStyle.value = table(g.styles); }
       let from = performance.now(); if (own) this.cut = []; for (const t of g.tiles) { if (performance.now() - from > 25) { this.changed = true; await breath(); from = performance.now(); } const m = this.solid(t, own ? this.wallOwn : this.wallFar), [x, y, z, r] = t.ball; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r); m.geometry.parts = t.parts; m.geometry.boxes = t.boxes; m.geometry.leans = t.leans; lean(m.geometry); if (t.at) { m.position.set(t.at[0], 0, t.at[1]); m.scale.setScalar(t.unit); } m.userData.box = t.box; m.userData.on = true; m.userData.drawn = own; m.userData.size = [t.position, t.wall, t.look, t.spot, t.index].reduce((n, v) => n + v.byteLength, 0); m.frustumCulled = false; if (own) this.cut.push(m); this.pair(m, own); this.icons.add(m); if (t.famous) m.geometry.gone = t.famous.map(f => { if (f < 0) return null; const own = { parent: m, userData: {} }; this.famous.stand(this.famous.places[f], own); return own; }); } this.changed = true;
@@ -258,10 +259,12 @@ ${ROOF}
     const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach;
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
-      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y); this.pick(u, list, D, far < (low ? 9000 : 6000), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, far > 9000 ? 'tall' : far > (group === this.near ? 5200 : 6500) ? 'big' : 'far', squat, plain);   // small houses cover less than two pixels there
+      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y), rest = far > 10500 ? 'tall' : far > (group === this.near ? 5200 : 8500) ? 'big' : 'far';   // small houses cover less than two pixels there
+      if (rest !== 'far' && u.turned && u.tall > 15000) { this.back(u, list, rest, far); continue; }
+      this.pick(u, list, D, far < (low ? 9000 : 6000), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, rest, squat, plain);
     }
     let spare = !this.small ? 0 : this.drawn ? 3e6 : 12e6, left = 0;   // on phones, some of those out of sight go to the graphics card with each picture too, so that their lists are not kept here; the worker is told, see portion() in city-worker.js
-    for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (this.distant(m)) continue; if (m.visible) this.dress(m, plain, sees); else if (spare > 0 && m.geometry.index.array) { spare -= m.userData.size; m.visible = true; m.geometry.groups = NOTHING; } if (this.small && m.geometry.index.array) left += m.userData.size; } this.took(left); for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
+    this.distant(sees); for (const m of this.icons.children) { m.visible = m.userData.on && !m.userData.away && sees(m.userData.box); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, plain, sees); else if (spare > 0 && m.geometry.index.array) { spare -= m.userData.size; m.visible = true; m.geometry.groups = NOTHING; } if (this.small && m.geometry.index.array) left += m.userData.size; } this.took(left); for (const t of this.flats) t.pick(sees); this.bridges.cull(cover); const { land, x: X, z: Z } = this.lawns.island; if (land) land.visible = !cover.box(X - 95, -Z - 95, X + 95, 95 - Z, 22);
   }
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows; those of famous buildings step aside for the detail. `less`: 0 for all of it, 1 without what is too thin to be seen, 2 without small faces, 3 only the large ones. Shadows and the mirror leave out level roofs: light that comes in there meets a wall before it leaves the house, and from below nobody sees them. The picture from above, list 4, is of roofs, and of walls only where they lean. */
   dress(m, plain, sees, k = 1, less = this.afar(m.userData.box)) {
@@ -271,15 +274,23 @@ ${ROOF}
     for (let q = less; q < 12 - 2 * less; q++) if (k === 1 || k === 4 || q !== 5 && q !== 6 && q !== 8 && q !== 11) for (let i = 0, at = q * 2; i < B; i++, at += 24) if (by[i] >= 0 && (k !== 4 || q > 3 || leans?.[i])) put(parts[at], parts[at + 1], q < 4 ? by[i] : 1); else if (by[i] === -2 && parts[at + 1]) apart = true;
     list.length = n;
   }
-  /** From where a pixel covers more than 4 m a tile's simple shape for the skyline stands in for it, as soon as the graphics card has that. */
-  distant(m) { const { plain } = m.userData; if (!plain) return false; const { x, y } = this.eye; plain.visible = m.visible && gap(m.userData.box, x, y) > this.crisp * 5.7; if (!plain.visible || plain.geometry.index.array) return false; m.visible = false; return true; }
+  /** From where a pixel covers more than 4 m the simple shapes for the skyline stand in for the drawn buildings, tile by tile, as soon as the graphics card has them. Those tiles are marked as `simple`. */
+  distant(sees, from = 5.7, to = Infinity) {
+    const { x, y } = this.eye; for (const m of this.skyline.children) {
+      const { box, tiles } = m.userData, { starts, index, groups } = m.geometry, here = !index.array, seen = sees(box); let n = 0, open = false; for (let i = 0; i < tiles.length; i++) {
+        const u = tiles[i].userData, start = starts[i], count = starts[i + 1] - start; const far = gap(u.box, x, y); if (!(u.simple = far > this.crisp * from && here)) { open = false; continue; } if (!seen || far > to || !sees(u.box)) continue;
+        const last = groups[n - 1]; if (open && start - last.start - last.count < 900) last.count = start + count - last.start; else { const g = m.userData.all[n]; g.start = start; g.count = count; groups[n++] = g; } open = true;   // a few out of sight cost less than another call
+      }
+      if (!here && seen && gap(box, x, y) > this.crisp * 4) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
+    }
+  }
   /** How little of what is in this box can be seen, as `less` for dress(): 1 where a pixel covers more than 70 cm of it, so that parapets and narrow strips don't show, 2 where it covers more than 2 m, 3 more than 4 m. `rough` is for pictures with larger pixels. */
   afar(b, rough = 1) { const { x, y, h } = this.eye, d = Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * Math.min(1, this.scale ?? 1))) * rough; return d > this.crisp * 5.7 ? 3 : d > this.crisp * 2.9 ? 2 : d > this.crisp ? 1 : 0; }
   /** Takes the simple shapes of the drawn buildings: those that throw their shadows from afar, see casts.js, which nothing else ever shows, and those for the skyline, see skyline.js, which stand in for a tile far away. */
   thrown(list) {
     const look = [new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide })]; this.casts.visible = false;
-    for (const g of list) if (g.tile !== undefined) { const m = this.solid(g, this.wallOwn); m.castShadow = m.frustumCulled = m.visible = false; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); lean(m.geometry); this.skyline.add(m); this.cut[g.tile].userData.plain = m; }
-    for (const { at: [x, z], unit, position, index, starts, box } of list.filter(g => g.tile === undefined)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); lean(g); g.starts = starts; g.pair = [0, 1].map(() => ({ start: 0, count: 0, materialIndex: 0 })); const m = new THREE.Mesh(g, look); m.position.set(x, 0, z); m.scale.setScalar(unit); m.castShadow = true; m.frustumCulled = false; m.userData.box = box; this.casts.add(m); } this.changed = true;
+    for (const g of list) if (g.which) { const m = this.solid(g, [this.wallOwn]); m.castShadow = m.frustumCulled = m.visible = false; m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); lean(m.geometry); m.geometry.starts = g.starts; m.userData.all = g.which.map(() => ({ start: 0, count: 0, materialIndex: 0 })); m.userData.box = g.box; m.userData.tiles = g.which.map(i => this.cut[i]); this.skyline.add(m); }
+    for (const { at: [x, z], unit, position, index, starts, box } of list.filter(g => !g.which)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); lean(g); g.starts = starts; g.pair = [0, 1].map(() => ({ start: 0, count: 0, materialIndex: 0 })); const m = new THREE.Mesh(g, look); m.position.set(x, 0, z); m.scale.setScalar(unit); m.castShadow = true; m.frustumCulled = false; m.userData.box = box; this.casts.add(m); } this.changed = true;
   }
   /** Before each shadow map: only what can throw a shadow into it, in its full shape right where you look, and else as from afar. `step`: how many metres each of its pixels covers; `way`: towards the sun. From afar the drawn buildings have simple shapes for this, and of those only the walls that face away from the sun. */
   shade({ planes }, step = 0, way) {
@@ -287,6 +298,12 @@ ${ROOF}
     for (const m of this.near.children) { const u = m.userData; m.visible = u.on && sees(u.box); const list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (!m.visible) continue; if (D < 1800 || !u.turned) this.pick(u, list, D, true, sees, D < 900 ? 150 : -1, D < 1800 ? 'far' : 'tall'); else { for (const g of list.all) g.materialIndex = 1; shaded(u.turned, way, list.all, list.used); } }
     const simple = this.casts.visible = step > .7 && this.casts.children.length > 0; for (const m of this.icons.children) { m.visible = !(simple && m.userData.drawn) && sees(m.userData.box); if (m.visible) this.dress(m, () => true, sees, 2, less); }
     if (simple) for (const m of this.casts.children) if (m.visible = sees(m.userData.box)) shaded(m.geometry.starts, way, m.geometry.pair, m.geometry.groups, m.geometry.starts[SECTORS + 1]);
+  }
+  /** The houses of a square far away in two or three calls: the tall ones without the walls at the back, and with `rest` = 'big' the others that are not small. */
+  back(u, list, rest, far) {
+    const { box: b, turned } = u, { x, y } = this.eye; for (let k = 0; k < 3; k++) list.all[k].materialIndex = 1;
+    faced(turned, { x: x - (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2 - y }, Math.min(.5, Math.hypot(b[2] - b[0], b[3] - b[1]) / far / Math.PI / 2), list.all, list.used, turned[SECTORS + 1]);
+    if (rest === 'big' && u.big > u.tall) { const g = list.all[2]; g.start = u.tall; g.count = u.big - u.tall; list.used.push(g); }
   }
   /** Write the triangles to draw of one part into `list`: tiles nearer than `full` to the place looked at in their full shape, the others as `rest` says: 'far', 'big' without small houses, or 'tall' ones only. */
   pick(u, list, D, fine, sees, full, rest, squat, plain = () => true) {
@@ -303,7 +320,7 @@ ${ROOF}
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
       this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall');   // low houses hardly show from further away
     }
-    for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (this.eye && this.distant(m)) continue; if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
+    if (this.eye) this.distant(sees, 5.7, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
   }
   /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. */
   above(x, y, size, step) {
@@ -376,7 +393,7 @@ ${ROOF}
     const stand = (kind, file, more) => ++c.wait && Promise.resolve(more).then(more => this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL, ...more })).then(g => {
       c.wait--; if (kind === 'city') c.high = g[0]?.high; const low = kind === 'city' ? g[0]?.low : g.low; if (low) { c.low = both(c.low, low); raise(c.low, this.stands.get(k)); this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
-    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, this.small ? null : this.roads.then(all => ({ lanes: lanes(all, i, j, CELL) }), () => null));   // the streets, for the yards
+    if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, this.small ? null : Promise.all([this.roads, this.rails ||= fetch(this.base + 'rails.json').then(r => r.json()).catch(() => ({}))]).then(all => ({ lanes: Float32Array.from(all.flatMap(v => [...lanes(v, i, j, CELL)])) }), () => null));   // the streets and railways, for the yards
     const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`, this.outside(i, j));   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;

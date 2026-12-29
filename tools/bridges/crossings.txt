@@ -1,1 +1,5 @@
 [out:json][timeout:100];way["bridge"]["bridge"!="no"]["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street)$"](40.3122,-74.4874,41.0884,-73.4126);out tags geom;
+
+and for the railways:
+[out:json][timeout:45];way["railway"~"^(rail|disused|abandoned|light_rail)$"]["bridge"](40.45,-74.45,41.05,-73.6);out tags geom;
+[out:json][timeout:25];way["railway"="subway"]["bridge"](40.65,-74.25,40.80,-74.03);out tags geom;

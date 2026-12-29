@@ -23,7 +23,8 @@ from where import outlines, under
 
 CELL = 2000
 TORN = [[(-1378, 2385), (-1409, 2399), (-1421, 2371), (-1390, 2357)],
-        [(-8051.6, -4440.9), (-8042.2, -4436.3), (-8011.3, -4479.4), (-8014.1, -4487.8), (-8022.5, -4485.9), (-8045, -4455)]]   # still on the city's list, but gone in its photos of 2022 and 2024: a temporary house on the lawn of the United Nations, and the tent on Liberty Island where visitors were checked
+        [(-4076.7, 2583), (-4102.1, 2537.9), (-4081.7, 2527.4), (-4078.4, 2519.4), (-4065.4, 2512.1), (-4063.1, 2516.5), (-4066.2, 2518.2), (-4040.5, 2562.8)],
+        [(-8051.6, -4440.9), (-8042.2, -4436.3), (-8011.3, -4479.4), (-8014.1, -4487.8), (-8022.5, -4485.9), (-8045, -4455)]]   # still on the city's list, but gone in its photos of 2022 and 2024: a temporary house on the lawn of the United Nations, a block 59 m high over the square of Manhattan West, and the tent on Liberty Island where visitors were checked
 TOWERS = [(8880.5, 1549.5, 12.2), (8871.3, 1553.1, 10), (8884.1, 1559.9, 9.4)]   # the New York State Pavilion's lookout towers, x, y and radius of each: tools/places/rides.py draws them, and the city's list has the discs on top as a round house down to the ground
 
 

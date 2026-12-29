@@ -28,7 +28,7 @@ function straighten(raw) {
 
 export class Network {
   constructor(raw) {
-    const n = straighten(raw), was = raw.nodes, pair = new Set(raw.pair);   // pair: corners on bridges with only two tracks to a line
+    const n = straighten(raw), was = raw.nodes, pair = new Set(raw.pair), bank = new Set(raw.bank);   // pair: corners on bridges with only two tracks to a line; bank: between two of these the line lies on a bank
     this.routes = raw.routes;
     this.node = i => [n[i * 3] / 10, n[i * 3 + 1] / 10, n[i * 3 + 2] / 10];
     this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
@@ -43,7 +43,7 @@ export class Network {
       const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
       before.push(old); return { name, pts, cum, narrow, length: cum[cum.length - 1] };
     });
-    this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(this.node) }));
+    this.tracks = raw.tracks.map(([lanes, routes, ids]) => ({ lanes, routes: routes.split(','), pts: ids.map(i => [...this.node(i), bank.has(i)]) }));
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
       const [cars, carLength] = consist(route), { cum } = this.shapes[shape], old = before[shape]; let k = 0;

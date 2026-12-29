@@ -106,7 +106,7 @@ def blind(wall):
     tone = rough(wall); return look(f'blind {tone}', shone(tone, lambda m: m), kind='solid')
 
 
-def topped(b, machines=None):
+def topped(b, machines=None, common=None):
     """What one sees from the air: the box on the roof has no windows, and on office towers since the war the last floor below the roof is full of machines behind slats. The boxes are measured; that a tower has its machines up there is the rule, not looked up for each."""
     top = max(p[:, 2].max() for _, p in b.faces); level = {}; walls = []
     for k, (id_, p) in enumerate(b.faces):
@@ -125,7 +125,7 @@ def topped(b, machines=None):
     if s[2] > 1: return b
     modern = s[11] > .1 or s[19] >= .75; open_ = (s[5] - s[4]) * (s[7] - s[6]) > .45; office = s[1] > 3.45
     if machines is None: machines = modern and open_ and office and top > 85
-    slats = louvres(s[8:11]); box = slats if modern and open_ else blind(s[8:11]); high = round(1.4 * s[1], 1)
+    slats = louvres(s[8:11]); box = slats if modern and open_ else common and look('common ' + common, common, kind='solid') or blind(s[8:11]); high = round(1.4 * s[1], 1)
     for k, lo, hi, l in walls:
         id_, p = b.faces[k]
         if STYLES[id_][2] > 1: continue
@@ -211,7 +211,7 @@ def two_manhattan_west():
     """SOM, 2022: 58 floors behind one smooth skin of glass with rounded corners, leaning in very slightly; dark granite columns below. The outline is the city's, the lean a guess from pictures."""
     skin = style('mw2', 'a9b6bd', '6b8799', '82969f', bay=1.52, floor=4.42, x=(.03, .97), y=(.12, 1), shine=.7, gloss=1, vary=.12); foot = style('mw2 foot', '2f3133', '4b5a62', bay=9.2, floor=14, x=(.14, .86), y=(0, .95), gloss=.8, deep=1.5, night=.12)
     b = Building('Two Manhattan West', -4062.5, 2448.1, GRID); o = lambda w, d, r: np.concatenate([circle(sx * (w - r), sy * (d - r), r, 12, a)[:4] for sx, sy, a in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270))])
-    b.loft([(0, o(30, 22.5, 3)), (14, o(30, 22.5, 3))], foot); b.loft([(14, o(30.6, 23, 3.5)), (120, o(30.6, 23, 3.5)), (285, o(28.6, 20.6, 4.5))], skin); return b
+    b.loft([(0, o(30, 22.5, 3)), (14, o(30, 22.5, 3))], foot); b.loft([(14, o(30.6, 23, 3.5)), (120, o(30.6, 23, 3.5)), (285, o(28.6, 20.6, 4.5))], skin, None); return b
 
 
 def fifth_520():
@@ -340,8 +340,8 @@ def four_times_square():
 
 def one_penn():
     """One Penn Plaza, Kahn & Jacobs, 1972: 57 floors of solar grey glass and dark bronze aluminium, nearly black from afar, tapering in two steps, with a big light figure 1 near the top. On which sides the figure stands is a guess."""
-    wall = strong('penn1', '3a332f', '1b1d1f', '2b2623', bay=1.45, floor=3.72, kind='bands', x=(.08, .92), y=(.40, .97), gloss=.35, vary=.7); figure = strong('penn1 figure', 'cfe6ee', kind='solid', night=1.2)
-    b = modelled('One Penn Plaza', 1014387, plain(wall), least=1.5)
+    wall = strong('penn1', '35302d', '1b1d1f', '2b2623', bay=1.45, floor=3.72, kind='bands', x=(.08, .92), y=(.40, .97), gloss=.35, vary=.7); figure = strong('penn1 figure', 'cfe6ee', kind='solid', night=1.2)
+    gravel = look('penn1 gravel', '948b7b', kind='solid'); b = modelled('One Penn Plaza', 1014387, lambda z, n, c, lo, hi, a: (gravel if a > 60 and z < 215 else None) if abs(n[2]) > .6 else wall, least=1.5)   # pale gravel on the lower roofs, as on the city's aerial photo of 2024
     write(b, '1', (13.4, -16.1), (1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (-54.5, 16.5), (-1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (23.1, -3), (0, 1), 200.8, 7.5, figure, 1.3); return b
 
 
@@ -448,7 +448,7 @@ ROWS = [   # title, building number, wall, and for some: up to which height the 
     ('International Building (630 Fifth Avenue)', 1083860, rock), ('1270 Avenue of the Americas', 1083861, rock), ('One Rockefeller Plaza', 1077286, rock), ('10 Rockefeller Plaza', 1077284, rock), ('1230 Avenue of the Americas', 1077287, rock), ('75 Rockefeller Plaza', 1034512, rock), ('600 Fifth Avenue', 1034506, rock),
     ('Radio City Music Hall', 1083862, lambda: look('radio city', 'd0c4aa', '2b2e30', 'c3b69b', twin=True, bay=4.6, floor=6.4, x=(.38, .62), y=(.2, .74), deep=.35, gloss=.5, vary=.3), 9),
     # towers of the twenties and thirties, right in the city's model with all their setbacks
-    ('Navarre Building (512 Seventh Avenue)', 1014460, buff, 13), ('Bricken Casino Building (1410 Broadway)', 1015274, buff, 13), ('1400 Broadway', 1015266, buff, 13), ('1450 Broadway (Continental Building)', 1022568, buff, 13), ('10 Times Square (Bricken Textile Building)', 1022569, grey, 13), ('PENN 11', 1015175, buff, 13),
+    ('Navarre Building (512 Seventh Avenue)', 1014460, lambda: masonry('tan loft'), 13), ('Bricken Casino Building (1410 Broadway)', 1015274, buff, 13), ('1400 Broadway', 1015266, lambda: masonry('tan loft a'), 13), ('1450 Broadway (Continental Building)', 1022568, lambda: masonry('grey loft'), 13), ('10 Times Square (Bricken Textile Building)', 1022569, lambda: masonry('greybrown loft'), 13), ('PENN 11', 1015175, lambda: masonry('tan loft b'), 13),
     ('Park Central Hotel', 1024878, tan, 13), ('New York Athletic Club', 1023750, tan, 13), ('Ritz-Carlton Central Park (St. Moritz)', 1035256, tan, 13), ('Warwick Hotel', 1034786, tan, 13), ('Trump Parc (Barbizon-Plaza)', 1069595, tan, 13), ('Row NYC (Hotel Lincoln)', 1024711, tan, 13), ('Fisk Building', 1024899, grey, 13),
     ('Peninsula New York (Gotham Hotel)', 1034801, limestone, 13), ('University Club', 1034800, lambda: look('university club', 'd6c7b4', '2b2d2f', bay=4.6, floor=13.5, x=(.3, .7), y=(.16, .62), deep=.9, gloss=.5, night=.12)),
     ('Knickerbocker Hotel', 1022579, lambda: look('knickerbocker', 'ab7a66', '2c2e30', 'c4b59c', bay=2.7, floor=3.8, x=(.27, .73), y=(.2, .8), deep=.35, gloss=.55), 12, lambda: look('green copper', '7d9a8b', '2f3836', bay=4.6, floor=5, x=(.34, .66), y=(.15, .7), deep=.3)), ('Candler Building', 1024663, lambda: look('candler', 'e4ddca', '2c2f31', 'd2cab5', bay=2.2, floor=3.8, x=(.24, .76), y=(.24, .82), deep=.35, gloss=.6), 14),
@@ -502,6 +502,10 @@ def penn_2():
     wall = style('penn2', 'a9b5b9', '67777f', '8b989d', bay=1.52, floor=3.9, x=(.06, .94), y=(.2, .95), shine=.4, gloss=.94, vary=.6); under = look('pale stone', 'cfc3aa', kind='solid', night=.2)
     b = parted('PENN 2', lambda z, n, c, lo, hi, a, tag, slope: (under if tag == 'under' else None) if up(n) else wall, AREA, change=same)
     for y in range(-60, 61, 15): b.beam((37.5, y, 0), (37.5, y, 15), 1.3, under)
+    # the terrace over Seventh Avenue: pale slabs, planks and beds, about where the city's aerial photo of 2024 has them
+    slab, plank, green = look('penn2 slab', 'a39e94', kind='solid'), look('penn2 plank', '7d6148', kind='solid'), look('penn2 beds', '59603f', kind='solid'); b.faces = [(NAMES[slab], p) if not s and np.ptp(p[:, 2]) < .3 and abs(p[0, 2] - 28) < .5 else (s, p) for s, p in b.faces]
+    for k, y in enumerate(range(-52, 56, 9)):
+        b.flat(rect(30 - k % 2 * 4, y, 7, 6.5), 28.12, plank); b.box(18 + k % 3 * 5, y + 4, 6, 3.4, 28, 28.9, green, green)
     return b
 
 
@@ -594,8 +598,19 @@ def farley():
     x = 114.7; b.face([(x, -44, 4.4), (x, 45, 4.4), (x, 45, 21), (x, -44, 21)], dark); b.box(x + 2, .5, 4, 91, 20.6, 26.6, stone, stone)
     for k in range(4): b.box(x + 6 - 1.3 * k, .5, 12 - 2.6 * k, 90, 1.1 * k, 1.1 * k + 1.1, stone, stone)
     for k in range(20): b.prism(circle(x + 2.2, -42.3 + 4.505 * k, .78, 6), 4.4, 20.6, stone, False)
-    glass = style('moynihan glass', '50585a', kind='solid', shine=.03); truss = style('moynihan truss', '8e9391', kind='solid')   # where the glass roofs lie: the city's aerial photo of 2024; their curve and height by eye (the hall is 92 feet high)
+    glass = style('moynihan glass', '565b5b', kind='solid'); truss = style('moynihan truss', '8e9391', kind='solid')   # where the glass roofs lie: the city's aerial photo of 2024; their curve and height by eye (the hall is 92 feet high)
     pillow(b, 38.2, 84.6, -34, 34, 21, 7.4, 4, glass, truss); pillow(b, -7, 11.2, -13, 44.6, 20, 7, 1, glass, truss, long=False); pillow(b, -80.2, -44.8, -7.2, 7, 36.2, 1.4, 1, glass, truss)
+    # the roofs as rebuilt by 2021: a white skin and machines on the western half, dark metal slopes round the hall, terraces with beds along the edge; places from the same photo, heights of the machines by eye
+    skin, metal, grey, slab, bed = (look(n, c, kind='solid') for n, c in (('moynihan skin', 'b4b1a6'), ('moynihan metal', '4c4a4d'), ('moynihan machines', '8b8d8b'), ('moynihan slabs', '918778'), ('moynihan beds', '635844')))
+    b.faces = [(NAMES[skin if z in (31., 38.5, 32., 36.5) else slab], p) if not s and np.ptp(p[:, 2]) < .3 and (z := round(float(p[0, 2]), 1)) in (27., 31., 32., 36.5, 38.5) else (s, p) for s, p in b.faces]
+    b.loft([(28.2, [(18.9, -43.9), (101.6, -43.9), (101.6, 43.9), (18.9, 43.9)]), (32.05, [(23.7, -39.4), (97.4, -39.4), (97.4, 39.6), (23.7, 39.6)])], metal)
+    for y0, y1 in ((-39.4, -34.9), (34.9, 39.6)): b.flat([(37.8, y0), (89.2, y0), (89.2, y1), (37.8, y1)], 32.05, metal)
+    for x, y, w, d, h in ((-88, 31, 9, 7, 3.5), (-74, 31, 8, 9, 3), (-62, 28, 12, 5, 2.5), (-52, 33, 10, 8, 3.5), (-37, 27, 12, 11, 4), (-24, 28, 5, 14, 3), (-87, -32, 16, 6, 3), (-71, -25, 8, 7, 2.5), (-50, -28, 14, 6, 3.5), (-60, -33, 9, 5, 2.5), (-17, -34, 12, 8, 3)): b.box(x, y, w, d, 31, 31 + h, grey, grey)
+    b.prism([(-41, -14), (-28.5, -14), (-28.5, 19), (-41, 19)], 38.4, 41.5, grey, False)
+    for k in range(7):
+        b.box(-88 + 13 * k, 50.2, 8, 4.5, 27, 27.7, bed, bed); b.box(-88 + 13 * k, -51, 7, 4.2, 27, 27.7, bed, bed)
+        if k < 4: b.box(45 + 13.5 * k, 50.5, 8, 4.5, 27, 27.7, bed, bed); b.box(45 + 13.5 * k, -50.5, 8, 4.5, 27, 27.7, bed, bed)
+        if k < 6: b.box(-107.5, -36 + 14 * k, 4.6, 9, 27, 27.7, bed, bed)
     return b
 
 
@@ -665,7 +680,7 @@ MORE = [   # as ROWS. Outline, steps and height are the city's; colours are volu
     ('1370 Avenue of the Americas', 1034855, kept('b1633')), ('Thompson Central Park (Parker Meridien)', 1023455, kept('park lane')), ('Bryant Park Tower', 1015272, kept('epic'), 13), ('500 West 43rd Street', 1076215, kept('biltmore'), 10),
     ('The Olivia', 1013552, kept('symphony'), 12), ('420 West 42nd Street', 1087184, red, 10), ('416 West 42nd Street', 1026333, red, 10), ('Longacre House', 1085498, kept('columbus place'), 10), ('1500 Broadway', 1022610, kept('six1166')),
     ('Chelsea Landmark', 1087526, kept('ritz plaza'), 6), ('Two Worldwide Plaza', 1077841, lambda: look('worldwide', 'b58f75', '2b2f32', 'c9b9a2', bay=2.9, floor=3.95, x=(.24, .76), y=(.28, .82), deep=.3), 0, lambda: look('worldwide roof', '7da592', kind='solid', shine=.06, night=.25)),
-    ('One River Place', 1085803, flats, 9), ('The Centria', 1087455, kept('w250')), ('159 West 53rd Street', 1023166, kept('park lane')), ('114 West 47th Street', 1022667, kept('b1675')), ('530 Seventh Avenue', 1014485, buff, 13), ('Lefcourt Manhattan Building', 1080611, buff, 13),
+    ('One River Place', 1085803, flats, 9), ('The Centria', 1087455, kept('w250')), ('159 West 53rd Street', 1023166, kept('park lane')), ('114 West 47th Street', 1022667, kept('b1675')), ('530 Seventh Avenue', 1014485, lambda: masonry('brown loft b'), 13), ('Lefcourt Manhattan Building', 1080611, lambda: masonry('brown loft'), 13),
     ('Ohm', 1088120, kept('atelier')), ('311 West 39th Street', 1088523, kept('b785')), ('Novotel New York Times Square', 1024817, kept('symphony')), ('35 West 33rd Street', 1084660, kept('biltmore')),
     ('800 Avenue of the Americas', 1088723, kept('epic'), 8), ('747 Tenth Avenue', 1083800, flats), ('Abington House', 1089862, red), ('58 West 58th Street', 1035078, flats), ('1754 Broadway', 1024894, kept('ritz plaza'), 10), ('Clinton Towers', 1027057, kept('sheffield')),
 ]
@@ -737,10 +752,10 @@ def one_high_line():
 
 # ---- the lofts, hotels, housing and warehouses between the towers ----
 
-TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='775b50', rust='82695a', orange='a5826a', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
+TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='775b50', rust='82695a', orange='a2825f', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
 PLANS = dict(   # how the windows sit in the wall. sill: how light the wall between two floors is against the piers
-    loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.27, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.86),   # Garment District, 1920s: three windows between piers
-    store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.2, .84), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.9),   # stores and lofts before 1915: wide panes
+    loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.32, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.95),   # Garment District, 1920s: three windows between piers
+    store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.25, .83), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.95),   # stores and lofts before 1915: wide panes
     pier=dict(bay=2.3, floor=3.6, x=(.24, .76), y=(.26, .84), every=3, thick=.22, deep=.4, gloss=.55, vary=.8, sill=.55),   # art deco: dark metal under the windows makes upright stripes
     flat=dict(bay=2.75, floor=3.05, x=(.31, .69), y=(.24, .76), deep=.28, gloss=.55, vary=1., sill=1.),   # hotels and flats before the war: single windows
     house=dict(bay=3.3, floor=2.8, x=(.15, .85), y=(.34, .84), deep=.2, gloss=.65, vary=1., sill=1.),   # flats since the war: wide low windows
@@ -751,14 +766,16 @@ PLANS = dict(   # how the windows sit in the wall. sill: how light the wall betw
     ribbon=dict(bay=1.55, floor=3.7, kind='bands', x=(.05, .95), y=(.40, .90), deep=.12, gloss=.8, vary=.9, sill=.35),   # offices of the fifties and sixties
 )
 SOOT = dict(loft=.64, pier=.68, store=.74, works=.78, flat=.76, punched=.8, house=.9)   # a hundred years of city air: from above the Garment District is brown and grey rather than cream
-SHADES = dict(a=(.79, .77, .74), b=(1.13, 1.14, 1.16))   # the same brick, but dirtier and warmer, or cleaned
+SHADES = dict(a=(.79, .77, .74), b=(1.13, 1.14, 1.16), g=(1.07, 1., .90))   # the same brick, but dirtier and warmer, or cleaned; g: golden, for buff and sand-coloured brick
+COMMON = ('a07a5a', '8f6d54')   # the cheap brick of roof houses, for lifts, tanks and stairs: often more orange than the fronts below
+PANES = dict(loft='262b2f', store='262b2f')   # steel windows with many bars, which from the air make the dark of the glass a little lighter
 SIDES = ('6f6252', '685446', '7d7363', '61564a', '877b68')   # common brick on walls that stand against a neighbour
 
 
 def masonry(what):
     """A wall from the two tables above, as 'tone plan'."""
     if what in NAMES: return what
-    tone, plan, *own = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = shone(TONES[tone], lambda m: m * SOOT.get(plan, 1) * np.array(SHADES.get(''.join(own), (1, 1, 1)))); return strong(what, c, '1b2024', shone(c, lambda m: m * s) if s < 1 else None, **k)
+    tone, plan, *own = what.split(); k = dict(PLANS[plan]); s = k.pop('sill'); c = shone(TONES[tone], lambda m: m * SOOT.get(plan, 1) * np.array(SHADES.get(''.join(own), (1, 1, 1)))); return strong(what, c, PANES.get(plan, '1b2024'), shone(c, lambda m: m * s) if s < 1 else None, **k)
 
 
 OWN_WALLS = {
@@ -829,7 +846,7 @@ def stage(b, wall, what, bin_):
     if k < 3: return
     tone, plan, *_ = what.split(); own = PLANS[plan]; high = own['floor'] * (2 if k > 7 else 1); name = f'{tone} {plan} ' + ('arcade' if k > 7 else f'top {int(k > 5)}')
     if name not in NAMES:
-        c = np.array(rgb(shone(TONES[tone], lambda m: m * SOOT[plan]))); stone = np.array(rgb('b7ab97')) * .8; mix = lambda t: ''.join(f'{round(255 * v ** (1 / 2.2)):02x}' for v in c + (stone - c) * t); t = .35 if 5 >= k else .7
+        c = np.array(rgb(shone(TONES[tone], lambda m: m * SOOT[plan]))); stone = np.array(rgb('b7ab97')) * .8; mix = lambda t: ''.join(f'{round(255 * v ** (1 / 2.2)):02x}' for v in c + (stone - c) * t); t = .3 if 5 >= k else .55
         strong(name, mix(t), '1b2024', mix(min(t + .2, .9)), **{**{q: v for q, v in own.items() if q != 'sill'}, **(dict(bay=2.6, floor=high, x=(.2, .8), y=(.14, .84), every=0, thick=0., deep=.5) if k > 7 else dict(y=(.12, .82)))})
     id_, faces = NAMES[wall], []
     for s, p in b.faces:
@@ -843,7 +860,7 @@ def stage(b, wall, what, bin_):
 def loft(title, bin_, what, low=0, against=''):
     """One of the many: outline, steps and height are the city's (3-D model of 2014), tone and plan by hand after the colour the map read from the air, the year and what I know of it. against: the sides (n, e, s, w in the building's own axes) that stand against a neighbour, worked out from the outlines next door; there the wall is common brick with a few odd windows."""
     plan = what.split()[-1]
-    if what[0] != '=' and what not in OWN_WALLS and plan in SOOT and len(what.split()) == 2: what += ('', '', ' a', ' a', ' b')[bin_ * 7 % 5]   # made up: no two bricks from the same kiln
+    if what[0] != '=' and what not in OWN_WALLS and plan in SOOT and len(what.split()) == 2: what += ' g' if what.split()[0] in ('buff', 'sand') and plan in ('loft', 'pier', 'flat') and bin_ * 11 % 7 < 2 else ('', '', ' a', ' a', ' b')[bin_ * 7 % 5]   # made up: no two bricks from the same kiln
     wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_); faces = ringed(faces)
     if bin_ in HIGH:
         faces, z = [], 0
@@ -857,7 +874,7 @@ def loft(title, bin_, what, low=0, against=''):
     def side(n, m): return any(w in against and v for w, v in (('e', n[0] ** 2 > .9 and m[0] > hi_[0] - 1.6), ('w', n[0] ** 2 > .9 and m[0] < lo_[0] + 1.6), ('n', n[1] ** 2 > .9 and m[1] > hi_[1] - 1.6), ('s', n[1] ** 2 > .9 and m[1] < lo_[1] + 1.6)))
     b = dressed(title, faces, c, lambda z, n, m, lo, hi, a: None if abs(n[2]) > .6 else blank if blank and side(n, m) else base if low and hi < low + .2 else wall, GRID, 5 if bin_ == 1085873 else 1.5, [low] if low else [])   # the Sofitel's round front comes in 1,900 triangles, too many
     if (plan in ('loft', 'store', 'pier') or bin_ in ARCADES) and what[0] != '=' and what not in OWN_WALLS: stage(b, wall, what, bin_)
-    b = topped(b)
+    b = topped(b, common=COMMON[bin_ % 2] if plan in SOOT and what[0] != '=' and bin_ * 13 % 9 < 5 else None)   # made up: which ones
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
         if level > 12: cornice(b, level, {NAMES[f'side {k}'] for k in SIDES if f'side {k}' in NAMES})
@@ -888,7 +905,7 @@ def west_52nd_525():
 
 
 PITCHED = {   # sloping roofs, whose colour is on the city's aerial photo of 2016: green copper, slate, tiles
-    '260 West 37th Street': '84a89e', 'Warwick Hotel': '7c988f', 'Candler Building': '67807a', 'Fisk Building': '7b8c86', 'Park Central Hotel': '7d8985', '875 Avenue of the Americas': '484b50', 'Ritz-Carlton Central Park (St. Moritz)': '8a6a5c'}
+    '260 West 37th Street': '7f9c94', 'Warwick Hotel': '7c988f', 'Candler Building': '67807a', 'Fisk Building': '7b8c86', 'Park Central Hotel': '7d8985', '875 Avenue of the Americas': '484b50', 'Ritz-Carlton Central Park (St. Moritz)': '8a6a5c'}
 
 
 def pitched(b):
@@ -910,11 +927,72 @@ def mcalpin(b):
     return b
 
 
+def martinique(b):
+    """The steep green copper roof of the Hotel Martinique (Henry Hardenbergh, 1900 and 1910) along Broadway and 32nd Street: where it lies is on the city's aerial photo of 2016, foot and top are the city's model's flat steps joined; windows in two rows, by eye."""
+    if not b.name.startswith('Martinique'): return b
+    copper, stone, glass = (NAMES[look(*k, kind='solid')] for k in (('pitched 5c7d76', '5c7d76'), ('martinique stone', 'a89d8a'), ('martinique glass', '23282b'))); low, high = 51., 65.7; m = np.array([b.x, b.y])
+    O = np.array([(-3209.5, 2063), (-3212.6, 2037.6), (-3211.5, 2034.2), (-3180.3, 2016.9)]) - m; I = np.array([(-3205.8, 2062), (-3208.8, 2038.3), (-3208.1, 2036.7), (-3178.4, 2020.3)]) - m; back = np.array([(-3201.9, 2061), (-3203.3, 2050.2), (-3207.2, 2050.5)]) - m; keep = []; wall = None
+    def on(q, a, c): return abs((c[0] - a[0]) * (q[1] - a[1]) - (c[1] - a[1]) * (q[0] - a[0])) / np.hypot(*(c - a)) < .6
+    def add(id_, p, out):
+        p = np.array(p, float); n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); b.faces.append((id_, p if n @ np.array(out, float) > 0 else p[::-1]))
+    for id_, p in b.faces:
+        z = p[:, 2]; mid = p[:, :2].mean(0)
+        if np.ptp(z) < .2 and abs(z[0] - 60.8) < .3 and len(p) > 9: continue
+        if abs(z.max() - 60.8) < .3 and z.min() < 40 and (any(on(mid, a, c) and np.ptp(z) for a, c in zip(O, O[1:])) or np.hypot(*(mid - O[0])) < 5 or np.hypot(*(mid - O[-1])) < 3): p = np.c_[p[:, :2], np.where(z > 60, low, z)]; wall = id_
+        keep.append((id_, p))
+    b.faces[:] = keep
+    for a, c, e, f in zip(O, O[1:], I, I[1:]):
+        n = np.array([-(c - a)[1], (c - a)[0]]); n = n / np.hypot(*n); n = n if n @ (a - e) > 0 else -n; add(copper, [(*a, low), (*c, low), (*f, high), (*e, high)], (*n, .3)); g, h = a + n * .7, c + n * .7
+        add(stone, [(*a, low), (*c, low), (*h, low), (*g, low)], (0, 0, 1)); add(stone, [(*g, low - 1.1), (*h, low - 1.1), (*h, low), (*g, low)], (*n, 0)); l = np.hypot(*(c - a)); u = (c - a) / l; k = 3.7 / (high - low)
+        if l < 9: continue
+        for z, tall, wide, front in ((low + .3, 4., 1.9, stone), (low + 5.8, 3.2, 1.5, copper)):
+            for s in np.arange(2.4 + (z > low + 1) * 1.2, l - 2, 3.4):
+                q = a + u * s - n * ((z - low) * k - .1); r = q - n * (tall * k + .2); v = u * wide / 2; w = v * .62
+                add(front, [(*(q - v), z), (*(q + v), z), (*(q + v), z + tall), (*(q - v), z + tall)], (*n, 0)); add(copper, [(*(q - v), z + tall), (*(q + v), z + tall), (*(r + v), z + tall), (*(r - v), z + tall)], (0, 0, 1)); x = q + n * .04; add(glass, [(*(x - w), z + .7), (*(x + w), z + .7), (*(x + w), z + tall - .6), (*(x - w), z + tall - .6)], (*n, 0))
+                for o in (-1, 1): add(copper, [(*(q + o * v), z), (*(q + o * v), z + tall), (*(r + o * v), z + tall)], (*(o * u), 0))
+    add(0, [(*p, high) for p in (I[0], *back)], (0, 0, 1)); add(wall, [(*O[0], low), (*I[0], high), (*back[0], high), (*back[0], low)], (0, 1, 0)); add(wall, [(*O[-1], low), (*I[-1], low), (*I[-1], high)], (*(O[-1] - O[-2]), 0)); return b
+
+
+def rounded(ring, r):
+    """An outline with round corners."""
+    g = shapely.Polygon(ring); g = g.buffer(-r, join_style='mitre').buffer(r, quad_segs=3); return np.array(shapely.simplify(g, .05).exterior.coords)[:-1]
+
+
+def newest():
+    """Towers since 2013 that the city's model lacks; they stood there as plain blocks in invented brick. Outline and height are volunteers' and the city's, year, use and architect from the city's tax lots and the news; walls after the kind of house, and where I know nothing more, by guess."""
+    casoni = strong('casoni', 'a89b84', '474f53', '8d816d', bay=1.5, floor=3.4, x=(.05, .95), y=(.16, .96), shine=.25, gloss=.9, vary=.6); blue = strong('casoni base', '55656e', '34434b', '46555e', bay=1.5, floor=4.6, x=(.04, .96), y=(.1, .97), shine=.35, gloss=.95, vary=.4)
+    pendry = strong('pendry', '4b3d33', '2b2f33', '3c3129', bay=1.5, floor=3.5, x=(.12, .88), y=(.1, .95), shine=.3, gloss=.95, vary=.5); store = strong('west 29th 155', '9f9d97', '2b3034', bay=5.5, floor=4., x=(.36, .64), y=(.3, .7), deep=.2, gloss=.6, vary=.8)
+    plank = look('penn2 plank', '7d6148', kind='solid'); grid = {k: masonry(k) for k in ('tan grid', 'grey grid', 'greybrown grid', 'grey ribbon', 'dark ribbon', 'steel ribbon')}; gravel, metal = look('new roof', '96928a', kind='solid'), look('new roof metal', '7f8283', kind='solid'); out = []
+    def tower(name, x, y, *tiers):
+        b = Building(name, x, y, GRID); out.append(b)
+        for ring, low, high, wall, *r in tiers: ring = rounded(ring, r[0]) if r else ring; b.prism(ring, low, high + .9, wall, False); b.flat(ring, high, gravel)   # the aerial photo still shows what stood there before
+        c = shapely.Polygon(ring).representative_point(); b.box(c.x, c.y, 5.5, 4.5, high, high + 3.4, metal, gravel); b.box(c.x + 5, c.y + 1, 2.6, 2.6, high, high + 1.8, metal, gravel); return b
+    a = [(-2.3, 15.1), (-2.1, .3), (-14.2, .1), (-14, -15.6), (16.4, -15.2), (16.1, 15.3)]   # C3D Architecture, topped out in 2025: four curving volumes in champagne-coloured metal and glass over a blue glass base; where one ends and the next begins is a guess
+    tower('Casoni (989 Sixth Avenue)', -3114.1, 2404.1, (a, 0, 22, blue), ([(-1.5, 14.3), (-1.5, -.6), (-13.4, -.6), (-13.4, -14.9), (15.7, -14.5), (15.4, 14.5)], 22, 128, casoni, 3.), ([(0, 13), (0, -2), (-12, -2), (-12, -13.6), (15, -13.6), (15, 13)], 128, 186, casoni, 3.), ([(1, 11), (1, -3), (-8, -3), (-8, -12.4), (14, -12.4), (14, 11)], 186, 226, casoni, 3.), ([(3, 8), (3, -10), (12.5, -10), (12.5, 8)], 226, 239.3, casoni, 3.))
+    tower('Holiday Inn (585 Eighth Avenue)', -3529.5, 2808.1, ([(0, -10.7), (14.4, -10.6), (14.4, 5), (-3.2, 4.9), (-3.2, 19.6), (-11.2, 19.5), (-11, -13.9), (.1, -13.8)], 0, 112, grid['greybrown grid']), ([(-10, -9), (4, -9), (4, 4), (-10, 4)], 112, 118.2, grid['greybrown grid']))   # Gene Kaufman, 2015
+    tower('711 Seventh Avenue', -2868.2, 3274.5, ([(-19.9, -14.8), (16.2, -14.6), (16.2, 14.3), (3.8, 15.2), (3.8, .2), (-20, .1)], 0, 113.6, grid['steel ribbon']))
+    tower('220 West 41st Street', -3261.6, 2844.1, ([(-12.7, -15.1), (12.9, -14.9), (12.7, 15.2), (-13, 15)], 0, 86, grid['grey grid']), ([(-6, -9), (7, -9), (7, 9), (-6, 9)], 86, 90, grid['grey grid']))
+    tower('221 West 29th Street', -3686.5, 2044.6, ([(-10.9, 15), (-10.8, -15), (11, -14.9), (10.7, 15.1)], 0, 60, grid['tan grid']))
+    t = np.radians(GRID); grown = lambda x, y, *p: (np.array(p) - (x, y)) @ np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]); back = (-3534.5, 1974.5), (-3568.8, 1989.8); at = -3556.5, 1974
+    b = tower('155 West 29th Street', *at, *((grown(*at, p, *back, q), low, high, store) for low, high, p, q in ((0, 26, (-3545.1, 1948.9), (-3580.5, 1968.4)), (26, 42, (-3542.5, 1954.6), (-3577.4, 1973.9)), (42, 51, (-3541.2, 1957.7), (-3575.9, 1976.8)), (51, 60, (-3539.7, 1960.5), (-3574.4, 1979.6)), (60, 67.9, (-3538.5, 1963.6), (-3572.8, 1982.5)))), ([(-12, 5.4), (10, 5.4), (10, 9.3), (-12, 9.3)], 67.9, 71, store))   # every step of it is on volunteers' maps
+    for y in (-2.6, 1.4, 3.6): b.flat(rect(0, y, 33, 1.5), 60.1 if y < 0 else 68, plank)   # white roofs with strips of planks, as on the city's photo
+    tower('112 West 25th Street', -3610.3, 1589.1, ([(-13.2, 10.5), (-13.1, -10.8), (13.2, -10.5), (13.1, 10.6)], 0, 137.2, grid['dark ribbon']))
+    tower('113 West 24th Street', -3628, 1564, ([(-9, 6), (-9, -9.8), (13, -9.6), (13, 5.5)], 0, 128, grid['grey ribbon']), ([(-4, 4), (-4, -7), (9, -7), (9, 4)], 128, 133, grid['grey ribbon']))
+    tower('509 West 38th Street', -4054.7, 3070., ([(19.2, -14.9), (18.9, 15.3), (-19.3, 15), (-19, -15.2)], 0, 106, grid['grey grid']), ([(10, -8), (10, 8), (-12, 8), (-12, -8)], 106, 111.9, grid['grey grid']))
+    tower('577 Ninth Avenue', -3652.5, 3143.3, ([(22.7, 21.9), (-15.3, 21.7), (-15.2, 3.2), (-7.6, 3.2), (-7.5, -25.4), (22.7, -24.9)], 0, 105, grid['greybrown grid']), ([(12, 14), (-4, 14), (-4, -8), (12, -8)], 105, 110.6, grid['greybrown grid']))
+    at = -3010.5, 2797   # the city's model has only the thin eastern part of this one; the L of its roof is on the photos of 2016 and 2024
+    top = grown(*at, (-3025.5, 2797), (-3010.8, 2789.2), (-3013.4, 2787.4), (-3007, 2783.7), (-3000.5, 2796.6), (-3019.4, 2807.1)); tower('136 West 42nd Street', *at, (grown(*at, (-3025.5, 2797), (-3007, 2783.7), (-2995, 2805.2), (-3014.8, 2816.2)), 0, 27.1, kept('orion')()), (top, 27.1, 117, kept('orion')()), (np.array(top) * .93, 117, 123.4, metal))
+    t = np.linspace(0, 2 * np.pi, 28, False); c = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .45, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** .45; k = 1 + .03 * np.cos(t * 7)   # SOM, 2021: a tower with waving walls of glass and dark stone; the waves are by eye
+    tower('Pendry Manhattan West (438 West 33rd Street)', -4096.8, 2571.6, (np.c_[c[0] * 11.7 * k, c[1] * 13.4 * k], 0, 85.6, pendry))
+    for b in out: b.thrifty = b.name[:6] not in ('Casoni', 'Pendry')   # the plainer ones share walls and ground floors with others like them, see thrifty() in build.py
+    return out
+
+
 def west_34th_255():
     """The hotel at 255 West 34th Street, Stonehill Taylor, topped out in 2023: a slim slab whose upper part reaches out over its neighbour, with windows in frames that stand out from the wall. Outline and height are the city's and volunteers'; the grey of the frames, the pale blank side in the west and where the overhang begins are guesses."""
     wall = strong('west 34th 255', '6e6c69', '1d2327', '5a5855', bay=3.4, floor=3.3, x=(.12, .88), y=(.1, .88), deep=.45, gloss=.8, vary=.9); blank = strong('west 34th 255 side', '8f8b84', kind='solid'); b = Building('255 West 34th Street', -3580., 2450., GRID)
-    b.prism([(8.3, 13.4), (-9.5, 13.4), (-9.5, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 0, 30, wall); b.prism([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 30, 121, lambda a: blank if 170 < a < 190 else wall, floor=blank)
-    b.box(-6, 4, 9, 9, 121, 125.5, blank); return b
+    b.prism([(8.3, 13.4), (-9.5, 13.4), (-9.5, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 0, 30, wall); b.prism([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 30, 122, lambda a: blank if 170 < a < 190 else wall, False, floor=blank); b.flat([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 121, look('new roof', '96928a', kind='solid'))
+    b.box(-6, 4, 9, 9, 121, 125.5, blank, blank); return b
 
 
 def the_cortland():
@@ -971,7 +1049,7 @@ LOFTS = [
     ('Times Square Hotel', 1024703, 'sand flat', 12, 'nw'), ('546 Fifth Avenue', 1082895, '=b888', 0, 'nw'), ('259 Tenth Avenue', 1012384, 'grey works', 0), ('7 West 55th Street', 1034827, 'red flat', 10, 'n'),
     ('500 Eighth Avenue', 1014421, 'brown loft', 14, 'e'), ('330 West 38th Street', 1013627, 'sand loft', 14, 'ews'), ('1040 Avenue of the Americas', 1016034, 'tan loft', 14, 'en'),
     ('Paramount Hotel', 1024737, 'tan flat', 14, 'ew'), ('10 West 55th Street', 1091728, '=w250', 0, 'ew'), ('250 West 39th Street', 1014489, 'greybrown loft', 14, 'ews'), ('559 West 26th Street', 1012389, 'sand works', 0, 'e'),
-    ('1001 Avenue of the Americas', 1015255, 'greybrown loft', 14, 'nw'), ('The Osborne', 1024903, 'dark flat', 12, 'w'), ('136 West 42nd Street', 1022578, '=orion', 0, 'ew'),
+    ('1001 Avenue of the Americas', 1015255, 'greybrown loft', 14, 'nw'), ('The Osborne', 1024903, 'dark flat', 12, 'w'),
     ('239 West 39th Street', 1014499, 'rust works', 0, 'enw'), ('160 West 36th Street', 1015234, 'dark grid', 0, 's'), ('550 Eighth Avenue', 1014453, 'greybrown loft', 14, 'en'), ('1697 Broadway', 1024838, 'brown loft', 14, 'nw'),
     ('526 West 26th Street', 1012386, 'buff works', 0, 'e'), ('338 West 36th Street', 1090378, 'brown grid', 0, 's'), ('204 West 36th Street', 1083621, 'tan pier', 10, 'ews'), ('237 West 54th Street', 1089437, '=link', 0, 'ew'),
     ('575 Eighth Avenue', 1013644, 'red loft', 14, 'w'), ('330 Seventh Avenue', 1014264, 'greybrown loft', 14), ('19 West 34th Street', 1015873, 'buff store', 0), ('40 Central Park South', 1080443, 'white house', 7, 'ew'),
@@ -1169,7 +1247,7 @@ def six_1301():
 
 def nelson():
     """Nelson Tower, 450 Seventh Avenue, H. Craig Severance, 1931: brown-grey brick piers with the windows in dark upright stripes between them, and white terracotta at the top. Where the white begins is by eye."""
-    wall = strong('nelson', '7d6f5e', '1c1f22', '2c2825', bay=2.3, floor=3.5, x=(.30, .74), y=(.2, .84), deep=.4, gloss=.45, vary=.8); crown = strong('nelson crown', 'bfbab0', '24282b', '8f8b84', bay=2.3, floor=4.4, x=(.30, .72), y=(.16, .86), deep=.4, gloss=.4, vary=.6); foot = masonry('lime store')
+    wall = strong('nelson', '857660', '1c1f22', '2c2825', bay=2.3, floor=3.5, x=(.30, .74), y=(.2, .84), deep=.4, gloss=.45, vary=.8); crown = strong('nelson crown', 'bfbab0', '24282b', '8f8b84', bay=2.3, floor=4.4, x=(.30, .72), y=(.16, .86), deep=.4, gloss=.4, vary=.6); foot = masonry('lime store')
     return modelled('Nelson Tower', 1014408, lambda z, n, c, lo, hi, a: None if up(n) else foot if hi < 13 else crown if lo > 149 else wall, cuts=[12.5, 149.5], least=2)
 
 
@@ -1180,11 +1258,26 @@ def hilton():
 
 
 def fifteen_penn():
-    """The Hotel Pennsylvania, 1919, was torn down in 2023, and nothing has been built in its place yet (November 2026). The city's list still has it. Here: its lot, of gravel, behind a fence of boards; the lot is as large as the hotel was, colour and height of the fence are guesses."""
+    """The Hotel Pennsylvania, 1919, was torn down in 2023, and nothing has been built in its place yet (November 2026). The city's list still has it. Here: its lot with what is left of the cellars, behind a fence of boards; the lot is as large as the hotel was, colour and height of the fence are guesses."""
     lot = strong('empty lot', '8b857a', kind='solid'); fence = strong('site fence', '3f5a49', kind='solid'); b = Building('15 Penn Plaza (empty lot)', *Model.read(1015191)[2], GRID); p = np.array(shapely.simplify(max(shapely.get_parts(Model.read(1015191)[1]), key=shapely.area).minimum_rotated_rectangle, .5).exterior.coords)[:-1, :2]
     q = (p - (b.x, b.y)) @ b.R.T; x0, y0 = q.min(0); x1, y1 = q.max(0); ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    b.flat(ring, .12, lot)
+    b.flat(ring, .12, lot); slab, pit, brick = (look(*k, kind='solid') for k in (('new roof', '96928a'), ('empty lot pit', '57514a'), ('empty lot brick', '736e69'))); there = lambda *q: (np.array([(-3499 + u / 8.83, 2246 - v / 8.83) for u, v in q]) - (b.x, b.y)) @ b.R.T   # what is left of the cellar floors, from the city's photo of 2024 (u, v: its pixels), roughly
+    for q, z, tone in ((((455, 115), (655, 215), (700, 300), (610, 390), (440, 310), (270, 175), (330, 40)), .2, slab), (((300, 300), (440, 318), (600, 398), (850, 520), (860, 690), (830, 740), (700, 690), (560, 730), (350, 620), (290, 470)), .2, slab), (((530, 205), (595, 240), (550, 350), (500, 320)), .28, pit), (((625, 250), (700, 290), (650, 350), (620, 385), (565, 355)), .28, pit),
+        (((250, 215), (400, 312), (296, 302), (235, 350), (290, 400), (285, 560), (250, 560), (120, 500), (130, 390)), .2, pit), (((930, 405), (1090, 475), (1010, 650), (872, 570)), .2, pit), (((690, 385), (850, 460), (830, 520), (690, 450)), .28, pit), (((330, 50), (430, 95), (425, 180), (310, 130)), .28, brick), (((880, 640), (960, 700), (930, 780), (860, 720)), .2, brick)): b.flat(there(*q), z, tone)
+    for i in range(9):
+        for j in range(8):   # the holes of the hotel's columns; their raster is by eye
+            u, v = 330 + i * 62 + j * 4, 330 + i * 31 + j * 44 - i * 2
+            if (i * 7 + j * 5) % 9 > 1 and shapely.Polygon([(300, 300), (440, 318), (600, 398), (850, 520), (860, 690), (830, 740), (700, 690), (560, 730), (350, 620), (290, 470)]).contains(shapely.Point(u, v)): m = there((u, v))[0]; b.flat(rect(*m, 1.5, 1.5), .28, pit)
+    for u, v, w, d, h, tone in ((302, 272, 6, 2.5, 2.7, slab), (330, 208, 6, 2.5, 2.7, brick), (650, 360, 5, 3.2, 3, pit)): m = there((u, v))[0]; b.box(*m, w, d, .1, h, tone, tone)
     for i in range(4): u, v = ring[i], ring[(i + 1) % 4]; b.face([(*u, 0), (*v, 0), (*v, 2.6), (*u, 2.6)], fence); m = np.array([(x0 + x1) / 2, (y0 + y1) / 2]); k = lambda w: np.array(w) + np.sign(m - w) * .12; b.face([(*k(v), .12), (*k(u), .12), (*k(u), 2.6), (*k(v), 2.6)], fence)
+    return b
+
+
+def corner_lot():
+    """Eighth Avenue and 34th Street, north-east corner: the small old houses are gone, on the city's photo of 2024 there is a bare paved lot. Outline from that photo; the fence is a guess."""
+    c = np.array([-3629.6, 2476.7]); b = Building('Empty lot, Eighth Avenue and 34th Street', *c, GRID); ring = (np.array([(-3636.4, 2497.9), (-3649.4, 2469.6), (-3622.8, 2456), (-3609.6, 2483.2)]) - c) @ b.R.T; fence = look('site fence', '3f5a49', kind='solid')
+    b.flat(ring, .12, look('empty lot pit', '57514a', kind='solid'))
+    for u, v in zip(ring, np.roll(ring, -1, 0)): k = lambda w: w * .995; b.face([(*u, 0), (*v, 0), (*v, 2.4), (*u, 2.4)], fence); b.face([(*k(v), .12), (*k(u), .12), (*k(u), 2.4), (*k(v), 2.4)], fence)
     return b
 
 
@@ -1206,4 +1299,4 @@ ASIS = ('New York Public Library', 'Radio City Music Hall', 'International Build
 
 def buildings():
     all_ = [f() for f in SPECIAL] + [tower(*r) for r in ROWS] + [tower(*r) for r in MORE] + [block(*r) for r in BLOCKS] + [f() for f in LATER]
-    return [mcalpin(pitched(b)) for b in [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [the_bryant(), the_cortland(), west_34th_255(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]]
+    return [martinique(mcalpin(pitched(b))) for b in [b if b.name.startswith(ASIS) else party(topped(b)) for b in all_] + [corner_lot(), the_bryant(), the_cortland(), west_34th_255(), *newest(), west_52nd_525(), moma_tower(), six_1345(), six_1301(), hilton(), nelson(), fifteen_penn(), astor_plaza()] + [loft(*r) for r in LOFTS]]

@@ -114,7 +114,8 @@ def ring(q):
 
 def models(W, G, high, year):
     """The roofs of the houses that the city's model of 2014 knows and that still have that height: {number: [(corners, feet, height)]}."""
-    os.environ['PHOTO_WORK'] = W; from gather import pieces; from model import AREAS, ground, read; from roofs import tidy; best, out = np.full(len(G), .7), {}
+    os.environ['PHOTO_WORK'] = W; sys.path.insert(0, HERE); sys.modules.pop('roofs', None)   # tools/photo has a roofs.py, too
+    from roofs import tidy; from gather import pieces; from model import AREAS, ground, read; best, out = np.full(len(G), .7), {}
     for area in AREAS:
         if not os.path.exists(f'{W}/shapes/da{area}.npz'): read(area)
         P, n, base, top, _, _ = ground(area); P = shapely.from_wkb(P); i, j = shapely.STRtree(P).query(G, predicate='intersects'); both = shapely.area(shapely.intersection(G[i], P[j])); share = both / (shapely.area(G[i]) + shapely.area(P[j]) - both); off = np.abs(top[j] - base[j] - high[i]); ok = (share > .7) & ((off < np.maximum(3.5, .15 * high[i])) | (year[i] < 2013) & (off < np.maximum(8, .35 * high[i])))

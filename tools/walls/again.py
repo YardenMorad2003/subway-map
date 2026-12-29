@@ -109,7 +109,7 @@ def real(b, s, e, c, luck):
     red = ~soft & ((fam == 0) | (fam < 0) & (rg > .42) & (l < .26)); tan = ~soft & ((fam == 2) | (fam < 0) & (rg > .12) & (rb > .28) & ~red); dark, brown = ~soft & (fam == 1), ~soft & (fam == 5)
     w = SEEN[b, s, 1]; k = np.where(D.h.values[b] > 20, .85, .45) * w / (w + 8); show = (LOOK[b, s, 1, 1] - (np.c_[C.SHOWN[e], np.ones(len(b))] @ C.MODEL[1][0])[:, 1]) / .045; g = np.random.default_rng(11).normal(size=(len(D), 2))[b]; g[:, 0] = .7 * luck.clip(-1.5, 2.5) / 1.2 + .5 * g[:, 0]   # houses of a row are nearly alike
     t = norm.cdf(k * show.clip(-2.5, 2.5) + np.sqrt(1 - k * k) * g[:, 0]); old = (D.year.values[b] < 1940) & (D.year.values[b] > 1700); calm = np.where(s == 0, .84, 1) * np.where(old, .9, 1)
-    a = np.select([red, tan, dark, brown], [.50 + .56 * t, .15 + .24 * t, .18 + .34 * t, .40 + .26 * t], rg) * np.where(red | tan | dark | brown, calm, 1); z = np.select([red, tan, dark, brown], [1.25 * a + .03 + .07 * g[:, 1], .42 + .62 * t + .06 * g[:, 1], 1.45 * a + .06, 1.25 * a + .10], rb)
+    a = np.select([red, tan, dark, brown], [.44 + .56 * t, .18 + .27 * t, .18 + .34 * t, .38 + .26 * t], rg) * np.where(red | tan | dark | brown, calm, 1); z = np.select([red, tan, dark, brown], [1.5 * a + .02 + .07 * g[:, 1], 1.95 * a + .08 + .06 * g[:, 1], 1.5 * a + .06, 1.5 * a + .08], rb)
     m = red | tan | dark | brown; l = np.where(red, np.clip(l, .06, .175), l); n = np.stack([np.ones(len(b)), np.exp(-a), np.exp(-z)], 1); n = n / (n @ LUM)[:, None] * l[:, None]; return np.where(m[:, None], np.clip(n, .004, 1) ** (1 / 2.2) * 255, c)
 
 
