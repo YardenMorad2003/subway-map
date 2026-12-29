@@ -126,9 +126,8 @@ export class Things {
   /** Has the two shapes of a kind made when the first of them comes into view. */
   kind(q) { return this.wanted[q] ||= Promise.all([made('thing', q, false), made('thing', q, true), BEST[q] && made('thing', q, 2)]).then(s => this.show(q, ...s)).catch(e => { console.warn(`No ${KINDS[q].name}`, e); }); }
   show(q, rough, fine, best) {
-    // `of`: a mesh whose lists this one shares. Never two geometries from the same shape: the first to reach the graphics card gives the lists back, and the other draws nothing.
-    const make = (s, most, of) => {
-      const g = of ? new THREE.InstancedBufferGeometry() : geometry(s, new THREE.InstancedBufferGeometry()); if (of) { for (const k of ['position', 'normal', 'tint']) g.setAttribute(k, of.geometry.attributes[k]); g.setIndex(of.geometry.index); g.boundingSphere = of.geometry.boundingSphere; } g.attributes.tint.normalized = true;
+    const make = (s, most, as) => {   // `as`: a mesh of the same shape. Its buffers are used again, not made anew: maker.js empties the numbers of a shape once the graphics card has them, so a second set would come out empty
+      const g = as ? new THREE.InstancedBufferGeometry() : geometry(s, new THREE.InstancedBufferGeometry()); if (as) { for (const [k, a] of Object.entries(as.geometry.attributes)) if (!a.isInstancedBufferAttribute) g.setAttribute(k, a); g.setIndex(as.geometry.index); g.boundingSphere = as.geometry.boundingSphere; } g.attributes.tint.normalized = true;
       for (const [name, List, unit] of [['spot', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
     }, far = make(rough, FAR), k = this.kinds[q] = { near: make(fine, NEAR), far, best: best ? make(best, 96) : null, cast: make(rough, NEAR + 96, far) }; k.far.customDepthMaterial = k.cast.customDepthMaterial = this.cast; k.far.castShadow = k.cast.castShadow = true;
