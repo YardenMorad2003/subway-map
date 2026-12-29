@@ -64,6 +64,8 @@ const SWING = [
   { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
   { name: 'Lincoln Highway, Hackensack River', a: [-12629, -272.5], b: [-12548.5, -303.5], h: 8.2, half: 12.4, top: [10, 10], lift: 50, clear: 1, paint: '#6f7f78' },   // in raised.json; `clear`: no plain piers between the towers
   { name: 'Ninth Street, Gowanus Canal', a: [-3942.6, -6195.8], b: [-3909.4, -6215.7], h: 3.2, half: 8, top: [1.3, 1.3], lift: 21, deck: 1, paint: '#7d8f96' },   // under the subway's viaduct; the street is flat in the data, so the span's deck is drawn here (`deck`). Place read off a top view of the map
+  { name: 'Third Street, Gowanus Canal', tile: '-4_-7', a: [-3324.2, -5753], b: [-3292.1, -5765.3], h: 3.4, half: 7.5, top: [1.2, 1.2], plain: 1, deck: 1, paint: '#5d7a66' },   // `tile`: its own square has no raised road, so a neighbour's draws it; `plain`: low girders only
+  { name: 'Carroll Street, Gowanus Canal', tile: '-4_-7', a: [-3254.7, -5610], b: [-3226.1, -5621.9], h: 3.2, half: 5.5, top: [1.2, 1.2], plain: 1, deck: 1, wood: 1, paint: '#3f6f8a' },   // the old sliding bridge: a wooden deck between low blue girders
   { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, clear: 1, paint: '#737d78' },
   // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
   { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
@@ -72,7 +74,7 @@ const SWING = [
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
-  if (r.deck) { g.color('#4b4b49', CONCRETE); g.bar(spot(-3, 0, r.h - .4), spot(L + 3, 0, r.h - .4), r.half * 2, .7, null, true, false); }
+  if (r.deck) { g.color(r.wood ? '#6e5a44' : '#4b4b49', CONCRETE); g.bar(spot(-3, 0, r.h - .4), spot(L + 3, 0, r.h - .4), r.half * 2, .7, null, true, false); }
   if (r.leaf) {
     const box = (s, o, lo, hi, w, d, c, made, shade) => { g.color(c, made, shade); g.bar(spot(s, o, lo), spot(s, o, hi), w, d, fwd, true, false); };
     for (const [s0, q] of [[0, -1], [L, 1]]) { const s = s0 + q * 5.5, W = r.half * 2 + 7;
@@ -105,6 +107,7 @@ function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
       g.bar(spot(s0 + q * 5.1, 0, -1), spot(s0 + q * 5.1, 0, min(4, r.h - 2)), r.half * 2 + 5, 13, fwd, true, false); }
     return;
   }
+  if (r.plain) return;
   g.color('#8d887d', CONCRETE); const m = 8, R = min(r.half, 8.5); for (let k = 0; k < m; k++) { const a = k / m * 2 * Math.PI, b = (k + 1) / m * 2 * Math.PI, c = (u, h) => spot(L / 2 + R * Math.cos(u), R * Math.sin(u), h), v = (a + b) / 2; g.face([c(a, -1), c(b, -1), c(b, low - 1.2), c(a, low - 1.2)], [tx * Math.cos(v) - ty * Math.sin(v), 0, -(ty * Math.cos(v) + tx * Math.sin(v))], [[a * R, 0], [b * R, 0], [b * R, low], [a * R, low]], low); }   // the round pier it turns on
   g.color(r.paint, STEEL, .8); g.bar(spot(L / 2 - R, 0, low - .9), spot(L / 2 + R, 0, low - .9), R * 1.6, .7, side, true, false);
 }
@@ -142,7 +145,7 @@ export const ends = {
   tint(all, X, Y) { let hit = 0, n = 0, c = null; for (let i = 0; i < all.length; i += max(1, all.length >> 4)) { n++; const v = ends.paint(X + all[i][0], Y + all[i][1]); if (v) { hit++; c = v; } } return hit * 3 >= n ? c : null; },
   /** What stands under the raised roads of ROADS that begin in the square `key` of X, Y. P turns x, y, h of that square into a place. */
   under(g, key, fine, MADE, P, X, Y) { for (const r of ROADS) if (r.arches && Math.floor(r.path[0][0] / 1000) + '_' + Math.floor(r.path[0][1] / 1000) === key) arches(g, r, fine, MADE, P, X, Y);
-    for (const r of SWING) if (Math.floor(r.a[0] / 1000) + '_' + Math.floor(r.a[1] / 1000) === key) swing(g, r, fine, MADE, P, X, Y); },
+    for (const r of SWING) if ((r.tile || Math.floor(r.a[0] / 1000) + '_' + Math.floor(r.a[1] / 1000)) === key) swing(g, r, fine, MADE, P, X, Y); },
   /** The stone approaches of the bridge that g builds, into its frame. MADE: the materials of bridge-shapes.js. */
   build(g, fine, MADE) {
     const { STONE, STEEL } = MADE;
