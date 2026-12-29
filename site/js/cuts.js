@@ -10,13 +10,21 @@
 import * as THREE from 'three';
 
 const { min, max, abs, hypot, ceil } = Math;
-const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, RAIL = 0, HIGHWAY = 2;
+const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
 const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1., 0., 1.)';   // metres: beyond this the map is as flat as before; a bridge's depth; the low wall on the rim; the colour that marks an opening for hills.js
 
 /** Up to this distance from the camera the cuts are drawn, with their own tracks; railway.js leaves its flat tracks out there. 0: no cuts are shown. */
 export const reach = { value: 0 };
 /** Comes true when the cuts are known: a function that says how deep a highway lies at a place of the map, in metres, or null without cuts. For the cars of bridge-traffic.js. */
-let known; export const sunk = new Promise(r => { known = r; });
+let known, live = null; export const sunk = new Promise(r => { known = r; });
+/** A ramp that comes down a bank: a strip of asphalt under its cars. `pts`: [x, y, height] on the map, `wide` in metres. From bridges.js, once it has asked `sunk` for the heights. */
+export function ramp(pts, wide) {
+  if (!live || pts.length < 2) return; const f = new Faces(pts[0][0], pts[0][1]), h = wide / 2 + .6; let s = 0;
+  const side = i => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * h, (b[0] - a[0]) / l * h]; };
+  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], [ax, ay] = side(i), [bx, by] = side(i + 1), l = hypot(b[0] - a[0], b[1] - a[1]), c = [0, wide, 0, 0];
+    f.face([[a[0] + ax, a[1] + ay, a[2] + .07], [b[0] + bx, b[1] + by, b[2] + .07], [b[0] - bx, b[1] - by, b[2] + .07], [a[0] - ax, a[1] - ay, a[2] + .07]], [0, 0, 1], [[h, s], [h, s + l], [-h, s + l], [-h, s]], ROAD, 1, [c, c, c, c]); s += l; }
+  const g = f.geometry(), m = new THREE.Mesh(g, live.material); m.position.set(pts[0][0], 0, -pts[0][1]); g.computeBoundingSphere(); m.receiveShadow = !live.small; m.matrixAutoUpdate = false; m.updateMatrix(); live.object.add(m);
+}
 
 /** The carriageways of a sunken highway, measured every 20 m: six numbers each time, of two carriageways the place, the width and the lanes. Now and then a ramp comes closer than the other carriageway, or the measuring misses one;
  *  up to 320 m of that is filled with what lies before and after, or the painted lines would run across the road. */
@@ -114,6 +122,11 @@ export class Cuts {
             base = mix(base, base * .8, (1. - smoothstep(.2, .7, abs(abs(mod(u + e, lane) - lane * .5) - lane * .26))) * step(abs(u), e) * .5);   // darker where the wheels run
             base = mix(base, white, line(u + inner * e, .07, a) * seen * .9); base = mix(base, yellow, line(u - inner * e, .07, a) * seen * .9);
             float dash = step(mod(q.y, 12.), 3.) * (1. - smoothstep(1.5, 4., fw.y)) + .3 * smoothstep(1.5, 4., fw.y); if (abs(u) < e - .5) base = mix(base, white, line(mod(u + e + lane * .5, lane) - lane * .5, .06, a) * dash * seen * .9); }
+        } else if (kind == ${TOP}) {   // a street on a bridge. q: metres along the street, metres across it; w: its width
+          float wear = cloud(vPlace.xz * .2), fine = cloud(vPlace.xz * 2.1), walk = min(2.8, vAt.w * .2), edge = min(q.y, vAt.w - q.y);
+          base = mix(vec3(.105, .107, .11), vec3(.15, .15, .147), wear) * (.85 + .3 * grain) * (.92 + .16 * fine);
+          if (vAt.w > 11.) base = mix(base, vec3(.62, .46, .07), max(line(q.y - vAt.w * .5 - .14, .05, a), line(q.y - vAt.w * .5 + .14, .05, a)) * (1. - smoothstep(.5, 1.6, fw.y)) * .85);
+          if (edge < walk) { base = vec3(.50, .49, .46) * (.9 + .2 * grain) * (1. - .25 * line(mod(q.x, 1.5) - .75, .012, a) * step(a, .1)); if (edge > walk - .18) base = vec3(.42, .42, .40); }
         } else if (kind == ${PLATFORM}) {   // q: metres along, metres across from the edge. w: 1 the top, 0 its side
           base = vec3(.36, .35, .33) * (.84 + .22 * grime); if (vAt.w > .5) { base = mix(base, vec3(.62, .48, .10), line(q.y - .38, .22, a)); base *= 1. - .25 * line(mod(q.x, 1.8) - .9, .01, a) * step(a, .08); } else base *= .7;
         }
@@ -126,7 +139,7 @@ export class Cuts {
   build(data, net) {
     const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
-      const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
+      const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
       const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
         if (k) { const l = c.tl || c.fl, w = l + (c.tr || c.fr), a = way(l), b = way(l - w), ux = (a[0] - b[0]) / w, uy = (a[1] - b[1]) / w; spot = (off, h, shift = 0) => [a[0] + ux * (off - l) + c.tx * shift, a[1] + uy * (off - l) + c.ty * shift, h]; }   // a street is straight also where the cut bends below it
         return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
@@ -147,6 +160,7 @@ export class Cuts {
         const lidded = (a, b, c, d) => lid.face([A.spot(a, LID), B.spot(b, LID), B.spot(c, LID), A.spot(d, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
         if (covered) {
           lidded(A.L + A.ll, B.L + B.ll, -B.R - B.lr, -A.R - A.lr);
+          if (r.kind === HIGHWAY && s1 - s0 <= 60) top.face([A.spot(A.L, .04), B.spot(B.L, .04), B.spot(-B.R, .04), A.spot(-A.R, .04)], up, [[A.L, 0], [B.L, s1 - s0], [-B.R, s1 - s0], [-A.R, 0]], TOP, s1 - s0);   // the ground's picture shows the highway here as it lay before: a street of our own on the bridge
           quad(down, UNDER, 0, [A, A.L, -DECK, [0, 0]], [B, B.L, -DECK, [0, 0]], [B, -B.R, -DECK, [0, 0]], [A, -A.R, -DECK, [0, 0]]);
           for (const [E, out, inn, shift] of [[A, A.back, A.on, THICK], [B, B.on, B.back, -THICK]]) {   // girder and wall along both edges of the bridge
             const l = E.L + THICK, rr = -E.R - THICK, wide = l - rr, at = (off, h, shift = 0) => E.spot(off, h, shift), top = RIM + .1;
@@ -165,12 +179,14 @@ export class Cuts {
       }
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
-      r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1);   // seen only by the picture of flat things that hills.js takes
+      r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.material, 0); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
       this.runs.push(r);
     }
     const grid = new Map(); for (const r of this.runs) if (r.kind === HIGHWAY) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
-    known(grid.size ? (x, y) => { let deep = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
-      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], l = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / l, ty = (q.y - o.y) / l, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs(along) > 11 || off > p.fl + .5 || off < -p.fr - .5) continue; deep = max(deep, r.at(r.cum[i] + along).d); } return deep; } : null);
+    live = this;
+    known(grid.size ? (x, y, dx = 0, dy = 0) => { let deep = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
+      const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs(along) > 11 || (l && abs(dx * tx + dy * ty) < .6 * l)) continue;   // a road that crosses is on a bridge
+      const e = r.at(r.cum[i] + along), side = off > 0 ? [e.fl, e.tl, off] : [e.fr, e.tr, -off], on = side[2] <= side[0] + .5 ? 1 : side[1] > side[0] && side[2] < side[1] ? (side[1] - side[2]) / (side[1] - side[0]) : 0; deep = max(deep, e.d * on); } return deep; } : null);
     return this;
   }
   /** Two platforms outside the tracks, as long as the longest train (made up: some real stations have one between the tracks). */
@@ -186,10 +202,10 @@ export class Cuts {
     }
   }
   /** With hills the ground itself hides what is below it, and a lid, lifted only at its far corners, would hang in the air. */
-  lids(on) { this.lidMaterial.visible = on; }
+  lids(on) { this.lidMaterial.visible = on; this.flat = on; }
   /** Before each picture. `on`: the realistic look is switched on. */
   update(camera, on) {
     this.object.visible = on && this.runs.length > 0; reach.value = this.object.visible ? FAR : 0; if (!this.object.visible) return; const p = camera.position;
-    for (const r of this.runs) { const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; }
+    for (const r of this.runs) { const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; r.top.visible = near && this.flat !== false; }   // with hills the tops would lie in the ground's net
   }
 }
