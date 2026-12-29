@@ -27,6 +27,8 @@ const CARRIED = [[-3418, -2558, .391, -.92, 445, 22], [-1870, -1824, .929, -.371
 /** Steel arches that carry a station over a street: 125th Street on the 1 line. Middle and half the span; the shape is made up. */
 const ARCHES = [[-707, 9504, 25.5]], arched = (x, y) => ARCHES.find(([a, b, r]) => hypot(x - a, y - b) < r + 2);
 /** Stations that stand under a hall or shed that is drawn as a building, so they get no roof of their own. */
+/** Stations with a second level of tracks above the first. The upper level is scenery: no train runs up there. */
+const UPPER = new Set(['Queensboro Plaza']);
 const SHEDS = new Set(['Coney Island-Stillwell Av', 'St George', 'Hoboken', 'Jamaica', 'Newark Penn Station']);
 export const carried = (x, y) => !!arched(x, y) || CARRIED.some(([a, b, u, v, long, wide]) => abs((x - a) * u + (y - b) * v) < long && abs((y - b) * u - (x - a) * v) < wide);
 
@@ -168,7 +170,7 @@ function isles(f, c, fine) {
     f.color(stone ? '#a39d92' : frame, stone ? CONCRETE : STEEL); for (const q of [-1, 1]) f.run(m + q * (e - .55) - .14, m + q * (e - .55) + .14, y - 1.25, y - .22, a, b);
     f.color('#5d6468', RAILING); for (const s of [a + .05, b - .05]) f.sheet(f.spot(s, m - e + .3, y), f.spot(s, m + e - .3, y), 0, 1.25);
     const u = max(a, mid - long * (c.rail ? .22 : .30)), v = min(b, mid + long * (c.rail ? .22 : .30)), r = e - .15;   // a roof like a shallow V, with its gutter in the middle
-    if (!c.shed) { f.color('#7d8583', ROOF); f.pull([[m + r, y + 3.42], [m, y + 3.12], [m - r, y + 3.42]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull([[m - r, y + 3.32], [m, y + 3.02], [m + r, y + 3.32]], u, v, true); f.color(frame, STEEL); for (const q of [-1, 1]) f.run(m + q * r - .03, m + q * r + .03, y + 3.22, y + 3.46, u, v); f.run(m - .07, m + .07, y + 2.9, y + 3.12, u, v); }
+    if (c.upper) upper(f, c, m, e, fine); else if (!c.shed) { f.color('#7d8583', ROOF); f.pull([[m + r, y + 3.42], [m, y + 3.12], [m - r, y + 3.42]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull([[m - r, y + 3.32], [m, y + 3.02], [m + r, y + 3.32]], u, v, true); f.color(frame, STEEL); for (const q of [-1, 1]) f.run(m + q * r - .03, m + q * r + .03, y + 3.22, y + 3.46, u, v); f.run(m - .07, m + .07, y + 2.9, y + 3.12, u, v); }
     for (let s = ceil((a + 1) / 6) * 6; s < b - 1; s += 6) { const w = way.at(s), up = w[2] + y, len = hypot(w[3], w[4]), along = [w[4] / len, 0, w[3] / len], turn = round(s / 6) % 6;
       if (covered(s)) {
         f.color(frame, STEEL); for (const x of e > 3 ? [m - .95, m + .95] : [m]) f.post(s, x, up, up + 3.0, .15, .15); for (const q of [-1, 1]) f.bar(f.spot(0, m + q * (r - .05), y + 3.28, w), f.spot(0, m, y + 2.98, w), .09, .16, along);
@@ -182,6 +184,17 @@ function isles(f, c, fine) {
   f.isle = was;
 }
 
+/** A second level above an island station: girders, a deck with rails, a platform and its roof, on columns that stand outside the lower tracks. */
+function upper(f, c, m, e, fine) {
+  const { way, mid, long, steel } = c, U = 5.7, W = c.half + (c.island?.B || 0) + .5, a = max(0, mid - long * .46), b = min(way.length, mid + long * .46), y = U + FLOOR, r = e - .15;
+  f.color(steel, STEEL); for (const q of [-1, 1]) { f.run(q * W - .25, q * W + .25, U - 1.35, U + .05, a, b); f.run(m + q * (e - .7) - .2, m + q * (e - .7) + .2, U - 1.1, U - .1, a, b); }
+  f.color('#4d463f', DECK); f.pull([[W, U - .08], [-W, U - .08]], a, b, true); f.pull([[-W, U - .14], [W, U - .14]], a, b, true);
+  f.color('#6b6259', RAIL); for (const q of [-1, 1]) for (const g of [-.72, .72]) f.run(m + q * (e + 1.62) + g - .04, m + q * (e + 1.62) + g + .04, U - .08, U + .08, a, b, 14);
+  f.color('#b3aea4', PLATFORM); f.run(m - e + .5, m + e - .5, y - .22, y, a, b, 4); f.color('#77736c', CONCRETE); f.run(m - e, m + e, U - .08, y - .02, a, b, 14); f.color('#d8ab1c', TACTILE); for (const q of [-1, 1]) f.run(min(m + q * e, m + q * (e - .5)), max(m + q * e, m + q * (e - .5)), y - .02, y + .003, a, b, 4);
+  const u = mid - long * .3, v = mid + long * .3; f.color('#7d8583', ROOF); f.pull([[m + r, y + 3.42], [m, y + 3.12], [m - r, y + 3.42]], u, v, true); f.color('#9da39f', ROOF, .8); f.pull([[m - r, y + 3.32], [m, y + 3.02], [m + r, y + 3.32]], u, v, true);
+  f.color('#5d6468', RAILING); for (const q of [-1, 1]) f.sheet(f.spot(a, q * W, U), f.spot(b, q * W, U), 0, 1.1); for (const s of [a, b]) f.sheet(f.spot(s, -W, U), f.spot(s, W, U), 0, 1.1);
+  f.color(steel, STEEL); for (let s = a + 3; s < b; s += 12) { const w = way.at(s), up = w[2]; for (const q of [-1, 1]) f.post(s, q * W, 0, up + U - 1.3, .5, .5); f.post(s, m, up + FLOOR, up + U - 1.1, .3, .3); if (s > u && s < v) f.post(s, m, up + y, up + y + 3.05, .15, .15); f.bar(f.spot(0, -W, U - .7, w), f.spot(0, W, U - .7, w), .3, 1.1, [w[4], 0, w[3]]); }
+}
 /** A steel arch below a station, from one side of the street to the other: three ribs, posts up to the girders, struts between the ribs, stone feet. */
 function arch(f, c, fine) {
   const { way, mid, steel } = c, R = c.arch, h = way.at(mid)[2], top = -1.5, n = fine ? 12 : 6, offs = [-(c.half - .7), 0, c.half - .7], y = u => top - .5 - (h + top - 1.6) * (u / R) ** 2, w0 = way.at(mid), len = hypot(w0[3], w0[4]), across = [w0[3] / len, 0, -w0[4] / len], along = [w0[4] / len, 0, w0[3] / len];
@@ -347,7 +360,7 @@ export class Viaduct {
     const kind = build(routes, v.x, v.y, v.h), doors = [], raw = this.doors[v.s.id] || []; for (let k = 0; k < raw.length; k += 3) { const x = v.s.x + raw[k + 1] / 10, y = v.s.y + raw[k + 2] / 10; let best = 1e9, s = 0; for (let u = 0; u <= way.length; u += 2) { const w = way.at(u), d = (w[0] - x) ** 2 + (w[1] - y) ** 2; if (d < best) { best = d; s = u; } } const w = way.at(s); doors.push({ kind: raw[k], x, y, s, off: ((x - w[0]) * w[3] + (y - w[1]) * w[4]) / hypot(w[3], w[4]) }); }
     doors.sort((a, b) => a.s - b.s); const hall = []; for (const d of doors) if (abs(d.off) < 34 && d.s > 1 && d.s < way.length - 1) { const g = hall.at(-1); if (g && d.s - g.doors.at(-1).s < 45) g.doors.push(d); else hall.push({ doors: [d] }); }
     for (const g of hall) { const m = g.doors.reduce((a, d) => a + d.s, 0) / g.doors.length, floor_ = way.at(m)[2] - 4.35, tops = []; for (const d of g.doors) { d.dir = abs(m - d.s) > 4 ? sign(m - d.s) : sign(mid - d.s) || 1; tops.push(d.kind || floor_ > 9 ? d.s : max(2, min(way.length - 2, d.s + d.dir * (floor_ / .64 + 1.1)))); } g.a = max(1, min(...tops, m - 5) - 1.6); g.b = min(way.length - 1, max(...tops, m + 5) + 1.6); g.s = (g.a + g.b) / 2; }
-    return v.plan = { shed: SHEDS.has(v.s.name), arch: arched(v.x, v.y)?.[2] || 0, island: v.s.island || null, way, mid, long: way.length, half, cells, stone: kind !== 'steel' || !!v.low, steel: paint(routes), rail: railroad(routes[0]), hall: hall.length && v.h > 7 ? hall : null };
+    return v.plan = { upper: UPPER.has(v.s.name), shed: SHEDS.has(v.s.name), arch: arched(v.x, v.y)?.[2] || 0, island: v.s.island || null, way, mid, long: way.length, half, cells, stone: kind !== 'steel' || !!v.low, steel: paint(routes), rail: railroad(routes[0]), hall: hall.length && v.h > 7 ? hall : null };
   }
   /** Raised tracks within reach of a place. */
   around(x, y) { const out = [], i = floor(x / 25), j = floor(y / 25), seen = new Set(); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const e of this.grid.get((i + a) * 65536 + j + b) || []) { if (seen.has(e[1])) continue; seen.add(e[1]); const [t, p, q] = e, dx = q[0] - p[0], dy = q[1] - p[1], u = max(0, min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))), d = hypot(p[0] + dx * u - x, p[1] + dy * u - y); if (d < 26) out.push({ t, a: p, b: q, d }); } return out; }
