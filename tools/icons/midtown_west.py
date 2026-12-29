@@ -767,7 +767,7 @@ PLANS = dict(   # how the windows sit in the wall. sill: how light the wall betw
 )
 SOOT = dict(loft=.64, pier=.68, store=.74, works=.78, flat=.76, punched=.8, house=.9)   # a hundred years of city air: from above the Garment District is brown and grey rather than cream
 SHADES = dict(a=(.79, .77, .74), b=(1.13, 1.14, 1.16), g=(1.10, 1., .84))   # the same brick, but dirtier and warmer, or cleaned; g: golden, for buff and sand-coloured brick
-COMMON = ('a07a5a', '94775a', 'a98a68', '87624b')   # the cheap brick of roof houses, for lifts, tanks and stairs: often more orange than the fronts below
+COMMON = ('a07a5a', '8f6d54')   # the cheap brick of roof houses, for lifts, tanks and stairs: often more orange than the fronts below
 PANES = dict(loft='262b2f', store='262b2f')   # steel windows with many bars, which from the air make the dark of the glass a little lighter
 SIDES = ('6f6252', '685446', '7d7363', '61564a', '877b68')   # common brick on walls that stand against a neighbour
 
@@ -860,7 +860,7 @@ def stage(b, wall, what, bin_):
 def loft(title, bin_, what, low=0, against=''):
     """One of the many: outline, steps and height are the city's (3-D model of 2014), tone and plan by hand after the colour the map read from the air, the year and what I know of it. against: the sides (n, e, s, w in the building's own axes) that stand against a neighbour, worked out from the outlines next door; there the wall is common brick with a few odd windows."""
     plan = what.split()[-1]
-    if what[0] != '=' and what not in OWN_WALLS and plan in SOOT and len(what.split()) == 2: what += ' g' if what.split()[0] in ('buff', 'sand') and bin_ * 11 % 7 < 2 else ('', '', ' a', ' a', ' b')[bin_ * 7 % 5]   # made up: no two bricks from the same kiln
+    if what[0] != '=' and what not in OWN_WALLS and plan in SOOT and len(what.split()) == 2: what += ' g' if what.split()[0] in ('buff', 'sand') and plan in ('loft', 'pier', 'flat') and bin_ * 11 % 7 < 2 else ('', '', ' a', ' a', ' b')[bin_ * 7 % 5]   # made up: no two bricks from the same kiln
     wall = kept(what[1:])() if what[0] == '=' else OWN_WALLS[what]() if what in OWN_WALLS else masonry(what); s = STYLES[NAMES[wall]]; base = masonry('lime store') if low else None; faces, g, c = Model.read(bin_); faces = ringed(faces)
     if bin_ in HIGH:
         faces, z = [], 0
@@ -874,7 +874,7 @@ def loft(title, bin_, what, low=0, against=''):
     def side(n, m): return any(w in against and v for w, v in (('e', n[0] ** 2 > .9 and m[0] > hi_[0] - 1.6), ('w', n[0] ** 2 > .9 and m[0] < lo_[0] + 1.6), ('n', n[1] ** 2 > .9 and m[1] > hi_[1] - 1.6), ('s', n[1] ** 2 > .9 and m[1] < lo_[1] + 1.6)))
     b = dressed(title, faces, c, lambda z, n, m, lo, hi, a: None if abs(n[2]) > .6 else blank if blank and side(n, m) else base if low and hi < low + .2 else wall, GRID, 5 if bin_ == 1085873 else 1.5, [low] if low else [])   # the Sofitel's round front comes in 1,900 triangles, too many
     if (plan in ('loft', 'store', 'pier') or bin_ in ARCADES) and what[0] != '=' and what not in OWN_WALLS: stage(b, wall, what, bin_)
-    b = topped(b, common=COMMON[bin_ % 4] if plan in SOOT and what[0] != '=' and bin_ * 13 % 9 < 5 else None)   # made up: which ones
+    b = topped(b, common=COMMON[bin_ % 2] if plan in SOOT and what[0] != '=' and bin_ * 13 % 9 < 5 else None)   # made up: which ones
     if plan in ('loft', 'store', 'flat', 'pier', 'works'):
         level = max(((abs(np.cross(p[1] - p[0], p[2] - p[0])[2]) and shapely.Polygon(p[:, :2]).area, p[:, 2].mean()) for id_, p in b.faces if not id_), default=(0, 0))[1]
         if level > 12: cornice(b, level, {NAMES[f'side {k}'] for k in SIDES if f'side {k}' in NAMES})
