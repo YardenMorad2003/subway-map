@@ -324,11 +324,11 @@ ${ROOF}
     }
     if (this.eye) this.distant(sees, SKYLINE, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
   }
-  /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. */
-  above(x, y, size, step) {
+  /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. `rest`, `less`: which houses and how simple, as in pick() and dress(), for very wide squares. */
+  above(x, y, size, step, rest = 'far', less = step > 3 ? 1 : 0) {
     this.look ||= { x, y, D: size }; const r = size / 2 + 20, sees = (b, at = 0) => b[at] < x + r && b[at + 2] > x - r && b[at + 1] < y + r && b[at + 3] > y - r;
-    for (const m of this.near.children) { const u = m.userData, list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (m.visible = u.on && sees(u.box)) this.pick(u, list, 1e4, true, sees, -1, 'far'); }
-    this.skyline.visible = false; for (const m of this.icons.children) if (m.visible = sees(m.userData.box)) this.dress(m, () => true, sees, 4, step > 3 ? 1 : 0);
+    for (const m of this.near.children) { const u = m.userData, list = u.lists[1]; list.used.length = 0; m.geometry.groups = list.used; if (m.visible = u.on && sees(u.box)) this.pick(u, list, 1e4, true, sees, -1, rest); }
+    this.skyline.visible = false; for (const m of this.icons.children) if (m.visible = sees(m.userData.box)) this.dress(m, () => true, sees, 4, less);
   }
 
   /** Load what is near (x, y) and drop what is far. `reach` is how far the view needs detail. */
