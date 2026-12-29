@@ -7,12 +7,12 @@
 import { BARE, FRAMED, HOOD, KEY, LEDGE, styleOf } from './wall-styles.js';
 import { pane } from './walls-same.js';
 
-export const [BLOCK, FINE, BRACKET, COLUMN] = [40, 41, 42, 43];   // their numbers in KINDS of front-shapes.js, after the 16 kinds of front-places.js and the 24 of rowhouses.js (not taken from there: that file is loaded after this one on some paths)
+export const [BLOCK, FINE, BRACKET, COLUMN] = [46, 47, 48, 49];   // their numbers in KINDS of front-shapes.js, after the 16 kinds of front-places.js and the 30 of rowhouses.js; test/house-depth.test.mjs fails if kinds are added before them (not taken from there: that file is loaded after this one on some paths)
 const pack = c => c.reduce((s, v, i) => s + Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)) * 256 ** i, 0);   // a linear colour as one number, as in rowhouses.js
-export const HOUSE = 16, HOUSE_FAR = 58;
+export const HOUSE = 16, HOUSE_FAR = 58;   // numbers for each front; metres to which its blocks are drawn
 /** Walls whose top is not level, under a gable: shapes.js names them here as it builds a square, note() asks in the same worker. A wall's 14 numbers have no room for it. */
 const gables = new Set(), key = (x, y, high) => `${Math.fround(x)},${Math.fround(y)},${Math.fround(high)}`;
-export const sloped = (x, y, high) => { if (gables.size > 400000) gables.clear(); gables.add(key(x, y, high)); };   // numbers for each front; metres to which its blocks are drawn
+export const sloped = (x, y, high) => { if (gables.size > 400000) gables.clear(); gables.add(key(x, y, high)); };
 const { floor, max, min, abs, cos, sin } = Math, fract = v => v - floor(v);
 const BRACKETS = 1, STONE = 2, WOODEN = 4, EDGE = 5, BASE = 1, TOP = 2, SILLS = 4, SLABS = 8;   // crowns and courses, as wall-styles.js numbers them
 const PAINTS = [[.17, .20, .16], [.30, .26, .19], [.13, .08, .06]];   // painted sheet metal cornices of brick houses, as facade.js has them
