@@ -101,6 +101,22 @@ def risen():
 
 # name, kind of windows, wall, floors, height of the main roof. The colour is the one the map already had for the house (from the materials in tools/photo), written as lower.py wants it
 ROWS = [
+    # Far taller than the map had them, found by laying the scan over all bigger low houses. GUESS: colours
+    ('3900 Bailey Avenue', 'towers', '8f5d4e', 19, 52.0),
+    ('614 Sheepshead Bay Road', 'bands', 'b3ada0', 7, 32.0),
+    ('Steinway Street works', 'works', 'b4b1a8', 6, 31.0),
+    ('House on Beach 54th Street', 'towers', '9a6b5a', 8, 25.0),
+    ('42-15 Crescent Street', 'towers', 'cfc9b8', 12, 38.0),
+    ('Mount Sinai Queens (25-10 30th Avenue)', 'white', 'cdbb98', 7, 30.0),
+    ('36-17 Parsons Boulevard', 'towers', 'b99a78', 10, 29.0),
+    ('509 Pacific Street', 'new', 'a78860', 8, 25.0),
+    ('902 Quentin Road', 'new', 'd8d0bc', 10, 35.0),
+    ('344 Bay 41st Street', 'works', '98a2a6', 6, 25.0),
+    ('355 Kingsland Avenue', 'white', 'a5785f', 7, 25.0),
+    ('200 Baychester Avenue', 'works', 'b7a78c', 4, 17.0),
+    ('41-42 College Point Boulevard', 'new', 'b9b2a4', 8, 26.0),
+    ('139-01 Archer Avenue', 'new', 'cbbfa6', 6, 20.0),
+    ('50-51 98th Street', 'school', 'c9ab84', 5, 19.0),
     # Queens
     ('The Alexander (61-55 Junction Boulevard)', 'new', 'c9b394', 27, 84.0),   # GUESS: colour
     ('42-23 Union Street', 'new', 'c4bcae', 18, 74.6),   # GUESS: colour
@@ -203,6 +219,7 @@ ROWS = [
     ('224 Richmond Terrace', 'new', 'e4e0d0', 11, 35.7),
 ]
 KINDS['new'] = dict(shaft=dict(bay=3.4, x=(.18, .82), y=(.2, .86), glass='46525a', gloss=.75, vary=.55, deep=.22))   # apartment houses since 1990
+KINDS['works'] = dict(shaft=dict(bay=6.4, x=(.42, .58), y=(.5, .72), glass='434d52', gloss=.5, vary=.6, deep=.2))   # halls and stores with hardly a window
 KINDS['school'] = dict(shaft=dict(bay=3.2, x=(.12, .88), y=(.24, .84), glass='434d52', gloss=.6, vary=.5, deep=.3))
 
 
