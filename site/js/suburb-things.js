@@ -91,3 +91,6 @@ export function poles(list) {
   const m = new THREE.Mesh(g, material); m.userData.ball = ball; m.dispose = () => g.dispose(); if (!W.length) return [m, null];
   const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(W, 3)); const l = new THREE.LineSegments(h, wire); l.userData.ball = ball; l.dispose = () => h.dispose(); return [m, l];
 }
+
+/** By night these plain things keep a sixth of their brightness, a little blue: three.js's own lights don't know the map's night. */
+export function dim(day) { const k = .15 + .85 * day; material.color.setRGB(k * (.86 + .14 * day), k * (.93 + .07 * day), k); }

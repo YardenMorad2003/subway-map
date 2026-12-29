@@ -4,9 +4,9 @@
 // The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
-import { barriers, boards, mailboxes, poles, rails } from './suburb-things.js';
-import { file as yardFile, spare as spareYards, yards } from './suburb-yards.js';
-import { file as groundFile, grounds, spare as spareGrounds } from './suburb-grounds.js';
+import { barriers, boards, dim as dimThings, mailboxes, poles, rails } from './suburb-things.js';
+import { dim as dimYards, file as yardFile, spare as spareYards, yards } from './suburb-yards.js';
+import { dim as dimGrounds, file as groundFile, grounds, spare as spareGrounds } from './suburb-grounds.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { small as phone } from './small.js';
@@ -189,6 +189,7 @@ export class Streets {
   old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), this.small ? {} : read('lanes.json')]).then(([all, more]) => Object.assign(all, { more })); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
+    if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
     const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && this.amount.value > .02; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > reach) continue;
