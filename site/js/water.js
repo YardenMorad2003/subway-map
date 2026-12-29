@@ -167,10 +167,10 @@ export class Water extends THREE.Mesh {
     this.uniforms.uSeen.value.multiplyMatrices(e.projectionMatrix, new THREE.Matrix4().extractRotation(camera.matrixWorld).invert());
     for (const m of [this.walls, this.hulls, this.decks]) if (m) { m.uniforms.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); m.uniforms.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); } w.uStyle.value = c.styles.uStyle.value;
     c.seen(this.sight.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), D, this.inland(camera));
-    c.object.updateMatrixWorld(); this.apart(r => {
+    c.object.updateMatrixWorld(); const hilly = this.hills?.aim(e); this.apart(r => {   // with hills (hills.js), houses and bridges stand in the mirror as high as they show
       const sky_ = c.earth.sky; r.setRenderTarget(this.image); r.clear(); const f = sky_.material.uniforms.uFrame.value, blue = f[2]; f[2] = 0; r.render(sky_, e); f[2] = blue;   // the bluer sky of the view from the air would make the river blue
       s.overrideMaterial = this.walls; s.children = [c.near, c.mid, c.icons].filter(o => o.visible); r.render(s, e); s.overrideMaterial = this.decks; s.children = c.bridges.mirrored(camera.position.y); if (s.children.length && (force || this.can(s.children[0], this.decks))) r.render(s, e);
       if (this.hulls && this.fleet.visible) { s.overrideMaterial = this.hulls; s.children = this.fleet.children.filter(o => o.visible && o.place); if (s.children.length && (force || this.can(s.children[0], this.hulls))) r.render(s, e); } s.children = []; s.overrideMaterial = null;
-    });
+    }); if (hilly) this.hills.done();
   }
 }
