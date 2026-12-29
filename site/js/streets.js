@@ -131,6 +131,7 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     else if (kind == ${RED}) { c = vec3(.33, .075, .060) * mix(1., worn, .5); keep = .84; }
     else if (kind == ${HATCH}) { float s = (x + y) / 3.2; on = span(0., .20, (s - floor(s)) * 3.2, wx + wy); }
     else if (kind == ${BIKE} || kind == ${BUS}) { vec2 u = vec2(1. - y / wide, x / vLong); on = texture2D(uSigns, vec2((u.x + (kind == ${BUS} ? 1. : 0.)) * .5, u.y)).r; }
+    if ((kind == ${HATCH} || kind == 0) && vSort.z > 11.93) c = vec3(.62, .38, .045);   // a painted median between the two directions is yellow, with the line around it (tools/streets/painted.py)
     // Tires take the paint off, first in their tracks and where the stones stick out. Every line was painted in another year.
     if (kind != ${RAMP}) {
       float fine = grain(${ASPHALT}, vAt / 2.3), wear = .25 + .38 * vSort.w + (cloud(vAt / 1.3) - .5) * .55 + (cloud(vAt / 47.) - .5) * .45 + (kind == ${ZEBRA} || kind == ${LADDER} ? .13 * sin(x * 3.6 + vSort.w * 9.) : kind == ${RED} ? .26 * exp(-pow((abs(vOn.y) - .85) / .30, 2.)) - .06 : 0.), soft = .10 + min(w * 3., .5);
