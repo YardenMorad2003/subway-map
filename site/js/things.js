@@ -148,19 +148,21 @@ export class Things {
   /** Light at night: a pool on the ground under each lamp, and a glow round lamps and signals. */
   shine(uniforms) {
     const g = this.glow = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([[-1, 0, 0], [0, 1, .25], [-1, 1, 1], [-1, 1, 2]].flatMap(([a, b, k]) => [a, -1, k, b, -1, k, b, 1, k, a, 1, k]), 3)); g.setIndex([0, 1, 2, 3].flatMap(k => [0, 1, 2, 0, 2, 3].map(v => v + k * 4)));
-    this.gleam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...uniforms, uFar: { value: 1 } },
-      vertexShader: `${PLACE.replace('tint, spot, tone', 'spot').replace('varying vec4 vTint, vTone, vOwn; varying vec3 vRay;', '')} uniform float uFar, uDay; varying vec2 vAt; varying vec4 vLight; void main() {
+    this.gleam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...uniforms, uFar: { value: 1 }, uLevel: shared.uLevel },
+      vertexShader: `${PLACE.replace('tint, spot, tone', 'spot').replace('varying vec4 vTint, vTone, vOwn; varying vec3 vRay;', '')} uniform float uFar, uDay, uLevel; varying vec2 vAt; varying vec4 vLight; void main() {
         float kind = floor(spot.w / 256.), seed = mod(spot.w, 256.), part = position.z, big = 0.; vec3 mid = vec3(0.), colour = vec3(1., .74, .42); vec2 at2 = position.xy; bool pool = part < .5; vec3 at = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xyz; float far = distance(at, cameraPosition), strong = 1.; vec3 front = vec3(1., 0., 0.);
-        if (kind > 15.5) { bool two = kind < 16.5; if (pool) { mid = vec3(two ? 0. : 1.48, .05, 0.); big = two ? 11. : 9.; strong = .34; } else if (part < 1.5 || two) { mid = two ? vec3(part < 1.5 ? 1.45 : -1.45, 6.42, 0.) : vec3(1.48, 6.2, 0.); big = max(1.5, far * .008); strong = .55; } }
-        else if (kind < .5) { if (pool) { mid = vec3(3.1, .05, 0.); big = 12.5; strong = .34; } else if (part < 1.5) { mid = vec3(2.38, 8.86, 0.); big = max(1.25, far * .008); strong = .62; } }
+        if (kind > 15.5) { bool two = kind < 16.5; if (pool) { mid = vec3(two ? 0. : 1.48, .05, 0.); big = two ? 12. : 10.; strong = .62; } else if (part < 1.5 || two) { mid = two ? vec3(part < 1.5 ? 1.45 : -1.45, 6.42, 0.) : vec3(1.48, 6.2, 0.); big = max(1.5, far * .008); strong = .55; } }
+        else if (kind < .5) { if (pool) { mid = vec3(3.1, .05, 0.); big = 14.; strong = .66; } else if (part < 1.5) { mid = vec3(2.38, 8.86, 0.); big = max(1.25, far * .008); strong = .62; } }
         else if (kind < 2.5) { if (!pool) { bool two = part > 1.5; float cross_ = kind > 1.5 && two ? ${CROSS}. : 0., r = lit(${MADE.RED}. + cross_, seed), a = lit(${MADE.AMBER}. + cross_, seed); float up = .345 * (r > .5 ? 1. : a > .5 ? 0. : -1.); colour = r > .5 ? vec3(1., .07, .04) : a > .5 ? vec3(1., .5, .05) : vec3(.05, .9, .5);
           mid = kind < 1.5 ? (two ? vec3(.2, 5.17 + up, 3.1) : vec3(.2, 5.22 + up, 6.)) : two ? vec3(0., 3.42 + up, .42) : vec3(.42, 3.42 + up, 0.); if (cross_ > 0.) front = vec3(0., 0., 1.); big = max(.62, far * .006); strong = .62; } }
         else if (kind > 13.5 && kind < 14.5) { if (pool) { mid = vec3(-.4, .05, 0.); big = 4.; strong = .16; } else { mid = vec3(-.05, 2.47, part > 1.5 ? 1. : -1.); big = max(.75, far * .005); strong = .4; colour = vec3(.55, 1., .7); } }
         else if (pool) { mid = vec3(kind > 14.5 ? 1.6 : .2, .05, 0.); big = 5.; strong = .26; colour = vec3(1., .84, .62); }
         // The pool lies on the sidewalk up to the curb and lower down, on the road, beyond it, so that it does not shine on the wheels of cars.
         bool lamp = pool && (kind < .5 || kind > 15.5); if (pool && at2.x == 0.) at2.x = lamp ? (.55 - mid.x) / big : 1.; vAt = at2; vec3 p = at + turned(mid); if (pool) { p += turned(vec3(at2.x, 0., at2.y)) * big; if (lamp && part > .1) p.y -= ${SUNK}; } else { vec3 to = normalize(cameraPosition - p); if (kind > .5 && kind < 2.5) strong *= smoothstep(.0, .35, dot(turned(front), to)); if (kind < 2.5 || kind > 15.5) strong *= mix(1., (kind < .5 ? 1.25 : kind > 15.5 ? 1.5 : .62) / big, .7); vec3 side = normalize(cross(vec3(0., 1., 0.), to)); p += to * .5 + (side * position.x + cross(to, side) * position.y) * big; }
-        vLight = vec4(colour, strong * (1. - uDay) * (1. - smoothstep(uFar * .7, uFar, far))); gl_Position = big * vLight.a > 0. ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; vLight.a *= pool ? 1. : -1.; }`,
+        vLight = vec4(colour, strong * (1. - uDay) * (1. - smoothstep(uFar * .7, uFar, far))); gl_Position = big * vLight.a > 0. && SHOWN ? projectionMatrix * viewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.); if (pool) gl_Position.z = gl_Position.w * .999999; vLight.a *= pool ? 1. : -1.; }`,
       fragmentShader: `varying vec2 vAt; varying vec4 vLight; void main() { float d = length(vAt); if (d > 1.) discard; float a = vLight.a > 0. ? (1. - smoothstep(0., 1., d)) * (.55 + .45 * (1. - d)) : (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); gl_FragColor = vec4(vLight.rgb * abs(vLight.a) * a, 1.); }` });
+    // With hills (uLevel 0) the ground is a net with a picture of the flat world on it (hills.js), and a pool drawn the usual way would lie under it. So the pools get a material of their own, marked flat: hills.js paints it into that picture.
+    const all = this.gleam.vertexShader; this.pools = this.gleam.clone(); this.pools.uniforms = this.gleam.uniforms; this.pools.flat = true; this.pools.vertexShader = '#define FLATLAND\n#define SHOWN (pool && uLevel < .5)\n' + all; this.gleam.vertexShader = '#define SHOWN (!pool || uLevel > .5)\n' + all;
   }
 
   /** Load the squares around (x, y), the place looked at from D metres away, and hide everything while `on` is false. `now` is a time in seconds, for the signals. */
@@ -171,7 +173,7 @@ export class Things {
     const lo = (a, b) => Math.floor(Math.min(a - near, b - reach) / CELL), hi = (a, b) => Math.floor(Math.max(a + near, b + reach) / CELL);
     for (let i = lo(u, x); i <= hi(u, x); i++) for (let j = lo(v, y); j <= hi(v, y); j++) {
       const k = i + '_' + j; if (!this.files.has(k) && !this.extra.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;   // squares of the suburbs have no file, only what their streets worked out
-      let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) c.glow.visible = dark;
+      let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) { c.glow.visible = dark; c.glow.children[0].visible = shared.uLevel.value < .5; }
     }
     for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 2 : 16)) { this.cells.delete(k); c.dead = true; this.unlight(c); } }
   }
@@ -208,7 +210,7 @@ export class Things {
       c.spot.set([x, -y, turn], t * 3); c.kind[t] = kind; if (kind < 3 || kind === 5 || kind > 13 && kind < 18) lights.push(x, -y, turn, kind * 256 + seed);
     }
     this.unlight(c);
-    if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; this.lights.add(m); }
+    if (lights.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', this.glow.attributes.position); g.setIndex(this.glow.index); g.setAttribute('spot', new THREE.InstancedBufferAttribute(new Float32Array(lights), 4)); g.instanceCount = lights.length / 4; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); const m = c.glow = new THREE.Mesh(g, this.gleam); m.position.set(c.i * CELL, 0, -c.j * CELL); m.renderOrder = 3; m.visible = shared.uDay.value < .7; const low = new THREE.Mesh(g, this.pools); low.renderOrder = 3; low.visible = shared.uLevel.value < .5; m.add(low); this.lights.add(m); }
     this.was.x = 1e9;
   }
 
