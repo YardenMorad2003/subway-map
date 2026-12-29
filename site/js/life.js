@@ -8,7 +8,7 @@ import { SUNK } from './street-shapes.js';
 import { CLOTH, HAS, PART, RIDE } from './life-shapes.js';
 import { geometry, made } from './maker.js';
 import { People } from './person-shapes.js';
-import { Fleet, UNDER, letGo } from './cars.js';
+import { Fleet, UNDER, SPOT, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
 /** People and riders, for City.warm(); cars.js makes the cars. */
@@ -82,7 +82,7 @@ export class Life {
   /** The dark spot under each, where the sky does not reach. */
   dark() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.under = this.mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.uniforms,
+    this.under = this.mesh(g, new THREE.ShaderMaterial({ ...SPOT, uniforms: this.uniforms,
       vertexShader: `attribute vec4 a0, a1, a2, a3, kin, axle; ${SPLINE} varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vAxle = axle.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
       fragmentShader: UNDER }), 1000, [['kin', false], ['axle', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
@@ -121,18 +121,18 @@ export class Life {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04) || v.car && p.y < 3.6 && d < v.long / 2 + 1.8) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * (v.car ? .07 : .14))) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kinds.get(q); if (!k && !v.car) return void this.kind(q);
       if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
-      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car?.axles || NONE, n * 4); } } if (v.look) this.people.add(v, d, close * .28, close, fade);
+      if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car ? v.car.axles || NONE : TYRES, n * 4); } } if (v.look) this.people.add(v, d, close * .28, close, fade);
       if (dark) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
     for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > near || !sees(x, z, 2 + d * .04)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
-      if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50) * .8], n * 4); }
+      if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50)], n * 4); }
     }
     let faces = 0; for (const k of this.kinds.values()) { k.far.all = k.far.n; faces += k.near.n * k.near.faces + k.far.n * k.far.faces; } for (let i = 0; i < late.length; i += 3) { const m = late[i], n = m.n; m.n = m.all; add(m, late[i + 1], late[i + 2], 255); m.all = m.n; m.n = n; }
     this.people.end(); faces += this.people.faces + this.cars.end(ox, oz); if (this.cars.missing) w.x = 1e9; this.faces = faces; if (faces > this.budget) { this.fit = Math.max(.25, this.fit * .85); w.x = 1e9; } else if (faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05);
     const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const m of [this.under, this.beams, ...[...this.kinds.values()].flatMap(k => [k.near, k.far]), ...this.people.meshes.values()]) { const n = Math.max(m.n, m.all); m.visible = n > 0; m.geometry.instanceCount = m.n; m.position.set(ox, 0, oz); if (n) { send(m.places, n * 16); for (const a of Object.values(m.extra)) send(a, n * 4); } }
   }
 }
-const NONE = [0, 0], SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.30, .33];
+const NONE = [0, 0], TYRES = [-.53, .53], SUNKEN = [-SUNK, -SUNK, -SUNK, -SUNK], FOOT = [.30, .33];
 /** Someone's colours as bytes: top and what they have, legs and height, skin and a number of their own, hair and how solid they are. */
 function paints(l) { const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return new Uint8Array([...rgb(l.top), l.has, ...rgb(l.low), Math.round((l.tall - .82) / .30 * 255), ...rgb(l.skin), l.seed, ...rgb(l.hair), 255]); }
