@@ -1,8 +1,8 @@
 """Puts right what the map's data has wrong about Ellis Island (and Liberty Island's shore, and what is new there). The houses themselves are drawn in tools/icons/ellis.py.
 
-usage: python3 tools/places/ellis_data.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, tools/photo/newer.py and tools/places/build.py; running it again changes nothing)
+usage: python3 tools/places/ellis_data.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, tools/photo/newer.py, tools/photo/sites.py and tools/places/build.py; running it again changes nothing)
 
-p/new.json    the roofs show the city's photo of 2024 instead of 2016, in which they lean by up to 4 m, so that lawn lay on the tiles. The ground beside them keeps the greener photo of 2016, but for the strip over which its roofs leaned.
+p/new.json    the roofs show the city's photo of 2024 instead of 2016, in which they lean by up to 4 m, so that lawn lay on the tiles. The ground beside them keeps the greener photo of 2016, but for the strip over which its roofs leaned. Pavement (95) under the glass roof before the hall, which the map took for a lawn.
 l/            the city's plan has the sea wall as five strips of rock, two metres off, with boulders on them: they go, as ellis.py draws the wall. Three brown flower beds on the shore opposite are lawns, and so are three places beside the first hospital.
 t/            no trees where Liberty Island's museum of 2019 stands.
 base.json     the island's 15 corners move by up to 2 m, to the wall in the photo.
