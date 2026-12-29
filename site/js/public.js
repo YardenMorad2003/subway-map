@@ -30,6 +30,7 @@ export class Public {
     fetch(base + 'public.json').then(r => r.ok ? r.json() : null).then(v => { if (v) this.read(v.list); }).catch(() => {});
   }
   read(list) {
+    if (this.small) list = list.filter(r => r[5] < 9);   // marquees and names of apartment houses are for computers only, for now
     const parts = new Map();
     list.forEach(([x, y, z, turn, room, kind, text, sub], i) => {
       const a = Math.floor(x / PART), b = Math.floor(y / PART), key = a + '_' + b; let p = parts.get(key); if (!p) parts.set(key, p = { x: a * PART, y: b * PART, list: [] });
