@@ -91,7 +91,7 @@ def thrifty(all_, base, most=150):
     print(len(own), 'styles of their own for', sum(getattr(b, 'thrifty', False) for b in all_), 'thrifty buildings,', len(own) - len(to), f'left (as far apart as {wide:.2f})', [sum(part(s)[0] == k for s in own if s not in to) for k in range(3)])
 
 
-PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'uptown']
+PARTS = ['plazas', 'midtown', 'spires', 'needles', 'downtown', 'west', 'homes', 'halls', 'more', 'midtown_east', 'midtown_west', 'lower', 'wallst', 'village', 'midrise', 'ships', 'boroughs', 'civic', 'ellis', 'estates', 'hudson', 'industry', 'airports', 'jersey', 'newer', 'newark', 'upper_west', 'brooklyn', 'flatiron', 'river', 'staten', 'east_side', 'stgeorge', 'lifts', 'scanned', 'tracks', 'churches', 'jersey_more', 'stepped', 'uptown']
 
 if __name__ == '__main__':
     site, *only = sys.argv[1:]; all_ = [from_(b, p) for p in PARTS if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), p + '.py')) for b in importlib.import_module(p).buildings()]
