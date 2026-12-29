@@ -91,11 +91,13 @@ function shaped(bytes, at, [size, n, faces], tones) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('tint', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('open', new THREE.BufferAttribute(O.map(v => Math.min(255, v * 1.0625)), 1, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); return [g, p];
 }
 
+const HOLE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);   // the opening of a sunk part, seen only by hills.js
+
 export class Places {
   constructor(base, small, file = 'squares.json') {
     this.file = file; this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.now = { value: 0 }; this.most = 1; this.budget = small ? 60000 : 150000; this.fit = 1; this.parts = []; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3();
     const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
-    this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms);
+    this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms); this.hole = new THREE.MeshBasicMaterial({ color: 0xff00ff, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); this.hole.flat = true;
   }
   async load() {
     const d = await fetch(this.base + this.file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), bytes = await unzip(d.data); await this.take(d, bytes); this.was.x = 1e9; this.changed = true;
@@ -108,7 +110,8 @@ export class Places {
   }
   /** A version is unpacked when it is first needed. */
   mesh(p, v) {
-    if (v.mesh) return v.mesh; const [g] = shaped(this.bytes, v.from, v.about, this.tones); g.computeBoundingSphere(); if (p.sunk === undefined) { const a = g.attributes.position.array; let x = 0, z = 0; for (let i = 0; i < a.length; i += 3) if (a[i + 1] < -.02) { x = Math.max(x, Math.abs(a[i])); z = Math.max(z, Math.abs(a[i + 2])); } p.sunk = Math.ceil(x * 20) + z / 100; } /* half the width and depth of its hole, in one number */ p.size ??= g.boundingSphere.center.length() + g.boundingSphere.radius;
+    if (v.mesh) return v.mesh; const [g] = shaped(this.bytes, v.from, v.about, this.tones); g.computeBoundingSphere(); if (p.sunk === undefined) { const a = g.attributes.position.array; let x = 0, z = 0, low = 0; for (let i = 0; i < a.length; i += 3) if (a[i + 1] < -.02) { x = Math.max(x, Math.abs(a[i])); z = Math.max(z, Math.abs(a[i + 2])); low = Math.min(low, a[i + 1]); } p.pit = low < -1 && x > 1 && z > 1; p.sunk = Math.ceil(x * 20) + z / 100; } if (p.pit && !p.holes) p.holes = p.list.map(s => { const h = new THREE.Mesh(HOLE, this.hole); h.position.set(s.x, 0, -s.y); h.rotation.y = s.turn; h.scale.set(Math.floor(p.sunk) * .05 * s.scale, 1, (p.sunk % 1) * 100 * s.scale); h.renderOrder = -1; h.layers.set(1); h.visible = false; h.updateMatrix(); h.matrixAutoUpdate = false; this.object.add(h); return h; });   // with hills (hills.js) the ground has a depth of its own and would cover what is sunk: a real pit (not a foot that reaches a hand's width into the ground) is marked in the picture of flat things, as cuts.js does, and the ground leaves it out
+    /* half the width and depth of its hole, in one number */ p.size ??= g.boundingSphere.center.length() + g.boundingSphere.radius;
     for (const name of ['spot', 'more']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, p.list.length) * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
     g.instanceCount = 0; const m = v.mesh = new THREE.Mesh(g, this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = true; m.customDepthMaterial = this.cast; this.object.add(m); return m;
   }
@@ -118,17 +121,18 @@ export class Places {
     this.object.visible = D < 60000; if (!this.object.visible) return; this.screens?.update(camera, on, ms); if (this.screens?.changed) { this.screens.changed = false; this.changed = true; } const p = camera.position, w = this.was, way = this.way; camera.getWorldDirection(way); if (w.on === on && w.fov === camera.projectionMatrix.elements[0] && w.most === this.most && Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 2 + p.y * .01 && way.dot(w.way) > .9995) return;
     Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: camera.projectionMatrix.elements[0], most: this.most, on }); w.way.copy(way); this.seen.setFromProjectionMatrix(this.mix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50; for (let i = 0; i < 4; i++) { this.faces = this.list(p, ox, oz, on); if (this.faces > this.budget && this.fit > .4) this.fit *= .85; else { if (this.faces < this.budget * .6) this.fit = Math.min(1, this.fit * 1.05); break; } }
+    for (const q of this.parts) if (q.holes) q.holes.forEach((h, i) => h.visible = !!q.list[i].shown);
     for (const q of this.parts) for (const v of q.versions) if (v.mesh) { const m = v.mesh; m.visible = v.n > 0; if (!v.n) continue; m.position.set(ox, 0, oz); m.geometry.instanceCount = v.n; for (const k of ['spot', 'more']) { const a = m.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v.n * 4); a.needsUpdate = true; } }
   }
   /** Unpacks no more parts than fit between two pictures, and leaves the others for the next ones. */
   list(p, ox, oz, on) {
     let faces = 0; const from = performance.now(), full = v => !v.mesh && performance.now() - from > 10 && (this.was.x = 1e9); const reach = this.fit * this.most * (this.small ? .7 : 1);
     for (const q of this.parts) {
-      for (const v of q.versions) v.n = 0; if (!on && q.far < HERO) continue;
+      for (const v of q.versions) v.n = 0; if (q.holes) for (const s of q.list) s.shown = false; if (!on && q.far < HERO) continue;
       for (const s of q.list) {
         const X = s.x, Z = -s.y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (p.y - s.z) ** 2), k = (q.far < HERO ? reach : this.small ? .8 : 1) * s.scale, far = q.far * k; if (d > far) continue; if (q.size === undefined) { if (full(q.versions[0])) continue; this.mesh(q, q.versions[0]); }
         const r = q.size * s.scale + 6 + d * .03; if (!this.sees(X, s.z, Z, r)) continue; let i = 0; while (i < q.versions.length - 1 && d > q.versions[i].far * (this.small ? .7 : 1) * this.fit * s.scale) i++; const v = q.versions[i]; if (full(v)) continue; const m = this.mesh(q, v), o = v.n++ * 4, a = m.geometry.attributes.spot.array, b = m.geometry.attributes.more.array;
-        a[o] = X - ox; a[o + 1] = Z - oz; a[o + 2] = s.turn; a[o + 3] = s.scale; b[o] = s.z; b[o + 1] = s.seed; b[o + 2] = Math.min(1, (far - d) / (far * .12)); b[o + 3] = q.sunk; faces += v.faces;
+        a[o] = X - ox; a[o + 1] = Z - oz; a[o + 2] = s.turn; a[o + 3] = s.scale; b[o] = s.z; b[o + 1] = s.seed; b[o + 2] = Math.min(1, (far - d) / (far * .12)); b[o + 3] = q.sunk; faces += v.faces; if (q.holes) s.shown = b[o + 2] >= 1;
       }
     } return faces;
   }
