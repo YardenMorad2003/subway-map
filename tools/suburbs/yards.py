@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Back yards of the suburbs for the view from the air: fences, hedges and garden sheds behind small houses.
 
-  python3 tools/suburbs/yards.py WORK site/data     after tools/suburbs/streets.py (it reads WORK/segs.pkl and site/data/m/); 2 minutes
+  python3 tools/suburbs/yards.py WORK site/data     after tools/suburbs/streets.py (it reads WORK/segs.pkl and site/data/m/); 11 minutes
+  python3 tools/suburbs/yards.py list site/data     after copying built y_*.json files into site/data/w/: names them in w/index.json
 
 All of it is made up. No free drawing of lot lines covers the suburbs of three states, so a yard is laid out from what is known:
 the outline of the house and the street it faces. Behind six houses in ten a line runs across the back of the yard, 7 to 16 m
@@ -25,7 +26,10 @@ YARD = dict(least=45, most=420, far=42, share=.6, back=(7., 16.), beside=(2., 4.
 
 
 def main():
-    work, site = sys.argv[1:3]; segs = [s for s in pickle.load(open(f'{work}/segs.pkl', 'rb')) if s['sort'] <= 5]
+    work, site = sys.argv[1:3]
+    if work == 'list':   # the files were copied in: only name them in the index
+        index = json.load(open(f'{site}/w/index.json')); index['yards'] = sorted(f[2:-5] for f in os.listdir(f'{site}/w') if f.startswith('y_')); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':')); print(len(index['yards']), 'files of yards'); return
+     segs = [s for s in pickle.load(open(f'{work}/segs.pkl', 'rb')) if s['sort'] <= 5]
     for s in segs: s['g'] = shapely.LineString(s['c'])
     own = {P2(s['c'][len(s['c']) // 2]) for s in segs}; shapes = shapely.polygons([shapely.LinearRing(h) for h in S.houses(site, {(i + a, j + b) for i, j in own for a in (-1, 0, 1) for b in (-1, 0, 1)})]); shapes = shapes[shapely.is_valid(shapes)]
     area = shapely.area(shapes); mids = shapely.get_coordinates(shapely.centroid(shapes)); print(len(shapes), 'houses,', len(segs), 'streets')
