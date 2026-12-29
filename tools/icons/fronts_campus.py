@@ -95,6 +95,16 @@ LATE = {
     'Two Gateway Center': (*M2, 'dark glass in a dark frame, like its neighbour: from memory', curtain('3a3836', '2e2c2a', 1.5, None, y=(.3, .96), spandrel='33312e', shine=.3, gloss=.85)),
 }
 
+LATE.update({
+    'One Newark Center': (*M2, 'red granite with level bands of dark glass: from memory', banded('8a5f55', glass='2d3338', y=(.34, .9), bay=1.5)),
+    'Newark Legal Center': (*M2, 'pale stone and bands of grey glass: from memory', banded('b0aa9e', glass='39444a', y=(.3, .9), bay=1.5)),
+    'Prudential Center': (*M2, 'the arena: red brick, tall glass between piers: from memory', piers('7d5143', 4., sill='7d5143', glass='3a474e')),
+    'New Jersey Performing Arts Center': (*M2, 'red brick with wide fields of glass: from memory', masonry('84584a', 4.5, None, x=(.12, .88), y=(.12, .88), sill='84584a', glass='3b484f', deep=.4)),
+    'Staten Island Borough Hall': (*M2, 'red brick with limestone round the windows and a limestone foot: from memory', masonry('7f5549', 3.4, None, x=(.3, .7), y=(.16, .84), sill=TRIM, deep=.4, base=(4.5, TRIM, dict(bay=3.4, floor=4.5, x=(.3, .7), y=(.2, .8))), cap=(TRIM, 1.))),
+    'Staten Island Courthouse': (*M2, 'limestone, tall windows between piers: from memory', piers('b4ad9e', 3.4, sill='6c7070', cap=('b4ad9e', 1.2))),
+    'St. George Ferry Terminal': (*M2, 'walls of glass in a pale frame, as rebuilt in 2005: from memory', curtain('52626a', 'b5b6b2', 2.4, None, y=(.14, .96), spandrel='9fa3a2', shine=.3, gloss=.85)),
+})
+
 TABLE = {**COLUMBIA, **CCNY, **HOSPITALS, **FORDHAM, **SCHOOLS, **MORE, **LATE}
 
 
