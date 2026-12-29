@@ -63,7 +63,7 @@ const SWING = [
   // lift bridges: the span between two towers goes up. `lift`: the towers' height above the water. The Triborough's span over the Harlem River and the Broadway Bridge, whose upper deck with the subway is the truss's top.
   { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
   { name: 'Lincoln Highway, Hackensack River', a: [-12629, -272.5], b: [-12548.5, -303.5], h: 8.2, half: 12.4, top: [10, 10], lift: 50, clear: 1, paint: '#6f7f78' },   // in raised.json; `clear`: no plain piers between the towers
-  { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, paint: '#737d78' },
+  { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, clear: 1, paint: '#737d78' },
   // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
   { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
   { name: 'Greenpoint Avenue', a: [788, 352], b: [836, 374], h: 11, half: 10.4, leaf: 1, paint: '#5f7a8a', house: '#a9a59b', roof: '#4a5560' },
@@ -77,7 +77,7 @@ function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
       box(s, 0, -1, r.h - 1.2, W, 13, '#a39e93', CONCRETE); box(s, 0, r.h - 2.4, r.h - 1.2, W + 1.2, 14.2, '#b3aea3', CONCRETE);   // the pier that holds the leaf's tail and its weight
       for (const e of [-1, 1]) { const o = e * (r.half + 1.4); box(s, o, r.h - 1.2, r.h + 6.4, 4.6, 5.6, r.house, CONCRETE); box(s, o, r.h + 6.4, r.h + 6.9, 5.8, 6.8, r.roof, STEEL); box(s, o, r.h + 6.9, r.h + 7.6, 3.4, 4.4, r.roof, STEEL, .9);
         if (fine) { box(s, o, r.h + 3.6, r.h + 5.4, 4.7, 4.2, '#2c3a44', STEEL); box(s, o, r.h + 3.6, r.h + 5.4, 3.4, 5.7, '#2c3a44', STEEL); } }   // the keeper's windows, a dark band on all four sides
-      g.color('#6b5a48', CONCRETE); for (const e of [-1, 1]) { g.bar(spot(s0 - q * 1.5, e * (r.half + 6), 1.3), spot(s0 + q * 13, e * (r.half + 6), 1.3), .8, 2.6, null, true, false); g.bar(spot(s0 - q * 1.5, -e * (r.half + 6), 1.3), spot(s0 - q * 1.5, -e * 2, 1.3), .8, 2.6, null, true, false); } }
+      g.color('#6b5a48', CONCRETE); for (const e of [-1, 1]) { g.bar(spot(s0 - q * 1.5, e * (r.half + 6), .7), spot(s0 + q * 13, e * (r.half + 6), .7), .8, 2.2, null, true, false); g.bar(spot(s0 - q * 1.5, -e * (r.half + 6), .7), spot(s0 - q * 1.5, -e * 2, .7), .8, 2.2, null, true, false); } }
     g.color(r.paint, STEEL); const m = fine ? 8 : 4;
     for (const e of [-1, 1]) for (const o of fine ? [e * r.half, e * (r.half - 5)] : [e * r.half]) for (let k = 0; k < m; k++) { const z = L * k / m, s = L * (k + 1) / m, d = u => 1.3 + 3.2 * (abs(2 * u / L - 1)) ** 1.6; g.bar(spot(z, o, r.h - .9 - d(z) / 2), spot(s, o, r.h - .9 - d(s) / 2), .5, (d(z) + d(s)) / 2, null, false, false); }
     if (fine) for (let k = 1; k < 8; k++) g.bar(spot(L * k / 8, -r.half, r.h - 1.6), spot(L * k / 8, r.half, r.h - 1.6), .4, .9, fwd, false, false);
@@ -103,7 +103,7 @@ function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
       g.bar(spot(s0 + q * 5.1, 0, -1), spot(s0 + q * 5.1, 0, min(4, r.h - 2)), r.half * 2 + 5, 13, fwd, true, false); }
     return;
   }
-  g.color('#9a968c', CONCRETE); const m = 8, R = min(r.half, 8.5); for (let k = 0; k < m; k++) { const a = k / m * 2 * Math.PI, b = (k + 1) / m * 2 * Math.PI, c = (u, h) => spot(L / 2 + R * Math.cos(u), R * Math.sin(u), h), v = (a + b) / 2; g.face([c(a, -1), c(b, -1), c(b, low - 1.2), c(a, low - 1.2)], [tx * Math.cos(v) - ty * Math.sin(v), 0, -(ty * Math.cos(v) + tx * Math.sin(v))], [[a * R, 0], [b * R, 0], [b * R, low], [a * R, low]], low); }   // the round pier it turns on
+  g.color('#8d887d', CONCRETE); const m = 8, R = min(r.half, 8.5); for (let k = 0; k < m; k++) { const a = k / m * 2 * Math.PI, b = (k + 1) / m * 2 * Math.PI, c = (u, h) => spot(L / 2 + R * Math.cos(u), R * Math.sin(u), h), v = (a + b) / 2; g.face([c(a, -1), c(b, -1), c(b, low - 1.2), c(a, low - 1.2)], [tx * Math.cos(v) - ty * Math.sin(v), 0, -(ty * Math.cos(v) + tx * Math.sin(v))], [[a * R, 0], [b * R, 0], [b * R, low], [a * R, low]], low); }   // the round pier it turns on
   g.color(r.paint, STEEL, .8); g.bar(spot(L / 2 - R, 0, low - .9), spot(L / 2 + R, 0, low - .9), R * 1.6, .7, side, true, false);
 }
 
