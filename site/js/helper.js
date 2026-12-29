@@ -11,3 +11,5 @@ export class Helper {
 }
 /** Lets the page draw and answer before the next piece of work. */
 export const breath = () => new Promise(ok => setTimeout(ok));
+/** For long work on the page: `const rest = pieces(); ... await rest();` in a loop lets the page draw and answer whenever more than `ms` milliseconds have gone by since the last time. */
+export const pieces = (ms = 8) => { let from = performance.now(); return async () => { if (performance.now() - from > ms) { await breath(); from = performance.now(); } }; };

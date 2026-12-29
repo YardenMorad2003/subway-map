@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { floored } from './railway.js';
 import { lean } from './bytes.js';
+import { pieces } from './helper.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
@@ -147,8 +148,9 @@ export class Cuts {
   }
   /** Without the file nobody has to wait for it. */
   none() { known(null); }
-  build(data, net) {
-    const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
+  /** In pieces of a few milliseconds, so that the page does not stand still while it opens. */
+  async build(data, net) {
+    const rest = pieces(); const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
     for (const raw of data.runs) {
       const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
       const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
@@ -191,7 +193,7 @@ export class Cuts {
       if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
       r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.topMaterial, -.9); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
-      this.runs.push(r);
+      this.runs.push(r); await rest();
     }
     const all = new Map(); for (const r of this.runs) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!all.has(k)) all.set(k, []); all.get(k).push([r, i]); });
     opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {

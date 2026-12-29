@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { shared } from './railway.js';
 import { ART, OF, RIMS, WORDS } from './car-shapes.js';
+import { breath } from './helper.js';
 
 const { cos, sin, PI, floor } = Math, WIDE = 1024, HIGH = 2048;
 /** The sheet with everything too fine to build: wheels, lamps, grilles, words, number plates, and what is painted on the sides of trucks and vans. Painted in the browser when the first car shows. */
-function draw(c) {
+function* draw(c) {
   const g = c.getContext('2d'), at = ([x, y, X, Y], f) => { g.save(); g.beginPath(); g.rect(x * WIDE, y * HIGH, (X - x) * WIDE, (Y - y) * HIGH); g.clip(); g.translate(x * WIDE, y * HIGH); f((X - x) * WIDE, (Y - y) * HIGH); g.restore(); }, disc = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, box = (x, y, w, h, fill, r = 0) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, round = (x, y, r, stops) => { const f = g.createRadialGradient(x, y, 0, x, y, r); for (const [t, q] of stops) f.addColorStop(t, q); return f; }, down = (y0, y1, stops) => { const f = g.createLinearGradient(0, y0, 0, y1); for (const [t, q] of stops) f.addColorStop(t, q); return f; };
   g.scale(c.width / WIDE, c.height / HIGH); g.fillStyle = '#222'; g.fillRect(0, 0, WIDE, HIGH / 2);
   // Wheels: four kinds of rim side by side, each with its tyre.
@@ -21,7 +22,7 @@ function draw(c) {
     if (k === 2) { disc(m, m, rim * .95, round(m, m, rim, [[0, '#9b9fa2'], [.35, '#b3b7ba'], [.6, '#8b8f92'], [.85, '#aaaeb1'], [1, '#75797c']])); for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI; g.save(); g.translate(m + cos(a) * rim * .70, m + sin(a) * rim * .70); g.rotate(a); g.fillStyle = '#111213'; g.beginPath(); g.ellipse(0, 0, rim * .085, rim * .12, 0, 0, 7); g.fill(); g.restore(); } disc(m, m, rim * .34, '#6c7073'); }
     g.lineWidth = rim * .055; g.strokeStyle = k === 2 ? '#a5a9ac' : '#d5d9dc'; g.beginPath(); g.arc(m, m, rim * .965, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#0c0c0d'; g.beginPath(); g.arc(m, m, rim * 1.0, 0, 7); g.stroke();
     disc(m, m, rim * .20, '#b4b9bd'); disc(m, m, rim * .15, '#7d8286'); for (let i = 0; i < 5; i++) { const a = (i + .5) / 5 * 2 * PI; disc(m + cos(a) * rim * .255, m + sin(a) * rim * .255, rim * .030, '#17181a'); }
-  });
+  }); yield;
   // Headlamps. Left is towards the grille.
   ART.head.forEach((a, k) => at(a, (w, h) => {
     box(0, 0, w, h, down(0, h, [[0, '#30353a'], [.5, '#1a1d20'], [1, '#3a4046']])); const eye = (x, y, r) => { disc(x, y, r * 1.18, '#8f979d'); disc(x, y, r * 1.06, round(x, y - r * .3, r * 1.5, [[0, '#23272b'], [.7, '#5a6268'], [1, '#c5ccd1']])); disc(x, y, r * .74, round(x - r * .2, y - r * .25, r * .9, [[0, '#ffffff'], [.25, '#cfdde8'], [.7, '#5a7184'], [1, '#1a2229']])); };
@@ -30,7 +31,7 @@ function draw(c) {
     if (k === 2) { box(0, 0, w, h, down(0, h, [[0, '#aab4bb'], [.5, '#d9e1e6'], [1, '#8b969d']])); for (let i = 0; i < 9; i++) box(w * (.10 + i * .085), 0, 2, h, 'rgba(70,80,88,.45)'); eye(w * .38, h * .52, h * .36); box(w * .74, 0, w * .26, h, '#c47f22'); for (let i = 0; i < 6; i++) box(w * .74, h * i / 6, w * .26, 3, 'rgba(90,50,5,.4)'); }
     if (k === 3) { eye(w * .30, h * .5, h * .33); eye(w * .72, h * .5, h * .33); g.lineWidth = 7; g.strokeStyle = '#f4f8fa'; for (const x of [.30, .72]) { g.beginPath(); g.arc(w * x, h * .5, h * .42, .2, PI + .4); g.stroke(); } }
     g.fillStyle = down(0, h, [[0, 'rgba(255,255,255,.22)'], [.3, 'rgba(255,255,255,.02)'], [1, 'rgba(0,0,0,.25)']]); g.fillRect(0, 0, w, h); g.strokeStyle = '#0d0f10'; g.lineWidth = 5; g.strokeRect(0, 0, w, h);
-  }));
+  })); yield;
   // Tail lamps. Left is towards the middle.
   ART.tail.forEach((a, k) => at(a, (w, h) => {
     box(0, 0, w, h, down(0, h, [[0, '#8e0f12'], [.5, '#6d0a0d'], [1, '#4d0608']])); const bar = (x, y, X, Y, tone = '#e0262a') => { box(x * w - 3, y * h - 3, X * w + 6, Y * h + 6, '#3c0406', 6); box(x * w, y * h, X * w, Y * h, tone, 5); };
@@ -39,26 +40,26 @@ function draw(c) {
     if (k === 2) { bar(.06, .06, .88, .26, '#c21c20'); box(w * .06, h * .38, w * .88, h * .22, '#c77a20', 5); box(w * .06, h * .66, w * .88, h * .26, '#c6ccd0', 5); }
     if (k === 3) { bar(.04, .40, .92, .20); bar(.60, .10, .34, .22, '#a81518'); bar(.60, .68, .34, .22, '#a81518'); }
     for (let i = 1; i < 16; i++) box(w * i / 16, 0, 1.4, h, 'rgba(30,0,0,.22)'); g.fillStyle = down(0, h, [[0, 'rgba(255,255,255,.20)'], [.25, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.25)']]); g.fillRect(0, 0, w, h); g.strokeStyle = '#120203'; g.lineWidth = 5; g.strokeRect(0, 0, w, h);
-  }));
+  })); yield;
   // Grilles. Left is the middle of the car.
   ART.grille.forEach((a, k) => at(a, (w, h) => {
     box(0, 0, w, h, '#08090a'); if (k === 0) { for (let i = 0; i < 6; i++) box(0, h * (.06 + i * .16), w, h * .055, down(h * (.06 + i * .16), h * (.115 + i * .16), [[0, '#8f969b'], [1, '#2b2e31']])); box(0, 0, w, 7, '#c9ced2'); box(0, h - 7, w, 7, '#a9afb3'); box(w - 9, 0, 9, h, '#b9bfc3'); }
     if (k === 1) { for (let i = 0; i < 26; i++) for (let j = 0; j < 9; j++) { g.fillStyle = '#26282b'; g.beginPath(); g.ellipse(w * (i + (j % 2 ? .5 : 0)) / 25, h * (j + .5) / 9, 4.6, 5.6, 0, 0, 7); g.lineWidth = 2; g.strokeStyle = '#2f3235'; g.stroke(); } box(w * .72, h * .12, w * .24, h * .76, '#0a0b0c', 10); disc(w * .84, h * .5, h * .20, '#5f676d'); disc(w * .84, h * .5, h * .15, '#cdd6dc'); }
     if (k === 2) { for (let i = 0; i < 11; i++) box(w * i / 11, 0, w * .045, h, '#34383b'); box(0, 0, w, 9, '#8e959a'); box(0, h * .47, w, 9, '#70777c'); box(0, h - 9, w, 9, '#8e959a'); }
     if (k === 3) { for (let i = 0; i < 4; i++) box(0, h * (.08 + i * .24), w, h * .13, '#25282a'); }
-  }));
+  })); yield;
   const write = (text, x, y, size, most, face = 'bold Arial, Helvetica, sans-serif') => { const [style, ...family] = face.split(' '); g.textAlign = 'center'; g.textBaseline = 'middle'; let q = size + 2; do { q -= 2; g.font = `${style} ${q}px ${family.join(' ')}`; } while (g.measureText(text).width > most); g.fillText(text, x, y); };
-  ART.word.forEach((a, k) => at(a, (w, h) => { box(0, 0, w, h, k ? '#ffffff' : '#fff3cf'); g.fillStyle = ['#1a1a1a', '#16357c', '#1d5a3a', '#111111'][k]; write(WORDS[k], w / 2, h / 2 + 2, 50, w * .92); }));
+  ART.word.forEach((a, k) => at(a, (w, h) => { box(0, 0, w, h, k ? '#ffffff' : '#fff3cf'); g.fillStyle = ['#1a1a1a', '#16357c', '#1d5a3a', '#111111'][k]; write(WORDS[k], w / 2, h / 2 + 2, 50, w * .92); })); yield;
   // Number plates, all of them made up. The words are those real ones carry, the numbers are not taken from any car.
   let r = 7; const next = n => { r = (r * 1103515245 + 12345) % 2147483648; return floor(r / 65536) % n; }, letter = () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[next(23)], digits = n => Array.from({ length: n }, () => next(10)).join(''), medal = Array.from({ length: 8 }, (_, k) => [`${k + 1}${'JCVTAHNL'[k]}`, `${(k * 3 + 1) % 9 + 1}${(k * 7 + 5) % 10}`]);
   for (let k = 0; k < 8; k++) at([k / 8, ART.number[1], (k + 1) / 8, ART.number[3]], (w, h) => { box(0, 0, w, h, '#fff3cf'); g.fillStyle = '#1a1a1a'; g.textBaseline = 'middle'; g.font = 'bold 52px Arial, Helvetica, sans-serif'; g.translate(w / 2, h / 2 + 3); g.scale(.86, 1); [-1, 1].forEach((side, i) => { g.textAlign = side < 0 ? 'right' : 'left'; g.fillText(medal[k][i], side, 0); }); });   // the numbers of yellow taxis: each half is chosen by itself, which makes 64
   for (let k = 0; k < 32; k++) at([(k % 8) / 8, .375 + floor(k / 8) / 32, (k % 8 + 1) / 8, .375 + (floor(k / 8) + 1) / 32], (w, h) => {
     const kind = k < 8 ? 3 : k % 5 === 0 ? 2 : k % 3 ? 0 : 1, [ground, ink, name] = [['#eef0ee', '#1b2f5c', 'NEW YORK'], ['#dfa125', '#14234a', 'NEW YORK'], ['#ead9a0', '#1d1d1b', 'NEW JERSEY'], ['#dfa125', '#14234a', 'NEW YORK']][kind], text = kind === 3 ? '' : kind === 2 ? `${letter()}${digits(2)} ${letter()}Q${letter()}` : `${letter()}${letter()}Q ${digits(4)}`;
     box(0, 0, w, h, '#3a3c3e'); box(3, 3, w - 6, h - 6, ground, 5); if (kind === 0) { box(3, 3, w - 6, 10, '#24407a', 4); } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = kind === 0 ? '#ffffff' : ink; g.font = 'bold 10px Arial, Helvetica, sans-serif'; g.fillText(name, w / 2, kind === 0 ? 9 : 11); g.fillStyle = ink; g.font = 'bold 29px "Arial Narrow", Arial, Helvetica, sans-serif'; if (kind === 3) { [-1, 1].forEach((side, i) => { g.textAlign = side < 0 ? 'right' : 'left'; g.fillText(medal[k][i] + (i ? 'BEHKPRTY'[k] : ''), w * .44 + side, h * .60); }); return; } g.save(); g.translate(w / 2, h * .58); const s = Math.min(1, (w - 18) / g.measureText(text).width); g.scale(s, 1.12); g.fillText(text, 0, 0); g.restore();
-  });
+  }); yield;
   // What trucks and vans carry on their sides, on clear ground: names of trades, never of a firm, and two notices for buses.
   const serif = 'bold Georgia, "Times New Roman", serif', slim = 'bold "Arial Narrow", Impact, sans-serif', wide = '900 "Arial Black", Arial, sans-serif', slant = 'italic Georgia, "Times New Roman", serif', bar = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, w, h); };
-  [(w, h) => { g.fillStyle = '#2c6b3a'; write('FRESH PRODUCE', w * .56, h * .40, 58, w * .78, wide); g.fillStyle = '#8f3a22'; write('FRUIT  ·  VEGETABLES  ·  EVERY DAY', w * .56, h * .74, 26, w * .72); disc(w * .085, h * .50, h * .25, '#c8452e'); disc(w * .062, h * .42, h * .06, '#e9927e'); g.strokeStyle = '#3b5a2a'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * .085, h * .26); g.quadraticCurveTo(w * .09, h * .12, w * .115, h * .08); g.stroke(); },
+  for (const [k, f] of [(w, h) => { g.fillStyle = '#2c6b3a'; write('FRESH PRODUCE', w * .56, h * .40, 58, w * .78, wide); g.fillStyle = '#8f3a22'; write('FRUIT  ·  VEGETABLES  ·  EVERY DAY', w * .56, h * .74, 26, w * .72); disc(w * .085, h * .50, h * .25, '#c8452e'); disc(w * .062, h * .42, h * .06, '#e9927e'); g.strokeStyle = '#3b5a2a'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * .085, h * .26); g.quadraticCurveTo(w * .09, h * .12, w * .115, h * .08); g.stroke(); },
     (w, h) => { bar(0, h * .80, w, h * .07, '#1f3d70'); bar(0, h * .90, w, h * .04, '#c5832b'); g.fillStyle = '#1f3d70'; write('MOVING & STORAGE', w / 2, h * .36, 64, w * .94, wide); g.fillStyle = '#333'; write('ACROSS TOWN OR ACROSS THE COUNTRY', w / 2, h * .66, 22, w * .8); },
     (w, h) => { g.fillStyle = '#7a3f18'; write('Bread & Rolls', w * .5, h * .42, 84, w * .9, slant); g.fillStyle = '#9a6a35'; write('BAKED BEFORE YOU WAKE UP', w / 2, h * .82, 24, w * .7, serif); },
     (w, h) => { bar(0, 0, w, h * .12, '#8c2a22'); bar(0, h * .88, w, h * .12, '#8c2a22'); g.fillStyle = '#8c2a22'; write('PLUMBING & HEATING', w / 2, h * .40, 62, w * .92, slim); g.fillStyle = '#222'; write('REPAIRS  ·  BOILERS  ·  DRAINS', w / 2, h * .70, 26, w * .8); },
@@ -66,7 +67,7 @@ function draw(c) {
     (w, h) => { g.fillStyle = '#b0303f'; write('Flowers', w * .56, h * .46, 100, w * .7, slant); for (let i = 0; i < 6; i++) disc(w * .13 + cos(i * PI / 3) * h * .19, h * .5 + sin(i * PI / 3) * h * .19, h * .14, '#d9697c'); disc(w * .13, h * .5, h * .11, '#e8b23c'); },
     (w, h) => { box(0, 0, w, h, down(0, h, [[0, '#86b9cf'], [.55, '#e6d8b0'], [.56, '#2e6f8d'], [1, '#194c68']])); for (let i = 0; i < 24; i++) bar(w * .02 + i * w * .018, h * (.55 - .10 - .28 * Math.abs(sin(i * 2.4))), w * .014, h * .5, '#5c6c78'); bar(0, h * .56, w * .5, h * .44, '#2e6f8d'); g.fillStyle = '#ffffff'; write('SEE THE HARBOR', w * .72, h * .38, 46, w * .48, wide); write('take a boat this weekend', w * .72, h * .76, 28, w * .46, slant); },
     (w, h) => { box(0, 0, w, h, '#d9402f'); ['#f2c14e', '#ffffff', '#2f6f73', '#f2e3c6', '#1f2d3a'].forEach((t, i) => bar(w * (.04 + i * .035), h * (.16 + (i % 3) * .05), w * .028, h * (.68 - (i % 3) * .05), t)); g.fillStyle = '#ffffff'; write('READ SOMETHING LONG', w * .62, h * .38, 46, w * .7, wide); write('your library is open tonight', w * .62, h * .74, 30, w * .6, slant); },
-  ].forEach((f, k) => at(ART.letters[k], f));
+  ].entries()) { at(ART.letters[k], f); yield; }
   // Graffiti: fat letters over one another, and quick signatures. The words mean nothing.
   const tag = (x, y, size, tone, turn) => { g.save(); g.translate(x, y); g.rotate(turn); g.scale(size, size); g.strokeStyle = tone; g.lineWidth = .10; g.lineCap = g.lineJoin = 'round'; let u = 0; for (let i = 0; i < 3 + next(3); i++) { const h = .8 + next(60) / 100, w = .35 + next(35) / 100, k = next(4); g.beginPath(); g.moveTo(u, k & 1 ? -h : .1); if (k < 2) { g.lineTo(u + w * .3, k ? .1 : -h); g.lineTo(u + w, k ? -h * .9 : .05); } else { g.quadraticCurveTo(u + w * 1.4, -h * 1.1, u + w * .5, -h * .45); g.quadraticCurveTo(u + w * 1.5, -h * .1, u + w * .1, .12); } if (k === 1) g.lineTo(u + w * 1.2, .2); g.stroke(); u += w * 1.15; } g.beginPath(); g.moveTo(-.25, .42); g.quadraticCurveTo(u * .5, .15, u + .5, .30); g.lineTo(u + .2, .48); g.stroke(); g.restore(); };
   [['OZKER', '#e86a9a', '#f4c9da', '#2b2f7a'], ['RUMO', '#58b8c9', '#dff3f4', '#1c1c22'], ['VEXAL', '#f0b23a', '#fbe7a8', '#7a1f28'], ['TILK', '#c9ced2', '#ffffff', '#15161a']].forEach(([word, fill, pale, edge], k) => at(ART.scrawl[k], (w, h) => {
@@ -77,9 +78,13 @@ function draw(c) {
   }));
 }
 /** The sheet, for all materials at once. `ready()` paints it if need be, half as large on phones, where nothing of it stays outside the graphics card; `drop()` gives it back. */
-export const art = { value: null, drop() { this.value?.dispose(); this.value = null; }, ready(small) {
-  if (this.value) return; const c = document.createElement('canvas'), k = small ? .5 : 1; c.width = WIDE * k; c.height = HIGH * k; draw(c); const sheet = this.value = new THREE.CanvasTexture(c); if (small) sheet.onUpdate = () => { c.width = c.height = 0; }; sheet.premultiplyAlpha = true; sheet.flipY = false; sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 8; sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping;
-} };
+export const art = { value: null, work: null, canvas: null, drop() { this.value?.dispose(); this.value = this.work = this.canvas = null; },
+  begin(small) { const c = this.canvas = document.createElement('canvas'), k = small ? .5 : 1; c.width = WIDE * k; c.height = HIGH * k; this.small = small; this.work = draw(c); },
+  finish() { for (const _ of this.work); const c = this.canvas, small = this.small; this.work = this.canvas = null; const sheet = this.value = new THREE.CanvasTexture(c); if (small) sheet.onUpdate = () => { c.width = c.height = 0; }; sheet.premultiplyAlpha = true; sheet.flipY = false; sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 8; sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping; },
+  ready(small) { if (this.value) return; if (!this.work) this.begin(small); this.finish(); },
+  /** The same ahead of time and in pieces, on a computer while the loading screen still covers the map: painted when the first car came near, the sheet held the map for half a second. A car that comes first gets the rest done at once. */
+  async early(small) { if (this.value || this.work) return; this.begin(small); const w = this.work; while (this.work === w) { if (w.next().done) { this.finish(); break; } await breath(); } },
+};
 
 const HEAD = `varying vec4 vTint, vTone, vMore; varying vec3 vOwn, vRay, vFace; varying vec2 vArt, vBrake, vHead; uniform float uDay;`;
 const VERTEX = moving => `attribute vec4 tint, tone; attribute vec2 art; ${HEAD} ${moving ? '' : 'attribute vec4 spot; attribute vec3 spin; float steer;'}
