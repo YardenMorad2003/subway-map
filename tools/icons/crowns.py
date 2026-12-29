@@ -108,6 +108,10 @@ class Top:
     def crane(self, top, foot, tip):
         low = self.under(*foot)
         if low is None: return
+        for _ in range(12):   # parked: its arm stays above the roof
+            there = self.under(*tip)
+            if there is not None and there > low - 1.5: break
+            tip = foot + (tip - foot) * .9
         z = self.up(top, low); v = tip - foot; l = np.hypot(*v); u = v / l; n = np.array([-u[1], u[0]]); back = foot - u * min(3.2, .35 * l); square = lambda c, a, w: [c + u * i * a + n * j * w for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         self.prism(square(foot, 1.2, 1.2), low, z - .5, look('steel')); self.prism(square(back, .9, 1.), z - 1.1, z + .8, look('steel')); self.bar((*back, z), (*tip, z + .05 * l), (.8, .9), 'white'); a, c = tip + n * 2.1, tip - n * 2.1; self.bar((*a, z + .05 * l - .7), (*c, z + .05 * l - .7), .45, 'white')
 
@@ -121,8 +125,8 @@ class Top:
     def draw(self, kind, w):
         if kind == 'O': self.b.flat(self.own(points(w[1:])), float(w[0]), None); return self.levels()
         if kind == 'X':
-            z = float(w[0]); g = shapely.box(*points(w[1:]).ravel()); low = max((h for _, h, q in self.flat if h < z - .8 and q.contains(g.centroid)), default=0)
-            self.b.faces = [(s, p) for s, p in self.b.faces if p[:, 2].min() < low - .8 or p[:, 2].max() > z + 2 or p[:, 2].max() < low + .3 or not all(g.contains(shapely.Point(*c)) for c in (p[:, :2] - self.at) @ self.R.T)]; return self.levels()
+            z = float(w[0]); g = shapely.box(*points(w[1:]).ravel()); low = max((h for _, h, q in self.flat if h < z - .8 and q.contains(g.centroid)), default=0); g = g.buffer(.8)
+            self.b.faces = [(s, p) for s, p in self.b.faces if p[:, 2].min() < low - .8 or p[:, 2].max() > z + 4 or p[:, 2].max() < low + .3 or not all(g.contains(shapely.Point(*c)) for c in (p[:, :2] - self.at) @ self.R.T)]; return self.levels()
         if kind == 'P': return self.pit(float(w[0]), float(w[1]), points(w[2:]))
         if kind == 'F': return self.fans(float(w[0]), w[1], points(w[2:]))
         if kind in 'TG': return self.tank(float(w[0]), w[1], points(w[2:]), kind == 'T')
