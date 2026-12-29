@@ -48,17 +48,22 @@ export class Hills {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
     const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); return text.slice(0, main) + HEIGHT + text.slice(main, end) + LIFT(text.includes('#define SPAN') ? 'span' : WALL.test(text) ? 'wall' : text.includes('#define ON_HOUSE') ? 'house' : 'ground') + text.slice(end);
   }
+  /** Reads the heights, in small steps, so that the map does not stand still meanwhile; until they are there the map is drawn flat. */
   async load(url) {
     const all = new Uint8Array(await fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), cut = all.indexOf(10), areas = JSON.parse(new TextDecoder().decode(all.subarray(0, cut)));
-    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), { gl } = this; let from = 0;
-    const half = new Map(), toHalf = v => { let r = half.get(v); if (r === undefined) half.set(v, r = THREE.DataUtils.toHalfFloat(v)); return r; };
-    this.grids = areas.map(([x, y, step, w, h, per], k) => {
-      const n = w * h, plane = () => { const a = new Int16Array(n); for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) a[i] = (d[from + i] | d[from + n + i] << 8) + (k ? a[i - 1] : j ? a[i - w] : 0); from += 2 * n; return a; }, a = plane(), b = plane();   // the ground, and what to add to it for bridges
-      const t = gl.createTexture(), rg = new Uint16Array(n * 2); for (let i = 0; i < n; i++) { rg[i * 2] = toHalf(a[i] / per); rg[i * 2 + 1] = toHalf(b[i] / per); }
-      this.bound(k, () => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-        const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, rg); for (const [k, v] of kept) gl.pixelStorei(k, v); });
-      this.data.set([x - step / 2, y - step / 2, 1 / (w * step), 1 / (h * step)], k ? 28 : 20); return { x: x - step / 2, y: y - step / 2, step, w, h, per, heights: a, texture: t };
-    }); return this;
+    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), { gl } = this, grids = []; let from = 0, busy = performance.now();
+    const breath = async () => { if (performance.now() - busy > 12) { await new Promise(r => setTimeout(r)); busy = performance.now(); } };
+    for (const [x, y, step, w, h, per] of areas) {
+      const n = w * h, a = new Int16Array(n), rg = new Uint16Array(n * 2), half = new Uint16Array(65536); for (let v = -8192; v < 24576; v++) half[v & 65535] = THREE.DataUtils.toHalfFloat(v / per);
+      for (let plane = 0; plane < 2; plane++, from += 2 * n) for (let j = 0, i = 0; j < h; j++) {   // the ground, and what to add to it for bridges
+        let v = j ? (plane ? rg[(i - w) * 2 + 1] : a[i - w]) : 0; if (plane) for (let k = 0; k < w; k++, i++) { v = k ? rg[i * 2 - 1] : v; rg[i * 2 + 1] = v + ((d[from + i] | d[from + n + i] << 8) << 16 >> 16); } else for (let k = 0; k < w; k++, i++) { v = a[i] = (k ? a[i - 1] : v) + ((d[from + i] | d[from + n + i] << 8) << 16 >> 16); rg[i * 2] = half[v & 65535]; }
+        if (j % 64 === 63) await breath();
+      }
+      for (let i = 1; i < n * 2; i += 2) { rg[i] = half[rg[i] & 65535]; if (i % 400000 === 1) await breath(); }
+      const t = gl.createTexture(), k = grids.length; this.bound(k, () => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, rg); for (const [k, v] of kept) gl.pixelStorei(k, v); });
+      this.data.set([x - step / 2, y - step / 2, 1 / (w * step), 1 / (h * step)], k ? 28 : 20); grids.push({ x: x - step / 2, y: y - step / 2, step, w, h, per, heights: a, texture: t }); await breath();
+    } this.grids = grids; return this;
   }
   bound(k, what) { const { gl } = this, was = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + UNIT - k); what(); gl.activeTexture(was); }
   /** The height of the ground at a place of the map, the same as hillAt() above. */
@@ -131,7 +136,7 @@ export class Hills {
   }
   /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
   look(camera, x, y, D) {
-    this.mark(); this.pads(x, y, D);
+    this.mark(); if (!this.grids) { this.flat = true; return camera; } this.pads(x, y, D);
     const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)); this.zero = up;
     // Whether anything moves on the screen at all: where all in sight is as flat as before, the map is drawn as before. And what a hill brings into the picture from below its lower edge, or a valley from above its upper one.
     camera.updateMatrixWorld(); const d = camera.getWorldDirection(this.way ||= new THREE.Vector3()), mid = Math.atan2(d.z, d.x), P = camera.projectionMatrix.elements, half = d.y < -.8 ? Math.PI : Math.atan(1 / P[0]) * 1.4, M = camera.matrixWorldInverse.elements; let below = 0, above = 0, aside = 0, moved = 0;
