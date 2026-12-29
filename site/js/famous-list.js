@@ -47,6 +47,8 @@ export const FAMOUS = [
   { name: 'Cathedral of St. John the Divine', file: 'uptown', draw: 'stJohn', x: -983.4, y: 8196, turn: -29.24, r: 100, takes: [[-89.5, -38, -1, -85.4, 20, 99]] },
   { name: 'James A. Farley Building (Moynihan Train Hall)', file: 'uptown', draw: 'farley', x: -3876.4, y: 2391.8, turn: -29.24, r: 135, takes: [[112.6, -59.6, -1, 128, 60, 99]], quiet: [112, -60, 130, 60] },
   { name: 'New York County Courthouse', file: 'uptown', draw: 'countyCourt', x: -4354.3, y: -1741.4, turn: -15.67, r: 72, takes: [[-63.5, -25.5, -1, -38.2, 20.7, 99]], quiet: [-64, -25, -38, 20] },
+  { name: 'Tweed Courthouse', file: 'uptown', draw: 'tweed', x: -4694.3, y: -1847.3, turn: -119.24, r: 62, takes: [[-39, -10, -1, -27.3, 10.2, 99]], quiet: [-39, -10, -27, 10] },
+  { name: 'Low Library', file: 'uptown', draw: 'low', x: -1000, y: 8687.3, turn: 60.76, r: 60, takes: [[-43.5, -20.6, -1, -29.3, 20.6, 99]], quiet: [-43.5, -20, -29, 20] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
