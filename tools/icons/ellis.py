@@ -27,7 +27,7 @@ def looks():
     dim = tone(.185, .086, .061); L['hall'] = s('hall', brick, sill=dim, bay=4.4, floor=5.6, x=(.22, .78), y=(.16, .76), deep=.4, start=.8); L['kitchens'] = s('kitchens', brick, sill=dim, bay=4.2, floor=5.2, x=(.24, .76), y=(.2, .78), deep=.35, start=.6)
     L['ward'] = s('ward', stucco, sill=tone(.30, .275, .235), bay=2.7, floor=4.2, x=(.27, .73), y=(.18, .74), deep=.14, start=.95); L['wing'] = s('wing', brick, sill=dim, bay=3.2, floor=4.5, x=(.29, .71), y=(.18, .76), deep=.14, start=1.5)
     L['ferry'] = s('ferry', brick, sill=dim, bay=5.6, floor=4.4, x=(.14, .86), y=(.2, .86), deep=.2, start=.5); L['works'] = s('works', brick, sill=dim, bay=3.9, floor=4.7, x=(.28, .72), y=(.2, .72), deep=.3, start=.6)
-    L['walk'] = s('walk', brick, bay=3.4, floor=3.4, x=(.14, .86), y=(.3, .9), deep=.2); L['band'] = s('band', brick, stone, bay=1.8, floor=1.2, x=(0, 1), y=(.5, 1), gloss=.1, vary=.05, kind='bands')
+    L['walk'] = s('walk', brick, bay=3.4, floor=3.4, x=(.14, .86), y=(.3, .9), deep=.2)
     L['sash'] = s('sash', tone(.10, .13, .115), bay=1.45, floor=1.55, x=(.06, .94), y=(.06, .94), vary=.35, gloss=.75); L['pane'] = s('pane', tone(.12, .17, .155), tone(.17, .27, .25), bay=1.7, floor=3.4, x=(.05, .95), y=(.03, .97), vary=.12, gloss=.8)
     return L
 
@@ -76,7 +76,7 @@ def arch(b, u, v, wide, low, high, look, out=.12, n=10, way=-1, along=True):
     r = wide / 2; a = np.linspace(0, np.pi, n + 1); l = [(u - r, low), (u + r, low), *[(u + r * np.cos(t), high - r + r * np.sin(t)) for t in a]]; w = v + way * out; l = [(p, w, z) if along else (w, p, z) for p, z in l]; b.face(l if (way < 0) == along else l[::-1], look)
 
 
-def cap(b, u, v, r, low, high, look='ellis copper', n=6): b.loft([(low, circle(u, v, r * .75, n)), (low + (high - low) * .45, circle(u, v, r, n)), (high, circle(u, v, .04, n))], look, False)
+def cap(b, u, v, r, low, high, look='ellis copper', n=5): b.loft([(low, circle(u, v, r * .75, n)), (low + (high - low) * .45, circle(u, v, r, n)), (high, circle(u, v, .04, n))], look, False)
 
 
 def walk(b, path, wide, eave, top, wall, ends=(1, 1), foot=0., roof=None):
@@ -94,24 +94,25 @@ def bend(u, v, r, a, z, n=5): return [(u + r * np.cos(np.radians(t)), v + r * np
 
 def tower(b, L, u, v):
     """One of the four towers of the hall: stone bands below, brick between corner stones above, a cornice at the height of the roofs, two stages with pediments and tall screened arches, four small caps and a dome of copper."""
-    S, B = L['stone'], L['brick']; w = 4.1; box(b, u - w, v - w, u + w, v + w, 0, 6.2, L['band'], False); house(b, u - w, v - w, u + w, v + w, 18.2, B, corner=S, wide=1.1, trim=S, edge=.9)
+    S, B = L['stone'], L['brick']; w = 4.1; [box(b, u - w - .05, v - w - .05, u + w + .05, v + w + .05, z, z + .55, S, False) for z in (.1, 1.4, 2.7, 4.0, 5.3)]; house(b, u - w, v - w, u + w, v + w, 18.2, B, corner=S, wide=1.1, trim=S, edge=.9)
     for z in (7.2, 12.2): [b.face([(u + p[0], v + p[1], h) for p, h in zip(q, (z, z, z + 3, z + 3))], L['glass']) for q in ([(-.7, -w - .1), (.7, -w - .1), (.7, -w - .1), (-.7, -w - .1)], [(w + .1, -.7), (w + .1, .7), (w + .1, .7), (w + .1, -.7)], [(.7, w + .1), (-.7, w + .1), (-.7, w + .1), (.7, w + .1)], [(-w - .1, .7), (-w - .1, -.7), (-w - .1, -.7), (-w - .1, .7)])]
     box(b, u - 4.5, v - 4.5, u + 4.5, v + 4.5, 17.8, 18.6, S, S); k = 3.6; house(b, u - k, v - k, u + k, v + k, 22.2, B, corner=S, wide=.9, trim=S, edge=.5); b.flat(rect(u, v, 7.4, 7.4), 22.2, S)
     for way in (-1, 1):
         for along in (True, False): p, q = (u, v) if along else (v, u); arch(b, p, q + way * k, 2.3, 18.6, 21.7, L['dark'], .1, 6, way, along); arch(b, p, q + way * 3.0, 2.6, 23.2, 28.2, L['soot'], .1, 6, way, along); l = [(p - 2.6, q + way * 3.75, 22.2), (p + 2.6, q + way * 3.75, 22.2), (p, q + way * 3.75, 24.0)]; l = [(a, c, z) if along else (c, a, z) for a, c, z in l]; b.face(l if (way < 0) == along else l[::-1], S)
     house(b, u - 3, v - 3, u + 3, v + 3, 29.2, B, corner=S, wide=.8, trim=S, edge=.8); box(b, u - 3.3, v - 3.3, u + 3.3, v + 3.3, 28.9, 29.4, S, S)
     for p in (-2.7, 2.7):
-        for q in (-2.7, 2.7): cap(b, u + p, v + q, .62, 29.4, 31.9)
+        for q in (-2.7, 2.7): cap(b, u + p, v + q, .62, 29.4, 31.9, L['copper'], 4)
     ring = lambda z, r: (z, circle(u, v, r, 12)); b.loft([ring(29.4, 2.55), ring(30.6, 2.6)], S, False); b.loft([ring(30.6, 2.75), ring(31.8, 2.8), ring(33.1, 2.35), ring(34.1, 1.5), ring(34.7, .6), ring(36.1, .5), ring(36.4, .3), ring(38.6, .04)], L['copper'], False)
 
 
 def hall():
     """The main building: a hall two floors high between four towers, two wings with skylights, the ticket office behind and the glass roof on the way from the ferry."""
-    L = looks(); b = Building('Ellis Island Immigration Museum', *AT, TURN); W, S, B, T = L['hall'], L['stone'], L['brick'], None
+    L = looks(); L.update({k: kit.style(f'ellis {k} at night', c, kind='solid', night=.06) for k, c in dict(brick=tone(.255, .102, .066), stone=tone(.42, .385, .32), copper=tone(.17, .30, .245)).items()})   # softly lit after dark
+    b = Building('Ellis Island Immigration Museum', *AT, TURN); W, S, B, T = L['hall'], L['stone'], L['brick'], None
     for u0, u1, s in ((-69, -37.4, 1), (18.6, 50.3, 3)):   # the wings: limestone corners, a belt over each floor
         house(b, u0, -20, u1, 30.6, 17.9, W, L['granite'], .8, S, 1.4, S, .9, skip=(s,)); box(b, u0 - .45, -20.45, u1 + .45, 31.05, 17.4, 18, S)
         for z in (5.7, 11.7): box(b, u0 - .16, -20.16, u1 + .16, 30.76, z, z + .55, S, False)
-    box(b, -37.4, -12.8, 18.6, 23, 0, 17.6, B); box(b, -37.4, -13.1, 18.6, 23.3, 17.3, 18.4, S); box(b, -30, -13.2, 11, -12.4, 18.4, 20.2, L['band'], S); box(b, -30, 22.6, 11, 23.4, 18.4, 20.2, L['band'], S)
+    box(b, -37.4, -12.8, 18.6, 23, 0, 17.6, B); box(b, -37.4, -13.1, 18.6, 23.3, 17.3, 18.4, S); box(b, -30, -13.2, 11, -12.4, 18.4, 20.2, B, S); box(b, -30, 22.6, 11, 23.4, 18.4, 20.2, B, S)
     for u in (-24.5, -9.3, 5.9):   # three arched windows in front and behind, a pier with a shield on either side of each
         for way, v in ((-1, -12.8), (1, 23)): arch(b, u, v, 12.4, 1.2 if way < 0 else 7.6, 16.8, S, .25, 14, way); arch(b, u, v, 10.0, 1.6 if way < 0 else 8, 15.6, L['sash'], .4, 14, way)
     for u in (-32.6, -16.9, -1.7, 14): box(b, u - .9, -13.7, u + .9, -12.8, 0, 17.4, S, S)
@@ -212,17 +213,17 @@ def second():
     L = kept(); b = Building('Ellis Island contagious disease hospital', *AT, TURN); W, B, X, D = L['ward'], L['brick'], L['granite'], L['asphalt']; o = .65; k = dict(look=W, base=B, foot=.95, corner=B, wide=.7)
 
     def one(u0, v0, u1, v1, eave, top, ends=(1, 1), skip=()): house(b, u0 + o * (3 not in skip), v0 + o * (0 not in skip), u1 - o * (1 not in skip), v1 - o * (2 not in skip), eave, **k, skip=skip); hip(b, u0, v0, u1, v1, eave, top, ends, 'ellis eaves')
-    for u in (-139.7, -111, -37, -8.8): one(u - 5.7, -276, u + 5.7, -258, 9.4, 11.7, (0, 1), (0,)); one(u - 6.6, -289.6, u + 6.6, -275.4, 9.5, 11.7, (0, 0), (0,)); cap(b, u, -284, .95, 11.3, 13.2, n=8); b.box(u, -257.6, 3, 2, 0, 1.2, X, X)   # the wards to the north and to the south, wider beside the corridor
-    for u in (-125.7, -98, -52.2, -23.6): one(u - 5.7, -319.6, u + 5.7, -302, 9.4, 11.7, (1, 0), (2,)); one(u - 6.6, -302.6, u + 6.6, -289, 9.5, 11.7, (0, 0), (2,)); cap(b, u, -294.8, .95, 11.3, 13.2, n=8); b.box(u, -320.6, 3, 2, 0, 1.2, X, X)
+    for u in (-139.7, -111, -37, -8.8): one(u - 5.7, -276, u + 5.7, -258, 9.4, 11.7, (0, 1), (0,)); one(u - 6.6, -289.6, u + 6.6, -275.4, 9.5, 11.7, (0, 0), (0,)); cap(b, u, -284, .95, 11.3, 13.2); b.box(u, -257.6, 3, 2, 0, 1.2, X, X)   # the wards to the north and to the south, wider beside the corridor
+    for u in (-125.7, -98, -52.2, -23.6): one(u - 5.7, -319.6, u + 5.7, -302, 9.4, 11.7, (1, 0), (2,)); one(u - 6.6, -302.6, u + 6.6, -289, 9.5, 11.7, (0, 0), (2,)); cap(b, u, -294.8, .95, 11.3, 13.2); b.box(u, -320.6, 3, 2, 0, 1.2, X, X)
     for u0, u1 in ((-147, -90), (-59.4, -2.2)): house(b, u0, -291.6, u1, -286.8, 9.5, **{**k, 'corner': None}); hip(b, u0, -292.1, u1, -286.2, 9.6, 10.8, (0, 0), None)
     one(-90, -289.6, -58.6, -271.2, 12.3, 15.9); box(b, -90, -292.6, -58.6, -289, 0, 5.4, W, D)
     for u in (-80, -74.3, -68.6): cap(b, u, -276, .7, 14, 15.6, n=6); cap(b, u, -285, .7, 14, 15.6, n=6)
     one(-79.8, -306, -69.4, -292.6, 6.0, 7.6, (1, 0), (2,)); cap(b, -74.6, -299.4, .8, 7.2, 9, n=4)
-    one(-170.4, -319.2, -136.6, -303.4, 9.4, 11.8); one(-170.4, -304, -150.4, -287.4, 9.4, 11.8, (1, 1), (0,)); cap(b, -160, -293.4, 1, 11.2, 13.4, n=8); box(b, -170, -288.4, -145.6, -285.8, 0, 5.3, W, L['white']); box(b, -163.8, -286, -160.4, -270, 0, 5.3, W, L['white']); one(-157.6, -284.4, -152, -278.4, 4.7, 6)
+    one(-170.4, -319.2, -136.6, -303.4, 9.4, 11.8); one(-170.4, -304, -150.4, -287.4, 9.4, 11.8, (1, 1), (0,)); cap(b, -160, -293.4, 1, 11.2, 13.4); box(b, -170, -288.4, -145.6, -285.8, 0, 5.3, W, L['white']); box(b, -163.8, -286, -160.4, -270, 0, 5.3, W, L['white']); one(-157.6, -284.4, -152, -278.4, 4.7, 6)
     b.loft([(0, circle(-150, -293.4, 1.5, 8)), (3, circle(-150, -293.4, 1.3, 8)), (23.1, circle(-150, -293.4, .95, 8))], L['soot'], L['dark'])
     one(-168, -270.2, -154.8, -257, 8.3, 11); cap(b, -161.4, -258.8, .6, 9, 11)
     for r, eave, top, u in (((-10.2, -320.8, 21, -303.6), 7.4, 10.3, 5.6), ((29.4, -321.6, 60, -304.6), 7.4, 10.3, 44.6), ((6.6, -279, 37.6, -261.2), 7.4, 10.5, 22)):   # isolation wards, with a small walk in a half circle at the back of two
-        one(*r, eave, top); [cap(b, u + s, (r[1] + r[3]) / 2, .8, top - .4, top + 1.5, n=8) for s in (-4.8, 4.8)]; [gable(b, u + s, v, 2.4, eave + .1, eave + 1.2, eave + 2.4, d, B, L['stone']) for s in (-3, 3) for v, d in ((r[1] + 1.4, 3.6), (r[3] - 1.4, -3.6))]
+        one(*r, eave, top); [cap(b, u + s, (r[1] + r[3]) / 2, .8, top - .4, top + 1.5) for s in (-4.8, 4.8)]; [gable(b, u + s, v, 2.4, eave + .1, eave + 1.2, eave + 2.4, d, B, L['stone']) for s in (-3, 3) for v, d in ((r[1] + 1.4, 3.6), (r[3] - 1.4, -3.6))]
     for u in (6.4, 45.4): walk(b, [(u + 6, -304.4), *bend(u, -302.6, 6, 0, 180, 9), (u - 6, -304.4)], 3, 3.8, 4.7, W, (0, 0)); walk(b, [(u, -297.6), (u, -292.6)], 3, 3.8, 4.7, W, (0, 0))
     one(46.6, -284, 60.6, -261.8, 8.7, 11.7); [gable(b, 53.6 + s, v, 1.8, 9.6, 10.4, 11.4, d, B, L['stone']) for s in (-2.6, 2.6) for v, d in ((-282.4, 3), (-263.4, -3))]
     walk(b, [(-2.4, -291.4), (47.4, -291.4)], 3.4, 3.9, 4.8, W, (0, 1)); walk(b, [(42.2, -290), (42.2, -272.4), (47, -272.4)], 3.2, 3.9, 4.8, W, (0, 0)); return b
@@ -250,9 +251,9 @@ def bridge():
     path = [(0, .1), (9, 1.0), (60, 1.75), (130, 2.6), (175, 3.0), (300, 3.0), (l - 12, 1.2), (l, .1)]
     for (s, h), (t, k) in zip(path, path[1:]):
         s, t = at(s), at(t); b.face([(s, -w, h), (t, -w, k), (t, 2.6, k), (s, 2.6, h)], L['grey']); b.face([(s, 2.6, h + .15), (t, 2.6, k + .15), (t, w, k + .15), (s, w, h + .15)], L['brick'])   # the road, and a footway of red boards
-        for v, look in ((-w, 'timber'), (w, 'timber')): q = [(s, v, h - .9), (t, v, k - .9), (t, v, k + .1), (s, v, h + .1)]; b.face(q if v < 0 else q[::-1], L[look]); b.beam((s, v, h + 1.1), (t, v, k + 1.1), .12, L['steel'])
+        for v, look in ((-w, 'grey'), (w, 'grey')): q = [(s, v, h - .9), (t, v, k - .9), (t, v, k + .1), (s, v, h + .1)]; b.face(q if v < 0 else q[::-1], L[look]); b.beam((s, v, h + 1.1), (t, v, k + 1.1), .12, L['steel'])
     up = lambda t: np.interp(t, *zip(*path))
-    for t in np.arange(13.4, l - 8, 13.4): [b.wall(*(p if v else p[::-1]), up(t) - 1.7, up(t) - .8, L['timber']) for v in (0, 1) for p in ([(at(t) - .5 + v, -w - .3), (at(t) - .5 + v, w + .3)],)]; [b.prism(circle(at(t), v, .36, 3), -2.4, up(t) - 1.6, L['timber'], False) for v in (-3.4, 0, 3.4)]
+    for t in np.arange(13.4, l - 8, 13.4): [b.wall(*(p if v else p[::-1]), up(t) - 1.7, up(t) - .8, L['grey']) for v in (0, 1) for p in ([(at(t) - .5 + v, -w - .3), (at(t) - .5 + v, w + .3)],)]; [b.prism(circle(at(t), v, .36, 3), -2.4, up(t) - 1.6, L['grey'], False) for v in (-3.4, 0, 3.4)]
     for n, t in enumerate(np.arange(13.4, l - 8, 26.8)): v = -w - .2; b.box(at(t), v, .16, .16, up(t), up(t) + 6.4, L['steel'], False); b.beam((at(t), v, up(t) + 6.4), (at(t), v + 1.6, up(t) + 6.7), .18, L['steel'])
     return b
 
@@ -287,9 +288,9 @@ def harbour():
 
 def flag(b, u, v, high, turn):
     """A flagpole with the stars and stripes, about 9 m long."""
-    b.box(u, v, .36, .36, 0, high, 'ellis white', False); c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn)); red = kit.style('ellis stripes', tone(.42, .035, .05), tone(.62, .62, .60), bay=9, floor=.74, x=(0, 1), y=(.5, 1), gloss=.1, vary=.0, kind='bands')
-    for look, l, z in ((red, 9., high - 5.6), ('ellis blue', 3.8, high - 3.2)):
-        for k in (-1, 1): p, q = (u + s * .03 * k * (look != red), v - c * .03 * k * (look != red)), (u + l * c + s * .03 * k * (look != red), v + l * s - c * .03 * k * (look != red)); b.wall(*((p, q) if k > 0 else (q, p)), z, high - .5, look)
+    b.box(u, v, .36, .36, 0, high, 'ellis white', False); c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn)); L = kept(); L['red'] = kit.style('ellis red', tone(.42, .035, .05), kind='solid'); h = 5.1 / 13
+    for look, l, z, w, o in (('red', 9., high - 5.6, 5.1, 0), *(('white', 9., high - 5.6 + h * (2 * k + 1), h, .03) for k in range(6)), ('blue', 3.8, high - 5.6 + h * 6, h * 7, .06)):
+        for k in (-1, 1): p, q = (u + s * o * k, v - c * o * k), (u + l * c + s * o * k, v + l * s - c * o * k); b.wall(*((p, q) if k > 0 else (q, p)), z, z + w, L[look])
 
 
 def liberty():

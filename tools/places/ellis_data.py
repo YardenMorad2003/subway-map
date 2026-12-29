@@ -3,7 +3,7 @@
 usage: python3 tools/places/ellis_data.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, tools/photo/newer.py and tools/places/build.py; running it again changes nothing)
 
 p/new.json    the roofs show the city's photo of 2024 instead of 2016, in which they lean by up to 4 m, so that lawn lay on the tiles. The ground beside them keeps the greener photo of 2016, but for the strip over which its roofs leaned.
-l/            the city's plan has the sea wall as five strips of rock, two metres off, with boulders on them: they go, as ellis.py draws the wall. Three brown flower beds on the shore opposite are lawns.
+l/            the city's plan has the sea wall as five strips of rock, two metres off, with boulders on them: they go, as ellis.py draws the wall. Three brown flower beds on the shore opposite are lawns, and so are three places beside the first hospital.
 t/            no trees where Liberty Island's museum of 2019 stands.
 base.json     the island's 15 corners move by up to 2 m, to the wall in the photo.
 piers.json    three floating docks that neither photo shows are taken out; and both islands end in a wall of granite all around, as the photo shows, not in a bank with rocks.
@@ -85,7 +85,11 @@ def wall():
 LAWNS = [(-8229, -3196), (-7396, -2609), (-7809, -2549)]   # listed as flower beds, brown from above: three meadows of Liberty State Park, green in New Jersey's photo
 
 
+MEADOWS = [[(-121, -186), (-73, -189), (-74, -199), (-75, -240), (-76, -254), (-121, -254)], [(31, -144), (53, -144), (59, -147), (61, -167), (57, -179), (46, -184), (31, -185)], [(-147, -130), (67, -131), (65, -138), (11, -137), (-106, -134), (-147, -139)]]   # lawns beside the first hospital, brown in the photo of 2016, with blue sheets on one of them; in the axes of ellis.py
+
+
 def ground():
+    c, s = np.cos(np.radians(ellis.TURN)), np.sin(np.radians(ellis.TURN)); mine = [np.array(p, float) @ [[c, s], [-s, c]] + ellis.AT for p in MEADOWS]
     for name in sorted(os.listdir(f'{SITE}/l')):
         d = read('l/' + name); new = False
         for k in {f'{i}_{j}' for i in (-4, -5) for j in (-2, -3)} & d.keys():
@@ -93,7 +97,8 @@ def ground():
             for _ in range(r.next()): kind = r.next(); l.append((kind, [r.line(r.next(), rough(kind)) + corner for _ in range(r.next())]))
             stay = [(kind, g) for kind, g in l if kind != ROCK or np.hypot(*(g[0].mean(0) - (-7650, -3480))) > 330]
             stay = [(GRASS if kind == GARDEN and any(np.hypot(*(g[0].mean(0) - p)) < 5 for p in LAWNS) else kind, g) for kind, g in stay]
-            if [kind for kind, _ in stay] == [kind for kind, _ in l]: continue
+            if k == '-4_-2': stay = sorted([(kind, g) for kind, g in stay if not any(kind == GRASS and np.hypot(*(g[0].mean(0) - p.mean(0))) < 1 for p in mine)] + [(GRASS, [p]) for p in mine], key=lambda q: q[0])
+            if k != '-4_-2' and [kind for kind, _ in stay] == [kind for kind, _ in l]: continue
             out = bytearray(); t = Trail(out, *map(int, k.split('_'))); number(out, len(stay))
             for kind, g in stay:
                 number(out, kind); number(out, len(g))
@@ -102,7 +107,8 @@ def ground():
             for _ in range(m): number(out, kind := r.next()); number(out, r.next()); n = r.next(); number(out, n); q = r.line(n, kind == 11) + corner; kind == 11 and t.rough(); t.go(q, 8 if kind == 11 else 1)
             number(out, m := r.next()); [number(out, r.next()) for _ in range(m * 3)]; t.go(r.line(m) + corner); number(out, m := r.next())
             for _ in range(m): number(out, r.next()); t.go(r.line(1) + corner); [number(out, r.next()) for _ in range(3)]
-            assert r.at == len(r.b), k; d[k] = squeeze(out); new = True; print(k, len(l) - len(stay), 'strips of rock taken out,', sum(a != b for (a, _), (b, _) in zip(stay, [q for q in l if any(q[1] is o[1] for o in stay)])), 'beds are lawn')
+            assert r.at == len(r.b), k
+            if d[k] != (now := squeeze(out)): d[k] = now; new = True; print('lawns and rocks of', k, 'put right')
         if new: write('l/' + name, d)
 
 
