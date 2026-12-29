@@ -121,7 +121,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
             solid *= mix(1., smoothstep(.2, .6, land(vW)), uThin);
           #endif
           #ifdef LINES
-            c = line; solid = .8 * uThin * band(abs(x), h - .30, uWide, aa) * mix(.42, 1., smoothstep(6., 45., cameraPosition.y));   // faint for those who stand in the street
+            c = mix(line, vec3(dot(line, vec3(.3, .6, .1))), .18 * uDay); solid = mix(.8, .5, uDay) * uThin * band(abs(x), h - .30, uWide, aa) * mix(.5, 1., smoothstep(6., 45., cameraPosition.y));   // like paint on the road by day, brighter at night, faint for those who stand in the street
           #endif
         #endif
         gl_FragColor = vec4(uGlow > .5 ? c : haze(c, vD), solid);

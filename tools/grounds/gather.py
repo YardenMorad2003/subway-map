@@ -32,6 +32,18 @@ def on_roofs(site, points):
     return bad
 
 
+def pools(site):
+    """The outdoor pools that the city has drawn from the air, out of site/data/l/ (tools/lawns)."""
+    sys.path.append(HERE + '/../lawns'); from shores import Reader; from pack import CELL as C; found = []
+    for f in glob.glob(f'{site}/data/l/*.json'):
+        for name, text in json.load(open(f)).items():
+            r = Reader(text)
+            for _ in range(r.next()):
+                k = r.next(); c = [r.line(r.next(), k < 3 or k == 18) + np.array([int(q) for q in name.split('_')]) * C for _ in range(r.next())]
+                if k == 15 and len(c[0]) > 2: found.append(shapely.make_valid(shapely.Polygon(c[0])))
+    return [q for q in shapely.get_parts(shapely.union_all(found, grid_size=.05)) if q.geom_type == 'Polygon' and q.area > 80]
+
+
 def main(work, site):
     A = everything(work); out = {}
     for name, i in ONE.items():
@@ -42,6 +54,7 @@ def main(work, site):
     # the four hills of Governors Island: what lies between the roads round them, and where there is brush or a path on them
     park = A['w1389283505'][1]; near = [(t, g) for t, g in A.values() if g.geom_type != 'Point' and shapely.intersects(g, park)]; road = shapely.union_all([g if g.geom_type != 'LineString' else shapely.buffer(g, 2.2) for t, g in near if t.get('highway') == 'pedestrian']); pieces = [q for q in shapely.get_parts(shapely.difference(park, road)) if q.area > 1500]
     out['hills'] = [dict(ring=short(shapely.simplify(shapely.Polygon(q.exterior), .6)), brush=[short(shapely.simplify(r, 1.)) for t, g in near if t.get('natural') in ('wood', 'scrub') for r in shapely.get_parts(shapely.intersection(g, q)) if r.geom_type == 'Polygon' and r.area > 60], paths=[np.round(shapely.get_coordinates(r), 1).tolist() for t, g in near if t.get('highway') in ('footway', 'steps') and g.geom_type == 'LineString' for r in shapely.get_parts(shapely.intersection(g, q)) if r.geom_type == 'LineString' and r.length > 6]) for q in pieces]; print([(round(q.centroid.x), round(q.centroid.y), round(q.area)) for q in pieces])
+    old = shapely.STRtree([shapely.Polygon(f['ring']) for f in out['fountains']] + [shapely.buffer(A[ONE['gottesman pool']][1], 40)]); out['pools'] = [short(shapely.simplify(q, .3)) for q in pools(site) if not len(old.query(q, 'intersects'))]; print(len(out['pools']), 'pools')
     # flower beds and hedges
     beds = []
     for t, g in A.values():
