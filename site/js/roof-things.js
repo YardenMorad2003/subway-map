@@ -30,7 +30,7 @@ const thingFragment = `
   int of = int(vPlace.w + .5); vec3 at = vPlace.xyz, dx = dFdx(at), dy = dFdy(at), side = abs(normalize(cross(dx, dy) + 1e-9)); float seed = abs(vSize.w), seed2 = fract(seed * 7.31), px = max(length(dx), length(dy)), w = max(px * .8, .002), glow = 0., gloss = 0.; vec2 p = side.y > .7 ? at.xz : side.x > side.z ? at.zy : at.xy; vec3 c = vTone;
   float dirt = stuff(p + seed * 9., 2.6, 7), foot = smoothstep(.55, 0., at.y);
   if (of == ${OF.WALL} || of == ${OF.BRICK}) {
-    if (of == ${OF.BRICK}) c = seed2 < .6 ? vec3(.20, .085, .055) : vec3(.23, .17, .12); bool brick = of == ${OF.BRICK} || c.r > c.b * 1.5 || seed2 < .35; if (brick) { vec4 b = texture(uSurface, vec3(p / vec2(1.68, 1.608), 0.)); c *= 1. + (b.r - .5) * .9; c = mix(c, c * .6 + .05, smoothstep(.62, .22, b.a) * .8); } else c *= 1. + stuff(p, 2.4, 4) * .5;
+    bool brick = c.r > c.b * 1.5 || of == ${OF.WALL} && seed2 < .35; if (brick) { vec4 b = texture(uSurface, vec3(p / vec2(1.68, 1.608), 0.)); c *= 1. + (b.r - .5) * .9; c = mix(c, c * .6 + .05, smoothstep(.62, .22, b.a) * .8); } else c *= 1. + stuff(p, 2.4, 4) * .5;
     c *= 1. + dirt * .35; c = mix(c, vec3(.05), smoothstep(w, -w, at.y - .28 - .04 * seed) * .75);   // the roofing is turned up at its foot
     c *= 1. - .25 * puff(vec2(p.x * 2.2, p.y * .22)) * smoothstep(1.6, 0., vSize.z - at.y);
   } else if (of == ${OF.SLAB}) c = (side.y > .7 ? (seed < .5 ? vec3(.11, .11, .115) : vec3(.36, .37, .37)) : vec3(.30, .29, .27)) * (1. + stuff(p, .8, 6) * .5) * (1. + dirt * .5);
@@ -54,7 +54,7 @@ const thingFragment = `
   else if (of == ${OF.STEEL}) c = vec3(.085, .080, .078) * (1. + dirt * .8);
   else if (of == ${OF.DOOR}) { c = seed < .3 ? vec3(.16, .17, .17) : seed < .6 ? vec3(.10, .055, .04) : seed < .8 ? vec3(.05, .085, .07) : vec3(.32, .31, .28); c *= 1. + dirt * .5; c = mix(c, vec3(.5), smoothstep(w, -w, length(at.xy - vec2(.36, 1.02)) - .035)); }
   else if (of == ${OF.GLASS}) { vec2 g = vec2(at.x / .62, at.z / .8); float bars = seam((.5 - abs(fract(g.x) - .5)) * .62, .022, w); c = mix(vec3(.16, .20, .205) * (1. + dirt * .9), vec3(.34, .35, .345), bars); gloss = .9 * (1. - bars); glow = step(.62, seed2) * (1. - bars) * .55; }
-  else if (of == ${OF.BLACK}) c = vec3(.035); else if (of == ${OF.WHITE}) c = vec3(.55, .56, .56) * (1. + dirt * .3); else if (of == ${OF.CLAY}) c = vec3(.33, .13, .07) * (1. + dirt * .6);
+  else if (of == ${OF.BLACK}) c = vec3(.035); else if (of == ${OF.WHITE}) c = vec3(.55, .56, .56) * (1. + dirt * .3); else if (of == ${OF.CLAY}) c = (vTone.r > vTone.b * 1.6 ? vec3(.24, .12, .08) : vec3(.27, .27, .26)) * (1. + dirt * .6);
   else if (of == ${OF.LAMP}) { c = vec3(.5, .47, .40); glow = seed < .7 ? 2.6 : 0.; }
   if (of == ${OF.WALL} || of == ${OF.BRICK}) c = wallAbove(c, seed, false);
   float seen = smoothstep(.045, .10, px) * smoothstep(.7, .8, side.y) * step(vSize.z * .7, at.y); if (of == ${OF.WOOD} || of == ${OF.CONE} || of == ${OF.STEEL}) seen = 0.; if (of == ${OF.FANS}) seen *= 1. - .6 * smoothstep(50., 90., vFlat.y);   // photos of tall buildings lean, so their fans are not where they should be

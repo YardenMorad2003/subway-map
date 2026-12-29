@@ -1,4 +1,6 @@
-"""Writes site/data/works.json and lots.json, the trailers.   usage: python3 tools/works/pack.py OSM.json CONTAINERS.json TRAINS.json BUSES.json TRAILERS.jsonl site/data"""
+"""Writes site/data/works.json and lots.json, the trailers.   usage: python3 tools/works/pack.py OSM.json CONTAINERS.json TRAINS.json BUSES.json TRAILERS.jsonl site/data
+
+Before clear.py, not after it: about 75 oil tanks are known only from the boxes that clear.py takes away (git checkout site/data/m brings them back)."""
 import json
 import sys
 
