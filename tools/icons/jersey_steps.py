@@ -13,6 +13,7 @@ from stepped import KINDS   # its kinds of house too: new, works, school
 
 HERE = os.path.dirname(os.path.abspath(__file__)); KINDS['plain'] = dict(shaft=dict(kind='solid', glass='434d52'))   # tanks, silos, hangars: no windows
 KINDS['garage'] = dict(shaft=dict(bay=5., x=(.03, .97), y=(.32, .84), kind='bands', glass='2e3133', gloss=.15, vary=.2, deep=.5))   # open decks for cars
+KINDS['mint'] = dict(shaft=dict(bay=3.2, x=(.08, .92), y=(.42, .9), glass='5b6a6c', gloss=.8, vary=.5, deep=.12))   # the county's offices of the 1950s: pale posts, green panels below the windows
 
 # name, kind (midrise.py), wall, floors, height of the main roof
 ROWS = [
@@ -63,7 +64,7 @@ ROWS = [
     ('Football training hall, East Rutherford', 'plain', 'cfd6d8', 6, 27.5),
     ('Hall, Hackensack', 'works', 'c2bdb0', 5, 26.8),
     ('Office building of 17 floors, East Rutherford', 'bands', 'a7a59f', 17, 64.2),
-    ('Office building of 12 floors, Jersey City', 'bands', 'b3ab9e', 12, 47.4),
+    ('Office building of 12 floors, Jersey City', 'mint', 'd9d2c4', 12, 47.4),
     ('House of 10 floors, West New York', 'new', 'a5705a', 10, 30.7),
     ('Power station, Ridgefield', 'plain', 'a8a49b', 16, 80.8),
     ('Building of 8 floors, Secaucus', 'white', 'a5806a', 8, 26.5),
@@ -129,7 +130,6 @@ ROWS = [
     ('Hall, Newark (5)', 'works', 'c2bdb0', 6, 31.5),
     ('Hall, Newark (6)', 'works', 'a9a79f', 5, 26.4),
     ('Office building of 11 floors, Rutherford', 'bands', 'b4b0a6', 11, 43.6),
-    ('Brennan Courthouse, Jersey City', 'office', 'c9c5ba', 8, 30.4),
     ('House of 12 floors, Hoboken', 'new', 'b7a78c', 12, 34.6),
     ('Office building of 8 floors, Rutherford', 'bands', 'c0b9ab', 8, 32.2),
     ('House of 12 floors, West New York', 'new', 'a78860', 12, 35.4),
@@ -804,5 +804,5 @@ ROWS = [
 def buildings():
     mass.HELD.update(json.load(open(HERE + '/mass-jersey.json'))); out = []
     for name, kind, wall, floors, high in ROWS:
-        b = parapets(house(name, name, kind, wall, high / min((2.8, 3.05, 3.3, 3.6, 4., 4.8), key=lambda f: abs(f - high / floors)), high, mass.HELD[name]['turn'], 'NESW', cornice=(), base=(), top=())); b.thrifty = True; out.append(b)
+        b = parapets(house(name, name, kind, wall, high / min((2.8, 3.05, 3.3, 3.6, 4., 4.8), key=lambda f: abs(f - high / floors)), high, mass.HELD[name]['turn'], 'NESW', sill='a5cdbd' if kind == 'mint' else None, cornice=(), base=(), top=())); b.thrifty = kind != 'mint'; out.append(b)
     return out

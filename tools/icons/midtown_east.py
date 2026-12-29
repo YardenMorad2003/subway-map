@@ -49,7 +49,15 @@ def tower(name, bin_, main, foot=None, top=None, crown=None, roof=None, cuts=())
 def hatted(b):
     """461 Fifth Avenue ends in a pyramid of green copper with a lantern on it; the city's model has two boxes there, and the pyramid stands between them."""
     b.faces = [(s, p) for s, p in b.faces if p[:, 2].min() < 105.3]; green = solid('461 copper', '54827a'); rib = solid('461 lantern', '3f5552'); ring = lambda h: np.array([(-1.95 - h, 2.8 - h), (-1.95 + h, 2.8 - h), (-1.95 + h, 2.8 + h), (-1.95 - h, 2.8 + h)]) @ np.array([[np.cos(np.radians(GRID)), np.sin(np.radians(GRID))], [-np.sin(np.radians(GRID)), np.cos(np.radians(GRID))]]) @ b.R.T
-    b.loft([(105.4, ring(6.7)), (112.4, ring(2.7))], green); b.prism(ring(2.6), 112.4, 114.6, rib, None, rib); return b
+    b.loft([(105.4, ring(6.7)), (112.4, ring(2.7))], green); b.prism(ring(2.6), 112.4, 114.6, rib, None, rib)
+    # The steel trusses that hold it against the wind are to be seen in the middle bays: painted beams before glass. That they are there is known, how many storeys each spans is by eye.
+    pane = wall('461 bay', '9d978b', '1d2a32', '6f6d66', bay=1.33, floor=3.8, x=(.03, .97), y=(.12, 1.), gloss=.9, vary=.35); white = solid('461 truss', 'b9b6ae'); turn = np.array([[np.cos(np.radians(GRID)), np.sin(np.radians(GRID))], [-np.sin(np.radians(GRID)), np.cos(np.radians(GRID))]]) @ b.R.T
+    for a, c, out, tops in (((-12.25, 8.5), (-12.25, -2.3), (-1, 0), 88.9), ((-7., -7.55), (3.4, -7.55), (0, -1), 88.9), ((3.4, 13.9), (-2.5, 13.9), (0, 1), 88.9)):
+        a, c, out = np.array(a), np.array(c), np.array(out); at = lambda s, z, d: (*((a + (c - a) * s + out * d) @ turn), z); low = tops - 34.2
+        b.wall(at(0, 0, .08)[:2], at(1, 0, .08)[:2], low, tops, pane)
+        for k in range(3):
+            z0, z1 = low + 11.4 * k, low + 11.4 * (k + 1); b.beam(at(.02, z0, .3), at(.98, z1, .3), .5, white); b.beam(at(.98, z0, .3), at(.02, z1, .3), .5, white); b.beam(at(0, z1 - .3, .3), at(1, z1 - .3, .3), .55, white)
+    return b
 
 
 def offices():

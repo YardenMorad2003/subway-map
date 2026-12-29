@@ -9,6 +9,7 @@ A strip costs two triangles for each zone. Strips under .8 m, and small ones und
 import numpy as np
 import shapely
 
+import kit
 from kit import NAMES
 
 
@@ -17,12 +18,24 @@ def spread(width, first, unit, last=None):
     last = first[::-1] if last is None else last; u = sum(w for w, _ in unit); return first + unit * max(1, round((width - sum(w for w, _ in first + last)) / u)) + last
 
 
+def grouped(name, width, n, window, gap, wall, **more):
+    """A style for strips `width` metres wide with one group of two or three windows in each: how wide a window is, and the narrow pier between two of them, in metres. The wide piers stand where strips meet. No more triangles than one even row."""
+    bay = width / n; x = .5 * window / bay; assert n in (2, 3) and x < .5 and n * window + (n - 1) * gap < width, name
+    return kit.style(name, wall, bay=round(bay, 3), x=(round(.5 - x, 3), round(.5 + x, 3)), every=-1 - n, thick=gap, **more)
+
+
 def outward(b, p, n):
     """1 or -1: the city's model turns the faces of some buildings over, so the side with the higher roof beside a wall counts as inside."""
-    m = p.mean(0); high = []
-    for t in (1, -1):
-        q = shapely.Point(m[:2] + t * .5 * n); high.append(max((r[:, 2].max() for r, g in b.lids if g.contains(q)), default=0))
-    return 1 if high[0] <= high[1] else -1
+    t = np.array([-n[1], n[0]]); u = p[:, :2] @ t; votes = 0
+    for a in (.2, .5, .8):
+        m = p[0, :2] + t * (u.min() + a * np.ptp(u) - u[0])
+        for d in (.5, 2., 4.): high = [max((r[:, 2].max() for r, g in b.lids if g.contains(shapely.Point(m + s * d * n))), default=0) for s in (1, -1)]; votes += np.sign(high[1] - high[0])
+    return 1 if votes >= 0 else -1
+
+
+def beside(q, p):
+    """Is this the missing piece of a wall that looks the other way only because the side was guessed wrong? It fills a gap of the wall, or carries on where it ends."""
+    t = np.array([-q[0][1], q[0][0]]); flat = lambda w: shapely.make_valid(shapely.Polygon(np.c_[(w[:, :2] - q[1]) @ t, w[:, 2]])); own = flat(p).buffer(.05); return sum(own.intersection(flat(w)).area > .04 * min(np.ptp(p[:, 2]), np.ptp(w[:, 2])) for w in q[2]) > 0
 
 
 def ruled(b, which, rows, least=6.):
@@ -37,7 +50,7 @@ def ruled(b, which, rows, least=6.):
         n = n[:2] / np.hypot(*n[:2]); n = n * outward(b, p, n); own = b.R @ n
         if not (names.get(s) in named if named is not None else which(np.degrees(np.arctan2(own[1], own[0])) % 360, names.get(s))): out.append((s, p)); continue
         for q in planes:
-            if n @ q[0] > .996 and np.abs((p[:, :2] - q[1]) @ q[0]).max() < .4: q[2].append(p); break
+            if abs(n @ q[0]) > .996 and np.abs((p[:, :2] - q[1]) @ q[0]).max() < .4 and (n @ q[0] > 0 or beside(q, p)): q[2].append(p); break
         else: planes.append((n, p[0, :2], [p], s))
     for n, o, walls, s in planes:
         t = np.array([-n[1], n[0]]); wall = shapely.union_all([shapely.make_valid(shapely.Polygon(np.c_[(p[:, :2] - o) @ t, p[:, 2]])).buffer(.06, join_style='mitre') for p in walls]).buffer(-.06, join_style='mitre')   # t runs to the right for somebody who stands outside

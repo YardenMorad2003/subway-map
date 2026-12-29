@@ -191,7 +191,7 @@ def towers():
     add(osm("St. John's Terminal", [(16, S('8d6f5d', '3c464b', bay=6, floor=5.3, x=(.1, .9), y=(.3, .84), gloss=.6)), (400, glazed('8f9ba0', '53666f', '6d7b82', bay=3, floor=4.4, y=(.12, .94), every=3, thick=.12))], least=2))
     # in the city's own shape
     add(city('14 Wall Street (Bankers Trust)', 1001025, [(24, stone('cdc5b4', bay=4.4, floor=11, x=(.2, .8), y=(.05, .88), deep=.8)), (128, stone('d2cab8', bay=2.4, floor=3.75)), (400, stone('d0c7b4', bay=2.6, floor=8, x=(.24, .76), y=(.1, .84), deep=.6))], slope=solid('b5ad9b', night=.25)))
-    add(city('Equitable Building (120 Broadway)', 1001026, [(22, stone('cfc5b0', bay=4.8, floor=10.5, x=(.18, .82), y=(.05, .88), deep=.7)), (146, stone('d8cfba', bay=2.3, floor=3.85, x=(.24, .76))), (400, stone('dad2be', bay=4.6, floor=8, x=(.2, .8), y=(.06, .86), deep=.7))]))
+    add(city('Equitable Building (120 Broadway)', 1001026, [(22, stone('cfc5b0', bay=4.8, floor=10.5, x=(.18, .82), y=(.05, .88), deep=.7)), (146, stone('d8cfba', bay=2.6, floor=3.85, x=(.22, .78), every=-3, thick=.5)), (400, stone('dad2be', bay=4.6, floor=8, x=(.2, .8), y=(.06, .86), deep=.7))]))
     add(city('15 Broad Street and the House of Morgan', 1078988, [(27, stone('d3c9b5', bay=5.2, floor=12, x=(.3, .7), y=(.1, .8), deep=.6)), (400, stone('d3c7ae', bay=2.5, floor=3.85))]))
     add(city('290 Broadway (Ted Weiss Federal Building)', 1083094, S('c6bdae', '3f4b52', bay=1.6, floor=4.05, x=(.24, .76), y=(.26, .82), every=5, thick=.2, gloss=.8), slope=solid('b5ada0')))
     add(city('75 Broad Street (ITT Building)', 1000849, [(16, stone('d0c6af', bay=4.6, floor=14, x=(.24, .76), y=(.1, .8), deep=.6)), (400, stone('d2c7ae', bay=2.5, floor=3.7))]))
