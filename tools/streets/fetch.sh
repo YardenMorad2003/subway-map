@@ -13,4 +13,6 @@ curl -sS --retry 3 -o "$W/historic.geojson" "https://data.cityofnewyork.us/resou
 python3 "$HERE/overture.py" theme=transportation/type=segment/ geometry,bbox,class,subtype,road_surface "$W/segments.pkl"    # which streets are paved with stone
 python3 "$HERE/pave.py" "$W" "$HERE/../../site/data"
 node "$HERE/bus.mjs" "$W/raw/bus.geojson" "$HERE/../../site/data"                                                                          # red bus lanes, added to pave.json
+mid() { [ -s "$W/raw/mid.geojson" ] || curl -sS --compressed --retry 3 -G -o "$W/raw/mid.geojson" "https://data.cityofnewyork.us/resource/inkn-q76z.geojson" --data-urlencode "\$where=status='2' and rw_type in('1','3') and trafdir in('TW','FT','TF')" --data-urlencode '$select=the_geom,trafdir,number_travel_lanes,number_park_lanes,from_level_code,to_level_code' --data-urlencode '$limit=600000'; }
+mid; cp "$W/raw/mzxg-pwib.geojson" "$W/raw/bike.geojson"; node "$HERE/more.mjs" "$W" "$HERE/../../site/data"                    # lanes of streets that lines.py leaves out: lanes.json
 # then tools/things/pack.py with $W/extra.json

@@ -12,6 +12,7 @@ import shapely
 
 from kit import shared, NAMES, STYLES, Building, Model, circle, modelled, plain, rect, sliced, style
 from parts import parted
+from rhythm import ruled
 
 AREA, SEEN, SIDES = 'midtown-east', {}, {}
 BRICK = dict(bay=2.5, floor=3.05, x=(.3, .7), y=(.27, .8), gloss=.5, vary=.7, deep=.2)   # old apartment houses and hotels
@@ -321,9 +322,11 @@ def park_500():
 
 
 def fuller():
-    """Black granite below, pale stone above, black and white triangles along the top steps."""
-    stone = wall('fuller', 'aca694', '1c2024', '3a3a3a', bay=2.3, floor=3.7, x=(.26, .74), y=(.2, .86), gloss=.6, vary=.6, deep=.35); black = wall('fuller foot', '1d1d1f', '24231f', None, bay=4.6, floor=7.6, x=(.16, .84), y=(.05, .92), shine=.3, gloss=.7, deep=.4); art = wall('fuller art', '1d1d1f', 'e2ded4', None, bay=1.5, floor=3.0, kind='net', every=3., thick=.16, x=(0, 1), y=(0, 1), gloss=.1, vary=0., night=.05)
-    b = modelled('Fuller Building', 1036061, plain((23, black), (999, stone)), cuts=[23]); trimmed(b, 'east fuller', 'east fuller art', 2.2, 6); band = [(NAMES['east fuller art'] if s == NAMES['east fuller'] and p[:, 2].min() > 143 else s, p) for s, p in b.faces]; b.faces = band; return b
+    """The Fuller Building, 1929. Known (landmark report LP-1460): black granite below, pale limestone above; wide groups of windows with sill and lintel courses that run right round; the tower six bays wide, the two in the middle deeper, between broad piers with a slender one between them; black and white triangles along the top steps. By eye: colours, widths, how high the bands of triangles are."""
+    c = '9d9685'; stone = wall('fuller', c, '262a2d', '8d887c', bay=2.05, floor=3.7, x=(.13, .87), y=(.26, .76), every=-4, thick=.32, gloss=.6, vary=.6, deep=.3); one = wall('fuller single', c, '262a2d', '8d887c', bay=2.75, floor=3.7, x=(.25, .75), y=(.26, .76), gloss=.6, vary=.6, deep=.3); middle = wall('fuller middle', 'a69f8e', '222629', '5a574f', bay=2.8, floor=3.7, x=(.17, .83), y=(.2, .84), gloss=.6, vary=.5, deep=.8)
+    black = wall('fuller foot', '1d1d1f', '24231f', None, bay=4.6, floor=7.6, x=(.16, .84), y=(.05, .92), shine=.3, gloss=.7, deep=.4); art = wall('fuller art', '24231f', 'b9b4a8', None, bay=1.5, floor=3.0, kind='net', every=3., thick=.16, x=(0, 1), y=(0, 1), gloss=.1, vary=0., night=.05)
+    b = modelled('Fuller Building', 1036061, plain((23, black), (999, stone)), cuts=[23]); ruled(b, 'east fuller', [(66., lambda w: stone if w > 5.5 else one), (999, lambda w: [(5.4, one), (5.6, middle), (5.4, one)] if w > 13 else one)]); [trimmed(b, k, 'east fuller art', 1.8, 6) for k in (stone, one, middle)]
+    upright = lambda p: abs(np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0)[2]) < .5; b.faces = [(NAMES['east fuller art'] if s in (NAMES[stone], NAMES[one], NAMES[middle]) and p[:, 2].min() > 143 and upright(p) else s, p) for s, p in b.faces]; return b
 
 
 def french():
