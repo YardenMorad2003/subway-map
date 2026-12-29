@@ -49,6 +49,11 @@ def looks(s, high, luck):
     return [round(bay, 2), None, 0, 0, *x, *y, *stone, round(.25 if clear else 0, 2), *sill, 0, .034, .038, .042, .75, .6, .5 if not clear else .12, 0, 0], clear
 
 
+def shop(stone, high):
+    """Two floors of shop windows between piers of a given stone, for buildings that say themselves what they want."""
+    w = [round((int(stone[i:i + 2], 16) / 255) ** 2.2, 2) for i in (0, 2, 4)]; return [5.5, high, 0, 0, .12, .88, .05, .84, *w, 0, *(round(v * .7, 2) for v in w), 0, .034, .038, .042, .75, .6, .5, 0, 0], False
+
+
 def floors(all_):
     """Cuts the ground floors off. Returns `base` for icons.json."""
     skip = famous(); first = len(STYLES); known, alike, base, count, long_ = {}, {}, [], 0, 0.
@@ -75,8 +80,10 @@ def floors(all_):
         for k, *_, d in tall:
             if STYLES[b.faces[k][0]][2] < 2: by[b.faces[k][0]] += d
         if not by or sum(by.values()) < 8: continue
-        main = STYLES[max(by, key=by.get)]; want = 7.2 if top > 110 else 5.2; lines = [main[22] + i * main[1] for i in range(12)]; lines = [h for h in lines if LOW <= h <= HIGH]; H = round(min(lines, key=lambda h: abs(h - want)) if lines else want, 2); ends = np.array(ends)
-        luck = (abs(hash_(b.name)) % 997) / 997; row, clear = looks(main, top, luck); row = [*row]; row[1] = H; home = main[1] <= 3.25 and not clear; solid = [1, 1, 3, 0, 0, 0, 0, 0, *row[8:12], *row[8:11], 0, *row[8:11], 0, 0, 0, 0, 0]; made = []
+        main = STYLES[max(by, key=by.get)]; own = getattr(b, 'foot', None)   # (stone, height): the row of lofts in flatiron.py share a few
+        want = 7.2 if top > 110 else 5.2; lines = [main[22] + i * main[1] for i in range(12)]; lines = [h for h in lines if LOW <= h <= HIGH]; H = round(min(lines, key=lambda h: abs(h - want)) if lines else want, 2); ends = np.array(ends)
+        if own: H = round(own[1], 2)
+        luck = (abs(hash_(b.name)) % 997) / 997; row, clear = shop(*own) if own else looks(main, top, luck); row = [*row]; row[1] = H; home = main[1] <= 3.25 and not clear; solid = [1, 1, 3, 0, 0, 0, 0, 0, *row[8:12], *row[8:11], 0, *row[8:11], 0, 0, 0, 0, 0]; made = []
         for k, t, n, d in tall:
             id_, p = b.faces[k]; mid = p[:, :2] @ t; at = (mid.min() + mid.max()) / 2 * t + (p[0, :2] @ n) * n; out, in_ = (inside(at + n * o, n, ends) for o in (.25, -.25))
             if out == in_: continue
