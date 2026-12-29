@@ -188,7 +188,7 @@ export class Tracks {
   /** The files the detailed lines need: where the stairs are, and the streets, which columns stand clear of. */
   async start(base, roads) { const v = this.viaduct, get = f => fetch(base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); [v.doors, v.roads] = await Promise.all([get('stairs.json').catch(() => ({})), Promise.resolve(roads || get('streets.json')).catch(() => null)]); v.ready = true; }
   /** Draw the lines near the camera as they are built. */
-  update(camera, on, budget) { const v = this.viaduct, more = v.update(camera, on && !!v.ready, budget); this.side.castShadow = this.piers.visible && v.gone.value < 200; for (const m of this.piers.children) m.castShadow = this.side.castShadow; return more; }
+  update(camera, on, budget) { const v = this.viaduct, more = v.update(camera, on && !!v.ready, budget); const near = this.piers.visible && v.gone.value < 200; this.side.castShadow = near || !v.small && this.piers.visible && camera.position.y > 300; for (const m of this.piers.children) m.castShadow = near; return more; }   // the detailed pieces throw none beyond 600 m
   /** Two columns and the beam on them every 15 m, by squares of 1400 m: place, turn, size and colour in ten numbers each. */
   columns(cells, a, b, half, steel, tone) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 15)), yaw = Math.atan2(b[0] - a[0], -(b[1] - a[1]));
