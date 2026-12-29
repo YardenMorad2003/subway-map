@@ -1,10 +1,12 @@
-"""Gives the houses of northeastern New Jersey the heights of a laser scan.
+"""Gives the houses around the city, in New Jersey and in Nassau County, the heights of a laser scan.
 
-usage: python3 tools/metro/measured.py site/data       (after buildings.py and tools/tight.py; a few seconds, can be repeated, needs no network)
+usage: python3 tools/metro/measured.py site/data       (after buildings.py and tools/tight.py, before tools/icons/build.py; a few seconds, can be repeated, needs no network)
 
-Most heights that buildings.py finds there are a guess after the size of the house or its number of floors. measured-nj.npz holds what the government's scan of 2014 shows instead (USGS 3DEP, NJ_SdL5_2014, public domain):
-the middle of all hits on the roof above the ground around the house, which for a pitched roof is the middle of its slope, as low-houses.js wants it. Only houses that were off by more than a metre are in it.
-A house that the scan shows much lower than a map that calls it four floors or more is left alone: it may have been built since. The order of the houses stays, so everything that counts them (roofs, colours) still fits.
+Most heights that buildings.py finds there are a guess after the size of the house or its number of floors. measured-nj.npz holds what the government's scans show instead (USGS 3DEP, public domain, at usgs-lidar-public.s3.amazonaws.com:
+USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015 near the Hudson, NJ_NW6Co_2017 west of Newark and in Paterson, USGS_LPC_NY_LongIsland_Z18_2014_LAS_2015 for Nassau): the middle of all hits on the roof above the ground around the
+house, which for a pitched roof is the middle of its slope, as low-houses.js wants it. The nearest towns were measured first; further out the old heights stay. Only houses that were off by more than a metre are in it.
+Left alone: a house that the scan shows much lower than a map that calls it four floors or more (it may have been built since), one that the scan doesn't show, and a small one that comes out far too tall (a tree or a cliff).
+The order of the houses stays, so everything that counts them (roofs, colours) still fits.
 """
 import base64
 import glob
