@@ -71,7 +71,7 @@ function placed(m, uniforms) {
         else if (made == ${MADE.LEAF}) { if (fine < .03) base *= .5 + .55 * (noise(vOwn.xy * 38.) + noise(vOwn.zy * 41. + 7.)); base *= .7 + .45 * clamp(vOwn.y - .5, 0., 1.); }
         else if (made == ${MADE.LAMP}) glow = base * mix(1.5, .25, uDay);
         else if (made == ${MADE.RIBS}) { base *= own * (1. - .45 * bars(vOwn.y, .07, .02, fine)); shine = .2; }
-        else if (made == ${MADE.BARS}) { base *= own; clear = max(.26, bars(vOwn.z + vOwn.x, .13, .024, fine)); }
+        else if (made == ${MADE.BARS}) { if (vTint.r < vTint.g * .5) { base = vec3(.30, .31, .31); clear = max(.24, 1. - (1. - bars(vOwn.z + vOwn.y, .085, .008, fine)) * (1. - bars(vOwn.z - vOwn.y, .085, .008, fine))); } else { base *= own; clear = max(.26, bars(vOwn.z + vOwn.x, .13, .024, fine)); } }   /* wire mesh is marked by its tint */
         else if (made == ${MADE.GRATE}) { base *= own; if (vOwn.y < .1) base *= .8 + .4 * step(.5, fract((vOwn.x + vOwn.z) * 14.)) * (1. - smoothstep(.01, .03, fine)); clear = vSeed >= 0. && vHigh > 1. ? max(.5, bars(vOwn.x, .06, .034, fine)) : 1.; }
         else if (made == ${MADE.MARK}) base *= .9;
         base *= mix(.72, 1., smoothstep(0., 9., vHigh));   // less sky reaches the foot of a wall, as in facade.js
@@ -131,13 +131,13 @@ export class Fronts {
       if (!reach || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; const own = i + '_' + j;
       for (const k of [have.has(own) && own, this.outside?.has(i, j) && own + '_m']) if (k) { let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start; }   // squares by the Hudson have houses on both shores
     }
-    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size - (this.extras || 0) > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
+    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size - (this.extras || 0) > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; c.yard?.(); if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
   }
   /** Fire escapes of the drawn buildings, from relief-shapes.js: rows as in a square's list, by square. They stay for good. */
   extra(cells) { for (const [k, list] of Object.entries(cells)) { const [i, j] = k.split('_').map(Number), c = { used: Infinity, i, j, n: 0 }; this.cells.set(k + '_r', c); this.fill(c, list, new Float32Array(0)); } this.extras = Object.keys(cells).length; }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, own = i + '_' + j, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
-    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
+    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); if (v.yardIndex.length) this.onyards?.(c, v); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
   }
   /** Sort a square's things by patch, in each those seen from far first. */
   fill(c, list, homes) {
