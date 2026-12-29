@@ -17,6 +17,7 @@ import numpy as np
 import shapely
 
 HIGH, NEAR = 60, 60   # metres: only what is as high as a tower, and starts this close to the middle of one
+INSIDE = []   # the middles of the Hell Gate Bridge's two stone towers, set below: the city's plan has each tower as a house, 30 by 49 m, which stood inside the drawn one as a brick house
 ALSO = [(-788, 3181, 92), (-2286, -1671, 41)]   # and by name: the tram's tower beside the Queensboro Bridge, an open lattice that stood there as a closed box, and the end of the Williamsburg Bridge, which was a glass house
 
 
@@ -27,7 +28,7 @@ def signed(b, at, n): v = two(b, at, n); return np.where(v & 1, -(v + 1 >> 1), v
 def nought(b, at, n, i): b[at + i] = 0; b[at + n + i] = 0
 
 
-def tower(x, y, h, cell, towers): x += cell[0] * 2000; y += cell[1] * 2000; return h > HIGH and any(math.hypot(x - a, y - c) < NEAR for a, c in towers) or any(abs(h - t) < 1 and math.hypot(x - a, y - c) < 45 for a, c, t in ALSO)
+def tower(x, y, h, cell, towers): x += cell[0] * 2000; y += cell[1] * 2000; return h > HIGH and any(math.hypot(x - a, y - c) < NEAR for a, c in towers) or any(abs(h - t) < 1 and math.hypot(x - a, y - c) < 45 for a, c, t in ALSO) or any(math.hypot(x - a, y - c) < 34 for a, c in INSIDE)
 
 
 def real(b, cell, towers):
@@ -190,8 +191,9 @@ def surfaces(b, cell):
 
 if __name__ == '__main__':
     site = sys.argv[1]; towers = [(b['at'][0] + b['way'][0] * t[0], b['at'][1] + b['way'][1] * t[0]) for b in json.load(open(f'{site}/bridges.json'))['great'] for t in b.get('towers') or []]
+    INSIDE[:] = [(b['at'][0] + b['way'][0] * s, b['at'][1] + b['way'][1] * s) for b in json.load(open(f'{site}/bridges.json'))['great'] if b.get('tower') == 'hell' for s in (b['feet'][0] - 14, b['feet'][1] + 14)]
     wet = shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(r, (-1, 2)))) for f in ('wet.json', 'below.json') for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f)))]); shapely.prepare(wet)
-    beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers + [q[:2] for q in ALSO] for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}
+    beside = {(math.floor((x + a) / 2000), math.floor((y + b) / 2000)) for x, y in towers + INSIDE + [q[:2] for q in ALSO] for a in (-NEAR, NEAR) for b in (-NEAR, NEAR)}
     f = f'{site}/piers.json'; piers = json.load(open(f)); gone, text = fenders(piers[0], towers)
     if gone: json.dump([text, *piers[1:]], open(f, 'w'), separators=(',', ':'))
     ring = shapely.union_all(gone); round_ = {(math.floor(x / 2000), math.floor(y / 2000)) for g in gone for x, y in [g.bounds[:2], g.bounds[2:]]}

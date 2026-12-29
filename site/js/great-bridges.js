@@ -11,10 +11,11 @@ let K, STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE;   // from bridge-shapes.js, wh
 const FIX = {
   Brooklyn: { paint: '#7d6e63', rope: ['#b3a898', '#a89c8d'], stone: ['#79716a', '#8e867c', '#655f58'] },   // granite and limestone, grey-brown; the cables are lighter than the tan steel
   Manhattan: { paint: '#42525f', rope: ['#aeb3b2', '#a9aead'] },   // blue steel, pale cables and hangers
-  Williamsburg: { rope: ['#a3a9ab', '#9aa0a1'] },
-  'George Washington': { rope: ['#a9afb0', '#a2a8a9'], ropes: 2 },
-  Verrazzano: { rope: ['#a4adb0', '#a0a8aa'], ropes: 2 },
-  'Robert F. Kennedy': { ropes: 1 }, Whitestone: { ropes: 1 }, 'Throgs Neck': { ropes: 1 },
+  Williamsburg: { paint: '#727a7f', rope: ['#9aa0a2', '#93999a'] },   // from here on by the rule for paint in the sun and from memory, no colour photograph was at hand: a little darker than the table
+  'George Washington': { paint: '#8b9092', rope: ['#a2a8a9', '#9ba1a2'], ropes: 2 },
+  Verrazzano: { paint: '#828d92', rope: ['#9ca5a8', '#98a0a2'], ropes: 2 },   // light grey with a little green and blue (Highsmith, under clouds)
+  'Robert F. Kennedy': { paint: '#79838a', ropes: 1 }, Whitestone: { paint: '#87979c', ropes: 1 }, 'Throgs Neck': { paint: '#8497a1', ropes: 1 },
+  'Hell Gate': { paint: '#7c3c3a' },   // a deep red that has faded, not orange
 };
 
 /** A ball of r metres round the place c. */
@@ -86,7 +87,9 @@ export const finer = {
   },
   /** Added to the frame of a bridge: seen from afar too, unless `fine` is asked. */
   more(g, fine) {
-    const { b } = g; if (b.kind !== 'hung' || !fine) return; const at = K.cable(b, g), [e0, e1] = b.ends, t = b.towers.map(v => v[0]), up = b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0, hung = s => g.high(s) + (b.truss ? b.truss * up : 0) - .2;
+    const { b } = g;
+    if (b.tower === 'hell') for (const [s, q] of [[b.feet[0] - 14, -1], [b.feet[1] + 14, 1]]) { const end = q < 0 ? b.s[0] : b.s[1], face = s + q * 9.6, h = g.high(end); if (abs(end - face) > .5) { g.color('#948f87', STONE); g.block((end + face) / 2 + q * .4, 0, h - 2.6, h - .06, abs(end - face) + .8, b.half * 2 - 1.6); } }   // a sill of stone round the stub of red deck that reached out of each tower toward the viaduct
+    if (b.kind !== 'hung' || !fine) return; const at = K.cable(b, g), [e0, e1] = b.ends, t = b.towers.map(v => v[0]), up = b.trussup ?? { stone: .62, steel: .95, triborough: .35 }[b.tower] ?? 0, hung = s => g.high(s) + (b.truss ? b.truss * up : 0) - .2;
     if (b.ropes) {   // hangers are groups of ropes, each group held by a band round the cable
       g.color(b.rope?.[1] || '#8d9291', WIRE); for (const o of b.cables) for (let s = ceil(e0 / b.every) * b.every; s < e1; s += b.every) {
         if (b.straight && (s < t[0] || s > t[1]) || t.some(v => abs(v - s) < 5)) continue; const h = at(s), d = hung(s); if (h === null || h < d + .6) continue;
