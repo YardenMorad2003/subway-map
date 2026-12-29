@@ -203,7 +203,7 @@ function frame(g, fine) {
   if (b.kind === 'stayed') for (const [s, H] of b.towers) {
     const h = deck(s), w = b.half + 1.5, v = b.legs === 'v', out = v ? 2.6 : -1.6; g.color('#a7a59e', CONCRETE); g.block(s, 0, -1.5, 3.5, 17, w * 2 + 10, 16, w * 2 + 9); g.color(b.paint, CONCRETE); for (const q of [-1, 1]) { g.block(s, q * (w - (v ? 1.6 : 0)), 3.5, h - 2, 7, 4.2, 5.8, 3.4, false, q * w); g.block(s, q * w, h - 2, H, 5.8, 3.4, 3.8, 2.6, true, q * (w + out)); }
     g.wall([[-w, h - 5.5], [w, h - 5.5], [w, h - 2.4], [-w, h - 2.4]], [], s, 4.6); if (!v) { g.wall([[-w + 1, H - 24], [w - 1, H - 24], [w - 1, H - 20.5], [-w + 1, H - 20.5]], [], s, 3); }
-    g.color('#e2e4e4', CABLE); const n = 14; for (const q of [-1, 1]) for (const e of [-1, 1]) for (let k = 1; k <= n; k++) { const far = e < 0 ? max(b.fan[0], s - 137) : min(b.fan[1], s + 137), x = s + (far - s) * (.10 + .90 * k / n), y = h + (H - h) * (.42 + .55 * k / n), t = (y - h) / (H - h); g.beam([s + e * 1.6, q * (w + out * t), y], [x, q * (b.half + .1), deck(x) + .3], .2, .2, g.O); if (k % 2) g.lights.push(...g.spot(x, q * b.half, deck(x) + 1), 2); }
+    g.color('#e2e4e4', CABLE); const n = 14; for (const q of [-1, 1]) for (const e of [-1, 1]) for (let k = 1; k <= n; k++) { const far = e < 0 ? max(b.fan[0], s - (b.reach || 137)) : min(b.fan[1], s + (b.reach || 137)), x = s + (far - s) * (.10 + .90 * k / n), y = h + (H - h) * (.42 + .55 * k / n), t = (y - h) / (H - h); g.beam([s + e * 1.6, q * (w + out * t), y], [x, q * (b.half + .1), deck(x) + .3], .2, .2, g.O); if (k % 2) g.lights.push(...g.spot(x, q * b.half, deck(x) + 1), 2); }
     g.color('#c0392b', BEACON); for (const q of [-1, 1]) g.lights.push(...g.spot(s, q * (w + out), H + 1), 3);
   }
   if (b.kind === 'stone') {
@@ -281,7 +281,7 @@ function ledges(b) {
 }
 const PIECE = 150;
 /** Everything there is to build: of each great bridge its frame, and its stretches. */
-export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, s: b.s, wet: b.wet, paths: ledges(b), long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), signs: file.signs }; }
+export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, s: b.s, wet: b.wet, paths: ledges(b), long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), above: file.above, signs: file.signs }; }
 /** How far a deck goes. */
 const span = ({ s: [a, c], out }, dh) => out && dh >= 0 ? out[0] < 0 ? [a - out[1], c] : [a, c + out[1]] : [a, c];
 export function great(file, k, piece, fine) {
@@ -311,10 +311,10 @@ function above(tracks, x, y) {
   const t = max(0, min(1, (d - 9) / 26)); return FREE * (1 - t * t * (3 - 2 * t));
 }
 /** A square of raised decks. */
-export function raised(b, fine, key, tones = '') {
+export function raised(b, fine, key, tones = '', black = false) {
   const g = new Bag(), [ti, tj] = key.split('_').map(Number), over = OVER[key], bare = []; let at = 0; const u = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, n = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
   const line = (m, flags) => { const out = []; let x = 0, y = 0, h = 0; for (let i = 0; i < m; i++) { x += n(); y += n(); h += n(); out.push([x / 10, y / 10, over ? max(h / 10, above(over, x / 10, y / 10)) : h / 10, flags ? n() : 0]); } return out; };
-  const X = ti * TILE, Y = tj * TILE, steel = X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = steel ? '#7f8a80' : '#8c9290', under = steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
+  const X = ti * TILE, Y = tj * TILE, steel = black || X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = black ? '#3c4143' : steel ? '#7f8a80' : '#8c9290', under = black ? 3.2 : steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
   for (let d = n(), nth = 0; d > 0; d--) {
     const kind = n(), rings = [], flat = [], holes = []; for (let r = n(); r > 0; r--) rings.push(line(n(), true)); rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = rings.flat(), size = Math.abs(rings.reduce((t, r) => t + r.reduce((v, p, i) => { const q = r[(i + 1) % r.length]; return v + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0), 0));
     if (over) for (const t of over) for (let i = 0; i < t.length; i += 2) if (within(rings, t[i], t[i + 1])) { holes.push(flat.length / 2); flat.push(t[i], t[i + 1]); all.push([t[i], t[i + 1], max(FREE, above(over, t[i], t[i + 1])), 0]); }   // a corner of its own above each bend of the track

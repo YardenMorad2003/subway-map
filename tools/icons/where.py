@@ -1,6 +1,7 @@
 """Where the famous buildings of icons.json stand, so that ordinary shapes can be left out there."""
 import base64
 import json
+import os
 
 import numpy as np
 import shapely
@@ -61,6 +62,7 @@ def trimmed(m, marks):
 def clear(site):
     """Takes what icons.json draws now out of landmarks.json, tall.json, tall_nj.json and tall_metro.json, and their colours out of looks.json."""
     marks, looks = outlines(site), json.load(open(f'{site}/looks.json'))
+    if os.path.exists(f'{site}/raised.json'): marks = np.r_[marks, [shapely.Polygon(np.reshape(r, (-1, 2))) for r in json.load(open(f'{site}/raised.json')).get('gone', [])]]   # towers of bridges that tools/bridges/beyond.mjs draws
 
     def ring(q): p = np.reshape(q[2:], (-1, 2)).astype(float) / 10; p = np.cumsum(p, 0) if len(p) > 1 else p; return shapely.Polygon(p) if len(p) > 2 else shapely.Point(p[0]).buffer(1)
     for name in ('landmarks', 'tall', 'tall_nj', 'tall_metro'):
