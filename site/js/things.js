@@ -15,7 +15,7 @@ import { PRINTS, Prints } from './thing-prints.js';
 import { Parked, SPOT } from './cars.js';
 
 const LOW = 63;   // ten full turns added to its angle mark a thing that stands on the road
-const isCar = kind => kind > 8 && kind < 14;
+const isCar = kind => kind > 8 && kind < 14, HYDRANT = 2.5;   // metres; the law keeps 15 feet free on both sides of a hydrant, which fill() does, and hardly anybody parks right before one
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR = 4000, CYCLE = 66;   // metres: a square, a patch of it; how many of a kind fit in the two lists; seconds from green to green
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
@@ -175,7 +175,7 @@ export class Things {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }; if (!this.files.has(k)) { Promise.resolve().then(() => { if (!c.dead) this.fill(c, new Uint8Array(0), this.extra.get(k)); }); return c; } const own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => Promise.all([k, k + 'n', k + 'z'].map(q => all[q] ? unzip(all[q]) : null))).then(([b, names, zone]) => { if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
+    p.then(all => Promise.all([k, k + 'n', k + 'z', k + 'd'].map(q => all[q] ? unzip(all[q]) : null))).then(([b, names, zone, drive]) => { c.drive = drive; if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
   /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */
   more(k, list) { this.extra.set(k, list); if (this.extra.size > 16) this.extra.delete(this.extra.keys().next().value); const c = this.cells.get(k); if (c?.bytes) this.fill(c, c.bytes, list); }
@@ -188,11 +188,12 @@ export class Things {
     }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
     for (let q = 0; q < own; q++) {
       const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
-      put(kind, x, y, turn, isCar(kind) ? b[own * 7 + q] === 2 ? v : -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
+      put(kind, x, y, turn, isCar(kind) ? b[own * 7 + q] === 2 ? v : -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? HYDRANT : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
     }
     const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let t = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j) ?? -1; t >= 0; t = before[t]) if (Math.hypot(rows[t * 5 + 1] - x, rows[t * 5 + 2] - y) < r) return false; return true; };
-    for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop or a row of bikes
-      const x = more[q + 1], y = more[q + 2], kind = more[q], turn = more[q + 3], z = zone(x, y), luck = chance(x, y); let free = true; if (isCar(kind)) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) if (Math.hypot(l[t] - x, l[t + 1] - y) < l[t + 2]) { free = false; break; } }
+    const D = c.drive, drives = D ? D.length / 5 : 0; for (let q = 0; q < drives; q++) keep((D[q] | D[drives + q] << 8) / 65536 * CELL, (D[2 * drives + q] | D[3 * drives + q] << 8) / 65536 * CELL, -D[4 * drives + q] / 10);   // driveways, from tools/life/drives.py: less than 0, half as wide as they are
+    for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop, a row of bikes or, but for a few, before a driveway
+      const x = more[q + 1], y = more[q + 2], kind = more[q], turn = more[q + 3], z = zone(x, y), luck = chance(x, y); let free = true; if (isCar(kind)) for (let i = -1; i < 2 && free; i++) for (let j = -1; j < 2 && free; j++) { const l = stops.get((Math.floor(x / 50) + i) * 1000 + Math.floor(y / 50) + j); if (l) for (let t = 0; t < l.length; t += 3) { const dx = l[t] - x, dy = l[t + 1] - y, d = Math.hypot(dx, dy); const gap = l[t + 2]; if (d < gap || d < 11 && (gap === HYDRANT && luck > .03 || gap < 0 && luck < .95) && Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)) < (gap < 0 ? .2 - gap : 4.3) + (kind === 12 ? 3.6 : kind === 11 ? 2.9 : 2.4) && Math.abs(dy * Math.cos(turn) - dx * Math.sin(turn)) < 4) { free = false; break; } } }
       if (!free) continue; if (isCar(kind)) { const other = z & 8 && luck < .004 ? M.STEAM : luck < (z & 4 ? .014 : .006) ? M.WORKS : luck > .9965 ? M.SKIP : 0; put(other || kind, x, y, turn + (other ? LOW - .1681469 : 0), -1); continue; }
       put(z & 2 ? M.TWIN : z & 1 ? M.CROOK : kind, x, y, turn, more[q + 4]);
       // Made up: what else stands along the curb near a lamp.
