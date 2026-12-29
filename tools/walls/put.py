@@ -28,8 +28,8 @@ def known(palette, cells):
 
 
 if __name__ == '__main__':
-    table, site = sys.argv[1:3]; T = np.load(table); newer = table.replace('.npz', '-5.npz')
-    if 'palette' not in T and os.path.exists(newer): T = np.load(newer); print('taking', newer)   # a table with a palette of its own means nothing to earlier versions of this file, so it lies beside the old one
+    table, site = sys.argv[1:3]; T = np.load(table); newer = next((f for f in (table.replace('.npz', '-6.npz'), table.replace('.npz', '-5.npz')) if os.path.exists(f)), '')   # -6: -5 with the tones seen in the 1980s tax photos (tax_learn.py)
+    if 'palette' not in T and newer: T = np.load(newer); print('taking', newer)   # a table with a palette of its own means nothing to earlier versions of this file, so it lies beside the old one
     tree = cKDTree(np.c_[T['x'], T['y']]); side, front = T['side'], T['front']
     if 'palette' in T: d = json.load(open(f'{site}/looks.json')); assert [p[3] for p in d['palette']] == T['palette'][:, 3].tolist(), 'the kinds of the palette have changed'; d['palette'] = T['palette'].tolist(); d['true'] = 1; json.dump(d, open(f'{site}/looks.json', 'w'), separators=(',', ':'))
     told = known(json.load(open(f'{site}/looks.json'))['palette'], CELL); total = new = by_report = 0

@@ -131,7 +131,9 @@ def table(work, old, new):
     for (k, t_, h, bo), g in pd.DataFrame(dict(k=kind[face[change]], t=want[b][change], h=hot[b][change], bo=boro[change], n=change)).groupby(['k', 't', 'h', 'bo']).n:
         e = np.flatnonzero((kind == k) & (tone(L) == t_)); e2 = e[is_warm[e] == bool(h)]; e = e2 if len(e2) else e
         if not len(e): continue   # this kind of wall has no such tone
-        w = count[int(bo), e] + count[:, e].sum(0) * .02 + 1e-3; luck = np.array([np.random.default_rng(int(s) ^ 0x1980).random() for s in seed[g.values]]); out[g.values] = e[np.minimum(np.searchsorted(np.cumsum(w / w.sum()), luck), len(e) - 1)]   # houses of a row take the same
+        w = count[int(bo), e] + count[:, e].sum(0) * .02 + 1e-3; luck = np.array([np.random.default_rng(int(s) ^ 0x1980).random() for s in seed[g.values]]); was = had[g.values]
+        for step in np.unique(was):   # one tone further: only the half of the colours that lies nearer to the old tone, because where dark ends and medium begins is a matter of the photo's exposure and of the eye
+            q = np.ones(len(e), bool) if abs(step - t_) > 1 or len(e) < 2 else (L[e] <= np.median(L[e])) if step < t_ else (L[e] >= np.median(L[e])); c, v = e[q], w[q]; i = g.values[was == step]; out[i] = c[np.minimum(np.searchsorted(np.cumsum(v / v.sum()), luck[was == step]), len(c) - 1)]   # houses of a row take the same
     front = T['front'].copy(); front[F.t.values[b]] = out; print(len(R), 'photos,', own.sum(), 'buildings take the tone of their own photo,', len(b) - own.sum(), 'that of their row;', (out != face).sum(), 'of them change colour')
     print('dark, medium, light of 100 among them before: %d %d %d' % tuple(100 * np.bincount(had, minlength=3) / len(b)), 'after: %d %d %d' % tuple(100 * np.bincount(tone(L[out]), minlength=3) / len(b))); np.savez_compressed(new, x=T['x'], y=T['y'], side=T['side'], front=front, palette=P)
 
