@@ -14,6 +14,8 @@ import { pieces } from './helper.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, TOP = 9, RAIL = 0, HIGHWAY = 2;
+/** The kinds of face the cuts' material knows, for others that build with it (junctions.js). */
+export const KINDS = { FLOOR, WALL, SLOPE, BRIDGE, PORTAL, PARAPET, PLATFORM, UNDER, ROAD, TOP };
 const STONY = [[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]];   // marks the walls of a highway: stone
 const FAR = 2400, DECK = .9, RIM = 1.0, THICK = .28, LID = -.05, KEY = 'vec3(1., 0., 1.)';   // metres: beyond this the map is as flat as before; a bridge's depth; the low wall on the rim; the colour that marks an opening for hills.js
 
@@ -69,7 +71,7 @@ class Run {
 }
 
 /** Collects faces of four corners. */
-class Faces {
+export class Faces {
   constructor(ox, oy) { this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.a = []; this.r = []; this.i = []; }
   /** Corners in turn: [x, y, height]. `to`: about where it faces, [x, y, up]. at: two numbers for each corner; kind and w as in the shader. */
   face(q, to, at, kind, w = 0, road = null) {

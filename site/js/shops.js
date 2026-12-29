@@ -5,6 +5,7 @@
 // The rooms are not modelled: they are pictures with a depth to each point (site/data/shops.webp, tools/shops), and the shader finds what a look through the glass meets. So a shop costs a few hundred triangles.
 // Further off than uNear, facade.js draws shops flat on the wall. Both take the same number for the same stretch of wall (hash()), so doors, shutters and awnings mostly agree.
 import * as THREE from 'three';
+import { GROUND, ground as groundFloor, piece } from './ground-floors.js';
 import { shared } from './railway.js';
 import { hash, SHOP } from './front-places.js';
 import { Flat, HOLE } from './signs.js';
@@ -88,18 +89,23 @@ export class Shops {
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
   /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js; `lobby` are the ground floors that tools/icons/ground.py cut off, `names` the buildings. Both stay as they are: here only the numbers of the rows are sorted by square, first two for each wall, one from either side, then the ground floors. */
-  async ground(v, lobby = new Float32Array(0), names = []) {
+  ground(...lists) { return this.inLine = (this.inLine || Promise.resolve()).then(() => this.grounded(...lists)); }   // one list after the other: two at once lost each other's buildings
+  async grounded(v, lobby = new Float32Array(0), names = [], plain = null) {
+    if (!this.small) plain ||= new Float32Array(v.length); const old = this.walls; if (old) {   // the drawn buildings come in several parts, each with its own list: they add up, and the numbers of buildings move on
+      const join = (a, b) => { const all = new Float32Array(a.length + b.length); all.set(a); all.set(b, a.length); return all; }, n = old.names.length; lobby = lobby.slice(); plain = plain?.slice(); for (let i = 11; i < lobby.length; i += 12) lobby[i] += n; for (let i = 1; i < (plain?.length || 0); i += 8) plain[i] += n;
+      v = join(old.v, v); lobby = join(old.lobby, lobby); plain = plain && old.plain ? join(old.plain, plain) : null; names = [...old.names, ...names];
+    }
     const rows = new Map(), two = v.length / 4, all = two + lobby.length / 12; for (let n = 0; n < all; n++) {
       if (n % 16000 === 15999) await breath(); const a = n < two ? v : lobby, q = n < two ? (n >> 1) * 8 : (n - two) * 12, turn = n < two && n & 1, long = a[q + 4], tx = turn ? -a[q + 2] : a[q + 2], ty = turn ? -a[q + 3] : a[q + 3], x = turn ? a[q] + a[q + 2] * long : a[q], y = turn ? a[q + 1] + a[q + 3] * long : a[q + 1];
       const k = floor((x + tx * long / 2) / CELL) + '_' + floor((y + ty * long / 2) / CELL), l = rows.get(k); if (l) l.push(n); else rows.set(k, [n]);
     }
-    this.walls = { v, lobby, names, rows }; for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
+    this.walls = { v, lobby, names, rows, plain }; for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
   }
   /** The walls of drawn buildings in square i, j. */
   drawn(i, j) {
-    const { v, lobby, names, rows } = this.walls || {}, two = v?.length / 4, put = (x, y, tx, ty, long, high, tone, more) => [x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more];
+    const { v, lobby, names, rows, plain } = this.walls || {}, two = v?.length / 4, put = (x, y, tx, ty, long, high, tone, more, bare) => [x - i * CELL, y - j * CELL, tx, ty, long, min(4.6, high), 10, floor(x / 7 + y / 11) + .5, fract(x * .37 + y * .71), 2, ...tone, 3.5, 0, 0, 0, more, bare];
     return (rows?.get(i + '_' + j) || []).map(n => {
-      if (n < two) { const q = (n >> 1) * 8, [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); return n & 1 ? put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]) : put(x, y, tx, ty, long, 9, [r, g, b]); }
+      if (n < two) { const q = (n >> 1) * 8, [x, y, tx, ty, long, r, g, b] = v.subarray(q, q + 8); const e = (n >> 1) * 8, bare = plain && !this.small && !(n & 1) ? { peak: plain[e], who: plain[e + 1], kind: plain[e + 2], bay: plain[e + 3], floor: plain[e + 4], glass: plain[e + 5] > .82 || plain[e + 7] > .5, low: plain[e + 6] } : undefined; return n & 1 ? put(x + tx * long, y + ty * long, -tx, -ty, long, 9, [r, g, b]) : put(x, y, tx, ty, long, 9, [r, g, b], undefined, bare); }   // bare: a wall that faces out and has no ground floor of its own, for ground-floors.js
       const q = (n - two) * 12, [x, y, tx, ty, long, r, g, b, high, bay, what, who] = lobby.subarray(q, q + 12); return put(x, y, tx, ty, long, high, [r, g, b], { high, bay, home: what & 1, clear: what & 2, who, number: /(?:^|\()(\d+(?:-\d+)?) [A-Z]/.exec(names[who])?.[1] });
     });
   }
@@ -193,12 +199,14 @@ export class Shops {
     const put = (x, y, v) => { const k = floor(x / PATCH) + '_' + floor(y / PATCH); let p = patches.get(k); if (!p) patches.set(k, p = { x: (floor(x / PATCH) + .5) * PATCH, y: (floor(y / PATCH) + .5) * PATCH, shops: [], signs: [] }); (v.text ? p.signs : p.shops).push(v); }, ox = c.i * CELL, oy = c.j * CELL;
     const own = this.drawn(c.i, c.j), many = c.rows.length / SHOP;   // walls of the buildings in icons.json, each taken once from either side: they have shops only where a name hangs, and the name says which side is out
     const doors = new Map(); for (const [x, y, tx, ty, long, , , , , , , , , , , , , l] of own) if (l && this.open?.(x + ox + tx * long / 2 - ty * 6.5, y + oy + ty * long / 2 + tx * 6.5) !== false && long > (doors.get(l.who)?.[0] || 3)) doors.set(l.who, [long, l]);   // the main entrance is on the longest wall with free space before it
+    const fronts = new Map(), free = (X, Y, tx, ty, long) => [.25, .5, .75].every(f => this.open?.(X + tx * long * f - ty * 6.5, Y + ty * long * f + tx * 6.5) !== false); for (const w of own) { const bare = w[18]; if (bare && !doors.has(bare.who) && w[4] > (fronts.get(bare.who)?.[4] || 5) && free(w[0] + ox, w[1] + oy, w[2], w[3], w[4])) fronts.set(bare.who, w); }   // houses without a lobby: their entrance goes on the longest wall with a street before it
     for (let q = 0; q < many + own.length; q++) {
-      const drawn = q >= many, [x, y, tx, ty, long, foot, high, face, seed, kind, r, g, b, C, shed, free, tables, lobby] = drawn ? own[q - many] : c.rows.subarray(q * SHOP, q * SHOP + SHOP), only = drawn && !lobby, X = x + ox, Y = y + oy, nx = -ty, ny = tx, mine = []; if (long < 1.5) continue;
+      const drawn = q >= many, [x, y, tx, ty, long, foot, high, face, seed, kind, r, g, b, C, shed, free_, tables, lobby, bare] = drawn ? own[q - many] : c.rows.subarray(q * SHOP, q * SHOP + SHOP), only = drawn && !lobby, X = x + ox, Y = y + oy, nx = -ty, ny = tx, mine = []; if (long < 1.5) continue;
       for (let a = floor((min(X, X + tx * long) - 1.5) / 20); a <= floor((max(X, X + tx * long) + 1.5) / 20); a++) for (let e = floor((min(Y, Y + ty * long) - 1.5) / 20); e <= floor((max(Y, Y + ty * long) + 1.5) / 20); e++) for (const s of near.get(a * 1e5 + e) || []) { const dx = s.x - X, dy = s.y - Y, t = dx * tx + dy * ty; if (!used.has(s) && abs(dx * nx + dy * ny) < 1.3 && t > .2 && t < long - .2 && cos(s.turn) * nx + sin(s.turn) * ny > .8) { used.add(s); mine.push([t, s]); } }
-      mine.sort((a, b) => a[0] - b[0]); const parts = [], units = max(1, floor(long / 5.6 + .5)), unit = long / units, wall = { X, Y, tx, ty, nx, ny, foot, high, face, seed, kind, tone: [r, g, b], C, shed, free, tables, units, unit, lobby }; let from = 0;
+      mine.sort((a, b) => a[0] - b[0]); const parts = [], units = max(1, floor(long / 5.6 + .5)), unit = long / units, wall = { X, Y, tx, ty, nx, ny, foot, high, face, seed, kind, tone: [r, g, b], C, shed, free: free_, tables, units, unit, lobby }; let from = 0;
       const fill = (a, b) => { const gap = b - a; if (gap < .02 || only) return; if (lobby) { if (gap > .1 && this.open?.(X + tx * (a + b) / 2 + nx * 6.5, Y + ty * (a + b) / 2 + ny * 6.5) !== false) { const n = max(1, Math.round(gap / (long / max(1, Math.round(long / lobby.bay))))); for (let i = 0; i < n; i++) parts.push([a + gap * i / n, a + gap * (i + 1) / n, null, 'bay']); } return; } if (gap < .9 && parts.length) { parts.at(-1)[1] = b; return; } if (gap < 2.3) { parts.push([a, b, null, high > 6.5 && gap < 1.9 ? 'door' : 'shop']); return; } const n = max(1, Math.round(gap / 5.4)); for (let i = 0; i < n; i++) parts.push([a + gap * i / n, a + gap * (i + 1) / n, null, 'shop']); };
       mine.forEach(([t, s], i) => { const half = min(4.4, max(1.7, s.w / 2 + .3)), lo = max(i ? (mine[i - 1][0] + t) / 2 : 0, t - half, from), hi = min(i < mine.length - 1 ? (mine[i + 1][0] + t) / 2 : long, t + half); const a = lo - from < .9 ? from : lo, b = i === mine.length - 1 && long - hi < .9 ? long : hi; fill(from, a); parts.push([a, b, s, 'shop']); from = b; }); fill(from, long);
+      if (bare && free(X, Y, tx, ty, long)) { const main = fronts.get(bare.who) === own[q - many], number = /(?:^|\()(\d+(?:-\d+)?) [A-Z]/.exec(this.walls.names[bare.who])?.[1], high_ = min(4.3, max(3, bare.floor)), w2 = { ...wall, plain: bare, lobby: { high: high_, bay: bare.bay, home: bare.peak < 60 && bare.low > .6 && hash(bare.who, 5, 9) < .5, clear: bare.glass, who: bare.who, number } }; const seen = {}; for (const [a, b, what] of groundFloor(long, parts.map(t => [t[0], t[1]]), bare, main, e => hash(face, seed * 91 + e, 17))) { const mid = (a + b) / 2, nr = min(units - 1, floor(mid / unit)); put(X + tx * mid, Y + ty * mid, { wall: w2, a, b, sign: null, what, nr, n: nr + .19 + (seen[nr] = (seen[nr] ?? -1) + 1) * .41 }); } }
       if (lobby && (doors.get(lobby.who)?.[1] === lobby || long > (lobby.home ? 30 : 50))) { let best = null; for (const t of parts) if (t[3] === 'bay' && t[1] - t[0] > 2.8 && (!best || abs(t[0] + t[1] - long) < abs(best[0] + best[1] - long) - .1)) best = t; if (best) best[3] = 'entrance'; }   // the entrance is in the middle, as far as signs leave room
       const seen = {}; for (const [a, b, sign, what] of parts) { const mid = (a + b) / 2, nr = min(units - 1, floor(mid / unit)), n = nr + (seen[nr] = (seen[nr] ?? -1) + 1) * .37; put(X + tx * mid, Y + ty * mid, { wall, a, b, sign, what, nr, n }); }
     }
@@ -209,7 +217,7 @@ export class Shops {
   shop(k, v, p) {
     const { wall: w, a, b, nr, n } = v, W = b - a, F = w.foot, T = F - 1.24, luck = q => hash(n * 3.1 + q, w.face, q * 1.7 + 40), rnd = [11, 12, 13, 14, 17].map(q => hash(n, w.face, q)), [ra, rb, rd, re, fold] = rnd, where = (u, y, o) => [w.X + w.tx * (b - u) + w.nx * o - p.x, y, -(w.Y + w.ty * (b - u) + w.ny * o - p.y)], turn = (u, y, o) => [-w.tx * u + w.nx * o, y, w.ty * u - w.ny * o], mid = where(W / 2, 0, 0), spot = [mid[0], mid[2]];
     k.on({ where, turn, spot, small: false }); const N = turn(0, 0, 1);
-    if (v.what === 'door') return this.entry(k, w, W, F, luck);
+    if (v.what === 'door') return this.entry(k, w, W, F, luck); if (GROUND[v.what]) return piece(k, v.what, W, w, luck, MADE);
     if (v.what === 'bay' || v.what === 'entrance') return this.bay(k, v, p, { W, luck, where, turn, spot, N });
     if (w.lobby && w.lobby.high > F + .1) { k.box(0, W, F - .02, w.lobby.high, 0, .10, w.tone, WALL, 'B'); k.box(0, W, w.lobby.high - .22, w.lobby.high + .06, .10, .26, w.tone.map(c => c * 1.05), WALL, ''); }   // the wall over it, up to the first ledge
     const free = kinds => kinds[(floor(hash(w.face, 7, 3) * kinds.length) + floor(n * 3) * 5) % kinds.length], kind = v.sign ? kindOf(v.sign.text, this.signs.look(v.sign).trade, luck(1)) : free(UNNAMED), sign = v.sign || this.word(kind, luck, w), colours = sign && this.signs.colours[sign.colour], look = sign && this.signs.look(sign), [rooms, shows, outside] = KINDS[kind], room = rooms[floor(luck(2) * rooms.length)], show = kind === 'empty' ? '' : shows[floor(luck(3) * shows.length)], up = [0, 1, 0];
