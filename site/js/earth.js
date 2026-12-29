@@ -115,12 +115,16 @@ export class Earth {
     }
     list.sort((a, b) => a[0] - b[0]); for (const [, l, i, j, slot] of list.slice(0, most - this.jobs.size)) this.load(l, i, j, slot);
   }
+  /** Where in our own coarser photos a piece lies that a state's photo shows: { url, sx, sy, side }, or undefined. Not on phones, which would have to open a large sheet for it. */
+  near(west, north, size) {
+    if (!SMALL) for (const { from, sheets } of this.levels) if (from) { const wide = 2000 * 4 ** from, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; if (sheets.has(k)) return { url: `${this.base}p/${from}/${k}.webp`, sx: (west - I * wide) / wide * 2048, sy: ((J + 1) * wide - north) / wide * 2048, side: size / wide * 2048 }; }
+  }
   load(l, i, j, slot, alone) {
-    const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo;
+    const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo, near;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, gain: this.gain(west, -north) } : {} };
+    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, near: this.near(west, north, l.size), gain: this.gain(west, -north) } : {} };
     else if (side === PIECE && own) what = own;
-    else if (l.live && !alone && this.open('usgs') && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
+    else if (l.live && !alone && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && ((near = this.near(west, north, l.size)) || this.open('usgs')) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
     this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {
