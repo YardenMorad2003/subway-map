@@ -2,7 +2,7 @@
 // here that road gets a deck with low walls, posts below it where it is high and closed sides where it is low, and the cars of bridge-traffic.js climb it (`risen`).
 // Measured: the crossing and which road is above (see junctions.py). Made up: the height where the ground is level, ramps of 5 %, posts, walls and the look, which is that of the cuts (cuts.js).
 import * as THREE from 'three';
-import { Faces, KINDS } from './cuts.js';
+import { Faces, KINDS, opening } from './cuts.js';
 const { max, min, hypot, abs, floor } = Math, { WALL, PARAPET, UNDER, ROAD } = KINDS, DEEP = 1.0, RAIL = .9, THICK = .25, POSTS = 24, SOLID = 2.6, CELL = 32;
 let known;
 /** Comes true when the raised pieces are known: a function that says how high a road lies at a place of the map that runs about the way (dx, dy), or null without them. */
@@ -30,6 +30,8 @@ export class Junctions {
       const g = f.geometry(), m = new THREE.Mesh(g, this.cuts.material); m.position.set(P[0][0], 0, -P[0][1]); g.boundingSphere.radius += 80; m.castShadow = m.receiveShadow = !this.cuts.small; m.matrixAutoUpdate = false; m.updateMatrix(); this.cuts.object.add(m); this.ways.push(m);
       P.forEach((p, i) => { const k = floor(p[0] / CELL) * 8192 + floor(p[1] / CELL); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([P, i, wide / 2 + 2, side[i]]); });
     }
+    opening.below = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [P, i, reach, s] of grid.get((floor(x / CELL) + a) * 8192 + floor(y / CELL) + b) || []) {
+      const p = P[i], X = x - p[0], Y = y - p[1]; if (abs(X * s[0] + Y * s[1]) < reach - .4 && abs(X * s[1] - Y * s[0]) < 7 && p[2] < 14) return true; } return false; };
     known(grid.size ? (x, y, dx = 0, dy = 0) => { let high = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [P, i, reach, s] of grid.get((floor(x / CELL) + a) * 8192 + floor(y / CELL) + b) || []) {
       const p = P[i], off = (x - p[0]) * s[0] + (y - p[1]) * s[1], along = (x - p[0]) * s[1] - (y - p[1]) * s[0]; if (abs(off) > reach || abs(along) > 2.6 || (l && abs(dx * s[1] - dy * s[0]) < .8 * l)) continue;   // a road that crosses stays below
       const o = P[along < 0 ? max(0, i - 1) : min(P.length - 1, i + 1)], d = hypot(o[0] - p[0], o[1] - p[1]) || 1; high = max(high, p[2] + (o[2] - p[2]) * min(1, abs(along) / d)); } return high; } : null);

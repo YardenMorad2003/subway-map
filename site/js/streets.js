@@ -23,8 +23,9 @@ const COMMON = `
   precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} ${OVER} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
   float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rand(i), rand(i + vec2(1., 0.)), f.x), mix(rand(i + vec2(0., 1.)), rand(i + 1.), f.x), f.y); }
-  /** 0 down in the street, 1 from the air: tar is dark when one stands on it, and only from above old asphalt turns grey. By eye. */
-  float high() { return smoothstep(60., 190., cameraPosition.y); }
+  /** 0 down in the street, 1 from the air: tar is dark when one stands on it, and only from above old asphalt turns grey, as in the city's own photo. By eye. */
+  float high() { return smoothstep(18., 130., cameraPosition.y); }
+  vec2 wideAt() { return vec2(vWorld.x, -vWorld.z); }   // for tones of many metres, so that they go on across the edge of a square (vAt starts anew there)
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
   /** How much of a pixel, w wide, lies between a and b. */
   float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -48,13 +49,14 @@ const groundVertex = `attribute vec4 about; varying vec2 vAt; varying vec3 vWorl
 const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   /** From where a pixel takes half a metre or more, one tone does for each surface: no pictures are read. */
   vec3 broad(int kind, vec2 p, vec2 q, float w) {
+    p = wideAt();
     float wide = cloud(p / 55.), some = cloud(p / 14. + 7.);
     if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4) * mix(.47, 1., high());
     if (kind == ${SETT}) return vec3(.150, .148, .144) * mix(.84, 1.16, some);
     vec2 l = floor(q / vec2(6.1, 4.6)); return (kind == ${PLAZA} ? vec3(.295, .286, .272) : vec3(.292, .286, .275)) * mix(.86, 1.12, cloud(p / 31.)) * (1. + (rand(l + 11.) - .5) * .34 * clamp(2.5 / w, 0., 1.));
   }
   vec3 asphalt(vec2 p, float w) {
-    float up = high(), fine = grain(${ASPHALT}, p / mix(1.25, 2.3, up)), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
+    vec2 g = wideAt(); float up = high(), fine = grain(${ASPHALT}, p / mix(1.25, 2.3, up)), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * g / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * g / 24.), wide = cloud(g / 55.) * .6 + cloud(g / 14. + 7.) * .4;
     float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * mix(.40, 1.15, up)) * (1. + (rough - 1.) * mix(.15, .80, up)) * (1. + (old - 1.) * .66); c = (max(c, .018) + mix(.012, .060, up) * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.)) * mix(.47, 1., up);   // pale stones show where the tar has gone
     return vec3(c) * vec3(.975, 1., 1.04);
   }
@@ -62,14 +64,14 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   vec3 slabs(vec2 p, vec2 q, float w, bool old) {
     vec2 lot = vec2(${FLAG} * 4., ${FLAG} * 3.); float row = floor(q.y / lot.y); vec2 o = q + vec2(floor(rand(vec2(row, 3.)) * 4.) * ${FLAG}, 0.), l = floor(o / lot); float by = rand(l + 11.), blue = old && rand(l + 61.) < .42 ? 1. : 0.;
     vec2 size = vec2(${FLAG}); if (blue > .5) { size.x = ${FLAG} * (rand(vec2(row, l.x)) < .5 ? 1.333333 : .8); } vec2 inside = o - l * lot, i = floor((blue > .5 ? inside : q) / size), f = (blue > .5 ? inside : q) - i * size; if (blue > .5) i += l * 7.; float one = rand(i);
-    float gap = blue > .5 ? .006 : .008, joint = max(span(-gap, gap, f.x, w) + span(size.x - gap, size.x + gap, f.x, w), span(-gap, gap, f.y, w) + span(size.y - gap, size.y + gap, f.y, w)), turn = floor(rand(i + 31.) * 4.);
+    float gap = blue > .5 ? .007 : .010, joint = max(span(-gap, gap, f.x, w) + span(size.x - gap, size.x + gap, f.x, w), span(-gap, gap, f.y, w) + span(size.y - gap, size.y + gap, f.y, w)), turn = floor(rand(i + 31.) * 4.);
     vec2 t = turn < 1. ? p : turn < 2. ? p.yx : turn < 3. ? -p : -p.yx; float fine = grain(${CONCRETE}, t / 2.6 + one), stain = grain(${WORN}, p / 11.) * .5 + cloud(p / 5.) * .55;
     vec3 c = by < .13 ? vec3(.375, .364, .342) : by < .30 ? vec3(.262, .257, .248) : by < .42 ? vec3(.292, .300, .309) : by < .50 ? vec3(.327, .310, .290) : by < .54 && !old ? vec3(.195, .196, .199) : vec3(.316, .309, .296);
     if (blue > .5) c = (one < .25 ? vec3(.218, .206, .204) : one < .6 ? vec3(.205, .217, .222) : vec3(.190, .203, .220)) * (.90 + .24 * rand(i + 5.));
-    c *= mix(.84, 1.13, cloud(p / 31.)) * (1. + (fine - 1.) * .72) * (1. + (stain - 1.) * .42) * (one > .93 ? 1.17 : one < .05 ? .78 : .94 + .12 * rand(i + 5.));
-    vec2 rim = min(f, size - f); float edge = min(rim.x, rim.y); c *= mix(.87, 1., smoothstep(0., .11, edge)); c *= 1. - .62 * joint;
+    c *= mix(.84, 1.13, cloud(wideAt() / 31.)) * (1. + (fine - 1.) * .72) * (1. + (stain - 1.) * .42) * (one > .93 ? 1.17 : one < .05 ? .78 : .94 + .12 * rand(i + 5.));
+    vec2 rim = min(f, size - f); float edge = min(rim.x, rim.y); c *= mix(.87, 1., smoothstep(0., .11, edge)); c *= 1. - .72 * joint;
     if (blue < .5 && rand(i + 77.) < .055) { float bent = f.x - .3 - .9 * rand(i + 78.) - (f.y - .76) * (rand(i + 79.) - .5) + .10 * (cloud(p * 4.) - .5); c *= 1. - .5 * span(-.005, .005, bent, w); }   // a cracked flag
-    if (w < .05) { vec2 h = p / .42, k = floor(h); float r = rand(k + 3.), many = .02 + .20 * smoothstep(.35, .8, cloud(p / 17.)); if (r < many) { float d = length(h - k - .25 - .5 * vec2(rand(k + 1.), rand(k + 2.))) * .42; c *= 1. - .46 * (1. - smoothstep(.007 + r * .07, .011 + r * .07 + w, d)) * clamp(.03 / w, 0., 1.); } }   // chewing gum
+    if (w < .05) { vec2 h = p / .42, k = floor(h); float r = rand(k + 3.), many = .03 + .26 * smoothstep(.35, .8, cloud(p / 17.)); if (r < many) { float d = length(h - k - .25 - .5 * vec2(rand(k + 1.), rand(k + 2.))) * .42; c *= 1. - .46 * (1. - smoothstep(.007 + r * .07, .011 + r * .07 + w, d)) * clamp(.03 / w, 0., 1.); } }   // chewing gum
     return c;
   }
   vec3 pavers(vec2 p, vec2 q, float w) {
@@ -122,7 +124,7 @@ const paintVertex = `attribute vec4 place, sort; varying vec2 vAt, vOn; varying 
   vOn = vec2(on.x, on.y / more); vSort = sort; vLong = place.w; vAt = at; vec4 w = modelMatrix * vec4(at.x, ramp ? -${SUNK} * (.5 - position.x) : -${SUNK}, -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} varying vec2 vOn; varying vec4 vSort; varying float vLong, vThin;
   void main() {
-    float a = left() * vThin; if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60) * mix(.80, 1., high()); float on = 1., shine = .12;   // paint seen from the street is a worn off-white, not paper
+    float a = left() * vThin; if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60) * mix(.80, 1.24, high()); float on = 1., shine = .12;   // paint seen from the street is a worn off-white, not paper
     float worn = grain(${WORN}, vAt / 6.1) * .55 + grain(${ASPHALT}, vAt / 1.9) * .45, keep = .90;
     if (kind == ${RAMP}) {
       float g = grain(${CONCRETE}, vAt / 2.2); c = vec3(.40, .39, .37) * mix(1., g, .5); float edge = min(y, wide - y); on = clamp(edge / max(w, .02) + .5, 0., 1.); c *= 1. - .25 * (1. - smoothstep(0., .09, edge));
@@ -130,20 +132,20 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     }
     else if (kind == ${DASH}) { float s = x + vSort.z, f = s - floor(s / 12.) * 12.; on = span(0., 3., f, wx) + span(12., 15., f, wx); }
     else if (kind == ${DOUBLE}) { c = vec3(.62, .38, .045); on = span(0., .12, y, wy) + span(wide - .12, wide, y, wy); }
-    else if (kind == ${ZEBRA} || kind == ${LADDER}) { float step_ = kind == ${LADDER} ? 1.2192 : .6096, n = max(1., floor(vLong / step_ + .5)), s = vLong / n, f = x - floor(x / s) * s; on = span(s * .25, s * .75, f, wx); if (kind == ${LADDER}) on = max(on, span(0., .3, y, wy) + span(wide - .3, wide, y, wy)); }
+    else if (kind == ${ZEBRA} || kind == ${LADDER}) { float n = max(1., floor(vLong / .9144 + .5)), s = vLong / n, f = x - floor(x / s) * s; on = span(s * .25, s * .75, f, wx); if (kind == ${LADDER}) on = max(on, span(0., .3, y, wy) + span(wide - .3, wide, y, wy));
+      float dug = fract(vSort.w * 37.7 + vLong * 3.1), from = dug * 91.; from = (from - floor(from)) * max(0., vLong - 3.); if (dug < .3 && vLong > 7.) { float cut = span(from, from + 1.1 + dug * 5., x + .10 * (cloud(vAt * 2.) - .5), wx); on *= 1. - cut * (dug < .12 ? .92 : .55); } }   // where the road was dug up through a crosswalk its bars are gone, or only half of them came back
     else if (kind == ${LINES}) on = span(0., .3, y, wy) + span(wide - .3, wide, y, wy);
-    else if (kind == ${GREEN}) { c = vec3(.075, .30, .155) * mix(1., worn, .5); keep = .86; }
-    else if (kind == ${RED}) { c = vec3(.33, .075, .060) * mix(1., worn, .5); keep = .84; }
+    else if (kind == ${GREEN}) { c = mix(vec3(.075, .30, .155), vec3(.120, .200, .130) * mix(.86, 1.14, cloud(wideAt() / 23.)), smoothstep(12., 75., cameraPosition.y)) * mix(1., worn, .5); keep = .86; }
+    else if (kind == ${RED}) { c = mix(vec3(.33, .075, .060), vec3(.225, .098, .085) * mix(.86, 1.14, cloud(wideAt() / 23.)), smoothstep(12., 75., cameraPosition.y)) * mix(1., worn, .5); keep = .84; }   // seen from above both are dusty: red is a brick tone, green a pale one, in the proportion to the road that the city's photo of 2024 shows
     else if (kind == ${HATCH}) { float s = (x + y) / 3.2; on = span(0., .20, (s - floor(s)) * 3.2, wx + wy); }
     else if (kind == ${BIKE} || kind == ${BUS}) { vec2 u = vec2(1. - y / wide, x / vLong); on = texture2D(uSigns, vec2((u.x + (kind == ${BUS} ? 1. : 0.)) * .5, u.y)).r; }
     if ((kind == ${HATCH} || kind == 0) && vSort.z > 11.93) c = vec3(.62, .38, .045);   // a painted median between the two directions is yellow, with the line around it (tools/streets/painted.py)
     // Tires take the paint off, first in their tracks and where the stones stick out. Every line was painted in another year.
     if (kind != ${RAMP}) {
-      float fine = grain(${ASPHALT}, vAt / 2.3), wear = .25 + .38 * vSort.w + (cloud(vAt / 1.3) - .5) * .55 + (cloud(vAt / 47.) - .5) * .45 + (kind == ${ZEBRA} || kind == ${LADDER} ? .13 * sin(x * 3.6 + vSort.w * 9.) : kind == ${RED} ? .26 * exp(-pow((abs(vOn.y) - .85) / .30, 2.)) - .06 : 0.), soft = .10 + min(w * 3., .5);
-      float gone = smoothstep(-soft, soft, wear - .02 - .42 * mix(1., fine, clamp(.05 / w, .25, 1.)) - .16 * worn) * mix(1., .45, smoothstep(.15, .7, w)); a *= on * keep * (1. - .9 * gone); c *= (1. + (fine - 1.) * .30) * (.80 + .22 * cloud(vAt / 2.7 + 3.)) * (1. - .18 * vSort.w);
+      float fine = grain(${ASPHALT}, vAt / 2.3), wear = mix(.25 + .38 * vSort.w, .02 + .66 * vSort.w * vSort.w, high()) + (cloud(vAt / 1.3) - .5) * .55 + (cloud(wideAt() / 47.) - .5) * .45 + (kind == ${ZEBRA} || kind == ${LADDER} ? .13 * sin(x * 3.6 + vSort.w * 9.) : kind == ${RED} ? .26 * exp(-pow((abs(vOn.y) - .85) / .30, 2.)) - .06 : 0.), soft = .10 + min(w * 3., .5);
+      float gone = smoothstep(-soft, soft, wear - .02 - .42 * mix(1., fine, clamp(.05 / w, .25, 1.)) - .16 * worn) * mix(1., .45, smoothstep(.15, .7, w)); a *= on * mix(keep, .96, high()) * (1. - mix(.9, .74, high()) * gone); c *= (1. + (fine - 1.) * .30) * (.80 + .22 * cloud(vAt / 2.7 + 3.)) * (1. - .18 * vSort.w);
     } else a *= on * keep;
     if (a < .004) discard;
-    if (kind == ${GREEN} || kind == ${RED}) c *= mix(vec3(1.), kind == ${RED} ? vec3(1.55, .92, .88) : vec3(.95, 1.12, 1.05), smoothstep(100., 420., cameraPosition.y));   // from the air one sees the fresh parts of a painted lane more than its worn tracks
     gloss = .5; gl_FragColor = vec4(finish(lifted(c, ${UP[2]}), shine), a);
     #include <colorspace_fragment>
   }`;

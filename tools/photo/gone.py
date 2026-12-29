@@ -26,7 +26,7 @@ def there(f): g = affine_transform(shape(f['geometry']), place); return g if g.i
 old = [(there(f), int(f['properties']['demolition_year'])) for f in ask('ipkp-snf6', select='the_geom,demolition_year', where="demolition_year between '2013' and '2030' and shape_area > 860", limit=60000, order=':id')]   # square feet
 with ThreadPoolExecutor(3) as pool: now = [g for part in pool.map(lambda k: [there(f) for f in ask('5zhs-2jue', select='the_geom', limit=100000, offset=100000 * k, order=':id')], range(12)) for g in part]   # in small parts, or they take several GB
 print(len(old), 'torn down,', len(now), 'stand today'); new = json.load(open(file)); new = {k: [s for s in v if s[0] != 94 and not (s[0] == 24 and s[-1] == s[-3] and s[-2] == s[-4])] for k, v in new.items()}   # ours end with the same corner twice, so that they can be told from those of newer.py
-done = [Polygon([(int(k.split('_')[0]) * C + s[n], -int(k.split('_')[1]) * C - s[n + 1]) for n in range(1, len(s), 2)]).buffer(0) for k, v in new.items() for s in v if len(s) > 6]
+done = [Polygon([(int(k.split('_')[0]) * C + s[n], -int(k.split('_')[1]) * C - s[n + 1]) for n in range(1, len(s), 2)]).buffer(0) for k, v in new.items() for s in v if len(s) > 6 and s[0] != 93]   # 93: a roof with a tone of its own, from tools/roofs/smudge.py
 stand = shapely.STRtree([*now, *done]); all_ = stand.geometries; by, away = {}, []
 drawn = shapely.STRtree(shapely.points([b[1:3] for b in json.load(open(f'{site}/icons.json'))['list']]))   # by hand, after a look at the place: those stay
 for g, year in old:
