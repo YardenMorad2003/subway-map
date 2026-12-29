@@ -2,7 +2,7 @@
 // because graphics made by the processor unpack the photos to eight times their size. Nothing is drawn here, so it is quick, and two runs differ only by what had loaded in time.
 //   node tools/look/graphics.mjs site '[[-2000, 2800, 0, 900, 0.5, 1], [-3010, 3120, 2, 17, 0.5, 1.45]]'      folder, then places to jump to: x, y, height, distance, azimuth, polar angle
 // WAIT=20 waits longer than 12 seconds at each place, LIST=20 shows more kinds. Compare two versions at the same moment. The build that ran on a real iPhone (commit f6ff9ca)
-// held 172 MB after opening, 253 over Midtown, 330 at the Flatiron from 250 m, and 292 in Times Square straight after opening.
+// held 227 MB after opening and 275 over Midtown, 351 at the Flatiron from 250 m, 359 in Times Square, 365 over Central Park; the first version with 8,722 drawn buildings 188, 258, 312, 328 and 305.
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; const { chromium } = createRequire('/opt/')('playwright');
 const [root = 'site', places = '[]'] = process.argv.slice(2), { WAIT = 12, LIST = 8 } = process.env, types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp' };
 const web = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[q.url.split('?')[0].split('.').pop()] || (/\/(\?|$)/.test(q.url) ? 'text/html' : 'application/octet-stream') }); r.end(b); })); await new Promise(r => web.listen(0, r));

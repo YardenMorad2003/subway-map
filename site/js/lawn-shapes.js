@@ -4,6 +4,7 @@ import earcut from '../vendor/earcut.js';
 
 export const [GRAVES, WOODS, ROUGH, GRASS, FIELD, GARDEN, EARTH, GRAVEL, SAND, TURF, CLAY, TRACK, COURT, RUBBER, ROCK, POOL, PAVED, LOT, PARKLAND] = Array.from({ length: 19 }, (_, i) => i);   // kinds of ground, in the order they are drawn, but for LOT, a paved yard, which comes after ROUGH, and for PARKLAND, the rest of a park, where the photo tells grass from paving, which comes first
 export const BOARDWALK = 19;   // the wooden ones by the sea, from tools/lawns/boards.py; drawn last
+export const PARKED = 20;   // car parks inside parks, from tools/lawns/lots.py: the photo as it is, or asphalt would be taken for a dull lawn
 export const [FULL, HALF, TENNIS, HANDBALL, VOLLEY, SOCCER, FOOTBALL, DIAMOND] = Array.from({ length: 8 }, (_, i) => i);   // painted lines
 export const [BENCH, LAMP, CLIMBER, SWINGS, SPRING, SEESAW, HOOP, TENNIS_NET, VOLLEY_NET, WALL, GOAL, BACKSTOP, TABLE] = Array.from({ length: 13 }, (_, i) => i);   // things
 export const [MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD] = Array.from({ length: 8 }, (_, i) => 13 + i), [BUSH, FLOWERS, REEDS, FERN, BOULDER] = [21, 22, 23, 24, 25], [BASKET, FOUNTAIN] = [26, 27], KINDS = 28;   // pieces of fence, and what grows; these follow the things; the last two stand beside some of the benches
@@ -88,7 +89,7 @@ export function lawns(b) {
     const [k, x, y, a, l, w] = M.slice(i, i + 6), c = Math.cos(a), s = Math.sin(a), room = k === TENNIS ? 2.4 : k === FULL ? .6 : 0, q = P.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = u * (l / 2 + room), Y = v * (w / 2 + room * .6); corner(x + X * c - Y * s, y + X * s + Y * c, COURT, Math.round(a / Math.PI * 256 + 512) % 256, 0, 0); } piece(COURT).push(q, q + 1, q + 2, q, q + 2, q + 3);
   }
   const marks = M.length / 6, place = new Float32Array(marks * 4), sort = new Float32Array(marks * 3); for (let i = 0; i < marks; i++) { const [k, x, y, a, l, w] = M.slice(i * 6, i * 6 + 6), big = k === DIAMOND ? l * 1.7 : 0; place.set([x, y, a, big || l + .3], i * 4); sort.set([k, big || w + .3, l], i * 3); }
-  const I = []; for (const k of [PARKLAND, 0, 1, 2, LOT, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, BOARDWALK]) if (parts[k]) for (const i of parts[k]) I.push(i); const edge = walls(shore);
+  const I = []; for (const k of [PARKLAND, 0, 1, 2, PARKED, LOT, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, BOARDWALK]) if (parts[k]) for (const i of parts[k]) I.push(i); const edge = walls(shore);
   return { position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), edgePosition: edge.position, edgeAbout: edge.about, edgeIndex: edge.index, place, sort, things: new Float32Array(T) };
 }
 

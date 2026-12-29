@@ -91,7 +91,23 @@ function board(signs) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
 }
 
+/** A path without the points that lie within a metre of the line between their neighbours. */
+function straight(p) {
+  const out = [p[0], p[1], p[2]], n = p.length / 3; let a = 0; for (let b = 2; b <= n; b++) {
+    let far = b === n; if (!far) { const x = p[b * 3] - p[a * 3], y = p[b * 3 + 1] - p[a * 3 + 1], h = p[b * 3 + 2] - p[a * 3 + 2], l = x * x + y * y || 1; for (let i = a + 1; i < b && !far; i++) { const u = p[i * 3] - p[a * 3], v = p[i * 3 + 1] - p[a * 3 + 1]; far = Math.abs(u * y - v * x) > Math.sqrt(l) || Math.abs(p[i * 3 + 2] - p[a * 3 + 2] - h * (u * x + v * y) / l) > 1; } }
+    if (far) { a = b - 1; out.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2]); } }
+  return out;
+}
+/** What throws the shadow of a raised road seen from further up: along each carriageway two faces crossed like an X, which hide the sun from every side as the whole deck does. */
+function crossed(traffic) {
+  const P = [], I = []; for (const { wide, path: all } of traffic) { const path = straight(all), n = path.length / 3, half = wide / 2 + 1.2; for (let i = 0; i < n; i++) {
+    const a = max(0, i - 1) * 3, b = min(n - 1, i + 1) * 3, dx = path[b] - path[a], dy = path[b + 1] - path[a + 1], l = hypot(dx, dy) || 1, k = P.length / 3; for (const q of [-half, half]) for (const h of [-.4, -2.2]) P.push(path[i * 3] - dy / l * q, max(0, path[i * 3 + 2] + h), -(path[i * 3 + 1] + dx / l * q));
+    if (i) for (const [u, v] of [[0, 3], [1, 2]]) I.push(k - 4 + u, k - 4 + v, k + u, k + u, k - 4 + v, k + v, k - 4 + u, k + u, k - 4 + v, k + u, k + v, k - 4 + v); } }
+  return { position: new Float32Array(P), index: new Uint32Array(I) };
+}
+
 const FINE = 420, GREAT = 700, SEEN = 7000, SQUARE = 2000;   // metres: how near raised roads and great bridges are drawn in detail, how far raised roads show at all
+const SHADE = [1100, 700];   // from here on a great bridge, or a raised road, throws the shadow of its light shape instead of its own
 export class Bridges {
   /** @param ask has the worker build something; @param uReal how far the realistic look has faded in; base: where the data is; earth: the photos from above (earth.js) */
   constructor(small, ask, uReal, base, earth) {
@@ -104,11 +120,21 @@ export class Bridges {
   }
   async wake() {
     this.woken = true; this.over = new Map(); this.wide = new Set(); const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
-    const stand = (list, file) => list.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, file, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); }); stand(p.great);
+    const stand = (list, file, from = 0) => list.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k + from, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, file, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); }); stand(p.great);
     for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
-    if (!this.small) { const more = await this.ask('bridges', 'raised.json', { what: { plan: 1 } }).catch(e => console.warn('No raised highways around the city', e)); for (const p of more?.above || []) for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dy = p[k + 1] - p[k - 1], l = hypot(dx, dy) || 1; for (let t = 0; t < l; t += 12) { const x = p[k - 2] + dx * t / l, y = p[k - 1] + dy * t / l, c = floor(x / 16) + '_' + floor(y / 16); if (!this.over.has(c)) this.over.set(c, []); this.over.get(c).push([x, y, dx / l, dy / l]); this.wide.add(floor(x / 500) + '_' + floor(y / 500)); } } if (more) { stand(more.great, 'raised.json'); this.great = [...p.great, ...more.great]; } for (const key of more?.tiles || []) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: FINE, file: 'raised.json', build: fine => ({ tile: key, fine }) }); } }   // tools/bridges/beyond.mjs
-    this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
+    if (!this.small) { const more = await this.ask('bridges', 'raised.json', { what: { plan: 1 } }).catch(e => console.warn('No raised highways around the city', e)); for (const p of more?.above || []) for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dy = p[k + 1] - p[k - 1], l = hypot(dx, dy) || 1; for (let t = 0; t < l; t += 12) { const x = p[k - 2] + dx * t / l, y = p[k - 1] + dy * t / l, c = floor(x / 16) + '_' + floor(y / 16); if (!this.over.has(c)) this.over.set(c, []); this.over.get(c).push([x, y, dx / l, dy / l]); this.wide.add(floor(x / 500) + '_' + floor(y / 500)); } } if (more) { stand(more.great, 'raised.json', p.great.length); this.great = [...p.great, ...more.great]; } for (const key of more?.tiles || []) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: FINE, file: 'raised.json', build: fine => ({ tile: key, fine }) }); } }   // tools/bridges/beyond.mjs
+    if (!this.small) this.shades().catch(e => console.warn('Bridges throw no shadow from afar', e)); this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
   }
+  /** The light shapes of the great bridges that phones show from afar throw the shadows on a computer when the camera is far. */
+  async shades() {
+    this.shade = []; let from = 0; for (const file of ['bridges-far.json', 'raised.json']) { const n = file === 'raised.json' ? this.great.length - from : 0, p = n || !from ? await this.ask('bridges', file, { what: { far: 1 } }) : null; if (!p) break; p.shapes.forEach((g, k) => this.shade[from + k] = this.caster(g, p.great[k].x, p.great[k].y)); from += p.shapes.length; } this.was = null; this.changed = true;
+  }
+  /** Something that shows only in the shadow maps: `on` says whether it is wanted, shaded() lets it be seen while they are drawn, and update() hides it again. */
+  caster({ position, index }, x, y) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.material); m.position.set(x, 0, -y); m.castShadow = true; m.visible = false; m.updateMatrixWorld(); this.object.add(m); (this.casters ||= new Set()).add(m); return m;
+  }
+  /** Called as the shadow maps are drawn, when the list of what the picture shows is made already. */
+  shaded() { if (this.casters) for (const m of this.casters) m.visible = m.on; }
   /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. In the city streets lie a little lower than the land. */
   async highways() {
     fetch(this.base + 'flows.json').then(r => r.json()).then(v => this.flow.learn(v)).catch(e => console.warn('No traffic counts for the highways', e));
@@ -132,7 +158,7 @@ export class Bridges {
       this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
       const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
       if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }
-      out.visible = false; if (g.traffic) v.traffic = g.traffic; v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
+      out.visible = false; if (g.traffic) { v.traffic = g.traffic; if (v.box && !this.small && !v.shade && g.traffic.length) v.shade = this.caster(crossed(g.traffic), v.x, v.y); } v[k] = { object: out, mesh: m }; this.object.add(out); this.was = null; this.changed = true;
     }).catch(e => { this.waiting--; v[k] = null; console.warn('A bridge did not load', e); });
   }
   /** Before each picture: leave out what the houses hide. */
@@ -173,14 +199,16 @@ export class Bridges {
   update(camera, pixel, high, cars, time, D, hour = 12) {
     this.pixel.value = pixel; this.glow.uniforms.uHigh.value = high; const night = shared.uDay.value < .6, p = camera.position;
     if (this.small && this.low !== p.y < (this.low ? 1500 : 700)) { this.low = !this.low; this.was = null; if (this.low && !this.woken) this.wake().catch(e => console.warn('Bridges did not load', e)); }
-    if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time, hour); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
+    if (this.casters) for (const m of this.casters) m.visible = false; if (!this.ready) return; const moved = !this.was || p.distanceToSquared(this.was) > 25 || night !== this.night; if (!moved) { this.flow.update(this.all, p, cars && this.low, time, hour); return; } (this.was ||= new THREE.Vector3()).copy(p); this.night = night;
     const reach = this.small ? 1200 : SEEN, whole = this.afar?.map(() => 1e9); for (const v of this.items) { v.d = this.away(v, p.x, -p.z, p.y); if (whole && v.always) whole[v.of] = min(whole[v.of], v.d); } for (const v of this.level) v.d = hypot(max(v.x - p.x, 0, p.x - v.x - SQUARE), max(v.y + p.z, 0, -p.z - v.y - SQUARE));
     if (whole) { const all = whole.map(d => this.low && d < reach); for (const v of this.items) if (v.always && !v.plain?.mesh && !v.plain?.none) all[v.of] = false; this.afar.forEach((m, k) => m.visible = !all[k]); this.whole = all; }   // a bridge changes its shape in one go, when all of the better one is there
+    const light = this.shade && this.great.map(() => 1e9); if (light) { for (const v of this.items) if (v.always) light[v.of] = min(light[v.of], v.d); this.shade.forEach((m, k) => m.on = light[k] >= SHADE[0] && light[k] < SEEN); }
     let left = (this.small ? 4 : 14) - this.waiting; const todo = [];
     for (const v of this.items) {
       const d = v.d, by = whole && v.always ? whole[v.of] : d, want = whole ? this.low && by < reach : v.always ? d < 60000 : d < reach, show = want && (!whole || !v.always || this.whole[v.of]), fine = show && d < v.near;
-      if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; }
-      const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = d < 1600; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
+      if (want && !v.plain) todo.push([d, v, false]); if (want && d < v.near * 1.25 && !v.fine) todo.push([d + 40, v, true]); if (v.fine && (!want || d > v.near * 1.8)) this.drop(v, 'fine'); if (v.plain && (whole ? !this.low || by > reach * 1.4 : !v.always && d > SEEN * 1.4)) { this.drop(v, 'plain'); v.traffic = null; if (v.shade) { this.object.remove(v.shade); this.casters.delete(v.shade); v.shade.geometry.dispose(); v.shade = null; } }
+      const own = v.shade ? d < SHADE[1] : v.always && light ? !(light[v.of] >= SHADE[0] && this.shade[v.of]) : d < 1600; if (v.shade) v.shade.on = show && !own && d < 2600;
+      const sharp = fine && v.fine?.object, set = (q, on) => { if (!q?.object) return; q.object.visible = on; q.mesh.castShadow = own; if (q.object.userData.lights) q.object.userData.lights.visible = night; }; set(v.fine, !!sharp); set(v.plain, show && !sharp);
     }
     todo.sort((a, b) => a[0] - b[0]); for (const [, v, fine] of todo) { if (left-- <= 0) { this.was = null; break; } this.make(v, fine); }
     this.flow.update(this.all, p, cars && this.low, time, hour);
