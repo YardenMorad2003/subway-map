@@ -26,6 +26,7 @@ const WATER = `
     vec2 p = vRel / size; p = vec2(p.x * lay.x - p.y * lay.y, p.x * lay.y + p.y * lay.x) + lay.zw; vec4 t = texture2D(uSlopes, p); steep *= much; vec2 a = t.xy * steep, b = max(t.zw - t.xy * t.xy, 0.) * steep * steep;
     s += vec2(a.x * lay.x + a.y * lay.y, a.y * lay.x - a.x * lay.y); rough += mix(b, vec2(.5 * (b.x + b.y)), .5);
   }
+  float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   vec3 plainSky(vec3 r) { return mix(uHaze, uSkyTop, 1. - exp(-max(r.y, 0.) * 3.1)); }
   vec3 mirror(vec3 v, vec3 r, float rough, float far) {
     vec3 above = plainSky(r); if (uFlip <= 0.) return above;
@@ -49,7 +50,8 @@ const SHADE = `if (uReal > 0.) {
       float shoal = smoothstep(.01, .46, land.r), mud = smoothstep(.05, .75, land.g); vec3 deep = mix(vec3(.022, .060, .072), vec3(.034, .068, .064), mud); deep = mix(deep, vec3(.056, .084, .066), shoal * .40); deep *= .90 + .22 * gust;
       float silt = smoothstep(.36, .66, .55 * n1.b + .45 * n2.g); deep = mix(deep, mix(vec3(.040, .049, .044), vec3(.056, .063, .052), clamp(silt * .55 + mud * .30 + shoal * .55, 0., 1.)) * (.94 + .12 * gust), uHigh);   // the harbour's grey-green, with paler clouds of silt
       deep *= 1. + clamp(dot(seen, uSunWay.xz) * -1.2, -.25, .45);   // light through the backs of the waves
-      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above, edge);
+      vec3 above = mirror(v, r, fuzz, far); above = mix(above, vec3(dot(above, vec3(.30, .55, .15))) * vec3(.97, 1., .98) * .84, .72 * uHigh * uDay); c = mix(deep * mix(vec3(.10, .13, .19), vec3(1.), uDay), above * mix(1. - .45 * (1. - uFlip), 1., uDay), edge);
+      if (uDay < 1.) { float tail = smoothstep(.34, .92, land.g), by = max(smoothstep(.03, .40, land.r), .30 * tail * tail) * (1. - smoothstep(.60, .97, land.r)) * (1. - smoothstep(.22, .55, -v.y)); if (by > 0.) { vec2 across = vec2(-v.z, v.x) / max(length(v.xz), 1e-4); float u = dot(vSpot.xz, across) / 11., lampHere = hash1(floor(u)), core = 1. - abs(fract(u) - .5) * 2., torn = texture2D(uNoise, vec2(u * .13, dot(vSpot.xz, across.yx * vec2(-1., 1.)) * .004) + s * 5.).g; c += mix(vec3(1., .68, .38), vec3(.90, .95, 1.), step(.86, lampHere)) * (1. - uDay) * by * (.010 + .13 * step(.66, lampHere) * core * core * smoothstep(.44, .74, torn)) * mix(1., .5, uFlip); } }   // the lamps of the shore on black water, torn by the waves into streaks: made up, strongest right below the land (night.js tells the story)
       vec3 h = normalize(uSunWay - v); vec2 z = h.xz / h.y - s, w = rough + .0006; float glint = .5 * exp(-.5 * (z.x * z.x / w.x + z.y * z.y / w.y)) / (6.2832 * sqrt(w.x * w.y)), f = .02 + .98 * pow(1. - max(dot(h, uSunWay), 0.), 5.);
       c += min(uSunLight * glint * f / (4. * h.y * h.y * h.y * h.y * max(low, .06)), vec3(1.7));
     }
