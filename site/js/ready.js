@@ -68,14 +68,15 @@ export class Ready {
   shade(...lists) { if (this.holds) for (const l of lists) for (const o of l) if (o.visible && o.isMesh) { if (!this.casts(o)) { o.visible = false; this.dim = true; } else if (!this.fits(o)) { o.visible = false; this.dim = true; this.gone++; this.queue++; } } }
   /** The simplest way out: the first of its stand-ins that is ready. */
   other(o, m) { while (m = this.instead.get(m)) if (this.has(o, m)) return m; return null; }
-  /** Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
+  /** `rush`: behind the loading screen nobody sees a picture stutter, so all shapes may go to the graphics card at once (main.js).
+   *  Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
   hold(shadows) {
-    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
+    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(this.rush ? Infinity : ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
     const cast = o => { const m = o.material; if (m && o.castShadow && o.layers.mask && !this.casts(o)) { o.castShadow = false; this.dark.push(o); this.dim = true; } };
     if (shadows) for (const o of this.unseen()) if (o) cast(o);
     const visit = (o, minor) => {
       if (o.visible === false) return; const m = o.material; minor ||= this.minor.has(o);
-      if (m && o.isMesh && o.layers.mask && !this.fits(o)) { this.held.push(o, m, o.layers.mask); o.layers.mask = 0; this.gone++; this.queue++; if (o.castShadow) this.dim = true; }
+      if (m && o.isMesh && o.layers.mask && !this.only && !this.fits(o)) { this.held.push(o, m, o.layers.mask); o.layers.mask = 0; this.gone++; this.queue++; if (o.castShadow) this.dim = true; }
       else if (Array.isArray(m)) { let bad = 0; for (const g of o.geometry.groups) { const k = g.materialIndex; if (g.count && m[k] && !(bad >> k & 1) && !this.has(o, m[k])) bad |= 1 << k; } if (bad) { this.held.push(o, m, -1); o.material = m.map((n, k) => bad >> k & 1 ? this.other(o, n) : n); } }
       else if (m && m.visible && o.layers.mask && !this.has(o, m)) { const n = this.other(o, m); this.held.push(o, m, o.layers.mask); if (n) o.material = n; else { o.layers.mask = 0; this.gone++; if (!minor) this.lack++; } }
       if (shadows) cast(o);
@@ -84,6 +85,8 @@ export class Ready {
   }
   /** And after it. */
   release() { this.holds = false; const { held, dark } = this; if (asked.size) sent(this.renderer.getContext()); for (const o of dark) o.castShadow = true; dark.length = 0; this.scene.matrixWorldAutoUpdate = true; for (let i = 0; i < held.length; i += 3) { held[i].material = held[i + 1]; if (held[i + 2] >= 0) held[i].layers.mask = held[i + 2]; } held.length = 0; }
+  /** Where no pictures are drawn for a while (main.js holds them back behind the loading screen on a slow device): orders and collects the programs of all that is there, as a picture would, but sends no shapes. */
+  ahead() { this.only = true; try { this.hold(false); } finally { this.only = false; this.release(); } const gl = this.renderer.getContext(); if (asked.size) { sent(gl); settle(gl, 8); } }
   /** Makes all that something needs ahead of time, whether it is in sight or not. */
   async prepare(o) { const list = []; this.spent = 0; o.traverse(o => { if (o.material) for (const m of [o.material].flat()) if (m) list.push([o, m]); }); for (const [o, m] of list) while (!this.has(o, m)) { await new Promise(ok => setTimeout(ok, 50)); this.spent = 0; } }
 }
