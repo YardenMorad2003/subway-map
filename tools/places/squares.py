@@ -506,13 +506,39 @@ def rink(q):
 POOL = 29.75
 def pool(q):
     """One of the two pools of the World Trade Center memorial, sunk into the ground: water runs down the four walls into a basin, and from there into a square hole."""
-    s = Solid(); H, I, z = POOL, 27.6, -9.1; b = tone('3d3830', 'metal'); w, falls = tone('39393a', 'stone'), tone('8f9a9d', 'stone'); dark = tone('0b0c0d', 'matt'); sheet = tone('9fb3b8', 'water'); n = [12, 6, 2][q]
+    s = Solid(); H, I, z = POOL, 27.6, -9.1; b = tone('3d3830', 'metal'); w, falls = tone('39393a', 'stone'), tone('59646a', 'stone'); dark = tone('0b0c0d', 'matt'); sheet = tone('9fb3b8', 'water'); n = [12, 6, 2][q]
     for k in range(4):
         r = Solid(); r.face([(-H, H, 0), (H, H, 0), (H, H, .62), (-H, H, .62)][::-1], w); r.face([(-H, H, .62), (H, H, .62), (H - 1.25, H - 1.25, .98), (-H + 1.25, H - 1.25, .98)][::-1], b); r.face([(-H + 1.25, H - 1.25, .98), (H - 1.25, H - 1.25, .98), (H - 1.25, H - 1.25, -.35), (-H + 1.25, H - 1.25, -.35)][::-1], b)   # the wall with the names, leaning towards you
         r.face([(-H + 1.25, H - 1.25, -.35), (H - 1.25, H - 1.25, -.35), (I, I, -.4), (-I, I, -.4)][::-1], sheet); c = np.linspace(-I, I, n + 1)
         for i in range(n): r.face([(c[i], I, -.4), (c[i + 1], I, -.4), (c[i + 1], I, z), (c[i], I, z)][::-1], falls); q or r.face([(c[i], I - .12, -.42), (c[i + 1], I - .12, -.42), (c[i + 1], I - .55, z), (c[i], I - .55, z)][::-1], MIST)
         r.face([(-I, I, z), (I, I, z), (4.6, 4.6, z), (-4.6, 4.6, z)][::-1], tone('26353a', 'water')); r.face([(-4.6, 4.6, z), (4.6, 4.6, z), (4.6, 4.6, z - 6), (-4.6, 4.6, z - 6)][::-1], tone('3a4143', 'stone')); q or r.face([(-4.55, 4.5, z + .02), (4.55, 4.5, z + .02), (4.4, 4.3, z - 6), (-4.4, 4.3, z - 6)][::-1], MIST); s.put(r, turn=k * 90)
     s.face([(-4.6, -4.6, z - 6), (4.6, -4.6, z - 6), (4.6, 4.6, z - 6), (-4.6, 4.6, z - 6)], dark); return s
+
+def tiled(s, size=7.):
+    """The same flat faces cut into squares of so many metres. With hills each corner is lifted to the ground below it and nothing in between: in the middle of a floor 80 m long the ground came through as a dark patch."""
+    import shapely
+    out = Solid()
+    for p, t in s.l:
+        whole = shapely.Polygon(p[:, :2]); x, y, X, Y = whole.bounds
+        for i in range(int(np.floor(x / size)), int(np.ceil(X / size))):
+            for j in range(int(np.floor(y / size)), int(np.ceil(Y / size))):
+                for piece in shapely.get_parts(whole.intersection(shapely.box(i * size, j * size, (i + 1) * size, (j + 1) * size))):
+                    if piece.geom_type == 'Polygon' and piece.area > .01: out.face([(u, v, p[0, 2]) for u, v in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], t)
+    s.l = out.l
+
+def memorial_paving(s):
+    """The stone floor of the memorial's plaza and of the square around the Oculus: pale grey granite, with holes for the two pools. The outlines are read off our own map from above; real are only the pools' places."""
+    import shapely
+    t = np.radians(-28); e, f = np.array((np.cos(t), np.sin(t))), np.array((-np.sin(t), np.cos(t))); o = np.array((-5336.7, -1985.)); stone = tone('8b8b86', 'blocks'); H = POOL + .35
+    plaza = shapely.Polygon([(-5402.6, -1914.3), (-5253.3, -1988.2), (-5293.2, -2190.6), (-5428.9, -2117.1)]).buffer(-1.5); pools = [np.array(c) for c in ((-5336.7, -1985.), (-5329., -2106.))]
+    local = lambda g: shapely.transform(g, lambda p: np.c_[(p - o) @ e, (p - o) @ f]); cuts = sorted(u for c in pools for u in ((c - o) @ e - H, (c - o) @ e + H)); g = local(plaza)
+    for c in pools: u, v = (c - o) @ e, (c - o) @ f; g = g.difference(shapely.box(u - H, v - H, u + H, v + H))
+    for a, b in zip([-999] + cuts, cuts + [999]):
+        for piece in shapely.get_parts(g.intersection(shapely.box(a, -999, b, 999))):
+            if piece.geom_type == 'Polygon' and piece.area > 1: s.face([(*(e * x + f * y), .12) for x, y in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], stone)
+    oculus = np.array([(-5229.5, -2006.6), (-5218.4, -1994.1), (-5115.3, -2037.3), (-5125.1, -2061.0), (-5150.1, -2098.6), (-5249.0, -2069.3)]) - o
+    s.face([(*p, .12) for p in oculus][::-1], stone)
+    tiled(s)
 
 def atlas_base(q): s = Solid(); s.block(4.2, 4.2, 0, .3, DARK); s.loft([[(-1.5, -1.5, .3), (1.5, -1.5, .3), (1.5, 1.5, .3), (-1.5, 1.5, .3)], [(-1.0, -1.0, 4.2), (1.0, -1.0, 4.2), (1.0, 1.0, 4.2), (-1.0, 1.0, 4.2)]], GREY, 'b'); return s
 def holley(q): s = Solid(); s.block(4.6, 3.2, 0, .2, LIME); s.block(3.2, 1.2, .2, .9, LIME); pedestal(s, .8, .75, 2.1, LIME, .7, panel=q < 1, k=.6); [(s.block(.4, .5, .9, 1.9, LIME, e * 1.3, 0), s.block(.6, .25, .9, 1.6, LIME, e * .8, 0), s.moulded(.4, .5, [(0, 1.85), (.08, 1.95), (.08, 2.05)], LIME, e * 1.3, 0)) for e in (-1, 1)]; return s
@@ -581,7 +607,7 @@ def build():
     P('memorial pool', pool, 90, 1400, shade=False, step=(.02, .02)); put('memorial pool', -5336.7, -1985, -28, seed=LIT); put('memorial pool', -5329, -2106, -28, seed=LIT)
     # and around
     f = (-1760.2, 4921); P('bethesda fountain', bethesda, 84, 800); put('bethesda fountain', *f, 174, seed=LIT); figure('angel', *f, 174, 4.5, 2.9); [figure('athlete', *spot(f, 174 + k * 90, 0, .95), 174 + k * 90, 2.42, 1.25) for k in range(4)]
-    flat = lambda name, make, far, near=0: part(name, *([(solid(lambda s: s.face([(0, 0, -2), (.1, 0, -2), (0, .1, -2)], GREY)), near)] if near else []), (solid(make), far), shade=False); flat('lincoln center paving', lincoln_paving, 3500); put('lincoln center paving', -2821.2, 4699.3); flat('bryant lawn', bryant_lawn, 4000, 170); put('bryant lawn', *park); flat('bryant lawn ground', bryant_ground, 2500); put('bryant lawn ground', *park)   # the lawn close by is lawns.js's
+    flat = lambda name, make, far, near=0: part(name, *([(solid(lambda s: s.face([(0, 0, -2), (.1, 0, -2), (0, .1, -2)], GREY)), near)] if near else []), (solid(make), far), shade=False); flat('lincoln center paving', lincoln_paving, 3500); put('lincoln center paving', -2821.2, 4699.3); flat('memorial paving', memorial_paving, 3500); put('memorial paving', -5336.7, -1985.); flat('bryant lawn', bryant_lawn, 4000, 170); put('bryant lawn', *park); flat('bryant lawn ground', bryant_ground, 2500); put('bryant lawn ground', *park)   # the lawn close by is lawns.js's
     f = (-2821.2, 4699.3); P('lincoln center fountain', lincoln_fountain, 84, 700); put('lincoln center fountain', *f, seed=LIT); [put('water jet', round(f[0] + r * np.cos(a), 1), round(f[1] + r * np.sin(a), 1), 0, 0, h) for r, m, h in ((1.6, 9, 4.2), (2.9, 14, 3.2), (4.2, 20, 2.2)) for a in circle(m)]
     f = (-4828, -1980.3); P('city hall fountain', city_hall_fountain, 70, 600); put('city hall fountain', *f, 34, seed=LIT); put('old lamp', *f, 34, 4.0, .5, LIT); [put('old lamp', *spot(f, 34, x * 4.47, y * 4.47), 34, 1.2, 1., LIT) for x in (-1, 1) for y in (-1, 1)]
     rk = (-2400.3, 3181.5); P('sunk plaza', rink, 60, 700); put('sunk plaza', *rk, UP, seed=LIT); put('prometheus', *on_grid(rk, -8.9, 0), EAST, .3, 1., LIT); [P(f'flagpole {i}', lambda q: flagpole(q, i), 40, 500, shade=False, step=(.01, .02)) for i in range(4)]

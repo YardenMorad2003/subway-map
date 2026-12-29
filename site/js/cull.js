@@ -24,7 +24,7 @@ export class Tiled {
       let at = 0; const sorted = new Uint32Array(all.length), tiles = [...lists.values()].sort((a, b) => a.key - b.key); for (const t of tiles) { t.at = at; at += t.count; } for (let i = 0; i < all.length; i += 3) { if (l.key !== keys[i / 3]) l = lists.get(keys[i / 3]); sorted[l.at++] = all[i]; sorted[l.at++] = all[i + 1]; sorted[l.at++] = all[i + 2]; }
       for (const { key, count, at } of tiles) this.tiles.push({ key, box: boxOf(p, sorted, undefined, at - count, at), start: at - count, count }); g.setIndex(once(new THREE.BufferAttribute(sorted, 1)));
     }
-    this.whole = [{ start: 0, count: all.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.bridge = 0; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
+    this.whole = [{ start: 0, count: g.index.array.length, materialIndex: 0 }]; this.all = this.tiles.map(() => ({ start: 0, count: 0, materialIndex: 0 })); this.used = []; this.bridge = 0; this.one = m.material; m.material = [m.material]; g.groups = this.whole; m.frustumCulled = false;
   }
   /** Draw the tiles for which `sees(box)` is true. Where `bridge` is set, a gap of up to so many numbers between two runs is drawn with them: a few triangles out of sight cost less than another call.
    *  Never across a tile for which `never(box)` is true: something else is drawn in its place. */
