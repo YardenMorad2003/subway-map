@@ -7,7 +7,7 @@ export const BOARDWALK = 19;   // the wooden ones by the sea, from tools/lawns/b
 export const PARKED = 20;   // car parks inside parks, from tools/lawns/lots.py: the photo as it is, or asphalt would be taken for a dull lawn
 export const [FULL, HALF, TENNIS, HANDBALL, VOLLEY, SOCCER, FOOTBALL, DIAMOND] = Array.from({ length: 8 }, (_, i) => i);   // painted lines
 export const [BENCH, LAMP, CLIMBER, SWINGS, SPRING, SEESAW, HOOP, TENNIS_NET, VOLLEY_NET, WALL, GOAL, BACKSTOP, TABLE] = Array.from({ length: 13 }, (_, i) => i);   // things
-export const [MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD] = Array.from({ length: 8 }, (_, i) => 13 + i), [BUSH, FLOWERS, REEDS, FERN, BOULDER] = [21, 22, 23, 24, 25], [BASKET, FOUNTAIN] = [26, 27], KINDS = 28;   // pieces of fence, and what grows; these follow the things; the last two stand beside some of the benches
+export const [MESH, LOW_MESH, IRON, HOOPS, BOARDS, STONE, HEDGE, GUARD] = Array.from({ length: 8 }, (_, i) => 13 + i), [BUSH, FLOWERS, REEDS, FERN, BOULDER] = [21, 22, 23, 24, 25], [BASKET, FOUNTAIN] = [26, 27], PARASOL = 28, KINDS = 29;   // pieces of fence, and what grows; these follow the things; the basket and the fountain stand beside some of the benches, parasols on the beaches, from tools/lawns/beaches.py
 const CELL = 2000, UNIT = 4, BAY = [3, 2.6, 2.4, 2, 2.4, 3, 1.6, 2.4], ROOM = 26000;   // metres; steps to a metre; the length of a piece of each fence; how many plants and stones a square may have
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s / 2; };
@@ -21,26 +21,26 @@ function reader(b) {
 /** The low fenders round the foot of the Brooklyn Bridge's western tower, which the city's records count as piers: from the air they looked like rafts. */
 const fender = q => { let x = 0, y = 0; for (let i = 0; i < q.length; i += 2) { x += q[i]; y += q[i + 1]; } return Math.hypot(x * 2 / q.length + 4083, y * 2 / q.length + 2524) < 45; };
 
-/** The piers missing from the map's land and the edges round them, and in blocks of 5 km the strips where a beach or a bank meets the water. `banks` says which sides of the rings of `ground`, the map's land, are one; without it only the piers come back. */
-export function piers(b, banks, ground, rim) {
+/** The piers missing from the map's land and the edges round them, and in blocks of 5 km the strips where a beach or a bank meets the water. `banks` says which sides of the rings of `ground`, the map's land, are one, and `sands` which are a beach with surf; without them only the piers come back. */
+export function piers(b, banks, ground, rim, sands) {
   const r = reader(b), land = [], edges = []; for (let n = r.next(); n > 0; n--) { const rings = []; for (let m = r.next(); m > 0; m--) rings.push(r.line(r.next())); if (fender(rings[0])) continue; land.push(rings); rings.forEach((q, k) => { if (area(q) > 0 === k > 0) { const back = []; for (let i = q.length - 2; i >= 0; i -= 2) back.push(q[i], q[i + 1]); q = back; } edges.push([...q, q[0], q[1]]); }); }
   const P = [], I = []; for (const rings of land) { const flat = [], holes = [], q = P.length / 3; rings.forEach((g, k) => { if (k) holes.push(flat.length / 2); for (const v of g) flat.push(v); }); for (let i = 0; i < flat.length; i += 2) P.push(flat[i], 0, -flat[i + 1]); for (const t of earcut(flat, holes)) I.push(q + t); }
   const own = { position: new Float32Array(P), index: new Uint32Array(I) }; if (!banks) return { land: own };
-  const s = reader(banks), blocks = {}, outlines = edges.map(l => [l, null]); let left = s.next(), from = s.next(), many = s.next(), at = 0;
+  const blocks = {}, outlines = edges.map(l => [l, null]), told = [banks, sands].filter(v => v).map(v => { const s = reader(v), left = s.next(), t = { s, left, from: 0, many: 0 }; if (left) { t.from = s.next(); t.many = s.next(); } return t; }); let at = 0;
   for (const rings of ground) rings.forEach((d, k) => {
     const n = d.length / 2, c = new Float64Array(d.length); let x = 0, y = 0; for (let i = 0; i < n; i++) { x += d[i * 2]; y += d[i * 2 + 1]; c[i * 2] = x / 10; c[i * 2 + 1] = y / 10; }
     const soft = new Uint8Array(n), back = area(c) > 0 === k > 0;
-    for (; left > 0 && from < at + n; from += many + (--left ? s.next() : 0), many = left ? s.next() : 0) {
-      const l = []; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1; for (let i = 0; i <= many; i++) { const j = (from - at + (back ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
-      (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([1, l]);
-    }
+    told.forEach((t, q) => { for (; t.left > 0 && t.from < at + n; t.from += t.many + (--t.left ? t.s.next() : 0), t.many = t.left ? t.s.next() : 0) {
+      const l = [], { from, many } = t; for (let i = 0; i < many; i++) soft[(from - at + i) % n] = 1 + q; for (let i = 0; i <= many; i++) { const j = (from - at + (back ? many - i : i)) % n; l.push(c[j * 2], c[j * 2 + 1]); }
+      (blocks[Math.floor(l[0] / 5000) + '_' + Math.floor(l[1] / 5000)] ||= []).push([q ? 3 : 1, l]);
+    } });
     if (rim) { const l = new Float64Array(n * 2 + 2), t = new Uint8Array(n); for (let i = 0; i <= n; i++) { const j = (back ? n - i : i) % n; l[i * 2] = c[j * 2]; l[i * 2 + 1] = c[j * 2 + 1]; if (i < n) t[i] = soft[back ? n - 1 - i : i]; } outlines.push([l, t]); }
     at += n;
   });
   return { land: own, edge: walls(edges.map(l => [2, l])), banks: Object.values(blocks).map(walls), rims: rim ? rims(outlines) : [] };
 }
 
-/** The outlines as strips for shore.js, in blocks of 4 km: at each corner a point for the land's side and one for the water's, with the direction out to the water. `soft`: which sides are natural banks. The land lies to the left. */
+/** The outlines as strips for shore.js, in blocks of 4 km: at each corner a point for the land's side and one for the water's, with the direction out to the water. `soft`: which sides are natural banks (1) and beaches (2). The land lies to the left. */
 function rims(rings) {
   const blocks = new Map(), S = 8192;
   for (const [l, soft] of rings) {
@@ -54,14 +54,14 @@ function rims(rings) {
   return [...blocks.values()].map(b => ({ position: new Float32Array(b.P), away: new Int16Array(b.A), index: new Uint32Array(b.I) }));
 }
 
-/** Upright faces below the edge of the land, seen from the water; for a natural shore a flat strip from 4 m inland to 7 m out. The land lies to the left of each line. */
+/** Upright faces below the edge of the land, seen from the water; for a natural shore a flat strip from 4 m inland to 7 m out, for a beach (3) from 9 m inland to 46 m out. The land lies to the left of each line. */
 function walls(list) {
   const P = [], A = [], I = [];
   for (const [kind, l] of list) {
     let run = 0; const seed = Math.floor(chance(l[0], l[1]) * 255), m = l.length / 2, side = i => { const x = l[i * 2 + 2] - l[i * 2], y = l[i * 2 + 3] - l[i * 2 + 1], d = Math.hypot(x, y) || 1; return [y / d, -x / d]; };
     for (let i = 0; i < m - 1; i++) {
       const x = l[i * 2], y = l[i * 2 + 1], X = l[i * 2 + 2], Y = l[i * 2 + 3], long = Math.hypot(X - x, Y - y); if (long < .05) continue; const q = P.length / 3;
-      if (kind === 1) { const s = side(i), a = i ? side(i - 1) : s, b = i < m - 2 ? side(i + 1) : s, IN = 4, OUT = 7, u = [(a[0] + s[0]) / 2, (a[1] + s[1]) / 2], v = [(b[0] + s[0]) / 2, (b[1] + s[1]) / 2]; P.push(x - u[0] * IN, 0, -y + u[1] * IN, X - v[0] * IN, 0, -Y + v[1] * IN, X + v[0] * OUT, 0, -Y - v[1] * OUT, x + u[0] * OUT, 0, -y - u[1] * OUT); A.push(1, seed, run, -IN, 1, seed, run + long, -IN, 1, seed, run + long, OUT, 1, seed, run, OUT); }
+      if (kind === 1 || kind === 3) { const s = side(i), a = i ? side(i - 1) : s, b = i < m - 2 ? side(i + 1) : s, IN = kind === 3 ? 9 : 4, OUT = kind === 3 ? 46 : 7, u = [(a[0] + s[0]) / 2, (a[1] + s[1]) / 2], v = [(b[0] + s[0]) / 2, (b[1] + s[1]) / 2]; P.push(x - u[0] * IN, 0, -y + u[1] * IN, X - v[0] * IN, 0, -Y + v[1] * IN, X + v[0] * OUT, 0, -Y - v[1] * OUT, x + u[0] * OUT, 0, -y - u[1] * OUT); A.push(kind, seed, run, -IN, kind, seed, run + long, -IN, kind, seed, run + long, OUT, kind, seed, run, OUT); }
       else { P.push(x, 0, -y, X, 0, -Y, X, -1.7, -Y, x, -1.7, -y); A.push(kind, seed, run, 0, kind, seed, run + long, 0, kind, seed, run + long, 1.7, kind, seed, run, 1.7); }
       I.push(q, q + 2, q + 1, q, q + 3, q + 2); run += long;
     }
