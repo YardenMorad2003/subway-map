@@ -421,7 +421,150 @@ NEXT = {
     **each('a school of 1891 with round-arched windows, towers and gables (the photograph is grey)', masonry('7e5646', None, None, x=(.26, .74), y=(.14, .84), sill='8a6a58', deep=.45), "Boys' High School (832 Marcy Avenue)", guess='red brick with red stone, from memory; widths'),
 }
 
-TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY, **MORE, **NEXT}
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Job 201: the buildings that fill the picture in downtown Brooklyn, on Williamsburg's and Greenpoint's shore, in Long Island City, Forest Hills, Flushing, Jersey City and Hoboken and still wore a front by type.
+# Nearly all are newer than the free photographs reach, so their fronts are MADE UP BY RULE: the wall colour stays as it was (earlier jobs took it from the aerial photos); grouping of windows, foot, top floors,
+# cornice and plain corners are chosen by the year and by chance from the name, so that each differs from its neighbours. The year is the city's record (None: unknown, the wall decides).
+SEEN_YEARS = {
+    'Tower on Tillary Street': 2026,
+    'Be at Schermerhorn (189 Schermerhorn Street)': 1900,
+    '205 State Street': 2003,
+    'City Tech, Namm Hall (300 Jay Street)': 1920,
+    'The Addison (225 Schermerhorn Street)': 2009,
+    '399 Sands Street (Brooklyn Navy Yard)': 2016,
+    '130 Livingston Street': 1989,
+    '125 Court Street': 2005,
+    'Bridgeview Tower (189 Bridge Street)': 2006,
+    '47 Willoughby Street': 2024,
+    '345 Adams Street (Brooklyn Edison)': 1960,
+    '385 Flatbush Avenue Extension (LIU Paramount)': 1929,
+    '85 Adams Street (Beacon Tower)': 2006,
+    '395 Flatbush Avenue Extension': None,
+    '101 Fleet Place': 2024,
+    '5 River Park': 2021,
+    '110 Court Street': 1999,
+    '9 MetroTech Center': 1996,
+    '40 Flatbush Avenue Extension': 1915,
+    '257 Gold Street': 2009,
+    '25 Elm Place': None,
+    'Tower on Bridge Street': 2025,
+    '38 Flatbush Avenue': None,
+    '11 MetroTech Center': None,
+    'Hudson Avenue Generating Station': None,
+    '300 Schermerhorn Street': 2013,
+    '85 St Edwards Street': None,
+    '165 Willoughby Street': 2026,
+    '222 Duffield Street': 2007,
+    '65 Willoughby Street': None,
+    '34 North 7th Street': 2008,
+    '135 North 7th Street': 2009,
+    '11 Broadway': 2010,
+    'Williamsburg Wharf': 2026,
+    '475 Kent Avenue': 1911,
+    '31 Porte Plaza': None,
+    '146 South 4th Street': 2011,
+    'Bedford Gardens': 1974,
+    '525 Bedford Avenue': None,
+    'Tower on Union Avenue': 2020,
+    'Brooklyn Navy Yard, Building 292': None,
+    'Moxy Williamsburg (353 Bedford Avenue)': 2022,
+    '30-25 Queens Boulevard': None,
+    '25-17 Queens Plaza North': 2024,
+    '41-42 24th Street': None,
+    '24-01 44th Road': 2005,
+    '44-41 Purves Street': 2016,
+    '45-40 Vernon Boulevard': 2026,
+    '46-30 Center Boulevard': 2008,
+    '41-17 Crescent Street': 2007,
+    '24-01 Queens Plaza North': None,
+    '41-21 28th Street': 1923,
+    '23-10 41st Avenue': 2015,
+    '43-14 Queens Street': 2024,
+    '8 North Loop Road': 2017,
+    '43-12 Hunter Street': None,
+    '112-09 Queens Boulevard': 1983,
+    'The Pinnacle, 112-01 Queens Boulevard': 1991,
+    '107-24 71st Road': 2005,
+    '110-20 71st Road': 1956,
+    '110-50 71st Road': 1957,
+    'Sky View Parc': None,
+    'The Grand at Sky View Parc': None,
+    '42-23 Union Street': None,
+    '133-25 37th Avenue': None,
+    '133-38 Sanford Avenue': 2005,
+    '33-71 Prince Street': 2025,
+    '134-37 35th Avenue': 2021,
+    '130-30 31st Avenue': None,
+    '35-14 146th Street': None,
+    '36-17 Parsons Boulevard': 1997,
+    '18 Park': None,
+    'House of 9 floors, Jersey City': None,
+    'Loft building of 8 floors, Jersey City': None,
+    'House of 16 floors, Jersey City': None,
+    'Gull’s Cove I': None,
+    'House of 14 floors, Jersey City': None,
+    'House of 8 floors, Jersey City': None,
+    'House of 13 floors, Jersey City': None,
+    'Loft building of 5 floors, Jersey City': None,
+    'Gull’s Cove II': None,
+    'Canopy by Hilton Jersey City': None,
+    'Clermont Cove': None,
+    'Cast Iron Lofts': None,
+    'Newport Centre, Jersey City': None,
+    'Lackawanna Center': None,
+    'House of 15 floors, Jersey City': None,
+    'Unico Towers': None,
+    'House of 11 floors, Jersey City': None,
+    'Office building of 6 floors, Jersey City': None,
+    'House of 10 floors, Jersey City': None,
+    'Lincoln Harbor': None,
+    'House of 15 floors, Hoboken': None,
+    'House of 13 floors, Hoboken': None,
+    'House of 7 floors, Weehawken': None,
+    '700 Grove Street': None,
+    'Hoboken University Medical Center': None,
+    'House of 9 floors, Union City': None,
+    'Building of 11 floors, Hoboken': None,
+    'House of 8 floors, Hoboken': None,
+}
+
+
+def hexed(c): return ''.join(f'{min(255, max(0, round(255 * float(v) ** (1 / 2.2)))):02x}' for v in c)
+
+
+def toned(h, f): return ''.join(f'{min(255, max(0, round(int(h[i:i + 2], 16) * f))):02x}' for i in (0, 2, 4))
+
+
+def own(name, year):
+    """A front of its own by rule (made up): see the note above."""
+    import zlib
+    def make(b):
+        area = {}
+        for s, p in b.faces:
+            n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); l = np.linalg.norm(n)
+            if s and STYLES[s][2] != 3 and l and abs(n[2]) < .3 * l: area[s] = area.get(s, 0) + l
+        if not area: return
+        r = STYLES[max(area, key=area.get)]; wall, glass = hexed(r[8:11]), hexed(r[16:19]); glassy = (r[5] - r[4]) * (r[7] - r[6]) > .55; state = [zlib.crc32(name.encode())]
+        def pick(*o): state[0] = state[0] // 7 + 3; return o[state[0] % len(o)]
+        high = top_of(b); y = year or (2012 if glassy else 1960); foot = pick(5.2, 5.2, 9.6) if high > 40 else pick(4.6, 5.2)
+        if glassy:
+            base = (foot, pick('3b3f42', '8f887a', toned(wall, .7), '6f5a4b')) if pick(1, 1, 0) else None; top = (pick(6., 7.5), toned(wall, .8), dict(kind='solid')) if high > 60 and pick(1, 0) else None
+            curtain(glass, wall, pick(1.2, 1.5, 1.8, 2.4), None, y=pick((.18, .98), (.28, .98), (.36, .96)), spandrel=pick(None, toned(wall, .8), toned(glass, 1.5)), kind=pick('strips', 'strips', 'bands'), base=base, top=top)(b)
+        else:
+            old = y < 1945; n = pick(1, 2, 2, 3) if old else pick(1, 1, 2, 3); bay0 = now(b)[0]; bay = None if n == 1 else round(min(max(bay0 * n * .8, 3.2 if n == 2 else 4.6), 7.), 1)
+            sill = pick('a79f90', toned(wall, 1.15), toned(wall, .8), None); base = (None if old else foot, pick('a39c8d', '8f887a', toned(wall, .75), '3b3f42' if not old else 'b5ae9f')) if pick(1, 1, 1, 0) else None
+            top = (pick(7., 8.), pick(None, toned(wall, 1.12), 'a79f90')) if old and high > 30 and pick(1, 0) else None; cap = (pick('b5ae9f', toned(wall, 1.2), 'a39c8d'), pick(1., 1.3)) if old else ((pick('4a4d50', toned(wall, .7)), .7) if pick(1, 0) else None)
+            corner = (pick(1.2, 1.6, 2.), wall) if pick(1, 0, 0) else None
+            more = dict(n=n, win=None if n == 1 else pick(1.1, 1.25, 1.4), gap=pick(.14, .3, .45), x=pick((.27, .73), (.22, .78), (.3, .7)), y=pick((.24, .8), (.3, .78), (.2, .84)) if old else pick((.28, .84), (.2, .9), (.32, .8)),
+                        sill=sill, glass=glass, deep=pick(.2, .3, .4), base=base, top=top, cap=cap); kept = list(b.faces)
+            try: masonry(wall, bay, None, corner=corner, **more)(b)
+            except AssertionError: b.faces = kept; masonry(wall, bay, None, **more)(b)   # a wall too low for plain corners
+    return make
+
+
+SEEN = {n: ('nothing: made up by rule (job 201)', '', 'everything but the wall colour and the shape: grouping of windows, foot, top, cornice', own(n, y)) for n, y in SEEN_YEARS.items()}
+
+TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY, **MORE, **NEXT, **{n: v for n, v in SEEN.items() if n not in NEXT and n not in MORE and n not in BROOKLYN and n not in BROOKLYN2 and n not in QUEENS and n not in JERSEY}}
 
 
 def fronted(all_):
