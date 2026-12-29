@@ -1,4 +1,4 @@
-"""What stands or lies in the rivers and is no house: the lift bridge of the Triborough, the Wards Island footbridge, the steel of ten smaller bridges (Willis, Third, Madison and Park Avenue, 145th Street, Macombs Dam, University Heights, Broadway, Spuyten Duyvil, Roosevelt Island), whose roads are in bridges.json, and at Pier 86 the Intrepid, the submarine Growler and the Concorde.
+"""What stands or lies in the rivers and is no house: the lift bridge of the Triborough, the Wards Island footbridge, the steel of nine smaller bridges (Willis, Third, Madison and Park Avenue, 145th Street, Macombs Dam, University Heights, Broadway, Spuyten Duyvil), whose roads are in bridges.json, and at Pier 86 the Intrepid, the submarine Growler and the Concorde.
 The city's lists have some of them as buildings, so without this file they stood there as brick houses on the water; the others were missing.
 
 Place, length and width: the city's aerial photo of 2024. Heights: the lift towers from the city's building model, decks from the laser scan of 2017 (tools/bridges); the rest from published sizes and the length of the shadows in that photo.
@@ -197,5 +197,4 @@ def buildings():
     bow = lambda lo, hi: lambda t: lo + (hi - lo) * np.sin(np.pi * t)
     return [triborough(), footbridge(), intrepid(), growler(), concorde(), *[swing(*v) for v in SWING], spuyten(),
             lift('Park Avenue railroad lift bridge', (1349.6, 8988), (1456, 9041), 0, 10.5, 10.4, 66, 14, 22, 12, bow(19.5, 22.5), '9aa7ab', 'b9c0c0', (-10.4, -1.1, 1.1, 10.4)),
-            lift('Broadway Bridge', (3245.5, 15910.9), (3324.5, 15990), -1.2, 9.4, 12.4, 54, 11, 26, 10, 27., '8b9aa3', 'b4bfc6'),
-            lift('Roosevelt Island Bridge', (293, 3756.4), (407.6, 3680), 0, 13.8, 7.2, 49, 11, 15.5, 14, bow(20, 25.5), '7d4b40', 'a8705e')]
+            lift('Broadway Bridge', (3245.5, 15910.9), (3324.5, 15990), -1.2, 9.4, 12.4, 54, 11, 26, 10, 27., '8b9aa3', 'b4bfc6')]
