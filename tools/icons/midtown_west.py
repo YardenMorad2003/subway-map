@@ -653,7 +653,7 @@ def eleventh_450():
 
 def lyra():
     """Lyra, Pelli Clarke Pelli, 2022: two halves of glass of different height, with thin blue panels that draw a large grid over them (rockrose.com). Its slanting edges are not drawn; how large the grid is, is a guess."""
-    blue = style('lyra blue', '5f86ad', kind='solid', shine=.35, night=.2); sides = []
+    blue = style('lyra blue', '3f5a78', kind='solid', shine=.25, night=.1); sides = []
     def wall(z, n, c, lo, hi, a, tag, slope):
         if up(n): return None
         if a > 500: sides.append((np.array(c[:2]) + np.array(n[:2]) * .12, np.array([-n[1], n[0]]), a / (hi - lo), lo, hi))
