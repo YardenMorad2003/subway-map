@@ -382,7 +382,7 @@ function realism(ms, dt, D, force) {
   city.places.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); city.grounds?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms); if (city.places.changed || city.grounds?.changed) { city.places.changed = false; if (city.grounds) city.grounds.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.works?.update(camera, real && !e.quiet && !painted(), D, calm ? 0 : ms / 1000); if (city.works?.changed) { city.works.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.corners.update(camera, fine, city.things.most); if (city.corners.changed) { city.corners.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), fine); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.newParks?.update(real && !painted(), D); city.lawns.eye = camera; city.lawns.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted(), Math.min(1, e.amount * 2 - 1), fine); if (city.lawns.changed) { city.lawns.changed = false; S.still = Math.max(S.still, ms - 1300); }
   if (city.lanes.changed) { city.lanes.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.roadMat.visible = !real; pave(city.streetMat, real, real && !e.quiet && !painted(), D); if (!calm) city.wind.value = (ms / 1000) % 4000;
   city.countyMat.uniforms.uOpacity.value = real ? .3 * THREE.MathUtils.smoothstep(D, 1500, 4000) : .5;

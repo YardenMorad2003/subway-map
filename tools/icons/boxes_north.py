@@ -20,7 +20,7 @@ from kit import NAMES, STYLES
 NORTH = np.array([np.sin(np.radians(29.24)), np.cos(np.radians(29.24))])   # across Manhattan's numbered streets, towards uptown
 FOOT = [dict(wall='a8a294', glass='22282c', bay=5.2, x=(.1, .9), y=(.06, .9), deep=.7), dict(wall='3c3d3e', glass='27313a', bay=4.2, x=(.06, .94), y=(.05, .95), deep=.4, gloss=.8), dict(wall='7a5546', glass='20262a', bay=3.6, x=(.14, .86), y=(.1, .88), deep=.6),
         dict(wall='5a4a3a', glass='2a2f33', bay=4.6, x=(.08, .92), y=(.06, .92), deep=.5, gloss=.75), dict(wall='c3c1b9', glass='26303a', bay=6., x=(.07, .93), y=(.05, .92), deep=.6), dict(wall='6f7274', glass='1f2428', bay=3., x=(.1, .9), y=(.08, .9), deep=.5)]
-BLANK = ['a5a299', '8b8c89', 'b9b6ad', '6c6e6f', '9a958a', '57595b']
+BLANK = ['8f8d87', '7f8182', '9a968d', '6c6e6f', '878279', '5d5f61']   # concrete and painted block along a lot line: never brighter than the fronts beside it (job 186)
 DECK = '77756f'
 
 
@@ -65,7 +65,7 @@ def tower(foot=3, front=3., back=0., blank=True, slot=None, step=None, crown='ho
     """foot: floors of the foot (0 none); front, back: how far the tower stands back from the street and from the yard above the foot; blank: walls along the lot lines without windows;
     slot: ('middle' | 'left' | 'right', width, depth) a recess up the street front; step: [(share of the height, metres more on the street side, metres more on the yard side), ...] steps near the top;
     crown: 'house' or 'posts' (a machine floor with louvres under the roof, lower or higher), 'screen' (the same in a copper tone), 'glass' (a glazed top floor); look: which foot and which blank wall of the lists."""
-    def make(b):
+    def make(b, blank=blank):
         wall = {}; H = max(p[:, 2].max() for _, p in b.faces)
         for s, p in b.faces:
             n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); l = np.linalg.norm(n)
@@ -75,7 +75,8 @@ def tower(foot=3, front=3., back=0., blank=True, slot=None, step=None, crown='ho
         main = max(wall, key=wall.get); F = shapely.union_all([t.buffer(.02) for t in tops]).buffer(-.02)
         if F.geom_type != 'Polygon': return False
         r = np.array(shapely.minimum_rotated_rectangle(F).exterior.coords); e = [r[1] - r[0], r[2] - r[1]]; e = [v / np.hypot(*v) for v in e]; d = max(e, key=lambda v: abs(v @ NORTH)); d = d if (d @ NORTH > 0) == faces_north else -d   # d points at the street
-        t = np.array([-d[1], d[0]]); lo, hi = span(F, d); l0, l1 = span(F, t); deep, wide = hi - lo, l1 - l0; floor = STYLES[main][1] if 2.6 <= STYLES[main][1] <= 5 else 3.2
+        t = np.array([-d[1], d[0]]); lo, hi = span(F, d); l0, l1 = span(F, t); deep, wide = hi - lo, l1 - l0; blank = blank and wide <= 26;   # a wide tower has windows all along its sides (job 186)
+        floor = STYLES[main][1] if 2.6 <= STYLES[main][1] <= 5 else 3.2
         fr, bk = (min(front, .12 * deep), min(back, .12 * deep)) if deep > 14 else (0., 0.); side = solid(BLANK[look % len(BLANK)]) if blank else None; side = NAMES[side] if side else main; deck = NAMES[solid(DECK)]
         few = NAMES[S(BLANK[look % len(BLANK)], '2c353b', floor=floor, bay=3., x=(.27, .73), y=(.24, .8), deep=.18, gloss=.6, vary=.5)] if blank else main   # a lot line wall is never bare on its whole width: windows of corridors and side rooms in one strip, two strips or a wide field
         FIELDS = ([(.3, .7)], [(.12, .36), (.64, .88)], [(.18, .82)])[look // 6 % 3]
