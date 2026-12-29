@@ -80,7 +80,7 @@ export function machines(r, h, seed, size) {
     return out;
   }
   if (size >= WIDE) {   // the roof of a store, a mall or a warehouse: machines in rows as the bays of the hall run, a few larger ones, and on wide low halls rows of roof lights
-    const long = b - a > e - d, [p0, p1, q0, q1] = long ? [a, b, d, e] : [d, e, a, b], at = (p, q) => long ? [p, q] : [q, p], gap = 15 + 9 * lot(seed * 3.3), bay = 22 + 12 * lot(seed * 5.9), halls = h < 13 && size > 3200 && lot(seed * 29.1) < .6;
+    const long = b - a > e - d, [p0, p1, q0, q1] = long ? [a, b, d, e] : [d, e, a, b], at = (p, q) => long ? [p, q] : [q, p], gap = 11 + 7 * lot(seed * 3.3), bay = 15 + 8 * lot(seed * 5.9), halls = h < 13 && size > 3200 && lot(seed * 29.1) < .6;
     const put = (p, q, l, w, tall, rgb) => { const [u, v] = at(p, q); if (out.length < MOST && fits(u, v)) out.push(block(u * c - v * s, u * s + v * c, h, h + tall, long ? l : w, long ? w : l, c, s, rgb)); };
     for (let q = q0 + bay * (.35 + .3 * lot(seed * 11.1)), j = 0; q < q1 - 5; q += bay, j++) for (let p = p0 + gap * (.4 + .5 * lot(seed * 13.3 + j)), i = 0; p < p1 - 5; p += gap, i++) {
       const x = lot(seed * 91.7 + i * .618 + j * .377); if (x < .28) continue; const big = x > .93, grey = 142 + 62 * lot(x * 37.3);
