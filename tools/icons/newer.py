@@ -157,4 +157,19 @@ def middle():
     out.append(raised('141-26 Northern Boulevard', 4113393, (6, 'lot', base), (49, (-9.5, -15, 6.5, 16), dun))); out.append(raised('Macedonia Plaza', 4595429, (5, 'lot', base), (46, (-24, -10, 17, 10), tan), (40, (1, -23, 18, -9.5), tan))); return out
 
 
-def buildings(): return brooklyn() + queens() + middle()
+def latest():
+    """The youngest of Queens, and two with a wrong height: the map had taken 79 feet for metres in Astoria, and pulled up a row house in Rockaway to 88 m. Lots are the city's, the towers on them read off its photo of 2024. All walls here are GUESS."""
+    base = grid('b9b4aa', '46525a', floor=4.2, bay=4.2, x=(.12, .88), y=(.12, .84), deep=.4); steel = panes('9aa3a7', '55707e', floor=3.05, bay=1.7, y=(.14, .95)); pale = grid('c6c4bd', '48555c', floor=3.05, bay=3.2, x=(.12, .88), y=(.16, .9), deep=.4); grey = grid('83868a', '47545c', floor=3.05, bay=3., x=(.12, .88), y=(.16, .9), deep=.4)
+    buff = grid('b3a28c', '48535a', floor=3.05, bay=3.2, x=(.18, .82), y=(.18, .86), deep=.35); red = brick('9c5b46', '3a4246', floor=3., bay=3., x=(.22, .78), y=(.26, .82)); shed = bare('97999a')
+    round_ = [(-29.5, -5), (-24, -11), (24, -11), (29.5, -5), (29.5, 5), (24, 11), (-24, 11), (-29.5, 5)]
+    out = [raised('44-41 Purves Street', '44-41 Purves Street', (85, round_, [(6, base), steel]), (88.4, (-14, -5, 10, 6), shed)), raised('153-19 Jamaica Avenue', '153-19 Jamaica Avenue', (72.5, 'lot', [(7, base), pale]), (76.2, (-9, -7, 8, 5), shed)),
+           raised('Parkhill City', 'Parkhill City', (65, 'lot', [(5, base), pale]), (68.5, (-8, 2, 6, 10), shed)), raised('25-34 Jackson Avenue', '25-34 Jackson Avenue', (72, 'lot', [(7, base), grey]), (75.6, (-7, -6, 6, 5), shed)),
+           raised('25-17 Queens Plaza North', '25-17 Queens Plaza North', (14, 'lot', base), (91, [(-23.8, -3.2), (-21.9, -19), (26.4, -13.8), (25.5, 1.4)], [(14, base), steel]), (94.5, (-8, -14, 10, -5), shed)), raised('45-19 Davis Street', '45-19 Davis Street', (56.5, 'lot', [(5, base), grey]), (60, (-8, -6, 6, 5), shed)),
+           raised('43-12 Hunter Street', '43-12 Hunter Street', (11, 'lot', base), (28, [(9, -2.6), (20.5, -1.9), (20.5, -12.9), (7.5, -12)], pale), (62, [(-15.5, 1.3), (-11.5, 5.7), (1.4, 14.4), (4.8, 7.9), (7.7, -2.6), (5.2, -7.1), (-8.2, -6.1)], [(11, base), pale]), (65.2, (-7, -3, 2, 6), shed)),
+           raised('24-01 Queens Plaza North', '24-01 Queens Plaza North', (15, 'lot', base), (65.5, (-22.5, -10.5, 27.3, 6.5), [(15, base), buff]), (69, (-12, -5, 6, 3), shed)),
+           raised('3-24 27th Avenue', '3-24 27th Avenue', (5, 'lot', base), (24, (-19.5, -16.5, 19.5, 0), pale), (24, (-19.5, 0, -3, 16.5), pale), (27, (-6, -11, 10, -4), shed)), raised('Row house on Beach Channel Drive', 'Row house on Beach Channel Drive', (9.5, 'lot', red))]
+    for b in out: b.thrifty = True
+    return out
+
+
+def buildings(): return brooklyn() + queens() + middle() + latest()
