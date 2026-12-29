@@ -59,7 +59,8 @@ def house(name, bin_, kind, wall, floors, high, turn, free, side=None, slope=Non
     if b_: n, c, more = b_; cuts.append(round(n * f, 2)); tiers.append((cuts[-1], S(wall if c is None else c if isinstance(c, str) else times(wall, c), '3b4246', floor=f, gloss=.6, deep=.35, **more)))
     if t_: n, c, more = t_; cuts.append(round(high - n * f, 2)); tiers.append((cuts[-1], look)); tiers.append((999, S(c if isinstance(c, str) else times(wall, c), '3b4246', floor=f, gloss=.6, deep=.35, **more)))
     else: tiers.append((999, look))
-    plain = S(side or (wall if kind in ('towers', 'white', 'bpc', 'bands', 'steel', 'port', 'glass') else (ASH, BUFF, RED)[sum(map(ord, name)) % 3]), '3b4246', bay=6.4, floor=3.6, x=(.42, .58), y=(.3, .72), gloss=.5, vary=.6)
+    common = side or (wall if kind in ('flats', 'towers', 'white', 'bpc', 'bands', 'steel', 'port', 'glass') else (RED, ASH, RED, BUFF, RED)[sum(map(ord, name)) % 5]); plain = S(common, '3b4246', bay=6.4, floor=3.6, x=(.42, .58), y=(.3, .72), gloss=.5, vary=.6)
+    yard = S(common, '3b4246', bay=3.4, floor=3.6, x=(.3, .7), y=(.24, .78), gloss=.6, vary=.65) if kind in ('office', 'pier') else None   # courts and backs of old houses: common brick too, but with windows
     faces, g, mid = (mass if str(bin_) in mass.HELD else Model).read(bin_); faces = faces or shell(g, high); a = np.radians(turn); inv = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]); inside = inner(faces, inv, mid); q = (np.concatenate([np.array(p.exterior.coords)[:, :2] for p in shapely.get_parts(g) if p.geom_type == 'Polygon']) - mid) @ inv; lo, hi = q.min(0), q.max(0)
     def out(n, c, z):
         """Outward direction of a wall, by where there is a roof above."""
@@ -70,7 +71,8 @@ def house(name, bin_, kind, wall, floors, high, turn, free, side=None, slope=Non
         if abs(n[2]) > .12 and slope: return slope
         if low > high - 1 and high_ - low < 13 and kind != 'glass': return house_   # stairs, lifts and tanks on the roof
         d = out(n, c, z); j = int(abs(d[1]) > abs(d[0])); way = ('EW', 'NS')[j][0 if d[j] > 0 else 1]; edge = (hi[j] - c[j]) if d[j] > 0 else (c[j] - lo[j])
-        return plain if way not in free and edge < 2.5 and abs(d[j]) > .9 else next(s for h, s in tiers if z <= h)
+        if way not in free and abs(d[j]) > .9 and (edge < 2.5 or yard): return plain if edge < 2.5 else yard
+        return next(s for h, s in tiers if z <= h)
     b = dressed(name, faces, mid, pick, turn, least, cuts); c_ = k.get('cornice') if cornice is None else cornice
     if c_: crown(b, free, high, *c_, S(times(wall, 1.05) if isinstance(c_, tuple) and len(c_) < 3 else c_[2], kind='solid'))
     return b
