@@ -13,7 +13,10 @@ KX, KY, C = 84478, 111049, 500; place = [KX, 0, 0, KY, 73.95 * KX, -40.73 * KY];
 
 
 def ask(name, **q):
-    b = urllib.request.urlopen(f'https://data.cityofnewyork.us/resource/{name}.geojson?' + urllib.parse.urlencode({'$' + k: v for k, v in q.items()}), timeout=170).read()
+    for go in range(4):   # the city's server now and then breaks off in the middle
+        try: b = urllib.request.urlopen(f'https://data.cityofnewyork.us/resource/{name}.geojson?' + urllib.parse.urlencode({'$' + k: v for k, v in q.items()}), timeout=170).read(); break
+        except Exception:
+            if go == 3: raise
     return [f for f in json.loads(b)['features'] if f['geometry']]
 
 
