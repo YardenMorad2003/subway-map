@@ -115,7 +115,7 @@ export class Cuts {
           if (kind == ${WALL} && vRoad.x > .5) {   // a highway's wall: courses of rough grey stone, as along the parkways and the expressways of the 1940s and 50s (made up for all of them)
             float row = floor(q.y / .46), u = q.x / .92 + mod(row, 2.) * .5 + fract(sin(row * 12.9898) * 43758.5) * .3, block = fract(sin(dot(vec2(floor(u), row), vec2(127.1, 311.7))) * 43758.5);
             vec2 in_ = vec2(fract(u) * .92, mod(q.y, .46)); float joint = min(min(in_.x, .92 - in_.x), min(in_.y, .46 - in_.y));
-            base = mix(vec3(.30, .29, .27), vec3(.44, .41, .37), block) * (.85 + .3 * grain) * mix(.55, 1., min(1., smoothstep(.0, .035, joint) + smoothstep(.05, .5, a)));
+            base = mix(vec3(.30, .29, .27), vec3(.44, .41, .37), mix(block, .5, smoothstep(.06, .22, a))) * (.85 + .3 * grain) * mix(.55, 1., min(1., smoothstep(.0, .035, joint) + smoothstep(.03, .14, a)));   // from far off single stones would flicker and make patterns
             base = mix(base, vec3(.20, .22, .16), smoothstep(1.4 + damp, .1, q.y) * .45);
           } else if (kind == ${WALL}) { base *= 1. - .30 * line(mod(q.x, 6.) - 3., .012, a) * step(a, .1); base = mix(base, vec3(.22, .24, .17), smoothstep(1.6 + damp, .1, q.y) * .5); base = mix(base, vec3(.30, .26, .21), .35 * smoothstep(vAt.w - .5 - damp, vAt.w, q.y)); }   // joints, the damp green foot, rust from the rim
           if (kind == ${PARAPET}) base *= 1.06 - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1);

@@ -51,10 +51,25 @@ export class HighwayThings {
   }
   /** The sheet of words for the signs, drawn once: one row for each place of AHEAD. */
   sheet() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64 * 16; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
-    AHEAD.forEach(([name], k) => { g.font = '600 44px "Helvetica Neue", Arial, sans-serif'; const w = g.measureText(name).width; if (w > 480) g.font = `600 ${floor(44 * 480 / w)}px "Helvetica Neue", Arial, sans-serif`; g.fillText(name, 256, k * 64 + 34); });
-    g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round'; for (let k = 0; k < 2; k++) { const y = (AHEAD.length + k) * 64 + 32; g.beginPath(); g.moveTo(256, y - 22); g.lineTo(256, y + 20); g.moveTo(240, y + 4); g.lineTo(256, y + 22); g.lineTo(272, y + 4); g.stroke(); }   // an arrow down to the lanes
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128 * 16; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
+    AHEAD.forEach(([name], k) => { g.font = '600 96px "Helvetica Neue", Arial, sans-serif'; const w = g.measureText(name).width; if (w > 480) g.font = `600 ${floor(96 * 480 / w)}px "Helvetica Neue", Arial, sans-serif`; g.fillText(name, 256, k * 128 + 68); });
+    g.strokeStyle = '#fff'; g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; for (let k = 0; k < 2; k++) { const y = (AHEAD.length + k) * 128 + 64; g.beginPath(); g.moveTo(256, y - 46); g.lineTo(256, y + 42); g.moveTo(226, y + 10); g.lineTo(256, y + 44); g.lineTo(286, y + 10); g.stroke(); }   // an arrow down to the lanes
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.flipY = false; t.needsUpdate = true; return t;
+  }
+  /** Green signs on gantries: one about every 900 m over a carriageway of two lanes or more, with the names of what lies ahead. */
+  signs(sq, main, heap) {
+    const ROWS = 16, WHITE = [.80, .82, .80];
+    for (const r of main) r.p.forEach((q, i) => {
+      if (i % 45 !== 18 + (r.k * 7) % 20 || !r.p[i + 2] || i < 2) return; const s = [-q.ty, q.tx], hw = r.wide / 2, left = q.mate ? q.mid : hw + 1.3, right = hw + 1.3, z = q.z, at = (o, f, h) => [q.x + s[0] * o - q.tx * f, q.y + s[1] * o - q.ty * f, z + h];
+      (this.gantries ||= []).push([round(sq.x + q.x), round(sq.y + q.y), q.tx, q.ty]);
+      heap.box(...at(left, 0, 0).slice(0, 2), z, z + 7.4, q.tx, q.ty, .16, .16, STEEL); heap.box(...at(-right, 0, 0).slice(0, 2), z, z + 7.4, q.tx, q.ty, .16, .16, STEEL);
+      for (const h of [6.2, 7.3]) heap.box(...at((left - right) / 2, 0, 0).slice(0, 2), z + h - .07, z + h + .07, s[0], s[1], (left + right) / 2, .07, STEEL);   // two chords of the truss and its posts
+      for (let o = -right + .9; o < left; o += 1.8) heap.box(...at(o, 0, 0).slice(0, 2), z + 6.2, z + 7.3, s[0], s[1], .05, .05, STEEL);
+      const ahead = AHEAD.map(([name, x, y], k) => { const dx = x - sq.x - q.x, dy = y - sq.y - q.y, l = hypot(dx, dy); return [l > 3000 ? (dx * q.tx + dy * q.ty) / l : -2, k]; }).sort((a, b) => b[0] - a[0]), panels = r.lanes >= 3 ? [[hw / 2, ahead[0][1]], [-hw / 2, ahead[1][1]]] : [[0, ahead[0][1]]];
+      for (const [o, k] of panels) { const W = min(4.6, r.lanes >= 3 ? hw - .5 : r.wide - .6) / 2, lo = 5.7, hi = 8.3, face = (f, w, a, b, color, uv) => heap.quad([at(o + w, f, b), at(o - w, f, b), at(o - w, f, a), at(o + w, f, a)], color, uv);
+        face(.10, W + .08, lo - .08, hi + .08, WHITE); face(.13, W, lo, hi, GREEN); face(.16, W - .15, hi - 1.4, hi - .25, GREEN, [[0, k / ROWS], [1, k / ROWS], [1, (k + 1) / ROWS], [0, (k + 1) / ROWS]]);
+        const a = AHEAD.length + (o < 0 ? 1 : 0); face(.16, W - .2, lo + .15, lo + 1.15, GREEN, [[0, a / ROWS], [1, a / ROWS], [1, (a + 1) / ROWS], [0, (a + 1) / ROWS]]); }
+    });
   }
   /** Everything of one square of highways. */
   build(sq) {
