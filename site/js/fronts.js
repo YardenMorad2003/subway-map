@@ -9,6 +9,7 @@ import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
 import { KINDS, MADE, WHEN } from './front-shapes.js';
 import { geometry, made } from './maker.js';
 import { HOME, HOME_FAR, PAVING, dress } from './rowhouses.js';
+import { HOUSE, HOUSE_FAR, trimmed } from './house-depth.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, SHORT = 235;   // metres; kinds drawn no further than SHORT are kept apart, so that they cost nothing further out
 const MOST = { near: 900, far: 5200 };
@@ -137,14 +138,15 @@ export class Fronts {
   extra(cells) { for (const [k, list] of Object.entries(cells)) { const [i, j] = k.split('_').map(Number), c = { used: Infinity, i, j, n: 0 }; this.cells.set(k + '_r', c); this.fill(c, list, new Float32Array(0)); } this.extras = Object.keys(cells).length; }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, own = i + '_' + j, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
-    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); if (v.yardIndex.length) this.onyards?.(c, v); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
+    (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes, v.plain); this.onshops?.(k, v.shops); if (v.yardIndex.length) this.onyards?.(c, v); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
   }
   /** Sort a square's things by patch, in each those seen from far first. */
-  fill(c, list, homes) {
+  fill(c, list, homes, plain = new Float32Array(0)) {
     const n = c.n = list.length / ROW, slots = SIDE * SIDE * 2, slot = new Uint16Array(n), start = new Uint32Array(slots + 1), side = v => Math.min(SIDE - 1, Math.max(0, Math.floor(v / PATCH))), rows = c.rows = new Float32Array(list.length);
     for (let q = 0; q < n; q++) { slot[q] = (side(list[q * ROW + 1]) * SIDE + side(list[q * ROW + 2])) * 2 + (KINDS[list[q * ROW]].far < SHORT ? 1 : 0); start[slot[q] + 1]++; } for (let q = 0; q < slots; q++) start[q + 1] += start[q];
     const next = start.slice(); for (let q = 0; q < n; q++) rows.set(list.subarray(q * ROW, q * ROW + ROW), next[slot[q]]++ * ROW); c.start = start;
     const m = homes.length / HOME, order = Array.from({ length: m }, (_, q) => [side(homes[q * HOME]) * SIDE + side(homes[q * HOME + 1]), q]).sort((a, b) => a[0] - b[0]), at = c.home = new Uint32Array(SIDE * SIDE + 1), sorted = c.homes = new Float32Array(homes.length); order.forEach(([p, q], i) => { at[p + 1]++; sorted.set(homes.subarray(q * HOME, q * HOME + HOME), i * HOME); }); for (let q = 0; q < SIDE * SIDE; q++) at[q + 1] += at[q]; c.dressed = new Map(); this.pave(c, list);
+    { const m = plain.length / HOUSE, order = Array.from({ length: m }, (_, q) => [side(plain[q * HOUSE]) * SIDE + side(plain[q * HOUSE + 1]), q]).sort((a, b) => a[0] - b[0]), at = c.house = new Uint32Array(SIDE * SIDE + 1), sorted = c.houses = new Float32Array(plain.length); order.forEach(([p, q], i) => { at[p + 1]++; sorted.set(plain.subarray(q * HOUSE, q * HOUSE + HOUSE), i * HOUSE); }); for (let q = 0; q < SIDE * SIDE; q++) at[q + 1] += at[q]; c.trimmed = new Map(); }   // ordinary houses, for house-depth.js
     this.was.x = 1e9; this.changed = true;
   }
 
@@ -175,7 +177,7 @@ export class Fronts {
       const kind = r[o], K = KINDS[kind], X = cx + r[o + 1], Z = cz - r[o + 2], up = r[o + 3], d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + (up ? (p.y - up) ** 2 : high)), far = K.far * scale; if (d > far || kind === AWNING && d < this.shops.value * .93 || this.from && (d < this.from || d < this.from * 2 && Math.cos(r[o + 4]) * (p.x - X) - Math.sin(r[o + 4]) * (p.z - Z) < 0) || !this.sees(planes, X, up + 1, Z, 5 + d * .04) || hid && d > 40 && up < 40 && hid(X, -Z)) return;
       const k = this.kinds[kind]; if (!k) return void this.kind(kind); if (d < K.near * scale) { add(k.near, r, o, cx, cz, 255); if (kept < 24000 && !K.flat) { late[kept++] = r; late[kept++] = o; late[kept++] = cx; late[kept++] = cz; } } else add(k.far, r, o, cx, cz, Math.round(255 * Math.min(1, (far - d) / (far * .14))));
       if (K.foot && d < 230 * scale && this.spots < 1500) { const s = this.spots++ * 4, [f0, f1, wide, strong] = K.foot, l = K.long ? r[o + 5] : 1; spot.array.set([X - ox, kind === SHED ? 1 : 0, Z - oz, r[o + 4]], s); half.array.set([(f1 - f0) * l / 2, wide, (f0 + f1) * l / 2, strong * Math.min(1, (230 * scale - d) / (60 * scale))], s); }
-    }, close = HOME_FAR * scale + 12;
+    }, close = HOME_FAR * scale + 12, mine = this.small || this.depth === 0 ? 0 : HOUSE_FAR * scale + 4;
     for (const c of this.cells.values()) {
       if (!c.n || !c.rows) continue; const cx = c.i * CELL, cz = -c.j * CELL, x = p.x - cx, y = cz - p.z, r = c.rows; if (x < -most || y < -most || x > CELL + most || y > CELL + most) continue;
       const lo = v => Math.max(0, Math.floor((v - most) / PATCH)), hi = v => Math.min(SIDE - 1, Math.floor((v + most) / PATCH));
@@ -185,6 +187,10 @@ export class Fronts {
         if (gap < close + 71 && p.y < close) for (let q = c.home[part]; q < c.home[part + 1]; q++) {   // row houses near the camera get their small parts
           const o = q * HOME, l = c.homes[o + 3] / 2, X = cx + c.homes[o] + Math.sin(c.homes[o + 2]) * l, Z = cz - c.homes[o + 1] + Math.cos(c.homes[o + 2]) * l; if (Math.hypot(X - p.x, Z - p.z) > close + l) { if (c.dressed.size > 160) c.dressed.delete(q); continue; }
           let rows = c.dressed.get(q); if (!rows) c.dressed.set(q, rows = dress(c.homes, o, ROW)); if (this.sees(planes, X, 6, Z, 11 + l)) for (let i = 0; i < rows.length; i += ROW) put(rows, i, cx, cz);
+        }
+        if (mine && gap < mine + 71 && p.y < mine + 40) for (let q = c.house[part]; q < c.house[part + 1]; q++) {   // ordinary houses near the camera get sills, lintels and cornices as shapes
+          const o = q * HOUSE, H = c.houses, l = H[o + 3] / 2, X = cx + H[o] + Math.sin(H[o + 2]) * l, Z = cz - H[o + 1] + Math.cos(H[o + 2]) * l, away = Math.hypot(X - p.x, Z - p.z); if (away > mine + l || (p.x - X) * Math.cos(H[o + 2]) - (p.z - Z) * Math.sin(H[o + 2]) < -.5) { if (c.trimmed.size > 120) c.trimmed.delete(q); continue; }   // not from behind
+          let rows = c.trimmed.get(q); if (!rows) c.trimmed.set(q, rows = trimmed(H, o, ROW)); if (this.sees(planes, X, H[o + 4] / 2, Z, 4 + l + H[o + 4] / 2)) for (let i = 0; i < rows.length; i += ROW) put(rows, i, cx, cz);
         }
       }
     }
