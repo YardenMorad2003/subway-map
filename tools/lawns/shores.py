@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ends lawns and parkland where ponds and rivers begin. The city's records count the water of a park as park, so from near by grass lay on the Central Park reservoir and on Harlem Meer.
+"""Ends lawns and parkland where ponds and rivers begin. The city's records count the water of a park as park, so from near by grass lay on the Central Park reservoir and on Harlem Meer, and asphalt on the pond in Alley Pond Park and 280 others.
 
 usage: python3 tools/lawns/shores.py site/data      (needs numpy and shapely; run it after tools/lawns/pack.py, before island.py; running it again changes nothing)
 Water is what base.json leaves out of its land and piers.json does not cover.
@@ -10,7 +10,7 @@ import numpy as np, shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pack import CELL, UNIT, Trail, number, squeeze
 
-GREEN, LEAST = {0, 1, 2, 3, 4, 5, 6, 18}, 60   # kinds of ground that a pond may cut (gather.py); square metres of water on land that are worth it
+GREEN, LEAST = {0, 1, 2, 3, 4, 5, 6, 16, 17, 18, 20}, 60   # kinds of ground that a pond may cut (gather.py); square metres of water on land that are worth it
 
 
 class Reader:
