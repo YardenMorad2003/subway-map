@@ -3,11 +3,12 @@ import earcut from '../vendor/earcut.js';
 import { bytes, free } from './bytes.js';
 import { polygons, ring } from './cut.js';
 import { STEP, axis, blocks, city, faces, read, readTops, unzip } from './shapes.js';
-import { solids } from './hidden.js';
+import { FINE, fill, lows, solids } from './hidden.js';
 import { tiles } from './tiling.js';
+import { casts } from './casts.js';
 import { likely as usual, together } from './wall-styles.js';
 import { tops as roofs } from './roof-shapes.js';
-import { streets } from './street-shapes.js';
+import { roads as ways, streets } from './street-shapes.js';
 import { farCars } from './far-cars-data.js';
 import { keep, places } from './front-places.js';
 import { distant, great, plan, raised } from './bridge-shapes.js';
@@ -16,6 +17,7 @@ import { spared } from './famous-list.js';
 import { yards } from './yards.js';
 import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
+import { PLACE, SHOPS, Streets, brick, curbs, dressed } from './street-walls.js';
 
 /** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
 class Row {
@@ -35,22 +37,29 @@ function likely(x, y, h, floor, suburb = false) {
   if (suburb && kind === HOUSE && of) { const clad = a > .16, some = of.filter(i => looks.palette[i][0] < looks.palette[i][2] * 1.45 === clad); return some[Math.floor(b * some.length)] ?? of[0]; }   // outside the city five of six houses have boards on their walls, not bricks
   return of ? of[Math.floor(b * of.length)] : 0;
 }
-/** Per corner: `spot` is a place at the building in whole metres (of the whole map in lists for all of it, where 16 bits end 33 km out), `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style. */
-const paint = (W, L, at, axis, foot, seed, way = 0, style = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, style * 6); };
+/** Per corner: `spot` is a place at the building in whole metres (of the whole map in lists for all of it, where 16 bits end 33 km out), `wall` is red, green, blue, kind with how far along its wall it is (see Pile.corner in shapes.js); `look` is the way it faces (see axis() in shapes.js), foot (0) or top (1) of the wall, a number that differs per building, and six times its style with where the wall is, see PLACE in street-walls.js. */
+const paint = (W, L, at, axis, foot, seed, way = 0, style = 0, place = 0) => { const p = looks.palette[at] || looks.palette[0], k = .93 + seed * .14; W.push(Math.min(255, p[0] * k), Math.min(255, p[1] * k), Math.min(255, p[2] * k), p[3] * 16 + way); L.push(axis, foot, seed * 255, style * 6 + place); };
 
-/** `tiled`: a square of houses outside the city, in tiles. `tops` then has a byte for each roof from tools/photo/roofs.py, and `hues` their colours; `bare`: nothing on the roofs; `few`: with the least corners, for phones. */
-function buildings(list, ox, oy, known, tiled = false, few = false, tops = null, hues = null, bare = false) {
-  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(tiled ? Int16Array : Float32Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0]; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null;
+const turned = r => { const out = []; for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i], r[i + 1]); return out; };
+/** A colour for a kind of wall, of those in the palette that suit. */
+const among = ([kind, , suits], a) => { const all = kinds[kind] || [0], some = all.filter(i => suits(looks.palette[i])), of = some.length ? some : all; return of[Math.floor(a * of.length * .999)]; };
+
+/** `tiled`: a square of houses outside the city, in tiles. `tops` then has a byte for each roof from tools/photo/roofs.py, and `hues` their colours; `bare`: nothing on the roofs; `few`: with the least corners, for phones. `street`: what street-walls.js needs to give the houses their fronts; the walls are then kept for front-places.js. */
+function buildings(list, ox, oy, known, tiled = false, few = false, tops = null, hues = null, bare = false, street = null) {
+  const P = new Row(Float32Array), W = new Row(Uint8Array), L = new Row(Uint8Array), A = new Row(tiled ? Int16Array : Float32Array), parts = Array.from({ length: tiled ? 27 : 1 }, () => new Row(Uint32Array, 256)), third = v => Math.max(0, Math.min(2, v * 3 / 2000 | 0)); let I = parts[0], R = I; const own = known && bytes(known), sure = own?.length === list.length, outlines = tiled && list.map(b => ring(b, 2)), rowed = tiled && rows(outlines); if (tops?.length !== list.length) tops = null; if (street?.facts?.length !== list.length) street = null; const along = street?.lanes && new Streets(outlines.map(r => area(r) < 0 ? turned(r) : r), street.lanes), walls = [], fine = along && new Uint8Array(FINE * FINE), lids = along && parts.map(() => new Row(Uint32Array, 256));   // lids: roofs, in lists of their own, since the program for walls close by leaves them out
   const lone = k => !rowed[k] && Math.abs(Math.abs(area(outlines[k])) - 130) < 90, usually = tiled && list.filter((b, k) => lone(k)).map(b => b[0] / 10).sort((a, b) => a - b), most = tiled && Math.max(9.5, 1.6 * (usually[usually.length >> 1] || 0));   // a small house that stands alone and is far taller than its neighbours was measured with the tree above it
   list.forEach((b, k) => {
     const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
-    if (tiled) I = parts[(h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3];
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), at = sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
+    if (tiled) { const q = (h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3; I = parts[q]; R = lids ? lids[q] : I; }
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, faced = along && !low && h > 2.4 ? along.of(r) : null, suited = facts ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
     const house = looks.palette[at]?.[3] === HOUSE && h < 13 && !rowed?.[k], size = Math.abs(area(r)), sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = sign === 3 && h > 7 || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
     const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
-    const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])];
-    for (let i = 0; i < n; i++) {
+    const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
+    if (along) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f > 100 && facts & 4 ? SHOPS : f, ...spot, ...rgb, k); } }
+    if (faced) for (let i = 0; i < n; i++) {   // walls that differ from their neighbours have corners of their own
+      const f = faced.walls[i], place = PLACE[f > 100 && facts & 4 ? SHOPS : f], o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, 0, z, x, top, z); paint(W, L, at, tone, 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    } else for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
       P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone, 0, seed, way, style); paint(W, L, at, tone, 255, seed, way, style);
       const a = q + i * 2, c = q + ((i + 1) % n) * 2; I.push(a, c, a + 1, a + 1, c, c + 1);
@@ -63,16 +72,18 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     if (!tiled || few) { for (const t of earcut(r)) I.push(q + t * 2 + 1); return; }
     // Roofs with a colour of their own, and so with corners of their own.
     const coat = hue || tile(roof, seed), shade = .94 + .12 * scatter(r[1], r[0]), put = (x, y, z, tint = coat) => { A.push(...spot); P.push(x - ox, z, oy - y); W.push(Math.min(255, tint[0] * shade), Math.min(255, tint[1] * shade), Math.min(255, tint[2] * shade), SHINGLE * 16); L.push(tone, 255, seed * 255, style * 6); return P.length / 3 - 1; };
-    if (!roof || roof.lid) { const o = P.length / 3; for (let i = 0; i < n; i++) put(r[i * 2], r[i * 2 + 1], top); for (const t of n === 4 ? SQUARE : earcut(r)) I.push(o + t); }
-    if (roof) for (const [a, b, c, d, e, f, hip] of roof.slopes) { const A = put(...a), B = put(...b), C = put(...c), D = put(...d), E = put(...e), F = put(...f); I.push(A, B, F, A, F, E, C, D, E, C, E, F); if (hip) I.push(D, A, E, B, C, F); }
+    if (!roof || roof.lid) { const o = P.length / 3; for (let i = 0; i < n; i++) put(r[i * 2], r[i * 2 + 1], top); for (const t of n === 4 ? SQUARE : earcut(r)) R.push(o + t); }
+    if (roof) for (const [a, b, c, d, e, f, hip] of roof.slopes) { const A = put(...a), B = put(...b), C = put(...c), D = put(...d), E = put(...e), F = put(...f); R.push(A, B, F, A, F, E, C, D, E, C, E, F); if (hip) R.push(D, A, E, B, C, F); }
     if (roof) for (const g of roof.gables) { const o = P.length / 3; g.forEach(([x, y, z], i) => { A.push(...spot); P.push(x - ox, z, oy - y); paint(W, L, at, tone, 255, seed, [1, 7, 4][i], style); }); I.push(o, o + 1, o + 2); }
-    if (!bare) for (const [corners, faces, rgb] of roof ? roof.bits : machines(r, top, seed, size)) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) I.push(o + v); }
+    if (!bare) for (const [corners, faces, rgb] of roof ? roof.bits : machines(r, top, seed, size)) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) R.push(o + v); }
   });
+  if (along) keep(street.cell + '_m', new Float32Array(walls));
   const out = { position: P.done(), wall: W.done(), look: L.done(), spot: A.done() }; if (!tiled) return { ...out, index: I.done() };
   // In 3 x 3 tiles, as Pile.done() in shapes.js; there is no fuller shape for close by.
+  const upright = lids && new Uint32Array(27); if (lids) parts.forEach((l, q) => { upright[q] = l.length; for (const v of lids[q].done()) l.push(v); });   // how many of each list are walls
   const count = (from, to) => parts.slice(from, to).reduce((n, l) => n + l.length, 0), index = new (P.length < 196608 ? Uint16Array : Uint32Array)(count(0, 27)), tiles = new Float32Array(9 * 14); let at = 0;
   for (let t = 0; t < 9; t++) tiles.set([Infinity, Infinity, -Infinity, -Infinity, 0], t * 14); parts.forEach((l, q) => { const t = q % 9 * 14; l = l.done(); index.set(l, at); tiles[t + 5 + (q / 9 | 0) * 2] = at; tiles[t + 6 + (q / 9 | 0) * 2] = l.length; at += l.length; for (const v of l) { const x = out.position[v * 3], y = -out.position[v * 3 + 2]; tiles[t] = Math.min(tiles[t], x); tiles[t + 1] = Math.min(tiles[t + 1], y); tiles[t + 2] = Math.max(tiles[t + 2], x); tiles[t + 3] = Math.max(tiles[t + 3], y); tiles[t + 4] = Math.max(tiles[t + 4], out.position[v * 3 + 1]); } });
-  return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles };
+  return { ...out, index, tall: count(0, 9), big: count(0, 18), far: at, tiles, ...fine && { low: lows(fine), front: upright } };
 }
 
 const SQUARE = [0, 1, 2, 0, 2, 3];
@@ -81,7 +92,7 @@ const SHINGLES = [[112, 110, 108], [84, 84, 86], [134, 128, 120], [104, 90, 80],
 const tile = (roof, seed) => { const of = roof ? SHINGLES : FLAT; return of[Math.floor((seed * 53.7 % 1) * of.length)]; };
 
 /** All other buildings, as tools/tight.py packs them. `tops`: the roofs of this square, see tools/photo/roofs.py. */
-const packed = (b, few, bare, tops, hues) => buildings(b ? blocks(b) : [], 0, 0, null, true, few, tops, hues, bare);
+const packed = (b, few, bare, tops, hues, street) => buildings(b ? blocks(b) : [], 0, 0, null, true, few, tops, hues, bare, street);
 
 /** Ready-made 3D shapes: landmark towers and bridges, joined into one. */
 /** Heights of a landmark's top and of the foot of its spire, the part less than 14 m across, which gets no windows. Bridges are all spire. */
@@ -102,8 +113,8 @@ function models(list, known) {
 function icons({ styles, list, base = { first: 1e9 } }, v, few) {
   const names = [], ends = [], ground = [], lobby = []; const last = base.kinds ? base.first + base.kinds.length : 1e9; let at = 0, N = 0, T = 0, widest = 0;   // from style `last` on: parapets, and what else tools/icons/rims.py and tops.py put on roofs
   for (const [, , , , faces] of list) for (let f = 0; f < faces; f++) { const n = v[at + 1]; N += n; T += n * 3; widest = Math.max(widest, n); at += 2 + n * 3; }   // counted first, so that no list has to grow
-  const P = new Float32Array(N * 3), W = new Uint8Array(N * 4), L = new Uint8Array(N * 4), A = new Float32Array(N * 2), I = new Uint32Array(T), fine = new Uint8Array(N), F = new Float64Array(widest * 3 + 3); let q = 0, t = 0; at = 0;   // fine: 2 for corners of parapets, which phones leave out, 1 for strips narrower than 80 cm; nobody sees either from far away, nor those marked 3, narrower than 2.5 m and of less than 16 square metres, from further still, but for the tops of towers. Not where a building consists of them
-  for (const [name, ox, oy, tall, faces] of list) { const from = q, whim = (scatter(Math.round(ox), Math.round(oy)) % 1 + 1) % 1; let strips = 0, middling = 0, area = 0; for (let f = 0; f < faces; f++) {
+  const P = new Float32Array(N * 3), W = new Uint8Array(N * 4), L = new Uint8Array(N * 4), A = new Float32Array(N * 2), I = new Uint32Array(T), fine = new Uint8Array(N), F = new Float64Array(widest * 3 + 3); let q = 0, t = 0; at = 0;   // fine: 2 for corners of parapets, which phones leave out, 1 for strips narrower than 80 cm; nobody sees either from far away, nor those marked 3, narrower than 2.5 m and of less than 16 square metres, from further still, nor 4, 5 m and 40, from the other end of the city, but for the tops of towers. Not where a building consists of them
+  for (const [name, ox, oy, tall, faces] of list) { const from = q, whim = (scatter(Math.round(ox), Math.round(oy)) % 1 + 1) % 1; let strips = 0, middling = 0, wider = 0, area = 0; for (let f = 0; f < faces; f++) {
     const id = v[at++], n = v[at++], m = n * 3, style = styles[id]; let nx = 0, ny = 0, nz = 0, least = 1e9, most = -1e9, peak = 0, foot = 1e9, most2 = 0, long = 0;
     for (let i = 0; i < m; i += 3, at += 3) { F[i] = ox + v[at] / 20; const h = F[i + 1] = v[at + 2] / 20; F[i + 2] = -oy - v[at + 1] / 20; if (h > peak) peak = h; if (h < foot) foot = h; } F[m] = F[0]; F[m + 1] = F[1]; F[m + 2] = F[2];   // the first corner once more at the end; peak: how far below the top of its wall each corner is, see styled()
     for (let i = 0; i < m; i += 3) { const x = F[i], y = F[i + 1], z = F[i + 2], X = F[i + 3], Y = F[i + 4], Z = F[i + 5], a = x - X, b = y - Y, c = z - Z, l = a * a + b * b + c * c; nx += b * (z + Z); ny += c * (x + X); nz += a * (y + Y); if (l > most2 * .999999) { long = Math.max(long, Math.hypot(a, b, c)); most2 = Math.max(most2, l); } }
@@ -113,11 +124,11 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
     const wide = Math.floor(fit * 64), rest = Math.min(63, Math.round((fit * 64 - wide) * 64)) * 4 + by, skew = Math.abs(ny) > .97 * size, way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;   // way: where it faces, for city.js
     for (let i = 0; i < n; i++) { const k = q + i, f = i * 3, w = k * 4; P[k * 3] = F[f]; P[k * 3 + 1] = F[f + 1]; P[k * 3 + 2] = F[f + 2]; A[k * 2] = ox + tx * least; A[k * 2 + 1] = -oy + tz * least; W[w] = id ? wide : 176; W[w + 1] = id ? rest : 171; W[w + 2] = id ? way : 162; W[w + 3] = id ? 160 : 144; L[w] = skew ? 236 : 225; L[w + 1] = Math.min(255, (peak - F[f + 1]) / 2); L[w + 2] = id & 255; L[w + 3] = id >> 8; }
     const c = (i, k) => F[i % n * 3 + k]; if (id && Math.abs(ny) < .1 * size) { let a = 1e9, b = -1e9, low = 1e9, top = 0; for (let i = 0; i < n; i++) { const u = (c(i, 0) - ox) * tx + (c(i, 2) + oy) * tz; low = Math.min(low, c(i, 1)); top = Math.max(top, c(i, 1)); if (c(i, 1) < 1) { a = Math.min(a, u); b = Math.max(b, u); } } if (low < .6 && top > 3.2 && b - a > 3) { const o = (c(0, 0) - ox) * -tz + (c(0, 2) + oy) * tx; const row = [ox + tx * a - tz * o, oy - tz * a - tx * o, tx, -tz, b - a, ...styles[id].slice(8, 11)]; if (id >= base.first && styles[id][2] < 3) lobby.push(...row, top, bay, +base.kinds[id - base.first], names.length); else ground.push(...row); } }
-    { const size_ = size / 2; if (id >= last && size_ < 1.6 * long) { if (few) continue; fine.fill(2, q, q + n); } else { area += size_; if (size_ < .8 * long) { strips += size_; fine.fill(1, q, q + n); } else if (size_ < 2.5 * long) { middling += size_; if (size_ < 16 && (tall < 100 || foot < .88 * tall)) fine.fill(3, q, q + n); } } }
+    { const size_ = size / 2; if (id >= last && size_ < 1.6 * long) { if (few) continue; fine.fill(2, q, q + n); } else { area += size_; if (size_ < .8 * long) { strips += size_; fine.fill(1, q, q + n); } else if (tall < 100 || foot < .88 * tall) { if (size_ < 2.5 * long && size_ < 16) { middling += size_; fine.fill(3, q, q + n); } else if (size_ < 5 * long && size_ < 40) { wider += size_; fine.fill(4, q, q + n); } } } }
     if (n < 5) for (let i = 2; i < n; i++) { I[t++] = q; I[t++] = q + i - 1; I[t++] = q + i; }
     else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const k of earcut(flat)) I[t++] = q + k; }
     q += n;
-  } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area; if (!few1 || !few3) for (let i = from; i < q; i++) if (fine[i] === 1 && !few1) fine[i] = few3 ? 3 : 0; else if (fine[i] === 3 && !few3) fine[i] = 0; names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
+  } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: few ? tops(P, index) : null, styles };
 }
 /** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready. */
@@ -155,6 +166,8 @@ function load(url) {
 
 /** Is this the file of the large houses alone, which are seen from afar? */
 const large = url => /\/f\/[^/]*$/.test(url);
+/** What street-walls.js needs for a square: the byte of each house from site/data/fronts-nj.json, the share of brick among them, and the streets. */
+async function town(file, cell, url, lanes) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; if (!own) return null; const facts = await unzip(own), near = all[cell] ? await unzip(all[cell]) : facts; return { cell, facts, brick: brick(near), lanes: large(url) ? null : lanes }; }
 /** The bytes for the roofs of a square, and what colours they stand for. */
 async function colours(file, cell, url) { const all = file && await load(file).catch(() => null), own = all?.[large(url) ? cell + 'f' : cell]; return own ? [await unzip(own), all.palette] : []; }
 
@@ -167,16 +180,21 @@ let standing = null; const onTowers = async (looks, cell) => { const f = await (
 const shaped = async (raw, cell, from, few) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : yards); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));
-const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? iconsLean(raw, v, part => { const move = lists(part); postMessage({ id, part, size: move.reduce((n, b) => n + b.byteLength, 0) }, move); }) : icons(raw, v); towers = [raw.list, v]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
-const crowns = () => heights && tops(...heights), stood = async raw => { const own = towers || [raw.list, await faces(raw)]; towers = heights = null; return own; };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, size = 700 } }) => {
+const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? iconsLean(raw, v, part => { const move = lists(part); postMessage({ id, part, size: move.reduce((n, b) => n + b.byteLength, 0) }, move); }) : icons(raw, v); towers = [raw.list, v, above(raw)]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+/** From this style on come parapets and small things on roofs. */
+const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
+const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
+/** The shapes for the shadows from afar, the last that is asked about the drawn towers, only on computers. */
+const thrown = async raw => { const own = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return casts(...own); };
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700 } }) => {
   if (few) most = 6; try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
-    const file = kind === 'solids' && towers ? {} : await (what ? spans.get(url) || spans.set(url, load(url)).get(url) : load(url)), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile], raw.steel?.includes(what.tile)) : kind === 'base' ? { land: polygons(raw.land, await cuts(url)), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? await drawn(raw, few, id) : kind === 'solids' ? { high: crowns(), solid: solids(...await stood(raw)) } : kind === 'grove' ? await planted({ ...wood, rings: raw ? blocks(await unzip(raw)).map(b => ring(b, 2)) : [] }) : kind === 'packed' ? packed(raw && await unzip(raw), few, large(url), ...await colours(tops, cell, url)) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? bare ? piers(await unzip(raw[0])) : piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim) : kind === 'city' ? await shaped(raw, cell, from, few) : kind === 'fronts' ? await places(cell, () => shaped(raw, cell, from, few), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell)) : buildings(raw, ox, oy, known);
+    const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes)); };
+    const file = (kind === 'solids' || kind === 'casts') && towers ? {} : await (what ? spans.get(url) || spans.set(url, load(url)).get(url) : load(url)), raw = cell ? file[cell] : file, known = looks.by[by];
+    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile], raw.steel?.includes(what.tile)) : kind === 'base' ? { land: polygons(raw.land, await cuts(url)), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? await drawn(raw, few, id) : kind === 'solids' ? { high: crowns(), solid: solids(...await stood(raw, few)) } : kind === 'casts' ? await thrown(raw) : kind === 'grove' ? await planted({ ...wood, roads: wood.roads && await load(wood.roads).then(async f => f[cell] ? ways(await unzip(f[cell])) : null).catch(() => null), rings: raw ? blocks(await unzip(raw)).map(b => ring(b, 2)) : [] }) : kind === 'packed' ? await outside(raw) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? bare ? piers(await unzip(raw[0])) : piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim) : kind === 'city' ? await shaped(raw, cell, from, few) : kind === 'fronts' ? await places(lanes ? cell + '_m' : cell, () => lanes ? outside(raw) : shaped(raw, cell, from, few), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null), lanes && curbs(lanes)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell)) : buildings(raw, ox, oy, known);
     if (out.index && (kind === 'icons' || kind === 'models' || kind === 'buildings')) { out.tiles = tiles(out, size); for (const k of ['position', 'wall', 'look', 'spot', 'index', 'fine', 'ends']) delete out[k]; }
     if (few && !cell && kind !== 'base') { packs.delete(url); packs.delete(land); }   // these come only once
-    const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a?.buffer) move.push(a.buffer);
+    const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' || kind === 'casts' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a?.buffer) move.push(a.buffer);
     if (Array.isArray(out.tiles)) move.push(...lists(out));
     postMessage({ id, out, size: move.reduce((n, b) => n + b.byteLength, 0) }, move);
   } catch (e) { postMessage({ id, error: String(e) }); }

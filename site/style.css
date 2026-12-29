@@ -66,7 +66,7 @@ label { display: inline-flex; gap: 7px; align-items: center; min-height: 40px; }
 #results { list-style: none; margin: 0; padding: 0; } #results button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; border-top: 1px solid var(--line); }
 #toast { pointer-events: none; position: fixed; z-index: 4; left: 50%; top: calc(66px + var(--top)); transform: translateX(-50%); background: var(--key); color: var(--keyink); padding: 10px 16px; border-radius: 10px; font-size: 15px; width: max-content; max-width: calc(100vw - 32px); }
 #loading { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; gap: 10px; background: var(--paper); font-weight: 600; font-size: 19px; transition: opacity .5s; }
-#loading p { margin: 0; } #loading.done { opacity: 0; pointer-events: none; } progress { width: 220px; accent-color: #d82233; }
+#loading p { margin: 0; } #loading a { color: inherit; padding: 12px 0; } #loading.done { opacity: 0; pointer-events: none; } progress { width: 220px; accent-color: #d82233; }
 
 @media (prefers-reduced-motion: reduce) { #loading, .layer svg { transition: none; } .layer .busy svg { animation: none; } }
 .under { padding: 0 16px 6px; }
