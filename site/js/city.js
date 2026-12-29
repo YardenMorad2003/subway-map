@@ -44,7 +44,7 @@ import { KINDS as FRONTS } from './front-shapes.js';
 import { KINDS as LAWNS } from './lawn-shapes.js';
 import { SECTORS, faced, free, lean, once, shaded } from './bytes.js';
 import { sort } from './tiling.js';
-const SKYLINE = 5;   // from as many times `crisp` away the simple shapes for the skyline stand in for the drawn buildings: a pixel covers more than 3.5 m there
+const SKYLINE = 3.8;   // from as many times `crisp` away the simple shapes for the skyline stand in for the drawn buildings: a pixel covers more than 2.7 m there
 const GAP = 2000, GAP2 = 9000;   // corners: a stretch of a drawn building's list that is out of sight is drawn all the same if it is shorter than this, in the view and in shadows and mirror, because another call costs the graphics card more than a thousand triangles do; and what shadows and mirror draw too much are real houses
 const NOTHING = [{ start: 0, count: 0, materialIndex: 1 }], T = 14, CELL = 2000, AFAR = 30000, LATER = { 'bridges.json': 700, 'tall_nj.json': 800, 'piers.json': 900, 'tall_metro.json': 5200, 'wide.json': 5200 }, COST = { bridges: .2, packed: .4, icons: 5, block: 3 }, PINNED = new Set(['solids', 'casts', 'relief', 'block', 'whole']), FIRST = 2500, NEAREST = 1500;   // metres: the side of a square; how far away the large buildings outside it still show. T: the numbers for each tile of a part, see Pile.done() in shapes.js. COST: how much of a worker's time some kinds of work take, next to a square of houses. LATER: files for the whole map that can wait as long as a square so far away; others come first. PINNED: work for the worker that keeps the drawn buildings
 
@@ -289,7 +289,7 @@ ${ROOF}
     const P = camera.projectionMatrix.elements, reach = .06 * this.earth.gl.drawingBufferHeight * P[5] * (1 + P[0] ** -2 + P[5] ** -2), plain = (b, at = 0) => Math.hypot(Math.max(b[at] - e.x, 0, e.x - b[at + 2]), Math.max(b[at + 1] + e.z, 0, -e.z - b[at + 3]), Math.max(0, e.y - b[at + 4] * high)) > reach;
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[0]; list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && sees(u.box))) continue;
-      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y), rest = far > 10500 ? 'tall' : far > (group === this.near ? 5200 : 8500) ? 'big' : 'far';   // small houses cover less than two pixels there
+      const far = Math.hypot(gap(u.box, e.x, -e.z), e.y), rest = far > 10500 ? 'tall' : far > (group === this.near ? 3900 : 7800) ? 'big' : 'far';   // small houses cover less than two pixels there
       this.pick(u, list, D, far < (low ? 9000 : 6000), sees, group === this.near && D < 1500 ? 350 + D * .35 : -1, rest, squat, plain); if (u.turned && far > 2000) this.back(u, list, rest, far);
     }
     let spare = !this.small ? 0 : this.drawn ? 3e6 : 12e6, left = 0;   // on phones, some of those out of sight go to the graphics card with each picture too, so that their lists are not kept here; the worker is told, see portion() in city-worker.js
@@ -306,17 +306,17 @@ ${ROOF}
   /** From SKYLINE on the simple shapes for the skyline stand in for the drawn buildings, tile by tile, as soon as the graphics card has them. Those tiles are marked as `simple`. */
   distant(sees, from = SKYLINE, to = Infinity) {
     const { pair, parts } = this.halves ||= { pair: [0, 1].map(() => ({ start: 0, count: 0 })), parts: [] };
-    const { x, y } = this.eye; for (const m of this.skyline.children) {
+    const { x, y, h } = this.eye, high = Math.min(1, this.scale ?? 1), off = b => Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * high)); for (const m of this.skyline.children) {
       const { box, tiles } = m.userData, { starts, index, groups } = m.geometry, here = !index.array, seen = sees(box); let n = 0, open = false; for (let i = 0; i < tiles.length; i++) {
-        const u = tiles[i].userData, far = gap(u.box, x, y); if (!(u.simple = far > this.crisp * from && here)) { open = false; continue; } if (!seen || far > to || !sees(u.box)) continue;
+        const u = tiles[i].userData, far = off(u.box); if (!(u.simple = far > this.crisp * from && here)) { open = false; continue; } if (!seen || far > to || !sees(u.box)) continue;
         faced(starts[i], { x: x - (u.box[0] + u.box[2]) / 2, z: (u.box[1] + u.box[3]) / 2 - y }, Math.min(.5, Math.hypot(u.box[2] - u.box[0], u.box[3] - u.box[1]) / far / Math.PI / 2), pair, parts, starts[i][SECTORS + 1]); if (parts.length > 1 && parts[0].start > parts[1].start) parts.reverse();   // no walls at the back
         for (const { start, count } of parts) { const last = groups[n - 1]; if (open && start - last.start - last.count < 900) last.count = start + count - last.start; else { const g = m.userData.all[n]; g.start = start; g.count = count; groups[n++] = g; } open = true; }   // a few out of sight cost less than another call
       }
-      if (!here && seen && gap(box, x, y) > this.crisp * (SKYLINE - 1.2)) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
+      if (!here && seen && off(box) > this.crisp * (SKYLINE - 1.2)) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
     }
   }
-  /** How little of what is in this box can be seen, as `less` for dress(): 1 where a pixel covers more than 70 cm of it, so that parapets and narrow strips don't show, 2 where it covers more than 2 m, 3 from SKYLINE on. `rough` is for pictures with larger pixels. */
-  afar(b, rough = 1) { const { x, y, h } = this.eye, d = Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * Math.min(1, this.scale ?? 1))) * rough; return d > this.crisp * SKYLINE ? 3 : d > this.crisp * 2.9 ? 2 : d > this.crisp ? 1 : 0; }
+  /** How little of what is in this box can be seen, as `less` for dress(): 1 where a pixel covers more than 70 cm of it, so that parapets and narrow strips don't show, 2 where it covers more than 1.7 m, 3 from SKYLINE on. `rough` is for pictures with larger pixels. */
+  afar(b, rough = 1) { const { x, y, h } = this.eye, d = Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * Math.min(1, this.scale ?? 1))) * rough; return d > this.crisp * SKYLINE ? 3 : d > this.crisp * 2.4 ? 2 : d > this.crisp ? 1 : 0; }
   /** Takes the simple shapes of the drawn buildings: those that throw their shadows from afar, see casts.js, which nothing else ever shows, and those for the skyline, see skyline.js, which stand in for a tile far away. */
   thrown(list) {
     const look = [new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide })]; this.casts.visible = false;
@@ -349,9 +349,9 @@ ${ROOF}
     this.look ||= { x: 0, y: 0, D }; const high = Math.min(1, this.scale ?? 1), { x, y } = this.eye || this.look, sees = (b, at = 0) => within(sight.planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !inland?.(b, at, high);
     for (const group of [this.near, this.mid]) for (const m of group.children) {
       const u = m.userData, list = u.lists[1], far = gap(u.box, x, y); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < 7000 && sees(u.box))) continue;
-      this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < 1200 && D < 700 ? 'far' : 'tall', undefined, undefined, this.small ? 0 : GAP2);   // low houses hardly show from further away
+      this.pick(u, list, D, group === this.near && far < 2500, sees, D < 700 ? 150 : -1, group === this.near && far < (this.small ? 1200 : 700) && D < 700 ? 'far' : 'tall', undefined, undefined, this.small ? 0 : GAP2); if (u.turned && !this.small && far > 700) this.back(u, list, 'tall', far);   // low houses hardly show from further away
     }
-    if (this.eye) this.distant(sees, SKYLINE, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 1.5)) : 1); }
+    if (this.eye) this.distant(sees, SKYLINE * .5, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 2.5)) : 1); }   // a pixel of the mirror covers two of the view across and four up and down, and ripples smear it
   }
   /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. `rest`, `less`: which houses and how simple, as in pick() and dress(), for very wide squares. */
   above(x, y, size, step, rest = 'far', less = step > 3 ? 1 : 0) {
