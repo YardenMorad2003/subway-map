@@ -55,12 +55,13 @@ function painted(uniforms) {
 /** Foam behind a boat: churned water in the middle, and the two arms that spread from its bow. along: metres behind the bow, -1 to 1 across, half the width of the boat, strength. */
 const wakes = uniforms => floored(new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms,
   vertexShader: 'attribute vec4 about; attribute vec2 more; varying vec4 vAbout; varying vec2 vMore; varying vec3 vAt; void main() { vAbout = about; vMore = more; vAt = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }',
-  fragmentShader: `${AIR} ${HAZE} ${NOISE} varying vec4 vAbout; varying vec2 vMore; varying vec3 vAt;
+  fragmentShader: `${AIR} ${HAZE} ${NOISE} uniform sampler2D uPlan; uniform vec4 uShoreBox; varying vec4 vAbout; varying vec2 vMore; varying vec3 vAt;
     void main() {
+      if (uShoreBox.w > 0. && cameraPosition.y > .1) { vec2 l = (mix(cameraPosition.xz, vAt.xz, cameraPosition.y / (cameraPosition.y - vAt.y)) - uShoreBox.xy) * uShoreBox.z; if (max(abs(l.x - .5), abs(l.y - .5)) < .5 && textureLod(uPlan, vec2(l.x, 1. - l.y), 0.).r > .5) discard; }   /* no wake over a landing or behind the edge of a quay */
       float back = vAbout.x, beam = vAbout.z, wide = vMore.y, x = vAbout.y * wide, far = length(vAt - cameraPosition), w = max(fwidth(x), .01), behind = back - vMore.x * 2., soft = smoothstep(.25, 1.6, w); vec2 p = vAt.xz;
       float fine = cloudy(p * 2.9 + 7.), rough = mix(cloudy(p * .9) * .45 + fine * .35 + cloudy(p * .23) * .3, .52, soft), middle = beam * (.75 + .012 * max(behind, 0.)), age = max(behind, 0.) / (55. + beam * 22.), churn = (1. - smoothstep(middle * .45, middle * 1.05, abs(x) + (rough - .5) * beam * 1.1)) * smoothstep(-2., 4., behind) * exp(-age);
       float arm = beam * .9 + back * .165, off = (arm - abs(x)) / (.5 + beam * .10 + back * .02), crest = exp(-off * off * (off > 0. ? .22 : 1.6)) * exp(-back / (95. + beam * 20.)), comb = mix(pow(.5 + .5 * sin((back * .62 - abs(x) * 1.25) * 6.2832 / (3. + beam * .8) + rough * 2.4), 2.5), .3, smoothstep(1., 4., w));
-      float lace = smoothstep(.12 + .45 * age, .50 + .45 * age, mix(rough, fine, .35 * (1. - soft))), foam = clamp(churn * (.25 + .85 * lace) * 1.2 + crest * mix(1., comb, smoothstep(3., 26., back)) * smoothstep(.2, .72, rough + crest * .25) * .9, 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 430.);
+      float lace = smoothstep(.12 + .45 * age, .50 + .45 * age, mix(rough, fine, .35 * (1. - soft))), foam = clamp(churn * (.25 + .85 * lace) * 1.2 + crest * mix(1., comb, smoothstep(3., 26., back)) * smoothstep(.2, .72, rough + crest * .25) * .9, 0., 1.), slick = .30 * (1. - smoothstep(middle, middle * 1.25, abs(x))) * smoothstep(0., 20., behind) * exp(-max(behind, 0.) / 640.);
       float a = vAbout.w * max(foam * .9, slick); a *= 1. - smoothstep(.86, 1., abs(vAbout.y)); if (a < .004) discard; vec3 c = mix(vec3(.17, .25, .26), vec3(.74, .79, .80), foam / max(foam + slick, .001)) * mix(vec3(.04, .05, .07), vec3(1.), uDay);
       gl_FragColor = vec4(mix(aired(film(c), vAt - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)), a);
       #include <colorspace_fragment>
@@ -81,7 +82,7 @@ const near = (a, b) => { const d = (b - a) % TAU; return d > Math.PI ? d - TAU :
 export class Boats {
   constructor(city, small) {
     this.city = city; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.moving = new THREE.Group(); this.moving.position.y = this.object.position.y = 0; this.list = []; this.kinds = new Map(); this.most = 1; this.o = {};
-    const w = city.water.uniforms; this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uWave: { value: 0 }, uShoreBox: w.uShoreBox, uPlan: { value: null } }; this.material = painted(this.uniforms); this.foam = wakes({ ...shared });
+    const w = city.water.uniforms; this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uWave: { value: 0 }, uShoreBox: w.uShoreBox, uPlan: { value: null } }; this.material = painted(this.uniforms); this.foam = wakes({ ...shared, uShoreBox: w.uShoreBox, uPlan: this.uniforms.uPlan });
   }
   async start(base) {
     const d = await fetch(base + 'water.json').then(r => { if (!r.ok) throw new Error('water.json'); return r.json(); }), b = unpack(d.wet.bits, Uint8Array); this.city.water.wetness = { ...d.wet, bits: b }; const ways = d.lines.map(v => new Way(v)), quays = d.landings;
@@ -150,7 +151,7 @@ export class Boats {
     for (const [k, n] of [['position', 3], ['about', 4], ['more', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(most * N * 2 * n), n).setUsage(THREE.DynamicDrawUsage)); g.setIndex(I); const m = new THREE.Mesh(g, this.foam); m.frustumCulled = false; m.renderOrder = -29; m.position.y = LEVEL; return Object.assign(m, { most });
   }
   trail(n, boat, t, half, beam, v, strong, p, long_ = half * 2) {
-    const { position, about, more } = this.wake.geometry.attributes, N = this.steps, o = this.o, long = Math.min(v * 130, 300 + beam * 55); let x = p.x + Math.cos(p.a) * half, y = p.y + Math.sin(p.a) * half, a = p.a, gone = 0;
+    const { position, about, more } = this.wake.geometry.attributes, N = this.steps, o = this.o, long = Math.min(v * 150, 300 + beam * 95); let x = p.x + Math.cos(p.a) * half, y = p.y + Math.sin(p.a) * half, a = p.a, gone = 0;
     for (let i = 0; i < N; i++) {
       const back = long * Math.pow(i / (N - 1), 1.5); if (back > half) { if (this.where(boat, t - (back - half) / v, o)) { x = o.x; y = o.y; a = o.a; } gone = back; } else { x = p.x + Math.cos(p.a) * (half - back); y = p.y + Math.sin(p.a) * (half - back); }
       const wide = beam * 1.5 + 1.5 + back * .20, nx = -Math.sin(a), ny = Math.cos(a), fade = strong * (1 - Math.pow(i / (N - 1), 3)); for (const s of [0, 1]) { const q = (n * N + i) * 2 + s, e = s ? 1 : -1; position.setXYZ(q, x + nx * wide * e, 0, -(y + ny * wide * e)); about.setXYZW(q, back, e, beam, fade); more.setXY(q, long_ / 2, wide); }
