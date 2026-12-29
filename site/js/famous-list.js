@@ -54,6 +54,7 @@ export const FAMOUS = [
   { name: 'Metropolitan Opera House', file: 'uptown', draw: 'opera', x: -2932.2, y: 4755, turn: -29.24, r: 90, takes: [[67.6, -21.6, -1, 69.6, 31.8, 99]] },
   { name: 'Bowery Savings Bank (Capitale)', file: 'uptown', draw: 'bowerySavings', x: -3818.8, y: -1236.2, turn: 163.06, r: 45, cut: 15.6, takes: [[-34.5, -11.2, -1, -31, 4.8, 99]], quiet: [-35, -11, -31, 4.5] },
   { name: 'Gould Memorial Library', file: 'uptown', draw: 'gould', x: 3051.2, y: 14293.3, turn: 154.06, r: 45, takes: [[-29.5, -10, -1, -23.5, 8.3, 99]] },
+  { name: "Macy's Herald Square", file: 'uptown', draw: 'macys', x: -3300.6, y: 2311.6, turn: -29.24, r: 125, cut: 10.8 },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
