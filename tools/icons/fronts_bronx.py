@@ -139,6 +139,17 @@ TOWERS = {
 for n in ('775 Concourse Village East', '779 Concourse Village East', '773 Concourse Village East', '784 Concourse Village West', '800 Concourse Village West', '780 Concourse Village West'):
     TOWERS['Concourse Village, ' + n] = (TAX + (' of 775 Concourse Village East' if n[:3] != '775' else ''), 'towers of orange-red brick, white balconies one above the other', 'widths', stacks('86604e', 'bcb8ad'))
 
+COOP = ['Co-op City, Building 1 (chevron), 900 Baychester Ave', 'Co-op City, Building 10 (triple core), 120 Debs Pl', 'Co-op City, Building 11 (triple core), 120 Carver Loop', 'Co-op City, Building 12 (tower), 120 Casals Pl', 'Co-op City, Building 13 (tower), 100 Casals Pl', 'Co-op City, Building 14 (tower), 140 Casals Pl', 'Co-op City, Building 15 (chevron), 100 Aldrich St', 'Co-op City, Building 16 (chevron), 600 Baychester Ave', 'Co-op City, Building 17 (tower), 120 Alcott Pl', 'Co-op City, Building 18 (tower), 100 Alcott Pl', 'Co-op City, Building 19 (tower), 140 Alcott Pl', 'Co-op City, Building 2 (chevron), 900 Co-Op City Blvd', 'Co-op City, Building 20 (triple core), 120 Asch Loop', 'Co-op City, Building 21 (triple core), 120 Bellamy Loop', 'Co-op City, Building 22 (chevron), 120 Co-Op City Blvd', 'Co-op City, Building 23 (tower), 140 Benchley Pl', 'Co-op City, Building 24 (tower), 120 Benchley Pl', 'Co-op City, Building 25 (tower), 100 Benchley Pl', 'Co-op City, Building 26 (triple core), 2420 Hunter Ave', 'Co-op City, Building 27 (triple core), 120 Erdman Pl', 'Co-op City, Building 28 (triple core), 120 Einstein Loop N', 'Co-op City, Building 29 (triple core), 4220 Hutchinson River Pkwy E', 'Co-op City, Building 3 (chevron), 170 Dreiser Loop', 'Co-op City, Building 30 (chevron), 4100 Hutchinson River Pkwy E', 'Co-op City, Building 31 (chevron), 120 Erskine Pl', 'Co-op City, Building 32 (chevron), 4160 Hutchinson River Pkwy E', 'Co-op City, Building 33 (tower), 140 Elgar Pl', 'Co-op City, Building 34 (tower), 120 Elgar Pl', 'Co-op City, Building 35 (tower), 100 Elgar Pl', 'Co-op City, Building 4 (triple core), 120 Donizetti Pl', 'Co-op City, Building 5 (triple core), 120 Darrow Pl', 'Co-op City, Building 6 (tower), 140 De Kruif Pl', 'Co-op City, Building 7 (tower), 120 De Kruif Pl', 'Co-op City, Building 8 (tower), 100 De Kruif Pl', 'Co-op City, Building 9 (chevron), 120 Dreiser Loop']
+for n in COOP:   # all 35 are of one design; the photographs show the towers of the north part
+    TOWERS[n] = (TAX + 's of the garages at 100-16 and 99 Co-op City Boulevard, with the towers behind them', 'red-brown brick, paler upright strips from foot to roof', 'that the strips are balconies one above the other, widths', stacks('845a48', 'a79e90', every=3))
+
+LISTED = {
+    'Gould Memorial Library': (LIST + ' (limestone, Roman brick)', '', 'the yellow-buff of the Roman brick', tinted('a8976f')),
+    'Philosophy Hall and the Hall of Fame, Bronx Community College': (LIST + ' (Roman brick, limestone)', '', 'the yellow-buff of the Roman brick', tinted('a8976f')),
+    'Tremont Baptist Church': (LIST + ' (marble ashlar)', '', 'the pale grey of the marble', tinted('b0afaa')),
+    'Kingsbridge Heights Community Center (old 50th Precinct)': (LIST + ' (granite, orange brick, limestone)', '', 'the tint of the orange brick', tinted('a0714f')),
+}
+
 CIVIC = {
     'Bronx Family and Criminal Court (215 East 161st Street)': (V('02345') + '; ' + TAX, 'white concrete, a deep upright window in every field of an even grid, the walls slope outward at the foot, a taller band of openings under the roof', 'widths',
         masonry('bdb9ad', 2.6, None, x=(.2, .8), y=(.3, .76), deep=.8, vary=.3, base=(5., 'b3afa3', dict(bay=4.8, floor=5., x=(.15, .85), y=(.1, .9), deep=1.)))),
@@ -197,7 +208,7 @@ KNOWN = {   # well-known enough to draw without a photograph at hand; still a gu
     'Bayley Seton Hospital': (TAX + ' (half hidden by trees); ' + MEM, 'a pale front behind trees', 'buff brick with upright piers, as hospitals of the 1930s have: from memory', masonry('a69879', 2.9, None, sill='96886c', base=(4.8, PALE), cap=('b4aa95', 1.))),
 }
 
-TABLE = {**TOWERS, **CIVIC, **SEEN, **NEWARK, **KNOWN}
+TABLE = {**TOWERS, **CIVIC, **SEEN, **LISTED, **NEWARK, **KNOWN}
 
 
 def fronted(all_):
