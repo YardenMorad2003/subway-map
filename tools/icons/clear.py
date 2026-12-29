@@ -21,6 +21,7 @@ from tight import pack, signed, steps, two, unpack
 from where import outlines, under
 
 CELL = 2000
+TOWERS = [(8880.5, 1549.5, 12.2), (8871.3, 1553.1, 10), (8884.1, 1559.9, 9.4)]   # the New York State Pavilion's lookout towers, x, y and radius of each: tools/places/rides.py draws them, and the city's list has the discs on top as a round house down to the ground
 
 
 def near(site, marks):
@@ -65,6 +66,7 @@ def far(site, marks, kind):
 if __name__ == '__main__':
     site = sys.argv[1]; marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
     if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
+    marks = np.r_[marks, [shapely.unary_union([shapely.Point(x, y).buffer(r + 1) for x, y, r in TOWERS])]]
     places = near(site, marks)
     if places:
         with tempfile.NamedTemporaryFile('w', suffix='.json') as t: json.dump(places, t); t.flush(); subprocess.run(['node', f'{HERE}/../places/clear.mjs', site, t.name], check=True, stdout=subprocess.DEVNULL)
