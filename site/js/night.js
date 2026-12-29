@@ -56,7 +56,7 @@ export class Night {
   }
   /** Once a picture. `level`: bridges.level, the highways on the ground in squares of 2 km; `raised`: bridges.items, bridges and raised roads, which know their lanes while they are drawn. */
   update(camera, level, raised) {
-    if (this.rivers) { const on = shared.uDay.value < .5 && this.real.value > .5 && camera.position.y > 60; this.rivers.visible = on;
+    if (this.rivers) { const on = shared.uDay.value < .97 && this.real.value > .5 && camera.position.y > 60;   // from the first dusk on, the shader fades them in with the dark: no jump this.rivers.visible = on;
       if (on && level) { const p = camera.position; let free = true; for (const sq of level) { if (!sq.traffic?.length) continue; const d = Math.hypot(Math.max(sq.x - p.x, 0, p.x - sq.x - 2000), Math.max(sq.y + p.z, 0, -p.z - sq.y - 2000)); let g = this.made.get(sq);
         if (g === undefined && d < 11000 && free) { g = this.stream(sq.traffic, sq.x, sq.y); this.made.set(sq, g); if (g) this.rivers.add(g); free = false; }   // one square a picture
         if (g && d > 14000) { this.rivers.remove(g); g.geometry.dispose(); this.made.delete(sq); } }
