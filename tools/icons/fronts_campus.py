@@ -53,7 +53,6 @@ HOSPITALS = {
     'Presbyterian Building (Columbia-Presbyterian)': (MEM, '', 'the medical center of 1928: tan brick in tall plain shafts, single windows, a stone foot: from memory', masonry('9d8f76', 2.7, None, x=(.3, .7), y=(.24, .8), sill='8c7f69', base=(5., PALE), cap=('aca28e', 1.))),
     'Columbia-Presbyterian, Broadway wing': (MEM, '', 'tan brick in tall plain shafts, single windows: from memory', masonry('9d8f76', 2.7, None, x=(.3, .7), y=(.24, .8), sill='8c7f69', base=(5., PALE), cap=('aca28e', 1.))),
     'Columbia-Presbyterian, 168th Street corner': (MEM, '', 'tan brick in tall plain shafts, single windows: from memory', masonry('9d8f76', 2.7, None, x=(.3, .7), y=(.24, .8), sill='8c7f69', base=(5., PALE), cap=('aca28e', 1.))),
-    'Annenberg Building, Mount Sinai': (MEM, '', 'a dark tower faced in weathering steel, an even grid of windows: from memory', masonry('4a403a', 2.5, None, x=(.24, .76), y=(.3, .8), sill='3d3530', glass='22262a', deep=.45, vary=.3)),
 }
 
 F = (MEM, '', 'Collegiate Gothic of the 1920s and 30s in grey fieldstone with limestone round the windows: from memory')

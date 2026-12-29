@@ -6,7 +6,7 @@ const NOT = /tunnel|bridge|expressway|viaduct|thruway|turnpike/i;
 
 export class StreetLevel {
   constructor(canvas, camera, controls, city) {
-    Object.assign(this, { camera, controls, city, on: false, eye: null, turn: 0, walk: 0, was: null, part: 1, ground: 0, deck: null, want: null, real: new THREE.Vector3(), roads: null });   // ground: how high the visitor's feet are, more than 0 on a bridge; deck: the bridge they stand on; want: the one that goal() chose
+    Object.assign(this, { camera, controls, city, on: false, eye: null, turn: 0, walk: 0, was: null, part: 1, ground: 0, top: 0, deck: null, want: null, real: new THREE.Vector3(), roads: null });   // ground: how high the visitor's feet are, more than 0 on a bridge; top: how high they look out from the bridge they are on or on the way to or from; deck: the bridge they stand on; want: the one that goal() chose
       // roads is site/data/streets.json: for each square, [major, name, x, y, steps ...] in tenths of a metre
     const held = new Map(); canvas.addEventListener('pointerdown', e => held.set(e.pointerId, e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey ? { x: e.clientX, y: e.clientY } : null));
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => held.delete(e.pointerId));
@@ -28,13 +28,16 @@ export class StreetLevel {
 
   /** Where the button takes you: the nearest street, or a great bridge if that is nearer, seen lengthways, facing about the way the view faces now. */
   goal(x, y, az) {
-    const road = this.nearest(x, y), up = this.want = this.city.bridges.ledge(x, y, Math.min(150, road ? Math.hypot(road.x - x, road.y - y) : 150)), p = up ? { ...up } : road; if (!p) return null; if (Math.cos(p.az - az) < 0) p.az += Math.PI; return { x: p.x - Math.sin(p.az) * STAND, y: p.y + Math.cos(p.az) * STAND, az: p.az, h: (up ? up.h : 0) + EYE - 1.2, D: STAND, polar: 1.5 };
+    const road = this.nearest(x, y), up = this.want = this.city.bridges.ledge(x, y, Math.min(150, road ? Math.hypot(road.x - x, road.y - y) : 150)), p = up ? { ...up } : road; this.top = up ? up.h + EYE - 1.2 : 0; if (!p) return null; if (Math.cos(p.az - az) < 0) p.az += Math.PI; return { x: p.x - Math.sin(p.az) * STAND, y: p.y + Math.cos(p.az) * STAND, az: p.az, h: (up ? up.h : 0) + EYE - 1.2, D: STAND, polar: 1.5 };
   }
 
+  /** How far the visitor is on the way from the ground to the deck of a great bridge, 0 to 1, for hills.js. */
+  get aloft() { return this.eye && this.camera.position.distanceTo(this.controls.target) < LOW ? +!!this.deck : this.top ? THREE.MathUtils.clamp(this.controls.target.y / this.top, 0, 1) : 0; }
   /** Before each picture. `free` is false while the view follows something. Moves camera and target together; says whether anything moved. */
   step(dt, free) {
     const c = this.controls, cam = this.camera, t = c.target, D = cam.position.distanceTo(t), low = free && D < LOW; if (low !== this.on) { this.on = low; this.eye = null; this.turn = this.walk = 0; this.was = this.deck = null; if (!low) this.want = null; c.enablePan = !low; }
     if (!this.eye) this.ground = !free ? 0 : this.want && Math.hypot(this.want.x - t.x, this.want.y + t.z) < 60 ? this.want.h : D < 140 ? this.city.bridges.ledge(t.x, -t.z)?.h || 0 : 0;
+    if (this.eye ? this.deck : this.ground) this.top = this.ground + EYE - 1.2; else if (!this.want && t.y < 1) this.top = 0;
     if (!low) return false; c.enablePan = false; const k = 1 - Math.exp(-GLIDE * dt), turn = this.turn * k, walk = this.walk * k, s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(t)); this.turn -= turn; this.walk -= walk; if (Math.abs(this.turn) + Math.abs(this.walk) < .3) this.turn = this.walk = 0;
     if (this.eye && Math.hypot(t.x - this.at[0], t.z - this.at[1]) > 60) this.eye = this.was = null;   // set down somewhere else, not walked there
     if (D < STAND + 3) return this.stand(dt, s, turn, walk); this.eye = null;
