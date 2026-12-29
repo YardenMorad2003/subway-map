@@ -166,11 +166,39 @@ def citi_field():
 
 
 def ashe():
-    """Arthur Ashe Stadium: eight sides, stands of pale concrete, and since 2016 a white roof of cloth on steel posts of its own, clear of the stands. The outline is measured, the heights are by eye."""
-    p = np.array([(31.5, -71.4), (67.4, -56.1), (87.2, -4), (55.3, 67.6), (3.6, 87.6), (-68.2, 55.8), (-87.9, 4.9), (-56.2, -68.2), (-5.1, -88.4)]); p = np.array([(-5.1, -88.4), (67.4, -56.1), (87.2, -4), (55.3, 67.6), (3.6, 87.6), (-68.2, 55.8), (-87.9, 4.9), (-56.2, -68.2)]); b = Building('Arthur Ashe Stadium', 8698, 2209)
-    wall = W('cfd2d0', '3c5570', 'b9bebd', bay=8.6, floor=7.2, x=(.1, .9), y=(.3, .86), gloss=.7, deep=.8); white, steel = bare('eef0ef', .1), bare('c3c9cb', .2); inner = p * .93; b.prism(inner, 0, 30, wall, bare('8f9a9f')); b.prism(p * .985, 41, 45, W('e6e9e8', 'aab6bc', bay=7, floor=4, kind='net', every=4, thick=.07, shine=.2), False, bare('9aa3a7')); top = p * .5
-    for i in range(8): j = (i + 1) % 8; b.face([(*p[i] * .985, 45), (*p[j] * .985, 45), (*top[j], 50.5), (*top[i], 50.5)], white); b.prism(rect(*p[i] * .985, 2.6, 2.6, 22), 0, 41, steel, False)
-    b.flat(top, 50.5, white); return b
+    """Arthur Ashe Stadium: eight sides, stands on a foot of red panels, and since 2016 a white roof of cloth on steel of its own, clear of the stands; its middle, two halves that slide apart, lies some metres higher. Outline and heights of the roof are from the laser scan of 2017; the stands and the struts are by eye."""
+    p = np.array([(-5.1, -88.4), (67.4, -56.1), (87.2, -4), (55.3, 67.6), (3.6, 87.6), (-68.2, 55.8), (-87.9, 4.9), (-56.2, -68.2)]); b = Building('Arthur Ashe Stadium', 8698, 2209); cloth, steel = kit.style('white cloth', 'dedbd2', kind='solid', shine=.05), bare('dfe0dc', .1); red = W('b4654a', '4b4f52', 'cfc7ba', bay=8.6, floor=6.5, x=(.14, .86), y=(.16, .8), gloss=.5, deep=.8)
+    b.prism(p * .86, 0, 13, red, False); b.loft([(13, p * .85), (28, p * .915), (31, p * .915)], bare('b9bab4'), bare('565d62')); edge = p * .985; b.prism(edge, 37.6, 40.2, W('e6e6e0', '9aa4a8', bay=7, floor=2.6, kind='net', every=3, thick=.1, shine=.1), False, bare('8f9698'))
+    c = np.array([(20, 53), (-53, 23), (-19, -56), (52.5, -26)], float); m = (c + np.roll(c, -1, 0)) / 2; rim = np.array([c[0], m[0], c[1], m[1], c[2], m[2], c[3], m[3]]); low = [50.8, 51.6, 50.4, 52.7, 49.8, 50.6, 49.8, 52.7]; top = [54, 56.2, 54, 58.2, 53, 55.6, 53, 58.2]
+    out = np.array([p[3], p[4], p[5], p[6], p[7], p[0], p[1], p[2]]) * .985   # the corner of the outer edge that belongs to each point of the inner one
+    for i in range(8):
+        j = (i + 1) % 8; b.face([(*out[i], 40.2), (*out[j], 40.2), (*rim[j], low[j])], cloth); b.face([(*out[i], 40.2), (*rim[j], low[j]), (*rim[i], low[i])], cloth); b.face([(*rim[i], low[i]), (*rim[j], low[j]), (*rim[j], top[j]), (*rim[i], top[i])], steel)
+        a, e = out[i], out[j]; b.prism(rect(*a * .995, 2.4, 2.4, 22), 0, 38, steel, False)
+        for t in (.12, .37, .63, .88): q = a + (e - a) * t; s = a + (e - a) * (.5 + (t - .5) * .55); b.beam((*s * .88, 13), (*q * .985, 38), .9, steel)
+    along, across = (m[0] - m[2]) / 2, (m[1] - m[3]) / 2; mid = (m[0] + m[2]) / 2; z = lambda s, t: 62.8 - 6.9 * s * s - 4.6 * t * t + 2.2 * s * s * t * t; at = lambda s, t: (*(mid + along * s + across * t), z(s, t)); S_, T_ = np.linspace(-1, 1, 5), np.linspace(-1, 1, 7)
+    for s0, s1 in zip(S_, S_[1:]):
+        for t0, t1 in zip(T_, T_[1:]): q = [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)]; q = q if np.cross(np.subtract(q[1], q[0]), np.subtract(q[3], q[0]))[2] > 0 else q[::-1]; b.face(q[:3], cloth); b.face([q[0], q[2], q[3]], cloth)
+    return b
+
+
+def aquatics():
+    """The swimming and skating hall of 2008 in Flushing Meadows: one long roof like a wave, hung with cables from two leaning masts. Roof, wings and terrace are measured in the laser scan of 2017 and the photo of 2024; the walls below the roof are by eye."""
+    b = Building('Flushing Meadows Aquatics Center', 9510, 2420, -26); white, cream, steel = kit.style('hall roof', 'cfd1ce', kind='solid', shine=.1), W('e6dcc0', '6d7472', bay=9, floor=30, x=(.44, .56), y=(0, .97), gloss=.5, vary=.3, deep=.2), bare('ecebe6', .1)
+    U = [-74, -60, -48, -36, -24, -12, 0, 12, 24, 33, 42, 54, 63, 71]; H = [10.2, 10.4, 11.1, 12.1, 13.3, 14.8, 16.7, 18.5, 19.5, 19.7, 19.4, 18.1, 16.8, 15.5]; north = lambda u: 19.2 - (u + 73.5) * .0428; south = lambda u: -19.8 - (u + 75) * .0469
+    for k, ((u0, z0), (u1, z1)) in enumerate(zip(zip(U, H), list(zip(U, H))[1:])):
+        b.face([(u0, south(u0), z0), (u1, south(u1), z1), (u1, north(u1), z1), (u0, north(u0), z0)], white)
+        for f, way in ((south, 1), (north, -1)):
+            e = way * 1.2; q = [(u0, f(u0), z0 - 1), (u1, f(u1), z1 - 1), (u1, f(u1), z1), (u0, f(u0), z0)]; w = [(max(u0, -72.5), f(u0) + e, 0), (min(u1, 69.5), f(u1) + e, 0), (min(u1, 69.5), f(u1) + e, z1 - .9), (max(u0, -72.5), f(u0) + e, z0 - .9)]
+            b.face(q[::way], steel); b.face(w[::way], W('d9d3c2', '5f7076', bay=4, floor=5.5, x=(.06, .94), y=(.06, .94), gloss=.8, vary=.35) if way > 0 and 0 <= u0 < 54 else cream)
+    for u, z, way in ((U[0], H[0], 1), (U[-1], H[-1], -1)): q = [(u, north(u), z - 1), (u, south(u), z - 1), (u, south(u), z), (u, north(u), z)]; b.face(q[::way], steel); u -= way * -1.5; q = [(u, north(u) - 1.2, 0), (u, south(u) + 1.2, 0), (u, south(u) + 1.2, z - .9), (u, north(u) - 1.2, z - .9)]; b.face(q[::way], cream)
+    wing = W('b9ab92', '4c565b', bay=5.5, floor=6.9, x=(.2, .8), y=(.3, .7), gloss=.6, vary=.4, deep=.2); b.prism([(-5.6, 15), (64.4, 12.4), (64.4, 19.6), (4.6, 25), (4, 35.6), (-4.6, 36), (-5.6, 24)], 0, 13.8, wing)
+    b.prism([(-22, 16.5), (-5.6, 15.8), (-5.6, 28.6), (-28.6, 28.2)], 8.6, 9.6, steel, None, bare('a3a49f')); posts(b, (-26, 27), (-8, 27.4), 4, .3, 0, 8.6, steel); b.box(26, 17.3, 17, 3.6, 13.8, 17.4, bare('a7a9a6')); b.box(43, 16.8, 13, 3.4, 13.8, 17.8, bare('a7a9a6'))
+    b.prism([(-5, -23.5), (58, -26.4), (57, -31.4), (30, -31.6), (-5, -38)], 0, 4.6, W('a89a84', '4c565b', bay=5, floor=4.6, x=(.2, .8), y=(.2, .8), gloss=.5, vary=.4), bare('b7b2a6'))
+    for v in (5.6, -13.4):
+        foot, tip = (-5.5, v, 15.6), (-14.5, v, 39.6); b.beam(foot, tip, 1.1, steel)
+        for u, z in ((-49, 11.2), (-29.5, 12.9), (16, 18.9), (39, 19.7)):
+            for d in (-8.6, 0, 8.4): b.beam((tip[0], v, 38.8), (u, v + d - 1.6 * (u > 0), z), .16, steel)
+    return b
 
 
 def armstrong():
@@ -289,4 +317,4 @@ def island_hall():
 def buildings():
     b77 = tower('Building 77 (Brooklyn Navy Yard)', W('d3ccbd', '4b5a63', bay=3.4, floor=3.9, x=(.14, .86), y=(.3, .82), gloss=.85, deep=.3), side=lambda d, z, c: None, key='Building 77'); hotel_n = hotel('TWA Hotel, north wing', [(-38.8, 88.5), (-30.5, 89.), (-13.8, 86.8), (3.2, 81.), (19.2, 71.2), (36.5, 54.2), (47, 61.5), (36, 78.5), (27, 85.8), (17.2, 92.2), (-3.2, 100.8), (-24.8, 104.8), (-39.8, 105.)])
     hotel_s = hotel('TWA Hotel, south wing', [(-4., -98.), (8., -94.8), (25., -87.6), (34., -81.6), (44.9, -72.1), (51.4, -65.4), (61.5, -51.8), (48.6, -42.6), (40.4, -53.9), (34.3, -60.6), (21.6, -70.9), (12.4, -76.3), (-7.9, -83.3)])
-    return [refinery(), museum(), library(), clocktower(), weylin(), kings(), borough_hall(), *eggs(), citi_field(), ashe(), armstrong(), twa(), hotel_n, hotel_s, tower_queens_plaza(), hunters_library(), science(), terrace(), marine(), dock72(), brooklyn_tech(), b77, lga_tower(), hoboken(), island_hall()]
+    return [refinery(), museum(), library(), clocktower(), weylin(), kings(), borough_hall(), *eggs(), citi_field(), ashe(), armstrong(), aquatics(), twa(), hotel_n, hotel_s, tower_queens_plaza(), hunters_library(), science(), terrace(), marine(), dock72(), brooklyn_tech(), b77, lga_tower(), hoboken(), island_hall()]

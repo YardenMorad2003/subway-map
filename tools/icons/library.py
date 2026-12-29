@@ -3,8 +3,8 @@
 Known: outlines, steps and heights (the city's 3-D model and laser scan); what 500 Fifth Avenue is made of (landmark report LP-2427); the plan of the new roof on the library's
 branch at 455 Fifth Avenue (the city's photos of 2022 and 2024) and its height (56 m, by its architects). By eye: every colour, how windows are grouped, the slope of that roof, the arches and round windows of 10 East 40th Street."""
 import numpy as np
-from kit import NAMES, circle, modelled, style
-from midtown_east import DARK, GLASS, OLD, block, ledged, sided, solid, tower, trimmed
+from kit import NAMES, Building, circle, modelled, rect, style
+from midtown_east import DARK, GLASS, GRID, OLD, block, ledged, sided, solid, tower, trimmed
 from ornament import Front, grown, ledge
 
 HELD = {}
@@ -33,7 +33,7 @@ def hip(b, x0, x1, y0, y1, low, high, ridge, look, cap=None):
 def fifth_500():
     """Buff brick, windows in pairs between piers. In the middle of the south front, over the door on Fifth Avenue and down the bare north wall dark grey terra cotta runs up in unbroken stripes; every step ends in a pleated crest."""
     buff, dark = '9c876a', '47474a'; pairs = wall('500 fifth', buff, '23282d', .93, bay=1.75, floor=3.6, x=(.12, .9), y=(.24, .8), every=2, thick=.22, gloss=.6, vary=.7, deep=.3); stripes = wall('500 fifth stripes', buff, '1f2327', dark, bay=2.15, floor=3.6, x=(.2, .8), y=(.26, .84), gloss=.6, vary=.6, deep=.4)
-    crest, bare, grey = wall('500 fifth crest', 'ab987c', '6d604d', '6d604d', bay=.95, floor=9., x=(.55, 1.), y=(0, 1), gloss=.1, vary=0.), solid('500 fifth north', buff), solid('500 fifth channel', dark); foot = wall('500 fifth foot', 'a59a85', '23282b', '76877b', bay=5.4, floor=4.4, x=(.13, .87), y=(.2, .88), gloss=.8, vary=.4, deep=.4)
+    crest, bare, grey = wall('500 fifth crest', 'ab987c', '6d604d', '6d604d', bay=.95, floor=9., x=(.55, 1.), y=(0, 1), gloss=.1, vary=0.), wall('500 fifth north', buff, '8d7a60', bay=3.1, floor=7.2, x=(.0, .46), y=(0, 1), gloss=.02, vary=.12), solid('500 fifth channel', dark); foot = wall('500 fifth foot', 'a59a85', '23282b', '76877b', bay=5.4, floor=4.4, x=(.13, .87), y=(.2, .88), gloss=.8, vary=.4, deep=.4)
 
     def look(z, n, c, low, high, area):
         if not upright(n): return None
@@ -82,6 +82,19 @@ def west_40th_8():
     b = sided(modelled('8 West 40th Street', 1016048, lambda z, n, c, low, high, area: False if z > 77.1 else None if not upright(n) else stone if z < 13.5 or z > 68 else brick, cuts=[13.5, 68, 77])); ledge(b, block(-9.7, 9.7, -13.4, 13.3), 76.2, 1.1, .7, solid('8 west 40th cornice', '9a8d7a')); hip(b, -9.9, 9.9, -13.6, 13.5, 77.3, 88.8, (0, -4.5, 4, .5), tile); return b
 
 
+def grill():
+    """The restaurant behind the library, 1995: glass doors behind a trellis of wood and woven aluminium with vines, 18 feet high (so its architects). On its roof, and beside it on the terrace, the white canopies that the city's photos of 2016 and 2018 show, in their places; they are gone in winter. How they are held up, the pattern of the trellis and the colours are by eye."""
+    b = Building('Bryant Park Grill', -2781.7, 2575, GRID); at = lambda px, py: (px * .12 - 48.5, 57.7 - py * .12)   # px, py: places in a cutting of the photo, 12 cm to a pixel
+    door = wall('grill doors', '5d5344', '2b2f2c', '4a4338', bay=1.35, floor=3.9, x=(.1, .9), y=(.06, .9), every=3, thick=.16, gloss=.6, vary=.4, deep=.3); vines = wall('grill vines', '69675a', '3d5230', '69675a', bay=.34, floor=.34, x=(.12, 1.), y=(.12, 1.), gloss=.03, vary=.9); deck = solid('grill deck', '7d7466'); cloth = solid('grill cloth', 'c9c6bd'); steel = solid('grill steel', '6d6f6d'); trellis = wall('grill arbour', '35524a', '24382f', None, bay=.6, floor=30., x=(.3, 1.), y=(0, 1), shine=.31, gloss=.05, vary=.2)
+    b.prism(rect(0, 0, 15.6, 32.4), 0, 3.9, door, False); b.prism(rect(0, 0, 16.4, 33.2), 3.9, 6.3, vines, False); b.flat(rect(0, 0, 16.4, 33.2), 5.6, deck)
+    b.box(3.9, -.3, 6.4, 10.2, 5.6, 8.5, steel); b.face([(1.3, 10.3, 7.8), (6.7, 10.3, 7.8), (6.7, 16.5, 8.5), (1.3, 16.5, 8.5)], trellis)   # not level, or the coolers of on_roofs.py would stand on it
+    def canopy(px, py, low, w=3.4):
+        x, y = at(px, py); q = rect(x, y, w, w); [b.face([(*q[i], low), (*q[(i + 1) % 4], low), (x, y, low + .9)], cloth) for i in range(4)]; b.prism(circle(x, y, .06, 3), 0 if low < 5 else 5.6, low + .1, steel, False)
+    for px, py in ((368, 381), (375, 411), (403, 411), (354, 441), (382, 441), (354, 470), (382, 470), (354, 497), (382, 497), (354, 525), (382, 525), (411, 525), (354, 553), (382, 553), (411, 553), (357, 582), (387, 582), (415, 582)): canopy(px, py, 7.9)
+    for px, py in ((344, 10), (342, 38), (342, 66), (345, 94)): canopy(px, py, 2.9)
+    return b
+
+
 BRICK = dict(bay=1.8, floor=3.6, x=(.18, .82), y=(.26, .8), gloss=.6, vary=.7, deep=.3)
 # wall, then what wears it: city's number, name, height of the stone below. Which is brick and which stone, and all colours, are by eye; no two neighbours are alike
 HOUSES = [
@@ -107,6 +120,6 @@ def glass():
 
 
 def buildings():
-    first = [fifth_500(), east_40th_10(), fifth_455(), west_40th_8()]; all_ = first + [ledged(b) for b in houses() + glass()]
+    first = [fifth_500(), east_40th_10(), fifth_455(), west_40th_8()]; all_ = first + [ledged(b) for b in houses() + glass()] + [grill()]
     for b in all_: b.thrifty = b not in first[:2]
     return all_

@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 
-RAW = os.environ.get('PHOTO_WORK', '/tmp/w'); W = RAW + '/walls'; KEYS = ('ny2019', 'ny2022', 'ny2024'); KX, KY = 84478, 111049; HOST = 'https://planetarycomputer.microsoft.com/api/'
+RAW = os.environ.get('PHOTO_WORK', '/tmp/w'); W = RAW + '/walls'; KEYS = ('ny2015', 'ny2019', 'ny2021', 'ny2022', 'ny2024', 'nj2022', 'nj2023', 'nj2025'); KX, KY = 84478, 111049; HOST = 'https://planetarycomputer.microsoft.com/api/'
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', GDAL_HTTP_MULTIPLEX='YES', CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif', GDAL_HTTP_MAX_RETRY='5', GDAL_HTTP_RETRY_DELAY='1')
 
 
