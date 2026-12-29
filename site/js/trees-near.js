@@ -15,8 +15,8 @@ import { breath } from './helper.js';
 import { BARE, BLOCKS, BLOOM, FENCE, GROWN, HOOPS, IVY, LEAST, LITTER, NEEDLE, PLANTS, ROUGH, SHEETS, SMOOTH } from './tree-shapes.js';
 
 export { IVY, LITTER, NEEDLE };
-const table = [   // width, height and middle of the crown (in half crowns), and its green
-  [1.08, .95, 1.62, .092, .134, .043], [1.08, 1.3, 1.92, .080, .120, .042], [.86, 1.2, 1.62, .066, .118, .036], [.68, 1.5, 1.85, .090, .134, .042], [1.12, 1.08, 1.68, .082, .137, .040], [1.05, 1.12, 1.55, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
+const table = [   // width, height and middle of the crown (in half crowns), and its green; height and middle together must stay what tools/trees/canopy.py has (HIGH), or measured trees change their height
+  [1.18, .85, 1.72, .092, .134, .043], [1.12, 1.3, 1.92, .080, .120, .042], [.80, 1.28, 1.54, .066, .118, .036], [.60, 1.5, 1.85, .090, .134, .042], [1.2, 1.08, 1.68, .082, .137, .040], [.98, 1.22, 1.45, .078, .126, .038], [.7, 1.7, 1.75, .055, .110, .062], [1.02, .88, 1.35, .088, .132, .044]];
 export const FALL = ['.50, .33, .040', '.38, .20, .035', '.40, .25, .045', '.21, .105, .035', '.33, .055, .022', '.46, .24, .035', '.60, .41, .030', '.48, .33, .035', '.30, .095, .030', '.45, .26, .040', '.30, .040, .022', '.40, .15, .030', '.05, .10, .06', '.05, .10, .06', '.34, .085, .035', '.44, .21, .04'];   // two colours for each kind, between which its trees and leaves vary
 /** 0 for someone in the street, 1 for a camera high above the trees. */
 export const ALOFT = 'float aloft() { return smoothstep(8., 55., cameraPosition.y); }';
@@ -106,6 +106,8 @@ export class NearTrees {
         bool wood = sheet >= ${ROUGH} && sheet <= ${SMOOTH}, spray = !wood; vec3 mirror = vec3(fract(own * 23.) < .5 ? 1. : -1., 1., 1.), eye = cameraPosition - modelMatrix[3].xyz - vec3(0., lift, 0.); float far = distance(eye, vec3(tree.x, mid, tree.y)), keep = clamp(uFull / far, ${LEAST.toFixed(2)}, 1.), rank = face.w;
         float shown = clamp(rank < 0. ? (.1 - rank * .9 - keep) * 10. : (keep - rank * .9) * 10., 0., 1.), grown = spray ? shown * min(inversesqrt(keep), ${GROWN}) : shown, pick = fract(dot(hub, vec3(17.3, 9.1, 23.7)));
         vec2 season = autumn(sort, own, uFall); if (sheet == ${IVY}) { season = vec2(0.); grown = tree.z > 4. && fract(own * 37.) < .10 ? shown : 0.; } else if (sheet < ${ROUGH} && fract(pick * 7.3) < season.y * .75) sheet = ${BARE};
+        if (sheet < ${ROUGH} && sort != ${NEEDLE}) { float luck = fract(own * 53.), way = own * 211., reach = length(hub.xz) + .001, toward = dot(hub.xz, vec2(cos(way), sin(way))) / reach;   /* made up: one tree in five has a gap in its crown, where a limb was lost or a neighbour stood, and one in nine a dead branch or two with bare twigs */
+          if (luck < .20 && toward > .62 - .2 * fract(own * 7.9) && hub.y > -.5 + fract(own * 3.3) && reach > .3) { if (luck < .11 && fract(pick * 5.1) < .5) sheet = ${BARE}; else grown = 0.; } }
         vec3 at = hub * mirror; at.xz *= wood && hub.y < -1. ? 1. : 1. + .13 * sin(hub.y * 2.6 + own * 90.) * smoothstep(-1., -.4, hub.y); if (spray) at *= 1. - .10 * (max(grown, 1.) - 1.) * step(-.9, hub.y);   // larger sprays move inwards, or the crown would swell; and no two crowns bulge alike
         at.xz = turn * at.xz * uKind[sort].x * build(own).x * big; at.y = at.y < -1. ? (at.y + 2.) * foot : foot + (at.y + 1.) * .5 * (top - foot); at.xz += tree.xy;
         vec3 out3 = position * mirror * big, look = eye - at; float close = length(look); vec3 f = face.xyz * mirror; f.xz = turn * f.xz; float facing = spray ? abs(dot(f, look)) / close : 1.;
