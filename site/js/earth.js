@@ -117,7 +117,7 @@ export class Earth {
   }
   /** Where in our own coarser photos a piece lies that a state's photo shows: { url, sx, sy, side }, or undefined. Not on phones, which would have to open a large sheet for it. */
   near(west, north, size) {
-    if (!SMALL) for (const { from, sheets } of this.levels) if (from) { const wide = 2000 * 4 ** from, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; if (sheets.has(k)) return { url: `${this.base}p/${from}/${k}.webp`, sx: (west - I * wide) / wide * 2048, sy: ((J + 1) * wide - north) / wide * 2048, side: size / wide * 2048 }; }
+    if (!SMALL) for (const { from, sheets } of this.levels) if (from) { const wide = 2000 * 4 ** from, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; if (sheets.has(k)) return { url: `${this.base}p/${from}/${k}.webp`, sx: (west - I * wide) / wide * 2048, sy: ((J + 1) * wide - north) / wide * 2048, side: size / wide * 2048, wait: from > 1 ? 6000 : 1500 }; }
   }
   load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo, near;

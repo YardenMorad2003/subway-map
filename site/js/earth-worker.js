@@ -136,8 +136,8 @@ onmessage = async ({ data: j }) => {
   if (j.tight === 'etc') most = 90;
   try {
     const { live, under: zoom, url, photo, lean, near } = j, main = live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url);
-    /** The federal photo below a state's, for its green. That site is slow on some days: a second and a half after the state's own tiles are there, our own coarser copy does (`near`, a piece of a sheet). */
-    const below = () => { const all = tiles(TILES, [...live.slice(0, 3), zoom]); return near ? Promise.race([all, main.then(() => new Promise(ok => setTimeout(ok, 1500, null)))]).catch(() => main.then(() => null)) : all; };
+    /** The federal photo below a state's, for its green. That site is slow on some days: a second and a half after the state's own tiles are there, our own coarser copy does (`near`, a piece of a sheet); after six seconds where that is so coarse that roofs turn green, too. */
+    const below = () => { const all = tiles(TILES, [...live.slice(0, 3), zoom]); return near ? Promise.race([all, main.then(() => new Promise(ok => setTimeout(ok, near.wait, null)))]).catch(() => main.then(() => null)) : all; };
     [j.list, , j.over, j.under] = await Promise.all([main, url && file(url), live && (url ? newer(url.replace(/0\/[^/]*$/, 'new.json'), live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
     if (lean) { for (const o of j.over) if (o.moved) j.list.push(...o.moved); j.over = j.over.filter(o => !o.moved); }
     // Where the city's photo ends, its tiles are PNG files with clear parts, all others JPEG. The state's photo goes on from there; it has no level as fine as the city's finest, where the next one shows instead.
