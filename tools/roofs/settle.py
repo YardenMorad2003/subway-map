@@ -37,6 +37,26 @@ def near(x, y, gone, may):
     return out
 
 
+def boxes(raw, top):
+    """The machines of a square, d/ and tops.json: x, y, half width, half depth, angle, height; metres."""
+    from on_roofs import unpack
+    out = [np.zeros((0, 6))]
+    if raw: D = unpack(raw); t = [v.astype(float) for v in D['T']]; of = np.repeat(np.arange(D['B']), D['many']); out.append(np.stack([(D['start'][of, 0] + t[1]) / 10, (D['start'][of, 1] + t[2]) / 10, t[3] / 5, np.where(t[4] > 0, t[4], t[3]) / 5, t[5] / 256 * np.pi, t[6] / 10], 1)[t[0] < 255])
+    n = int(np.frombuffer(top[:4], '<u4')[0]) if top else 0
+    if n: u = np.frombuffer(top, np.uint8, offset=4).reshape(-1, n).astype(float); out.append(np.stack([(u[2] + u[3] * 256) / 10, (u[4] + u[5] * 256) / 10, u[6] / 5, np.where(u[7] > 0, u[7], u[6]) / 5, u[8] / 256 * np.pi, u[9] / 10], 1))
+    return np.concatenate(out)
+
+
+def within(x, y, B):
+    """For every place the machine that it stands in, or -1."""
+    from scipy.spatial import cKDTree
+    out = np.full(len(x), -1)
+    if not len(B) or not len(x): return out
+    n = min(8, len(B)); q = cKDTree(B[:, :2]).query(np.stack([x, y], 1), k=n)[1].reshape(len(x), n)
+    for a in range(n): b = B[q[:, a]]; dx, dy, c, s = x - b[:, 0], y - b[:, 1], np.cos(b[:, 4]), np.sin(b[:, 4]); out = np.where((out < 0) & (np.abs(dx * c + dy * s) < b[:, 2]) & (np.abs(dy * c - dx * s) < b[:, 3]), q[:, a], out)
+    return out
+
+
 def fewer_tops(raw, gone):
     n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n) if n else None
     if not n: return raw, 0
@@ -45,27 +65,34 @@ def fewer_tops(raw, gone):
 
 if __name__ == '__main__':
     site = sys.argv[1]; gone = {k: np.frombuffer(unzip(v), '<u2').reshape(-1, 2) / 10 for k, v in json.load(open(HERE + '/gone.json')).items()}; lost = 0
+    tops = json.load(open(f'{site}/tops.json')); live = {}
+    for f in sorted(glob.glob(f'{site}/u/*_*.json')):   # a small box with a plant, a parasol or a pergola of its size in it is that plant: buildings drawn since have boxes in slightly other places than gone.json says
+        name = f'{site}/d/{os.path.basename(f)}'; d = json.load(open(name)) if os.path.exists(name) else {}
+        for k, v in json.load(open(f)).items():
+            c = columns(unzip(v)); live_ = c['kind'] < 4; x, y, r, h = c['x'][live_] / 10, c['y'][live_] / 10, np.maximum(c['a'], c['b'])[live_] / 10, c['h'][live_] / 20; B = boxes(unzip(d[k]) if k in d else b'', unzip(tops[k]) if k in tops else b''); q = within(x, y, B); b = B[q] if len(B) else np.zeros((len(x), 6)); ok = (q >= 0) & (b[:, 2:4].max(1) < np.minimum(2.2 * r + .3, 3.2)) & (b[:, 5] < h + 1.2)
+            if ok.any(): live[k] = B[np.unique(q[ok]), :2]
+    for k, v in live.items(): gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), v])
+    for a, b, r in BARE:
+        k = f'{a // CELL}_{b // CELL}'; raw = unzip(tops.get(k, packed(bytes(4)))); n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n or 1).astype(int); p = np.stack([u[2] | u[3] << 8, u[4] | u[5] << 8], 1) / 10 if n else np.zeros((0, 2))
+        gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), p[np.hypot(p[:, 0] - a % CELL, p[:, 1] - b % CELL) < r]])
     for f in sorted({f'{site}/d/{int(k.split("_")[0]) // 3}_{int(k.split("_")[1]) // 3}.json' for k in gone}):
         if not os.path.exists(f): continue
         d = json.load(open(f)); was = lost
         for k in d:
             if k in gone and len(gone[k]): raw, n = fewer(unzip(d[k]), gone[k]); lost += n; d[k] = packed(raw) if n else d[k]
         if lost > was: json.dump(d, open(f, 'w'), separators=(',', ':'))
-    tops = json.load(open(f'{site}/tops.json')); was = lost
-    for a, b, r in BARE:
-        k = f'{a // CELL}_{b // CELL}'; raw = unzip(tops.get(k, packed(bytes(4)))); n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n or 1).astype(int); p = np.stack([u[2] | u[3] << 8, u[4] | u[5] << 8], 1) / 10 if n else np.zeros((0, 2))
-        gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), p[np.hypot(p[:, 0] - a % CELL, p[:, 1] - b % CELL) < r]])
+    was = lost
     for k in tops:
         if k in gone and len(gone[k]): raw, n = fewer_tops(unzip(tops[k]), gone[k]); lost += n; tops[k] = packed(raw) if n else tops[k]
     if lost > was: json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':'))
-    print(lost, 'boxes were plants, parasols or pergolas'); R = Roofs(site); moved = left = all_ = 0
+    print(lost, 'boxes were plants, parasols or pergolas'); R = Roofs(site); moved = left = all_ = machines = 0
     for f in sorted(glob.glob(f'{site}/u/*_*.json')):
         d = json.load(open(f)); changed = False
         for k, v in d.items():
             i, j = map(int, k.split('_')); raw = unzip(v); c = columns(raw); own, fit = R.square(i, j); P, S = c['P'], c['S']
             def which(x, y): return own[np.clip((y / .5).astype(int), 0, CELL * 2 - 1), np.clip((x / .5).astype(int), 0, CELL * 2 - 1)]
             def roof(x, y, r): return np.where(fit[r, 0] != 0, fit[r, 0] + fit[r, 1] * x + fit[r, 2] * y, 0)
-            x, y = c['x'] / 10, c['y'] / 10; r = which(x, y); z = roof(x, y, r); keep = (z > 4) & (np.abs(fit[r, 1:]).max(1) < .36); up = np.where(c['kind'] >= 9, .16, 0); new = z + up; shift = np.abs(new * 10 - c['z']); moved += int((keep & (shift > .6)).sum()); left += int((~keep).sum()); all_ += P
+            x, y = c['x'] / 10, c['y'] / 10; r = which(x, y); z = roof(x, y, r); in_ = within(x, y, boxes(R.raw(i, j) and unzip(R.raw(i, j)), unzip(tops[k]) if k in tops else b'')) >= 0; machines += int(in_.sum()); keep = ~in_ & (z > 4) & (np.abs(fit[r, 1:]).max(1) < .36); up = np.where(c['kind'] >= 9, .16, 0); new = z + up; shift = np.abs(new * 10 - c['z']); moved += int((keep & (shift > .6)).sum()); left += int((~keep).sum()); all_ += P
             corner = np.r_[0, np.cumsum(c['ring'])]; first = np.r_[0, np.cumsum(c['rings'])]; sz, sk, lean = [], [], []
             for s in range(S):
                 a, b = corner[first[s]], corner[first[s] + 1]; x, y = c['X'][a:b] / 10, c['Y'][a:b] / 10; X, Y = np.r_[x * .8 + x.mean() * .2, x.mean()], np.r_[y * .8 + y.mean() * .2, y.mean()]; r = which(X, Y); h = roof(X, Y, r); q = int(np.argsort(h)[len(h) // 2]); g = fit[r[q], 1:]; g = g if np.abs(g).max() < .62 else np.zeros(2); sz.append(h[q] + g[0] * (x[0] - X[q]) + g[1] * (y[0] - Y[q])); sk.append(h[q] > 4); lean.append(np.round(g * 200 + 128))   # it lies on the roof under the middle one of its corners, and falls with it
@@ -76,4 +103,4 @@ if __name__ == '__main__':
             d[k] = packed(np.array([keep.sum(), sk.sum(), rk.sum(), ck.sum()], '<u4').tobytes() + b''.join(e[n][:, keep].tobytes() if n != 'z' else two(new[keep] * 10) for n in ('kind', 'x', 'y', 'z', 'a', 'b', 'turn', 'h')) + e['tone'][keep].tobytes()
                 + (b''.join(e[n][:, sk].tobytes() if n != 'Z' else two(sz[sk] * 10) for n in ('Kind', 'Z', 'Turn', 'rings')) + e['Tone'][sk].tobytes() + one(lean[sk, 0]) + one(lean[sk, 1]) + e['ring'][:, rk].tobytes() + e['X'][:, ck].tobytes() + e['Y'][:, ck].tobytes() if S else b''))
         if changed: json.dump(d, open(f, 'w'), separators=(',', ':'))
-    print(all_, 'things on roofs,', moved, 'got another height,', left, 'no longer stand on a roof and are left out')
+    print(all_, 'things on roofs,', moved, 'got another height,', left, 'no longer stand on a roof or', f'({machines})', 'stand in a machine and are left out')

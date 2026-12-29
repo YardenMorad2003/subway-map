@@ -4,7 +4,7 @@ usage: python3 tools/roofs/summer.py site/data [PROCESSES] [all]      after summ
 
 In this photo tall buildings lean. How far is found from the picture itself: the outlines of the roofs, moved by lean x height, must fall on its edges; then each building may move a little more on its own.
 A roof is only read where no taller building hides it. Green = greener than red and blue, and bright in the infrared. Even patches of 12 square metres and more are lawns; smaller ones that the laser scan of 2017 saw standing up are plants.
-Green that goes on beyond the edge of the roof is a street tree and is left out.
+Green that goes on beyond the edge of the roof is a street tree and is left out, and so is what grew on empty lots where a newer house stands today.
 """
 import os
 import pickle
@@ -145,6 +145,17 @@ def white(x, y, w, h):
     return unary_union([Polygon((c[:, 0] + .5) / 5 + (x, y)).buffer(.1).simplify(.12) for c in cs if len(c) > 5 and cv2.contourArea(c) / 25 > .8])
 
 
+def lines(im):
+    """How strongly light and dark change from place to place: edges of roofs, whatever the light."""
+    g = np.log(cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32), (0, 0), 1) + 20); return cv2.GaussianBlur(np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)), (0, 0), 1.5)
+
+
+def there(p):
+    """Did this roof look alike in the city's photos of 2018 and 2022? If not, the house is newer than the summer photo, and the green is what grew on the empty lot."""
+    lo, hi = p.min(0) - 3, p.max(0) + 3; w, h = np.minimum(np.ceil((hi - lo) / .3), 900).astype(int); m = np.zeros((h, w), np.uint8); cv2.fillPoly(m, [np.round((p - (lo[0], hi[1])) / (.3, -.3)).astype(np.int32)], 1); a, b = (lines(area(y, 19, lo[0], hi[1], w, h, .3))[m > 0] for y in ('18', '22'))
+    return len(a) > 50 and np.corrcoef(a, b)[0, 1] > .22
+
+
 def solve(o, i, j):
     """Lawns [rings, height, colour, sure] and plants [x, y, height of the roof, radius, height, colour, sure]; `sure`: how far away it was in the photo (x, y), how green, bright, infrared and greener than red, the part that is seen, the size of the whole patch."""
     own, back, d, L, x0, y0 = o['own'], o['back'], o['d'], o['L'], i * CELL, j * CELL; f = cv2.GaussianBlur(back, (0, 0), .5).astype(np.float32); b, g, r, n_ = (f[..., k] for k in range(4)); ex, V = (2 * g - r - b) / (b + g + r + 1), (b + g + r) / 3
@@ -153,6 +164,12 @@ def solve(o, i, j):
     F = o['fit'][own].astype(np.float32); at = (np.arange(N, dtype=np.float32) + .5) / 2; tall = scan(i, j) - (F[..., 0] + F[..., 1] * at[None] + F[..., 2] * at[:, None]); known = np.isfinite(tall) & (F[..., 0] != 0)   # above the roof as it is drawn
     v, w_ = tall[known], own[known]; order = np.lexsort((v, w_)); v, w_ = v[order], w_[order]; first = np.searchsorted(w_, np.arange(len(L) + 2)); base = np.array([v[(a + b) // 2] if b > a + 30 else np.nan for a, b in zip(first[:-1], first[1:])], np.float32); of = {}   # the drawn height may be a little off: the middle height of what the laser saw there is the roof
     for q in np.flatnonzero(np.isfinite(base)): of.setdefault(L[q - 1][3], []).append(base[q])
+    own_ = {k: float(np.median(v)) for k, v in of.items()}; at_ = {k: None for k in own_}; hill = {}   # houses that the scan of 2017 saw at the height they are drawn; others are newer, and then the photo shows an empty lot with weeds. The scan counts from the sea and the map is flat, so the neighbours say how high the ground is
+    for q in range(1, len(L) + 1):
+        k = L[q - 1][3]
+        if k in own_ and at_[k] is None: at_[k] = L[q - 1][0].mean(0) // 125; hill.setdefault(tuple(at_[k]), []).append(own_[k])
+    def ground(c, wide=1): v = [h for a in range(-wide, wide + 1) for b in range(-wide, wide + 1) for h in hill.get((c[0] + a, c[1] + b), [])]; return np.median(v) if len(v) > 9 or wide > 3 else ground(c, wide + 1)
+    fair = {k: abs(own_[k] - ground(at_[k])) < 4.5 for k in own_}; stood = {q: fair[L[q - 1][3]] for q in range(1, len(L) + 1) if L[q - 1][3] in own_}
     base = np.array([base[q] if np.isfinite(base[q]) or not q else np.median(of[L[q - 1][3]]) if L[q - 1][3] in of else 0 for q in range(len(L) + 1)], np.float32); over = tall - base[own]
     over = np.where(known & (over > -3) & (over < 14), over, 0)
     top = np.r_[0, [r[1] for r in L]][own]; m = (yes & (F[..., 0] != 0) & (top > 4.5) & (top < 330)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, ONE) & (own > 0); lawn, shrub = [], []
@@ -166,6 +183,12 @@ def solve(o, i, j):
         if rim.sum() > 3:
             q = int(ids[c.argmax()]) - 1; yy, xx = np.nonzero(rim); on = raw[np.clip(np.round(yy + Y + d[q][1]).astype(int), 0, N - 1), np.clip(np.round(xx + X + d[q][0]).astype(int), 0, N - 1)].sum() / max((cv2.dilate(all_.astype(np.uint8), np.ones((5, 5), np.uint8)) - all_).sum(), 1)
             if on > (.12 if size_ < 1600 else .35): continue
+        for q, cnt in zip(ids, c):
+            if q == 0 or q in stood: continue
+            plain = size_ > 240 and cnt > 40 and L[q - 1][1] > 8 and ex[box][all_].mean() > .095 and (n_[box][all_] / (r[box][all_] + 1)).mean() > 2.1 and (g[box][all_] / (r[box][all_] + 1)).mean() > 1.07   # far out there is no scan at hand, and many shingle roofs are greenish: only what is plainly a plant
+            if plain: stood[q] = bool(there(L[q - 1][0]))
+        all_ = all_ & np.isin(O, [q for q in ids if stood.get(q)]); ids, c = np.unique(O[all_], return_counts=True)
+        if all_.sum() < .4 * size_: continue
         how = lambda e: (float(ex[box][e].mean()), float(V[box][e].mean()), float((n_[box][e] / (r[box][e] + 1)).mean()), float((g[box][e] / (r[box][e] + 1)).mean()))
         high = over[box]; low = all_ & (high < .6) if known[box].any() else all_; wide = size_ > 1200 and low.sum() > .55 * size_
         if wide: low = all_ & (high < 1.5)
