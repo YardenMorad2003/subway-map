@@ -158,13 +158,13 @@ export class Things {
     const ms = performance.now(), dark = shared.uDay.value < .7, e = this.eye?.position, [u, v] = e ? [e.x, -e.z] : [x, y], near = e && e.y > 460 ? 0 : 480, reach = dark ? D * .7 + 700 : 0, gap = (i, j, x, y) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); this.gleam.uniforms.uFar.value = (this.small ? 1300 : 2200) + D * .5;
     const lo = (a, b) => Math.floor(Math.min(a - near, b - reach) / CELL), hi = (a, b) => Math.floor(Math.max(a + near, b + reach) / CELL);
     for (let i = lo(u, x); i <= hi(u, x); i++) for (let j = lo(v, y); j <= hi(v, y); j++) {
-      const k = i + '_' + j; if (!this.files.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;
+      const k = i + '_' + j; if (!this.files.has(k) && !this.extra.has(k) || gap(i, j, u, v) >= near && gap(i, j, x, y) >= reach) continue;   // squares of the suburbs have no file, only what their streets worked out
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = ms; if (c.glow) c.glow.visible = dark;
     }
     for (const [k, c] of this.cells) if (c.used < ms) { if (c.glow) c.glow.visible = false; if (this.cells.size > (this.small ? 2 : 16)) { this.cells.delete(k); c.dead = true; this.unlight(c); } }
   }
   load(k, i, j) {
-    const c = { used: 0, i, j, n: 0 }, own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
+    const c = { used: 0, i, j, n: 0 }; if (!this.files.has(k)) { Promise.resolve().then(() => { if (!c.dead) this.fill(c, new Uint8Array(0), this.extra.get(k)); }); return c; } const own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
     p.then(all => Promise.all([k, k + 'n', k + 'z'].map(q => all[q] ? unzip(all[q]) : null))).then(([b, names, zone]) => { if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
   /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */
