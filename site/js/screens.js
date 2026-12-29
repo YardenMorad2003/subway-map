@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { AIR, light } from './light.js';
 import { floored, shared } from './railway.js';
 import { made } from './maker.js';
-import { sheet } from './drawn.js';
+import { sheet } from './sheets.js';
 import { handOver } from './unpack.js';
 
 const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7., 8., 10., 14., 15.), ELSE[12] = float[12](0., 2., 1., 11., 4., 5., 6., 7., 8., 9., 13., 15.);   // which names suit a picture

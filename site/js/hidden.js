@@ -8,27 +8,43 @@ const LEVELS = [[2.5, 1.25, 250], [5, 2.5, 830], [10, 5, 1700]];   // metres to 
 const OPEN = /\barch\b/i;   // drawn towers one can look through
 export const FINE = 1600, UNIT = 2;   // the raster that lows() reads: steps to a square's side, and metres to a number
 
+/** Where a line at height y crosses an outline, from left to right in CUTS; says how many places there are. */
+export let CUTS = new Float64Array(512);
+export function crossed(X, Y, y) {
+  const m = X.length; let n = 0; if (m > CUTS.length) CUTS = new Float64Array(m * 2);
+  for (let q = 0; q < m; q++) { const e = q + 1 === m ? 0 : q + 1, a = Y[q], b = Y[e]; if (a > y !== b > y) { const x = X[q] + (X[e] - X[q]) * (y - a) / (b - a); let i = n++; while (i && CUTS[i - 1] > x) { CUTS[i] = CUTS[i - 1]; i--; } CUTS[i] = x; } } return n;
+}
 /** Marks a roof on the raster: X, Y in dm from the square's corner, `low` its lowest edge in dm. */
 export function fill(fine, X, Y, low) {
-  const m = X.length, k = CELL * 10 / FINE, h = Math.min(255, Math.floor(low / UNIT / 10)); if (h < 1) return; let y0 = Infinity, y1 = -Infinity; for (const y of Y) { if (y < y0) y0 = y; if (y > y1) y1 = y; } const cuts = [];
+  const k = CELL * 10 / FINE, h = Math.min(255, Math.floor(low / UNIT / 10)); if (h < 1) return; let y0 = Infinity, y1 = -Infinity; for (const y of Y) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
   for (let r = Math.max(0, Math.ceil(y0 / k - .5)); r < FINE && (r + .5) * k <= y1; r++) {
-    const y = (r + .5) * k; cuts.length = 0; for (let q = 0; q < m; q++) { const e = q + 1 === m ? 0 : q + 1; if (Y[q] > y !== Y[e] > y) cuts.push(X[q] + (X[e] - X[q]) * (y - Y[q]) / (Y[e] - Y[q])); } if (cuts.length > 2) cuts.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < cuts.length; i += 2) for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)), at = r * FINE; c < FINE && (c + .5) * k <= cuts[i + 1]; c++) if (fine[at + c] < h) fine[at + c] = h;
+    const n = crossed(X, Y, (r + .5) * k), cuts = CUTS;
+    for (let i = 0; i + 1 < n; i += 2) { const to = cuts[i + 1]; for (let c = Math.max(0, Math.ceil(cuts[i] / k - .5)), at = r * FINE; c < FINE && (c + .5) * k <= to; c++) if (fine[at + c] < h) fine[at + c] = h; }
   }
 }
 /** The maps of LEVELS, from a raster. */
 export function lows(fine) {
   const out = []; let from = fine, n = FINE;
   for (let level = 0; level < LEVELS.length; level++) {
-    const h = n >> 1, rows = new Uint8Array(n * h), wide = new Uint8Array(h * h);   // the least of 4 x 4 steps: the 2 x 2 of the new step, and one more on each side
-    for (let y = 0; y < n; y++) for (let x = 1, at = y * n + 1; x < h - 1; x++) { const p = at + x * 2 - 2; rows[y * h + x] = Math.min(from[p], from[p + 1], from[p + 2], from[p + 3]); }
-    for (let y = 1; y < h - 1; y++) for (let x = 1, p = (y * 2 - 1) * h; x < h - 1; x++) wide[y * h + x] = Math.min(rows[p + x], rows[p + h + x], rows[p + 2 * h + x], rows[p + 3 * h + x]);
-    out.push(wide); if (level === LEVELS.length - 1) break;
-    const half = new Uint8Array(h * h); for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const p = y * 2 * n + x * 2; half[y * h + x] = Math.min(from[p], from[p + 1], from[p + n], from[p + n + 1]); } from = half; n = h;
+    const h = n >> 1, half = new Uint8Array(h * h), wide = new Uint8Array(h * h);   // half: the least of the 2 x 2 steps that make a new one; wide: and of one more on each side
+    for (let y = 0, at = 0; y < h; y++) for (let x = 0, p = y * 2 * n; x < h; x++, p += 2, at++) {
+      let v = from[p]; if (!v) continue; let w = from[p + 1]; if (w < v) v = w; w = from[p + n]; if (w < v) v = w; w = from[p + n + 1]; if (w < v) v = w; if (!v) continue; half[at] = v; if (!x || !y || x === h - 1 || y === h - 1) continue;
+      for (let q = p - n - 1; q < p - n + 3; q++) if (from[q] < v) v = from[q]; if (!v) continue; for (let q = p + 2 * n - 1; q < p + 2 * n + 3; q++) if (from[q] < v) v = from[q];
+      if ((w = from[p - 1]) < v) v = w; if ((w = from[p + 2]) < v) v = w; if ((w = from[p + n - 1]) < v) v = w; if ((w = from[p + n + 2]) < v) v = w; wide[at] = v;
+    }
+    out.push(wide); from = half; n = h;
   }
   return out;
 }
 
+/** Only those faces of icons.json that solids() looks at, about a third, for phones, where the list has to wait in memory for its turn. */
+export function bones(list, v) {
+  const out = new Int16Array(v.length); let from = 0, at = 0; const less = list.map(l => { let kept = 0; for (let f = 0; f < l[4]; f++) {
+    const n = v[from + 1], a = from + 2, end = a + n * 3; let nx = 0, ny = 0, nz = 0, low = 1e9, top = -1e9;
+    for (let p = a, q; p < end; p += 3) { q = p + 3 < end ? p + 3 : a; const z = v[p + 2]; nx += (v[p + 1] - v[q + 1]) * (z + v[q + 2]); ny += (z - v[q + 2]) * (v[p] + v[q]); nz += (v[p] - v[q]) * (v[p + 1] + v[q + 1]); if (z < low) low = z; if (z > top) top = z; }
+    if (Math.abs(nz) > .5 * Math.hypot(nx, ny, nz) ? low > 60 : low < 20 && top > 64) { out.set(v.subarray(from, end), at); at += end - from; kept++; } from = end;
+  } return [...l.slice(0, 4), kept]; }); return [less, out.slice(0, at)];
+}
 /** The same for the towers that are drawn one by one (icons.json), which are not among the houses of a square. Solid is what lies between walls that stand on the ground, up to the lowest roof above it; so nobody
  * looks through under a canopy or an overhang. `v`: their faces, see icons() in city-worker.js. For each square with such towers: { i, j, at, high }, places on the map of LEVELS[1] and their numbers. */
 export function solids(list, v) {
