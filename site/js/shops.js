@@ -1,6 +1,6 @@
 // Shop fronts near the camera, in real depth: posts, windows, doors, signs, awnings, shutters and stands outside, with a lit room behind the glass.
 //
-// Which walls have shops comes from front-places.js, their names from signs.js. Real: the names, and roughly where along the wall they are. The kind of shop is guessed from its name and the list the name came from.
+// Which walls have shops comes from front-places.js, their names from signs.js (those outside the city, in squares with an m behind their name, have none). Real: the names, and roughly where along the wall they are. The kind of shop is guessed from its name and the list the name came from.
 // Everything else is made up: what a shop looks like, what is in it, and which shops without a known name there are.
 // The rooms are not modelled: they are pictures with a depth to each point (site/data/shops.webp, tools/shops), and the shader finds what a look through the glass meets. So a shop costs a few hundred triangles.
 // Further off than uNear, facade.js draws shops flat on the wall. Both take the same number for the same stretch of wall (hash()), so doors, shutters and awnings mostly agree.
@@ -326,7 +326,7 @@ export class Shops {
     const x = e.x, y = -e.z, far = this.far * max(.5, most), reach = far + 25; let todo = 0, gone = [], ready = true; this.faces = 0;
     for (const [k, c] of this.cells) {
       const gap = hypot(max(c.i * CELL - x, 0, x - (c.i + 1) * CELL), max(c.j * CELL - y, 0, y - (c.j + 1) * CELL)); if (this.fronts.cells?.has(k) === false) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) this.drop(p); this.cells.delete(k); continue; } if (gap > reach) { if (c.patches) for (const p of c.patches.values()) if (p.meshes) gone.push([1e9, p]); continue; }
-      if (!c.patches) { const names = this.signs.names(k); if (!names) { ready = false; continue; } this.sort(c, names); }
+      if (!c.patches) { const names = /_m$/.test(k) ? [] : this.signs.names(k); if (!names) { ready = false; continue; } this.sort(c, names); }
       for (const p of c.patches.values()) { const d = hypot(p.x - x, p.y - y) - 36; if (d < reach) { if (!p.meshes) { if (todo++) continue; this.build(p); } this.faces += p.count; const fine = d < (this.small ? 22 : 48), u = p.solid.userData; p.solid.geometry.setDrawRange(0, fine ? u.all : u.core); if (p.pool) p.pool.visible = shared.uDay.value < .95; for (const m of p.meshes) if (m !== p.pool) m.visible = true; } else if (p.meshes) { for (const m of p.meshes) m.visible = false; gone.push([d, p]); } }
     }
     if (gone.length > 24) { gone.sort((a, b) => b[0] - a[0]); for (const [, p] of gone.slice(0, gone.length - 24)) this.drop(p); }

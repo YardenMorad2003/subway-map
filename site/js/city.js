@@ -28,7 +28,8 @@ import { Shops } from './shops.js';
 import { CornerSigns } from './corner-signs.js';
 import { Bridges } from './bridges.js';
 import { Places } from './places.js';
-import { Hidden, raise } from './hidden.js';
+import { Hidden, both, raise } from './hidden.js';
+import { known, lanes } from './street-walls.js';
 import { Tiled, boxOf, gap, within } from './cull.js';
 import { Lawns, NEAR, TELL } from './lawns.js';
 import { Famous } from './famous.js';
@@ -56,7 +57,7 @@ export class City {
     this.cells = new Map(); this.jobs = new Map(); this.next = 0; this.cover = new Hidden(); this.stands = new Map(); this.version = 0; this.view = new THREE.Frustum(); this.streetNames = []; this.towers = []; this.towns = []; this.counties = [];
     this.trees = new Trees(this.base, small, renderer); if (!small) this.trees.plant = (k, i, j) => this.plant(k, i, j); this.earth = new Earth(this.base, small, renderer, this.trees.near.wind); this.signs = new Signs(this.base, small); this.things = new Things(this.base, small);
     this.lanes = new Streets(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), this.earth.uniforms, this.trees.near.wind); this.lanes.onalong = (k, list) => this.things.more(k, list); this.life = new Life(this.lanes, this.things, small); this.farCars = new FarCars(small, (kind, file, extra) => this.ask(kind, file, extra));
-    const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts;
+    const near = surfaces(this.base, this.trees.near.wind), { uSunTint, uSkyTint } = this.earth.sky.material.uniforms; Object.assign(near, { uSunTint, uSkyTint }); this.fronts = new Fronts(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), near); this.life.moves.fronts = this.fronts; if (!small) this.fronts.outside = { has: (i, j) => known(i, j) && this.have.m.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`), about: (i, j) => this.outside(i, j) };
     this.shops = new Shops(this.base, small, this.signs, this.fronts); this.shops.open = (x, y) => this.over(x, y) < 4;
     this.corners = new CornerSigns(this.base, small, renderer); this.places = new Places(this.base, small); this.harbours = small ? null : import('./works.js').then(({ Works }) => { this.works = new Works(); this.object.add(this.works.object); return this.works; }); this.grounds = small ? null : new Places(this.base, small, 'grounds.json');   // parks and stadiums as one sees them from the air
     const helper = () => new Helper(new URL('./city-worker.js', import.meta.url), small ? 4000 : 0, ({ data }) => { this.inbox.push(data); const j = this.jobs.get(data.id); if (j?.on) j.on.load -= j.cost; this.hand(); this.late ||= setTimeout(() => this.take(), 50); }); this.workers = Array.from({ length: small ? 1 : Math.min(4, Math.max(1, navigator.hardwareConcurrency >> 1)) }, helper); if (small) this.brief = helper();   // on phones work on the drawn buildings gets a worker of its own, which ends right after it: what it took comes back at once
@@ -237,9 +238,9 @@ ${ROOF}
   /** A mesh of only the triangles `list` of another one, walls before roofs. */
   some(m, list) { const g = new THREE.BufferGeometry(), part = m.clone(), { list: own, parts } = sort(m.geometry.attributes.position.array, list, [0]); for (const [name, a] of Object.entries(m.geometry.attributes)) g.setAttribute(name, a); g.setIndex(once(new THREE.BufferAttribute(own, 1))); part.geometry = g; part.userData = {}; this.boxed(part); g.parts = parts; g.boxes = Float32Array.from(part.userData.box); this.pair(part, m.material === this.wallOwn); const [x0, y0, x1, y1, h] = part.userData.box, { x, z } = part.position; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2 - x, h / 2, -(y0 + y1) / 2 - z), Math.hypot(x1 - x0, y1 - y0, h) / 2); return part; }
   /** A part of a square, in 3 x 3 tiles. The shape from afar comes first in its list of triangles, tall buildings before low ones, then the full shape of each tile (see Pile.done() in shapes.js). Which of them to draw is written into its groups anew for each picture, and for each shadow map. */
-  levels(m, { tiles, tall, big, far }) {
+  levels(m, { tiles, tall, big, far, front }) {
     const { x, z } = m.position; let box = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let t = 0; t < 9 * T; t += T) { tiles[t] += x; tiles[t + 2] += x; tiles[t + 1] -= z; tiles[t + 3] -= z; box = box.map((v, k) => (k < 2 ? Math.min : Math.max)(v, tiles[t + k])); }
-    const g = m.geometry, own = m.userData = { tiles, tall, big, far, box, on: true, whole: [{ start: 0, count: far, materialIndex: 1 }], lists: [0, 1].map(() => ({ all: Array.from({ length: 36 }, () => ({ start: 0, count: 0, materialIndex: 0 })), used: [] })) };
+    const g = m.geometry, own = m.userData = { tiles, tall, big, far, front, box, on: true, whole: [{ start: 0, count: far, materialIndex: 1 }], lists: [0, 1].map(() => ({ all: Array.from({ length: front ? 56 : 36 }, () => ({ start: 0, count: 0, materialIndex: 0 })), used: [] })) };
     m.material = [this.wallMat, this.wallFar]; g.groups = own.whole; m.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((box[0] + box[2]) / 2 - x, box[4] / 2, -(box[1] + box[3]) / 2 - z), Math.hypot(box[2] - box[0], box[3] - box[1], box[4]) / 2);
   }
   /** Before each picture: draw only the houses in sight, those close by in their full shape. (x, y) is the place looked at from D metres away. */
@@ -280,7 +281,7 @@ ${ROOF}
     const { tiles } = u, { x, y } = this.look, put = (start, count, by) => { if (!count) return; const last = list.used[list.used.length - 1]; if (last && last.start + last.count === start && last.materialIndex === by) { last.count += count; return; } const g = list.all[list.used.length]; g.start = start; g.count = count; g.materialIndex = by; list.used.push(g); };
     if (D >= 2000) full = -1; if (!fine) return put(0, u[rest], 1); const some = this.chosen ||= new Uint8Array(9), by = this.drawnBy ||= [];
     for (let k = 0, t = 0; k < 9; k++, t += T) { some[k] = 0; if (tiles[t] > tiles[t + 2] || !sees(tiles, t)) continue; by[k] = plain(tiles, t); some[k] = tiles[t + 12] && Math.hypot(Math.max(tiles[t] - x, 0, x - tiles[t + 2]), Math.max(tiles[t + 1] - y, 0, y - tiles[t + 3])) < full ? 2 : squat && squat(tiles, t) ? 3 : 1; }
-    for (let q = 5; q <= (rest === 'tall' ? 5 : rest === 'big' ? 7 : 9); q += 2) for (let k = 0, t = q; k < 9; k++, t += T) if (some[k] === 1 || some[k] === 3 && q < 6) put(tiles[t], tiles[t + 1], 1);
+    for (let q = 5; q <= (rest === 'tall' ? 5 : rest === 'big' ? 7 : 9); q += 2) for (let k = 0, t = q; k < 9; k++, t += T) if (some[k] === 1 || some[k] === 3 && q < 6) { const walls = u.front && full > 0 && !by[k] ? u.front[(q - 5) / 2 * 9 + k] : 0; put(tiles[t], walls, 0); put(tiles[t] + walls, tiles[t + 1] - walls, 1); }   // outside the city there is one shape only, with its walls first
     for (let k = 0, t = 11; k < 9; k++, t += T) if (some[k] === 2) { const walls = by[k] ? 0 : tiles[t + 2]; put(tiles[t], walls, 0); put(tiles[t] + walls, tiles[t + 1] - walls, 1); }
   }
   /** Everything there is, as from afar, whether in sight or not: for open-sky.js, which looks at it from above. */
@@ -307,7 +308,7 @@ ${ROOF}
     for (const [, k, i, j, file] of want) {
       let c = this.large.get(k); if (c) { c.used = now; continue; } if (++fresh > 40) break;
       this.large.set(k, c = { used: now, mesh: null });
-      this.ask('packed', `f/${file}.json`, { cell: k, ox: i * CELL, oy: j * CELL, tops: this.roofed(i, j) }).then(g => {
+      this.ask('packed', `f/${file}.json`, { cell: k, ox: i * CELL, oy: j * CELL, tops: this.roofed(i, j), facts: this.told(i, j) }).then(g => {
         if (c.dead || !g.index.length) return; const m = c.mesh = this.lighten(this.solid(g)); m.castShadow = false; m.position.set(i * CELL, 0, -j * CELL); this.levels(m, g); this.mid.add(m); this.changed = true;
       }).catch(() => this.large.delete(k));
     }
@@ -315,13 +316,17 @@ ${ROOF}
     for (const [k, c] of this.large) if (c.mesh) { const all = this.near.visible && this.cells.get(k); c.mesh.userData.on = !(all && all.wait === 0 && all.on); }
   }
   /** Where the colours of the roofs outside the city are, see tools/photo/roofs.py; phones do without. */
+  /** The list of what is known about the houses of Hudson County and Newark, for squares there; phones do without. */
+  told(i, j) { return !this.small && known(i, j) ? this.base + (this.index.joined?.['fronts-nj.json'] || 'fronts-nj.json') : undefined; }
+  /** What the worker needs for the houses of a square outside the city: the colours of the roofs, and near the Hudson what else is known, with the streets they stand on. */
+  outside(i, j) { const tops = this.roofed(i, j), facts = this.told(i, j); return facts ? this.roads.then(all => ({ tops, facts, lanes: lanes(all, i, j, CELL) }), () => ({ tops, facts, lanes: new Float32Array(0) })) : { tops }; }
   roofed(i, j) { const f = `${Math.floor(i / 24)}_${Math.floor(j / 24)}`, file = `r/${f}.json`; return !this.small && this.have.r.has(f) ? this.base + (this.index.joined?.[file] || file) : undefined; }
   /** Trees for a square outside the city, from the photo of it: see suburb-trees.js. Null if there is no photo to be had. */
   async plant(k, i, j) {
     const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
     try {
       await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, land = [Math.abs(i + .5) < 23.5 && j > -25 && j < 20 && 'base.json', !(Math.abs(i + .5) < 22 && j > -24 && j < 19) && 'wide.json'].filter(Boolean).map(f => this.base + (this.index.joined?.[f] || f));   // the first ends, and the other begins, in the middle of a square
-      const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land, hazy: this.earth.state((i + .5) * CELL, (-j - .5) * CELL) === 1 || this.earth.abroad((i + .5) * CELL, (j + .5) * CELL) === 'ct23' } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
+      const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, i, j, land, roads: this.lanes.have.has(k) && `${this.base}g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, hazy: this.earth.state((i + .5) * CELL, (-j - .5) * CELL) === 1 || this.earth.abroad((i + .5) * CELL, (j + .5) * CELL) === 'ct23' } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
       return own ? await from(own) : null;
     } catch (e) { console.warn('No trees for a square outside the city', e); return null; }
   }
@@ -351,11 +356,11 @@ ${ROOF}
   load(k, i, j) {
     const c = { used: 0, parts: [], names: [], wait: 0, i, j };   // wait: building files still on their way
     const keep = (group, m) => { if (c.dead) m.geometry.dispose(); else { group.add(m); c.parts.push([group, m]); m.userData.on = c.on !== false; this.changed = true; } };
-    const stand = (kind, file) => ++c.wait && this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL, tops: kind === 'packed' ? this.roofed(i, j) : undefined }).then(g => {
-      c.wait--; if (kind === 'city') { c.high = g[0]?.high; c.low = g[0]?.low; raise(c.low, this.stands.get(k)); this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
+    const stand = (kind, file, more) => ++c.wait && Promise.resolve(more).then(more => this.ask(kind, file, { cell: k, ox: i * CELL, oy: j * CELL, ...more })).then(g => {
+      c.wait--; if (kind === 'city') c.high = g[0]?.high; const low = kind === 'city' ? g[0]?.low : g.low; if (low) { c.low = both(c.low, low); raise(c.low, this.stands.get(k)); this.version++; } for (const part of kind === 'city' ? g : [g]) { if (!part.index.length) continue; const m = this.lighten(this.solid(part)); m.position.set(i * CELL, 0, -j * CELL); m.updateMatrixWorld(); if (kind === 'city') this.famous.take(m, i, j, l => { const own = this.some(m, l); keep(this.icons, own); return own; }); this.levels(m, part); keep(this.near, m); }
     }).catch(() => this.cells.delete(k));
     if (this.have.d.has(k)) stand('city', `d/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`);
-    const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`);   // all other buildings
+    const block = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (this.have.m.has(block)) stand('packed', `m/${block}.json`, this.outside(i, j));   // all other buildings
     this.roads.then(all => {
       const list = all[k]; if (!list) return;
       const wet = new Map(), over = this.index.wet?.[k] || []; for (let q = 0; q < over.length; q += 3) wet.get(over[q])?.push(over[q + 1], over[q + 2]) || wet.set(over[q], [over[q + 1], over[q + 2]]);
