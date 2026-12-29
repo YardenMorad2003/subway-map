@@ -38,10 +38,10 @@ export function twin(k, fine) {
 // --- bikes ---------------------------------------------------------------------------------------------------------------
 /** A bike standing along x, its front wheel at x = 0 and the rest ahead of it, so that it can be parked at a dock or rack at the origin. `share`: the heavy kind for rent. */
 function bike(k, fine, share) {
-  const r = share ? .325 : .345, front = [.18 + r, r], back = [front[0] + (share ? 1.10 : 1.02), r], N = fine ? 18 : 8, dark = '#17181a', X = x => front[0] + x, t = share ? .022 : .015, mid = [X(.60), .30], frame = (p, w, c = WHITE, m = PAINT) => k.pipe(p, fine ? w : w * 1.25, fine ? 6 : 3, c, m);
+  const r = share ? .325 : .345, front = [.18 + r, r], back = [front[0] + (share ? 1.10 : 1.02), r], N = fine ? 18 : 10, dark = '#17181a', X = x => front[0] + x, t = share ? .022 : .015, mid = [X(.60), .30], frame = (p, w, c = WHITE, m = PAINT) => k.pipe(p, fine ? w : w * 1.25, fine ? 6 : 3, c, m);
   for (const [x, y] of [front, back]) {
     if (fine) { const ring = (q, z) => circle(N, q, (a, b) => [x + a, y + b, z]); k.loft([ring(r - t * .3, t), ring(r, 0), ring(r - t * .3, -t), ring(r - t * 2.2, -t * .6), ring(r - t * 2.2, t * .6), ring(r - t * .3, t)], dark, MATT); for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI + .2, u = cos(a), v = sin(a), w = .003; k.sheet([[x - v * w, y + u * w, .022 * (i % 2 ? 1 : -1)], [x + v * w, y - u * w, .022 * (i % 2 ? 1 : -1)], [x + u * r * .9 + v * w, y + v * r * .9 - u * w, 0], [x + u * r * .9 - v * w, y + v * r * .9 + u * w, 0]], '#8d9296', METAL); } k.pipe([[x, y, -.05], [x, y, .05]], share ? .05 : .025, 6, '#5a5e61', METAL, 'ab'); }
-    else k.both(() => { const out = circle(N, r, (a, b) => [x + a, y + b, .012]), in_ = circle(N, r * .86, (a, b) => [x + a, y + b, .012]); for (let i = 0; i < N; i++) k.face([out[i], out[(i + 1) % N], in_[(i + 1) % N], in_[i]], dark, MATT, [x, y, -1]); });
+    else k.both(() => { const at = q => circle(N, r * q, (a, b) => [x + a, y + b, .014]), out = at(1), in_ = at(.9); for (let i = 0; i < N; i++) k.face([out[i], out[(i + 1) % N], in_[(i + 1) % N], in_[i]], i % 2 ? dark : '#2b2c2d', MATT, [x, y, -1]); });   // a thin tyre: a broad black ring made the wheels plates
   }
   const seat = [X(.76), share ? .98 : .95], neck = [X(.13), share ? .80 : .86], bars = share ? 1.06 : 1.02, foot = [mid[0], mid[1], 0];
   if (share) {   // a deep curved frame that is easy to step through, mudguards, a rack in front
@@ -118,7 +118,7 @@ export function fruit(k, fine) {   // crates on a sloping table under a parasol
 // --- trash, plants, road works -------------------------------------------------------------------------------------------
 /** A tied bag: a sack that sags on the ground, with a knot. */
 function sack(k, fine, x, z, r, h, seed, colour, made) {
-  const n = fine ? 9 : 6, line = fine ? [[.70, 0], [1, .16], [1.02, .38], [.84, .64], [.46, .84], [.12, .93]] : [[.8, 0], [1, .3], [.72, .72], [.1, .93]], rings = line.map(([q, y], j) => circle(n, 1, (a, b) => { const v = 1 + (chance(seed + j * 3.1 + round(a * 3) * 1.7 + round(b * 3) * 2.3) - .5) * .30; return [x + a * r * q * v, y * h * (1 + (v - 1) * .35), z - b * r * q * v]; })); k.loft(rings, colour, made, 'b'); if (fine) { const top = h * .93; k.turned(x, z, [[r * .10, top - .02], [r * .06, top + .03], [r * .20, top + .11]], 5, colour, made); }
+  const n = fine === 2 ? 15 : fine ? 9 : 6, line = fine === 2 ? [[.62, 0], [.9, .07], [1.03, .2], [1.04, .36], [.96, .52], [.8, .68], [.56, .8], [.3, .88], [.12, .93]] : fine ? [[.70, 0], [1, .16], [1.02, .38], [.84, .64], [.46, .84], [.12, .93]] : [[.8, 0], [1, .3], [.72, .72], [.1, .93]], rings = line.map(([q, y], j) => circle(n, 1, (a, b) => { const v = 1 + (chance(seed + j * 3.1 + round(a * 3) * 1.7 + round(b * 3) * 2.3) - .5) * .30; return [x + a * r * q * v, y * h * (1 + (v - 1) * .35), z - b * r * q * v]; })); k.loft(rings, colour, made, 'b'); if (fine) { const top = h * .93; k.turned(x, z, [[r * .10, top - .02], [r * .06, top + .03], [r * .20, top + .11]], 5, colour, made); }
 }
 const round = Math.round;
 export function bags(k, fine) {
