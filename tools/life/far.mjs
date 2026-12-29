@@ -17,6 +17,7 @@ const squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', roo
       const t = here.get(v.along[q + 1] + ' ' + v.along[q + 2]); if (t === undefined || v.along[q] < 9) continue; const x = v.along[q + 1], y = v.along[q + 2], one = { x, y, turn: v.along[q + 3], look: look(c.kind[t], c.seed[t]) };
       if (last) { const dx = x - last.x, dy = y - last.y, d = hypot(dx, dy), u = Math.cos(last.turn), w = Math.sin(last.turn); if (d > 25 || abs(dy * u - dx * w) > .1 + d * .03 || abs(Math.sin(one.turn - last.turn)) > .06 || row.length > 254) row = null; } if (!row) rows.push(row = []); row.push(one); last = one;
     }
+    const own = o[k] ? await unzip(o[k]) : [], m = own.length >> 3, two = (q, at) => (own[m * at + q] | own[m * at + m + q] << 8) / 65536 * CELL; for (let q = 0; q < m; q++) if (own[m * 7 + q] === 2) rows.push([{ x: two(q, 2), y: two(q, 4), turn: own[m * 6 + q] / 128 * PI, look: look(own[q], own[m + q]) }]);   // those in parking lots, from tools/life/lots.py
     const what = paved(v), road = new Uint8Array(CELL / 2 * CELL / 2 / 8); for (let x = 0; x < CELL / 2; x++) for (let y = 0; y < CELL / 2; y++) if (what(x * 2 + 1, y * 2 + 1) & 4) { const n = x * CELL / 2 + y; road[n >> 3] |= 1 << (n & 7); }
     squares.set(k, { rows, ways: v.ways, runs: [], trips: [], road, things: { start: c.start, kind: c.kind, spot: c.spot, seed: c.seed } });
   }

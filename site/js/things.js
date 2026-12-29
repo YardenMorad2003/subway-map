@@ -176,7 +176,7 @@ export class Things {
     }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
     for (let q = 0; q < own; q++) {
       const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
-      put(kind, x, y, turn, isCar(kind) ? -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
+      put(kind, x, y, turn, isCar(kind) ? b[own * 7 + q] === 2 ? v : -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? 4.6 : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0);
     }
     const open = (x, y, r) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let t = net.get((Math.floor(x / 8) + i) * 1000 + Math.floor(y / 8) + j) ?? -1; t >= 0; t = before[t]) if (Math.hypot(rows[t * 5 + 1] - x, rows[t * 5 + 2] - y) < r) return false; return true; };
     for (let q = 0; q < more.length; q += 5) {   // nobody parks at a hydrant, a bus stop or a row of bikes
