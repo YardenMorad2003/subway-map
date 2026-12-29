@@ -22,7 +22,7 @@ SHRUB, TREE, PARASOL, PERGOLA, SKYLIGHT, HATCH, POOL, SOLAR, HELIPAD, TABLE, LOU
 
 def luck(x, y, k=0): v = math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - math.floor(v)
 def kept(l, rg, bg): g = l / (.3 * rg + .59 + .11 * bg); return g * rg, g, g * bg
-def plant(t): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .62 + 32, 56, 108), np.clip(r / g, .72, .93), np.clip(b / g, .48, .70))
+def plant(t): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .60 + 30, 52, 100), np.clip(r / g - .04, .66, .88), np.clip(b / g, .48, .70))
 def wood(t, tiles): b, g, r = t; l = .3 * r + .59 * g + .11 * b; return kept(np.clip(l * .86, 62, 158), *((np.clip(r / g, 1.16, 1.5), np.clip(b / g, .62, .84)) if tiles else (np.clip(r / g, 1.08, 1.30), np.clip(b / g, .64, .88))))
 def cloth(t): b, g, r = np.array(t) * .92; return np.clip((r, g, b), 40, 205)
 def inside(p, x, y):
@@ -36,7 +36,7 @@ def rows(o):
     """Places and floors of one tile."""
     P, S, taken = [], [], []
     for x, y, z, r, h, t in o.get('shrub', []):
-        if any(covers(p, x, y) for p in o.get('solar', [])): continue
+        if z > 160 or any(covers(p, x, y) for p in o.get('solar', [])): continue
         s = luck(x, y); r = min(r, 2.6); h = min(h, 2.6 * r + .7) if h > .45 else .5 + .45 * s; tree = h > 2.2 and r > .65
         P.append((TREE if tree else SHRUB, x, y, z, r * 1.12 + .08, 0, s * 180, min(h, 7 if tree else 1.7), plant(t))); taken.append((x, y, r))
     for x, y, z, r, h, t in o.get('sun', []): P.append((PARASOL, x, y, z, min(max(r, 1.1), 2.) * 1.08, 0, luck(x, y) * 180, min(h, 2.9), cloth(t))); taken.append((x, y, .4))
@@ -77,7 +77,12 @@ if __name__ == '__main__':
         tx, ty = map(int, f[:-4].split('_')); o = collections.defaultdict(list)
         for g in glob.glob(f'{found}/*/{f}'):
             for k, v in pickle.load(open(g, 'rb')).items(): o[k] += v
-        P, S = rows(o); c = cells[tx // 4, ty // 4]; c[0].extend(P); c[1].extend(s for s in S if all(len(r) < 256 for r in s[3])); gone[f'{tx // 4}_{ty // 4}'] += [(x - tx // 4 * CELL, y - ty // 4 * CELL) for x, y in o.get('gone', [])]; count.update(p[0] for p in P); count.update('floor %d' % s[0] for s in S)
+        P, S = rows(o); sq = lambda x, y: (int(x // CELL), int(y // CELL))
+        for p in P: cells[sq(p[1], p[2])][0].append(p)
+        for v in S:
+            if all(len(r) < 256 for r in v[3]): cells[sq(*v[3][0].min(0))][1].append(v)
+        for x, y in o.get('gone', []): i, j = sq(x, y); gone[f'{i}_{j}'].append((x - i * CELL, y - j * CELL))
+        count.update(p[0] for p in P); count.update('floor %d' % s[0] for s in S)
     files = collections.defaultdict(dict); os.makedirs(f'{site}/u', exist_ok=True)
     for (i, j), (P, S) in sorted(cells.items()):
         if P or S: files[f'{i // 3}_{j // 3}'][f'{i}_{j}'] = packed(P, S, i, j)

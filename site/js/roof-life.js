@@ -61,7 +61,7 @@ const place = `vec3 own = share.xyz * size.xzy + plus; float of = share.w; vRoun
 const fragment = `
   int of = int(vOwn.w + .5); vec3 at = vOwn.xyz, dx = dFdx(at), dy = dFdy(at), side = abs(normalize(cross(dx, dy) + 1e-9)); float px = max(length(dx), length(dy)), w = max(px * .8, .002), gloss = 0., glow = 0.; vec3 c = vTone; vec2 half_ = vHalf.xy;
   if (of == ${OF.LEAF}) {   // clumps of leaves: light on top, dark between them and below
-    float fine = clamp(.12 / w, 0., 1.), a = puff(at.xz * 5. + at.y * 3. + vSeed * 90.), b = puff(at.zy * 11. + at.x * 7. + vSeed * 40.); c *= mix(1., .55 + .9 * a, .75 * clamp(.3 / w, 0., 1.)) * mix(1., .6 + .8 * b, fine); c = mix(c, c * vec3(1.16, 1.04, .78), .5 * fract(vSeed * 17.3)); c *= mix(.34, 1.12, smoothstep(.0, .85, at.y / max(vHalf.z, .1)));
+    float fine = clamp(.12 / w, 0., 1.), a = puff(at.xz * 5. + at.y * 3. + vSeed * 90.), b = puff(at.zy * 11. + at.x * 7. + vSeed * 40.); c *= mix(1., .55 + .9 * a, .75 * clamp(.3 / w, 0., 1.)) * mix(1., .6 + .8 * b, fine); c = mix(c, c * vec3(1.03, 1., .80), .5 * fract(vSeed * 17.3)); c *= mix(.34, 1.12, smoothstep(.0, .85, at.y / max(vHalf.z, .1)));
   } else if (of == ${OF.POT}) { c = vSeed < .3 ? vec3(.17, .10, .065) : vSeed < .6 ? vec3(.055, .056, .06) : vSeed < .8 ? vec3(.24, .235, .22) : vec3(.26, .105, .06); }
   else if (of == ${OF.BARK}) c = vec3(.09, .07, .055);
   else if (of == ${OF.CLOTH}) { float a = atan(at.z, at.x) / 6.2832 * 8.; c *= 1. - .16 * seam(abs(fract(a) - .5) - .5, .04, clamp(w, .01, .3)); if (vHalf.x > 2.4 || abs(vHalf.x - vHalf.y) > .01) { float bar = abs(fract(at.x / .32) - .5); c = mix(c * .62, c, mix(.55, smoothstep(.2, .3, bar), clamp(.12 / w, 0., 1.))); } }
@@ -72,7 +72,7 @@ const fragment = `
   else if (of == ${OF.DOME}) { vec2 q = half_ - abs(at.xz); float rim = min(q.x, q.y); c = mix(c, vec3(.42), smoothstep(.07 + w, .07 - w, rim) * .6); c *= 1. - .10 * smoothstep(.5, 0., rim); }
   else if (of == ${OF.STONE}) c = mix(vec3(.42, .41, .385), c, 0.) * (.9 + .2 * puff(at.xz * 1.7));
   else if (of == ${OF.WATER}) { vec2 q = half_ - abs(at.xz); float in_ = min(q.x, q.y); if (in_ < 0.) c = vec3(.45, .44, .41) * (1. - .25 * seam(in_ + .02, .03, w)); else { c = mix(vec3(.030, .20, .24), vec3(.075, .34, .36), puff(at.xz * .9 + vSeed * 9.) * .5 + .3 * smoothstep(1.2, 0., in_)); c *= 1. - .45 * smoothstep(.5, .0, in_) * .6; gloss = .8; glow = .55; } }
-  else if (of == ${OF.PANEL}) { vec2 g = vec2(1.68, 1.02), q = vec2(at.x + half_.x, at.z + half_.y); float n = max(1., floor(half_.x * 2. / g.x + .5)), k = half_.x * 2. / n; vec2 f = vec2((.5 - abs(fract(q.x / k) - .5)) * k, half_.y - abs(at.z)); float bar = max(seam(f.x, .022, w), seam(f.y, .022, w)); c = mix(vec3(.012, .017, .034), vec3(.016, .018, .024), step(.5, fract(vSeed * 3.7))) * (.85 + .3 * toss(vec3(floor(q.x / k), vSeed * 70., 1.))); c = mix(c, vec3(.05, .054, .062), .5 * seam((.5 - abs(fract(q.x / .158) - .5)) * .158, .004, w)); c = mix(c, vec3(.34, .35, .36), bar * .8); gloss = .9 * (1. - bar); }
+  else if (of == ${OF.PANEL}) { vec2 g = vec2(1.68, 1.02), q = vec2(at.x + half_.x, at.z + half_.y); float n = max(1., floor(half_.x * 2. / g.x + .5)), k = half_.x * 2. / n; vec2 f = vec2((.5 - abs(fract(q.x / k) - .5)) * k, half_.y - abs(at.z)); float bar = max(seam(f.x, .022, w), seam(f.y, .022, w)); c = mix(vec3(.010, .014, .027), vec3(.013, .015, .020), step(.5, fract(vSeed * 3.7))) * (.85 + .3 * toss(vec3(floor(q.x / k), vSeed * 70., 1.))); c = mix(c, vec3(.05, .054, .062), .5 * seam((.5 - abs(fract(q.x / .158) - .5)) * .158, .004, w)); c = mix(c, vec3(.34, .35, .36), bar * .8); gloss = .9 * (1. - bar); }
   else if (of == ${OF.STEEL}) c = vec3(.20, .205, .21);
   else if (of == ${OF.PAD}) { float R = min(half_.x, half_.y), d = length(at.xz); vec2 q = abs(at.xz) / R; c = vec3(.19, .195, .20) * (.9 + .2 * puff(at.xz * .6)); float ring = seam(d - R * .80, R * .035, w), H = max(step(abs(q.x - .26), .055) * step(q.y, .36), step(q.x, .26) * step(q.y, .055)); c = mix(c, vec3(.55, .54, .50), ring); c = mix(c, vec3(.62), H); c = mix(c, vec3(.52, .36, .04), seam(R - max(abs(at.x), abs(at.z)) - .25, .16, w)); }
   else if (of == ${OF.SEAT}) c *= .9 + .2 * vSeed;
@@ -112,7 +112,8 @@ function read(b) {
 export class RoofLife {
   /** @param city for its squares, how see-through it is, and the camera; @param surface the materials of the walls, for one shared table of noise */
   constructor(base, city, surface) {
-    this.base = base; this.city = city; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.was = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.looking = new THREE.Vector3(); this.frustum = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.fit = 1; this.faces = 0;
+    this.base = base; this.city = city; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.packs = new Map(); this.was = new THREE.Vector3(1e9, 0, 0); this.way = new THREE.Vector3(); this.looking = new THREE.Vector3(); this.frustum = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.fit = 1; this.faces = 0; this.waiting = 0;    // `waiting`: lists on their way, for tools/look/live.mjs
+   
     this.reach = { value: REACH }; const uniforms = this.uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uReach: this.reach, ...surface, ...city.glass }, solid = { flatShading: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
     this.material = placed(new THREE.MeshLambertMaterial(solid), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uniforms);
     this.floor = new THREE.MeshLambertMaterial({ ...solid, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); this.floor.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${floorVertex}`).replace('#include <begin_vertex>', floorPlace); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vKind; varying vec3 vTone, vAt; uniform float uReach; ${NOISE}`).replace('#include <color_fragment>', floorFragment); };
@@ -122,17 +123,17 @@ export class RoofLife {
   /** Whether to draw at all. Loads the squares near the camera. */
   update(D) {
     const c = this.city, e = this.eye = c.things.eye, on = !!e && c.earth.amount > .5 && !c.earth.quiet && c.near.visible && e.position.y < TOP && !(c.scale < .98); this.object.visible = on; if (!on) return;
-    this.reach.value = REACH * Math.min(1, Math.max(.05, (TOP - e.position.y) / 150)); if (!this.list) { this.list = new Set(); fetch(`${this.base}u/index.json`).then(r => r.ok ? r.json() : []).then(l => { this.list = new Set(l); c.changed = true; }).catch(() => {}); return; }
+    this.reach.value = REACH * Math.min(1, Math.max(.05, (TOP - e.position.y) / 150)); if (!this.list) { this.list = new Set(); this.waiting++; fetch(`${this.base}u/index.json`).then(r => r.ok ? r.json() : []).then(l => { this.list = new Set(l); c.changed = true; this.update(); }).catch(() => {}).finally(() => this.waiting--); return; }
     const x = e.position.x, y = -e.position.z, now = performance.now(); for (let i = Math.floor((x - REACH) / CELL); i <= Math.floor((x + REACH) / CELL); i++) for (let j = Math.floor((y - REACH) / CELL); j <= Math.floor((y + REACH) / CELL); j++) {
       const f = `${Math.floor(i / 3)}_${Math.floor(j / 3)}`, k = `${i}_${j}`; if (!this.list.has(f)) continue; let v = this.cells.get(k); if (!v) { this.cells.set(k, v = { i, j }); this.load(v, k, f); } v.used = now;
     }
     if (this.cells.size > 9) for (const [k, v] of this.cells) if (v.used < now) { this.cells.delete(k); v.dead = true; if (v.floor) { this.object.remove(v.floor); v.floor.geometry.dispose(); } if (this.cells.size <= 9) break; }
   }
   async load(v, k, f) {
-    try {
+    this.waiting++; try {
       let pack = this.packs.get(f); if (!pack) { this.packs.set(f, pack = fetch(`${this.base}u/${f}.json`).then(r => r.json())); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); } const text = (await pack)[k]; if (!text) return; const d = read(await unzip(text)); if (v.dead) return;
       this.sort(v, d); this.lay(v, d); this.was.x = 1e9; this.city.changed = true;
-    } catch (e) { console.warn('What is on the roofs did not load', e); }
+    } catch (e) { console.warn('What is on the roofs did not load', e); } finally { this.waiting--; }
   }
   /** Lawns and decks, with an edge, as one mesh in tiles. */
   lay(v, { S, shapes, rings, x, y }) {
