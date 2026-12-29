@@ -156,6 +156,14 @@ export const CROWD = KINDS.length; KINDS.push({ name: 'crowd barriers', draw: (k
     for (const z of [-L + .28, L - .28]) { k.box(-.28, .28, 0, .012, z - .03, z + .03, '#7d8285', METAL, 'y'); k.box(-.012, .012, .012, .2, z - .02, z + .02, '#7d8285', METAL, 'yY'); } k.box(-.004, .004, .62, .80, -.16, .16, '#e8e5d8', SIGN); };
   k.put(0, 0, -1.19, 0, one); k.put(.05, 0, 1.17, -.07, one);
 } });
+/** The olive green box that stands beside some mailboxes: carriers pick up their bundles from it, nobody posts a letter there. The body of the mailbox without a slot, with one door and its lock in front. Which mailboxes have one is made up. */
+export const RELAY = KINDS.length; KINDS.push({ name: 'relay box', draw: (k, fine) => {
+  const w = .265, D = .25, y0 = .14, y1 = .98, green = '#4d573a', dark = '#333b27', n = fine ? 10 : 4, side = [[D, y0], ...Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI; return [D * cos(a), y1 + D * sin(a)]; }), [-D, y0]];
+  for (let i = 1; i < side.length; i++) k.face([[...side[i - 1], w], [...side[i - 1], -w], [...side[i], -w], [...side[i], w]], green, PAINT); for (const d of [1, -1]) k.face(side.map(p => [...p, d * w]), green, PAINT, [0, .6, 0]); k.face([[-D, y0, -w], [D, y0, -w], [D, y0, w], [-D, y0, w]], dark, MATT);
+  for (const x of [-D + .03, D - .03]) for (const z of [-w + .03, w - .03]) k.box(x - .025, x + .025, 0, y0, z - .025, z + .025, dark, MATT, 'yY'); if (!fine) return;
+  k.box(D, D + .008, .24, .94, -w + .04, w - .04, '#566141', PAINT, 'x'); k.box(D + .008, D + .02, .56, .62, w - .12, w - .07, '#8d9499', METAL, 'x'); k.box(D + .02, D + .024, .58, .60, w - .10, w - .09, '#15171a', MATT, 'x'); for (const y of [.30, .86]) k.box(D + .008, D + .016, y, y + .05, -w + .04, -w + .07, '#8d9499', METAL, 'x');
+  k.box(-D - .008, D + .008, y0, y0 + .035, -w - .008, w + .008, green, PAINT); for (const x of [-D + .03, D - .03]) for (const z of [-w + .03, w - .03]) k.box(x - .05, x + .05, 0, .012, z - .05, z + .05, '#5e6468', METAL, 'y');
+} });
 /** Is a place, in the map's metres, in New Jersey, and not in the middle of Hoboken, Jersey City or Newark, where the wires lie under the street? The line follows the middle of the Hudson, the Kill van Kull and the Arthur Kill roughly. */
 export function wired(x, y) {
   const lon = -73.95 + x / 84478, lat = 40.73 + y / 111049, line = [[40.5, -74.25], [40.64, -74.2], [40.645, -74.045], [40.7, -74.045], [40.7, -74.027], [40.75, -74.015], [40.8, -73.984], [40.85, -73.954], [41., -73.89]]; let west = -74.3;
