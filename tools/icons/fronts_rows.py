@@ -746,3 +746,15 @@ G('83 University Place', 'a grey front, windows in pairs', 'a09e96', '2/4.4*', t
 G('122 Fifth Avenue', 'a pale buff front, windows in pairs', 'b4ac98', '2/4.4*', tax=True, **PAIR)
 G('1265 Broadway', 'a pale grey loft front, windows in threes', 'b0aea4', '3/5.6*', tax=True, **LOFT)
 G('87 Fifth Avenue', 'a white stone front, windows in pairs', 'c4c2b8', '2/4.4*', tax=True, **PAIR)
+G('875 Third Avenue', 'level bands of brown-grey granite and glass, corners cut off', '7c7470', 'b1.5*', foot=lobby(9), sill='2c2e30', y=(.4, .94), deep=.1, tax=True)
+G('15 West 43rd Street', 'pale cream brick with single windows', 'c0b8a4', '1/2.4*', tax=True, **SNG)
+G('River Tower (420 East 54th Street)', 'a tan tower with wide windows in an even grid', 'b0a690', '1/3.0*', win=1.8, y=(.3, .88), floor=2.9, tax=True)
+G('Pierrepont Building (103 Fifth Avenue)', 'a pale grey stone front around a great arch, windows in pairs', 'b0b0a6', '2/4.4*', tax=True, **PAIR)
+for _n in ('10 Waterside Plaza', '20 Waterside Plaza', '30 Waterside Plaza'):
+    G(_n, 'a dark brown brick tower with narrow upright strips of windows, wider at the top', '5a4638', '1/3.0*', win=1.3, sill='2a2a2a', y=(.2, .98), deep=.3, floor=2.8, tax=True)
+G('Murray Hill Mews (160 East 38th Street)', 'pale tan uprights with strips of windows between, from the base to the top', 'b0a898', '1/2.9*', win=1.6, sill='4a4a48', y=(.2, .98), deep=.3, floor=2.9, tax=True)
+G('62 West 45th Street', 'tan brick with single windows', 'a8946f', '1/2.4*', tax=True, **SNG)
+G('38 East 19th Street', 'a pale buff loft front with large windows in threes', 'b8b09a', '3/5.6*', tax=True, **LOFT)
+for _n in ('Independence Plaza III', 'Independence Plaza North'):
+    G(_n, 'tan-brown brick with wide windows and stacks of balconies', '9a8460', '1/3.2*', win=1.7, y=(.3, .86), floor=2.8, tax=True)
+G('675 Third Avenue', 'level bands of dark grey metal and glass', '4a4a4c', 'b1.5*', foot=lobby(9), sill='303234', y=(.38, .95), deep=.1, tax=True)
