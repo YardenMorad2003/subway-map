@@ -1,6 +1,8 @@
 """Fits what stands on roofs (site/data/u/) to the roofs as they are drawn now.      usage: python3 tools/roofs/settle.py site/data      a minute or two; run it again after anything that writes d/, icons.json or tops.json. A second run changes nothing
 
 First it takes boxes away that float beside their roof, and those that tools/shapes/on_roofs.py found in the laser scan and that are not machines: shrubs, parasols and pergolas (gone.json says where they stand; the photos show what they are).
+Large boxes that are pieces of a wall go (strips).
+Plants and lawns on green copper, which patina.py found to be none, go too.
 The shrubs on copper roofs and tennis courts go, too (copper.json, see copper.py).
 Then it gives every plant, deck and panel the height of the roof under it, and leaves out those that no longer stand on one.
 """
@@ -70,6 +72,21 @@ def within(x, y, B):
     return out
 
 
+def strips(raw, own, fit):
+    """Large boxes on roofs that are none: 9 m high and more, with a wall of the same height or higher all along one of their sides. The scan saw the wall itself there, a step beside the drawn one, and a blank panel hid the windows, as on both sides of the Empire State Building. Their places, metres."""
+    n = int(np.frombuffer(raw[:4], '<u4')[0]) if raw else 0
+    if not n: return np.zeros((0, 2))
+    u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n).astype(float); x, y, a, b, w, h = (u[2] + u[3] * 256) / 10, (u[4] + u[5] * 256) / 10, u[6] / 5, np.where(u[7] > 0, u[7], u[6]) / 5, u[8] / 256 * np.pi, u[9] / 10; foot = (u[0] + u[1] * 256) / 10; out = []
+    for k in np.nonzero((h >= 9) & (np.maximum(a, b) >= 1.5) & (u[7] > 0))[0]:
+        c, s = np.cos(w[k]), np.sin(w[k]); t = np.linspace(-.85, .85, 9); top = foot[k] + h[k]
+        for half, long, (p, q), (d, e) in ((b[k], a[k], (c, s), (-s, c)), (a[k], b[k], (-s, c), (c, s))):   # both pairs of sides: along (p, q), outwards (d, e)
+            if long < 1.5: continue
+            for sign in (-1, 1):
+                X, Y = x[k] + p * t * long + d * sign * (half + 1.6), y[k] + q * t * long + e * sign * (half + 1.6); r = own[np.clip((Y / .5).astype(int), 0, CELL * 2 - 1), np.clip((X / .5).astype(int), 0, CELL * 2 - 1)]
+                if ((fit[r, 0] + fit[r, 1] * X + fit[r, 2] * Y) > top - 2.5).mean() > .8: out.append((x[k], y[k]))
+    return np.array(sorted(set(out))).reshape(-1, 2)
+
+
 def fewer_tops(raw, gone):
     n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n) if n else None
     if not n: return raw, 0
@@ -77,7 +94,7 @@ def fewer_tops(raw, gone):
 
 
 if __name__ == '__main__':
-    site = sys.argv[1]; gone, copper = ({k: np.frombuffer(unzip(v), '<u2').reshape(-1, 2) / 10 for k, v in json.load(open(HERE + n)).items()} for n in ('/gone.json', '/copper.json')); lost = 0
+    site = sys.argv[1]; gone, copper, patina = ({k: np.frombuffer(unzip(v), '<u2').reshape(-1, 2) / 10 for k, v in json.load(open(HERE + n)).items()} for n in ('/gone.json', '/copper.json', '/patina.json')); lost = 0; copper = {k: np.concatenate([w[k] for w in (copper, patina) if k in w]) for k in {*copper, *patina}}
     tops = json.load(open(f'{site}/tops.json')); live = {}
     for f in sorted(glob.glob(f'{site}/u/*_*.json')):   # a small box with a plant, a parasol or a pergola of its size in it is that plant: buildings drawn since have boxes in slightly other places than gone.json says
         name = f'{site}/d/{os.path.basename(f)}'; d = json.load(open(name)) if os.path.exists(name) else {}
@@ -92,6 +109,12 @@ if __name__ == '__main__':
     for a, b, r in BARE:
         k = f'{a // CELL}_{b // CELL}'; raw = unzip(tops.get(k, packed(bytes(4)))); n = int(np.frombuffer(raw[:4], '<u4')[0]); u = np.frombuffer(raw, np.uint8, offset=4).reshape(-1, n or 1).astype(int); p = np.stack([u[2] | u[3] << 8, u[4] | u[5] << 8], 1) / 10 if n else np.zeros((0, 2))
         gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), p[np.hypot(p[:, 0] - a % CELL, p[:, 1] - b % CELL) < r]])
+    R = Roofs(site); n = 0
+    for k in tops:
+        if np.frombuffer(unzip(tops[k])[:4], '<u4')[0]:
+            v = strips(unzip(tops[k]), *R.square(*map(int, k.split('_'))))
+            if len(v): gone[k] = np.concatenate([gone.get(k, np.zeros((0, 2))), v]); n += len(v)
+    print(n, 'large boxes were pieces of a wall')
     for f in sorted({f'{site}/d/{int(k.split("_")[0]) // 3}_{int(k.split("_")[1]) // 3}.json' for k in gone}):
         if not os.path.exists(f): continue
         d = json.load(open(f)); was = lost
@@ -102,7 +125,7 @@ if __name__ == '__main__':
     for k in tops:
         if k in gone and len(gone[k]): raw, n = fewer_tops(unzip(tops[k]), gone[k]); lost += n; tops[k] = packed(raw) if n else tops[k]
     if lost > was: json.dump(tops, open(f'{site}/tops.json', 'w'), separators=(',', ':'))
-    print(lost, 'boxes were plants, parasols or pergolas, or floated'); R = Roofs(site); moved = left = all_ = machines = 0
+    print(lost, 'boxes were plants, parasols or pergolas, or floated'); R.files.clear(); R.spill.clear(); moved = left = all_ = machines = 0
     for f in sorted(glob.glob(f'{site}/u/*_*.json')):
         d = json.load(open(f)); changed = False
         for k, v in d.items():
@@ -112,7 +135,7 @@ if __name__ == '__main__':
             x, y = c['x'] / 10, c['y'] / 10; r = which(x, y); z = roof(x, y, r); in_ = within(x, y, boxes(R.raw(i, j) and unzip(R.raw(i, j)), unzip(tops[k]) if k in tops else b'')) >= 0; machines += int(in_.sum()); paint = copper.get(k, []); keep = ~in_ & ~near(x, y, paint, c['kind'] <= 1) & (z > 4) & (np.abs(fit[r, 1:]).max(1) < .36); up = np.where(c['kind'] >= 9, .16, 0); new = z + up; shift = np.abs(new * 10 - c['z']); moved += int((keep & (shift > .6)).sum()); left += int((~keep).sum()); all_ += P
             corner = np.r_[0, np.cumsum(c['ring'])]; first = np.r_[0, np.cumsum(c['rings'])]; sz, sk, lean = [], [], []
             for s in range(S):
-                a, b = corner[first[s]], corner[first[s] + 1]; x, y = c['X'][a:b] / 10, c['Y'][a:b] / 10; X, Y = np.r_[x * .8 + x.mean() * .2, x.mean()], np.r_[y * .8 + y.mean() * .2, y.mean()]; r = which(X, Y); h = roof(X, Y, r); q = int(np.argsort(h)[len(h) // 2]); g = fit[r[q], 1:]; g = g if np.abs(g).max() < .62 else np.zeros(2); sz.append(h[q] + g[0] * (x[0] - X[q]) + g[1] * (y[0] - Y[q])); sk.append(h[q] > 4); lean.append(np.round(g * 200 + 128))   # it lies on the roof under the middle one of its corners, and falls with it
+                a, b = corner[first[s]], corner[first[s] + 1]; x, y = c['X'][a:b] / 10, c['Y'][a:b] / 10; X, Y = np.r_[x * .8 + x.mean() * .2, x.mean()], np.r_[y * .8 + y.mean() * .2, y.mean()]; r = which(X, Y); h = roof(X, Y, r); q = int(np.argsort(h)[len(h) // 2]); g = fit[r[q], 1:]; g = g if np.abs(g).max() < .62 else np.zeros(2); sz.append(h[q] + g[0] * (x[0] - X[q]) + g[1] * (y[0] - Y[q])); sk.append(h[q] > 4 and not (c['Kind'][s] == 0 and near(x[:-1] * 0 + x.mean(), y[:-1] * 0 + y.mean(), copper.get(k, []), True).any())); lean.append(np.round(g * 200 + 128))   # it lies on the roof under the middle one of its corners, and falls with it
             lean = np.array(lean).reshape(-1, 2)
             sz, sk = np.array(sz), np.array(sk, bool)
             if S: at = [slice(corner[first[s]], corner[first[s] + 1]) for s in range(S)]; sk &= ~near(np.array([c['X'][a].mean() / 10 for a in at]), np.array([c['Y'][a].mean() / 10 for a in at]), paint, c['Kind'] <= 1)

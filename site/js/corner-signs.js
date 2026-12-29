@@ -99,8 +99,13 @@ export class CornerSigns {
   }
   start() { if (this.asked) return; this.asked = true; fetch(this.base + 'c/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(async v => { const book = await open(v); this.files = new Set(v.files); this.picture(); this.book = book; this.changed = true; }).catch(e => { console.warn('Street signs did not load', e); setTimeout(() => this.asked = false, 20000); }); }
   load(k, i, j) {
-    const c = { used: 0, i, j }, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (!this.files.has(file)) return c; let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}c/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 3) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => { if (all[k]) this.fill(c, unpack(all[k], this.book)); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
+    const c = { used: 0, i, j }, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (!this.files.has(file)) return this.hung(c, k, []); let p = this.packs.get(file); if (!p) { p = fetch(`${this.base}c/${file}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 3) this.packs.delete(this.packs.keys().next().value); }
+    return this.hung(c, k, p.then(all => all[k] ? unpack(all[k], this.book) : []));
+  }
+  /** Puts up what the city's list has in a square, and what New Jersey's (one file, made by tools/jersey/signs.py) has. */
+  hung(c, k, city) {
+    const west = c.i < 1 && this.west !== null && (this.west ||= fetch(this.base + 'nj-signs.json').then(r => r.ok ? r.json() : null).then(async v => v && { book: await open(v), cells: v.cells })); if (west) west.catch(() => this.west = undefined);
+    Promise.all([city, west]).then(([a, w]) => { const b = w?.cells[k] ? unpack(w.cells[k], w.book) : []; if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
   }
   /** Sort a square's poles by patch, so that those near the camera are found at once. */
   fill(c, list) {

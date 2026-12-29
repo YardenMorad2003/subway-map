@@ -94,14 +94,14 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   }
   return done;
 }
-/** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. */
-const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1] }, fresh = {};
+/** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. 84 is 2024 too, for the tiled roofs of Ellis Island, which are paler in it than in 2016 (tools/places/ellis_data.py). */
+const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20] }, fresh = {};
 /** The same for New Jersey from tools/photo/lean.py, with [east, north] instead of a year: tall houses lean in the state's photo (`from`), and this roof lies so many metres beside its place there. */
 async function newer(file, [west, north, size, z], from) {
   const all = await (fresh[file] ||= fetch(file).then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
   for (const [year, ...q] of all[i + '_' + j] || []) { if (year === 96) Object.assign(q, { seed: q[0] * 13 + q[1] * 7 + i * 31 + j * 17, k }); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
   return Promise.all(Object.entries(by).map(async ([year, shapes]) => {
-    const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY('20' + year), [west, north, size, z], true) };
+    const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true) };
     const box = [1e9, 1e9, -1e9, -1e9]; for (const q of shapes) for (let n = 0; n < q.length; n++) { const c = n % 2; box[c] = Math.min(box[c], q[n]); box[c + 2] = Math.max(box[c + 2], q[n]); }
     return { moved: (await tiles(from, [west + e, north + n, size, z], true, box)).filter(Boolean).map(t => [...t, shapes]) };
   }));

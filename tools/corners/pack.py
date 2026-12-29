@@ -99,6 +99,7 @@ def signals(site):
     out = {}
     for f in glob.glob(site + '/o/*.json'):
         for k, t in json.load(open(f)).items():
+            if not k[-1].isdigit(): continue   # names and quarters, see tools/things/more.mjs
             b = np.frombuffer(unzip(t), 'u1').reshape(8, -1); s = (b[0] == 1) | (b[0] == 2); i, j = map(int, k.split('_')); out[i, j] = np.c_[(b[2] + 256. * b[3]) / 65536 * CELL + i * CELL, (b[4] + 256. * b[5]) / 65536 * CELL + j * CELL, b[6] / 256 * 2 * np.pi, b[0]][s]
     return out
 
