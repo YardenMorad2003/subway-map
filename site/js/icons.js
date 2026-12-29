@@ -9,8 +9,8 @@ export const OWN = 10;   // the kind of wall that looks its pattern up in the ta
 export const SPAN = 6 + WIDE, DEEP = 4096;
 /** Shader code for where texel k of row `id` (an int) lies in the table. */
 export const cell = (k, id) => `ivec2(${k} + (${id} >> 12) * ${SPAN}, ${id} & 4095)`;
-export function table(styles = []) {
-  const columns = Math.max(1, Math.ceil(styles.length / DEEP)), wide = SPAN * columns, high = Math.min(DEEP, Math.max(styles.length, STYLES.length)), v = new Float32Array(wide * high * 4); styles.forEach((s, i) => v.set(s, ((i % DEEP) * wide + Math.floor(i / DEEP) * SPAN) * 4)); STYLES.forEach((s, i) => v.set(s.numbers, (i * wide + 6) * 4));
+export function table(styles = [], room = 0) {   // room: rows left free behind the styles, which relief.js fills while the map runs
+  const rows = styles.length + room, columns = Math.max(1, Math.ceil(rows / DEEP)), wide = SPAN * columns, high = Math.min(DEEP, Math.max(rows, STYLES.length)), v = new Float32Array(wide * high * 4); styles.forEach((s, i) => v.set(s, ((i % DEEP) * wide + Math.floor(i / DEEP) * SPAN) * 4)); STYLES.forEach((s, i) => v.set(s.numbers, (i * wide + 6) * 4));
   const t = new THREE.DataTexture(v, wide, high, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 

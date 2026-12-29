@@ -130,8 +130,10 @@ export class Fronts {
       if (!reach || Math.hypot(Math.max(i * CELL - u, 0, u - (i + 1) * CELL), Math.max(j * CELL - v, 0, v - (j + 1) * CELL)) > reach) continue; const own = i + '_' + j;
       for (const k of [have.has(own) && own, this.outside?.has(i, j) && own + '_m']) if (k) { let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, roads)); c.used = ms; ready &&= !!c.start; }   // squares by the Hudson have houses on both shores
     }
-    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
+    this.ready = ready; for (const [k, c] of this.cells) if (c.used < ms && this.cells.size - (this.extras || 0) > (this.small ? 2 : 9)) { this.cells.delete(k); c.dead = true; if (c.paved) { this.paved.splice(this.paved.indexOf(c.paved), 1); c.paved.geometry.dispose(); } }
   }
+  /** Fire escapes of the drawn buildings, from relief-shapes.js: rows as in a square's list, by square. They stay for good. */
+  extra(cells) { for (const [k, list] of Object.entries(cells)) { const [i, j] = k.split('_').map(Number), c = { used: Infinity, i, j, n: 0 }; this.cells.set(k + '_r', c); this.fill(c, list, new Float32Array(0)); } this.extras = Object.keys(cells).length; }
   load(k, i, j, roads) {
     const c = { used: 0, i, j, n: 0 }, own = i + '_' + j, file = `${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, was = this.failed?.get(k); if (was && performance.now() - was < 20000) return Object.assign(c, { start: [0] });
     (k === own ? Promise.resolve(['d/' + file]) : this.outside.about(i, j).then(more => [`m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, more])).then(([houses, more]) => this.ask('fronts', houses, { cell: own, roads: roads.has(own) ? 'g/' + file : null, real: 'fronts.json', ...more })).then(v => { if (!c.dead) { this.fill(c, v.list, v.homes); this.onshops?.(k, v.shops); } }).catch(e => { console.warn('Fronts did not load', e); (this.failed ||= new Map()).set(k, performance.now()); this.cells.delete(k); }); return c;
