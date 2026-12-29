@@ -82,9 +82,9 @@ def now(b):
 
 def masonry(wall, bay=None, floor=None, n=1, win=None, gap=.3, x=(.27, .73), y=(.24, .8), sill=None, glass=GLASS, deep=.3, base=None, top=None, cap=None, corner=None, **k):
     """A front of brick or stone. base: (height, colour[, changes]) wide openings between piers at the foot; top: (height, colour[, changes]) the floors under the roof; cap: (colour, height) a cornice on every wall;
-    corner: (width, colour) plain ends of each wall. bay and floor stay as the building was drawn if not given."""
+    corner: (width, colour) plain ends of each wall. bay and floor stay as the building was drawn if not given (two panes of a former ribbon of windows make one bay, or the windows would be slits)."""
     def make(b):
-        bay0, floor0 = now(b); w, f = bay or bay0 * (n if n > 1 and not bay else 1), floor or floor0; shaft = S(wall, glass, sill, n=n, window=win, gap=gap, bay=round(w, 2), floor=round(f, 2), x=x, y=y, deep=deep, **k); rows = []; high = top_of(b)
+        bay0, floor0 = now(b); w, f = bay or bay0 * (n if n > 1 and not bay else 1), floor or floor0; w *= 2 if not bay and n == 1 and w * (x[1] - x[0]) < 1 and y[1] - y[0] < .6 else 1; shaft = S(wall, glass, sill, n=n, window=win, gap=gap, bay=round(w, 2), floor=round(f, 2), x=x, y=y, deep=deep, **k); rows = []; high = top_of(b)
         if base: h = base[0] or 2 * f; q = max(1, round(h / 5.2)); rows.append((h, S(base[1], **{**dict(glass='23272a', bay=round(w * (2 if n == 1 and w < 4 else 1), 2), floor=round(h / q, 2), x=(.14, .86), y=(.07, .88), deep=.6), **(base[2] if len(base) > 2 else {})})))
         rows.append((high - top[0] if top else 999, ends((corner[0], solid(corner[1])), shaft) if corner else shaft))
         if top: rows.append((999, S(top[1] or wall, **{**dict(glass=glass, sill=sill, bay=round(w / (n if n > 1 else 1), 2), floor=round(f, 2), x=(.25, .75), y=(.16, .86), deep=deep + .15), **(top[2] if len(top) > 2 else {})})))

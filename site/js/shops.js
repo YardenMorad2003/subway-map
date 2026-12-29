@@ -89,10 +89,13 @@ export class Shops {
   }
   /** Where the walls of drawn buildings meet the ground, from icons() in city-worker.js; `lobby` are the ground floors that tools/icons/ground.py cut off, `names` the buildings. Both stay as they are: here only the numbers of the rows are sorted by square, first two for each wall, one from either side, then the ground floors. */
   async ground(v, lobby = new Float32Array(0), names = []) {
+    // The buildings come in several parts (city.js), each with its own walls and names: every part joins those that came before. Until December 29 the last part took the place of the others, and three of four buildings had no ground floor.
+    const was = this.all, join = (a, b) => { const c = new Float32Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; }; if (was) { for (let i = 11; i < lobby.length; i += 12) lobby[i] += was.names.length; v = join(was.v, v); lobby = join(was.lobby, lobby); names = [...was.names, ...names]; } const all_ = this.all = { v, lobby, names };
     const rows = new Map(), two = v.length / 4, all = two + lobby.length / 12; for (let n = 0; n < all; n++) {
       if (n % 16000 === 15999) await breath(); const a = n < two ? v : lobby, q = n < two ? (n >> 1) * 8 : (n - two) * 12, turn = n < two && n & 1, long = a[q + 4], tx = turn ? -a[q + 2] : a[q + 2], ty = turn ? -a[q + 3] : a[q + 3], x = turn ? a[q] + a[q + 2] * long : a[q], y = turn ? a[q + 1] + a[q + 3] * long : a[q + 1];
       const k = floor((x + tx * long / 2) / CELL) + '_' + floor((y + ty * long / 2) / CELL), l = rows.get(k); if (l) l.push(n); else rows.set(k, [n]);
     }
+    if (this.all !== all_) return;   // another part came meanwhile and has these too
     this.walls = { v, lobby, names, rows }; for (const c of this.cells.values()) if (c.patches) { for (const p of c.patches.values()) if (p.meshes) this.drop(p); c.patches = null; }
   }
   /** The walls of drawn buildings in square i, j. */

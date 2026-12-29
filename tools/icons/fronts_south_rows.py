@@ -304,7 +304,6 @@ ROWS = [
     ('85 Broad Street', dict(ribbon(), wall='a69c8c')),
     ('One Police Plaza', dict(rows=[(999, S(x=(.2, .8), y=(.2, .8), deep=1.))])),
     ('1 State Street Plaza', dict(ribbon(), wall='a9b0ae')),
-    ('25 Water Street', dict(dict(rows=[(999, S(x=(.36, .64), y=(.06, .94), deep=.6))]), wall='8f7a62')),
     ('Seward Park Cooperative 4', dict(dict(rows=[(999, S())]), wall='a08a6a')),
     ('Seward Park Cooperative 3', dict(dict(rows=[(999, S())]), wall='a08a6a')),
     ('Seward Park Cooperative 2', dict(dict(rows=[(999, S())]), wall='a08a6a')),
@@ -417,7 +416,7 @@ TAX.update({
  "85 Broad Street": "pale stone in level bands",
  "One Police Plaza": "a dark red-brown cube with a grid of deep square windows",
  "1 State Street Plaza": "pale level bands and blue-green glass, not dark",
- "25 Water Street": "tan-brown brick with narrow upright slits for windows, not grey",
+ # 25 Water Street is left as lower.py draws it: the slits of the photograph are gone since its conversion of 2024 (brick painted light grey, large windows cut in, ten floors of glass and metal on top: Architectural Record 17512)
  "Seward Park Cooperative 4": "tan-buff brick slabs with balconies, not red",
  "Seward Park Cooperative 3": "tan-buff brick slabs with balconies, not red",
  "Seward Park Cooperative 2": "tan-buff brick slabs with balconies, not red",
