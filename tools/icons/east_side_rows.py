@@ -19,6 +19,7 @@ from kit import Model
 from tight import unpack
 from where import outlines
 
+TWICE = {1795023, 1795025, 1090474, 1090675, 1051485, 1087283}   # the city's model has their walls in that of a neighbour already
 A = np.radians(29.24); inside = lambda x, y: (lambda u, v: -3625 < u < -1900 and 2385 < v < 6535 or -1990 < u < -1540 and 1350 < v < 4650)(x * np.cos(A) - y * np.sin(A), x * np.sin(A) + y * np.cos(A))
 
 
@@ -60,7 +61,7 @@ def main(work, site):
     rows, drawn = [], shapely.union_all(outlines(site))
     for r in csv.DictReader(open(f'{work}/tall.csv')):
         x, y = float(r['x']), float(r['y']); b = r['bin']
-        if not inside(x, y): continue
+        if not inside(x, y) or int(b) in TWICE: continue
         faces, g, c = Model.read(b); g = shapely.make_valid(g); f = foot.get(b, {}); lot = lots.get((f.get('mappluto_bbl') or r['bbl']).split('.')[0]) or lots.get(r['bbl'].split('.')[0]) or {}; l = lpc.get(b, {})
         k = mids.query(g.buffer(.6), predicate='contains')
         if len(k) < 3 or np.hypot(*(q[k] - p[k]).T).sum() < .7 * g.length or shapely.area(shapely.intersection(drawn, g)) > .4 * g.area: continue   # drawn by hand already

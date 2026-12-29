@@ -24,6 +24,14 @@ export const MASONRY = `
     float a = fract(vHouse * 41.3 + vSeed * 3.1), b = fract(vSeed * 91.7), l = dot(wall, vec3(.3, .59, .11)); vec3 t = a < .30 ? vec3(.285, .190, .130) : a < .56 ? vec3(.345, .270, .195) : a < .74 ? vec3(.225, .180, .148) : a < .88 ? vec3(.255, .135, .095) : vec3(.42, .39, .345);
     wall = mix(wall * vec3(.86, .88, .88), t * (.70 + .32 * b), smoothstep(.20, .31, l) * (k == 4 ? .25 : vFront > .4 ? .94 : .80)); return vFront > .4 && b < .45 && y < .25 + b ? wall * (a < .5 ? 1.22 : .80) : wall;   // where a lower neighbour once stood
   }
+  /** Chance for one of the four sides of a house. The bounds lie slantwise to the streets of Manhattan, so that no wall is on one. */
+  float sideOf(vec3 fn) { return hash(vec3(vHouse * 251. + .5, step(0., dot(fn.xz, vec2(1.36, -.39))) + 2. * step(0., dot(fn.xz, vec2(.39, 1.36))) + 3.5, 7.)); }
+  /** Blank brick walls towards the neighbours, also those of drawn buildings: common brick is duller than that of a front, pinkish, brown or grey from house to house, and about one wall in four was painted white, cream or grey, which has worn off in places. who: sideOf(); n: sooty() there; q: the place on it; least: from which chance on it stays brick. */
+  vec3 party(vec3 wall, float who, float n, float least, vec2 q) {
+    float a = fract(who * 37.7), b = fract(who * 173.3), l = dot(wall, vec3(.3, .59, .11)), up = floor(q.y / 4.3), cell = hash(vec3(floor(q.x / 5.7 + .37 * up), up, who * 99.)), mended = (cell < .10 ? .86 : cell > .92 ? 1.13 : 1.) * (1. + .10 * (fract(cell * 57.) - .5));   // here and there a piece in newer brick or an older coat
+    if (who < least) return mix(a < .42 ? vec3(.47, .46, .43) : a < .72 ? vec3(.45, .41, .33) : vec3(.30, .305, .30), wall, .08 + .30 * smoothstep(-.02, .18, n + .06 * b)) * (.84 + .24 * b) * mended;
+    vec3 dull = mix(vec3(l), wall, .48) * (a < .34 ? vec3(1.02, .97, .98) : a < .60 ? vec3(.96, .98, .92) : a < .82 ? vec3(.78, .81, .85) : vec3(1.14, 1.11, 1.07)); return mix(wall, dull * (.80 + .28 * b) * mended, smoothstep(1.15, 1.5, wall.r / max(wall.b, .004)));
+  }
   /** What sills, lintels, courses and cornices are made of: brownstone, limestone, cast stone, or painted; the style may say which. */
   vec3 trimOf(int k, vec3 wall) {
     float f = fract(vSeed * 37.7), light_ = dot(vPaint, vec3(.3, .59, .11)); if (k == 5) return vec3(.60); if (k == 3) return vPaint * .55;
@@ -79,8 +87,8 @@ export const MASONRY = `
   }
   /** Large stains, read the cheap way: they are soft anyway. */
   float stain(vec2 q, vec2 size) { vec2 a = slope.xy / size, b = slope.zw / size; return textureLod(uSurface, vec3(q / size, 7.), clamp(9. + .25 * log2(dot(a, a) * dot(b, b) + 1e-18), 0., 8.)).r; }
-  /** The same from the air: soft streaks some metres wide, around 0, one plain read of a small copy of the picture. */
-  float sooty(vec2 q) { return textureLod(uSurface, vec3(q / vec2(34., 80.), 7.), 4.).r - .5; }
+  /** The same from the air: soft patches some metres wide, around 0, one plain read of a small copy of the picture. */
+  float sooty(vec2 q) { return textureLod(uSurface, vec3(q / vec2(58., 52.), 7.), 4.).r - .5; }
   /** Weather: soot, runs of rain and patches mended with other brick. Returns what to multiply a wall with. "below" is how far down from its top a place is. */
   vec3 weather(vec2 at, vec2 wide, float face, int m, float below, out float dirt) {
     float a = stain(at + face * 3.1, SIZE[7]) - .5, runs = stain(at + face * vec2(1.7, 2.3), vec2(4.6, 21.)) - .5; dirt = a;
