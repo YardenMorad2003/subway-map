@@ -115,7 +115,7 @@ export class Earth {
   load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live] };
+    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, gain: this.gain(west, -north) } : {} };
     else if (side === PIECE && own) what = own;
     else if (l.live && !alone && this.open('usgs') && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, gain: this.gain(west, -north) }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
