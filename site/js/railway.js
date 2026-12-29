@@ -175,7 +175,7 @@ export class Tracks {
   sink(real, streets, D) {   // `real`: how far the realistic look is switched on
     const thin = real * (1 - THREE.MathUtils.smoothstep(D, 1500, 2600));
     this.ground.material[0].uniforms.uThin.value = this.lines.material[0].uniforms.uThin.value = thin; this.lines.material[0].uniforms.uWide.value = .05 + .17 * THREE.MathUtils.smoothstep(D, 60, 400) + .55 * THREE.MathUtils.smoothstep(D, 700, 2200); this.ground.material[0].uniforms.uWide.value = this.lines.material[0].uniforms.uWide.value; this.ground.material[0].uniforms.uFull.value = real * THREE.MathUtils.smoothstep(D, 1300, 1700);
-    this.lines.visible = streets && thin > 0; this.ground.renderOrder = this.lines.visible ? -13.5 : -10;
+    this.lines.visible = streets && thin > 0 && (D > 150 || !!this.lit || this.viaduct.small); this.ground.renderOrder = streets && thin > 0 ? -13.5 : -10; this.ground.visible = !(streets && thin > .5 && D <= 150 && !this.lit && !this.viaduct.small);   // from the street the thin lines of the subway below read as stray paint: they show from 150 m on, or when a line is chosen
   }
   sides(walls) {
     walls = walls.filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1])); const N = walls.length, P = new Float32Array(N * 24), C = new Float32Array(N * 24), I = new Uint32Array(N * 18), FACES = [0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 2, 3, 6, 3, 7, 6]; let o = 0;

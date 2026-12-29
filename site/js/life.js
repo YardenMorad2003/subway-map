@@ -110,6 +110,7 @@ export class Life {
     const p = camera.position; if (this.small && p.y > 1500 && this.cars.models.length + this.parked.fleet.models.length) letGo(this.cars, this.parked.fleet); this.object.visible = on && p.y < this.moves.sight(p.y); if (!this.object.visible) { this.moves.at = null; return; }
     const now = Date.now() / 1000; let due = this.moves.at ? (now - this.ticked) / STEP : 1; this.now.value = this.still ? 0 : now % 3600;
     if (due > 8) { this.ticked = now - STEP; due = 1; }   // after a pause everyone goes on from where they were
+    { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]); this.moves.view = p.y < 60 && l > .5 ? [-e[8] / l, e[10] / l] : null; }   // which way the camera looks along the ground, for fill(): down in the streets cars may join behind it
     const { at } = this.moves; if (due >= 1 && !(this.still && at && this.moves.cars.length && Math.hypot(at[0] - p.x, at[1] + p.z) < 261)) { for (let k = 0; k < Math.floor(due); k++) { this.ticked = this.moves.at ? this.ticked + STEP : now; this.moves.clock = this.ticked + AHEAD; this.moves.step(p.x, -p.z, p.y, hour % 24); } this.was.x = 1e9; }
     this.part.value = this.still ? 0 : Math.min(1, Math.max(0, (now - this.ticked) / STEP)); this.list(camera);
   }
