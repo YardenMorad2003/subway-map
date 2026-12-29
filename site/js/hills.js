@@ -25,7 +25,7 @@ vec2 padAt(vec2 w) { vec2 q = (w - hPad.xy) * hPad.z, e = min(q, 1. - q); if (hP
  *  What belongs to a house but knows nothing of it (things on roofs, shops, signs, stoops: ON_HOUSE) asks the picture of levels, see pads(). Further out than that picture reaches these lean with the ground, as all else does that stands on it. */
 const KINDS = {
   ground: 'float h_ = hillAt(w_.xz, false);', span: 'float h_ = hillAt(w_.xz, true);',
-  wall: 'float h_ = hillAt(w_.xz, false), l_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); h_ = position.y <= .01 ? min(l_, h_) : l_;',
+  wall: 'float h_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); if (position.y <= .01) h_ = min(h_, hillAt(w_.xz, false));',
   house: 'float h_ = hillAt(w_.xz, false); vec2 p_ = padAt(w_.xz); if (p_.y > 0.) h_ = mix(h_, w_.y <= .06 ? min(p_.x, h_) : p_.x, p_.y);',
 };
 const LIFT = kind => `
