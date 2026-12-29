@@ -71,7 +71,7 @@ export class Ready {
   /** `rush`: behind the loading screen nobody sees a picture stutter, so all shapes may go to the graphics card at once and all programs be ordered (main.js).
    *  Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
   hold(shadows) {
-    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(this.rush ? Infinity : ROOM * slow); settle(this.renderer.getContext(), 8 * slow); this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
+    this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(this.rush ? Infinity : ROOM * slow); if (!this.collected) settle(this.renderer.getContext(), 8 * slow); this.collected = false; this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
     const cast = o => { const m = o.material; if (m && o.castShadow && o.layers.mask && !this.casts(o)) { o.castShadow = false; this.dark.push(o); this.dim = true; } };
     if (shadows) for (const o of this.unseen()) if (o) cast(o);
     const visit = (o, minor) => {
@@ -83,6 +83,8 @@ export class Ready {
       for (const c of o.children) visit(c, minor);
     }; visit(this.scene, false);
   }
+  /** At the very start of a picture, before anything else goes to the graphics card (main.js): collects the programs that are translated. The question waits until the card has done all that was sent before it, and later in the picture that is the mirror of the water and new pieces of the photo. */
+  collect() { settle(this.renderer.getContext(), 8); this.collected = true; }
   /** And after it. */
   release() { this.holds = false; const { held, dark } = this; if (asked.size) sent(this.renderer.getContext()); for (const o of dark) o.castShadow = true; dark.length = 0; this.scene.matrixWorldAutoUpdate = true; for (let i = 0; i < held.length; i += 3) { held[i].material = held[i + 1]; if (held[i + 2] >= 0) held[i].layers.mask = held[i + 2]; } held.length = 0; }
   /** Where no pictures are drawn for a while (main.js holds them back behind the loading screen on a slow device): orders and collects the programs of all that is there, as a picture would, but sends no shapes. */
