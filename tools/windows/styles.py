@@ -97,9 +97,11 @@ def pick(r, a):
         if one == 'K' and h < 9: return of('plain brick', 'plain brick', 'brick loft')
         return 'brick loft' if y < 1927 or one in 'LEF' else of('Art Deco apartment house', 'brick loft')
     if one in 'MNPQTUZG' and h < 18: return of('school', 'plain brick', 'tenement with arches')
-    if home and y in VAGUE and 10 < h <= 23 and r.bbl[:1] == '1':   # Manhattan only, where it was checked. Walk-ups with a year that only means "about then": on a lot of 25 feet they are tenements of before 1901 nearly always (job 182, 59 tax photos of twelve streets)
-        if w <= 9: return of('old tenement', 'old tenement', 'old tenement', 'tenement with arches')
+    if home and y in VAGUE and 10 < h <= 23 and r.bbl[:1] in ('1', '2', '3'):   # (Queens and Staten Island were not looked at) walk-ups with a year that only means "about then" are tenements nearly always, with tall narrow windows: jobs 182 and 205, 59 tax photos of twelve Manhattan streets and 45 of houses drawn by lot in Brooklyn and the Bronx
+        manhattan = r.bbl[:1] == '1'
+        if w <= 9: return of('old tenement', 'old tenement', 'old tenement', 'tenement with arches') if manhattan or h > 12.5 else of('plain brick', 'old tenement')   # a lot of 25 feet; outside Manhattan the low ones are plain houses of three floors
         if y < 1925: return of('new law tenement', 'new law tenement', 'new law tenement', 'tenement with arches', 'six storeys, 1920s')
+        if not manhattan: return of('new law tenement', 'new law tenement', 'six storeys, 1920s')   # none of the twelve wide ones there had the windows of an Art Deco or Tudor house
     if y < 1902: return of('old tenement', 'old tenement', 'tenement with arches') if h > 10 else of('plain brick', 'old tenement')
     if y < 1917: return ('grand apartment house' if tall else 'new law tenement') if h > 12 else of('new law tenement', 'plain brick', 'tenement with arches')
     if h < 11: return of('plain brick', 'garden apartments', 'six storeys, 1920s') if y > 1922 else of('new law tenement', 'plain brick')
