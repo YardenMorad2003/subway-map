@@ -14,6 +14,7 @@ export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
   uniform vec4 uAir, uAirSun; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  float inStreet() { return clamp(1. - 3.3 * uAirFrom.z, 0., 1.); }   // 1 for who stands down there, 0 from the air
   float clearTo(float d) { return exp(-max(d - uAirFrom.x, 0.) * uAir.w); }
   vec3 aired(vec3 c, vec3 ray) { if (uAir.w <= 0.) return c; float d = length(ray), s = max(dot(ray, uSunWay) / max(d, .001), 0.); s *= s; s *= s; return mix(c, uAir.rgb + uAirSun.rgb * s * s, 1. - clearTo(d)) + uAirSun.rgb * (s * uFilm.w * .22); }`;
 /** Shader code. openAt(place): how much of the sky one sees from there, 1 in the open, less between houses and under trees.
@@ -48,6 +49,7 @@ export const OPEN = `uniform sampler2D uOpen; uniform vec4 uOpenBox, uAround;
       { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.; irradiance *= pow(free, 1. + .7 * uAirFrom.z); reflectedLight.directDiffuse *= 1. - .55 * uAirFrom.z * (1. - free);
         if (uFilm.y > 0.) {
           irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - .40 * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
+          irradiance *= 1. + (uFilm.y - uAirFrom.y) * inStreet() * vec3(.82, 1., 1.22) * (1. - abs(face.y)) * (.34 - .14 * dot(face.xz, uSunWay.xz));   // in a street by day walls stay light in the shade, for they see the bright ground and each other, and the road below them is the dark part
           #if NUM_DIR_LIGHTS > 0
             irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));
           #endif
@@ -100,8 +102,18 @@ export function groundShade(over = '', wet = {}) {
   const m = new THREE.ShadowMaterial({ opacity: .3, transparent: false, depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), own = m.own = { uSunPart: vec(.5, .5, .5), uAmount: { value: 0 }, uShadeWay: light.uSunWay };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, own, wet); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround; uniform vec3 uShadeWay;').replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(/shadowWorldNormal \* directionalLightShadows\[ i \]\.shadowNormalBias/, 'vec3(0., .03, 0.) - normalize(vec3(uShadeWay.x, .01, uShadeWay.z)) * .15')).replace('#include <fog_vertex>', 'vGround = worldPosition.xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart; uniform float uAmount; ${AIR} ${OPEN} ${over}`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
-      if (uAmount > 0.) { float free = openAt(vGround); free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGround; uniform vec3 uSunPart, uShadeWay; uniform float uAmount; ${AIR} ${OPEN} ${over}`).replace('void main() {', `
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+      float sunBeside(vec2 by) { DirectionalLightShadow s = directionalLightShadows[ 0 ]; return getShadow(directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[ 0 ] + directionalShadowMatrix[ 0 ] * vec4(by.x, 0., by.y, 0.)); }
+    #endif
+    void main() {`).replace(/gl_FragColor = [^;]*;[^}]*/, `float sun = getShadowMask(); vec3 ray = vGround - cameraPosition, k = vec3(1. - opacity * (1. - sun));
+      if (uAmount > 0.) { float free = openAt(vGround), street = inStreet();
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          // Some walls let a strip of sun through at their foot. It goes where the ground a step further from the sun, to the left or to the right, lies in a shade too wide for a pole or a person.
+          if (sun > .02 && street > .02 && free < .93 && length(ray) < 90.) { vec2 off = -normalize(uShadeWay.xz + vec2(.0001, 0.)), on = vec2(-off.y, off.x); off *= .45; sun = mix(sun, min(sun, min(max(sunBeside(off + on * .35), sunBeside(off + on * .75)), max(sunBeside(off - on * .35), sunBeside(off - on * .75)))), street); }
+        #endif
+         free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x - .07 * max(uFilm.x - 1.3, 0.) * street)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72 - .12 * uFilm.y * street); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;

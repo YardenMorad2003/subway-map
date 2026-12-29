@@ -202,7 +202,7 @@ La Central tower (Brook Avenue)|The Arches (224 East 135th Street)|Williamsburg 
 1357 Second Avenue|34 West 38th Street|Nevins Landing South|Westmark (395 Carroll Street)|498 Sackett Street|420 Carroll Street|Nevins Landing North|Trylon Tower|200 East 75th Street
 201 East 23rd Street|870 Atlantic Avenue|63rd Road tower|6208 Eighth Avenue (being built)|60 Norfolk Street|Beach 32nd Street house, Arverne|204 4th Avenue|33-71 Prince Street
 Miramar, north tower (415 West 207th Street)|64 University Place|544 Carroll Street|35 Jay Street|251 Douglass Street|1162 Broadway|280 Eighth Avenue|14 East 16th Street|971 Dean Street
-South Elliot Street|47 Willoughby Street|Maison 78 (1487 First Avenue)|250 West 49th Street|131-02 40th Road (1)"""
+South Elliot Street|47 Willoughby Street|Maison 78 (1487 First Avenue)|250 West 49th Street|131-02 40th Road (1)|80 Clarkson Street|570 Washington Street|729 Second Avenue|300 East 50th Street|656 Lexington Avenue|2005 Third Avenue|94-15 Sutphin Boulevard|45-40 Vernon Boulevard|110 John Street, new tower|644 East 14th Street|2330 Broadway|31 Porte Plaza"""
 NEW = {'new white': (.34, .33, .305), 'new grey': (.235, .226, .208), 'new gravel': (.15, .142, .128), 'new slate': (.105, .102, .098)}   # membrane, paving, gravel: made up, and which house has which
 
 

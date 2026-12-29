@@ -72,16 +72,19 @@ export class Fleet {
   }
 }
 
-/** How dark it is under a car: `vHalf` its half length and width, `vAxle` where its axles are, `vFade` from 0 to 1. Darkest where the tyres touch the road. */
-export const UNDER = `varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .30; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), dark = .76 * (1. - smoothstep(-.34, .30, d)) + .16 * (1. - smoothstep(0., .85, d));
-  if (vAxle.y > 0.) { vec2 p = vec2(min(abs(vAt.x - vAxle.x), abs(vAt.x - vAxle.y)), vHalf.y < .5 ? vAt.y : abs(vAt.y) - vHalf.y + .14); dark = max(dark, .93 * exp(-dot(p * p, vHalf.y < .5 ? vec2(40., 160.) : vec2(22., 42.)))); } gl_FragColor = vec4(0., 0., 0., vFade * dark); }`;
+/** How dark it is where a thing stands on the ground: `vHalf` its half length and width, `vAxle` where its axles are (0 for what has none), `vFade` from 0 to 1. Darkest where tyres and shoes touch the road. */
+export const UNDER = `varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec2 q = abs(vAt) - vHalf + .30; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.), dark = .84 * (1. - smoothstep(-.34, .32, d)) + .24 * (1. - smoothstep(0., .88, d));
+  if (vHalf.x < .5) dark = .74 * exp(-dot(vAt, vAt) * 20.) + .20 * (1. - smoothstep(.1, .75, length(vAt)));   // somebody on foot
+  if (vAxle.y != vAxle.x) { vec2 p = vec2(min(abs(vAt.x - vAxle.x), abs(vAt.x - vAxle.y)), vHalf.y < .5 ? vAt.y : abs(vAt.y) - vHalf.y + .14); dark = max(vHalf.y < .5 ? dark * .55 : dark, .96 * exp(-dot(p * p, vHalf.y < .5 ? vec2(24., 90.) : vec2(16., 34.)))); } gl_FragColor = vec4(vec3(.12), vFade * dark); }`;
+/** How such a spot is laid over the picture: it takes away a share of the light and a little more. So it stays soft in the sun, which it doesn't keep off, and is clear in the shade, where all light comes from the sky. */
+export const SPOT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 /** The cars that stand along the curbs. Things (things.js) knows where, from its squares of data. */
 export class Parked {
   constructor(things, uniforms) {
     this.things = things; this.fleet = new Fleet(uniforms, things.small); this.object = this.fleet.object; this.budget = things.small ? 30000 : 130000; this.most = things.small ? 280 : 1e4; this.fit = 1; this.reach = REACH * things.most * (things.small ? .72 : 1); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     for (const [name, size] of [['spot', 4], ['half_', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(900 * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); } g.instanceCount = 0;
-    const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec4 spot, half_; varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vFade = spot.w; vHalf = half_.xy; vAxle = half_.zw; vAt = position.xz * (vHalf + .60); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, .035, vAt.y * c - vAt.x * s + spot.y, 1.); }', fragmentShader: UNDER })); m.frustumCulled = false; m.renderOrder = 3.5; this.object.add(m);
+    const m = this.under = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...SPOT, vertexShader: 'attribute vec4 spot, half_; varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vFade = spot.w; vHalf = half_.xy; vAxle = half_.zw; vAt = position.xz * (vHalf + .60); float c = cos(spot.z), s = sin(spot.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + spot.x, .035, vAt.y * c - vAt.x * s + spot.y, 1.); }', fragmentShader: UNDER })); m.frustumCulled = false; m.renderOrder = 3.5; this.object.add(m);
   }
   /** Write the lists anew, for a camera at p. `sees` tells whether a round place is in the picture. */
   place(p, ox, oz, sees) { for (let tries = 0; tries < 3; tries++) { const faces = this.list(p, ox, oz, sees), over = Math.max(faces / this.budget, this.count / this.most); if (over > 1) this.fit = Math.max(.35, this.fit * Math.min(.92, Math.sqrt(1 / over))); else { if (over < .7) this.fit = Math.min(1, this.fit * 1.06); break; } } }

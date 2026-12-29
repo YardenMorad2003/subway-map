@@ -4,11 +4,11 @@
 import { MathUtils } from 'three';
 
 const vec = (...v) => ({ value: new Float32Array(v) }), { smoothstep } = MathUtils;
-/** uFilm: exposure, how far the look is switched on, how much darker the corners are, light scattered in the lens when the sun is in view. uFrame: one over the size of the picture in pixels, and how much one looks from above by day, 0 to 1. */
-export const camera = { uFilm: vec(1, 0, 0, 0), uFrame: vec(1, 1, 0) };
+/** uFilm: exposure, how far the look is switched on, how much darker the corners are, light scattered in the lens when the sun is in view. uFrame: one over the size of the picture in pixels, how much one looks from above by day, 0 to 1, and how much one stands in a street in the shade by day. */
+export const camera = { uFilm: vec(1, 0, 0, 0), uFrame: vec(1, 1, 0, 0) };
 
 /** Shader code: film(colour) turns light into what a film shows of it. Middle greys stay as they are, shade gets deeper but not black, bright places lose detail slowly without turning pale, colours in the shade are a little calmer. To be called once, on the finished colour of a surface, before the air is put in front of it. */
-export const FILM = `uniform vec4 uFilm; uniform vec3 uFrame;
+export const FILM = `uniform vec4 uFilm, uFrame;
   vec3 film(vec3 c) {
     if (uFilm.y <= 0.) return c; vec2 q = gl_FragCoord.xy * uFrame.xy - .5; float most = max(c.r, max(c.g, c.b)); vec3 x = max(mix(c, vec3(dot(c, vec3(.3, .59, .11))), .12 - .12 * smoothstep(.2, .9, most)), 0.) * uFilm.x * mix(vec3(1.), vec3(1.014, .991, 1.003), uFrame.z) * (1. - uFilm.z * smoothstep(.12, .62, dot(q, q)));
     x = x * (1.076 * x + .0353) / (x * (x + .667) + .0699);
@@ -17,6 +17,7 @@ export const FILM = `uniform vec4 uFilm; uniform vec3 uFrame;
     float half_ = x.r / max(x.g, .001), green = uFrame.z * smoothstep(.02, .22, (x.g - max(x.r, x.b)) / max(x.g, .001)), lawn = smoothstep(.72, .92, half_);   // from a plane leaves are olive and dark, not the green one sees from below, and lawns are fresh
     x *= mix(vec3(1.), mix(vec3(1.02, .84, .86), vec3(1.05, 1.26, .85), lawn), green * smoothstep(.3, .55, half_));
     float red = (x.r - x.g) / max(x.r, .001); x *= mix(vec3(1.), vec3(1.22, 1.21, 1.09), uFrame.z * step(x.b, x.r) * smoothstep(.16, .42, red) * (1. - smoothstep(.72, .86, red)));   // brick: lighter and more orange than in the shade of a street, but not the red of a train line
+    if (uFrame.w > 0.) x = mix(x, mix(.13 * pow(x / .13, vec3(1.32)), 1. - .87 * pow(max(1. - x, 0.) / .87, vec3(1.16)), step(.13, x)), uFrame.w);   // in the shade of a street nothing is lit from one side, so the difference between dark and light things has to be clear
     if (uFrame.z > 0.) x = mix(x, mix(.2 * pow(x / .2, vec3(1.42)), 1. - .8 * pow(max(1. - x, 0.) / .8, vec3(1.32)), step(.2, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
     return mix(c, x, uFilm.y); }`;
 
@@ -24,5 +25,5 @@ let glare = 0, dim = 0;
 /** Before each frame. `amount`: how far the realistic look is switched on; `D`: how far away the camera is; `day` 1 to 0; `up` how high the sun stands; `seen`: is the sun in view of the camera; `shaded`: how much of the street ahead lies in the shade of houses, 0 to 1; `dt` seconds since the last frame. */
 export function develop(amount, D, day, up, seen, shaded, dt, canvas) {
   const street = 1 - smoothstep(D, 60, 420), low = 1 - smoothstep(up, .02, .30), dusk = smoothstep(up, -.15, -.07) * (1 - smoothstep(up, -.07, .04)), ease = Math.min(1, dt * 2); glare += ((seen ? 1 : 0) - glare) * ease; dim += (shaded - dim) * ease;   // like an eye, the camera takes a moment to get used to shade; where part of the street is in the sun, it goes by the sunny part, and an evening should look like one
-  camera.uFilm.value.set([1.02 + (.17 + .10 * smoothstep(up, .04, .36)) * day * (1 - street) + day * street * (-.01 + (1.2 - .75 * low) * dim * Math.sqrt(Math.min(dim, 1))) + .10 * (1 - day) + .7 * dusk, amount, .17 * street, glare * street * day]); camera.uFrame.value.set([1 / canvas.width, 1 / canvas.height, day * (1 - street)]);
+  camera.uFilm.value.set([1.02 + (.17 + .10 * smoothstep(up, .04, .36)) * day * (1 - street) + day * street * (-.01 + (1.65 - 1.1 * low) * dim * Math.sqrt(Math.min(dim, 1))) + .10 * (1 - day) + .7 * dusk, amount, .17 * street, glare * street * day]); camera.uFrame.value.set([1 / canvas.width, 1 / canvas.height, day * (1 - street), day * street * Math.min(dim, 1)]);
 }
