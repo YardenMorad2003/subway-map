@@ -140,8 +140,8 @@ export function suburb(b, pave = {}) {
   const out = dressed({ quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles }, edges, { marks, curbs }, pave, parked, extra); out.boxes = new Float32Array(boxes); return out;
 }
 
-/** The outlines of a square's roads alone, as rings in metres from its corner, for the trees: a strip for every street and a disc at every corner. */
+/** The outlines of a square's roads alone, as rings in metres from its corner, for the trees: a strip for every street, a little narrower than the road, so that a tree moved off it stands in the grass before the sidewalk. */
 export function lanes(b) {
-  const out = []; for (const s of read(b).streets) { const p = s.p, h = s.wide / 2; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * h * .5, ey = dy / l * h * .5; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }
+  const out = []; for (const s of read(b).streets) { const p = s.p, h = s.wide / 2 - .7; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = hypot(dx, dy) || 1, nx = -dy / l * h, ny = dx / l * h, ex = dx / l * h * .5, ey = dy / l * h * .5; out.push([[p[i] - ex + nx, p[i + 1] - ey + ny, p[i] - ex - nx, p[i + 1] - ey - ny, p[i + 2] + ex - nx, p[i + 3] + ey - ny, p[i + 2] + ex + nx, p[i + 3] + ey + ny]]); } }
   return out;
 }
