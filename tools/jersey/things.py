@@ -69,7 +69,7 @@ for q in np.lexsort((Y, X >> 11, kind)): new[f'{i[q]}_{j[q]}'].append((kind[q], 
 for k in sorted(have | set(new)):
     a, b = map(int, k.split('_')); f = f'{a // 3}_{b // 3}'
     if f not in files: files[f] = json.load(open(f'{site}/o/{f}.json')) if os.path.exists(f'{site}/o/{f}.json') else {}
-    old = np.frombuffer(zlib.decompress(base64.b64decode(files[f][k]), -15), np.uint8).reshape(8, -1).T if k in files[f] else np.zeros((0, 8), np.uint8); keep = old[old[:, 7] == 0]
+    old = np.frombuffer(zlib.decompress(base64.b64decode(files[f][k]), -15), np.uint8).reshape(8, -1).T if k in files[f] else np.zeros((0, 8), np.uint8); keep = old[old[:, 7] != 1]
     if len(keep) == len(old) and k not in new: continue
     both = np.concatenate([keep, np.array(new.get(k, []), np.uint8).reshape(-1, 8)]); c = zlib.compressobj(9, zlib.DEFLATED, -15, 9); files[f][k] = base64.b64encode(c.compress(both.T.tobytes()) + c.flush()).decode()
 for f, v in files.items():
