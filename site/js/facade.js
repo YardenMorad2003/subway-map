@@ -225,7 +225,7 @@ export const FACADE = `
     c = mix(c, hung.rgb * (1. + dirt * .3), hung.a); tilt = mix(tilt, hungTurn, hung.a); shine *= 1. - hung.a; lamp *= 1. - hung.a; veil = max(veil, hungShade) * (1. - hung.a);
 
     // The top: a cornice on brackets, or a plain coping.
-    if (k != 8 && k != 5 && tall > 5. && below < 3.) {
+    if (k != 8 && (k != 5 || sE.w > .5) && tall > 5. && below < 3.) {
       bool stone = sE.w > 1.5 && sE.w < 2.5, wooden = sE.w > 3.5 && sE.w < 4.5, grand = over && (sE.w > .5 && sE.w < 2.5 || wooden) && below > -.5, edge = sE.w > 4.5; vec3 paint = k == 0 && !stone && own2 > .5 ? (own3 < .4 ? vec3(.17, .20, .16) : own3 < .7 ? vec3(.30, .26, .19) : vec3(.13, .08, .06)) : trim; paint *= 1. + dirt * .3; vec2 a = vec2(-1e4, high - .24), b = vec2(1e4, high + 9.);
       if (sE.w > 2.5 && sE.w < 3.5 && over && tall > 6. && at.y > high - 1.15) {   // a parapet: a pattern of bricks between two courses, and here and there a raised stone
         float x = (run.y > 0. ? run.x : at.x) / cell.x, f = abs(fract(x) - .5) * cell.x, y = high - .66 - at.y, d = own3 < .4 ? f + abs(y) : own3 < .7 ? max(f, abs(y) * 1.6) : 9., mark = 1. - smoothstep(.26 - w.x, .26 + w.x, d); c = mix(c, trim * (1. + dirt * .3), max(mark * .85, line(at.y - high + 1.10, .05, w.y))); if (own3 >= .7) c *= 1. - .16 * fine * step(.5, fract(at.x / .134 + .5 * mod(floor(at.y / .067), 2.))) * step(abs(y), .3);
