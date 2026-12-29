@@ -3,7 +3,7 @@ import earcut from '../vendor/earcut.js';
 import { bytes, free } from './bytes.js';
 import { leanFile } from './lean-file.js';
 import { polygons, ring } from './cut.js';
-import { STEP, axis, blocks, city, faces, read, readTops, unzip, wholly } from './shapes.js';
+import { STEP, axis, blocks, city, faces, folded, read, readTops, unfold, unfolded, unzip, wholly } from './shapes.js';
 import { FINE, fill, lows, solids } from './hidden.js';
 import { tiles } from './tiling.js';
 import { casts } from './casts.js';
@@ -124,6 +124,7 @@ function models(list, known) {
   return { position: new Float32Array(P), wall: new Uint8Array(W), look: new Uint8Array(L), spot: new Float32Array(A), index: new Uint32Array(I), high: tops(P, I) };
 }
 /** Famous buildings from tools/icons: flat faces, one after another, each a style, a number of corners and the corners in steps of 5 cm. Style 0 is a roof with the photo on it. Also where their walls meet the ground, for shops.js: [x, y of one end, way along it, length, colour] over and over; and the ground floors of tools/icons/ground.py apart from these, with their outer side to the left: also height, width of a bay, what it is, whose. */
+const LAID = [];   // the corners of one face laid flat, for earcut: one list for all faces
 function icons({ styles, list, base = { first: 1e9 } }, v, few) {
   const names = [], ends = [], ground = [], lobby = []; const last = base.kinds ? base.first + base.kinds.length : 1e9; let at = 0, N = 0, T = 0, widest = 0;   // from style `last` on: parapets, and what else tools/icons/rims.py and tops.py put on roofs
   let most_ = 0; for (const [, , , , faces] of list) { most_ = Math.max(most_, faces); for (let f = 0; f < faces; f++) { const n = v[at + 1]; N += n; T += n * 3; widest = Math.max(widest, n); at += 2 + n * 3; } }   // counted first, so that no list has to grow
@@ -137,22 +138,22 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
     if (fit < (style[19] > .5 ? .02 : .45)) fit = 0; fit = Math.min(3.98, fit);   // whole bays fill the wall
     const wide = Math.floor(fit * 64), rest = Math.min(63, Math.round((fit * 64 - wide) * 64)) * 4 + by, skew = Math.abs(ny) > .97 * size, way = Math.round(Math.atan2(nz, nx) / Math.PI * 128 + 256) & 255;   // way: where it faces, for city.js
     for (let i = 0; i < n; i++) { const k = q + i, f = i * 3, w = k * 4; P[k * 3] = F[f]; P[k * 3 + 1] = F[f + 1]; P[k * 3 + 2] = F[f + 2]; A[k * 2] = ox + tx * least; A[k * 2 + 1] = -oy + tz * least; W[w] = id ? wide : 176; W[w + 1] = id ? rest : 171; W[w + 2] = id ? way : 162; W[w + 3] = id ? 160 : 144; L[w] = skew ? 236 : 225; L[w + 1] = Math.min(255, (peak - F[f + 1]) / 2); L[w + 2] = id & 255; L[w + 3] = id >> 8; }
-    const c = (i, k) => F[i % n * 3 + k]; if (id && Math.abs(ny) < .1 * size) { let a = 1e9, b = -1e9, low = 1e9, top = 0; for (let i = 0; i < n; i++) { const u = (c(i, 0) - ox) * tx + (c(i, 2) + oy) * tz; low = Math.min(low, c(i, 1)); top = Math.max(top, c(i, 1)); if (c(i, 1) < 1) { a = Math.min(a, u); b = Math.max(b, u); } } if (low < .6 && top > 3.2 && b - a > 3) { const o = (c(0, 0) - ox) * -tz + (c(0, 2) + oy) * tx; const row = [ox + tx * a - tz * o, oy - tz * a - tx * o, tx, -tz, b - a, ...styles[id].slice(8, 11)]; if (id >= base.first && styles[id][2] < 3) lobby.push(...row, top, bay, +base.kinds[id - base.first], names.length); else ground.push(...row); } }
+    if (id && Math.abs(ny) < .1 * size) { let a = 1e9, b = -1e9, low = 1e9, top = 0; for (let i = 0; i < m; i += 3) { const u = (F[i] - ox) * tx + (F[i + 2] + oy) * tz, h = F[i + 1]; if (h < low) low = h; if (h > top) top = h; if (h < 1) { if (u < a) a = u; if (u > b) b = u; } } if (low < .6 && top > 3.2 && b - a > 3) { const o = (F[0] - ox) * -tz + (F[2] + oy) * tx; const row = [ox + tx * a - tz * o, oy - tz * a - tx * o, tx, -tz, b - a, ...styles[id].slice(8, 11)]; if (id >= base.first && styles[id][2] < 3) lobby.push(...row, top, bay, +base.kinds[id - base.first], names.length); else ground.push(...row); } }
     { const size_ = size / 2; if (id >= last && size_ < 1.6 * long) { if (few) continue; fine.fill(2, q, q + n); } else { area += size_; if (size_ < .8 * long) { strips += size_; fine.fill(1, q, q + n); } else if (tall < 100 || foot < .88 * tall) { if (size_ < 2.5 * long && size_ < 16) { middling += size_; fine.fill(3, q, q + n); } else if (size_ < 5 * long && size_ < 40) { wider += size_; fine.fill(4, q, q + n); } } } }
     if (n < 5) for (let i = 2; i < n; i++) { I[t++] = q; I[t++] = q + i - 1; I[t++] = q + i; }
-    else { const [a, b] = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)) ? [0, 2] : Math.abs(nx) > Math.abs(nz) ? [2, 1] : [0, 1], flat = []; for (let i = 0; i < n; i++) flat.push(c(i, a), c(i, b)); for (const k of earcut(flat)) I[t++] = q + k; }
+    else { const level = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)), a = level ? 0 : Math.abs(nx) > Math.abs(nz) ? 2 : 0, b = level ? 2 : 1; LAID.length = 0; for (let i = 0; i < m; i += 3) LAID.push(F[i + a], F[i + b]); const cut = earcut(LAID); for (let k = 0; k < cut.length; k++) I[t++] = q + cut[k]; }
     q += n;
   } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: few ? tops(P, index) : null, styles };
 }
 /** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready, but no more than the page can hand on to the graphics card, see portion(). */
-async function iconsLean({ styles, list, base }, v, send) {
+async function iconsLean({ styles, list, base }, fd, send) {
   const squares = new Map(), out = { names: [], tiles: [] }, ground = [], lobby = [], high = []; let at = 0;
-  for (const l of list) { const from = at; for (let f = 0; f < l[4]; f++) at += 2 + v[at + 1] * 3; const k = Math.floor(l[1] / 700) + '_' + Math.floor(l[2] / 700); let q = squares.get(k); if (!q) squares.set(k, q = { list: [], parts: [], n: 0 }); q.list.push(l); q.parts.push(v.subarray(from, at)); q.n += at - from; }
+  list.forEach((l, i) => { const k = Math.floor(l[1] / 700) + '_' + Math.floor(l[2] / 700); let q = squares.get(k); if (!q) squares.set(k, q = { list: [], parts: [], n: 0 }); q.list.push(l); q.parts.push(i); q.n += fd.size[i]; });   // parts: which buildings, unfolded only when their square's turn comes
   const wide = new Map(); for (const [k, q] of squares) { const w = k.split('_').map(v => Math.floor(v / 2)).join('_'); (wide.get(w) || wide.set(w, []).get(w)).push(q); }
   const some = [...wide.values()].flatMap(l => l.reduce((n, q) => n + q.n, 0) > 2e5 ? l : [{ list: l.flatMap(q => q.list), parts: l.flatMap(q => q.parts), n: l.reduce((n, q) => n + q.n, 0) }]);   // 200,000 numbers are about 55,000 corners, which 16 bits can still count
   for (const q of some) {
-    const own = new Int16Array(q.n); let n = 0; for (const a of q.parts) { own.set(a, n); n += a.length; } const g = icons({ styles, list: q.list, base }, own, true); free(own); for (let i = 11; i < g.lobby.length; i += 12) g.lobby[i] += out.names.length;
+    const own = new Int16Array(q.n); let n = 0; for (const i of q.parts) n = unfold(fd, i, own, n); const g = icons({ styles, list: q.list, base }, own, true); free(own); for (let i = 11; i < g.lobby.length; i += 12) g.lobby[i] += out.names.length;
     out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); const part = { tiles: tiles(g, Infinity, true) }; if (q === some[0]) part.styles = styles; await send(part);
   }
   const joined = lists => { const all = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let n = 0; for (const l of lists) { all.set(l, n); n += l.length; } return all; }, sorted = Float64Array.from(high).sort(), tops = []; out.ground = joined(ground); out.lobby = joined(lobby);
@@ -200,7 +201,7 @@ const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.bu
 /** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
 const AHEAD = 16e6, AGAIN = 12e6, PAUSE = 250; let ahead = 0, onward = null;
 const portion = async (id, part) => { const move = lists(part), size = move.reduce((n, b) => n + b.byteLength, 0); postMessage({ id, part, size }, move); ahead += size; if (ahead > AHEAD) await new Promise(ok => { const t = setTimeout(() => { ahead -= AGAIN; onward = null; ok(); }, PAUSE); onward = () => { if (ahead <= AHEAD) { clearTimeout(t); onward = null; ok(); } }; }); };
-const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw), raw.styles]; if (!few) reliefs = new Reliefs(raw.list, v, raw.styles, raw.base, scatter, wholly); if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+const drawn = async (raw, few, id) => { const v = few ? await folded(raw) : await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw), raw.styles]; if (!few) reliefs = new Reliefs(raw.list, v, raw.styles, raw.base, scatter, wholly); if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
 /** Relief on the walls of the drawn buildings near the eye, for relief.js: those the page has (`have`: number and the eye they were made for) stay while the eye is within 7 m of that, the others are made, the nearest first and a few
  * at a time, and what would go beyond `budget` triangles is left out. With `escapes`, the fire escapes of all of them, for fronts.js. */
 let reliefs = null;
@@ -215,7 +216,7 @@ function carve(R, { x, y, h, have, budget, escapes }) {
 }
 /** From this style on come parapets and small things on roofs. */
 const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
-const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
+const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; if (own[1].b) own[1] = unfolded(own[1]); return own; };
 /** Tiles of icons() joined into squares of AREA metres for the skyline: [{ which tiles, the box around them, for each the numbers of the buildings in it }], tiles side by side one after another. */
 const AREA = 2000, joined = tiles => {
   const all = new Map(), at = tiles.map(({ box: b }) => [b[0] + b[2], b[1] + b[3]].map(v => v / 2)), order = tiles.map((_, i) => i).sort((i, j) => Math.round(at[i][1] / 350) - Math.round(at[j][1] / 350) || at[i][0] - at[j][0]);
