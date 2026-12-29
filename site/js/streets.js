@@ -44,13 +44,13 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   /** From where a pixel takes half a metre or more, one tone does for each surface: no pictures are read. */
   vec3 broad(int kind, vec2 p, vec2 q, float w) {
     float wide = cloud(p / 55.), some = cloud(p / 14. + 7.);
-    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4) * mix(.60, 1., high());
+    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4) * mix(.47, 1., high());
     if (kind == ${SETT}) return vec3(.150, .148, .144) * mix(.84, 1.16, some);
     vec2 l = floor(q / vec2(6.1, 4.6)); return (kind == ${PLAZA} ? vec3(.295, .286, .272) : vec3(.292, .286, .275)) * mix(.86, 1.12, cloud(p / 31.)) * (1. + (rand(l + 11.) - .5) * .34 * clamp(2.5 / w, 0., 1.));
   }
   vec3 asphalt(vec2 p, float w) {
     float up = high(), fine = grain(${ASPHALT}, p / mix(1.25, 2.3, up)), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * p / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * p / 24.), wide = cloud(p / 55.) * .6 + cloud(p / 14. + 7.) * .4;
-    float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * mix(.52, 1.15, up)) * (1. + (rough - 1.) * mix(.26, .80, up)) * (1. + (old - 1.) * .66); c = (max(c, .018) + mix(.022, .060, up) * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.)) * mix(.60, 1., up);   // pale stones show where the tar has gone
+    float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * mix(.40, 1.15, up)) * (1. + (rough - 1.) * mix(.15, .80, up)) * (1. + (old - 1.) * .66); c = (max(c, .018) + mix(.012, .060, up) * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.)) * mix(.47, 1., up);   // pale stones show where the tar has gone
     return vec3(c) * vec3(.975, 1., 1.04);
   }
   /** Sidewalks are poured in flags of five feet, a few at a time and each lot by its owner, so their greys differ. In the old quarters many are bluestone. */
@@ -117,7 +117,7 @@ const paintVertex = `attribute vec4 place, sort; varying vec2 vAt, vOn; varying 
   vOn = vec2(on.x, on.y / more); vSort = sort; vLong = place.w; vAt = at; vec4 w = modelMatrix * vec4(at.x, ramp ? -${SUNK} * (.5 - position.x) : -${SUNK}, -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} varying vec2 vOn; varying vec4 vSort; varying float vLong, vThin;
   void main() {
-    float a = left() * vThin; if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60); float on = 1., shine = .12;
+    float a = left() * vThin; if (a <= .003) discard; int kind = int(vSort.x + .5); float wide = vSort.y, x = vOn.x + vLong * .5, y = vOn.y + wide * .5; float wx = max(length(vec2(dFdx(vOn.x), dFdy(vOn.x))), .001), wy = max(length(vec2(dFdx(vOn.y), dFdy(vOn.y))), .001), w = max(wx, wy); vec3 c = vec3(.62, .62, .60) * mix(.80, 1., high()); float on = 1., shine = .12;   // paint seen from the street is a worn off-white, not paper
     float worn = grain(${WORN}, vAt / 6.1) * .55 + grain(${ASPHALT}, vAt / 1.9) * .45, keep = .90;
     if (kind == ${RAMP}) {
       float g = grain(${CONCRETE}, vAt / 2.2); c = vec3(.40, .39, .37) * mix(1., g, .5); float edge = min(y, wide - y); on = clamp(edge / max(w, .02) + .5, 0., 1.); c *= 1. - .25 * (1. - smoothstep(0., .09, edge));
@@ -125,7 +125,7 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     }
     else if (kind == ${DASH}) { float s = x + vSort.z, f = s - floor(s / 12.) * 12.; on = span(0., 3., f, wx) + span(12., 15., f, wx); }
     else if (kind == ${DOUBLE}) { c = vec3(.62, .38, .045); on = span(0., .12, y, wy) + span(wide - .12, wide, y, wy); }
-    else if (kind == ${ZEBRA} || kind == ${LADDER}) { float n = max(1., floor(vLong / 1.22 + .5)), s = vLong / n, f = x - floor(x / s) * s; on = span(s * .25, s * .75, f, wx); if (kind == ${LADDER}) on = max(on, span(0., .3, y, wy) + span(wide - .3, wide, y, wy)); }
+    else if (kind == ${ZEBRA} || kind == ${LADDER}) { float step_ = kind == ${LADDER} ? 1.2192 : .6096, n = max(1., floor(vLong / step_ + .5)), s = vLong / n, f = x - floor(x / s) * s; on = span(s * .25, s * .75, f, wx); if (kind == ${LADDER}) on = max(on, span(0., .3, y, wy) + span(wide - .3, wide, y, wy)); }
     else if (kind == ${LINES}) on = span(0., .3, y, wy) + span(wide - .3, wide, y, wy);
     else if (kind == ${GREEN}) { c = vec3(.075, .30, .155) * mix(1., worn, .5); keep = .86; }
     else if (kind == ${RED}) { c = vec3(.33, .075, .060) * mix(1., worn, .5); keep = .84; }
