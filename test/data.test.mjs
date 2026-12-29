@@ -286,5 +286,5 @@ test('cars seen from the air stand and drive on their own squares', async () => 
     for (let q = 0; q < v.going.length; q += 12) {   // a hop: how long it drives, how long until the next, how far; from where to where it is on this stretch
       const [, , , look, from, move, stay, long, lo, hi, bits] = v.going.subarray(q, q + 12), rounds = Math.floor(bits) % 8; assert(look >= 0 && look < MANY * 5 && from >= 0 && move > 0 && stay >= move && long >= 0 && long / move < 11 && lo < hi && hi - lo < 330 && lo <= long + .01 && hi > 0 && rounds >= 1 && rounds < 7 && bits % 1 < .995, `${k}: hop ${q / 12}: ${v.going.subarray(q, q + 12)}`); if (bits < 128) road += Math.min(1, (bits % 1)) * stay / 66 * Math.min(1, (Math.min(hi, long) - Math.max(lo, 0)) / Math.max(long, .1)); }
   }
-  assert.equal(have.size, 0); assert(parked > 9e5 && road > 6e4 && road < 2e5, `${parked} parked, ${road} on the road`);
+  assert.equal(have.size, 0); assert(parked > 9e5 && road > 6e4 && road < 3e5, `${parked} parked, ${road} on the road`);
 });

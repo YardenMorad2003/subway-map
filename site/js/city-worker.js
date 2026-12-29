@@ -17,7 +17,7 @@ import { spared } from './famous-list.js';
 import { yards } from './yards.js';
 import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
-import { PLACE, SHOPS, Streets, brick, curbs, dressed } from './street-walls.js';
+import { PLACE, Streets, brick, curbs, dressed, level, steep } from './street-walls.js';
 
 /** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
 class Row {
@@ -52,13 +52,13 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     const h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, low = (b[1] || 0) / 10, r = ring(b, 2), n = r.length / 2; if (n < 3 || h < 1) return;
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (tiled) { const q = (h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(r[0]) + third(r[1]) * 3; I = parts[q]; R = lids ? lids[q] : I; }
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, faced = along && !low && h > 2.4 ? along.of(r) : null, suited = facts ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
-    const house = looks.palette[at]?.[3] === HOUSE && h < 13 && !rowed?.[k], size = Math.abs(area(r)), sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = sign === 3 && h > 7 || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(r[0], r[1]), facts = street ? street.facts[k] : 0, faced = along && !low && h > 2.4 ? along.of(r, facts & 4) : null, suited = street ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(r[0] + 3, r[1]), scatter(r[1], r[0] + 7)) : null, at = suited ? among(suited, scatter(r[1], r[0])) : sure ? own[k] : likely(r[0], r[1], h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(r[1], r[0] + 7));
+    const size = Math.abs(area(r)), slant = facts && steep(facts) && size < 240, house = (looks.palette[at]?.[3] === HOUSE || slant && suited) && h < 13 && !rowed?.[k], sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = street && level(facts, h, size) || sign === 3 && h > 7 && !slant || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = tiled && !few && house && !even ? pitched(r, h, seed, sign, size) : null;
     const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
     const spot = [Math.round(r[0] - ox), Math.round(oy - r[1])]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
-    if (along) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f > 100 && facts & 4 ? SHOPS : f, ...spot, ...rgb, k); } }
+    if (along) { const p = looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))); for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.walls[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f, ...spot, ...rgb, k); } }
     if (faced) for (let i = 0; i < n; i++) {   // walls that differ from their neighbours have corners of their own
-      const f = faced.walls[i], place = PLACE[f > 100 && facts & 4 ? SHOPS : f], o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, 0, z, x, top, z); paint(W, L, at, tone, 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+      const f = faced.walls[i], place = PLACE[f], o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, 0, z, x, top, z); paint(W, L, at, tone, 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
     } else for (let i = 0; i < n; i++) {
       const x = r[i * 2] - ox, z = -(r[i * 2 + 1] - oy); A.push(...spot, ...spot);
       P.push(x, low, z, x, top, z); const way = n % 2 ? 0 : i % 2 ? 7 : 1; paint(W, L, at, tone, 0, seed, way, style); paint(W, L, at, tone, 255, seed, way, style);
@@ -131,15 +131,15 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
   } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: few ? tops(P, index) : null, styles };
 }
-/** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready. */
-function iconsLean({ styles, list, base }, v, send) {
+/** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready, but no more than the page can hand on to the graphics card, see portion(). */
+async function iconsLean({ styles, list, base }, v, send) {
   const squares = new Map(), out = { names: [], tiles: [] }, ground = [], lobby = [], high = []; let at = 0;
   for (const l of list) { const from = at; for (let f = 0; f < l[4]; f++) at += 2 + v[at + 1] * 3; const k = Math.floor(l[1] / 700) + '_' + Math.floor(l[2] / 700); let q = squares.get(k); if (!q) squares.set(k, q = { list: [], parts: [], n: 0 }); q.list.push(l); q.parts.push(v.subarray(from, at)); q.n += at - from; }
   const wide = new Map(); for (const [k, q] of squares) { const w = k.split('_').map(v => Math.floor(v / 2)).join('_'); (wide.get(w) || wide.set(w, []).get(w)).push(q); }
   const some = [...wide.values()].flatMap(l => l.reduce((n, q) => n + q.n, 0) > 2e5 ? l : [{ list: l.flatMap(q => q.list), parts: l.flatMap(q => q.parts), n: l.reduce((n, q) => n + q.n, 0) }]);   // 200,000 numbers are about 55,000 corners, which 16 bits can still count
   for (const q of some) {
     const own = new Int16Array(q.n); let n = 0; for (const a of q.parts) { own.set(a, n); n += a.length; } const g = icons({ styles, list: q.list, base }, own, true); free(own); for (let i = 11; i < g.lobby.length; i += 12) g.lobby[i] += out.names.length;
-    out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); const part = { tiles: tiles(g, Infinity, true) }; if (q === some[0]) part.styles = styles; send(part);
+    out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); const part = { tiles: tiles(g, Infinity, true) }; if (q === some[0]) part.styles = styles; await send(part);
   }
   const joined = lists => { const all = new Float32Array(lists.reduce((n, l) => n + l.length, 0)); let n = 0; for (const l of lists) { all.set(l, n); n += l.length; } return all; }, sorted = Float64Array.from(high).sort(), tops = []; out.ground = joined(ground); out.lobby = joined(lobby);
   for (let i = 0; i < sorted.length; i++) { const k = Math.floor(sorted[i] / 16384); if (i + 1 < sorted.length && Math.floor(sorted[i + 1] / 16384) === k) continue; tops.push(Math.floor(k / 65536) - 32768, k % 65536 - 32768, (sorted[i] % 16384) / 20); } out.high = Int32Array.from(tops); return out;
@@ -180,13 +180,17 @@ let standing = null; const onTowers = async (looks, cell) => { const f = await (
 const shaped = async (raw, cell, from, few) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : yards); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));
-const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? iconsLean(raw, v, part => { const move = lists(part); postMessage({ id, part, size: move.reduce((n, b) => n + b.byteLength, 0) }, move); }) : icons(raw, v); towers = [raw.list, v, above(raw)]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
+/** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
+const AHEAD = 16e6, AGAIN = 12e6, PAUSE = 250; let ahead = 0, onward = null;
+const portion = async (id, part) => { const move = lists(part), size = move.reduce((n, b) => n + b.byteLength, 0); postMessage({ id, part, size }, move); ahead += size; if (ahead > AHEAD) await new Promise(ok => { const t = setTimeout(() => { ahead -= AGAIN; onward = null; ok(); }, PAUSE); onward = () => { if (ahead <= AHEAD) { clearTimeout(t); onward = null; ok(); } }; }); };
+const drawn = async (raw, few, id) => { const v = await faces(raw); if (few) raw.faces = null; const out = few ? await iconsLean(raw, v, part => portion(id, part)) : icons(raw, v); towers = [raw.list, v, above(raw)]; if (!few) heights = [out.position.slice(), out.index.slice()]; return out; };
 /** From this style on come parapets and small things on roofs. */
 const above = ({ base }) => base?.kinds ? base.first + base.kinds.length : 1e9;
 const crowns = () => heights && tops(...heights), stood = async (raw, few) => { const own = towers || [raw.list, await faces(raw)]; if (few) towers = null; heights = null; return own; };
 /** The shapes for the shadows from afar, the last that is asked about the drawn towers, only on computers. */
 const thrown = async raw => { const own = towers || [raw.list, await faces(raw), above(raw)]; towers = null; return casts(...own); };
-onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700 } }) => {
+onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, bare, tops, wood, facts, lanes, size = 700, took } }) => {
+  if (took) { ahead -= took; onward?.(); return; }
   if (few) most = 6; try {
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes)); };

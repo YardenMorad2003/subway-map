@@ -9,15 +9,17 @@ export const WINDOWS = `
   float aloft() { return smoothstep(50., 150., cameraPosition.y) * uReal; }
   /** 1 where a tower is seen from the air and further off: there its panes look nearly alike, in soft bands. */
   float calm() { return aloft() * smoothstep(130., 280., distance(vWall, cameraPosition)); }
+  /** 1 for the towers of the far skyline. They are seen from the side, so what stands in their glass is the city round about them, clear for kilometres, and hardly any sky. */
+  float distant() { return smoothstep(350., 1300., distance(vWall, cameraPosition)) * uReal; }
   /** What glass reflects to somebody up in the air: the lower houses round about, dark where they are near and between their streets, hazy where they are far, and only then the sky. So towers get lighter toward their tops. */
   vec3 overlooked(vec3 r) {
     float far_ = max(vWall.y - 25., 0.) / max(-r.y, .03); vec2 q = (vWall.xz + r.xz * far_) / vec2(31., 23.); float roof = .65 * hash(vec3(floor(q), 4.)) + .35 * hash(vec3(floor(q * vec2(3., 4.)), 9.)); vec3 low = vec3(.034, .035, .038) + vec3(.095, .092, .089) * roof * mix(roof * roof, .42, calm());   // roofs and walls in the sun, and the dark between them
-    float off = smoothstep(700., 2500., distance(vWall, cameraPosition));   // a tower of the far skyline is seen from the side: what stands in its glass is the city round about, clear for kilometres, and hardly any sky
+    float off = distant();
     return mix(mix(low, uHaze * .50, 1. - exp(-far_ / mix(1500., 8000., off))), mix(uHaze, uSkyTop, .5), smoothstep(-.03 + .05 * off, .16 + .16 * off, r.y)) * mix(.05, 1., uDay);
   }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
-    float high_ = aloft(); if (high_ > .99) return overlooked(r);
+    float high_ = max(aloft(), distant()); if (high_ > .99) return overlooked(r);
     float across = max(abs(dot(r, facing)), .1), rise = vWall.y + r.y / across * 20.; vec3 c = reflected(vec3(r.x, clamp((rise - cameraPosition.y) / 20. * across, -1., 3.), r.z), 0.); float day = mix(.05, 1., uDay);
     if (near > 0.) {   // the houses across the street, 20 m away
       vec2 t = vec2(-facing.z, facing.x); float x = dot(vBy.xz, t) + vSeed * 60. + dot(r.xz, t) / across * 20., y = rise, home = floor(x / 9.), a = hash(vec3(home, 3., 5.)), b = hash(vec3(home, 7., 2.));

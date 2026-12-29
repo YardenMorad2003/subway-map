@@ -97,7 +97,7 @@ function lamp(g, s, o, h, to, tall = 9, fine = true) {
 }
 
 /** The colour of a road that is this light in the aerial photo: asphalt is dark and cool, old concrete light and a little yellow. */
-const pavement = grey => { const v = grey || 118, k = max(0, min(1, (v - 100) / 70)); return '#' + [1 + .02 * k, 1, 1 - .045 * k].map(q => round(v * .82 * q).toString(16).padStart(2, '0')).join(''); };
+const pavement = grey => { const v = max(102, grey || 118), k = max(0, min(1, (v - 100) / 70)); return '#' + [1 + .02 * k, 1, 1 - .045 * k].map(q => round(v * .82 * q).toString(16).padStart(2, '0')).join(''); };   // darker than 102 is only shade in the photo, as around Grand Central
 /** The roads, tracks and walkways of a great bridge between s0 and s1. */
 function lanes(g, s0, s1, fine) {
   const { b } = g, at = steps(s0, s1, 20).flatMap(s => [s]), seen = new Set(); for (const s of at) seen.add(s);

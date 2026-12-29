@@ -1,4 +1,4 @@
-"""Things that belong to the skyline: the Statue of Liberty's figure, the rides of Coney Island, the Unisphere, the New York State Pavilion, the towers of Ellis Island.
+"""Things that belong to the skyline: the Statue of Liberty's figure, the rides of Coney Island, the Unisphere, the New York State Pavilion. (Ellis Island is drawn in tools/icons/ellis.py.)
 
 Places, outlines and the lines of the tracks were read by eye from the city's photo from above (2024), to about a metre. Heights are published ones: Wonder Wheel 45.7 m, Cyclone 26 m, Parachute Jump 76 m,
 Thunderbolt 35 m, Unisphere 42.7 m, Pavilion towers 69 m, Liberty 46 m from heel to torch. The hills between the highest points of the coasters, bracing, cars, colours and small rides were shaped by hand from general knowledge, not surveyed.
@@ -376,29 +376,6 @@ def pavilion():
     part('pavilion towers', (towers(0), 330), (towers(1), 1900), (towers(3), 12000), step=(.03, .08, .2), reach=6.); put('pavilion towers', 8880.5, 1549.5, seed=NIGHT)
 
 
-def ellis():
-    stone, brick, copper, dark, glass, steel, lamp = tone('d6cbb6', 'blocks'), tone('a5573f', 'blocks'), tone('7fb09b', 'stone'), tone('33393c', 'glass'), tone('9cc0b6', 'glass'), tone('3e5a52', 'metal'), tone('ffe2ac', 'lamp'); s = Solid(); w = 7.4
-    s.block(w, w, 0, 27.5, brick)   # one of the four towers at the corners of the great hall
-    for e in (-1, 1):
-        for f in (-1, 1): s.block(1.2, 1.2, 0, 28.6, stone, x=e * (w / 2 - .3), y=f * (w / 2 - .3))
-    s.moulded(w, w, [(.1, 26.6), (.75, 27.5), (.75, 28.1), (.2, 28.3), (.2, 29.3), (.1, 29.4)], stone)
-    for k in range(4): q = Solid(); q.box(-1.3, 1.3, w / 2 - .1, w / 2 + .08, 17, 24, dark); q.box(-1.6, 1.6, w / 2, w / 2 + .3, 16.4, 17, stone); q.turned([(1.6, 0), (1.6, .3)], 10, stone, arc=180.); s.put(q, 0, 0, 0, 90 * k)
-    s.turned([(3.0, 29.3), (3.0, 30.2), (2.7, 30.3), (2.7, 32.4), (3.2, 32.7), (3.2, 33.)], 16, stone); s.turned([(3.05, 33.), (3.0, 34.), (2.6, 35.3), (1.8, 36.5), (.9, 37.2), (.7, 37.3), (.65, 38.6), (.9, 38.7), (.5, 39.5), (.1, 39.9), (.05, 42.)], 16, copper)
-    for k in range(8): a = (k + .5) / 8 * 2 * pi; q = Solid(); q.box(-.4, .4, 2.62, 2.76, 30.5, 32.1, dark); s.put(q, 0, 0, 0, np.degrees(a))
-    for e in (-1, 1):
-        for f in (-1, 1): s.turned([(.55, 28.3), (.55, 29.9), (.7, 30.), (.1, 31.6)], 8, copper, x=e * 3.1, y=f * 3.1)
-    g = Solid(); g.block(w, w, 0, 28.2, brick); g.moulded(w, w, [(.6, 27.5), (.6, 28.2), (0, 29)], stone); g.turned([(2.9, 29), (3.1, 33), (2.6, 35.3), (.8, 37.4), (.1, 41)], 8, copper); h = Solid(); h.block(w, w, 0, 29, brick); h.turned([(3.2, 29), (2.8, 35), (.1, 41)], 4, copper)
-    part('ellis tower', (s, 220), (g, 900), (h, 6000), step=.006)
-    for x, y in ((-7594.2, -3428.6), (-7560.8, -3462.2), (-7565.8, -3399.5), (-7532, -3432.5)): put('ellis tower', x, y, 46.5, seed=NIGHT)
-    s = Solid(); l = []; L = 29.   # the glass roof over the way from the ferry
-    for i in range(8):
-        y = -L / 2 + i * L / 7
-        for x in (-4.4, 4.4): l.append(((x, y, 0), (x, y, 4.4), .22, steel))
-        l += [((-6, y, 4.2), (0, y, 5.6), .2, steel), ((0, y, 5.6), (6, y, 4.2), .2, steel)]
-    for x, z in ((-6, 4.2), (-3, 4.9), (0, 5.6), (3, 4.9), (6, 4.2)): l.append(((x, -L / 2, z), (x, L / 2, z), .12, steel))
-    s.sheet([(-6, -L / 2, 4.28), (0, -L / 2, 5.68), (0, L / 2, 5.68), (-6, L / 2, 4.28)], glass); s.sheet([(0, -L / 2, 5.68), (6, -L / 2, 4.28), (6, L / 2, 4.28), (0, L / 2, 5.68)], glass); part('ellis canopy', (bars(l) + s.mesh(), 500), step=.004); put('ellis canopy', -7589.5, -3453, -42)
-
-
 # --- the Statue of Liberty ---------------------------------------------------------------------------------------------------
 def whole_(m):
     """Without the crumbs that thinning leaves."""
@@ -457,5 +434,5 @@ def liberty():
 
 def build():
     only = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
-    for f in (liberty, unisphere, wonder_wheel, cyclone, thunderbolt, eagle, parachute, small_rides, build_rail, pavilion, ellis):
+    for f in (liberty, unisphere, wonder_wheel, cyclone, thunderbolt, eagle, parachute, small_rides, build_rail, pavilion):
         if not only or f.__name__ in only: f()

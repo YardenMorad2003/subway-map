@@ -10,7 +10,7 @@ export const ON = 1, [REST, BEGIN, END] = [1, 2, 4];   // the car sets off from 
 /** Bits of a hop for the shader: it begins from rest, ends at rest, begins the lane, ends it. Above them is the number of the round, for hops that take longer than TURN. */
 export const [PULL, BRAKE, COME, LEAVE, ROUND] = [8, 16, 32, 64, 128];
 /** Metres a second on side streets, main streets and bus lanes, and how many seconds setting off or stopping takes more. */
-export const PACE = [8, 10, 8.5], SLOW = 1.2, drives = (far, pace, rest, halt) => far / pace + (rest ? SLOW : 0) + (halt ? SLOW : 0);
+export const PACE = [10, 8, 6.5, 5, 4], SLOW = 1.2, drives = (far, pace, rest, halt) => far / pace + (rest ? SLOW : 0) + (halt ? SLOW : 0);
 export const [CAR, SUV, VAN, BOX, BUS] = [0, 1, 2, 3, 4];
 /** Added to the look of a parked car in New Jersey (tools/life/jersey.py), where cars.js has no better shapes for close by. */
 export const ALONE = 64;
