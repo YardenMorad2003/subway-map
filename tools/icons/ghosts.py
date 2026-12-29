@@ -2,8 +2,8 @@
 
 usage: python3 tools/icons/ghosts.py site/data      after clear.py; safe to run again
 
-How they were found: of all outlines over 400 m2 in the five boroughs that the city's own records lack, those that rise less than 1.8 m above the ground beside them in the city's laser scan of 2017 (218), looked at one by one on the
-city's aerial photo of 2024. Most are houses built since. Listed is only what is plainly something else; lots that are empty, a parking lot or a building site in 2024 stay, because a new house may stand there by now.
+How they were found: of all outlines in the five boroughs that the city's own records lack and that are over 400 m2, or over 150 m2 and 8 m high, those that rise less than 1.8 m above the ground beside them in the city's laser scan of 2017
+(218 and 157), looked at one by one on the city's aerial photo of 2024. Most are houses built since. Listed is only what is plainly something else; lots that are empty, a parking lot or a building site in 2024 stay, because a new house may stand there by now.
 Each row: what is there, the height the map gave it, its outline in map metres.
 """
 import json
