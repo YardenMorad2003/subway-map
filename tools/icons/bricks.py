@@ -18,8 +18,8 @@ def colour(a, z, l): c = np.array([1, np.exp(-a), np.exp(-z)]); return [round(fl
 def baked(c, t, brick=True):
     """A wall's colour as a real brick has it. t: 0 to 1, how red the photos show it."""
     a, z, l = ratios(c)
-    if a > .30 and l < .27 and .9 * a < z < 1.75 * a + .06 and brick: a = np.clip(.40 + (a - .30) * 1.12 + (t - .5) * .22, .34, 1.08); return colour(a, 1.25 * a + .03, l * (1 - .10 * (t - .5)))   # red; a little less yellow than bricks fresh from the kiln, which soot and the blue sky take away
-    if .12 < a <= .36 and .26 < z < 1.05 and .10 < l < .45 and brick: k = .55 + .9 * t; return colour(a * (.9 + .25 * k), z * (.85 + .45 * k), l)   # buff, tan, yellow
+    if a > .30 and l < .27 and .9 * a < z < 1.75 * a + .06 and brick: a = np.clip(.35 + (a - .30) * 1.12 + (t - .5) * .22, .30, 1.02); return colour(a, 1.5 * a + .02, l * (1 - .10 * (t - .5)))   # red; the blue goes with the green as in the measured bricks, 1.3 to 1.6 times as far in logarithms
+    if .12 < a <= .36 and .26 < z < 1.05 and .10 < l < .45 and brick: k = .55 + .9 * t; a *= .95 + .35 * k; return colour(a, min(z * (.85 + .4 * k), 1.95 * a + .14), l)   # buff, tan, yellow; no more yellow than the measured tan brick, or it looks like a lemon
     return list(c)
 
 
@@ -61,7 +61,8 @@ def fired(all_):
     for b in all_:
         v = next((fronts[k] for k in ((round(b.x) + i, round(b.y) + j) for i in (0, -1, 1) for j in (0, -1, 1)) if k in fronts), None)
         if not v: continue
-        _, wanted, ways, old, _ = v; to, hit, area = linear(wanted), 0, {}
+        _, wanted, ways, old, why = v; to, hit, area = linear(wanted), 0, {}; a, z, l = ratios(to)
+        if not why.startswith('painted') and a > .30 and .9 * a < z < 1.75 * a + .06: to = colour(a, 1.5 * a + .02, l)   # as in baked()
         def way(p): q = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0); t = np.degrees(np.arctan2(q[1], q[0])); return np.linalg.norm(q), abs(q[2]) < .5 * np.linalg.norm(q) and min([abs((t - w + 180) % 360 - 180) for w in ways] or [0]) < 20
         front = [bool(s) and way(p) for s, p in b.faces]
         for (s, _), f in zip(b.faces, front):
