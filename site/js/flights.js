@@ -34,7 +34,9 @@ export class Flights {
       }
     }
     const joined = new Set([0]); for (const i of joined) for (const [j] of next[i]) joined.add(j);   // a few mapped pieces touch nothing else
-    const stands = a.raw.gates.map(([, x, y]) => { x /= 10; y /= 10; let best = 0, far = 1e9; at.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < far && joined.has(i) && next[i].some(e => e[2])) { far = d; best = i; } }); const s = Math.min(.6, 32 / far); return { node: best, x: x + (at[best][0] - x) * s, y: y + (at[best][1] - y) * s }; });
+    /** A stand whose lead-in line is known (works.json): the plane stops with its nose wheel at the end of it. */
+    const led = ({ line, size }) => { let [x, y] = line.at(-1); const [u, v] = line.at(-2), l = Math.hypot(x - u, y - v), hx = (x - u) / l, hy = (y - v) / l, back = [31.7, 40, 66][size] * .43; x -= hx * back; y -= hy * back; const rest = line.slice(0, -1).filter(p => (x - p[0]) * hx + (y - p[1]) * hy > 4), from = rest[0] || [x - hx * 20, y - hy * 20]; let best = 0, far = 1e9; at.forEach((p, i) => { const d = Math.hypot(p[0] - from[0], p[1] - from[1]); if (d < far && joined.has(i) && next[i].some(e => e[2])) { far = d; best = i; } }); return { node: best, x, y, nose: [hx, hy], via: rest.length ? rest.reverse() : [from] }; };
+    const stands = a.raw.gates.map(([, x, y], i) => { const own = a.stands?.[i]; if (own) return led(own); x /= 10; y /= 10; let best = 0, far = 1e9; at.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < far && joined.has(i) && next[i].some(e => e[2])) { far = d; best = i; } }); const s = Math.min(.6, 32 / far); return { node: best, x: x + (at[best][0] - x) * s, y: y + (at[best][1] - y) * s }; });
     return a.graph = { at, next, stands };
   }
   /** The shortest way from a runway to every gate, or from every gate to a runway, keeping off runways where possible. */
@@ -52,10 +54,19 @@ export class Flights {
   /** Points and distances of one plane's way across the airport, in the direction it travels. */
   route(a, path, gate) {
     const way = this.tree(a, path.runway, path.arriving); if (way.routes.has(gate)) return way.routes.get(gate);
-    const { at, stands } = this.graph(a), s = stands[gate], pts = [[s.x, s.y]]; for (let i = s.node, n = 0; i >= 0 && n++ < 5000; i = way.from[i]) pts.push(at[i]);
+    const { at, stands } = this.graph(a), s = stands[gate], pts = [[s.x, s.y], ...(s.via || [])]; for (let i = s.node, n = 0; i >= 0 && n++ < 5000; i = way.from[i]) pts.push(at[i]);
     if (path.arriving) { pts.push([path.x[path.x.length - 1], path.y[path.y.length - 1]]); pts.reverse(); } else pts.push([path.x[0], path.y[0]]);
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const [, gx, gy] = a.raw.gates[gate], nose = Math.hypot(gx / 10 - s.x, gy / 10 - s.y) || 1, r = { pts, cum, length: cum[cum.length - 1], push: cum[1], nose: [(gx / 10 - s.x) / nose, (gy / 10 - s.y) / nose] }; way.routes.set(gate, r); return r;
+    const [, gx, gy] = a.raw.gates[gate], nose = Math.hypot(gx / 10 - s.x, gy / 10 - s.y) || 1, r = { pts, cum, length: cum[cum.length - 1], push: s.via ? cum[s.via.length] : cum[1], nose: s.nose || [(gx / 10 - s.x) / nose, (gy / 10 - s.y) / nose] }; way.routes.set(gate, r); return r;
+  }
+
+  /** The stands of an airport as works.json has them: for each gate its lead-in line, and those that no gate of the timetable uses. */
+  settle(code, field) {
+    const a = this.airports[code], all = field.stands.map(([size, d]) => ({ size, line: pairs(d) })); a.stands = field.gates.map(i => i < 0 ? null : all[i]); const used = new Set(field.gates); a.spare = all.filter((s, i) => !used.has(i)); a.graph = null; a.ways.clear();
+  }
+  /** When each gate of an airport is taken in the week, as [from, to] in seconds. */
+  taken(a) {
+    if (a.taken) return a.taken; const f = this.flights, all = a.raw.gates.map(() => []); for (let i = 0; i < f.at.length; i++) { const p = this.paths[f.path[i]]; if (p.airport === a.code) all[f.gate[i]].push(p.arriving ? [f.at[i], f.at[i] + f.hold[i] * 60] : [f.at[i] - f.hold[i] * 60, f.at[i]]); } return a.taken = all;
   }
 
   // ---- where a plane is
@@ -70,7 +81,7 @@ export class Flights {
     out.left = r.length - d; out.state = path.arriving ? d >= r.length ? 'gate' : s < STOPPING ? 'landed' : 'in' : d <= 0 ? 'gate' : d >= r.length ? 'ready' : 'out'; out.speed = d <= 0 || d >= r.length ? 0 : path.arriving && s < STOPPING ? LANDING - BRAKES * s : TAXI;
     const p = this.along(r, d), q = this.along(r, Math.min(r.length, d + 14)), o = this.along(r, Math.max(0, d - 14)); let tx = q[0] - o[0], ty = q[1] - o[1]; const l = Math.hypot(tx, ty) || 1;
     // Nose to the terminal at the gate; departing planes are pushed out backwards.
-    if (path.arriving ? r.length - d < 12 : d < r.push) [tx, ty] = r.nose; else { tx /= l; ty /= l; }
+    if (path.arriving ? r.length - d < (a.stands ? 26 : 12) : d < r.push) [tx, ty] = r.nose; else { tx /= l; ty /= l; }
     out.up = 0; return this.put(out, p[0], p[1], 0, tx, ty, 0, 0);
   }
   along({ pts, cum }, d) { let lo = 0, hi = cum.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= d) lo = m; else hi = m - 1; } const t = (d - cum[lo]) / (cum[lo + 1] - cum[lo] || 1); return [pts[lo][0] + (pts[lo + 1][0] - pts[lo][0]) * t, pts[lo][1] + (pts[lo + 1][1] - pts[lo][1]) * t]; }
