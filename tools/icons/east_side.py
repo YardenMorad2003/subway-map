@@ -19,9 +19,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); GRID = -29.24
 
 # ---- a small set of walls that all share: colours are the true share of light, as everywhere in tools/icons ----
 
-STONE = ['c4beb1', 'b0aa9f', '9b958b']   # limestone, clean to sooty
-BRICK = ['cecbc5', 'b1ada5', '908c85', 'b5ada0', '9a9084', '82786b', '8c7c70', '816155', '6e5047', '5a4a43']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
-BACKS = ['a09a8f', '807970', '6a6057', '595149', 'b9b5ac']   # common brick of yards and lot lines
+STONE = ['c5beaf', 'b3ab9c', '9d9587']   # limestone, clean to sooty
+BRICK = ['cdc8be', 'b2ada3', '918c84', 'b9ad99', '9d907f', '84776a', '8f7b6f', '805d53', '6e4d45', '5a4843']   # white, grey, dark grey; buff, tan, brown; salmon, red, wine, dark
+BACKS = ['a2998b', '82796e', '6a6057', '595149', 'b9b5ac']   # common brick of yards and lot lines
 GLASS = ['3b4348', '2c3033']   # frames of glass fronts
 
 KINDS = {   # bay (m), window across, window up, more
@@ -170,12 +170,12 @@ KNOWN = {   # materials as remembered from pictures of them, colours as everywhe
     **dict.fromkeys((1083217, 1083208, 1083206, 1077365), is_('late', BRICK[6])),   # Manhattan Park
     1089538: is_('late', BRICK[1]), 1087292: is_('late', BRICK[3]),   # The House at Cornell Tech, 425 Main Street
     **dict.fromkeys((1082598, 1082187, 1082183, 1082185), is_('slab a', BRICK[5])), 1082599: is_('slab a', BRICK[0]), **dict.fromkeys((1082182, 1082184), is_('flats a', BRICK[7])),   # Lenox Hill Hospital
-    **dict.fromkeys((1083920, 1083922, 1083919, 1087283), is_('slab a', BRICK[3])), 1051485: is_('late', BRICK[4]), 1091029: is_('late', BRICK[1]), 1088796: is_('glass', GLASS[0]),   # Mount Sinai
+    **dict.fromkeys((1083920, 1083922, 1083919), is_('slab a', BRICK[3])), 1091029: is_('late', BRICK[1]), 1088796: is_('glass', GLASS[0]),   # Mount Sinai
     **dict.fromkeys((1087246, 1051513, 1087247), is_('flats a', BRICK[4])), 1083930: is_('slab b', BRICK[5]),   # Cardinal Cooke, Metropolitan Hospital
     1042478: is_('slab b', BRICK[2]), 1081418: is_('flats c', STONE[1]),   # Hunter College and Thomas Hunter Hall
     1081252: is_('slab a', BRICK[3]), 1072694: is_('slab a', BRICK[3]),   # Hospital for Special Surgery
     1042480: is_('flats a', STONE[0], foot=True), 1048310: is_('flats c', BRICK[4]),   # Union Club, 92nd Street Y
-    1041498: is_('flats c', STONE[1]), 1090474: is_('flats c', STONE[1]), 1050057: is_('flats c', BRICK[5], BACKS[1])}   # Madison Avenue Presbyterian, Holy Trinity
+    1041498: is_('flats c', STONE[1]), 1050057: is_('flats c', BRICK[5], BACKS[1])}   # Madison Avenue Presbyterian, Holy Trinity
 
 
 def by_rule(): houses = [House(r) for r in json.load(open(HERE + '/east-side.json')) if r[0] not in OTHERS]; fewer(houses, 40); return [h.draw() for h in houses]
@@ -369,13 +369,6 @@ def st_james():
     nave(b, 7, 14, -15, -3, 12.6, 18, w, r, 'v'); f = Front(b, (-24.5, 3), (-24.5, -9.8)); f.arch(6.4, 5.6, 6, 15.5, d); f.arch(6.4, 2.6, 0, 4.6, t, .1); lit(b, (-17, -9.8), (6, -9.8), 5, .4, 8.4, 12, d); steeple(b, -21.8, -12.6, [(0, 19, 2.6, 8, w, 0), (19, 26, 2.3, 8, t, 4.6)], 31, d, r); return b
 
 
-def st_cecilia():
-    b = at('St. Cecilia Church, 120 East 106th Street', 244.1, 6914.2); w, t, d, r = solid(BRICK[7]), solid(BRICK[4]), solid(DARK, .2), solid('5f5752'); nave(b, -4, 9.6, -12.5, 18.6, 17.5, 24, w, r, 'v'); b.prism([(-8.7, -12.5), (-4.1, -12.5), (-4.1, 10), (-8.7, 10)], 0, 11, w, r); b.prism([(9.7, -12.5), (14.5, -12.5), (14.5, 10), (9.7, 10)], 0, 11, w, r)
-    a = np.array([(7.8, -12.6), (-2.3, -12.6), (-2.3, -16.6), (0, -19.2), (5.8, -19.2), (7.8, -16.6)])[::-1]; b.prism(a, 0, 14, w, False); b.loft([(14, a), (19, a * .05 + (2.6, -12.4))], r, r); f = Front(b, (9.6, 18.6), (-4, 18.6)); f.arch(6.8, 9, 7, 17.5, t, .1, 8); f.arch(6.8, 6.4, 7.6, 16, d, .16, 8); f.arches(3, .55, 0, 5.2, t)
-    for u in (-6.7, 12.3): steeple(b, u, 14.2, [(0, 19, 3.1, 8, w, 0), (19, 24.5, 2.9, 8, t, 3.8)], 28, d, solid(COPPER))
-    return b
-
-
 def central_presbyterian():
     b = at('Central Presbyterian Church, 593 Park Avenue', -1458.8, 3966.1); w, t, d, r = solid(BRICK[2]), solid(LIME), solid(DARK, .2), solid('62706a'); nave(b, -14, 14.3, -2, 11, 18, 26, w, r); b.prism([(-8.6, -11.6), (14.4, -11.5), (14.4, -2.1), (-8.6, -2.1)], 0, 20, wall('foot', BRICK[2])); f = Front(b, (-14, 11), (-14, -2)); f.arch(6.5, 7, 7, 20, d); f.arch(6.5, 3.4, 0, 5.4, t, .1); lit(b, (14.3, 11), (-14, 11), 5, .45, 7, 15.5, d)
     steeple(b, -11.4, -5.2, [(0, 26, 2.7, 4, w, 0), (26, 33, 2.4, 8, t, 4.8)], 35, d, t, .5); return b
@@ -406,7 +399,7 @@ def cornell_tech():
     return out
 
 
-HAND = [brick_church, all_souls, immanuel, russian, ferrer, heavenly, monica, park_east, asphalt, lighthouse, smallpox, coned, dock, octagon, regis, metropolitan_club, asia_society, neue_galerie, armory, gracie, st_james, st_cecilia,
+HAND = [brick_church, all_souls, immanuel, russian, ferrer, heavenly, monica, park_east, asphalt, lighthouse, smallpox, coned, dock, octagon, regis, metropolitan_club, asia_society, neue_galerie, armory, gracie, st_james,
         central_presbyterian, good_shepherd]   # and cornell_tech()
 OTHERS = {1047024, 1047486, 1048064, 1086085, 1043154}   # tall ones among them, and St. Jean Baptiste, which uptown.py has
 

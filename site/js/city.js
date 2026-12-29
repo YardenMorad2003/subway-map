@@ -72,7 +72,7 @@ export class City {
     // See-through walls cover only some of each pixel's samples, so they need no sorting (see() switches that on). The canvas itself stays solid: its alpha is left alone.
     Object.assign(this.wallMat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.glass = this.signs.glass; this.styles = { uStyle: { value: table() } };
-    this.roofs = new Roofs(small, this, near); this.roofLife = small ? null : new RoofLife(this.base, this, near); this.famous = new Famous(this.base, small, near, this.glass);
+    this.roofs = new Roofs(small, this, near); this.roofLife = small ? null : new RoofLife(this.base, this, near); if (this.roofLife) this.object.add(this.roofLife.object); this.famous = new Famous(this.base, small, near, this.glass);
     this.wallFar = this.wallMat.clone(); this.wallOwn = this.wallMat.clone(); this.wallNew = this.wallMat.clone(); this.wallMat.defines = { CLOSE: '' }; this.wallOwn.defines = { OWN: '' }; this.wallNew.defines = { OWN: '', CLOSE: '' }; this.wallFar.color = this.wallOwn.color = this.wallNew.color = this.wallMat.color;   // see facade.js
     this.wallPlain = this.wallMat.clone(); this.wallPlain.defines = {}; this.wallPlain.color = this.wallMat.color; this.instead = new Map([[this.wallNew, this.wallOwn], [this.wallMat, this.wallFar], [this.wallOwn, this.wallPlain], [this.wallFar, this.wallPlain]]);   // see ready.js
     this.wallPlain.onBeforeCompile = s => {   // each house in its colour, with windows as mere shades: a small program, there in a moment
@@ -141,7 +141,6 @@ ${ROOF}
     this.tall = new THREE.Group(); this.near = new THREE.Group(); this.streets = new THREE.Group(); this.icons = new THREE.Group(); this.mid = new THREE.Group(); this.large = new Map(); this.landmarks = []; this.flats = [];
     this.bridges = new Bridges(small, (kind, file, extra) => this.ask(kind, file, extra), real.uReal, this.base, real);
     this.object.add(this.earth.object, this.water, this.boats.object, this.shore.object, this.lanes.object, this.lawns.object, this.lawns.high.object, this.lawns.island.object, this.trees.object, this.things.object, this.life.object, this.farCars.object, this.corners.object, this.places.object, ...(this.grounds ? [this.grounds.object] : []), this.fronts.object, this.shops.object, this.signs.object, this.roofs.object, this.famous.object, this.bridges.object, this.streets, this.tall, this.mid, this.near, this.icons, this.shadow);
-    if (this.roofLife) this.object.add(this.roofLife.object);
   }
   /** On the Claude page small files are joined into larger ones, and the index says which. */
   ask(kind, file, extra) { const late = extra?.what && !extra.what.plan ? extra.far : kind === 'solids' ? 700 : LATER[file], real = f => this.index?.joined?.[f] || f; file = real(file); if (kind === 'fronts') extra = { ...extra, roads: extra.roads && this.base + real(extra.roads), real: this.base + extra.real }; const data = { id: this.next++, kind, url: this.base + file, looks: kind === 'base' ? null : this.base + 'looks.json', by: extra?.cell || file.replace('.json', ''), few: this.small, ...extra };
