@@ -15,8 +15,9 @@ from multiprocessing import Pool
 import numpy as np
 import shapely
 
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../windows', HERE + '/..']
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../windows', HERE + '/..', HERE + '/../photo']
 from facts import houses
+from fit import drop
 from tight import pack, signed, steps, two, unpack
 from where import outlines, under
 
@@ -39,8 +40,8 @@ def near(site, marks):
 
 
 def thin(job):
-    """One file of m/ or f/, which keep no names: a shape goes if it lies mostly inside a mark, a box if its middle does. tools/tight.py describes the bytes. How many went."""
-    f, marks = job; blocks, gone = json.load(open(f)), 0; back = lambda v: np.where(v & 1, -(v + 1) // 2, v // 2); tree = shapely.STRtree(marks)
+    """One file of m/ or f/, which keep no names: a shape goes if it lies mostly inside a mark, a box if its middle does. tools/tight.py describes the bytes. How many went, and for each square changed how many there were and which stay."""
+    f, marks = job; blocks, gone, left = json.load(open(f)), 0, {}; back = lambda v: np.where(v & 1, -(v + 1) // 2, v // 2); tree = shapely.STRtree(marks)
     for k, v in blocks.items():
         i, j = map(int, k.split('_')); corner = np.array([i * CELL, j * CELL]); mid = corner + CELL / 2
         if not tree.query(shapely.box(*(mid - CELL), *(mid + CELL))).size: continue
@@ -54,15 +55,16 @@ def thin(job):
         house = np.ones(B, bool)
         if B: house[tree.query(shapely.points(np.c_[X, Y] / 16384 * CELL + corner), 'within')[0]] = False
         if keep.all() and house.all(): continue
-        gone += int((~keep).sum() + (~house).sum()); stay = np.repeat(keep, n - 1); column = lambda v: v.astype(np.uint8).tobytes()
+        gone += int((~keep).sum() + (~house).sum()); left[k] = B + S, np.flatnonzero(np.r_[house, keep]); stay = np.repeat(keep, n - 1); column = lambda v: v.astype(np.uint8).tobytes()
         blocks[k] = pack(np.array([house.sum(), keep.sum(), stay.sum()], '<u4').tobytes() + two(steps(X[house])) + two(steps(Y[house])) + column(wide[house]) + column(deep[house]) + column(np.diff(turn[house], prepend=0) & 255) + column(tall[house])
                          + column(n[keep]) + two(high[keep]) + two(steps(x[keep])) + two(steps(y[keep])) + two(signed(u[stay]).astype(np.int64)) + two(signed(w[stay]).astype(np.int64)))
     if gone: json.dump(blocks, open(f, 'w'), separators=(',', ':'))
-    return gone
+    return gone, left
 
 
 def far(site, marks, kind):
-    with Pool(4) as pool: return sum(pool.map(thin, [(f, marks) for f in glob.glob(f'{site}/{kind}/*.json')], 4))
+    with Pool(4) as pool: done = pool.map(thin, [(f, marks) for f in glob.glob(f'{site}/{kind}/*.json')], 4)
+    drop(site, kind, {k: v for _, left in done for k, v in left.items()}); return sum(n for n, _ in done)   # the colours of their roofs go too, or those of all others in the square would no longer fit
 
 
 if __name__ == '__main__':

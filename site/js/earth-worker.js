@@ -48,6 +48,24 @@ const ALBANY = year => `https://orthos.its.ny.gov/arcgis/rest/services/wms/${yea
 const STATES = { nj20: ['https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile', [1.08, 1.05, 1.10, .95, 130]], ny21: [ALBANY(2021), [1, 1.03, 1.04, .95, 130]], ny23: [ALBANY(2023), [1.02, 1.05, 1.05, .95, 130, 20]], ct23: ['https://cteco.uconn.edu/ctraster/rest/services/images/Ortho_2023_tiled/ImageServer/tile', [.99, 1.07, 1.05, .95, 130, 0, .6]] };
 const part = async (url, sx, sy, side) => { two.drawImage(await sheet(url), sx, sy, side, side, 0, 0, SIDE, SIDE); return two.getImageData(0, 0, SIDE, SIDE).data; };
 const LIFT = Float32Array.from({ length: 280 }, (_, l) => l < 124 ? l + 62 * (1 - l / 124) ** 2 : l > 190 ? 190 + (l - 190) * .80 : l), ramp = (a, b, x) => { x = x < a ? 0 : x > b ? 1 : (x - a) / (b - a); return x * x * (3 - 2 * x); };
+/** Puts a rim, a few stains, machines and hatches with their short shade on a plain new roof, the same ones however near the photo is. All made up. */
+function fitted(on, q) {
+  const k = q.k, n = q.length; let v = q.seed, area = 0, long = 0, way = 0, a = 1e9, b = 1e9, c = -1e9, d = -1e9; const chance = () => { v = Math.sin(v * 12.9898 + 78.233) * 43758.5453; return v -= Math.floor(v); };
+  on.beginPath();
+  for (let e = 0; e < n; e += 2) { const [x, y, X, Y] = [q[e], q[e + 1], q[(e + 2) % n], q[(e + 3) % n]], l = Math.hypot(X - x, Y - y); area += (x * Y - X * y) / 2; if (l > long) { long = l; way = Math.atan2(Y - y, X - x); } a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); on[e ? 'lineTo' : 'moveTo'](x, y); }
+  on.closePath(); area = Math.abs(area) / k / k; const shape = new Path2D(), dx = Math.cos(way), dy = Math.sin(way), inside = (x, y) => on.isPointInPath(x, y); for (let e = 0; e < n; e += 2) shape[e ? 'lineTo' : 'moveTo'](q[e], q[e + 1]); shape.closePath();
+  const at = (x, y, w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, t]) => [x + (u * dx - t * dy) * k, y + (u * dy + t * dx) * k]), things = [];
+  for (let m = Math.min(70, Math.ceil(area / 90)); m > 0; m--) {
+    const x = a + chance() * (c - a), y = b + chance() * (d - b), big = chance(), w = big > .86 ? 3 + chance() * 3 : .5 + chance() * 1.4, h = w * (.45 + .5 * chance()), g = chance(); if (at(x, y, w + 1.4, h + 1.4).every(p => inside(...p))) things.push([x, y, w, h, g]);
+  }
+  on.save(); on.clip(shape); const fill = (p, color) => { on.fillStyle = color; on.beginPath(); p.forEach(([x, y], e) => on[e ? 'lineTo' : 'moveTo'](x, y)); on.closePath(); on.fill(); };
+  for (let m = Math.min(24, Math.ceil(area / 160)); m > 0; m--) { on.fillStyle = `rgba(108, 104, 96, ${.05 + .10 * chance()})`; on.beginPath(); on.ellipse(a + chance() * (c - a), b + chance() * (d - b), (1.5 + 7 * chance()) * k, (1 + 3 * chance()) * k, way + (chance() > .5 ? 0 : 1.57), 0, 7); on.fill(); }
+  on.lineWidth = 1.9 * k; on.strokeStyle = 'rgba(112, 110, 106, .62)'; on.stroke(shape); on.lineWidth = .7 * k; on.strokeStyle = 'rgba(214, 212, 206, .9)'; on.stroke(shape);
+  for (const [x, y, w, h] of things) { const t = w > 2.6 ? 1.9 : .8; fill(at(x - t * .6 * k, y - t * k, w, h), 'rgba(62, 62, 66, .55)'); }
+  for (const [x, y, w, h, g] of things) { const t = 118 + g * 100 | 0; fill(at(x, y, w, h), `rgb(${t}, ${t}, ${t - 3})`); if (w > 2.6) fill(at(x, y, w * .8, h * .7), `rgb(${t - 26}, ${t - 25}, ${t - 26})`); }
+  on.restore();
+}
+const PAINT = { 95: 'rgba(142, 141, 137, .86)', 96: 'rgba(178, 177, 172, .86)', 97: 'rgb(88, 98, 68)', 99: 'rgba(92, 160, 182, .84)' };
 async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyond) {
   const im = await mosaic(list), v = im.data;
   for (let k = 0; k < v.length; k += 4) {
@@ -67,7 +85,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   const around = shapes => { two.beginPath(); for (const q of shapes) { for (let k = 0; k < q.length; k += 2) two[k ? 'lineTo' : 'moveTo'](q[k], q[k + 1]); two.closePath(); } };
   for (const { year, list, shapes } of over) {
-    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : year === '97' ? 'rgb(88, 98, 68)' : 'rgba(92, 160, 182, .84)'; two.fill(); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs)
+    if (year > 90) { two.save(); two.putImageData(done, 0, 0); around(shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
       const R = w[k] * a + b, G = w[k + 1] * c + d, B = w[k + 2] * e + f, L = Math.max(0, .3 * R + .59 * G + .11 * B), to = LIFT[L | 0], keep = L < 110 ? 1 - .8 * (1 - L / 110) : 1; w[k] = to + (R - L) * keep; w[k + 1] = to + (G - L) * keep; w[k + 2] = to + (B - L) * keep;
     }
@@ -79,7 +97,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
 const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20] }; let fresh = null;
 async function newer(root, [west, north, size, z]) {
   const all = await (fresh ||= fetch(root + 'new.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
-  for (const [year, ...q] of all[i + '_' + j] || []) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
+  for (const [year, ...q] of all[i + '_' + j] || []) { if (year === 96) Object.assign(q, { seed: q[0] * 13 + q[1] * 7 + i * 31 + j * 17, k }); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let n = 0; n < q.length; n += 2) { q[n] = (q[n] - x) * k; q[n + 1] = (q[n + 1] - y) * k; a = Math.min(a, q[n]); c = Math.max(c, q[n]); b = Math.min(b, q[n + 1]); d = Math.max(d, q[n + 1]); } if (a < SIDE && b < SIDE && c > 0 && d > 0) (by[year] ||= []).push(q); }
   return Promise.all(Object.entries(by).map(async ([year, shapes]) => ({ year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true) })));
 }
 

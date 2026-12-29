@@ -10,7 +10,7 @@ const none = { unlight() {}, was: {}, glow: { attributes: { position: null } }, 
 
 const squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
   const g = read(new URL('data/g/' + f, root)), o = read(new URL('data/o/' + f, root)); for (const k of Object.keys(g)) {
-    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k])), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
+    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k]), { at: [i * CELL, j * CELL] }), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
     const here = new Map(); for (let q = 0; q < c.n; q++) if (c.kind[q] > 8 && c.kind[q] < 14) here.set(c.spot[q * 3] + ' ' + -c.spot[q * 3 + 1], q);
     // Cars come curb by curb. A row ends where the next car is not straight ahead.
     const rows = []; let row = null, last = null; for (let q = 0; q < v.along.length; q += 5) {

@@ -83,6 +83,8 @@ export function solids(list, v) {
   }
   return out;
 }
+/** The maps of a square with houses from two files, the city's and New Jersey's; the finest one only if both still have it. */
+export function both(a, b) { return a && b ? a.map((v, l) => { const w = b[l]; if (!v || !w) return null; for (let i = 0; i < v.length; i++) if (v[i] < w[i]) v[i] = w[i]; return v; }) : a || b; }
 /** Put the towers of solids() into the maps of their square. */
 export function raise(maps, own) {
   if (!own || !maps?.[1]) return; const [fine, mid, wide] = maps, n = CELL / LEVELS[1][0], h = n / 2; for (let q = 0; q < own.at.length; q++) { const i = own.at[q], v = own.high[q]; if (mid[i] < v) mid[i] = v; if (fine) { const x = i % n * 2, y = Math.floor(i / n) * 2; for (const k of [y * n * 2 + x, y * n * 2 + x + 1, (y + 1) * n * 2 + x, (y + 1) * n * 2 + x + 1]) if (fine[k] < v) fine[k] = v; } }
