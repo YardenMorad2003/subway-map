@@ -43,6 +43,11 @@ const SHARE = `uniform sampler2D uSky; uniform vec4 uSkyAt;
     const vec2 D0 = vec2(.8726, .4885), D1 = vec2(-.4885, .8726); vec2 a = n.xz * .8, s = normalize(uSunWay.xz + 1e-4); float b = n.y * .6 + .17;
     vec4 wt = max(vec4(dot(a, D0), dot(a, D1), -dot(a, D0), -dot(a, D1)) + b, 0.) + .001, lit = max(vec4(-dot(s, D0), -dot(s, D1), dot(s, D0), dot(s, D1)), 0.); float all = wt.x + wt.y + wt.z + wt.w;
     warm = k * dot(wt * (1. - vis), lit) / all; yard = k * (1. - smoothstep(.05, .22, dot(c, c) * .25)); return mix(1., dot(wt, vis) / all, k); }
+  /** 1 on the ground right at the foot of a wall, 0 from about four metres away: how far off the nearest thing stands that hides the sky, from its height and the angle it is seen at. */
+  float footAt(vec3 w) {
+    vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * uSkyAt.y * (1. - smoothstep(.40, .5, max(e.x, e.y))) * (1. - smoothstep(1.2, 2.4, uSkyAt.x)); if (k <= 0.) return 0.;
+    vec2 p = vec2(q.x, clamp(1. - q.y, uSkyAt.z, 1. - uSkyAt.z) * .5); vec4 c = textureLod(uSky, p, 0.), top = textureLod(uSky, p + vec2(0., .5), 0.); top *= top * 450.;
+    vec4 far = top * c * inversesqrt(max(1. - c * c, vec4(.0004))) + 40. * (1. - smoothstep(2.5, 5., top)); return k * (1. - smoothstep(.7, 4.2, min(min(far.x, far.y), min(far.z, far.w)))); }
   float leafAt(vec3 w) {
     if (w.y > 45.) return 1.; vec2 q = (w.xz - uOpenBox.xy) * uOpenBox.z, e = abs(q - .5); float k = uOpenBox.w * (1. - smoothstep(.40, .5, max(e.x, e.y))); if (k <= 0.) return 1.;
     vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return 1. - k * .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.))); }
@@ -143,7 +148,7 @@ export function groundShade(over = '', wet = {}) {
           // Some walls let a strip of sun through at their foot. It goes where the ground a step further from the sun, to the left or to the right, lies in a shade too wide for a pole or a person.
           if (sun > .02 && street > .02 && free < .93 && length(ray) < 90.) { vec2 off = -normalize(uShadeWay.xz + vec2(.0001, 0.)), on = vec2(-off.y, off.x); off *= .45; sun = mix(sun, min(sun, min(max(sunBeside(off + on * .35), sunBeside(off + on * .75)), max(sunBeside(off - on * .35), sunBeside(off - on * .75)))), street); }
         #endif
-         free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x - .07 * max(uFilm.x - 1.3, 0.) * street)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72 - .12 * uFilm.y * street); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} real *= cloud; k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
+         free = pow(free, 1. + 2.2 * uAirFrom.z); vec3 real = pow((1. - uSunPart) * free + uSunPart * sun, vec3(.36 + .06 * uFilm.x - .07 * max(uFilm.x - 1.3, 0.) * street)); real = mix(real, vec3(dot(real, vec3(.3, .59, .11))), .72 - .12 * uFilm.y * street); real = mix(vec3(1.), real, opacity / .34 * clearTo(length(ray))); ${over ? 'real *= 1. - .38 * (1. - sun) * (1. - land(vGround)) * uFrame.z * clearTo(length(ray));' : ''} real *= cloud;${SKYSHARE ? ' if (street > .02) { float under = (1. - leafAt(vGround)) / .32, dull = street * (1. - .55 * sun); real *= (1. - .26 * dull * footAt(vGround)) * mix(vec3(1.), vec3(.86, .91, .97), dull * under); }' : ''} k = mix(k, real, uAmount); }   // the picture already holds screen colours, hence the power; a little less of it and less blue than it would be, as eyes and cameras adapt to shade
       gl_FragColor = vec4(k, 1.);\n`);
   };
   return m;
