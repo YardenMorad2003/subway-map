@@ -12,8 +12,8 @@ import kit
 from kit import NAMES, STYLES, circle, rect
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OWN = {}
-ROUND = {'Madison Square Garden'}   # a round roof: the box around it stuck out at four corners
 BY_HAND = ('Times Square Tower (7 Times Square)', '4 Times Square')   # an open crown of trusses and a steel cage are drawn there, which the scan takes for boxes; tools/shapes/on_roofs.py leaves them out too
+ROUND = {'Madison Square Garden'}   # a round roof: the box around it stuck out at four corners
 
 
 def plain(colour):
@@ -42,8 +42,9 @@ def dress(all_):
         colour, wall = walls(b); a = t['turn'] - np.degrees(np.arctan2(b.R[0, 1], b.R[0, 0])); jersey = b.x < -6350 and b.y < 4200
         for k, (x, y, w, d, low, high, tank) in enumerate(t['boxes']):
             large = w * d > 60 or high - low > 6.5 and w * d > 25
+            if high - low > 16 and min(w, d) < 8 and not tank: continue   # a strip of a taller wall that stands a little beside the drawn one, not something on the roof
             if not (large or jersey and min(w, d) > 1.8): continue   # tools/shapes/on_roofs.py puts the small things on roofs in the city
-            if not tank and (high - low > 11 and min(w, d) < 5.6 or high - low > 16 and min(w, d) < 8) or b.name in ROUND and w * d > 5000: continue   # a thin and tall one is only the edge of a wall that is drawn a little beside its place in the scan
+            if high - low > 11 and min(w, d) < 5.6 and not tank or b.name in ROUND and w * d > 5000: continue   # a thin and tall one is only the edge of a wall that is drawn a little beside its place in the scan
             x, y = b.R @ (x, y); boxes += 1
             if tank and not large: r = (w + d) / 4; wood = plain((.16, .11, .07)); ring = circle(x, y, r * .95, 8, a); b.prism(ring, low + 2, high - 1, wood, False); b.loft([(high - 1, ring), (high, circle(x, y, .1, 8, a))], plain((.12, .11, .10))); b.prism(rect(x, y, r, r, a), low, low + 2, plain((.05, .05, .05)), False); continue
             b.prism(rect(x, y, w, d, a), low - .3, high, (wall if high - low > 14 and wall else plain(colour * .9)) if large else plain([(.30, .30, .29), (.19, .19, .19), (.38, .38, .37), (.13, .13, .14)][(k * 7 + len(b.name)) % 4]))
