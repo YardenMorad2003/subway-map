@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 import { Earth, PHOTO } from './earth.js';
 import { Helper, breath } from './helper.js';
-import { ABOVE, WALLS_ABOVE, asphalt, split, WET } from './above.js';
+import { ABOVE, OVER, WALLS_ABOVE, asphalt, split, WET, wet as rivers } from './above.js';
 import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
@@ -64,7 +64,7 @@ export class City {
     const flat = color => new THREE.MeshBasicMaterial({ color, fog: true, side: THREE.DoubleSide }), real = this.earth.uniforms;
     this.wind = this.trees.near.wind; this.water = new Water(this, renderer, small); this.boats = new Boats(this, small); this.shore = new Shore(this); this.water.carry(this.boats.object, AFLOAT, this.boats.uniforms.uWave);
     this.landMat = flat('#a39c92'); this.parkMat = flat('#8f9a7e'); this.pierMat = flat('#a39c92');
-    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade()));
+    this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), floored(groundShade(OVER, rivers)));
     this.lawns = new Lawns(this.base, small, (kind, file, extra) => this.ask(kind, file, extra), real, this.trees.near, this.lanes, this.shadow.material, renderer); this.life.moves.lawns = this.lawns; this.trees.raised = this.lawns.island; this.lawns.paved = this.fronts.paved; this.lawns.cover = this.cover; for (const [m, kind] of [[this.landMat, TELL.YARD], [this.parkMat, TELL.GREEN], [this.pierMat, TELL.DECK]]) { photographed(m, real, kind, this.lawns); floored(m); }
     this.streetMat = ribbonMaterial({ color: '#c3bdb3', min: 3200 }); this.roadMat = ribbonMaterial({ color: '#c3bdb3', min: 5200 }); this.countyMat = ribbonMaterial({ color: '#6d6459', min: 2600, opacity: .5 });
     for (const m of [this.streetMat, this.roadMat, this.countyMat]) floored(m); asphalt(this.streetMat);
@@ -195,6 +195,7 @@ ${ROOF}
     const json = f => fetch(this.base + f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }), unpack = v => { const pts = []; let x = 0, y = 0; for (let q = 0; q < v.length; q += 2) pts.push([(x += v[q]) / 10, (y += v[q + 1]) / 10, 0]); return pts; };
     const flat = (lines, mat, order) => { const m = ribbon(lines, mat); m.renderOrder = order; m.frustumCulled = false; this.object.add(m); };
     await Promise.allSettled([
+      this.small ? null : this.ask('base', 'crossings.json').then(b => { const land = mesh(b.land, this.landMat, -20.1, 10000); this.water.lands.push(land); this.object.add(land); }),   // strips where streets cross water, whose bridges only the photo shows
       this.ask('base', 'wide.json').then(b => { const land = mesh(b.land, this.landMat, -20.2, 10000); this.water.lands.push(land); this.object.add(land, mesh(b.parks, this.parkMat, -19.2, 10000)); }),
       json('roads.json').then(async v => { await this.spans; const all = []; for (let i = 0; i < v.length; i++) { const [kind, , ...line] = v[i]; for (const pts of this.bridges.ashore(unpack(line))) all.push({ pts, half: kind ? 7 : 11 }); if (i % 400 === 399) await breath(); } await breath(); flat(all, this.roadMat, -15.5); }),
       json('counties.json').then(v => { flat(v.lines.map(r => ({ pts: unpack(r), half: 5 })), this.countyMat, -13); this.counties = v.names; }),

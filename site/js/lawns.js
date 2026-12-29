@@ -12,7 +12,7 @@ import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
 import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
-import { BASKET, BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
+import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
 import { lean } from './bytes.js';
@@ -45,12 +45,13 @@ const SURFACE = `
   float blady(vec2 p, float sharp) { return mix(1., mild(3, p / 1.13), 1.) * mix(1., grit(3, mat2(.8, .6, -.6, .8) * p / 4.3 + .3), .9) * mix(1., mild(3, mat2(.55, -.835, .835, .55) * p / .71), .45 * sharp) * (.74 + .52 * mix(cloudy(p * 5.3), cloudy(p * 1.9 + 4.), .4)); }
   vec3 beach(vec3 seen, vec2 p, float sharp) { float rip = sin(dot(p, vec2(5.1, 2.3)) + 5. * cloudy(p * .8)) * .5 + .5, foot = smoothstep(.62, .80, cloudy(p * 2.6)) * smoothstep(.3, .6, cloudy(p / 9.)); return mix(vec3(.50, .42, .305), seen * 1.05, .45) * (.93 + .10 * rip * sharp) * (1. - .09 * foot * sharp) * mix(1., grit(0, p / 1.9), .28); }
   vec3 lie(int kind, vec2 p, vec2 q, float w, vec3 seen) {
+    bool planks = kind == ${BOARDWALK}; if (planks) kind = ${DECK};
     float dune = 0.; vec3 dry = seen; if (kind == ${YARD} || kind == ${GREEN}) { float l = dot(seen, vec3(.3, .59, .11)); dune = smoothstep(.26, .40, l) * smoothstep(.16, .30, (seen.r - seen.b) / (l + .02)) * (1. - greenness(seen)); }   // bright and yellowish: a beach that no map drew
     if (kind < 0 || kind == ${COURT} || kind == ${RUBBER} || kind == ${LOT}) { float g = greenness(seen); seen = mix(tame(seen), seen, g); } float L = dot(seen, vec3(.3, .59, .11)), sharp = 1. - smoothstep(.03, .22, w); vec3 c = seen;
     if (kind == ${YARD} || kind == ${GREEN} || kind == ${DECK}) {   // what is it? ask the photo
       float g = greenness(seen), brown = smoothstep(.10, .26, (seen.r - seen.b) / (L + .02) * .5) * (1. - g); if (kind == ${GREEN}) g = max(g, .75 * (1. - smoothstep(.16, .30, L)) * (1. - brown)); if (kind == ${DECK}) g = smoothstep(.45, .8, g) * (1. - smoothstep(.12, .22, L));
       float rag = (cloudy(p * .47) - .5) * .30 + (cloudy(p * 1.73 + 3.) - .5) * .22 + (cloudy(p * 5.3 + 8.) - .5) * .22 + (grit(3, p / 1.9) - 1.) * .25; g = smoothstep(.28, .66, g + rag); brown = smoothstep(.30, 1.0, brown + rag * .7); vec3 hard;
-      if (kind == ${DECK}) { float wood = step(.52, cloudy(floor(p / 90.) * 7.3) + (seen.r - seen.b) * 2.); hard = seen * mix(1., grit(2, p / 2.7), .45); hard *= 1. - .55 * mix(gap(q.x, 4.5, .025, w) + gap(q.y, 4.5, .025, w), gap(q.x, .145, .014, w), wood); hard *= mix(1., .82 + .36 * dice(vec2(floor(q.x / .145), floor(q.y / 3.6 + dice(vec2(floor(q.x / .145), 1.))))), wood * sharp); }
+      if (kind == ${DECK}) { float wood = planks ? 1. : step(.52, cloudy(floor(p / 90.) * 7.3) + (seen.r - seen.b) * 2.); hard = seen * (planks ? vec3(1.04, .97, .88) : vec3(1.)) * mix(1., grit(2, p / 2.7), .45); hard *= 1. - .55 * mix(gap(q.x, 4.5, .025, w) + gap(q.y, 4.5, .025, w), gap(q.x, .145, .014, w), wood); hard *= mix(1., .82 + .36 * dice(vec2(floor(q.x / .145), floor(q.y / 3.6 + dice(vec2(floor(q.x / .145), 1.))))), wood * sharp); }
       else { float dark = 1. - smoothstep(.09, .17, L); hard = (seen * .82 + .18 * vec3(L)) * mix(1.08, .98, dark) * mix(1., mix(grit(2, p / 2.9), grit(0, p / 2.6), dark), .55) * mix(1., grit(1, p / 11.), .35); hard *= 1. - .40 * (gap(q.x, 2.6, .018, w) + gap(q.y, 2.6, .018, w)) * (1. - dark); float weed = smoothstep(.58, .80, cloudy(p * 1.1 + 5.) * .45 + cloudy(p * 5.7) * .30 + cloudy(p * 17.) * .25) * smoothstep(.50, .80, cloudy(p / 6.)); hard = mix(hard, vec3(.075, .105, .035), weed * .55 * sharp); }
       vec3 soil = mix(vec3(.130, .096, .064), seen, .5) * mix(1., grit(0, p / 1.7), .7) * (.8 + .4 * cloudy(p / 1.3)); c = mix(hard, soil, brown * (1. - g)); if (dune > 0.) c = mix(c, beach(dry, p, sharp), dune); if (g <= 0.) return c; vec3 was = c; c = lawn(seen, p); kind = ${GRASS}; c *= blady(p, sharp); return mix(was, c, g);
     }
