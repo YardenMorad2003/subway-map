@@ -1,6 +1,6 @@
 // Builds the shapes of one square of the city away from the main thread.
 import earcut from '../vendor/earcut.js';
-import { bytes, free } from './bytes.js';
+import { Grown, bytes, free } from './bytes.js';
 import { leanFile } from './lean-file.js';
 import { polygons, ring } from './cut.js';
 import { STEP, axis, blocks, city, faces, folded, read, readTops, unfold, unfolded, unzip, wholly } from './shapes.js';
@@ -23,11 +23,10 @@ import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
 import { PLACE, Streets, brick, curbs, dressed, level, steep, towards } from './street-walls.js';
 
-/** A growing list of plain numbers: a normal one takes eight bytes for each, whatever it is, and copies them all to grow. */
-class Row {
-  constructor(Kind, n = 4096) { this.v = new Kind(n); this.length = 0; }
-  push(...list) { if (this.length + list.length > this.v.length) { const v = new this.v.constructor(this.v.length * 2); v.set(this.v); this.v = v; } for (const x of list) this.v[this.length++] = x; }
-  done() { return this.v.slice(0, this.length); }
+/** A growing list, and in the end a copy of just what it holds. */
+class Row extends Grown {
+  constructor(Kind, n = 4096) { super(Kind, n); }
+  done() { const v = this.v.slice(0, this.length); this.end(); return v; }
 }
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s / 2; };
 
@@ -195,7 +194,10 @@ async function cuts(url) { if (!/wide\.json$/.test(url)) return null; const all 
 let materials = null; const spans = new Map();
 /** What stands on this square's hand-drawn buildings, or null where the scan of roofs was not read. */
 let standing = null; const onTowers = async (looks, cell) => { const f = await (standing ||= load(looks.replace('looks.json', 'tops.json')).catch(() => ({}))); return f[cell] ? readTops(await unzip(f[cell])) : null; };
-const shaped = async (raw, cell, from, few, lanes) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && [curbs(lanes, false), curbs(lanes, true)])); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
+/** Gives back a square's numbers once its shapes are made. */
+const spent = (d, b) => { for (const k in d) free(d[k]); free(b); };
+const shaped = async (raw, cell, from, few, lanes) => { const b = await unzip(raw), d = read(b), out = city(d, looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && [curbs(lanes, false), curbs(lanes, true)])); spent(d, b); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
+const topped = async (raw, cell, from) => { const b = await unzip(raw), d = read(b), out = roofs(d, looks.palette, 2000, await onTowers(from, cell)); spent(d, b); return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));
 /** Phones get the drawn buildings in portions: while more than AHEAD bytes are still in the page's lists, the next has to wait, or all 100 MB would lie there at once. The page says what the graphics card has taken (`took`). While it is too busy to draw, or nobody looks, another AGAIN bytes go out after PAUSE milliseconds. */
@@ -246,7 +248,7 @@ onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, b
     if (from) await (materials ||= fetch(from).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(learn).catch(() => {}));   // without it every wall looks alike
     const outside = async raw => { const [t, hues] = await colours(tops, cell, url); return packed(raw && await unzip(raw), few, large(url), t, hues, await town(facts, cell, url, lanes), await doorsOf(doors, cell)); };
     const file = (kind === 'solids' || kind === 'casts') && towers ? {} : await (what ? spans.get(url) || spans.set(url, load(url)).get(url) : kind === 'icons' && few ? leanFile(url, 'faces') : load(url)), raw = cell ? file[cell] : file, known = looks.by[by];
-    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile], raw.steel?.includes(what.tile)) : kind === 'base' ? { land: polygons(raw.land, await cuts(url)), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? await drawn(raw, few, id, part) : kind === 'solids' ? { high: crowns(), solid: solids(...await stood(raw, few)) } : kind === 'casts' ? await thrown(raw) : kind === 'grove' ? await planted({ ...wood, roads: wood.roads && await load(wood.roads).then(async f => f[cell] ? (wood.sub ? drives : ways)(await unzip(f[cell])) : null).catch(() => null), rings: await about(file, cell) }) : kind === 'packed' ? await outside(raw) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'suburb' ? suburb(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? bare ? piers(await unzip(raw[0])) : piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim, raw[2] && await unzip(raw[2])) : kind === 'city' ? await shaped(raw, cell, from, few, lanes) : kind === 'fronts' ? await places(lanes ? cell + '_m' : cell, () => lanes ? outside(raw) : shaped(raw, cell, from, few, lanes), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null), lanes && curbs(lanes)) : kind === 'roofs' ? roofs(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell)) : buildings(raw, ox, oy, known);
+    const out = kind === 'bridges' ? what.far ? distant(raw) : what.plan ? plan(raw) : what.great ? great(raw, ...what.great) : raised(await unzip(raw.tiles[what.tile]), what.fine, what.tile, raw.tones?.[what.tile], raw.steel?.includes(what.tile)) : kind === 'base' ? { land: polygons(raw.land, await cuts(url)), parks: polygons(raw.parks) } : kind === 'models' ? models(raw, known) : kind === 'icons' ? await drawn(raw, few, id, part) : kind === 'solids' ? { high: crowns(), solid: solids(...await stood(raw, few)) } : kind === 'casts' ? await thrown(raw) : kind === 'grove' ? await planted({ ...wood, roads: wood.roads && await load(wood.roads).then(async f => f[cell] ? (wood.sub ? drives : ways)(await unzip(f[cell])) : null).catch(() => null), rings: await about(file, cell) }) : kind === 'packed' ? await outside(raw) : kind === 'streets' ? streets(await unzip(raw), pave) : kind === 'suburb' ? suburb(await unzip(raw), pave) : kind === 'lawns' ? lawns(await unzip(raw)) : kind === 'far' ? farCars(await unzip(raw), ox, oy) : kind === 'piers' ? bare ? piers(await unzip(raw[0])) : piers(await unzip(raw[0]), await unzip(raw[1]), (await load(land)).land, rim, raw[2] && await unzip(raw[2])) : kind === 'city' ? await shaped(raw, cell, from, few, lanes) : kind === 'fronts' ? await places(lanes ? cell + '_m' : cell, () => lanes ? outside(raw) : shaped(raw, cell, from, few, lanes), roads && await load(roads).then(f => f[cell] && unzip(f[cell])), await load(real).catch(() => null), lanes && curbs(lanes)) : kind === 'roofs' ? await topped(raw, cell, from) : buildings(raw, ox, oy, known);
     if (out.index && (kind === 'icons' || kind === 'models' || kind === 'buildings')) { out.tiles = tiles(out, size); if (out.numbers) { for (const t of out.tiles) t.who = t.who.map(i => out.numbers[i]); delete out.numbers; } if (kind === 'icons' && !(part && part[0])) { mine = part ? out.tiles.map(({ box, who }) => ({ box: [...box], who })) : null; towers[4] = joined(out.tiles); } for (const k of ['position', 'wall', 'look', 'spot', 'index', 'fine', 'ends']) delete out[k]; }
     if (few && !cell && kind !== 'base') { packs.delete(url); packs.delete(land); }   // these come only once
     const move = []; for (const g of kind === 'base' || kind === 'city' || kind === 'piers' || kind === 'casts' ? Object.values(out) : [out]) for (const v of Object.values(g)) for (const a of Array.isArray(v) ? v : [v]) if (a?.buffer) move.push(a.buffer);

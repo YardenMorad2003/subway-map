@@ -53,3 +53,11 @@ export function boxOf(p, all, at = { x: 0, z: 0 }, from = 0, to = all.length) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0;
   for (let i = from; i < to; i++) { const v = all[i] * 3, x = p[v] + at.x, y = -p[v + 2] - at.z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (p[v + 1] > top) top = p[v + 1]; } return [x0, y0, x1, y1, top];
 }
+/** A growing list of numbers for work in a helper. A plain list takes eight bytes for each number and leaves its old copy lying around each time it grows, until the engine clears up; this one takes four (or what `Kind` takes) and hands the old copy back at once. */
+export class Grown {
+  constructor(Kind = Uint32Array, n = 48) { this.v = new Kind(n); this.length = 0; }
+  push() { const n = arguments.length; let k = this.length; if (k + n > this.v.length) { const old = this.v, v = new old.constructor(Math.max(old.length * 2, k + n)); v.set(old); free(old); this.v = v; } const v = this.v; for (let i = 0; i < n; i++) v[k++] = arguments[i]; return this.length = k; }
+  /** What it holds, without a copy; not to be used after end(). */
+  get all() { return this.v.subarray(0, this.length); }
+  end() { free(this.v); this.v = null; }
+}
