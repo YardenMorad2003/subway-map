@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { bytes, once } from './bytes.js';
 import { shared } from './railway.js';
+import { opening, sunk } from './cuts.js';
+import { risen } from './junctions.js';
 
 // Colours run from quiet to busy; pace is in metres an hour; lo and span set the ends of the colour scale.
 export const FEET = { kind: 'feet', pace: 4700, lo: 40, span: 150, wide: [7.5, 12], up: .06, order: -10, day: ['.93,.66,.78', '.86,.16,.48', '.42,.0,.24'], night: ['.36,.13,.27', '.93,.25,.56', '1.,.87,.93'], dress: ['.86,.16,.48', '.95,.55,.7', '.45,.1,.28'], speed: [1.05, .5], bob: .07, most: [7000, 22000], grow: 230 };
@@ -14,6 +16,11 @@ const FLOW = `uniform highp sampler2D uShapes; uniform float uHour, uShapeScale;
 const HAZE = `uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;
   vec3 haze(vec3 c, float d) { return mix(c, uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 export const CARS = { kind: 'cars', pace: 20000, lo: 50, span: 120, wide: [4, 4], up: .08, order: -11, day: ['.72,.70,.90', '.35,.28,.78', '.11,.06,.38'], night: ['.20,.17,.42', '.55,.48,1.', '.93,.91,1.'], dress: ['.93,.93,.92', '.96,.74,.10', '.35,.28,.78'], speed: [.85, .3], bob: 0, most: [2500, 9000], grow: 260, lamps: true };
+
+/** Names as the city's traffic lists have them, cut short and with every number read as that of a street ("Cbe Northbound Exit 1st"), the way one says them. */
+const LONG = { Expwy: 'Expressway', Exwy: 'Expressway', Expy: 'Expressway', Ep: 'Expressway', Drv: 'Drive', Rvr: 'River', Grnd: 'Grand', Cntrl: 'Central', Isld: 'Island', Isl: 'Island', Is: 'Island', Prk: 'Park', Brdg: 'Bridge', Br: 'Bridge', Bch: 'Beach', Av: 'Avenue', Bl: 'Boulevard', Bx: 'Bronx', Rp: 'Ramp', Ty: 'Thruway', Thrwy: 'Thruway', Chnnl: 'Channel', Tnnl: 'Tunnel', Trml: 'Terminal', Svc: 'Service', Lvl: 'Level', Shr: 'Shore', Hts: 'Heights', Eb: 'Eastbound', Wb: 'Westbound', Nb: 'Northbound', Sb: 'Southbound', Upperdeck: 'Upper Deck', Lowerdeck: 'Lower Deck',
+  Bqe: 'Brooklyn-Queens Expressway', Cbe: 'Cross Bronx Expressway', Lie: 'Long Island Expressway', Gcp: 'Grand Central Parkway', Gwb: 'George Washington Bridge', Gw: 'George Washington', Lga: 'LaGuardia', Fdr: 'FDR', Jfk: 'JFK', Rfk: 'RFK', Uss: 'USS', Mlk: 'MLK' };
+export const title = t => t.replace(/\b(Exit|I|Us|Route|Rte|Terminal) (\d+)(?:st|nd|rd|th)?( ?[a-z])?(?= (?!St|Av|Road|Dr|Pl|Lane|Bl)|$)/gi, (_, k, n, x = '') => `${k}${k === 'I' ? '-' : ' '}${n}${x.trim().toUpperCase()}`).replace(/^Drive M L King( Jr)?/, 'Dr. M. L. King Jr.').replace(/\b[A-Z]-[a-z]\b/g, w => w.toUpperCase()).replace(/ To /g, ' to ').replace(/\bMc ([A-Z])/g, 'Mc$1').replace(/\b[A-Z][a-z]+\b/g, w => LONG[w] || w);
 
 /** A person standing, or a person on a bike or a car facing along x. */
 function figure(kind) {
@@ -38,16 +45,14 @@ export class Flow {
     this.counted = new Map(raw.counted.map(([i, ...v]) => [i, v])); this.P = P; this.owner = new Uint32Array(n); this.half = new Float32Array(n);
     this.forward = raw.forward ? bytes(raw.forward) : null;
     const halves = raw.half && bytes(raw.half); this.mph = raw.mph && bytes(raw.mph); this.link = raw.link && bytes(raw.link); this.speeds = raw.speeds && bytes(raw.speeds);
-    const lift = new Map(raw.bridges), ends = new Float32Array(n * 4), info = new Float32Array(n * 4), y = this.y = new Float32Array(n * 2).fill(style.up);
-    let k = 0; count.forEach((c, i) => { for (let j = c & 63; j--; k++) { this.owner[k] = i; this.half[k] = halves ? halves[i] / 10 : style.wide[c & 64 ? 1 : 0]; if (lift.has(i)) y[k * 2] = y[k * 2 + 1] = lift.get(i); info.set([this.level[i], shape[i], this.half[k], i], k * 4); } });
-    ends.set(P); for (const [k, a, b] of raw.lifts || []) { y[k * 2] = Math.max(a, style.up); y[k * 2 + 1] = Math.max(b, style.up); }
+    const lift = new Map(raw.bridges), y = this.y = new Float32Array(n * 2).fill(style.up);
+    let k = 0; count.forEach((c, i) => { for (let j = c & 63; j--; k++) { this.owner[k] = i; this.half[k] = halves ? halves[i] / 10 : style.wide[c & 64 ? 1 : 0]; if (lift.has(i)) y[k * 2] = y[k * 2 + 1] = lift.get(i); } });
+    for (const [k, a, b] of raw.lifts || []) { y[k * 2] = Math.max(a, style.up); y[k * 2 + 1] = Math.max(b, style.up); }
     const tex = new THREE.DataTexture(this.shapes, 168, this.shapes.length / 168, THREE.RedFormat); tex.unpackAlignment = 1; tex.needsUpdate = true;
     this.uniforms = { ...shared, uShapes: { value: tex }, uHour: { value: 12 }, uShapeScale: { value: this.scale }, uTime: { value: 0 }, uPick: { value: -1 }, uNear: { value: 0 } };
 
-    const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n;
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('ends', new THREE.InstancedBufferAttribute(ends, 4)); g.setAttribute('info', new THREE.InstancedBufferAttribute(info, 4)); g.setAttribute('lift', new THREE.InstancedBufferAttribute(y, 2)); once(g.attributes.ends); once(g.attributes.info);
-    this.streets = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms,
+    const decked = v => ({ DECKED: `(max(${v}) > ${(style.up + .5).toFixed(2)})` });   // for hills.js
+    const paint = () => new THREE.ShaderMaterial({ defines: decked('lift.x, lift.y'), transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms,
       vertexShader: `${FLOW} attribute vec4 ends, info; attribute vec2 lift; varying float vF, vD, vPick, vAcross; uniform float uPick;
         void main() {
           float people = flow(info.x, info.y); vF = clamp(log(max(people, .01) / ${style.lo}.) / log(${style.span}.), 0., 1.); vPick = 1. - step(.5, abs(info.w - uPick));
@@ -64,15 +69,17 @@ export class Flow {
           vec3 c = mix(night, day, uDay); float far = smoothstep(7000., 30000., vD), a = mix(mix(.25, .0, far), .95, smoothstep(.25 * far, .5 + .25 * far, vF)) * mix(1., .55, uNear);
           float edge = step(.8, abs(vAcross)) * vPick; c = mix(c, mix(vec3(1.), vec3(.08), uDay), edge); a = max(a, max(edge, vPick * .5));
           gl_FragColor = vec4(haze(c, vD), a);
-        }` }));
-    this.streets.frustumCulled = false; this.streets.renderOrder = style.order;
+        }` });
+    // Lines on the ground are flat things for hills.js, which lays them over the slopes; lines on bridges and in cuts stand by themselves.
+    this.streets = [true, false].map(flat => { const m = new THREE.Mesh(new THREE.InstancedBufferGeometry(), Object.assign(paint(), { flat })); m.frustumCulled = false; m.renderOrder = style.order; return m; }); this.lay();
+    if (!small) { sunk.then(dip => { if (dip) this.sink(dip); }); if (style.kind === 'cars') risen.then(high => { if (high) this.climb(high); }); }
 
     // One small figure per person, close up.
     const f = this.figure = joined(figure(style.kind), new THREE.InstancedBufferGeometry());
     this.most = style.most[small ? 0 : 1]; f.instanceCount = 0;
     this.A = {}; for (const k of ['ends', 'info', 'who']) f.setAttribute(k, this.A[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4).setUsage(THREE.DynamicDrawUsage));
     f.setAttribute('rise', this.A.rise = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 2), 2).setUsage(THREE.DynamicDrawUsage));
-    this.people = new THREE.Mesh(f, new THREE.ShaderMaterial({ uniforms: this.uniforms,
+    this.people = new THREE.Mesh(f, new THREE.ShaderMaterial({ defines: decked('info.z, info.z + rise.x'), uniforms: this.uniforms,
       vertexShader: `${FLOW} attribute vec4 ends, info, who; attribute vec2 rise; uniform float uTime; varying float vD, vL, vX; varying vec3 vC;
         void main() { vX = position.x;
           // info: level, shape, height (rise.x adds to it by the far end, rise.y is metres an hour), place in the queue; who: start, speed (sign is direction), distance from the middle, colour
@@ -84,7 +91,36 @@ export class Flow {
           gl_Position = projectionMatrix * viewMatrix * vec4(at + p, 1.);
         }`,
       fragmentShader: `${HAZE} varying float vD, vL, vX; varying vec3 vC; void main() { gl_FragColor = vec4(haze(mix(${style.lamps ? 'vX > .8 ? vec3(1., .96, .82) : vX < -1. ? vec3(1., .16, .12) : vC * .5 + .12' : 'mix(vC, vec3(1., .95, .9), .8)'}, vC, uDay) * vL, vD), 1.); }` }));
-    this.people.frustumCulled = false; this.object.add(this.streets, this.people); this.at = null; this.from = new Uint32Array(this.most * 2); this.gone = null;   // from: which street piece and place in the queue each figure has
+    this.people.frustumCulled = false; this.object.add(...this.streets, this.people); this.at = null; this.from = new Uint32Array(this.most * 2); this.gone = null;   // from: which street piece and place in the queue each figure has
+  }
+  /** Hand the lines of the streets to the graphics card: those on the ground, and those above or below it. */
+  lay() {
+    const { P, y, owner, half } = this, up = Math.fround(this.style.up), n = owner.length, off = k => y[k * 2] !== up || y[k * 2 + 1] !== up || this.bridged?.has(k); let high = 0; for (let k = 0; k < n; k++) if (off(k)) high++;
+    this.streets.forEach((m, which) => {
+      const count = which ? high : n - high, ends = new Float32Array(count * 4), info = new Float32Array(count * 4), lift = new Float32Array(count * 2), g = new THREE.InstancedBufferGeometry(); g.instanceCount = count; let q = 0;
+      for (let k = 0; k < n; k++) if (off(k) === !!which) { const i = owner[k], a = k * 4; for (let e = 0; e < 4; e++) ends[q * 4 + e] = P[a + e]; info[q * 4] = this.level[i]; info[q * 4 + 1] = this.shape[i]; info[q * 4 + 2] = half[k]; info[q * 4 + 3] = i; lift[q * 2] = y[k * 2]; lift[q * 2 + 1] = y[k * 2 + 1]; q++; }
+      g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      for (const [name, a, size] of [['ends', ends, 4], ['info', info, 4], ['lift', lift, 2]]) { g.setAttribute(name, new THREE.InstancedBufferAttribute(a, size)); once(g.attributes[name]); } m.geometry.dispose(); m.geometry = g; m.visible = count > 0;
+    });
+  }
+  /** Highways in cuts (cuts.js) run below the ground there, and streets that cross a cut lie on its bridges. */
+  sink(dip) {
+    const { P, y, owner, style } = this, up = Math.fround(style.up), bridged = this.bridged = new Set(); let deep = false;
+    for (let k = 0; k < owner.length; k++) {
+      const a = k * 4, ax = P[a], ay = P[a + 1], bx = P[a + 2], by = P[a + 3]; if (y[k * 2] !== up || y[k * 2 + 1] !== up || !opening.near(ax, ay) && !opening.near(bx, by)) continue;
+      const u = style.kind === 'cars' ? [dip(ax, ay, bx - ax, by - ay), dip(bx, by, bx - ax, by - ay)] : [0, 0]; if (u[0] > .5 || u[1] > .5) { y[k * 2] -= u[0]; y[k * 2 + 1] -= u[1]; deep = true; continue; }
+      const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 12); for (let i = 0; i <= steps; i++) if (opening.over(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps)) { bridged.add(k); break; }
+    }
+    if (deep || bridged.size) { this.lay(); this.at = null; }
+  }
+  /** Where two highways cross, the upper one stands on posts there (junctions.js). */
+  climb(high) {
+    const { P, y, owner, style } = this, up = Math.fround(style.up); let any = false;
+    for (let k = 0; k < owner.length; k++) {
+      const a = k * 4, ax = P[a], ay = P[a + 1], bx = P[a + 2], by = P[a + 3]; if (y[k * 2] !== up || y[k * 2 + 1] !== up) continue;
+      const u = high(ax, ay, bx - ax, by - ay), v = high(bx, by, bx - ax, by - ay); if (u > .5 || v > .5) { y[k * 2] += u; y[k * 2 + 1] += v; any = true; }
+    }
+    if (any) { this.lay(); this.at = null; }
   }
   get on() { return this.object.visible; }
   /** People per hour on street i at an hour of the week. */
@@ -134,8 +170,10 @@ export class Flow {
     }
     return best;
   }
+  /** What street i is called. */
+  title(i) { return title(this.names[this.name[i]]); }
   /** The street a piece belongs to, as `nearest` gives it. */
-  piece(k) { const a = k * 4, i = this.owner[k], { P } = this; return { i, name: this.names[this.name[i]], x: (P[a] + P[a + 2]) / 2, y: (P[a + 1] + P[a + 3]) / 2, flow: this }; }
+  piece(k) { const a = k * 4, i = this.owner[k], { P } = this; return { i, name: this.title(i), x: (P[a] + P[a + 2]) / 2, y: (P[a + 1] + P[a + 3]) / 2, flow: this }; }
   /** Street pieces by the corner they start or end at: corner → [piece, which end]. */
   get corners() {
     if (!this.meet) { this.meet = new Map(); for (let k = 0; k < this.owner.length; k++) for (const e of [0, 1]) { const c = this.P[k * 4 + e * 2] * 65536 + this.P[k * 4 + e * 2 + 1]; this.meet.has(c) ? this.meet.get(c).push([k, e]) : this.meet.set(c, [[k, e]]); } }
@@ -148,7 +186,7 @@ export class Flow {
       const a = k * 4, ax = P[a], ay = P[a + 1], dx = P[a + 2] - ax, dy = P[a + 3] - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + u * dx - x, ay + u * dy - y);
       if (d < bd) { bd = d; best = k; }
     }
-    this.gap = bd; if (best < 0) return null; const i = this.owner[best], a = best * 4; return { i, name: this.names[this.name[i]], x: (P[a] + P[a + 2]) / 2, y: (P[a + 1] + P[a + 3]) / 2 };
+    this.gap = bd; if (best < 0) return null; const i = this.owner[best], a = best * 4; return { i, name: this.title(i), x: (P[a] + P[a + 2]) / 2, y: (P[a + 1] + P[a + 3]) / 2 };
   }
   /** Average measured speed on a street now, where the city has sensors. */
   measured(i, hour) { const l = this.link?.[i] ?? 255; return l === 255 ? null : this.speeds[l * 168 + Math.floor(hour) % 168]; }

@@ -183,8 +183,8 @@ export class Labels {
 
     // 3. Street names, only close up.
     if (dist < 2600) for (const s of streets) {
-      const a = this.project(s.x, 1, -s.y, camera); if (!a) continue;
-      const l = Math.hypot(s.tx, s.ty), b = this.project(s.x + s.tx / l * 20, 1, -(s.y + s.ty / l * 20), camera); if (!b) continue;
+      const put = (x, y) => this.project(x, s.up ? s.up * tall + 1 - (this.hills && !this.hills.idle ? this.hills.at(x, y) : 0) : 1, -y, camera), a = put(s.x, s.y); if (!a) continue;   // the name of a great bridge lies on its deck, which is as high above the sea as it really is
+      const l = Math.hypot(s.tx, s.ty), b = put(s.x + s.tx / l * 20, s.y + s.ty / l * 20); if (!b) continue;
       const W = this.text(s.name, `400 12px ${FONT}`), box = [a[0] - W / 2, a[1] - W / 3, a[0] + W / 2, a[1] + W / 3];
       if (!free(box, 14)) continue; taken.push(box);
       let t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(t) > Math.PI / 2) t += Math.PI;
