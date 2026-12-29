@@ -352,13 +352,13 @@ function frame(ms, force) {
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
-  night?.update(camera);
+  night?.update(camera, city.bridges?.level);
   { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 130 ? 190 : D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), camera, city.earth.sky.material.uniforms, ms, force); }
   city.boats.update(S.hour * 3600, city.wind.value, camera, D, city.earth.amount > .5 && !city.earth.quiet);
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
   city.shore.update(camera, D, city.earth.amount > .5 && !city.earth.quiet, city.earth.amount * 2 - 1);
   if (hills) hills.off = !LADDER[pace.step].hills || careful.level > 0;   // the first thing a slow computer gives up after pixels, see pace.js
-  if (hills) hills.forced = !!force; const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); shared.uLevel.value = !hills || hills.flat ? 1 : 0; try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
+  if (hills) hills.forced = !!force; const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); shared.uLevel.value = !hills || hills.flat ? 1 : 0; shared.uRun.value = performance.now() / 1000 % 3600; try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
   const s = $('sheet'), streets = [], unseen = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) if (city.apart(c, controls.target.x, -controls.target.z) < D * 1.1 + 200) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !unseen(n))) { if (n.up === undefined && city.bridges.great) n.up = city.bridges.carries(n); streets.push(n); }
   streets.sort((a, b) => b.major - a.major);

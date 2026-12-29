@@ -11,7 +11,7 @@ import { lean, once } from './bytes.js';
 import { reach } from './cuts.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
-export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uLate: { value: 0 }, uLevel: { value: 1 }, uFall: { value: 0 }, ...light };
+export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uLate: { value: 0 }, uLevel: { value: 1 }, uRun: { value: 0 }, uFall: { value: 0 }, ...light };
 const HAZE = `uniform vec3 uHaze, uLineHaze; uniform float uHazeNear, uHazeFar, uDay;   // uLineHaze: from where to where a line grows dim far away, and how much: the houses there are clear in the realistic look, and a pure colour would outshine them
   vec3 haze(vec3 c, float d) { return mix(mix(c, uHaze * .42, uLineHaze.z * smoothstep(uLineHaze.x, uLineHaze.y, d)), uHaze, smoothstep(uHazeNear, uHazeFar, d)); }`;
 
