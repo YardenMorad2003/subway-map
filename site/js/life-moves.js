@@ -9,6 +9,7 @@ import { make } from './cars.js';
 import { MODELS } from './car-shapes.js';
 
 const { abs, cos, sin, min, max, hypot, floor, atan2, PI, sqrt, random } = Math, CELL = 2000, GRID = 60;
+const HIGH = 170;   // metres: above this the simple cars of far-cars.js take over altogether
 export const STEP = .5, TURN = 66, AHEAD = 1;   // seconds: from one step to the next; from green to green, as in things.js; how far the model runs before the picture
 export const [SEDAN, SUV, VAN, TRUCK, TAXI, BUS, BIKE, MOPED] = [9, 10, 11, 12, 13, 20, 21, 22];
 //                    length  wheel base  back axle to middle  front axle to bumper   pull (m/s2); for all but bikes only the last counts, the others are those of the model (car-shapes.js)
@@ -41,7 +42,7 @@ export class Moves {
   /** @param streets,things what streets.js and things.js have loaded: their `cells` */
   constructor(streets, things, small) {
     this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
-    this.far = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1; this.high = 0;   // metres from the camera that cars and people reach; how many there may be
+    this.far = this.full = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1; this.high = 0;   // metres from the camera that cars and people reach; how many there may be
   }
 
   // --- the streets ---
@@ -97,6 +98,8 @@ export class Moves {
   since(q) { const p = this.phase(q); return p === null ? null : (this.clock / TURN + p) % 1 * TURN; }
 
   // --- everyone ---
+  /** How far cars are drawn and driven here when the camera is that high. From up there far-cars.js does it for all of them. */
+  sight(up) { return this.far = this.full - (this.full - HIGH) * max(0, min(1, (up - 90) / (HIGH - 90))); }
   /** One step. (x, y) is where the camera is, `reach` how much of the usual distance to fill, `hour` the hour of the day. */
   step(x, y, up, hour) {
     const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; this.high = max(0, min(1, (up - 60) / 140)); const fresh = this.learn(); if (!this.blocks.length) return;
