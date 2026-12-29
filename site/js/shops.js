@@ -84,7 +84,7 @@ export class Shops {
   /** `fronts` and `signs` are those of City. */
   constructor(base, small, signs, fronts) {
     this.base = base; this.small = small; this.signs = signs; this.fronts = fronts; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.far = small ? 62 : 105; this.near = signs.near; fronts.shops = this.near; this.faces = 0; fronts.onshops = (k, rows) => { const [i, j] = k.split('_').map(Number); for (const p of this.cells.get(k)?.patches?.values() || []) if (p.meshes) this.drop(p); this.cells.set(k, { i, j, rows, patches: null }); };
-    const t = this.rooms = { value: null }, flat = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length); flat.needsUpdate = true; t.value = flat; const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
+    const t = this.rooms = { value: null }, flat = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(120), 1, 1, LAYERS.length); flat.needsUpdate = true; t.value = flat; const uniforms = { uLate: shared.uLate, uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNear: this.near, uRooms: t };
     this.solid = this.make(uniforms); this.glass = this.panes(uniforms); this.pool = this.light(uniforms); this.ink = signs.material({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     this.shade = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
@@ -149,7 +149,7 @@ export class Shops {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms, this.signs.glass); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 at; attribute vec4 box, door; attribute vec3 metal; varying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; ${NEAR}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\nvAt = at; vBox = box; vDoor = door; vMetal = metal; vec3 to = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition; vLook = vec3(dot(to, vec3(normal.z, 0., -normal.x)), to.y, -dot(to, normal)); ${GONE}`);
-      s.fragmentShader = s.fragmentShader.replace('void main() {', HOLE + '\nvoid main() { window_();').replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay; uniform highp sampler2DArray uRooms; ${MIRROR}
+      s.fragmentShader = s.fragmentShader.replace('void main() {', HOLE + '\nvoid main() { window_();').replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec4 vBox, vDoor; varying vec3 vMetal, vLook; varying float vShown; uniform float uDay, uLate; uniform highp sampler2DArray uRooms; ${MIRROR}
         const float STEPS = ${this.small ? 6 : 12}.; const vec2 ROOM = vec2(5.2, 3.0875); vec2 onto(vec3 p) { vec2 v = (p.xy - ROOM * .5) * 6. / (6. + p.z) / ROOM + .5; return vec2(v.x, 1. - v.y); }
         float wall = 0.; vec3 place = vec3(0.);   // whether the last look met a bare wall, and where it ended
         /** What a look into the room meets. p, d: from where and which way, x to the right, y up, z in. */
@@ -180,7 +180,7 @@ export class Shops {
           seen *= mix(vec3(1.), seed < .16 ? vec3(.62, .17, .11) : seed < .30 ? vec3(.24, .36, .27) : seed < .42 ? vec3(.20, .30, .43) : seed < .56 ? vec3(.88, .62, .30) : seed < .70 ? vec3(.34, .31, .29) : seed < .86 ? vec3(.78, .66, .50) : vec3(.95, .90, .82), wall);
           seen *= mix(vec3(1.), two < .45 ? vec3(.16) : vec3(.72, .66, .58), roof) * mix(vec3(1.), three < .35 ? vec3(.62, .40, .25) : three < .6 ? vec3(.42, .41, .40) : vec3(.95), under) * mix(vec3(1.06, .92, .74), vec3(.95, .98, 1.), three * three);
           if (show > 0. && from.z < .1 && hard < 1.) { vec3 h = from + go * (.40 / d.z); if (h.x > .02 && h.x < ROOM.x - .02 && h.y > 0. && h.y < ROOM.y) { vec4 t = textureGrad(uRooms, vec3(onto(h), show), gx, gy); item = smoothstep(.35, .65, t.a); thing = t.rgb; } }
-          float lit = mix(late < .17 ? .05 : 1., 1., uDay); vec3 inside = seen * mix(1.18, .12, uDay) * lit; inside = mix(inside, thing * mix(.85 * max(lit, .12), .22, uDay), item); inside = mix(inside, solid_ * mix(.35, .45, uDay), hard) * dim; pane = 1. - hard;
+          float lit = mix(late < .17 ? .05 : mix(1., .10, uLate * step(late, .72)), 1., uDay); vec3 inside = seen * mix(1.18, .12, uDay) * lit; inside = mix(inside, thing * mix(.85 * max(lit, .12), .22, uDay), item); inside = mix(inside, solid_ * mix(.35, .45, uDay), hard) * dim; pane = 1. - hard;
           vec3 bent = d; bent.xy += (vec2(fract(sin(floor(vAt.x / 1.4) * 71.) * 91.), fract(sin(floor(vAt.x / 1.4) * 37.) * 57.)) - .5) * .03; float edge = pow(1. - clamp(d.z, 0., 1.), 4.); float gleam = (mix(.17, .27, uDay) + .70 * edge) * mix(.35, 1., pane) * mix(1., .55, inset);
           diffuseColor.rgb = mix(vec3(.03), thing * .34, item * uDay) + solid_ * hard * .5 * uDay; diffuseColor.a = vShown;`)
         .replace('#include <opaque_fragment>', 'vec3 out_ = normalize((vec4(normal, 0.) * viewMatrix).xyz), across = vec3(out_.z, 0., -out_.x), way_ = normalize(across * bent.x + vec3(0., bent.y, 0.) + out_ * d.z), mirror = reflected(way_, .06) * mix(1., mix(.28, 1., smoothstep(.2, .85, way_.y)), uDay); outgoingLight = mix(outgoingLight + inside, mirror, gleam);\n#include <opaque_fragment>');
@@ -188,8 +188,8 @@ export class Shops {
   }
   /** At night: light from the windows on the sidewalk. */
   light(uniforms) {
-    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay: uniforms.uDay, uNear: uniforms.uNear }, vertexShader: `attribute vec3 way; varying vec3 vWay; ${NEAR} void main() { vWay = way; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${GONE} }`,
-      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-1.4, 1., s) * exp(-max(vWay.y - .8, 0.) * .42) * (1. - smoothstep(3., 5., vWay.y)); gl_FragColor = vec4(vec3(.46, .34, .19) * k * vShown * (1. - uDay), 1.); }' });
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uDay: uniforms.uDay, uNear: uniforms.uNear, uLate: uniforms.uLate }, vertexShader: `attribute vec3 way; attribute float late; uniform float uLate; varying vec3 vWay; varying float vOpen; ${NEAR} void main() { vWay = way; vOpen = 1. - .9 * uLate * step(late, .72); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); ${GONE} }`,
+      fragmentShader: 'uniform float uDay; varying vec3 vWay; varying float vShown, vOpen; void main() { float s = min(vWay.x, vWay.z - vWay.x), k = smoothstep(-1.4, 1., s) * exp(-max(vWay.y - .8, 0.) * .42) * (1. - smoothstep(3., 5., vWay.y)); gl_FragColor = vec4(vec3(.46, .34, .19) * k * vShown * vOpen * (1. - uDay), 1.); }' });
   }
 
   // ---- Where shops are
@@ -276,7 +276,7 @@ export class Shops {
       else if ('food cafe spa hair clothes gifts florist'.includes(kind) && r > .70 && !deep && dx > P + .9 && dx + dw < W - P - .9 && outside !== 'flowers') { pots = true; planters(k, MADE, dx + dw / 2, dw, .30, luck); }
     }
     if (this.queue && !this.small && !pots && WAITS[kind] && !shut && w.C > 3.4 && luck(39) < WAITS[kind]) { const u = dx + dw / 2, way = dx > W / 2 ? -1 : 1; this.queue(kind, w.X + w.tx * (b - u - way * .7) + w.nx * .75, w.Y + w.ty * (b - u - way * .7) + w.ny * .75, -w.tx * way, -w.ty * way, luck(40)); }
-    p.pools.push([where, spot, W, shut ? 0 : 1, late]);
+    p.pools.push([where, spot, W, shut ? 0 : 1, late, rd]);
   }
   /** A word for the trade, for a board without a name. */
   word(kind, luck, w) {
@@ -360,7 +360,7 @@ export class Shops {
       const P = [], N = [], A = [], B = [], D = [], M = [], S = [], I = []; for (const [where, n, spot, g] of p.glass) { const q = P.length / 3; for (const [u, y] of [[g.u0, 0], [g.u1, 0], [g.u1, g.T], [g.u0, g.T]]) { P.push(...where(u, y + (g.up || 0), g.G)); N.push(...n); A.push(u - g.L, y); B.push(g.W, g.T, g.room, g.show); D.push(g.dx, g.dw, g.deep, g.own); M.push(...g.metal); S.push(...spot); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); }
       const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', P, 3], ['normal', N, 3], ['at', A, 2], ['box', B, 4], ['door', D, 4], ['metal', M, 3], ['spot', S, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(I); add(new THREE.Mesh(g, this.glass), -39.4);
     }
-    if (p.pools.length) { const P = [], W = [], S = [], I = []; for (const [where, spot, w, on, late] of p.pools) { if (!on || late) continue; const q = P.length / 3; for (const [u, o] of [[-1.5, 0], [w + 1.5, 0], [w + 1.5, 5], [-1.5, 5]]) { P.push(...where(u, .035, o)); W.push(u, o, w); S.push(...spot); } I.push(q, q + 2, q + 1, q, q + 3, q + 2); } if (I.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(S, 2)); g.setIndex(I); p.pool = add(new THREE.Mesh(g, this.pool), 1, false); } }
+    if (p.pools.length) { const P = [], W = [], S = [], I = [], L = []; for (const [where, spot, w, on, late, rd] of p.pools) { if (!on || late) continue; const q = P.length / 3; for (const [u, o] of [[-1.5, 0], [w + 1.5, 0], [w + 1.5, 5], [-1.5, 5]]) { P.push(...where(u, .035, o)); W.push(u, o, w); S.push(...spot); L.push(rd); } I.push(q, q + 2, q + 1, q, q + 3, q + 2); } if (I.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(W, 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(S, 2)); g.setAttribute('late', new THREE.Float32BufferAttribute(L, 1)); g.setIndex(I); p.pool = add(new THREE.Mesh(g, this.pool), 1, false); } }
     if (p.caster.length) { const P = [], I = []; for (const [where, [u, U, hi, front, low, out]] of p.caster) { const q = P.length / 3; for (const [a, y, o] of [[u, hi, .05], [U, hi, .05], [U, front, out], [u, front, out], [U, low, out], [u, low, out]]) P.push(...where(a, y, o)); I.push(q, q + 1, q + 2, q, q + 2, q + 3, q + 3, q + 2, q + 4, q + 3, q + 4, q + 5); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = add(new THREE.Mesh(g, this.shade), -39.6, false); m.castShadow = true; }   // awnings and ledges, for their shadows only
     p.ink = p.glass = p.pools = p.caster = null; this.changed = true;
   }
