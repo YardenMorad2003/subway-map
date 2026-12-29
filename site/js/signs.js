@@ -34,13 +34,8 @@ class Letters {
   }
 }
 
-/** Corners of flat pieces, growing as needed. */
-export class Flat {
-  constructor() { this.P = []; this.N = []; this.U = []; this.C = []; this.G = []; this.S = []; this.I = []; }
-  /** Four corners against the clock, their place in the picture, the way they face, a colour, how much of it shines at night, and the place whose distance decides if it is drawn: [x, z, 1 to fold up near the camera, 0 never, -1 far away]. */
-  quad(p, [u, v, w, h], n, colour, shade, glow, spot) { const k = this.P.length / 3; for (const c of p) this.P.push(...c); this.U.push(u, v + h, u + w, v + h, u + w, v, u, v); for (let i = 0; i < 4; i++) { this.N.push(...n); this.C.push(colour.r * shade, colour.g * shade, colour.b * shade); this.G.push(glow); this.S.push(...spot); } this.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-  mesh(material) { const g = new THREE.BufferGeometry(); for (const [name, a, n] of [['position', this.P, 3], ['normal', this.N, 3], ['uv', this.U, 2], ['color', this.C, 3], ['glow', this.G, 1], ['spot', this.S, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.I); return new THREE.Mesh(lean(g), material); }
-}
+export { Flat } from './flat.js';   // corners of flat pieces, in lists that grow without waste
+import { Flat } from './flat.js';
 
 /** For fragment shaders of Lambert materials: when a wall stands in the way of the view, what is on it opens the same round window (see city.see). */
 export const HOLE = 'uniform float uSolid, uGlassTo, uHole; void window_() { if (uHole > 0. && uSolid < .6 && length(vViewPosition) < uGlassTo && length(vViewPosition.xy) < uHole * 1.25 * max(vViewPosition.z, .1)) discard; }';
@@ -62,15 +57,17 @@ export class Signs {
   async start() { const v = await fetch(this.base + 's/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.colours = v.colours.map(p => p.map(c => new THREE.Color('#' + c))); this.trades = v.colours.map(trade); this.files = new Set(v.files); }
 
   /** Show the signs around (x, y): boards from further off, words from nearby. */
-  update(x, y, D, on) {
-    this.object.visible = on && D < 1900; if (!this.object.visible || !this.files) return; const reach = Math.min(D * 1.1 + 350, this.small ? 1000 : 1700), words = Math.min(D + 300, this.small ? 500 : 850), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  update(x, y, D, on, all) {
+    this.object.visible = on && D < 1900; if (!this.object.visible || !this.files) return; const reach = Math.min(D * 1.1 + 350, this.small ? 1000 : 1700), words = Math.min(D + 300, this.small ? 500 : 850), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); let later = null, next = 1e9;
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file)) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, file)); c.used = now;
-      for (const p of c.parts) { const gap = Math.hypot(Math.max(p.x - x, 0, x - p.x - PART), Math.max(p.y - y, 0, y - p.y - PART)); if (gap < reach && !p.board) this.build(p); if (p.board) { p.board.visible = gap < reach; p.ink.visible = gap < words && D < 1100; } }
+      for (const p of c.parts) { const gap = Math.hypot(Math.max(p.x - x, 0, x - p.x - PART), Math.max(p.y - y, 0, y - p.y - PART)); if (gap < reach && !p.board) { if (gap > 60 && !all) { if (gap < next) { next = gap; later = p; } continue; } this.build(p); } if (p.board) { p.board.visible = gap < reach; p.ink.visible = gap < words && D < 1100; } }
     }
+    if (later) { if (now - this.built > (this.small ? 30 : 10)) { this.build(later); this.built = performance.now(); later.ink.visible = next < words && D < 1100; } this.changed = true; }
     for (const [k, c] of this.cells) if (c.used < now) { for (const p of c.parts) if (p.board) p.board.visible = p.ink.visible = false; if (this.cells.size > (this.small ? 3 : 14)) { this.cells.delete(k); c.dead = true; for (const p of c.parts) if (p.board) for (const m of [p.board, p.ink]) { this.object.remove(m); m.geometry.dispose(); } } }
   }
+  built = 0;   // signs further than 60 m are written one part at a time, the nearest first, with a pause between them: all at once held a phone up for a second after a jump
   /** All names in a square, for shops.js: an empty list where there are none, nothing while they load. */
   names(k) { const [i, j] = k.split('_').map(Number); if (!this.files) return null; if (!this.files.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) return []; return this.cells.get(k)?.all; }
   load(k, file) {
