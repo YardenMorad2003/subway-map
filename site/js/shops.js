@@ -72,6 +72,7 @@ const along = (x, y, ax, ay, bx, by, d) => { const t = max(0, min(1, ((x - ax) *
 /** Which tongue shops write beside English, by street: [tongue, latitude and longitude of both ends, metres to either side]. The ends are from memory and rough, and nobody counted the real boards. */
 const STREETS = [
   ['it', 40.7182, -73.9983, 40.7213, -73.9966, 42],   // Mulberry Street in Little Italy (before the Chinatowns, which lie around it)
+  ['it', 40.8535, -73.8894, 40.8568, -73.8865, 28], ['it', 40.8549, -73.8862, 40.8562, -73.8888, 24],   // Arthur Avenue from Crescent Avenue to 188th Street and 187th Street across it, in the Bronx (the line is the street data's own)
   ['ko', 40.7484, -73.9879, 40.7462, -73.9836, 32], ['ko', 40.7651, -73.8145, 40.7620, -73.8035, 60],   // 32nd Street; Northern Boulevard in Flushing
   ['hi', 40.7464, -73.8915, 40.7495, -73.8915, 80],   // 74th Street in Jackson Heights and its neighbours
   ['es', 40.7468, -73.8903, 40.7515, -73.8555, 60],   // Roosevelt Avenue from Jackson Heights to Corona
