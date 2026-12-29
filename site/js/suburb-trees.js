@@ -43,7 +43,7 @@ const CITY = [2676,20844,7654,18921,7636,19120,7840,19198,7914,19563,8101,19620,
 /** Stadiums outside the city, whose dark stands look like woods in the photos: x, y and metres (tools/grounds). */
 const BARE = [[-10505, 9275, 145], [-16919, 762, 110], [-9933, 9061, 80]], bare = (x, y) => BARE.some(b => Math.hypot(x - b[0], y - b[1]) < b[2]);
 export const outside = (x, y) => { let out = true; for (let q = 0, n = CITY.length, p = n - 2; q < n; p = q, q += 2) if (CITY[q + 1] > y !== CITY[p + 1] > y && x < CITY[q] + (CITY[p] - CITY[q]) * (y - CITY[q + 1]) / (CITY[p + 1] - CITY[q + 1])) out = !out; return out; };
-const DOCKS = [[-17500, -7900, -16400, -4400], [-16400, -7900, -15900, -5500], [-16990, 690, -16850, 840], [-10580, 9180, -10430, 9370]], docks = (x, y) => DOCKS.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);   // the container docks of Newark and Elizabeth, by hand: green containers pass for crowns there; and the pitches of the stadiums in Harrison and the Meadowlands
+const DOCKS = [[-17500, -7900, -16400, -4400], [-16400, -7900, -15900, -5500]], docks = (x, y) => DOCKS.some(b => x > b[0] && x < b[2] && y > b[1] && y < b[3]);   // the container docks of Newark and Elizabeth, by hand: green containers pass for crowns there
 /** Is any of a square outside the city? To about 200 m. */
 export function suburban(i, j) { for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) if (outside((i + a / 10) * SIDE, (j + b / 10) * SIDE)) return true; return false; }
 
