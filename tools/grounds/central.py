@@ -363,3 +363,41 @@ def martyrs_stair(q):
 _fourth = build
 def build():
     _fourth(); x, y, t = STAIR; two('martyrs stair', martyrs_stair, 300, 2500, x, y, 0., level=False); a = np.radians(t); TREES.append([round(x + 24 * np.cos(a), 1), round(y + 24 * np.sin(a), 1), 16., 27., round(t - 90, 1)])
+
+
+# ---- Van Cortlandt House (1748), the oldest house in the Bronx
+MANOR = (4659., 17893.); MANOR_RING = [[4667.2, 17900.0], [4665.8, 17900.2], [4664.5, 17893.0], [4666.8, 17892.6], [4663.8, 17876.8], [4654.9, 17878.5], [4646.7, 17880.0], [4648.2, 17887.9], [4658.2, 17886.0], [4659.7, 17893.9], [4658.0, 17894.2], [4659.0, 17899.9], [4651.7, 17901.2], [4653.4, 17910.1], [4668.6, 17907.3]]   # OpenStreetMap
+
+
+def manor(q):
+    """Rough grey fieldstone with brick round the windows, white frames, hipped roofs with dormers and tall chimneys: a main house looking south and a wing to the north.
+    The outline and the height of 12 m are real; the split into three blocks, the windows, dormers and chimneys are by memory of the house."""
+    s = Solid(); stone, brick, white, glass, roof, dark = tone('857c6f', 'blocks'), tone('8a5546', 'blocks'), tone('e4e1d8', 'matt'), tone('232a2e', 'glass'), tone('4d4a47', 'blocks'), tone('5a3a30', 'blocks'); o = np.array(MANOR)
+    blocks = (([(4646.7, 17880.0), (4663.8, 17876.8), (4665.3, 17884.7), (4648.2, 17887.9)], 6.6, 10.4, 5), ([(4658.2, 17886.0), (4665.3, 17884.7), (4667.6, 17899.2), (4659.4, 17900.6)], 6.0, 9.2, 4), ([(4651.7, 17901.2), (4667.0, 17898.4), (4668.6, 17907.3), (4653.4, 17910.1)], 5.6, 8.6, 4))
+    for ring, z, Z, bays in blocks:
+        p = ccw(np.array(ring) - o); prism(s, p, 0, z, stone, lid=False); ridge_roof(s, p, z, Z, roof, .45, .5); s.loft([at(grown(p, .12), z - .28), at(grown(p, .3), z)], white)
+        if q: continue
+        for i in range(4):
+            a, b = p[i], p[(i + 1) % 4]; l = np.hypot(*(b - a)); d = (b - a) / l; out = np.array([d[1], -d[0]]); n = bays if l > 12 else 2
+            for k in range(n):
+                for z0, h in ((1.0, 1.9), (4.0, 1.6)):
+                    if z0 + h > z - .3: continue
+                    c = a + d * l * (k + .5) / n
+                    for w, hh, off, t in ((.78, h + .5, .03, brick), (.6, h + .12, .05, white), (.48, h - .1, .07, glass)): u, v = c - d * w + out * off, c + d * w + out * off; s.face([(*u, z0 + (h - hh) / 2), (*v, z0 + (h - hh) / 2), (*v, z0 + (h + hh) / 2), (*u, z0 + (h + hh) / 2)], t)
+            if l > 12 and bays == 5:   # dormers on the long sides of the main house, ; every block has a chimney at each end of the ridge
+                for k in range(n - 2): c = a + d * l * (k + 1.5) / n - out * 1.3; s.put(solid_box(1.3, 1.5, 1.5, white, glass), *c, z + .5, turn=np.degrees(np.arctan2(out[1], out[0])) + 90)
+        m = p.mean(0); long_ = unit(p[1] - p[0]) if np.hypot(*(p[1] - p[0])) > np.hypot(*(p[2] - p[1])) else unit(p[2] - p[1]); L = max(np.hypot(*(p[1] - p[0])), np.hypot(*(p[2] - p[1])))
+        for e in (-1, 1): c = m + long_ * e * (L / 2 - 2.6); s.block(1.2, 1.2, Z - 1.6, Z + 1.7, dark, *c)
+    a, b = np.array(blocks[0][0][0]) - o, np.array(blocks[0][0][1]) - o; d = unit(b - a); out = np.array([d[1], -d[0]]); c = (a + b) / 2   # the door in the middle of the south front, under a small porch
+    for w, h, off, t in ((1.0, 3.0, .09, white), (.55, 2.2, .12, tone('2e3d33', 'matt'))): u, v = c - d * w + out * off, c + d * w + out * off; s.face([(*u, .3), (*v, .3), (*v, .3 + h), (*u, .3 + h)], t)
+    s.put(solid_box(3.2, 1.6, .3, tone('9a968c', 'stone'), tone('9a968c', 'stone')), *(c + out * .8), 0, turn=np.degrees(np.arctan2(d[1], d[0]))); return s
+
+
+def solid_box(w, d, h, t, front):
+    """A small box round its middle, standing on z = 0, its front (towards -y) in another tone: a dormer or a step."""
+    s = Solid(); s.box(-w / 2, w / 2, -d / 2, d / 2, 0, h, t, 'd'); s.face([(-w / 2 + .15, -d / 2 - .02, .2), (w / 2 - .15, -d / 2 - .02, .2), (w / 2 - .15, -d / 2 - .02, h - .15), (-w / 2 + .15, -d / 2 - .02, h - .15)], front); return s
+
+
+_fifth = build
+def build():
+    _fifth(); two('van cortlandt house', manor, 450, 4000, *MANOR); GONE.append(MANOR_RING); TREES.append([MANOR[0], MANOR[1], 13., 19., 0])
