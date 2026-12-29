@@ -45,6 +45,7 @@ export const FAMOUS = [
   { name: 'Apollo Theater', file: 'uptown', draw: 'apollo', x: 11.5, y: 8901.7, turn: -29.24, r: 44, takes: [[-14.3, -41.5, -1, 1.8, -36.6, 99]] },
   { name: 'The Ansonia', file: 'uptown', draw: 'ansonia', x: -2716.7, y: 5568.5, turn: -29.24, r: 52, cut: 9.3 },
   { name: 'Cathedral of St. John the Divine', file: 'uptown', draw: 'stJohn', x: -983.4, y: 8196, turn: -29.24, r: 100, takes: [[-89.5, -38, -1, -85.4, 20, 99]] },
+  { name: 'James A. Farley Building (Moynihan Train Hall)', file: 'uptown', draw: 'farley', x: -3876.4, y: 2391.8, turn: -29.24, r: 135, takes: [[112.6, -59.6, -1, 128, 60, 99]] },
   { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
