@@ -103,9 +103,10 @@ export class Bridges {
     this.afar = p.shapes.map((g, k) => { const m = this.solid(g); m.castShadow = m.receiveShadow = false; m.position.set(p.great[k].x, 0, -p.great[k].y); m.updateMatrixWorld(); this.object.add(m); return m; }); this.changed = true;
   }
   async wake() {
-    this.woken = true; const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
-    p.great.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); });
+    this.woken = true; this.over = new Map(); this.wide = new Set(); const p = await this.ask('bridges', 'bridges.json', { what: { plan: 1 } }).catch(e => { this.woken = false; throw e; }); this.signs.value = board(p.signs); this.great = p.great; this.flow = new Flow(this.small, this.real); this.object.add(this.flow.object);
+    const stand = (list, file) => list.forEach((b, k) => { const l = hypot(...b.way), u = b.way.map(v => v / l), add = (piece, s0, s1) => { const m = (s0 + s1) / 2; this.items.push({ of: k, x: b.x, y: b.y, u, s0, s1, mx: b.x + u[0] * m, my: b.y + u[1] * m, top: b.top, always: true, near: this.small ? 140 : GREAT, file, build: fine => ({ great: [k, piece, fine] }) }); }; add(null, ...b.long); for (const q of b.pieces) add(q, ...q); }); stand(p.great);
     for (const key of p.tiles) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: this.small ? 90 : FINE, build: fine => ({ tile: key, fine }) }); }
+    if (!this.small) { const more = await this.ask('bridges', 'raised.json', { what: { plan: 1 } }).catch(e => console.warn('No raised highways around the city', e)); for (const p of more?.above || []) for (let k = 2; k < p.length; k += 2) { const dx = p[k] - p[k - 2], dy = p[k + 1] - p[k - 1], l = hypot(dx, dy) || 1; for (let t = 0; t < l; t += 12) { const x = p[k - 2] + dx * t / l, y = p[k - 1] + dy * t / l, c = floor(x / 16) + '_' + floor(y / 16); if (!this.over.has(c)) this.over.set(c, []); this.over.get(c).push([x, y, dx / l, dy / l]); this.wide.add(floor(x / 500) + '_' + floor(y / 500)); } } if (more) { stand(more.great, 'raised.json'); this.great = [...p.great, ...more.great]; } for (const key of more?.tiles || []) { const [i, j] = key.split('_').map(Number); this.items.push({ x: i * TILE, y: j * TILE, box: true, top: 30, near: FINE, file: 'raised.json', build: fine => ({ tile: key, fine }) }); } }   // tools/bridges/beyond.mjs
     this.ready = true; this.was = null; if (!this.small) this.highways().catch(e => console.warn('No cars on the highways', e));
   }
   /** The highways that lie on the ground (tools/life/highways.mjs) are roads without a bridge: only their cars are drawn here. In the city streets lie a little lower than the land. */
@@ -126,7 +127,7 @@ export class Bridges {
   }
   make(v, fine) {
     const k = fine ? 'fine' : 'plain'; if (v[k]) return; v[k] = { wait: true }; this.waiting++;
-    this.ask('bridges', 'bridges.json', { what: v.build(fine), far: v.d }).then(g => {
+    this.ask('bridges', v.file || 'bridges.json', { what: v.build(fine), far: v.d }).then(g => {
       this.waiting--; if (v[k]?.dead || !g.index.length) { if (!v[k]?.dead) v[k] = { none: true }; return; } 
       const m = this.solid(g), out = new THREE.Group(); out.add(m); out.position.set(v.x, 0, -v.y);
       if (g.lights.length) { const n = g.lights.length / 4, P = new Float32Array(n * 3), S = new Float32Array(n); for (let i = 0; i < n; i++) { P.set(g.lights.subarray(i * 4, i * 4 + 3), i * 3); S[i] = g.lights[i * 4 + 3]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('sort', new THREE.BufferAttribute(S, 1)); q.computeBoundingSphere(); const l = new THREE.Points(q, this.glow); l.renderOrder = 4; out.add(l); out.userData.lights = l; }
@@ -149,8 +150,18 @@ export class Bridges {
     const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, [a, c, up] = b.paths[k], s = max(b.s[0] + 4, min(b.s[1] - 4, (x - b.x) * u + (y - b.y) * v)), o = max(a, min(c, (y - b.y) * u - (x - b.x) * v)), n = b.high.length - 1, t = max(0, min(n, (s - b.s[0]) / 20)), i = min(n - 1, floor(t));
     return [b.x + u * s - v * o, b.y + v * s + u * o, b.high[i] + (b.high[i + 1] - b.high[i]) * (t - i) + up];
   }
-  /** A road as the map from high up draws it, flat on the ground, without the part that would lie on the water below a great bridge: a list of what is left. */
-  ashore(pts) {
+  /** Whether a raised highway around the city runs above a place, in the same direction. */
+  raised(x, y, u, v) {
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, c, d] of this.over.get((floor(x / 16) + i) + '_' + (floor(y / 16) + j)) || []) if (hypot(a - x, b - y) < 15 && Math.abs(c * u + d * v) > .93) return true; return false;
+  }
+  /** A road as the map from high up draws it, flat on the ground, without the parts that would lie on the water below a great bridge or on the ground below a raised highway: a list of what is left. */
+  ashore(pts) { return this.wide?.size ? this.shore(pts).flatMap(p => this.level_(p)) : this.shore(pts); }
+  level_(pts) {
+    const out = [[]]; if (!pts.some((p, i) => { const q = pts[i + 1] || p, n = Math.ceil(hypot(q[0] - p[0], q[1] - p[1]) / 250) || 1; for (let k = 0; k <= n; k++) if (this.wide.has(floor((p[0] + (q[0] - p[0]) * k / n) / 500) + '_' + floor((p[1] + (q[1] - p[1]) * k / n) / 500))) return true; return false; })) return [pts];
+    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i], l = hypot(q[0] - p[0], q[1] - p[1]) || 1, u = (q[0] - p[0]) / l, v = (q[1] - p[1]) / l, n = max(1, floor(l / 15)); let was = this.raised(p[0], p[1], u, v); if (!was && !out.at(-1).length) out.at(-1).push(p); for (let k = 1; k <= n; k++) { const at = k === n ? q : [0, 1, 2].map(c => p[c] + (q[c] - p[c]) * k / n), now = this.raised(at[0], at[1], u, v); if (now !== was || k === n && !now) { if (!was || !now) out.at(-1).push(at); if (now) out.push([]); } was = now; } }
+    return out.filter(l => l.length > 1);
+  }
+  shore(pts) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of pts) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }   // most roads are nowhere near a great bridge
     const list = (this.great || []).filter(b => hypot(max(x0 - b.x, 0, b.x - x1), max(y0 - b.y, 0, b.y - y1)) < b.s[1] - b.s[0] && pts.some((p, i) => { const q = pts[i + 1] || p, dx = q[0] - p[0], dy = q[1] - p[1], t = max(0, min(1, ((b.x - p[0]) * dx + (b.y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return hypot(p[0] + dx * t - b.x, p[1] + dy * t - b.y) < b.s[1] - b.s[0]; })); if (!list.length) return [pts];
     const wet = (x, y) => list.some(b => { const l = hypot(...b.way), u = b.way[0] / l, v = b.way[1] / l, s = (x - b.x) * u + (y - b.y) * v; return Math.abs((y - b.y) * u - (x - b.x) * v) < b.half + 10 && s > b.wet[0] && s < b.wet[1]; }), out = [[]];
