@@ -14,7 +14,7 @@ export class Relief {
   constructor(city) { this.city = city; this.object = new THREE.Group(); this.meshes = new Map(); this.most = 1; this.busy = false; this.more = false; this.asked = null; this.faces = 0; this.rows = []; this.table = null; this.turn = 0; this.waiting = 0; this.escapes = false; }
   /** Before each picture. `eye` is the camera on the map: x, y, and h metres up. */
   update(eye, on) {
-    const { city } = this; on &&= this.most >= 1 && city.drawn && !!city.drew; this.object.visible = on; if (!on) { if (this.meshes.size) this.clear(); return; }
+    const { city } = this; on &&= this.most >= 1 && !!city.whole; this.object.visible = on; if (!on) { if (this.meshes.size) this.clear(); return; }
     if (!this.escapes) { this.escapes = true; city.ask('relief', 'icons.json', { relief: { escapes: true } }).then(out => city.fronts.extra(out.cells)).catch(e => console.warn('No fire escapes on drawn buildings', e)); }
     const t = city.styles.uStyle.value; if (t !== this.table) { this.table = t; this.write(this.rows); }
     this.fade(eye); const a = this.asked; if (this.busy || eye.h > 300 || a && !this.more && Math.hypot(eye.x - a.x, eye.y - a.y, eye.h - a.h) < 2) return;

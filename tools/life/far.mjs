@@ -9,9 +9,9 @@ const SHAPE = { sedan: CAR, hatch: CAR, taxisedan: CAR, cross: SUV, large: SUV, 
 const rgb = TINTS.map(t => [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16))), looks = new Map(), look = (kind, seed) => { const k = kind * 256 + seed; let v = looks.get(k); if (v === undefined) { const m = make(kind, seed, true); let best = 1e9, to = 0; rgb.forEach((c, i) => { const l = v => (v[0] + v[1] + v[2]) / 3, d = hypot(l(c) - l(m.rgb), ...c.map((v, k) => 2.2 * (v - l(c) - m.rgb[k] + l(m.rgb)))); if (d < best) { best = d; to = i; } }); looks.set(k, v = SHAPE[m.name] * MANY + to); } return v; };
 const none = { unlight() {}, was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null };
 
-const squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
+const red = read(new URL('data/pave.json', root)).bus || {}, squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
   const g = read(new URL('data/g/' + f, root)), o = read(new URL('data/o/' + f, root)); for (const k of Object.keys(g)) {
-    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k]), { at: [i * CELL, j * CELL] }), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
+    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k]), { at: [i * CELL, j * CELL], bus: red[k] }), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null, drive: o[k + 'd'] ? await unzip(o[k + 'd']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
     const here = new Map(); for (let q = 0; q < c.n; q++) if (c.kind[q] > 8 && c.kind[q] < 14) here.set(c.spot[q * 3] + ' ' + -c.spot[q * 3 + 1], q);
     // Cars come curb by curb. A row ends where the next car is not straight ahead.
     const rows = []; let row = null, last = null; for (let q = 0; q < v.along.length; q += 5) {
