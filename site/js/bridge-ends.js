@@ -63,6 +63,7 @@ const SWING = [
   // lift bridges: the span between two towers goes up. `lift`: the towers' height above the water. The Triborough's span over the Harlem River and the Broadway Bridge, whose upper deck with the subway is the truss's top.
   { name: 'Triborough, Harlem River', a: [1795, 7854], b: [1877, 7808], h: 19.8, half: 13.6, top: [11, 11], lift: 64, paint: '#79838a' },
   { name: 'Lincoln Highway, Hackensack River', a: [-12629, -272.5], b: [-12548.5, -303.5], h: 8.2, half: 12.4, top: [10, 10], lift: 50, clear: 1, paint: '#6f7f78' },   // in raised.json; `clear`: no plain piers between the towers
+  { name: 'Ninth Street, Gowanus Canal', a: [-3942.6, -6195.8], b: [-3909.4, -6215.7], h: 3.2, half: 8, top: [1.3, 1.3], lift: 21, deck: 1, paint: '#7d8f96' },   // under the subway's viaduct; the street is flat in the data, so the span's deck is drawn here (`deck`). Place read off a top view of the map
   { name: 'Broadway', a: [3255, 15918], b: [3321, 15984], h: 8.6, half: 14.4, top: [9.5, 9.5], lift: 42, clear: 1, paint: '#737d78' },
   // drawbridges of two leaves: `leaf` marks them. Heavy concrete piers on both sides of the channel with the keepers' houses, deep girders that thin toward the middle, wooden fenders in the water.
   { name: 'Pulaski', a: [-225, 1012], b: [-213, 1057], h: 16.3, half: 12.8, leaf: 1, paint: '#8c4a40', house: '#b9b2a2', roof: '#5d7f73' },
@@ -71,6 +72,7 @@ const SWING = [
 ];
 function swing(g, r, fine, { STEEL, CONCRETE }, P, X, Y) {
   const L = hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), tx = (r.b[0] - r.a[0]) / L, ty = (r.b[1] - r.a[1]) / L, n = 2 * max(3, round(L / (fine ? 16 : 26))), spot = (s, o, h) => P(r.a[0] - X + tx * s - ty * o, r.a[1] - Y + ty * s + tx * o, h), side = [-ty, 0, -tx], fwd = [tx, 0, -ty];
+  if (r.deck) { g.color('#4b4b49', CONCRETE); g.bar(spot(-3, 0, r.h - .4), spot(L + 3, 0, r.h - .4), r.half * 2, .7, null, true, false); }
   if (r.leaf) {
     const box = (s, o, lo, hi, w, d, c, made, shade) => { g.color(c, made, shade); g.bar(spot(s, o, lo), spot(s, o, hi), w, d, fwd, true, false); };
     for (const [s0, q] of [[0, -1], [L, 1]]) { const s = s0 + q * 5.5, W = r.half * 2 + 7;
