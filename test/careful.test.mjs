@@ -27,4 +27,3 @@ test('an error before the map stands leads to the lighter map too, on phones onl
 import './pace.test.mjs';   // the rule that fits the detail to the device; here so that package.json need not name it
 import './lean-file.test.mjs';   // reading the drawn buildings' file without holding its long text
 import './unfold.test.mjs';   // the drawn buildings unfolded one at a time, as phones do
-import './maker.test.mjs';   // two geometries from the same lists

@@ -10,7 +10,7 @@ const helper = new Helper(new URL('./maker-worker.js', import.meta.url), 1500, (
 export const made = (what, ...how) => new Promise((ok, no) => { jobs.set(next, { ok, no }); helper.send([next++, what, ...how]); });
 /** three.js asks for one, and by then the lists to work it out from are gone. Good for things that are drawn in many places at once, and so never left out. */
 export const AROUND = new THREE.Sphere(new THREE.Vector3(), 400);
-/** Lists of lists.js as a geometry. The page forgets them once the graphics card has them. A second geometry from the same lists shares them (`own`), because by then they may be gone here. */
+/** Lists of lists.js as a geometry. The page forgets them once the graphics card has them. */
 export function geometry(s, g = new THREE.BufferGeometry()) {
-  for (const [name, v] of Object.entries(s)) if (v?.itemSize) { const a = v.own ||= once(new THREE.BufferAttribute(v.array, v.itemSize, v.normalized)); if (name === 'index') g.setIndex(a); else g.setAttribute(name, a); } g.boundingSphere = AROUND; return g;
+  for (const [name, v] of Object.entries(s)) if (v?.itemSize) { const a = once(new THREE.BufferAttribute(v.array, v.itemSize, v.normalized)); if (name === 'index') g.setIndex(a); else g.setAttribute(name, a); } g.boundingSphere = AROUND; return g;
 }

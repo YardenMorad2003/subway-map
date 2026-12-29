@@ -25,11 +25,12 @@ const SCAN = n => `uniform float uWhich; float high(vec2 p) { float v = texture2
     gl_FragColor = uWhich < .5 ? inversesqrt(1. + t0 * t0) : sqrt(clamp(tp / ${TOP}., 0., 1.));
   }`;
 // Evened out, but only among places of about the same height, so that a roof and the street below it do not mix.
+// Near the eye, where a pixel is less than two metres, the rim of a house takes on what the ground in front of it sees. The street reads between pixels, and along a wall that runs aslant to them it would otherwise read the roof's light in every other place: dark teeth on the sidewalk.
 const EVEN = n => `uniform sampler2D uHigh; uniform float uWhich; float high(vec2 p) { float v = texture2D(uHigh, p).r; v *= v * ${TOP}.; return v > 2.5 ? v : 0.; }
   void main() {
-    float own = high(vUv), all = 0.; vec4 sum = vec4(0.);
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 p = clamp(vUv + vec2(i, j) / ${n}., .5 / ${n}., 1. - .5 / ${n}.); float w = exp(-float(i * i + j * j) * .3) * (abs(high(p) - own) < 3. ? 1. : 0.); sum += texture2D(uFrom, vec2(p.x, (p.y + uWhich) * .5)) * w; all += w; }
-    gl_FragColor = sum / all;
+    float own = high(vUv), all = 0., out_ = 0., rim = own > 0. && uSize < ${(2 * n).toFixed(1)} ? 1. : 0.; vec4 sum = vec4(0.), street = vec4(0.);
+    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 p = clamp(vUv + vec2(i, j) / ${n}., .5 / ${n}., 1. - .5 / ${n}.); float h = high(p), g = exp(-float(i * i + j * j) * .3), w = abs(h - own) < 3. ? g : 0.; vec4 v = texture2D(uFrom, vec2(p.x, (p.y + uWhich) * .5)); sum += v * w; all += w; if (rim > 0. && h <= 0. && i * i + j * j < 6) { street += v * g; out_ += g; } }
+    gl_FragColor = out_ > 0. ? street / out_ : sum / all;
   }`;
 
 const TOP = 450, quad = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', { smoothstep } = THREE.MathUtils;
@@ -97,7 +98,7 @@ export class OpenSky {
     if (city.earth.amount <= 0 || !force && !this.early()) { light.uAround.value[0] = 0; return; }
     if (strong > 0 && !this.todo.length) {
       const size = D < 130 ? 700 : D < 350 ? 1200 : D < 900 ? 2000 : !this.sky || D < 1800 ? 3600 : D < 3600 ? 6400 : 11000, grid = size / n * 32, cx = Math.round(x / grid) * grid, cz = Math.round(z / grid) * grid, trees = [...city.trees.cells.values()].reduce((a, c) => a + c.parts.length, 0), key = [cx, cz, size, city.near.children.length, city.icons.children.length, trees, city.scale].join();
-      if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), ...(this.sky ? [0, 1, 2, 3, 4, 5, 6, 7].map(k => () => { this.scan.uniforms.uWhich.value = k >> 2; this.paint(this.scan, this.raw, size, [0, (k >> 2) * n, n, n], this.eye, [0, (k >> 2) * n + (k & 3) * n / 4, n, n / 4]); }) : []), /* the scan in eight strips, one a frame, so that no frame pays for more than the old light did */ () => { if (this.sky) for (const k of [0, 1]) { this.even.uniforms.uWhich.value = k; this.paint(this.even, this.share, 0, [0, k * n, n, n]); } this.size = size; this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
+      if (key !== this.key && (force || ms >= this.due)) { this.key = key; this.due = ms + 400; this.todo = [() => this.heights(city, cx, cz, size), () => this.paint(this.look, this.rough, size), ...(this.sky ? [0, 1, 2, 3, 4, 5, 6, 7].map(k => () => { this.scan.uniforms.uWhich.value = k >> 2; this.paint(this.scan, this.raw, size, [0, (k >> 2) * n, n, n], this.eye, [0, (k >> 2) * n + (k & 3) * n / 4, n, n / 4]); }) : []), /* the scan in eight strips, one a frame, so that no frame pays for more than the old light did */ () => { if (this.sky) for (const k of [0, 1]) { this.even.uniforms.uWhich.value = k; this.paint(this.even, this.share, size, [0, k * n, n, n]); } this.size = size; this.paint(this.blur, this.done, size, [0, 0, n, n]); this.box = [cx - size / 2, cz - size / 2, 1 / size, size]; box.set([...this.box.slice(0, 3), this.strong]); this.ready(); this.seen = ''; }]; }
     }
     if (!this.todo.length) {   // look around
       const p = camera.position, low = D < 700 && strong > 0, seen = [low ? Math.round(p.x / 9) + '_' + Math.round(p.z / 9) + '_' + Math.round(p.y / 4) : 'high', Math.round(sky.uWind.value / 6), [...sky.uHaze.value.toArray(), ...sky.uSunTint.value.toArray(), ...light.uSunWay.value].map(v => Math.round(v * 40)).join('_'), this.key].join();

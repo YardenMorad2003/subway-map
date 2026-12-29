@@ -51,6 +51,7 @@ export class Network {
       const moved = v => { while (k < old.length - 2 && old[k + 1] < v) k++; return cum[k] + (v - old[k]) * (old[k + 1] > old[k] ? (cum[k + 1] - cum[k]) / (old[k + 1] - old[k]) : 1); };   // stops keep their place on the straightened line
       return { i, route, shape: this.shapes[shape], dir, head, stops, pos: pos.map(v => moved(v / 10)), lanes, cars, carLength, length: cars * carLength };
     });
+    before.length = 0;   // node() keeps all that stands in here alive
     this.byShape = new Map();
     for (const p of this.patterns) this.byShape.set(p.shape.name, [...(this.byShape.get(p.shape.name) || []), p]);
     // Stations that are one place to a rider: same transfer complex and same name.
