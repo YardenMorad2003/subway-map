@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { barriers, boards, mailboxes, rails } from './suburb-things.js';
+import { file as yardFile, spare as spareYards, yards } from './suburb-yards.js';
 import { PHOTO } from './earth.js';
 import { AIR } from './light.js';
 import { OVER, wet } from './above.js';
@@ -178,6 +179,7 @@ export class Streets {
     this.wear = floored(new THREE.ShaderMaterial({ vertexShader: wearVertex(SUNK), fragmentShader: wearFragment(COMMON, CRACKS), uniforms, ...mix, side: THREE.DoubleSide }));
   }
   /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lanes that the packed streets lack; without the file all is asphalt and concrete. */
+  set most(share) { spareYards(share); }
   old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), this.small ? {} : read('lanes.json')]).then(([all, more]) => Object.assign(all, { more })); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
@@ -203,6 +205,7 @@ export class Streets {
         const ball = [((q & 1) + .5) * CELL / 2, -((q >> 1) + .5) * CELL / 2, 780], [from, n] = v.quarters[q]; if (n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[0], ball, 1e9, false, q, true); lean(g); } if (v.far[q][1]) marks(1, ...v.far[q], ball, 1e9, false, q, true);
       }
       for (let t = 0; v.boxes && t < 16; t++) { const own = []; for (let q = 0; q < v.boxes.length; q += 4) if (Math.min(3, Math.max(0, Math.floor(v.boxes[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.boxes[q + 1] / 500))) === t) own.push(...v.boxes.subarray(q, q + 4)); const m = mailboxes(own); if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near: 170, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } }   // mailboxes of the suburbs, by quarter kilometre
+      if (sub && !this.small && this.yards?.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) yardFile(this.base, i, j).then(b => { if (!b || c.dead) return; for (const m of yards(b)) { m.position.set(i * CELL, 0, -j * CELL); m.visible = false; Object.assign(m.userData, { near: 900, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } });   /* fences, hedges and sheds behind the houses of the suburbs */
       for (const [m, near] of [[v.walls?.length ? barriers(v.walls) : null, 1500], [v.rails?.length ? rails(v.rails) : null, 600], ...(v.boards?.length ? boards(v.boards) || [] : []).map(m => [m, 900])]) if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); }   // the barrier in the middle of highways, the green boards at exits
       c.wait = { along: v.along, ways: v.ways }; this.changed = true;
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(id); }); return c;
