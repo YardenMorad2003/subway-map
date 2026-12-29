@@ -25,6 +25,25 @@ function deck(m, s) {
   return [lo(i) + (lo(i + 1) - lo(i)) * t, hi(i) + (hi(i + 1) - hi(i)) * t, a[3] + (b[3] - a[3]) * t];
 }
 
+/** The Manhattan Bridge's entrance at the Bowery: an arch of pale granite through which the road passes, and a colonnade that curves forward from it on both sides and ends in two pylons.
+ *  Where it stands is read from the deck's landing (ARCH: s, o). Its sizes are by eye after photographs, not measured: the arch about 24 m wide and 17 m high, columns of 9.5 m. */
+const ARCH = [-1052, 1];
+function entrance(g, fine, { STONE }) {
+  const [S, M] = ARCH, stone = '#a39c8f', light = '#b0a99c', shade = '#8d867a'; g.color(stone, STONE);
+  g.wall([[M - 12, -.3], [M + 12, -.3], [M + 12, 13.4], [M - 12, 13.4]], [g.arch(M, 5.6, .03, 6.6, 12.0, false, fine ? 12 : 6)], S, 8.4);
+  g.color(light, STONE); g.block(S, M, 13.4, 14.2, 9.6, 25.4); g.block(S, M, 14.2, 17, 7.6, 16, 7.2, 15.4); g.block(S, M, 17, 17.5, 8.2, 16.8);   // cornice and attic
+  for (const e of [-1, 1]) for (const o of [-10.4, -7.2, 7.2, 10.4]) { g.color(light, STONE); g.block(S + e * 4.5, M + o, 1.6, 12.6, .95, .95, .8, .8, false); g.color(shade, STONE); g.block(S + e * 4.5, M + o, -.3, 1.6, 1.4, 1.4); g.block(S + e * 4.5, M + o, 12.6, 13.4, 1.3, 1.3); }   // columns before both faces
+  for (const q of [-1, 1]) {
+    const at = t => [S - 4 - 25 * (1 - Math.cos(t * 1.5)), M + q * (13.2 + 20 * Math.sin(t * 1.5))], n = 7, top = 9.5; let was = at(0);
+    for (let k = 0; k <= n; k++) {
+      const p = at(k / n); if (k) { g.color(light, STONE); g.beam([was[0], was[1], top + .75], [p[0], p[1], top + .75], 1.5, 1.5, null, false); if (fine) { g.color(stone, STONE); g.beam([was[0], was[1], top + 1.95], [p[0], p[1], top + 1.95], .5, .9, null, false); } }
+      for (const e of fine ? [-.5, .5] : [0]) { const dx = p[0] - S + 22, dy = (p[1] - M), l = hypot(dx, dy) || 1, c = [p[0] + dx / l * e, p[1] + dy / l * e]; g.color(light, STONE); g.block(c[0], c[1], .9, top, .8, .8, .68, .68, false); g.color(shade, STONE); g.block(c[0], c[1], -.3, .9, 1.15, 1.15); }   // a pair of columns, one behind the other
+      was = p;
+    }
+    const end = at(1); g.color(stone, STONE); g.block(end[0] - 1.5, end[1] + q * .5, -.3, top + 2.4, 4.4, 4.4); g.color(light, STONE); g.block(end[0] - 1.5, end[1] + q * .5, top + 2.4, top + 3.1, 5, 5);   // the pylon at its end
+  }
+}
+
 export const ends = {
   /** True where a post of a raised deck would stand inside a stone approach. x, y in metres on the map. */
   solid(x, y) { for (const m of LIST) if (m.stone) { const [s, o] = so(m, x, y); if (s > m.stone[0] - 4 && s < m.stone[1] + 4 && abs(o) < 34) { const d = deck(m, s); if (o > d[0] - 3 && o < d[1] + 3) return true; } } return false; },
@@ -35,6 +54,7 @@ export const ends = {
   /** The stone approaches of the bridge that g builds, into its frame. MADE: the materials of bridge-shapes.js. */
   build(g, fine, MADE) {
     const { STONE, STEEL } = MADE;
+    if (g.b.name === 'Manhattan') entrance(g, fine, MADE);
     for (const m of LIST) if (m.stone && m.name === g.b.name) {
       const [a, c] = m.stone, [stone, light, dark] = m.tones, n = max(1, round((c - a) / (m.bay || 11.5))), l = (c - a) / n, open = [...m.under.map(u => u[0]), ...(m.more || [])], H = s => deck(m, s)[2];
       for (let k = 0; k < n; k++) {
