@@ -574,3 +574,12 @@ NATIONS = [(-1530.2, 2007.1), (-1280.2, 2402.6)]   # moved 5 m inland and 32 m w
 _eleventh = build
 def build():
     _eleventh(); o = np.array(NATIONS, float).mean(0); two('united nations deck', lambda q: finley(q, NATIONS, 16.), 400, 4000, float(o[0]), float(o[1]), level=False)
+
+
+# ---- twelfth part: the Brooklyn Heights Promenade over the Brooklyn-Queens Expressway ----
+HEIGHTS = [(-3891., -3335.), (-3925., -3400.), (-4087., -3846.)]   # the covered highway's line (OpenStreetMap, covered=yes), going south, so that the openings look west to the harbour
+
+
+_twelfth = build
+def build():
+    _twelfth(); o = np.array(HEIGHTS, float).mean(0); two('brooklyn heights promenade', lambda q: finley(q, HEIGHTS, 10.), 400, 4000, float(o[0]), float(o[1]), level=False)   # really two roadways one above the other under the walk; here one deck over the road as the map has it
