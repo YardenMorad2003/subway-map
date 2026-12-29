@@ -4,7 +4,7 @@
 // Real: brick or wood, a shop downstairs or not, how old, for how many families, where those are known; which way a house faces, from its outline and the street. Made up: colours, the kind of front that goes with it, stoops, bays, cornices, and everything about the shops.
 import { Net } from './front-places.js';
 export const SIDE = 32, FRONT = 128, NO_DOOR = 160, SHOPS = 255;   // what a wall is, as `front` in shapes.js; SIDE is one between neighbours
-const [BRICK, ROW, SLAB, HOUSE, WORKS] = [0, 1, 4, 5, 6], FAR = 25, HALF = [7.5, 6, 4.6, 4.6], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json
+const [BRICK, ROW, SLAB, HOUSE, WORKS] = [0, 1, 4, 5, 6], FAR = 25, HALF = [7.5, 6, 4.6, 4.6, , , , , , 0], { hypot, abs, min, max } = Math;   // HALF: metres from the middle of a street to its curb, by its class in streets.json; 9: the edge of a railway, rails.json
 
 /** Is there anything known about this square? The box of the squares in fronts-nj.json. */
 export const known = (i, j) => i >= -13 && i <= -2 && j >= -5 && j <= 5;
@@ -22,8 +22,8 @@ export function lanes(all, i, j, size) {
 }
 
 /** Curbs to both sides of the streets, for places() in front-places.js where no plan of the sidewalks is at hand. The road lies to the right of each line. */
-export function curbs(lanes) {
-  const net = new Net(); for (let q = 0; q < lanes.length; q += 5) { const [a, b, c, d, kind] = lanes.subarray(q, q + 5), l = hypot(c - a, d - b), h = HALF[kind] ?? 4.6, x = -(d - b) / l * h, y = (c - a) / l * h; net.add(a + x, b + y, c + x, d + y); net.add(c - x, d - y, a - x, b - y); } return net;
+export function curbs(lanes, rails = false) {   // rails: only the edges of railways, else all but those
+  const net = new Net(); for (let q = 0; q < lanes.length; q += 5) { const [a, b, c, d, kind] = lanes.subarray(q, q + 5); if (rails !== (kind === 9)) continue; const l = hypot(c - a, d - b), h = HALF[kind] ?? 4.6, x = -(d - b) / l * h, y = (c - a) / l * h; net.add(a + x, b + y, c + x, d + y); net.add(c - x, d - y, a - x, b - y); } return net;
 }
 
 /** The houses of a square and its streets. `rings`: outlines in metres, against the clock. */
