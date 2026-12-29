@@ -1,4 +1,4 @@
-"""What stands on the roofs of the 150 tallest towers: cooling fans in their pits, water tanks, window-washing cranes, dishes, masts and open steel. build.py calls crowned() at its end, crowns.txt says where.
+"""What stands on the roofs of the tallest towers: cooling fans in their pits, water tanks, window-washing cranes, dishes, masts and open steel. build.py calls crowned() at its end, crowns.txt says where.
 
 crowns.txt has a row for each tower: name | x y of the top (map metres) and the turn of its axes (degrees) | things, all in metres in these axes:
   P z floor x,y x,y ...     a sunken roof: its edge at height z, its floor, its corners
