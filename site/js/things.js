@@ -24,7 +24,7 @@ for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
-  [M.SHARED]: s => s % 10 < 8 ? ['#16539c', '#1a5aa6', '#144a8c'][s % 3] : '#c3c9cc', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [DELIVERY]: s => ['#1d1e20', '#2a2c2f', '#7a2420', '#243f66', '#3a3d40', '#c8ccce'][s % 6], [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
+  [M.SHARED]: s => s % 10 < 8 ? ['#14478a', '#184f94', '#113f7a'][s % 3] : '#c3c9cc', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [DELIVERY]: s => ['#1d1e20', '#2a2c2f', '#7a2420', '#243f66', '#3a3d40', '#c8ccce'][s % 6], [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
   [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
@@ -63,7 +63,7 @@ export function placed(m, uniforms) {
     if (own) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', ''); return; }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIGHT}`).replace('#include <color_fragment>', `
         int made = int(mod(vTint.a + .5, 32.)); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); float shine = 0., clear = 1., night = 1. - uDay; vec3 ddx = dFdx(vOwn.xyz), ddy = dFdy(vOwn.xyz), way = cross(ddx, ddy); float fine = length(abs(ddx) + abs(ddy)) * .7;   // metres to a pixel
-        if (made == ${MADE.PAINT}) { base *= pow(vTone.rgb, vec3(2.2)); shine = .55; }
+        if (made == ${MADE.PAINT} || made == ${MADE.COAT}) { base *= pow(vTone.rgb, vec3(2.2)); shine = made == ${MADE.COAT} ? .13 : .55; }   /* COAT: a dull coat in the thing's own tone, as on a bike for rent */
         else if (made == ${MADE.GLASS}) shine = 1.;
         else if (made == ${MADE.METAL}) shine = .30;
         else if (made == ${MADE.CHROME}) { shine = 1.; base *= .55; }
@@ -80,7 +80,7 @@ export function placed(m, uniforms) {
         else if (made == ${MADE.CLEAR}) { clear = .34; shine = .9; }
         else if (made == ${MADE.SIGN}) glow = base * (vTint.a > 31.5 ? vec3(1., .86, .62) * 1.1 : vec3(1., .82, .5) * 1.25) * night;
         else if (made == ${MADE.LENS}) shine = .8; else if (made == ${MADE.TAIL}) shine = .6; else if (made == ${MADE.EXTRA}) shine = .3;
-        if (fine < .02 && (made == ${MADE.MATT} || made == ${MADE.PAINT} || made == ${MADE.METAL} || made == ${MADE.RUBBER})) {   // from close by nothing in a street is clean: dust low down, blotches, streaks that run down, all very faint
+        if (fine < .02 && (made == ${MADE.MATT} || made == ${MADE.PAINT} || made == ${MADE.COAT} || made == ${MADE.METAL} || made == ${MADE.RUBBER})) {   // from close by nothing in a street is clean: dust low down, blotches, streaks that run down, all very faint
           float near = 1. - smoothstep(.008, .02, fine), low = 1. - smoothstep(.0, .42, vOwn.y); vec3 q = vOwn.xyz * 7. + vOwn.w; vec3 f = fract(q), i = floor(q); f = f * f * (3. - 2. * f);
           #define H(p) fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453)
           float blot = mix(mix(mix(H(i), H(i + vec3(1., 0., 0.)), f.x), mix(H(i + vec3(0., 1., 0.)), H(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(H(i + vec3(0., 0., 1.)), H(i + vec3(1., 0., 1.)), f.x), mix(H(i + vec3(0., 1., 1.)), H(i + vec3(1., 1., 1.)), f.x), f.y), f.z);
