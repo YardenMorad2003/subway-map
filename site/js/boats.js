@@ -12,6 +12,9 @@ import { bytes } from './bytes.js';
 const TAU = 2 * Math.PI, HAZE = 'uniform vec3 uHaze; uniform float uHazeNear, uHazeFar, uDay;', unpack = (s, Kind) => { return new Kind(bytes(s).buffer); };
 const TUGS = ['#a8332a', '#1d5a43', '#c98a1c', '#274f86', '#7a2f2a', '#3a3f44'], TOURS = ['#b9283a', '#1f6b46', '#24508f'], CANVAS = ['#24487a', '#1f6a5a', '#7a2630', '#c9c2b0', '#2d3338', '#3f6ea8'];
 
+/** Ships that lie at one quay for good: a cruise ship at the passenger piers on the Hudson at 48th Street (made up: no ship lies there every day). x, y of its middle, direction, kind. */
+const BERTHED = [[-4208, 4109, 5.753, 'cruise']];
+
 /** Where each corner of a boat goes. `place`: x, z, direction, size; `paint`: its own colour, and how much it rolls. Used for the picture and for the mirror. */
 export const AFLOAT = `attribute vec4 place, paint; uniform float uWave;
   vec3 afloat(inout vec3 p, inout vec3 n) {
@@ -92,6 +95,7 @@ export class Boats {
     TOURS.forEach((c, i) => { const go = (t, o) => { const s = mod(t * 5.6 + round.long * i / 3, round.long); round.go(s, 60, o); o.x += Math.sin(o.a) * 22; o.y -= Math.cos(o.a) * 22; o.v = 5.6; const h = t / 3600 % 24; return h > 9.5 && h < 21; }; this.list.push({ kind: 'tour', own: c, roll: .15, at: go }); });
     let x = 0, y = 0; for (let i = 0; i < d.sails.length; i += 2) { x += d.sails[i]; y += d.sails[i + 1]; const X = x, Y = y, p = i * 1.7, R = 210, w = 2.3 / 320, sail = { kind: 'sail', roll: 1, big: .8 + i * .37 % .5, at: (t, o) => { const a = t * w + p; o.x = X + R * Math.sin(a); o.y = Y + R * .62 * Math.sin(2 * a + p); o.a = Math.atan2(2 * .62 * Math.cos(2 * a + p), Math.cos(a)); o.v = 2.3; const h = t / 3600 % 24; return h > 8.5 && h < 20 && shared.uDay.value > .3; } }; this.list.push(sail); }
     for (let i = 0; i < d.tied.length; i += 4) { const [X, Y, a, k] = d.tied.slice(i, i + 4), kind = ['heap', 'crates', 'tug', 'tour', 'way', 'ship', 'tanker', 'car'][k]; this.list.push({ kind, own: kind === 'tour' ? TOURS[i / 4 % 3] : kind === 'tug' ? TUGS[i / 4 % 6] : null, roll: .02, at: (t, o) => { o.x = X; o.y = Y; o.a = a; o.v = 0; return true; } }); }
+    for (const [X, Y, a, kind] of BERTHED) this.list.push({ kind, roll: .004, at: (t, o) => { o.x = X; o.y = Y; o.a = a; o.v = 0; return true; } });
     x = y = 0; for (let i = 0; i < d.anchored.length; i += 2) { x += d.anchored[i]; y += d.anchored[i + 1]; const X = x, Y = y, a = 1.2 + i * .06; this.list.push({ kind: i % 6 === 4 ? 'ship' : i % 4 ? 'crates' : 'tanker', roll: .015, at: (t, o) => { o.x = X; o.y = Y; o.a = a; o.v = 0; return true; } }); }
     const m = d.moored, mx = unpack(m.x, Int16Array), my = unpack(m.y, Int16Array), f = unpack(m.fine, Uint8Array), turn = unpack(m.turn, Uint8Array), kind = unpack(m.kind, Uint8Array); this.moored = Array.from(mx, (v, i) => ({ x: v + f[i * 2] / 255 - .5, y: my[i] + f[i * 2 + 1] / 255 - .5, a: turn[i] / 255 * TAU, kind: kind[i] > 127 ? 'mast' : 'motor', size: (kind[i] & 127) / 10, own: CANVAS[i % 6] })).filter(b => b.x < -10420 || b.x > -10170 || b.y < -9640 || b.y > -9400); /* the slips of the big ferries at St. George are no marina */ this.lying = { x: 1e9, y: 0 };
     this.quays(quays); this.wake = this.ribbons(this.small ? 14 : 40); this.object.add(this.wake); this.ready = true;
