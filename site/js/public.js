@@ -13,9 +13,10 @@ const KINDS = [
   { face: SLAB, ink: C('d9b24a'), board: C('3a0c0a'), doors: [C('4a0f0c')], frame: C('3a3836'), w: 3.8, h: 4.0, lamp: null, flag: true, glow: .25 },                                                    // fire house
   { face: FINE, ink: C('e9eaec'), board: C('1c2638'), doors: [C('22303f')], frame: C('8a8e92'), w: 2.0, h: 2.5, lamp: C('2fae62'), flag: true, glow: .3 },                                              // police station
   { face: FINE, ink: C('1d3557'), board: C('e6e6e2'), doors: [C('3a4650')], frame: C('a9adb0'), w: 3.2, h: 2.6, lamp: null, flag: false, glow: .5 },                                                    // hospital
-  { face: SERIF, ink: C('34322f'), board: C('c9c4b8'), doors: [C('3a2c1e')], frame: C('b5afa2'), w: 2.4, h: 3.0, lamp: C('f2e6c4'), flag: true, glow: 0 },                                              // courthouse
+  { face: SERIF, ink: C('34322f'), board: C('c9c4b8'), doors: [C('2a2016')], frame: C('b5afa2'), w: 2.4, h: 3.0, lamp: C('f2e6c4'), flag: true, glow: 0 },                                              // courthouse
   { face: SERIF, ink: C('c9a24a'), board: C('2a2725'), doors: [C('2a2725')], frame: C('8a8478'), w: 2.4, h: 2.7, lamp: null, flag: false, glow: .3 },                                                   // museum
   { face: FINE, ink: C('f2f2f0'), board: C('1b3266'), doors: [C('2a3a52')], frame: C('9aa0a6'), w: 2.4, h: 2.6, lamp: null, flag: true, glow: .3 },                                                     // post office
+  { face: SERIF, ink: C('c9a24a'), board: C('1d2420'), doors: [C('3a2416'), C('4a1a16'), C('20301f')], frame: C('8d867a'), w: 2.4, h: 3.0, lamp: C('f2e6c4'), flag: false, glow: .2 },                          // church, synagogue, mosque
 ];
 const RED = C('9c1f26'), WHITE = C('e8e6e0'), BLUE = C('232a52'), POLE = C('b8b4aa'), GLASS = C('27323a');
 

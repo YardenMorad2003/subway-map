@@ -1,4 +1,5 @@
-"""Public buildings say what they are: the official name of a school, library, fire house, police station, city hospital, courthouse, museum or post office over its door.
+"""Public buildings say what they are: the official name of a school, library, fire house, police station, city hospital, courthouse, museum or post office over its door,
+and the name of a church, synagogue or mosque that the map draws one by one (the name its entry in icons.json carries: from landmark lists or from memory, not checked against a register).
 
 usage: python3 tools/signs/public.py site/data            reads d/, s/, icons.json and tools/signs/public_list.json, writes site/data/public.json and takes out of s/ the shop signs that named such a building
        python3 tools/signs/public.py --fetch              renews tools/signs/public_list.json from the city's Facilities Database (NYC Open Data, set ji82-xba5)
@@ -21,7 +22,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/public_list.json'
-KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post']   # the order public.js knows
+KINDS = ['school', 'library', 'fire', 'police', 'hospital', 'court', 'museum', 'post', 'worship']   # the order public.js knows
 TYPES = {'ELEMENTARY SCHOOL - PUBLIC': 0, 'HIGH SCHOOL - PUBLIC': 0, 'JUNIOR HIGH-INTERMEDIATE-MIDDLE SCHOOL - PUBLIC': 0, 'K-8 SCHOOL - PUBLIC': 0, 'SECONDARY SCHOOL - PUBLIC': 0, 'K-12 ALL GRADES SCHOOL - PUBLIC': 0,
          'PUBLIC LIBRARY': 1, 'FIREHOUSE': 2, 'POLICE STATION': 3, 'HOSPITAL': 4, 'COURTHOUSE': 5, 'MUSEUM': 6, 'PUBLIC MUSEUMS AND SITES': 6}
 CELL, SHOP = 2000, 3.2   # metres: a square of the data; half the room a shop's sign is given along a wall
@@ -114,13 +115,25 @@ def on_house(ring, street, x, y):
     return p0, p1, math.degrees(math.atan2(nrm[1], nrm[0])) % 360
 
 
-def on_drawn(b, styles, z):
-    """The same on a building that is drawn one by one: the longest wall at that height, with a bonus for standing far out."""
+WORSHIP = r'Church|Cathedral|Synagogue|Temple|Chapel|Mosque|Basilica|Meeting House|Shul|Masjid|Tabernacle'
+NOT = r'(Church|Chapel|Cathedral|Temple) (Street|Avenue|Parkway|Place|Court)|Hotel|Hospital|School|Tower|Building|Apartments|Terminal|Theat|Library|Academy|College|Residence|Ferry|Square|Park\b|Hall\b|House\b(?<!Meeting House)|Rectory|Convent|Parish|Center|Centre|Enclave'
+
+
+def worship(name):
+    """The name of a house of worship among the names of the drawn buildings (icons.json), or None. 'St. Brigid's Church (119 Avenue B)' gives ST. BRIGID'S CHURCH."""
+    head = re.split(r' \(|, ', name)[0].strip()
+    if re.match(r'\d|Church at|Synagogue at|Former ', head) or re.search(NOT, head) or not (re.search(WORSHIP, head) or re.match(r'(St\.|Saint) ', head)): return None
+    return head.upper() if 5 < len(head) <= 44 else None
+
+
+def on_drawn(b, styles, z, open_=None):
+    """The same on a building that is drawn one by one: the longest wall at that height, with a bonus for standing far out and a large one for a wall with nothing built before it (a street, a square)."""
     from lettering import planes, runs
     best = None; reach = max(float(np.abs(p[:, :2]).max()) for s, p in b.faces)
     for a, d, n, parts in planes(b, styles):
         for u0, u1 in runs(parts, z):
             long = u1 - u0; score = min(long, 40) + 12 * d / max(reach, 1)
+            if open_ is not None and long >= 5: t_ = np.array([-n[1], n[0]]); score += 30 * open_(n * (d + 9) + t_ * (u0 + u1) / 2 + (b.x, b.y))
             if long >= 5 and (best is None or score > best[0]): best = (score, a, d, n, u0, u1)
     if best is None: return None
     _, a, d, n, u0, u1 = best; t = np.array([-n[1], n[0]]); o = n * d + (b.x, b.y); return o + t * u0, o + t * u1, a % 360
@@ -146,7 +159,7 @@ def without(files, all_, gone):
 
 
 # A shop sign that says what a public building is (they came from registers of businesses and got a shop front): the name over the door replaces it.
-SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL']
+SAME = [r'\b(P\.?S\.?|I\.?S\.?|M\.?S\.?|J\.?H\.?S\.?) ?\d|SCHOOL|ACADEMY', r'LIBRARY', r'ENGINE|LADDER|FDNY|FIRE DEP', r'NYPD|PRECINCT|POLICE', r'HOSPITAL|MEDICAL CENTER|HEALTH', r'COURT', r'MUSEUM', r'POST OFFICE|USPS|POSTAL', r'CHURCH|CATHEDRAL|SYNAGOGUE|TEMPLE|CHAPEL|MOSQUE']
 
 
 def free(p0, p1, near, need):
@@ -173,7 +186,7 @@ def main(a):
         if key in taken: continue
         taken.add(key); one.append((rank, x, y, kind, text, sub))
     if a[:1] == ['--list']:
-        for rank, x, y, kind, text, sub in one: print(f'{KINDS[kind]:9}{text}' + (f'  |  {sub}' if sub else ''))
+        for rank, x, y, kind, text, sub, *_ in one: print(f'{KINDS[kind]:9}{text}' + (f'  |  {sub}' if sub else ''))
         return print(len(one), 'signs of', len(rows), 'entries')
     import shapely
     import fronts_south
@@ -181,11 +194,16 @@ def main(a):
     hung, texts, files, packs = shops(site); low = hung[:, 2] < 7; spots = shapely.points(hung[:, :2]); hangs = shapely.STRtree(spots) if len(hung) else None; high = 0; gone = np.zeros(len(hung), bool)
     known = json.load(open(os.path.join(site, 'lettering.json')))['list'] if os.path.exists(os.path.join(site, 'lettering.json')) else []   # words that tools/signs/lettering.py puts on well-known buildings
     houses = squares(site); rings = np.array([shapely.Polygon(r) for r, _, _ in houses], object); tree = shapely.STRtree(rings); out = []; lost = 0; marks = []
-    for rank, x, y, kind, text, sub in one:
+    def open_(p): q = shapely.Point(p); return not len(tree.query(q, predicate='intersects')) and not any(shapely.intersects(hulls[k], q) for k in drawn.query(q, predicate='intersects') if hulls[k].area < 40000)
+    for k, b in enumerate(all_):
+        w = worship(b.name)
+        if w: one.append((float(np.hypot(seen[:, 0] - b.x, seen[:, 1] - b.y).min()), b.x, b.y, 8, w, '', k))
+    one.sort(key=lambda r: r[0])
+    for rank, x, y, kind, text, sub, *which in one:
         pt = shapely.Point(x, y); z = 4.7 if kind == 2 else 3.7; got = None
-        i = drawn.query(pt, predicate='dwithin', distance=4.); shape = None
+        i = which or drawn.query(pt, predicate='dwithin', distance=4.); shape = None
         if len(i):
-            k = min(i, key=lambda k: shapely.distance(hulls[k], pt) - (2 if shapely.contains(hulls[k], pt) else 0)); got = on_drawn(all_[k], styles, z); shape = hulls[k]
+            k = min(i, key=lambda k: shapely.distance(hulls[k], pt) - (2 if shapely.contains(hulls[k], pt) else 0)); got = on_drawn(all_[k], styles, z, open_); shape = hulls[k]
         else:
             i = tree.query_nearest(pt, max_distance=30, all_matches=False)
             if len(i) and houses[i[0]][2] >= z + 1.2: got = on_house(houses[i[0]][0], houses[i[0]][1], x, y); shape = rings[i[0]]
