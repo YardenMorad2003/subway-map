@@ -6,7 +6,8 @@ LIST: [[x, y, height], ...], a point on the roof in map metres and the height th
 
 The city's 3-D model of 2014 gives most houses their steps. Those it lacks, or knows as the house before, only have the outline on the ground and one height, that of the highest roof. steps.json has a row for each house that is measured:
 the point on its roof, the height the map had, middle and turn, and the flat parts of its roof with their heights, as mass.py of tools/icons finds them in the city's laser scan of 2017 (to about half a metre; heights less than 3 m apart are one, and parts under 25 to 90 m2 go to their
-neighbour, a pitched roof comes out as steps). What isn't in the scan any more, or not yet, isn't in the list. The house keeps its colours, its kind of windows and which walls look onto a street.
+neighbour). Listed are houses with a flat roof
+and clearly lower wings or yards that the city's list doesn't have as built since the scan: a sloping roof would come out as stairs. The house keeps its colours, its kind of windows and which walls look onto a street.
 Rows with "eye" are nine towers younger than the scan. Their towers, wings and yards were read by eye off the city's photo of 2024, to a metre or two; the top is the city's height, those of the lower parts are guesses. For 80 Clarkson Street, still a pit in
 that photo, only the two towers of 137 and 122 m, which one stands on West Street and the limestone are known (New York YIMBY, 2025); where exactly they stand, their steps and the base are made up.
 """
