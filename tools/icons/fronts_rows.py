@@ -238,8 +238,8 @@ F('Masonic Hall (71 West 23rd Street)', M + 'limestone below, grey-buff brick ab
   'all of it but the materials', 'aa9f8c', [('SW', [(14, '2/5.0*', dict(wall=LIME, win=1.5, gap=.4, y=(.16, .88), deep=.4)), (999, '2/5.0*', dict(win=1.3, gap=.45, y=(.24, .84)))])], floor=4.0)
 F('10 Times Square (Bricken Textile Building)', M + 'buff brick, piers running up to the setbacks, single windows with darker spandrels',
   'widths, the tones', 'a8946f', [('*', [(999, '1/2.6*', dict(win=1.35, sill='8f7c5c', y=(.28, .92), deep=.3))])], floor=3.6)
-F('Fisk Building', M + 'a limestone base, grey-buff brick above, windows in pairs',
-  'widths, the tones', 'a89c86', [('*', [(13, 'keep'), (999, '2/4.6*', dict(win=1.25, gap=.4, y=(.24, .84)))])], floor=3.6)
+F('Fisk Building', M + 'a limestone base, orange-tan brick above, windows in pairs',
+  'widths', 'a07a58', [('*', [(13, 'keep'), (999, '2/4.6*', dict(win=1.25, gap=.4, y=(.24, .84)))])], floor=3.6)
 F('Trump Parc (Barbizon-Plaza)', M + 'tan brick, single windows, a stone base',
   'widths', 'b09c7c', [('*', [(13, 'keep'), (999, '1/2.9*', dict(win=1.25, y=(.24, .82)))])], floor=3.1)
 F('250 Park Avenue (Postum Building)', M + 'a limestone base and buff brick above, single windows evenly spaced',
@@ -300,3 +300,51 @@ F('110 Fifth Avenue', D + '(Judge Building) granite, brick and terra cotta; an a
 F('Goelet Building (894 Broadway)', 'no report at hand; from memory of the building: brick in two tones with arcades and a round corner', 'everything but the brick', '966a52', [('*', [(999, '1/3.6*', dict(win=2.0, y=(.14, .9), deep=.6))])], floor=4.2)
 F('Arnold Constable (881 Broadway)', 'no report at hand; from memory of the building: a marble front on Broadway, cast iron towards Fifth Avenue, a mansard two storeys high', 'single windows evenly spaced, widths; the mansard is as it was drawn before', 'c6c3ba', [('*', [(999, '1/2.4*', dict(win=1.4, y=(.16, .88), deep=.4))])], floor=4.2)
 F('Sloane Building (884 Broadway)', 'no report at hand; from memory of the building: six storeys of red brick with stone bands', 'everything but the brick', '875647', [('*', [(999, '1/3.4*', dict(win=1.8, sill=LIME, y=(.16, .88), deep=.5))])], floor=4.4)
+
+# Job 121: fronts from memory, looked at afterwards in the city's tax photograph of the 1980s (a small video still of each lot). It shows the colour, light or dark, a stone base, piers or level bands;
+# not the number of bays or the size of windows. Entries from memory that are not here had no photograph, one in deep shade, or are younger than 1985.
+TAX = {
+ "75 Rockefeller Plaza": "limestone piers and window strips: as drawn",
+ "Herald Towers (Hotel McAlpin)": "dark red-brown brick over a limestone base: as drawn",
+ "New Yorker Hotel": "grey-brown piers over a white base: as drawn",
+ "Hampshire House": "white: as drawn",
+ "Candler Building": "white, slender: as drawn",
+ "Nelson Tower": "brown brick over a white stone base of four storeys with large windows: as drawn",
+ "Tiffany & Co.": "pale stone with a grid of windows: as drawn",
+ "745 Fifth Avenue (Squibb Building)": "pale from top to bottom: as drawn",
+ "200 Fifth Avenue": "pale stone and brick: as drawn",
+ "Masonic Hall (71 West 23rd Street)": "brown brick over a white limestone base: as drawn",
+ "10 Times Square (Bricken Textile Building)": "brown-buff piers, white trim at the setbacks: as drawn",
+ "Fisk Building": "warm orange-tan brick, not grey-buff; colour corrected",
+ "250 Park Avenue (Postum Building)": "buff brick over a stone base: as drawn",
+ "Lefcourt Manhattan Building": "buff-tan brick with an even grid of windows: as drawn",
+ "1350 Broadway (Herald Square Building)": "tan with upright piers: as drawn",
+ "Times Square Hotel": "brown brick over a limestone base: as drawn",
+ "London Terrace 425": "red-brown brick, arches at the ground: as drawn",
+ "1407 Broadway": "dark level bands: as drawn",
+ "717 Fifth Avenue (Corning Glass Building)": "a dark glass slab: as drawn",
+ "Colgate-Palmolive Building": "pale level bands: as drawn",
+ "261 Madison Avenue": "level bands, pale and dark: as drawn",
+ "640 Fifth Avenue": "pale stone with level bands: as drawn",
+ "Warwick Hotel": "tan-brown brick over a stone base: as drawn",
+ "Stewart Hotel": "dark brown brick: as drawn",
+ "New York Athletic Club": "pale stone below, pale brick above: as drawn",
+ "444 Madison Avenue (Newsweek Building)": "pale upright piers: as drawn",
+ "261 Fifth Avenue": "brownish upright piers: as drawn",
+ "1440 Broadway": "grey-buff with an even grid of windows: as drawn",
+ "10 Park Avenue": "orange-tan brick with upright rows: as drawn",
+ "Goelet Building (894 Broadway)": "brick with arcades and a round corner: as drawn",
+ "Arnold Constable (881 Broadway)": "white marble under a mansard roof: as drawn",
+ "London Terrace 435": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 445": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 455": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 420": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 430": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 440": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 450": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 460": "red-brown brick, arches at the ground: as drawn",
+ "London Terrace 415": "red-brown brick, arches at the ground: as drawn"
+}
+for f in FRONTS:
+    if f['name'] in TAX: f['seen'] += '; tax photograph of the 1980s: ' + TAX[f['name']]
+assert not set(TAX) - {f['name'] for f in FRONTS}
