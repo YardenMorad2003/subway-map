@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.path.join(HERE, '..', '..', 'site')
 NAMES = json.loads(subprocess.run(['node', '-e', f"import('{SITE}/js/wall-styles.js').then(m => console.log(JSON.stringify(m.STYLES.map(s => [s.kind, s.name]))))"], capture_output=True, check=True).stdout); ID = {n: i for i, (_, n) in enumerate(NAMES)}
 BRICK, ROW, STONE, GLASS, SLAB, HOUSE, WORKS, IRON, PANEL = range(9)
+VAGUE = (1910, 1915, 1920, 1925, 1930, 1931)   # years the city writes where it does not know better (1899 to 1901 too, which the rules below take as old anyway)
 
 # The city's names for styles, most telling first, and ours for a row house and for anything larger.
 HISTORIC = [
@@ -96,6 +97,9 @@ def pick(r, a):
         if one == 'K' and h < 9: return of('plain brick', 'plain brick', 'brick loft')
         return 'brick loft' if y < 1927 or one in 'LEF' else of('Art Deco apartment house', 'brick loft')
     if one in 'MNPQTUZG' and h < 18: return of('school', 'plain brick', 'tenement with arches')
+    if home and y in VAGUE and 10 < h <= 23 and r.bbl[:1] == '1':   # Manhattan only, where it was checked. Walk-ups with a year that only means "about then": on a lot of 25 feet they are tenements of before 1901 nearly always (job 182, 59 tax photos of twelve streets)
+        if w <= 9: return of('old tenement', 'old tenement', 'old tenement', 'tenement with arches')
+        if y < 1925: return of('new law tenement', 'new law tenement', 'new law tenement', 'tenement with arches', 'six storeys, 1920s')
     if y < 1902: return of('old tenement', 'old tenement', 'tenement with arches') if h > 10 else of('plain brick', 'old tenement')
     if y < 1917: return ('grand apartment house' if tall else 'new law tenement') if h > 12 else of('new law tenement', 'plain brick', 'tenement with arches')
     if h < 11: return of('plain brick', 'garden apartments', 'six storeys, 1920s') if y > 1922 else of('new law tenement', 'plain brick')

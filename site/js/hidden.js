@@ -94,6 +94,11 @@ export function raise(maps, own) {
 /** The finest map is thrown away when the camera is far off; until it is loaded again, the next one stands in for it. */
 function rough(maps, l) { const n = CELL / LEVELS[l][0], from = maps[l + 1], out = new Uint8Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) out[y * n + x] = from[(y >> 1) * (n >> 1) + (x >> 1)]; return maps[l] = out; }
 
+/** For lists of small things (near trees, street things, stoops): a function that says of a place whether houses hide all that stands there up to `top` metres, asked square by square of 16 m with `room` metres around it and remembered in `memo`. Nothing if `cover` doesn't look from the camera at (x, y, h) just now. */
+export function behind(cover, memo, x, y, h, room, top) {
+  if (!cover?.on || Math.abs(cover.x - x) + Math.abs(cover.y - y) + Math.abs(cover.h - h) > 1) return null; memo.clear();
+  return (X, Y) => { const i = Math.floor(X / 16), j = Math.floor(Y / 16), k = i * 8192 + j; let v = memo.get(k); if (v === undefined) memo.set(k, v = cover.box(i * 16 - room, j * 16 - room, i * 16 + 16 + room, j * 16 + 16 + room, top)); return v; };
+}
 const ROUGH = 3;   // with hills: a house stands level, so its roof may be this much lower or higher than the ground below a place says
 export class Hidden {
   constructor() { this.table = new Float32Array(RAYS * K); this.done = new Uint32Array(RAYS); this.turn = 0; this.on = false; this.x = this.y = this.h = 1e9; this.near = []; }
