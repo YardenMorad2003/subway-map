@@ -15,8 +15,13 @@ const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.
 
 /** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, `bus`, red lanes, and `more`, other lines that the square lacks; `at`, the square's corner on the map, tells where New York's taxis don't park */
 export function streets(b, pave = {}) {
-  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave), { marks, curbs } = apart(lines(b.slice(8 + ground))), roads = ways(marks, curbs, out);
-  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus, pave.more), { along: new Float32Array(kerbs(curbs, edges, pave.bus, pave.at)), ways: roads });
+  const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave); return dressed(out, edges, lines(b.slice(8 + ground)), pave);
+}
+/** Paint, wear, lanes, parked cars and lamps for surfaces that are there: the second half of streets(), which suburb-streets.js needs too. `all` holds marks and curbs as lines() gives them, `edges` the rims of the roads;
+ *  `parked`: other stretches of curb for cars and lamps than those the lanes are read from; `extra`: more for the list of cars, as kind, x, y, turn, 0. */
+export function dressed(out, edges, all, pave = {}, parked, extra = []) {
+  const { marks, curbs } = apart(all), roads = ways(marks, curbs, out), along = kerbs(parked || curbs, edges, pave.bus, pave.at); for (const v of extra) along.push(v);
+  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus, pave.more), { along: new Float32Array(along), ways: roads });
 }
 
 /** Whether a place lies in one of the outlines. */
