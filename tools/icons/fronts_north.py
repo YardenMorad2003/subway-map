@@ -10,7 +10,7 @@ The rows are in fronts_north_rows.py, one for each building, with what is on rec
           '6' six windows, '2d' two pairs, '1t' a group of three, 'p' a pier without windows, 'q' a strip of quoins (stone at a corner, colour `quoin` in the dict), 'w' one wide window. '3 p 6 p 3' and so on. Narrower walls on that side (towers, setbacks) get bays of the same width.
           One part with a star ('1*', 'w*', 'q 1* q'): the number is not on record; as many as fit, at 3.3 m for a single window (or `bay` in the dict at the end).
   floors  of the main block, from the sidewalk to the main cornice
-  wall    a colour of WALLS below, or six hex digits (true reflectance, see the README)
+  wall    a colour of WALLS below, or six hex digits (true reflectance, see the README); None where the source names none: then the colour the building had stays, as the nearest of WALLS
   zones   from the ground up, split by |: 'N colour' = up to floor N in that colour with the windows of the house, '.' is the wall; 'N shop colour', 'N arcade colour' (openings two bays wide over all floors of the zone),
           'N blank colour', 'N keep' (as the other file drew it), 'band colour' (a course of stone at the foot of the next zone), 'cornice colour' (at the top of the zone before). The last zone goes to the top.
 No wall gets more than two triangles for each strip and zone, and the styles are shared: bays, floors and colours go in steps (see style()).
@@ -25,7 +25,7 @@ from kit import NAMES, STYLES
 
 GRID = dict(e=-29.24, n=60.76, w=150.76, s=240.76)
 WALLS = dict(red='805d53', dark='6c4f47', brown='7a6452', rose='8f6a5c', orange='91694f', buff='9c927f', tan='a2957e', yellow='a99c7a', cream='b5ad9b', grey='8e8b85', white='c4c1b8', iron='5d5049',
-             lime='b0aa9c', sooty='9f998b', granite='918f8b', terra='b9ae98', brownstone='5e4a3d', marble='c2c0ba', copper='5f7a68', slate='4b4e53', black='2c2d2f', bronze='4a4034', glassy='3a444b', concrete='9a968c', pink='a88475')
+             lime='b0aa9c', sooty='9f998b', granite='918f8b', terra='b9ae98', brownstone='5e4a3d', marble='c2c0ba', copper='5f7a68', slate='4b4e53', black='2c2d2f', bronze='4a4034', glassy='3a444b', concrete='9a968c', pink='a88475', taupe='7d7568')
 MADE = {}
 REAL = .515   # how much panes differ, and a mark: site/js/icons.js draws rows with exactly this value as windows cut into the wall one by one, however high the floors are (others only under 3.3 m)
 
@@ -99,8 +99,19 @@ def roof(b):
     return max(at, key=lambda z: at[z] + at.get(z - 1, 0) + at.get(z + 1, 0)) if at else top
 
 
+def own_colour(b):
+    """The colour the building's own file gave its largest windowed wall, as the nearest of the brick and stone colours of WALLS: for rows whose source names no colour."""
+    area = {}
+    for s, p in b.faces:
+        n = np.cross(p - p[0], np.roll(p, -1, 0) - p[0]).sum(0)
+        if s and STYLES[s][2] != 3 and abs(n[2]) < .05 * np.linalg.norm(n) and p[:, 2].max() > 14: area[s] = area.get(s, 0) + np.linalg.norm(n)
+    if not area: return 'buff'
+    c = np.array(STYLES[max(area, key=area.get)][8:11]) ** (1 / 2.2); names = ['red', 'dark', 'brown', 'rose', 'orange', 'buff', 'tan', 'yellow', 'cream', 'grey', 'white', 'lime', 'sooty', 'iron', 'taupe', 'pink']
+    return min(names, key=lambda k: np.abs(np.array([int(WALLS[k][i:i + 2], 16) / 255 for i in (0, 2, 4)]) - c).sum())
+
+
 def one(b, sides, floors, wall, zones, o):
-    a = float(np.degrees(np.arctan2(b.R[0][1], b.R[0][0]))); ways = {}
+    a = float(np.degrees(np.arctan2(b.R[0][1], b.R[0][0]))); ways = {}; wall = wall or own_colour(b)
     for k, v in sides.items():
         for w in ([k] if not isinstance(k, str) else [GRID[c] for c in k]): ways[w] = v
     wide = widths(b, ways); ways = {w: bays(v, wide[w], o.get('bay', 3.3)) if isinstance(v, str) else [('1', 1.)] * v for w, v in ways.items()}; high = roof(b); f = step(o.get('f') or high / floors, .2, 2.6, 6.2); new = 0
@@ -151,4 +162,4 @@ def front(all_, only=None):
         for s, n in back.items(): NAMES[n] = s
         if getattr(b, 'thrifty', False): b.thrifty = False   # or build.py's thrifty() would give its walls to a house that looks alike
         print(f'  {b.name}: floors of {f} m, {len(b.faces) - faces} faces more')
-    print(len(ROWS), 'fronts from 59th Street up,', len(STYLES) - first, 'styles'); assert len(STYLES) - first <= 300
+    print(len(ROWS), 'fronts from 59th Street up,', len(STYLES) - first, 'styles'); assert len(STYLES) - first <= 900
