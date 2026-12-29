@@ -61,6 +61,7 @@ export function pitched(r, h, seed, sign, size) {
     if (!hip && three > .66 && w > 3 && ridge > 7) for (const at of ridge > 9.5 ? [.27, .73] : [.5]) {
       const off = w * .66, low = E[2] - steep * off, up = low + Math.min(1.45, steep * off * .8), back = Math.max(off - (up - low + .1) / steep, 0), l = 1.05 / ridge, a = spot(at - l, side * off, low), b = spot(at + l, side * off, low), d = spot(at - l, side * off, up), e = spot(at + l, side * off, up), f = spot(at - l, side * back, up + .1), g = spot(at + l, side * back, up + .1);
       bits.push([[a, b, d, e, f, g], [0, 1, 3, 0, 3, 2, 0, 2, 4, 1, 5, 3], [222, 219, 212]], [[d, e, f, g], [0, 1, 3, 0, 3, 2], null]);
+      if (up - low > .7) { const n = .62 / ridge, sill = low + (up - low) * .26, head = up - .16, o = side * (off + .03); bits.push([[spot(at - n, o, sill), spot(at + n, o, sill), spot(at - n, o, head), spot(at + n, o, head)], [0, 1, 3, 0, 3, 2], [58, 66, 74]]); }   // its window
     }
   }
   return { eaves, lid: left > size * .03, slopes, gables, bits };
