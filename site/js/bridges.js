@@ -12,7 +12,7 @@ import { drawnOnce } from './unpack.js';
 import { SUNK } from './street-shapes.js';
 import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
-import { sunk } from './cuts.js';
+import { sunk, ramp } from './cuts.js';
 
 const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, SIGN, LACE, FENCE, MARKS, GREEN, TRACK, BEACON, CABLE } = MADE, { hypot, max, min, floor } = Math;
 
@@ -143,7 +143,11 @@ export class Bridges {
   async highways() {
     fetch(this.base + 'flows.json').then(r => r.json()).then(v => this.flow.learn(v)).catch(e => console.warn('No traffic counts for the highways', e));
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status); const dip = await Promise.race([sunk, new Promise(r => setTimeout(r, 9000, null))]);   // how deep a highway lies in its cut (cuts.js)
-    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { let x = 0, y = 0, px = 0, py = 0; const path = [], ox = i * SQUARE, oy = j * SQUARE; for (let k = 0; k < p.length; k += 2) { const X = (x += p[k]) / 10, Y = (y += p[k + 1]) / 10; if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 20); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n, z = dip(ox + u, oy + v); if (z > 0) path.push(u, v, -z); } } path.push(X, Y, dip ? -dip(ox + X, oy + Y) : 0); px = X; py = Y; }
+    for (const [key, roads] of Object.entries(await r.json())) { const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { const q = []; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) q.push([(x += p[k]) / 10, (y += p[k + 1]) / 10]); const path = [], ox = i * SQUARE, oy = j * SQUARE;
+      for (let k = 0; k < q.length; k++) { const [X, Y] = q[k], [px, py] = q[max(0, k - 1)], [nx, ny] = q[min(q.length - 1, k + 1)];
+        if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 12); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n; path.push(u, v, -dip(ox + u, oy + v, X - px, Y - py)); } }
+        path.push(X, Y, dip ? -dip(ox + X, oy + Y, nx - px, ny - py) : 0); }
+      if (dip && lanes < 2) { let part = []; for (let k = 0; k <= path.length; k += 3) { if (k < path.length && path[k + 2] < -.05) part.push([ox + path[k], oy + path[k + 1], path[k + 2]]); else { if (part.length > 2) ramp(part, wide / 10); part = []; } } }   // a ramp down a bank gets asphalt under its cars
       if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) if (path[k] > -SUNK) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
   }
