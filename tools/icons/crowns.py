@@ -9,6 +9,7 @@ crowns.txt has a row for each tower: name | x y of the top (map metres) and the 
   B z x0,y0,x1,y1           a machine house      C z x0,y0,x1,y1   a flat cooler
   K z x,y x,y               a crane for window washers: its foot and the tip of its arm
   D d z x,y                 a dish      M z x,y   a mast
+  N r                       all within r metres of the middle is drawn: on_roofs.py's boxes there go
   L z w h x,y>x,y ...       open steel: bars w wide and h high, x,y>x,y+x,y*n is n of them, each so much further
 Heights are above the street. One with + is above the roof under it, and a guess: those towers are younger than the laser scan of 2017.
 Places and sizes were read by eye from the city's photos from above of 2016 and 2024, heights measured in the scan. The shapes and colours of cranes, tanks and housings are made up, and the way a crane points is that of the day of the photo.
@@ -125,6 +126,7 @@ class Top:
         self.prism(rect(x, y, .6, .6), low, deep[2], look('steel'), False)
 
     def draw(self, kind, w):
+        if kind == 'N': return
         if kind == 'O': self.b.flat(self.own(points(w[1:])), float(w[0]), None); return self.levels()
         if kind == 'X':
             z = float(w[0]); g = shapely.box(*points(w[1:]).ravel()); low = max((h for _, h, q in self.flat if h < z - .8 and q.contains(g.centroid)), default=0); g = g.buffer(.8)
@@ -262,6 +264,7 @@ def clear(site):
         for kind, *w in things:
             if kind in 'FD': fans.append(there(shapely.union_all([shapely.Point(*p).buffer(float(w[0]) / 2 + .5) for p in points(w[2:])]).convex_hull))
             elif kind == 'B' and w[0][0] != '+': houses.append((there(shapely.box(*map(float, w[1].split(',')))), float(w[0])))
+            elif kind == 'N': houses.append((there(shapely.Point(0, 0).buffer(float(w[0]))), 9999))
             elif kind == 'P': pits.append((there(shapely.Polygon(points(w[2:]))), float(w[0]), float(w[1])))
     gone = down = 0; tree, drums, deep = shapely.STRtree(fans), shapely.STRtree(tanks_), shapely.STRtree([p[0] for p in pits])
     for k, v in tops.items():
