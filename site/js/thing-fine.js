@@ -1,10 +1,10 @@
-// Finer shapes for what stands closest to the eye: the bikes for rent and their docks, bikes locked to a rack, the electric bike of somebody who delivers food.
-// They replace the detailed shapes of thing-models.js; the cheap ones for further away stay as they are, so that nothing gets heavier beyond about 20 m (see FINE in things.js).
+// The finest shapes, for what stands within a few metres of the eye: the bikes for rent and their docks, bikes locked to a rack, the electric bike of somebody who delivers food, and more below.
+// They are a third form beside the detailed and the cheap one of thing-shapes.js and thing-models.js, shown only from BEST metres, so that nothing gets heavier further away.
 //
 // As there: metres, x to the front of the thing, y up, z to the right. A bike stands along x with its front wheel near x = 0, so that it can be put at a dock or rack at the origin.
 // The designs are simplified from what stands in New York. No maker's or sponsor's name or logo, no real number.
 import { KINDS, MADE } from './thing-shapes.js';
-import { SHARED, LOCKED, DOCK } from './thing-models.js';
+import { SHARED, LOCKED, DOCK, BAGS, BOXES } from './thing-models.js';
 
 const { MATT, PAINT, METAL, CHROME, SIGN, LENS, RUBBER } = MADE, { cos, sin, PI, hypot } = Math, WHITE = '#ffffff', BLACK = '#141516', STEEL = '#b9bec1';
 
@@ -118,10 +118,40 @@ function dock(k) {
 }
 
 /** Its number in the data and lists. */
-export const DELIVERY = KINDS.length; KINDS.push({ name: 'delivery bike', draw: (k, fine) => { const from = k.list.length; if (fine) city(k, true); else KINDS[LOCKED].draw(k, false); if (fine) for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); } });
-const keep = kind => { const old = KINDS[kind].draw; return (fresh, more) => { KINDS[kind].draw = (k, fine) => { if (fine) fresh(k); else { old(k, false); more?.(k); } }; }; };
-/** What the far form of a bike for rent needs so that it does not change when one comes near: the carrier, the skirt, the chain case. */
+export const DELIVERY = KINDS.length; KINDS.push({ name: 'delivery bike', draw: (k, fine) => { const from = k.list.length; if (fine === 2) { city(k, true); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); } else KINDS[LOCKED].draw(k, fine ? 1 : 0); } });
+/** From how many metres each kind shows its finest shape, the third one (things.js): what `draw(k, 2)` gives. Few kinds have one, and never more than 96 of a kind are drawn so. */
+export const BEST = [];
+const finest = (kind, from, fresh, more) => { const old = KINDS[kind].draw; BEST[kind] = from; KINDS[kind].draw = (k, fine) => { if (fine === 2) fresh(k, old); else { old(k, fine); if (!fine) more?.(k); } }; };
+/** What the far form of a bike for rent needs so that it does not change when one comes near: the carrier and the skirt. */
 function hint(k) {
   const r = .33, fx = .18 + r, bx = fx + 1.10; k.box(fx - .33, fx + .04, .82, 1.0, -.15, .15, '#1b1c1e', MATT, 'Y'); k.both(() => { const p = arc(bx, r, r + .03, 0, 1.5, 2), q = arc(bx, r, .19, 1.5, 0, 1); k.face([...p, ...q].map(v => [...v, .04]), WHITE, PAINT, [bx, r, 0]); });
 }
-keep(SHARED)(rental, hint); keep(LOCKED)(k => { const from = k.list.length; city(k); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); lock(k); }); keep(DOCK)(dock);
+BEST[DELIVERY] = 11; finest(SHARED, 11, rental, hint); finest(LOCKED, 11, k => { const from = k.list.length; city(k); for (const f of k.list.slice(from)) f.t = f.t.map(([x, y, z]) => [x - .52, y, z + .11]); lock(k); }); finest(DOCK, 14, dock);
+
+// --- what stands at every corner ------------------------------------------------------------------------------------------
+/** A hydrant of the city's usual kind: a round barrel with a bonnet, three outlets with caps on chains, bolts round the flanges. */
+function hydrant(k) {
+  const iron = '#1f2123', cap = '#a3a7a8', n = 18;
+  k.turned(0, 0, [[.17, 0], [.17, .04], [.128, .048], [.118, .09], [.108, .14], [.104, .44], [.112, .475], [.118, .50]], n, iron, MATT); k.turned(0, 0, [[.152, .50], [.156, .522], [.152, .545]], n, iron, MATT, 'ab');
+  k.turned(0, 0, [[.13, .545], [.129, .585], [.118, .63], [.096, .668], [.066, .692], [.034, .703]], n, cap, PAINT, 'b'); k.turned(0, 0, [[.03, .70], [.03, .72], [.024, .765]], 5, cap, METAL, 'b', .3);
+  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 2 * PI; k.turned(.139 * cos(a), .139 * sin(a), [[.011, .545], [.011, .562]], 6, '#4d5052', METAL, 'b'); k.turned(.15 * cos(a), .15 * sin(a), [[.012, .04], [.012, .058]], 6, '#3a3c3e', METAL, 'b'); }
+  const spout = (turn, y, r, out) => k.put(0, 0, 0, turn, () => { const ring = (q, d, m = 12) => Array.from({ length: m }, (_, i) => { const a = i / m * 2 * PI; return [d, y + q * sin(a), -q * cos(a)]; }); k.loft([ring(r, .08), ring(r, out - .05), ring(r * 1.16, out - .05)], iron, MATT);
+    k.loft([ring(r * 1.25, out - .055, 8), ring(r * 1.25, out - .012, 8), ring(r * 1.05, out, 8)], cap, PAINT, 'b'); k.loft([ring(r * .40, out, 5), ring(r * .40, out + .032, 5)], cap, METAL, 'b');
+    k.pipe([[out - .03, y - r * 1.2, 0], [out - .05, y - r * 1.9, .01], [.125, y - r * 2.0, .02], [.108, y - r * 1.2, .01]], .0035, 3, '#3b3d3f', METAL); });
+  spout(0, .395, .064, .22); spout(PI / 2, .41, .043, .195); spout(-PI / 2, .41, .043, .195);
+  for (let i = 0; i < 3; i++) k.put(0, 0, 0, PI + (i - 1) * .7, () => k.box(.104, .109, .16, .30, -.012, .012, '#2a2c2e', MATT, 'x'));   // raised letters and ribs at the back
+}
+/** What a lamp post or the mast of a signal shows from a step away: a round foot with nuts, a small door, a strap with the remains of stickers and tape. `r`: the radius of the post at knee height. */
+function footing(k, base, pole, seed, door) {
+  const n = 16, grey = '#7d8284', wide = 1.05, top = base.at(-1)[1], r = pole(1.5) * wide; k.turned(0, 0, [...base.map(([q, y]) => [q * wide, y]), [pole(top + .04) * wide, top + .04], [pole(2.4) * wide, 2.4], [pole(2.42) * .99, 2.42]], n, grey, MATT, '', PI / 8);
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, q = base[0][0] * .9; k.turned(q * cos(a), q * sin(a), [[.019, base[1][1] * wide], [.019, base[1][1] * wide + .027], [.009, base[1][1] * wide + .033]], 6, '#5b5f61', METAL, 'b'); }
+  if (door) k.put(0, 0, 0, PI * .5, () => { k.box(.15, .168, .25, .50, -.055, .055, '#6c7072', MATT, 'x'); k.box(.168, .173, .36, .39, .03, .045, '#3f4244', METAL, 'x'); });
+  const tones = ['#c8c5ba', '#b33a2c', '#d7b23a', '#2d5d8a', '#e6e3d8', '#3c7d4c']; for (let i = 0; i < 4; i++) { const a = seed + i * 1.9, y = 1.15 + ((seed * 7 + i * 3) % 5) * .17, w = .028 + (i % 2) * .014, h = .05 + (i % 3) * .022, q = pole(y) * wide * 1.012; k.put(0, 0, 0, a, () => k.face([[q, y, w], [q, y, -w], [q, y + h, -w], [q, y + h, w]], tones[(i + seed * 3 | 0) % 6], MATT)); }
+  k.turned(0, 0, [[pole(2.05) * wide * 1.03, 2.05], [pole(2.075) * wide * 1.03, 2.075]], n, '#b9bdbd', CHROME, '', PI / 8); return r;
+}
+const stand = r => [[r * 2.1, 0], [r * 2.1, .08], [r * 1.55, .18], [r * 1.4, .75], [r * 1.02, .92]], taper = (r0, y0, r1, y1) => y => r0 + (r1 - r0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
+/** The button for those who wait to cross, with its plate. */
+function button(k, r, turn) { k.put(0, 0, 0, turn, () => { k.box(r - .01, r + .07, 1.02, 1.20, -.055, .055, '#d9a013', MATT, 'x'); k.pipe([[r + .07, 1.08, 0], [r + .084, 1.08, 0]], .022, 8, STEEL, CHROME, 'b'); k.box(r + .004, r + .012, 1.24, 1.44, -.065, .065, '#e9e7dc', MATT, 'x'); k.box(r + .012, r + .014, 1.34, 1.40, -.04, .04, '#1d1e20', MATT, 'x'); k.box(r + .012, r + .014, 1.27, 1.31, -.02, .03, '#1d1e20', MATT, 'x'); }); }
+finest(3, 13, hydrant); finest(0, 14, (k, old) => { old(k, 1); footing(k, [[.215, 0], [.215, .10], [.165, .20], [.15, .55], [.108, .72]], taper(.105, .5, .052, 8.05), 1.3, true); });
+finest(1, 14, (k, old) => { old(k, 1); const p = taper(.10, .8, .075, 6.75); footing(k, stand(.105), p, 2.1); button(k, p(1.1) * 1.05, -PI / 2); }); finest(2, 14, (k, old) => { old(k, 1); const p = taper(.075, .7, .06, 3.95); footing(k, stand(.078), p, .4); button(k, p(1.1) * 1.05, PI * .75); });
+finest(BAGS, 12, (k, old) => old(k, 2)); finest(BOXES, 12, (k, old) => old(k, 2));

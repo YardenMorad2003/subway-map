@@ -118,7 +118,7 @@ export function fruit(k, fine) {   // crates on a sloping table under a parasol
 // --- trash, plants, road works -------------------------------------------------------------------------------------------
 /** A tied bag: a sack that sags on the ground, with a knot. */
 function sack(k, fine, x, z, r, h, seed, colour, made) {
-  const n = fine ? 9 : 6, line = fine ? [[.70, 0], [1, .16], [1.02, .38], [.84, .64], [.46, .84], [.12, .93]] : [[.8, 0], [1, .3], [.72, .72], [.1, .93]], rings = line.map(([q, y], j) => circle(n, 1, (a, b) => { const v = 1 + (chance(seed + j * 3.1 + round(a * 3) * 1.7 + round(b * 3) * 2.3) - .5) * .30; return [x + a * r * q * v, y * h * (1 + (v - 1) * .35), z - b * r * q * v]; })); k.loft(rings, colour, made, 'b'); if (fine) { const top = h * .93; k.turned(x, z, [[r * .10, top - .02], [r * .06, top + .03], [r * .20, top + .11]], 5, colour, made); }
+  const n = fine === 2 ? 15 : fine ? 9 : 6, line = fine === 2 ? [[.62, 0], [.9, .07], [1.03, .2], [1.04, .36], [.96, .52], [.8, .68], [.56, .8], [.3, .88], [.12, .93]] : fine ? [[.70, 0], [1, .16], [1.02, .38], [.84, .64], [.46, .84], [.12, .93]] : [[.8, 0], [1, .3], [.72, .72], [.1, .93]], rings = line.map(([q, y], j) => circle(n, 1, (a, b) => { const v = 1 + (chance(seed + j * 3.1 + round(a * 3) * 1.7 + round(b * 3) * 2.3) - .5) * .30; return [x + a * r * q * v, y * h * (1 + (v - 1) * .35), z - b * r * q * v]; })); k.loft(rings, colour, made, 'b'); if (fine) { const top = h * .93; k.turned(x, z, [[r * .10, top - .02], [r * .06, top + .03], [r * .20, top + .11]], 5, colour, made); }
 }
 const round = Math.round;
 export function bags(k, fine) {
