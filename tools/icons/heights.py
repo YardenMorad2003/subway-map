@@ -32,7 +32,7 @@ def moved(pairs, z):
 
 
 def settled(all_):
-    held = json.load(open(FILE)) if os.path.exists(FILE) and os.environ.get('TOPS') != '0' else {}; n = 0
+    held = {k: v for f in (FILE, HERE + '/heights-jersey.json') if os.path.exists(f) and os.environ.get('TOPS') != '0' for k, v in json.load(open(f)).items()}; n = 0   # the second one from jersey_scan.py
     for b in all_:
         pairs = held.get(b.name)
         if not pairs: continue
@@ -55,7 +55,7 @@ def compare(b, threads):
     return D, np.roll(L, (j, i), (0, 1)) - street, core
 
 
-def measure(b, threads):
+def measure(b, threads, far=22):
     """The pairs of a building, or None if it is right, too different or not there yet."""
     from scipy import ndimage
     c = compare(b, threads)
@@ -68,9 +68,9 @@ def measure(b, threads):
         near = next((z for z in levels if abs(z - one[0]) < .8), None)
         if near is None or one[3] > levels[near][3]: levels.pop(near, None); levels[one[0]] = one   # height, how far off, share of the roof that agrees, m2, middle
     l = [levels[z] for z in sorted(levels)]; all_ = sum(q[3] for q in l)
-    if not l or any(q[1] < -22 and q[2] > .3 and q[3] > .12 * all_ for q in l): return None
+    if not l or any(q[1] < -far and q[2] > .3 and q[3] > .12 * all_ for q in l): return None
     main = max((q for q in l if q[0] > .35 * l[-1][0]), key=lambda q: q[2] * q[3])[1]
-    good = [q for q in l if q[0] >= 8 and abs(q[1]) < 22 and (q[2] >= .55 or q[2] >= .33 and abs(q[4] - q[1]) < 2.5) and q[1] > -.38 * q[0] and (q[1] - main < 1.5 or q[2] >= .75)]   # a part of a roof that stands higher is a machine floor, which tops.py adds
+    good = [q for q in l if q[0] >= 8 and abs(q[1]) < far and (q[2] >= .55 or q[2] >= .33 and abs(q[4] - q[1]) < 2.5) and q[1] > -.38 * q[0] and (q[1] - main < 1.5 or q[2] >= .75)]   # a part of a roof that stands higher is a machine floor, which tops.py adds
     if not any(abs(q[1]) >= 3.2 and q[3] >= max(80, .07 * all_) for q in good): return None
     pairs = []
     for z, d, *_ in good:
