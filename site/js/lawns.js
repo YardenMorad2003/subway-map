@@ -15,6 +15,7 @@ import { AIR, OPEN as SKYLIGHT } from './light.js';
 import { BASKET, BENCH, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { lean } from './bytes.js';
+import { breath } from './helper.js';
 
 const CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, PLAN = 320, FINE = 1024, OPEN = 40, PARK = 41, PIER = 42, STREET = 50;   // metres: a square, a patch of it, the plan; pixels of the plan; what the plan says where no outline lies
 const LOW = 700, HIGH = 1500;   // on a phone nothing here is loaded until the camera is so low, and all is given back when it is so high
@@ -250,7 +251,7 @@ const shrubFragment = `precision highp sampler2DArray; uniform lowp sampler2DArr
 
 /** Triangles sorted by square kilometre: the new list, and for each square where its own begin, how many, and the box round them. */
 function pieces(place, index) {
-  const n = index.length / 3, own = new Uint32Array(n), all = new Map(); for (let t = 0; t < n; t++) { const i = index[t * 3] * 3, k = Math.floor(place[i] / 1000) * 1000 + Math.floor(place[i + 2] / 1000); let p = all.get(k); if (!p) all.set(k, p = { start: 0, count: 0, materialIndex: 0, box: [1e9, 1e9, -1e9, -1e9], id: all.size }); own[t] = p.id; p.count += 3; }
+  const n = index.length / 3, own = new Uint32Array(n), all = new Map(); let k0, p; for (let t = 0; t < n; t++) { const i = index[t * 3] * 3, k = Math.floor(place[i] / 1000) * 1000 + Math.floor(place[i + 2] / 1000); if (k !== k0) { p = all.get(k0 = k); if (!p) all.set(k, p = { start: 0, count: 0, materialIndex: 0, box: [1e9, 1e9, -1e9, -1e9], id: all.size }); } own[t] = p.id; p.count += 3; }
   const parts = [...all.values()], out = new Uint32Array(n * 3), next = []; let at = 0; for (const p of parts) { p.start = next[p.id] = at; at += p.count; }
   for (let t = 0; t < n; t++) { const { box: b } = parts[own[t]]; for (let q = 0; q < 3; q++) { const i = index[t * 3 + q], x = place[i * 3], z = place[i * 3 + 2]; out[next[own[t]]++] = i; if (x < b[0]) b[0] = x; if (z < b[1]) b[1] = z; if (x > b[2]) b[2] = x; if (z > b[3]) b[3] = z; } }
   return [out, parts];
@@ -295,15 +296,15 @@ export class Lawns {
 
   /** The piers that the map's own land lacks. @param group called with their mesh data; returns what is drawn */
   async start() {
-    const piers = extra => this.ask('piers', 'piers.json', extra), whole = async () => { this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await piers({ land: this.base + 'base.json', rim: !this.small }); this.edges(v); return v; };
+    const piers = extra => this.ask('piers', 'piers.json', extra), whole = async () => { this.begin(); this.high.load(this.base + 'highline.json').then(() => { this.changed = true; }).catch(e => console.warn('The High Line did not load', e)); const v = await piers({ land: this.base + 'base.json', rim: !this.small }); this.edges(v).catch(e => console.warn('The edges of the shore did not load', e)); return v; };
     if (!this.small) { const v = await whole(); this.rims = v.rims; return v.land; }
     this.rims = []; new Promise(r => { this.low = r; }).then(whole).catch(e => console.warn('The shore did not load', e)); return (await piers({ bare: true })).land;   // phones get the piers at once, or the houses on them would float, and the rest once the camera is low
   }
-  edges(v) {
+  async edges(v) {
     const add = (e, order) => {
       const g = new THREE.BufferGeometry(), [index, parts] = pieces(e.position, e.index); g.setAttribute('position', new THREE.BufferAttribute(e.position, 3)); g.setAttribute('about', new THREE.BufferAttribute(e.about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); const m = new THREE.Mesh(lean(g), [this.edge]); m.renderOrder = order; m.userData.parts = parts; m.visible = false; this.quays.add(m);
     };
-    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) add(b, -17.5); this.object.add(this.quays); this.shoreAt = null; this.changed = true;
+    this.quays = new THREE.Group(); add(v.edge, -21); for (const b of v.banks) { await breath(); add(b, -17.5); } this.object.add(this.quays); this.shoreAt = null; this.changed = true;
   }
   /** Only the pieces of the shore round (x, z): further off its shader shows nothing. */
   shore(x, z) {

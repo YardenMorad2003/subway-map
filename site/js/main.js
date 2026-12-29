@@ -340,7 +340,7 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   const again = ready.dim && late++ % 8 === 7;   // while the map opens, more things throw shadows from moment to moment
-  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); };   // shadows are costly, and nobody sees them lag a frame
+  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.scale); shadows.before ||= f => { city.shade(f); tracks.shade(f); ready.shade(city.near.children, city.icons.children, tracks.piers.children); };   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
@@ -427,8 +427,12 @@ function top(kind, on) {
 
 /** The planes, loaded once the trains are running. */
 async function flights() {
-  try { planes = await new Planes(await fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); })).prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (!small) city.works.file.then(v => { planes.dress(v.fields); S.still = performance.now(); }).catch(e => console.warn('The airports did not load', e)); $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now(); }
-  catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
+  const lost = e => console.warn('The airports did not load', e);
+  try {
+    const [raw, v] = await Promise.all([fetch('data/planes.json').then(r => { if (!r.ok) throw new Error('planes'); return r.json(); }), small ? null : city.works.file.catch(lost)]), p = new Planes(raw);
+    if (v) { for (const [code, f] of Object.entries(v.fields)) p.settle(code, f); p.park(); } planes = await p.prepare(hourOfWeek(clockNow()) * 3600); scene.add(planes.object); if (v) planes.dress(v.fields).then(() => { S.still = performance.now(); }).catch(lost);
+    $('planes').setAttribute('aria-pressed', 'true'); S.still = performance.now();
+  } catch (e) { console.warn('Planes did not load', e); $('planes').setAttribute('aria-pressed', 'false'); }
 }
 
 /** The invented people, loaded the first time someone is close enough to tap. */

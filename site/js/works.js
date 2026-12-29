@@ -8,6 +8,7 @@ import { bytes } from './bytes.js';
 import { geometry, made } from './maker.js';
 import { MADE, sag } from './work-shapes.js';
 import { within } from './cull.js';
+import { breath } from './helper.js';
 
 const CELL = 500, TOP = 4200, { max, min, hypot, floor } = Math;   // metres: the squares of the lists; how high the camera may be
 /** For each kind: how near the detailed shape is used, how far it is drawn at all, and how high it is. */
@@ -71,7 +72,7 @@ export class Works {
   get file() { return this.small ? Promise.reject(new Error('not on phones')) : this.read ||= fetch('data/works.json').then(r => { if (!r.ok) throw new Error('works.json'); return r.json(); }); }
   async start() {
     if (this.small || this.begun) return; this.begun = true; const d = await this.file; [this.material, this.cast] = painted({ uDay: shared.uDay });
-    this.kinds = Object.entries(d.kinds).map(([name, k]) => this.kind(name, k)); this.object.add(this.still = new THREE.Group());
+    const kinds = []; for (const [name, k] of Object.entries(d.kinds)) { kinds.push(this.kind(name, k)); await breath(); } this.kinds = kinds; this.object.add(this.still = new THREE.Group());
     for (const [code, f] of Object.entries(d.fields)) this.alone(await made('jets', f.jets.map(([flip, v]) => { const p = []; let x = 0, y = 0; for (let i = 0; i < v.length; i += 2) p.push([(x += v[i]) / 10, (y += v[i + 1]) / 10]); return [flip, p]; })), 2600, 'jets ' + code);
     const t = this.tram = d.tram; if (t) { this.alone(await made('tram', t.at, t.high), 5000, 'tram'); this.cabins = this.mesh(await made('work', 'cabin', true), 2); this.cabins.visible = true; }
     this.was = ''; this.changed = true;

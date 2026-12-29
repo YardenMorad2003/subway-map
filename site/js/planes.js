@@ -40,9 +40,11 @@ export class Planes extends Flights {
     const paint = planePaint({ uDay: shared.uDay }), mesh = fine => { const m = new THREE.InstancedMesh(planeShape(fine), paint, fine ? 160 : MOST); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; return m; };
     this.fine = small ? null : mesh(true); this.plain = mesh(false); return small ? [this.plain] : [this.plain, this.fine];
   }
-  /** Real ground for the airports, and planes on stands that the timetable leaves empty: made up, so nothing can be asked about them. `fields`: from works.json. */
-  dress(fields) {
-    for (const [code, f] of Object.entries(fields)) this.settle(code, f); this.field = airfield(fields, this.raw.airports); this.field.visible = false; this.object.add(this.field); this.parked = [];
+  /** Real ground for the airports. `fields`: from works.json, whose stands must be settled first. */
+  async dress(fields) { const all = new THREE.Group(); for (const _ of airfield(fields, this.raw.airports, all)) await breath(); all.visible = false; this.object.add(this.field = all); }
+  /** Planes on stands that the timetable leaves empty: made up, so nothing can be asked about them. */
+  park() {
+    this.parked = [];
     const luck = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); }, f = this.flights;
     for (const a of Object.values(this.airports)) {
       const own = []; for (let i = 0; i < f.at.length; i += 7) if (this.paths[f.path[i]].airport === a.code) own.push(f.airline[i]); const put = (stand, gate, i) => {
@@ -82,7 +84,7 @@ export class Planes extends Flights {
       const big = o.up > 0 || o.speed ? planeScale(o.D) : Math.min(1.6, planeScale(o.D)), size = p.length * big, wide = size + 60 + o.D * .06; if (o.D > D + 4000 && (!within(planes, o.x - wide, -o.z - wide, o.x + wide, -o.z + wide, o.y + wide) || cover?.box(o.x - wide, -o.z - wide, o.x + wide, -o.z + wide, o.y + size))) continue; close ||= o.D < D + 4000; e.set(o.bank, Math.atan2(o.ty, o.tx), o.pitch); q.setFromEuler(e); m.compose(v.set(o.x, o.y + size * .035, o.z), q, s.setScalar(size));
       put(p.color, o.D);
     }
-    if (this.parked && this.field.visible && D < 15000) for (const p of this.parked) {
+    if (this.parked && this.field?.visible && D < 15000) for (const p of this.parked) {
       if (!p.here) continue; const d = v.set(p.x, 0, -p.y).distanceTo(camera.position), wide = p.long; if (d > 14000 || !within(planes, p.x - wide, p.y - wide, p.x + wide, p.y + wide, 20)) continue; close ||= d < D + 4000;
       e.set(0, p.turn, 0); q.setFromEuler(e); m.compose(v.set(p.x, 2.2 + p.long * .035, -p.y), q, s.setScalar(p.long)); put(p.color, d);
     }
