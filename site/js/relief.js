@@ -23,13 +23,13 @@ export class Relief {
   }
   take({ keep, parts, rows, more }, at) {
     const { city } = this; this.more = more; if (rows.length) { this.rows.push(...rows); this.write(rows); } const stay = new Set(keep);
-    for (const p of parts) { this.drop(p.i); const m = p.plane ? this.mesh(p) : {}; m.at = at; m.faces = p.plane ? p.index.length / 3 : 0; this.meshes.set(p.i, m); if (m.isMesh) { this.object.add(m); this.move(m, city.eye || at); } }
+    for (const p of parts) { this.drop(p.i); const m = p.plane ? this.mesh(p, p.i) : {}; m.at = at; m.faces = p.plane ? p.index.length / 3 : 0; this.meshes.set(p.i, m); if (m.isMesh) { this.object.add(m); this.move(m, city.eye || at); } }
     for (const i of [...this.meshes.keys()]) if (!stay.has(i)) this.drop(i); this.faces = 0; for (const m of this.meshes.values()) this.faces += m.faces; city.changed = true;
   }
   /** A building's pieces. They throw no shadow: tried, and the shadow map is too coarse for a ledge of half a metre. */
-  mesh({ plane, out, dir, rank, wall, look, spot, index }) {
+  mesh({ plane, out, dir, rank, wall, look, spot, index }, i) {
     const g = new THREE.BufferGeometry(), four = v => new THREE.BufferAttribute(v, 4, true), position = new THREE.BufferAttribute(new Float32Array(plane.length), 3); position.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('position', position); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setIndex(new THREE.BufferAttribute(index, 1));
+    g.setAttribute('position', position); g.setAttribute('wall', four(wall)); g.setAttribute('look', four(look)); g.setAttribute('spot', new THREE.BufferAttribute(spot, 2)); g.setAttribute('home', new THREE.BufferAttribute(new Uint16Array(spot.length / 2).fill(i + 1), 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
     const box = new THREE.Box3().setFromArray(plane); g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 2;
     const m = new THREE.Mesh(g, this.city.wallNew); m.receiveShadow = true; m.renderOrder = -39; return Object.assign(m, { plane, out, dir, rank, moved: null });
   }
