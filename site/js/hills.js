@@ -104,7 +104,7 @@ export class Hills {
   }
   /** The picture of levels: seen from straight above, each house of the map around (x, y) painted with the height it stands at, and a little beyond its walls, for what hangs on them.
    *  It is painted anew when the view has moved on, or houses have come or gone. */
-  pads(x, y, D) {
+  pads(x, y, D, camera) {
     const { city, renderer: r, gl, data } = this, have = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'); if (!city || !have) return;
     if (!this.pad) {
       const target = () => new THREE.WebGLRenderTarget(SIDE, SIDE, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
@@ -116,8 +116,9 @@ export class Hills {
       const all = new THREE.Scene(), one = new THREE.Scene(); all.matrixWorldAutoUpdate = one.matrixWorldAutoUpdate = false; const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wider); whole.frustumCulled = false; one.add(whole);
       this.pad = { first: target(), last: target(), paint, wider, all, one, eye: new THREE.Camera(), spare: [], x: 1e9, y: 1e9, side: 0, sign: '', due: 0 };
     }
-    const p = this.pad, side = D < 110 ? 512 : D < 260 ? 1024 : D < 620 ? 2048 : 4096, groups = [city.near, city.mid, city.icons], now = performance.now();
+    const p = this.pad, side = D < 260 ? 1024 : D < 620 ? 2048 : 4096, groups = [city.near, city.mid, city.icons], now = performance.now();
     let sign = ''; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false) on++; sign += g.children.length + '.' + on + ' '; }
+    { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, ahead = side * .22 * Math.min(1, l * 3); x -= e[8] / l * ahead; y += e[10] / l * ahead; }   // more of it lies ahead than behind
     const moved = side !== p.side || Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > side * .2; if (!moved && (sign === p.sign || now < p.due)) return; p.due = now + 400; p.sign = sign; const step = side / 32; p.x = Math.round(x / step) * step; p.y = Math.round(y / step) * step; p.side = side;
     const x0 = p.x - side / 2, z0 = -p.y - side / 2; p.paint.uniforms.uPad.value.set(x0, z0, 1 / side, 1); let n = 0; p.all.children.length = 0;
     for (const g of groups) for (const m of g.children) {
@@ -136,7 +137,7 @@ export class Hills {
   }
   /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
   look(camera, x, y, D) {
-    this.mark(); if (!this.grids) { this.flat = true; return camera; } this.pads(x, y, D);
+    this.mark(); if (!this.grids) { this.flat = true; return camera; } this.pads(x, y, D, camera);
     const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)); this.zero = up;
     // Whether anything moves on the screen at all: where all in sight is as flat as before, the map is drawn as before. And what a hill brings into the picture from below its lower edge, or a valley from above its upper one.
     camera.updateMatrixWorld(); const d = camera.getWorldDirection(this.way ||= new THREE.Vector3()), mid = Math.atan2(d.z, d.x), P = camera.projectionMatrix.elements, half = d.y < -.8 ? Math.PI : Math.atan(1 / P[0]) * 1.4, M = camera.matrixWorldInverse.elements; let below = 0, above = 0, aside = 0, moved = 0;
