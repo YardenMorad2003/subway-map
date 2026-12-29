@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { bytes, once } from './bytes.js';
 import { shared } from './railway.js';
 import { opening, sunk } from './cuts.js';
+import { risen } from './junctions.js';
 
 // Colours run from quiet to busy; pace is in metres an hour; lo and span set the ends of the colour scale.
 export const FEET = { kind: 'feet', pace: 4700, lo: 40, span: 150, wide: [7.5, 12], up: .06, order: -10, day: ['.93,.66,.78', '.86,.16,.48', '.42,.0,.24'], night: ['.36,.13,.27', '.93,.25,.56', '1.,.87,.93'], dress: ['.86,.16,.48', '.95,.55,.7', '.45,.1,.28'], speed: [1.05, .5], bob: .07, most: [7000, 22000], grow: 230 };
@@ -50,7 +51,8 @@ export class Flow {
     const tex = new THREE.DataTexture(this.shapes, 168, this.shapes.length / 168, THREE.RedFormat); tex.unpackAlignment = 1; tex.needsUpdate = true;
     this.uniforms = { ...shared, uShapes: { value: tex }, uHour: { value: 12 }, uShapeScale: { value: this.scale }, uTime: { value: 0 }, uPick: { value: -1 }, uNear: { value: 0 } };
 
-    const paint = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms,
+    const decked = v => ({ DECKED: `(max(${v}) > ${(style.up + .5).toFixed(2)})` });   // for hills.js
+    const paint = () => new THREE.ShaderMaterial({ defines: decked('lift.x, lift.y'), transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms,
       vertexShader: `${FLOW} attribute vec4 ends, info; attribute vec2 lift; varying float vF, vD, vPick, vAcross; uniform float uPick;
         void main() {
           float people = flow(info.x, info.y); vF = clamp(log(max(people, .01) / ${style.lo}.) / log(${style.span}.), 0., 1.); vPick = 1. - step(.5, abs(info.w - uPick));
@@ -70,14 +72,14 @@ export class Flow {
         }` });
     // Lines on the ground are flat things for hills.js, which lays them over the slopes; lines on bridges and in cuts stand by themselves.
     this.streets = [true, false].map(flat => { const m = new THREE.Mesh(new THREE.InstancedBufferGeometry(), Object.assign(paint(), { flat })); m.frustumCulled = false; m.renderOrder = style.order; return m; }); this.lay();
-    if (!small) sunk.then(dip => { if (dip) this.sink(dip); });
+    if (!small) { sunk.then(dip => { if (dip) this.sink(dip); }); if (style.kind === 'cars') risen.then(high => { if (high) this.climb(high); }); }
 
     // One small figure per person, close up.
     const f = this.figure = joined(figure(style.kind), new THREE.InstancedBufferGeometry());
     this.most = style.most[small ? 0 : 1]; f.instanceCount = 0;
     this.A = {}; for (const k of ['ends', 'info', 'who']) f.setAttribute(k, this.A[k] = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4).setUsage(THREE.DynamicDrawUsage));
     f.setAttribute('rise', this.A.rise = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 2), 2).setUsage(THREE.DynamicDrawUsage));
-    this.people = new THREE.Mesh(f, new THREE.ShaderMaterial({ uniforms: this.uniforms,
+    this.people = new THREE.Mesh(f, new THREE.ShaderMaterial({ defines: decked('info.z, info.z + rise.x'), uniforms: this.uniforms,
       vertexShader: `${FLOW} attribute vec4 ends, info, who; attribute vec2 rise; uniform float uTime; varying float vD, vL, vX; varying vec3 vC;
         void main() { vX = position.x;
           // info: level, shape, height (rise.x adds to it by the far end, rise.y is metres an hour), place in the queue; who: start, speed (sign is direction), distance from the middle, colour
@@ -110,6 +112,15 @@ export class Flow {
       const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 12); for (let i = 0; i <= steps; i++) if (opening.over(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps)) { bridged.add(k); break; }
     }
     if (deep || bridged.size) { this.lay(); this.at = null; }
+  }
+  /** Where two highways cross, the upper one stands on posts there (junctions.js). */
+  climb(high) {
+    const { P, y, owner, style } = this, up = Math.fround(style.up); let any = false;
+    for (let k = 0; k < owner.length; k++) {
+      const a = k * 4, ax = P[a], ay = P[a + 1], bx = P[a + 2], by = P[a + 3]; if (y[k * 2] !== up || y[k * 2 + 1] !== up) continue;
+      const u = high(ax, ay, bx - ax, by - ay), v = high(bx, by, bx - ax, by - ay); if (u > .5 || v > .5) { y[k * 2] += u; y[k * 2 + 1] += v; any = true; }
+    }
+    if (any) { this.lay(); this.at = null; }
   }
   get on() { return this.object.visible; }
   /** People per hour on street i at an hour of the week. */
