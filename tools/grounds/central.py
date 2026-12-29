@@ -341,3 +341,204 @@ def build():
     _third(); x, y, t = GATE; two('green-wood gate', greenwood, 500, 5000, x, y, t)
     for i, (box, h, cols) in enumerate(HALLS): v = [temple(box, h, cols, q) for q in (0, 1)]; part(f'snug harbor {i}', (v[0][0], 450), (v[1][0], 4000)); put(f'snug harbor {i}', *np.round(v[0][1], 1), seed=LEVEL); GONE.append([[round(a, 1), round(b, 1)] for a, b in box])
     GONE.append([[-3800.4, -7984.2], [-3747.1, -7974.2], [-3745.0, -7985.8], [-3798.3, -7995.8]])
+
+
+# ---- fourth part (job 209): the great stair of Fort Greene Park
+STAIR = (-2212.1, -4191.0, -43.25)   # the foot of the stair below the Prison Ship Martyrs' Monument, in the middle, and the way up (degrees from east); both from OpenStreetMap
+
+
+def martyrs_stair(q):
+    """The granite stair of 1908 up to the monument: 28 m wide, two flights of 34 and 33 steps (counts from OpenStreetMap) with a landing between, low walls at the sides and the door of the crypt at the foot.
+    It lies on the ground and leans with it: with hills the hill carries it up, so each step is only a low wedge here. Own axes: x across, y up the hill."""
+    s = Solid(); g, dark, wall_ = tone('aaa79f', 'blocks'), tone('8d8a83', 'stone'), tone('b5b2a9', 'stone'); half, run = 14., 13.5; flights = ((0., 34), (29.7, 33))
+    for y0, n in flights:
+        m = n if q < 1 else n // 3; d = run / m
+        for i in range(m): y = y0 + i * d; s.face([(-half, y, 0), (half, y, 0), (half, y, .13), (-half, y, .13)], dark); s.face([(-half, y, .13), (half, y, .13), (half, y + d, .02), (-half, y + d, .02)], g)
+    s.face([(-half, run, .03), (half, run, .03), (half, 29.7, .03), (-half, 29.7, .03)], g); s.face([(-half, 43.2, .03), (half, 43.2, .03), (half, 49., .03), (-half, 49., .03)], g)
+    for e in (-1, 1): s.box(*sorted((e * half, e * (half + 1.1))), -1., 49., 0, .75, wall_, 'd'); s.box(*sorted((e * (half - .2), e * (half + 1.6))), -2.4, -.6, 0, 1.5, wall_, 'd')
+    s.box(-2.3, 2.3, -5.6, -3.4, 0, 2.1, wall_, 'd'); s.sheet([(-.7, -5.62, 0), (.7, -5.62, 0), (.7, -5.62, 1.7), (-.7, -5.62, 1.7)], tone('3b4a3f', 'bronze'))   # the crypt's door (its place is real, its look is not)
+    out = Solid(); out.put(s, turn=STAIR[2] - 90); return out
+
+
+_fourth = build
+def build():
+    _fourth(); x, y, t = STAIR; two('martyrs stair', martyrs_stair, 300, 2500, x, y, 0., level=False); a = np.radians(t); TREES.append([round(x + 24 * np.cos(a), 1), round(y + 24 * np.sin(a), 1), 16., 27., round(t - 90, 1)])
+
+
+# ---- Van Cortlandt House (1748), the oldest house in the Bronx
+MANOR = (4659., 17893.); MANOR_RING = [[4667.2, 17900.0], [4665.8, 17900.2], [4664.5, 17893.0], [4666.8, 17892.6], [4663.8, 17876.8], [4654.9, 17878.5], [4646.7, 17880.0], [4648.2, 17887.9], [4658.2, 17886.0], [4659.7, 17893.9], [4658.0, 17894.2], [4659.0, 17899.9], [4651.7, 17901.2], [4653.4, 17910.1], [4668.6, 17907.3]]   # OpenStreetMap
+
+
+def manor(q):
+    """Rough grey fieldstone with brick round the windows, white frames, hipped roofs with dormers and tall chimneys: a main house looking south and a wing to the north.
+    The outline and the height of 12 m are real; the split into three blocks, the windows, dormers and chimneys are by memory of the house."""
+    s = Solid(); stone, brick, white, glass, roof, dark = tone('857c6f', 'blocks'), tone('8a5546', 'blocks'), tone('e4e1d8', 'matt'), tone('232a2e', 'glass'), tone('4d4a47', 'blocks'), tone('5a3a30', 'blocks'); o = np.array(MANOR)
+    blocks = (([(4646.7, 17880.0), (4663.8, 17876.8), (4665.3, 17884.7), (4648.2, 17887.9)], 6.6, 10.4, 5), ([(4658.2, 17886.0), (4665.3, 17884.7), (4667.6, 17899.2), (4659.4, 17900.6)], 6.0, 9.2, 4), ([(4651.7, 17901.2), (4667.0, 17898.4), (4668.6, 17907.3), (4653.4, 17910.1)], 5.6, 8.6, 4))
+    for ring, z, Z, bays in blocks:
+        p = ccw(np.array(ring) - o); prism(s, p, 0, z, stone, lid=False); ridge_roof(s, p, z, Z, roof, .45, .5); s.loft([at(grown(p, .12), z - .28), at(grown(p, .3), z)], white)
+        if q: continue
+        for i in range(4):
+            a, b = p[i], p[(i + 1) % 4]; l = np.hypot(*(b - a)); d = (b - a) / l; out = np.array([d[1], -d[0]]); n = bays if l > 12 else 2
+            for k in range(n):
+                for z0, h in ((1.0, 1.9), (4.0, 1.6)):
+                    if z0 + h > z - .3: continue
+                    c = a + d * l * (k + .5) / n
+                    for w, hh, off, t in ((.78, h + .5, .03, brick), (.6, h + .12, .05, white), (.48, h - .1, .07, glass)): u, v = c - d * w + out * off, c + d * w + out * off; s.face([(*u, z0 + (h - hh) / 2), (*v, z0 + (h - hh) / 2), (*v, z0 + (h + hh) / 2), (*u, z0 + (h + hh) / 2)], t)
+            if l > 12 and bays == 5:   # dormers on the long sides of the main house, ; every block has a chimney at each end of the ridge
+                for k in range(n - 2): c = a + d * l * (k + 1.5) / n - out * 1.3; s.put(solid_box(1.3, 1.5, 1.5, white, glass), *c, z + .5, turn=np.degrees(np.arctan2(out[1], out[0])) + 90)
+        m = p.mean(0); long_ = unit(p[1] - p[0]) if np.hypot(*(p[1] - p[0])) > np.hypot(*(p[2] - p[1])) else unit(p[2] - p[1]); L = max(np.hypot(*(p[1] - p[0])), np.hypot(*(p[2] - p[1])))
+        for e in (-1, 1): c = m + long_ * e * (L / 2 - 2.6); s.block(1.2, 1.2, Z - 1.6, Z + 1.7, dark, *c)
+    a, b = np.array(blocks[0][0][0]) - o, np.array(blocks[0][0][1]) - o; d = unit(b - a); out = np.array([d[1], -d[0]]); c = (a + b) / 2   # the door in the middle of the south front, under a small porch
+    for w, h, off, t in ((1.0, 3.0, .09, white), (.55, 2.2, .12, tone('2e3d33', 'matt'))): u, v = c - d * w + out * off, c + d * w + out * off; s.face([(*u, .3), (*v, .3), (*v, .3 + h), (*u, .3 + h)], t)
+    s.put(solid_box(3.2, 1.6, .3, tone('9a968c', 'stone'), tone('9a968c', 'stone')), *(c + out * .8), 0, turn=np.degrees(np.arctan2(d[1], d[0]))); return s
+
+
+def solid_box(w, d, h, t, front):
+    """A small box round its middle, standing on z = 0, its front (towards -y) in another tone: a dormer or a step."""
+    s = Solid(); s.box(-w / 2, w / 2, -d / 2, d / 2, 0, h, t, 'd'); s.face([(-w / 2 + .15, -d / 2 - .02, .2), (w / 2 - .15, -d / 2 - .02, .2), (w / 2 - .15, -d / 2 - .02, h - .15), (-w / 2 + .15, -d / 2 - .02, h - .15)], front); return s
+
+
+_fifth = build
+def build():
+    _fifth(); two('van cortlandt house', manor, 450, 4000, *MANOR); GONE.append(MANOR_RING); TREES.append([MANOR[0], MANOR[1], 13., 19., 0])
+
+
+# ---- the East Coast Memorial in the Battery (1963): eight granite pylons, 5.8 m high, with the names of those lost in the Atlantic
+PYLONS = [[[-5594.8, -3101.9], [-5597.1, -3097.3], [-5596.4, -3096.9], [-5594.1, -3101.5]], [[-5588.9, -3093.5], [-5586.6, -3098.0], [-5587.3, -3098.4], [-5589.7, -3093.8]], [[-5581.9, -3089.7], [-5579.6, -3094.3], [-5580.3, -3094.7], [-5582.7, -3090.1]], [[-5575.5, -3086.4], [-5574.7, -3086.0], [-5572.4, -3090.6], [-5573.1, -3090.9]], [[-5563.0, -3107.8], [-5565.9, -3103.6], [-5565.2, -3103.1], [-5562.3, -3107.3]], [[-5569.6, -3112.4], [-5572.5, -3108.2], [-5571.8, -3107.7], [-5568.9, -3111.9]], [[-5576.1, -3116.8], [-5579.0, -3112.6], [-5578.3, -3112.2], [-5575.4, -3116.3]], [[-5585.0, -3116.7], [-5582.1, -3120.9], [-5582.8, -3121.4], [-5585.7, -3117.2]]]   # OpenStreetMap, with their height
+
+
+def pylons(q):
+    """Outlines and height are real. The lines of names are only hinted at, as fine dark rows."""
+    s = Solid(); o = np.array(PYLONS[0]).mean(0) * 0 + np.array([-5580., -3103.]); g, rows = tone('b9b6ae', 'stone'), tone('8f8c85', 'stone')
+    for r in PYLONS:
+        p = ccw(np.array(r) - o); prism(s, grown(p, .12), 0, .25, g); prism(s, p, .25, 5.8, g)
+        if q: continue
+        for i in range(4):
+            a, b = p[i], p[(i + 1) % 4]; l = np.hypot(*(b - a))
+            if l < 2: continue
+            d = (b - a) / l; out = np.array([d[1], -d[0]]) * .02
+            for z in np.arange(.9, 5.3, .22): u, v = a + d * .3 + out, b - d * .3 + out; s.face([(*u, z), (*v, z), (*v, z + .09), (*u, z + .09)], rows)
+    return s
+
+
+_sixth = build
+def build():
+    _sixth(); two('east coast memorial', pylons, 300, 2500, -5580., -3103.)
+
+
+# ---- seventh part: family tombs in Green-Wood and Woodlawn ----
+TOMBS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tombs.json')))   # [x, y, turn, width, depth] of the mapped tombs (OpenStreetMap), see the README
+TOMB = [(2.8, 3.4, 2.7), (4.2, 5.2, 3.3), (6.6, 8.4, 4.3)]   # three sizes: width, depth, height of the walls
+
+
+def tomb(q, k):
+    """A family tomb: a little temple of grey granite on a step, a gable to the front (-y) with a bronze door below it; the largest has a porch of four columns. All by eye; no tomb is drawn after its own."""
+    w, d, h = TOMB[k]; s = Solid(); g, g2, roof, door = tone(['a9a69f', 'b4b0a6', '9d9b97'][k], 'stone'), tone('8e8b85', 'stone'), tone('7d7b76', 'stone'), tone('3c4a3f', 'bronze'); porch = 1.5 if k == 2 else 0.; y0, y1 = -d / 2 + porch, d / 2; e = .18
+    s.box(-w / 2 - .25, w / 2 + .25, -d / 2 - .25, d / 2 + .25, -.4, .22, g2, 'd'); s.box(-w / 2, w / 2, y0, y1, .22, h, g, 'du')
+    s.box(-w / 2 - e, w / 2 + e, -d / 2 - e, d / 2 + e, h, h + .28, g2, '' if porch else 'd'); z, r = h + .28, h + .28 + w * .27
+    A, B, C, D = (-w / 2 - e, -d / 2 - e, z), (w / 2 + e, -d / 2 - e, z), (w / 2 + e, d / 2 + e, z), (-w / 2 - e, d / 2 + e, z); U, V = (0, -d / 2 - e, r), (0, d / 2 + e, r); s.face([B, C, V, U], roof); s.face([D, A, U, V], roof); s.face([A, B, U], g); s.face([C, D, V], g)
+    dw, dh = min(.55, w * .2), min(2.1, h - .75); s.face([(-dw, y0 - .03, .22), (dw, y0 - .03, .22), (dw, y0 - .03, .22 + dh), (-dw, y0 - .03, .22 + dh)], door)
+    if q: return s
+    f = y0 - .05; s.face([(-dw - .14, f + .03, .22), (-dw, f + .03, .22), (-dw, f + .03, .36 + dh), (-dw - .14, f + .03, .36 + dh)], g2); s.face([(dw, f + .03, .22), (dw + .14, f + .03, .22), (dw + .14, f + .03, .36 + dh), (dw, f + .03, .36 + dh)], g2); s.face([(-dw - .14, f + .03, .22 + dh), (dw + .14, f + .03, .22 + dh), (dw + .14, f + .03, .36 + dh), (-dw - .14, f + .03, .36 + dh)], g2)
+    if porch:
+        for x in (-w / 2 + .45, -w / 6, w / 6, w / 2 - .45): s.turned([(.3, .22), (.3, .4), (.23, .44), (.2, h - .2), (.29, h - .12), (.29, h)], 8, g, x, -d / 2 + .4)
+        s.box(-w / 2 - .25, w / 2 + .25, -d / 2 - .9, -d / 2 - .25, -.4, .1, g2, 'd')
+    else:
+        for x in (-w / 2, w / 2 - .3): s.box(x, x + .3, y0 - .06, y0, .22, h, g2, 'df')   # corner piers beside the door
+        s.box(-w / 2 - .1, w / 2 + .1, -d / 2 - .8, -d / 2 - .25, -.4, .1, g2, 'd')
+    for side in (-1, 1):   # a small window of coloured glass in each long wall of the larger ones
+        if k: x = side * (w / 2 + .02); s.face([(x, -.3 * side, h * .5), (x, .3 * side, h * .5), (x, .3 * side, h * .5 + .9), (x, -.3 * side, h * .5 + .9)], tone('2b3540', 'glass'))
+    return s
+
+
+_seventh = build
+def build():
+    _seventh()
+    for k in range(3): part(f'tomb {k}', (tomb(0, k), 160), (tomb(1, k), 1500))
+    for x, y, t, w, d in TOMBS:
+        k = 0 if w < 3.4 else 1 if w < 5.6 else 2; put(f'tomb {k}', x, y, t, seed=LEVEL); W, D = TOMB[k][:2]; GONE.append([[round(float(v), 1) for v in p] for p in turned([(-W / 2, -D / 2), (W / 2, -D / 2), (W / 2, D / 2), (-W / 2, D / 2)], t, x, y)])
+
+
+# ---- eighth part: Saint Calixtus Chapel in First Calvary Cemetery ----
+CALIXTUS = (1506.5, 230.8, 19.3)   # the middle of its mapped outline, and how far its long axis is turned; the front looks to +x here
+CALIXTUS_RING = [[-16.0, -6.0], [-16.3, -3.7], [-15.0, -1.4], [-5.5, 2.4], [-8.3, 3.7], [-6.8, 7.2], [-4.0, 5.9], [-4.9, 8.7], [2.7, 11.3], [3.7, 8.6], [7.3, 6.8], [11.0, 8.1], [11.7, 9.9], [12.9, 9.3], [12.4, 7.9], [14.5, 1.9], [15.9, 0.8], [15.0, -0.5], [13.4, 0.4], [9.9, -0.8], [8.2, -4.4], [9.1, -7.2], [1.7, -9.8], [0.7, -6.9], [-0.7, -9.9], [-4.1, -8.4], [-2.8, -5.4], [-11.9, -8.4], [-14.0, -8.0], [-15.7, -6.5]]
+
+
+def chapel(q):
+    """Saint Calixtus Chapel of 1908: a chapel on the plan of a cross with a round apse, and over the crossing a tall dome drawn out to a point, after the Sacre-Coeur in Paris, with a figure on top.
+    The plan and the height are mapped; walls, roofs, windows, the four small domes and all colours are by memory and eye."""
+    s = Solid(); g, g2, tile, glass, door = tone('c6c1b2', 'stone'), tone('aeaa9c', 'stone'), tone('8c5a45', 'matt'), tone('232a33', 'glass'), tone('4a3526', 'wood'); W, H, R = 4.3, 8., 11.2; cx = 2.3   # half width of the nave, eaves, ridge; the crossing
+
+    def gable(x0, x1, y0, y1, along):
+        """A gabled roof over a box, the ridge along x or y, with its end walls."""
+        if along == 'x': m = (y0 + y1) / 2; A, B, C, D, U, V = (x0, y0, H), (x1, y0, H), (x1, y1, H), (x0, y1, H), (x0, m, R), (x1, m, R); s.face([A, B, V, U], tile); s.face([C, D, U, V], tile); s.face([B, C, V], g); s.face([D, A, U], g)
+        else: m = (x0 + x1) / 2; A, B, C, D, U, V = (x0, y0, H), (x1, y0, H), (x1, y1, H), (x0, y1, H), (m, y0, R), (m, y1, R); s.face([B, C, V, U], tile); s.face([D, A, U, V], tile); s.face([A, B, U], g); s.face([C, D, V], g)
+
+    def window(x, y, nx, ny, w, z0, z1):
+        """A round-headed window on a wall whose outward side is (nx, ny)."""
+        if q: return
+        tx, ty = -ny, nx; o = .04; p = [(-w, z0), (w, z0), (w, z1 - w)] + [(w * np.cos(a), z1 - w + w * np.sin(a)) for a in np.linspace(0, np.pi, 7)[1:-1]] + [(-w, z1 - w)]; s.face([(x + nx * o + tx * u, y + ny * o + ty * u, z) for u, z in p], glass)
+
+    s.box(-12.8, 13.5, -W, W, 0, H, g, 'du'); gable(-12.8, 13.5, -W, W, 'x')   # the nave
+    s.box(cx - 4., cx + 4., -9.8, 9.8, 0, H, g, 'du'); gable(cx - 4., cx + 4., -9.8, 9.8, 'y')   # the transept
+    s.turned([(W, 0), (W, H)], 12, g, -12.8, 0, start=90, arc=180); s.turned([(W + .25, H), (0, R - .6)], 12, tile, -12.8, 0, start=90, arc=180)   # the apse
+    for i in (-1, 1):
+        for j in (-1, 1):   # chapels in the four corners of the cross, each under a small dome
+            x, y = cx + i * 6.1, j * 6.2; s.box(x - 2.1, x + 2.1, y - 2., y + 2., 0, 6.4, g, 'd'); s.turned([(1.5, 6.4), (1.5, 7.3), (1.35, 8.1), (.9, 8.9), (.3, 9.4), (0, 9.9)], 8, g2, x, y); window(x + i * 2.1, y, i, 0, .45, 2.2, 4.8)
+    for x in (-10., -6.4) + (() if q else (9.2, 11.4)):
+        for j in (-1, 1): window(x, j * W, 0, j, .5, 3., 6.6)
+    for j in (-1, 1): window(cx, j * 9.8, 0, j, 1.1, 2.6, 7.2)
+    # the front: a doorway in a deep arch, a round window over it, and two round turrets at the corners
+    window(13.5, 0, 1, 0, 1.15, 0, 4.4); s.face([(13.56, -.85, 0), (13.56, .85, 0), (13.56, .85, 3.), (13.56, -.85, 3.)], door)
+    if not q: s.face([(13.55, 1.0 * np.cos(a), 7.2 + 1.0 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 13)[:-1]], glass); s.box(13.5, 14.6, -2.6, 2.6, -.3, .2, g2, 'd'); s.box(14.6, 15.4, -2.6, 2.6, -.3, .0, g2, 'd')
+    for j in (-1, 1): s.turned([(.95, 0), (.95, 9.6), (1.1, 9.7), (1.1, 10.), (0, 12.4)], 8, g2, 13.3, j * 4.2)
+    # the dome: an eight-sided drum with a window in each side, a cornice, the dome drawn out upward, a lantern and the figure
+    s.turned([(4.6, R - 1.6), (4.6, 15.2), (4.9, 15.4), (4.9, 15.8), (4.45, 15.9)], 8, g, cx, 0, start=22.5); s.turned([(4.45, 15.9), (4.3, 17.2), (3.8, 18.8), (3.0, 20.2), (2.0, 21.2), (1.0, 21.8)], 8 if q else 16, g2, cx, 0, start=22.5)
+    s.turned([(1.0, 21.8), (1.0, 22.9), (1.2, 23.), (0, 24.)], 8, g, cx, 0, 'b'); s.turned([(.22, 24.), (.3, 24.9), (.16, 25.5), (.2, 25.8), (0, 26.)], 6, tone('6f7a6a', 'bronze'), cx, 0)
+    if not q:
+        for k in range(8): a = np.radians(45 * k); window(cx + 4.25 * np.cos(a), 4.25 * np.sin(a), np.cos(a), np.sin(a), .5, 12., 14.6)
+    return s
+
+
+_eighth = build
+def build():
+    _eighth(); x, y, t = CALIXTUS; two('saint calixtus chapel', chapel, 500, 5000, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in CALIXTUS_RING])
+
+
+# ---- ninth part: the great domed tomb and the old gatehouse of First Calvary ----
+DOMED = (1857., 366.9, -62.3); GATEHOUSE = (1470.1, 667.8, 34.8)
+DOMED_RING = [[1.1, 4.5], [2.3, 5.1], [5.2, -0.4], [4.3, -0.9], [5.1, -2.5], [3.8, -3.1], [3.5, -4.9], [2.0, -5.8], [0.3, -5.4], [-0.7, -5.5], [-2.3, -4.9], [-5.3, 0.9], [-4.6, 1.3], [-5.2, 2.5], [-4.2, 3.0], [-3.4, 5.0], [-1.8, 5.5], [-0.6, 4.9], [0.6, 5.5]]
+GATEHOUSE_RING = [[5.3, 7.1], [8.0, 1.0], [8.5, -0.6], [5.0, -3.1], [6.0, -4.6], [-1.1, -9.5], [-4.7, -4.3], [-5.7, -5.1], [-8.6, -0.9], [-9.0, 1.7], [-3.2, 5.7], [2.5, 9.0], [4.1, 8.8]]
+
+
+def domed_tomb(q):
+    """The largest tomb of Calvary: a granite chapel with a round end on two sides and a dome on a drum. Outline and height (13 m) are mapped, all else is by eye."""
+    s = Solid(); g, g2, door = tone('a5a39d', 'stone'), tone('8d8b86', 'stone'), tone('3c4a3f', 'bronze')
+    s.box(-4.2, 4.2, -3.4, 3.4, -.4, .35, g2, 'd'); s.box(-3.9, 3.9, -3.1, 3.1, .35, 6.2, g, 'du'); s.box(-4.1, 4.1, -3.3, 3.3, 6.2, 6.7, g2, 'd')
+    for i in (-1, 1): s.turned([(2.6, .35), (2.6, 5.2), (2.8, 5.3), (2.8, 5.6), (0, 6.6)], 10, g, i * 3.9, 0, start=-90 if i > 0 else 90, arc=180)
+    s.turned([(3., 6.7), (3., 8.6), (3.25, 8.7), (3.25, 9.), (2.9, 9.1), (2.6, 10.3), (1.9, 11.3), (1., 12.), (.35, 12.3), (.35, 12.8), (0, 13.1)], 8 if q else 14, g, 0, 0)
+    s.face([(-.7, -3.14, .35), (.7, -3.14, .35), (.7, -3.14, 3.2), (-.7, -3.14, 3.2)], door)
+    if not q:
+        for x in (-2.6, -1.3, 1.3, 2.6): s.turned([(.3, .35), (.24, .5), (.21, 5.), (.3, 5.1), (.3, 5.3)], 8, g, x, -4.)
+        s.box(-3.3, 3.3, -4.5, -3.1, 5.3, 6.2, g2, 'f'); s.face([(-3.3, -4.5, 6.2), (3.3, -4.5, 6.2), (0, -4.5, 7.4)], g); s.face([(3.3, -4.5, 6.2), (3.3, -3.1, 6.2), (0, -3.1, 7.4), (0, -4.5, 7.4)], g2); s.face([(-3.3, -3.1, 6.2), (-3.3, -4.5, 6.2), (0, -4.5, 7.4), (0, -3.1, 7.4)], g2); s.box(-3.5, 3.5, -4.7, -3.4, -.4, .35, g2, 'd')
+    return s
+
+
+def gatehouse(q):
+    """Calvary's gatehouse of 1892 on Greenpoint Avenue: red brick with steep slate roofs and a round corner tower. Outline and height are mapped; the shape of the roofs, the tower and the windows are by memory and eye."""
+    s = Solid(); brick, trim, slate, glass = tone('5c3932', 'matt'), tone('b9a58c', 'stone'), tone('4b4e55', 'matt'), tone('232a33', 'glass'); w, d, h = 7.6, 6.2, 6.4
+    s.box(-w, w, -d, d, 0, h, brick, 'du'); s.box(-w - .1, w + .1, -d - .1, d + .1, -.2, .7, trim, 'd'); s.box(-w - .15, w + .15, -d - .15, d + .15, h, h + .3, trim, 'd')
+    z, r = h + .3, 11.; A, B, C, D, U, V = (-w - .4, -d - .4, z), (w + .4, -d - .4, z), (w + .4, d + .4, z), (-w - .4, d + .4, z), (-w + 4.4, 0, r), (w - 4.4, 0, r); s.face([A, B, V, U], slate); s.face([C, D, U, V], slate); s.face([B, C, V], slate); s.face([D, A, U], slate)
+    s.turned([(2.1, 0), (2.1, 9.2), (2.35, 9.3), (2.35, 9.6), (0, 12.5)], 10, brick, w - .3, -d + .3); s.turned([(2.36, 9.3), (2.36, 9.6)], 10, trim, w - .3, -d + .3); s.turned([(2.4, 9.6), (0, 12.5)], 10, slate, w - .3, -d + .3)
+    if q: return s
+    for x in np.arange(-w + 1.6, w - 2.5, 2.4):
+        for z0 in (1.4, 4.): s.face([(x - .45, -d - .03, z0), (x + .45, -d - .03, z0), (x + .45, -d - .03, z0 + 1.6), (x - .45, -d - .03, z0 + 1.6)], glass); s.face([(x + .45, d + .03, z0), (x - .45, d + .03, z0), (x - .45, d + .03, z0 + 1.6), (x + .45, d + .03, z0 + 1.6)], glass)
+    for x in (-3., 2.): s.put(solid_box(1.5, 1.1, 1.7, slate, glass), x, -d + 1.6, z + 1.4)   # dormers
+    s.box(-w + 3.6, -w + 4.3, -.35, .35, r - 1., r + 1.6, brick, 'd'); s.box(w - 5.2, w - 4.5, -.35, .35, r - 1., r + 1.6, brick, 'd')
+    return s
+
+
+_ninth = build
+def build():
+    _ninth()
+    for name, make, (x, y, t), ring in (('calvary domed tomb', domed_tomb, DOMED, DOMED_RING), ('calvary gatehouse', gatehouse, GATEHOUSE, GATEHOUSE_RING)): two(name, make, 350, 3500, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in ring])
