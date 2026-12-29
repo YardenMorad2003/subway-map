@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Takes the trees out of site/data/t/ whose trunk stands in a building, a metre or more behind its wall: the land cover is some years older than many buildings, and the taller ones looked through the roofs.
 
-usage: python3 tools/trees/inside.py site/data      (needs numpy; after the buildings and tools/trees/canopy.py; safe to run again; about two minutes on four cores)"""
+usage: python3 tools/trees/inside.py site/data      (needs numpy; after the buildings and tools/trees/canopy.py, and before tools/roofs/riverside.py, whose trees do stand on a roof; safe to run again; about two minutes on four cores)"""
 import json
 import os
 import sys
