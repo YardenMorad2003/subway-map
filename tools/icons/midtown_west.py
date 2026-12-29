@@ -1036,7 +1036,7 @@ LOFTS = [
     ('539 West 46th Street', 1083798, 'buff works', 0), ('Martinique New York on Broadway', 1083630, 'sand flat', 16, 'e'), ('100 West 26th Street', 1085978, 'sand house', 0),
     ('475 Tenth Avenue', 1012493, 'white works', 0, 'w'), ('1245 Broadway', 1090786, '=b1633', 0), ('Sofitel New York', 1085873, 'lime punched', 14, 'w'),
     ('519 Eighth Avenue', 1013576, 'tan loft', 14, 's'), ('315 West 38th Street', 1013643, 'greybrown loft', 14, 'e'), ('777 Avenue of the Americas', 1015043, 'greybrown house', 9),
-    ("World's Tower Building", 1022564, 'sand pier', 16, 'ew'), ('330 West 39th Street', 1088826, 'brown grid', 0, 'ew'), ('1380 Avenue of the Americas', 1035037, 'brown house', 7), ('2 Bryant Park', 1034195, '=w250', 0),
+    ("World's Tower Building", 1022564, 'sand pier', 16, 'ew'), ('330 West 39th Street', 1088826, 'brown grid', 0, 'ew'), ('1380 Avenue of the Americas', 1035037, 'brown house', 0), ('2 Bryant Park', 1034195, '=w250', 0),
     ('14 West 33rd Street', 1083631, 'red loft', 8, 'e'), ('680 Fifth Avenue', 1034532, 'white ribbon', 0, 'ws'), ('Herald Center', 1015199, '=hsbc', 0, 'w'), ('Hotel Carter (250 West 43rd Street)', 1085096, 'tan flat', 12, 'ew'),
     ('870 Eighth Avenue', 1024825, 'brown house', 0), ('1560 Broadway', 1022661, 'lime loft', 14, 'en'), ('316 West 49th Street', 1025137, 'tan house', 0), ('Penn South 1', 1082793, 'penn south', 0),
     ('Penn South 2', 1082794, 'penn south', 0), ('Penn South 3', 1082795, 'penn south', 0, 'n'), ('Penn South 4', 1082796, 'penn south', 0, 's'), ('Penn South 5', 1083596, 'penn south', 0),
@@ -1201,6 +1201,8 @@ LOFTS = [
     ('345 West 30th Street', 1013519, 'terrace house', 0), ('264 Tenth Avenue', 1083578, 'red flat', 0), ('445 West 35th Street', 1090717, 'terrace grid', 0), ('535 West 52nd Street', 1090088, 'buff grid', 0, 'e'),
     ('360 West 43rd Street', 1086106, 'terrace grid', 0, 'e'), ('600 West 58th Street', 1090766, 'dark ribbon', 0, 's'), ('449 West 36th Street', 1012885, 'tan grid', 0, 'ew'),
     ('346 West 40th Street', 1013695, 'red flat', 0, 'es'),
+    # Job 174: two apartment houses of 1928 east of First Avenue that still stood as plain blocks (tall.json). Shape and height are the city's; the brick tone is a guess
+    ('25 Sutton Place', 1040744, 'brown flat', 0), ('447 East 57th Street', 1040541, 'red flat', 0),
 ]
 
 

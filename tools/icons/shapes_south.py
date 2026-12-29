@@ -108,7 +108,47 @@ def radio_city(b):
         t.box(u0 - 1.6, v0 + 9, 3.0, 1.1, 8.5, 34, look(s), roof=look(solid(b))); t.box(u0 + 9, v0 - 1.6, 1.1, 3.0, 8.5, 34, look(s), roof=look(solid(b)))
 
 
-REPAIRS = {'Hearst Tower': hearst, '26 Broadway (Standard Oil Building)': standard_oil, '14 Wall Street (Bankers Trust)': bankers, 'Flatiron Building': flatiron, 'Radio City Music Hall': radio_city}
+def bevel(b, z, c, least=300):
+    """Slanted edges instead of square ones round the roofs at height z: the free edges sink by c, and the roof starts c further in. Edges against something higher stay."""
+    R = _frame(); level = [(i, s, p) for i, (s, p) in enumerate(b.faces) if abs(_normal(p)[2]) > .95]; poly = lambda p: shapely.make_valid(shapely.Polygon(p[:, :2] @ R.T))
+    roofs = [(i, poly(p)) for i, s, p in level if abs(p[:, 2].mean() - z) < .3 and poly(p).area > least]
+    if not roofs: return
+    higher = shapely.union_all([poly(p).buffer(.3) for i, s, p in level if p[:, 2].mean() > z + .5] or [shapely.Point(1e6, 1e6)]); area = shapely.union_all([g.buffer(.02) for _, g in roofs]); free = area.boundary.difference(higher.buffer(.6))
+    if free.is_empty: return
+    inner = area.difference(free.buffer(c, cap_style='flat', join_style='mitre', quad_segs=1)).buffer(0); rim = area.difference(inner); glass = main(b, z - 3 * c, z + .3) or main(b); gone = {i for i, _ in roofs}
+    def sunk(q): return z - c if free.distance(shapely.Point(q)) < .25 else z
+    faces = []
+    for i, (s, p) in enumerate(b.faces):
+        if i in gone: continue
+        q = np.c_[p[:, :2] @ R.T, p[:, 2]]
+        if abs(_normal(p)[2]) < .3 and abs(q[:, 2].max() - z) < .3 and q[:, 2].min() < z - c - .5 and all(free.distance(shapely.Point(v[:2])) < .6 for v in q if abs(v[2] - z) < .3): p = p.copy(); p[np.abs(p[:, 2] - z) < .3, 2] = z - c
+        faces.append((s, p))
+    def put(g, style, height):
+        for part in shapely.get_parts(g):
+            if part.geom_type != 'Polygon' or part.area < .5: continue
+            for t in shapely.get_parts(shapely.constrained_delaunay_triangles(part)):
+                q = np.array(shapely.orient_polygons(t).exterior.coords[:3]); h = [height(v) for v in q]; faces.append((style if max(h) - min(h) > .1 else 0, np.c_[q @ R, h]))
+    put(inner, 0, lambda v: z); put(rim, glass, sunk); b.faces = faces
+
+
+def javits(b):
+    """Javits Center: the glass blocks have slanted edges where roof and wall meet, as cut crystals. The blocks' plans with their cut corners are the city's; that the upper edges slant is from memory, how far is a guess."""
+    for z, c in ((56.1, 5.0), (41.0, 4.0)): bevel(b, z, c)   # the lower roofs have too ragged an outline for it
+
+
+def port_authority(b):
+    """Port Authority Bus Terminal: the crossed steel bars before the upper floors on Eighth Avenue and round the corners into 40th and 42nd Street. From memory; the number of crosses and their size are a guess."""
+    s = solid(b) or main(b); w = 10.0; low, high = 8.5, 25.5
+    with Part(b) as t:
+        def cross(a, c):
+            t.beam((*a, low), (*c, high), .8, look(s)); t.beam((*a, high), (*c, low), .8, look(s)); t.beam((*a, low), (*a, high), .6, look(s))
+        for k in range(14): cross((122.7, -69 + k * w), (122.7, -69 + (k + 1) * w))
+        for k in range(8): cross((122 - k * w, -69.9), (122 - (k + 1) * w, -69.9)); cross((122 - k * w, 71.2), (122 - (k + 1) * w, 71.2))
+        for v in (-69.9, 71.2): t.beam((122.7, v, high), (42, v, high), .6, look(s))
+        t.beam((122.7, -69.9, high), (122.7, 71.2, high), .6, look(s))
+
+
+REPAIRS = {'Hearst Tower': hearst, '26 Broadway (Standard Oil Building)': standard_oil, '14 Wall Street (Bankers Trust)': bankers, 'Flatiron Building': flatiron, 'Radio City Music Hall': radio_city, 'Jacob K. Javits Convention Center': javits, 'Port Authority Bus Terminal': port_authority}
 
 
 def repair(all_, base=None, only=None):
