@@ -106,7 +106,7 @@ export class CornerSigns {
   hung(c, k, city) {
     const west = c.i < 1 && this.west !== null && (this.west ||= fetch(this.base + 'nj-signs.json').then(r => r.ok ? r.json() : null).then(async v => v && { book: await open(v), cells: v.cells })); if (west) west.catch(() => this.west = undefined);
     const file = `${Math.floor(c.i / 6)}_${Math.floor(c.j / 6)}`, out = !this.small && this.out !== null && (this.out ||= fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : null).then(v => new Set(v?.signs || []))).then(have => { if (!have.has(file)) return null; let p = this.outs.get(file); if (!p) { p = fetch(`${this.base}w/s_${file}.json`).then(r => r.json()).then(async v => ({ book: await open(v), cells: v.cells })); p.catch(() => this.outs.delete(file)); this.outs.set(file, p); if (this.outs.size > 4) this.outs.delete(this.outs.keys().next().value); } return p; }); if (out) out.catch(() => { if (!this.outs.size) this.out = undefined; });   // the suburbs: tools/suburbs/signs.py, a file for 6 x 6 squares
-    Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w?.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
+    Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w && w.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
   }
   /** Sort a square's poles by patch, so that those near the camera are found at once. */
   fill(c, list) {
