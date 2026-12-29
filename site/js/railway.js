@@ -7,6 +7,7 @@ import { Tiled, gap, within } from './cull.js';
 import { Signs, carShape, kindOf, trainMaterial } from './train-shapes.js';
 import { Viaduct, build, carried, footing, paint } from './viaduct.js';
 import { lean, once } from './bytes.js';
+import { reach } from './cuts.js';
 
 /** Shared by every material we write ourselves, so haze and daylight stay in step. */
 export const shared = { uHaze: { value: new THREE.Color() }, uHazeNear: { value: 1 }, uHazeFar: { value: 1 }, uLineHaze: { value: [1, 2, 0] }, uDay: { value: 1 }, uFall: { value: 0 }, ...light };
@@ -58,7 +59,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
-    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? wet : {}) },
+    uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? { ...wet, uCutFar: reach } : {}) },
     vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
       #if defined(UP) || defined(TRACK)
         varying vec3 vW;
@@ -87,7 +88,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
       #ifdef UP
         uniform float uGone;
       #elif defined(TRACK)
-        ${OVER}
+        ${OVER} uniform float uCutFar;
       #endif
       float band(float x, float at, float w, float aa) { return 1. - smoothstep(w, w + aa, abs(x - at)); }
       void main() {
@@ -95,6 +96,9 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
           if (distance(vW, cameraPosition) < uGone) discard;   // viaduct.js draws the line there
         #endif
         vec3 c = uColor; float solid = uOpacity;
+        #if defined(TRACK) && !defined(UP)
+          if (vW.y < -.3 && distance(vW, cameraPosition) < uCutFar) discard;   // in an open cut: cuts.js draws the tracks there
+        #endif
         #ifdef TRACK
           float x = vA.x, h = vA.y, aa = fwidth(x) + .001;
           vec3 bed = mix(vec3(.10, .11, .13), vec3(.25, .27, .29), uDay), rail = mix(vec3(.36, .38, .42), vec3(.62, .63, .64), uDay);
