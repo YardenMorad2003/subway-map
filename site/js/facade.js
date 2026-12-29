@@ -13,10 +13,10 @@ import { FIRST_OF } from './wall-styles.js';
 import { handOver, opened } from './unpack.js';
 
 const SIDE = 512, LAYERS = 9;
-/** What the shader needs besides the wall itself: the materials in data/walls.webp (tools/walls/surfaces.py), and where the sun is. `sky` is an object whose `sun` is a direction. */
-export function surfaces(base, sky) {
+/** What the shader needs besides the wall itself: the materials in data/walls.webp (tools/walls/surfaces.py), and where the sun is. `sky` is an object whose `sun` is a direction. `after`: a promise the materials wait for, because from far away nobody sees them. */
+export function surfaces(base, sky, after) {
   const flat = new Uint8Array(LAYERS * 4).map((_, i) => i % 4 === 3 ? 200 : 128), make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; return handOver(t); };
-  const uSurface = { value: make(flat, 1) }, up = new THREE.Vector3(0, 1, 0); read(base + 'walls.webp').then(v => { uSurface.value.dispose(); uSurface.value = make(v, SIDE); }).catch(() => {});   // until then, and without it, walls are smooth
+  const uSurface = { value: make(flat, 1) }, up = new THREE.Vector3(0, 1, 0); Promise.resolve(after).then(() => read(base + 'walls.webp')).then(v => { uSurface.value.dispose(); uSurface.value = make(v, SIDE); }).catch(() => {});   // until then, and without it, walls are smooth
   return { uSurface, uSunAt: { get value() { return sky.sun || up; } } };
 }
 /** Each material's grain in red, the slope of its relief in green and blue, its height in alpha. */

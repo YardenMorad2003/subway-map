@@ -40,6 +40,12 @@ const LIFT = kind => `
 `;
 const WALL = /attribute vec4 wall, look;\s*attribute vec2 spot;/, SIDE = 2048;   // how the programs for walls are known; corners of the picture of levels
 
+/** Row `j` of a grid of whole numbers, from the bytes tools/hills wrote at `from`, all low ones and then all high ones: each number less the one before it (the row's first less the one below) or, in the smaller files (`plain`), less where the plane through its neighbours before, below and before that one would be, with the sign in the last bit. */
+export function row(d, from, a, j, w, n, plain) {
+  let i = j * w; const end = i + w; if (!plain) { a[i] = (j ? a[i - w] : 0) + (d[from + i] | d[from + n + i] << 8); while (++i < end) a[i] = a[i - 1] + (d[from + i] | d[from + n + i] << 8); return; }
+  const of = i => { const v = d[from + i] | d[from + n + i] << 8; return v & 1 ? -(v + 1 >> 1) : v >> 1; }; a[i] = (j ? a[i - w] : 0) + of(i); if (!j) while (++i < end) a[i] = a[i - 1] + of(i); else while (++i < end) a[i] = a[i - 1] + a[i - w] - a[i - w - 1] + of(i);
+}
+
 export class Hills {
   constructor(renderer, scene) {
     this.renderer = renderer; this.scene = scene; const gl = this.gl = renderer.getContext(); this.data = new Float32Array(44); this.on = false; this.zero = 0; this.triangles = 0;
@@ -66,22 +72,24 @@ export class Hills {
     for (; end < text.length; end++) { const c = text[end]; if (c === '{') deep++; else if (c === '}' && !--deep) break; } if (end >= text.length) return text;
     return text.slice(0, main) + (text.includes('#define varying') ? 'varying' : 'in') + ' float hShade_;\n' + text.slice(main, end) + '\n  gl_FragColor.rgb *= hShade_;\n' + text.slice(end);
   }
-  /** Reads the heights, in small steps, so that the map does not stand still meanwhile; until they are there the map is drawn flat. */
-  async load(url) {
-    const all = new Uint8Array(await fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })), cut = all.indexOf(10), areas = JSON.parse(new TextDecoder().decode(all.subarray(0, cut)));
-    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), { gl } = this, grids = []; let from = 0, busy = performance.now();
+  /** Reads the heights, in small steps, so that the map does not stand still meanwhile; until they are there the map is drawn flat. `city`: the file with the city alone (tools/hills/parts.mjs), after which the suburbs' own comes when `later` says so; without these, `all` has both. */
+  async load(all, city, suburbs, later) {
+    const first = await fetch(city); if (!first.ok) return this.read(await fetch(all).then(r => { if (!r.ok) throw new Error(all); return r.arrayBuffer(); }));
+    this.bound(1, () => { const { gl } = this; gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); });   // the suburbs are flat until their heights are here
+    await this.read(await first.arrayBuffer()); later?.().then(() => fetch(suburbs)).then(r => { if (!r.ok) throw new Error(suburbs); return r.arrayBuffer(); }).then(b => this.read(b)).then(() => this.more?.()).catch(e => console.warn('The hills of the suburbs did not load', e)); return this;
+  }
+  async read(file) {
+    const all = new Uint8Array(file), cut = all.indexOf(10), areas = JSON.parse(new TextDecoder().decode(all.subarray(0, cut)));
+    const d = new Uint8Array(await new Response(new Blob([all.subarray(cut + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), { gl } = this, grids = this.grids?.slice() || []; let from = 0, busy = performance.now();
     const breath = async () => { if (performance.now() - busy > 12) { await new Promise(r => setTimeout(r)); busy = performance.now(); } };
-    for (const [x, y, step, w, h, per] of areas) {
+    for (const [x, y, step, w, h, per, plain] of areas) {
       const n = w * h, a = new Int16Array(n), rg = new Uint16Array(n * 2), half = new Uint16Array(65536); for (let v = -8192; v < 24576; v++) half[v & 65535] = THREE.DataUtils.toHalfFloat(v / per);
-      for (let plane = 0; plane < 2; plane++, from += 2 * n) for (let j = 0, i = 0; j < h; j++) {   // the ground, and what to add to it for bridges
-        let v = j ? (plane ? rg[(i - w) * 2 + 1] : a[i - w]) : 0; if (plane) for (let k = 0; k < w; k++, i++) { v = k ? rg[i * 2 - 1] : v; rg[i * 2 + 1] = v + ((d[from + i] | d[from + n + i] << 8) << 16 >> 16); } else for (let k = 0; k < w; k++, i++) { v = a[i] = (k ? a[i - 1] : v) + ((d[from + i] | d[from + n + i] << 8) << 16 >> 16); rg[i * 2] = half[v & 65535]; }
-        if (j % 64 === 63) await breath();
-      }
-      for (let i = 1; i < n * 2; i += 2) { rg[i] = half[rg[i] & 65535]; if (i % 400000 === 1) await breath(); }
+      for (let plane = 0; plane < 2; plane++, from += 2 * n) { const at = plane ? new Int16Array(n) : a; for (let j = 0; j < h; j++) { row(d, from, at, j, w, n, plain); if (j % 64 === 63) await breath(); }   // the ground, and what to add to it for bridges
+        for (let i = 0; i < n; i++) { const v = at[i]; if (v) rg[i * 2 + plane] = half[v & 65535]; if (i % 400000 === 1) await breath(); } }
       const t = gl.createTexture(), k = grids.length; this.bound(k, () => { gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         const kept = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT].map(k => [k, gl.getParameter(k)]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.HALF_FLOAT, rg); for (const [k, v] of kept) gl.pixelStorei(k, v); });
       this.data.set([x - step / 2, y - step / 2, 1 / (w * step), 1 / (h * step)], k ? 28 : 20); grids.push({ x: x - step / 2, y: y - step / 2, step, w, h, per, heights: a, texture: t }); await breath();
-    } this.grids = grids; return this;
+    } this.grids = grids; if (this.pad) this.pad.side = 0; if (this.shade) this.shade.side = 0; return this;
   }
   bound(k, what) { const { gl } = this, was = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + UNIT - k); what(); gl.activeTexture(was); }
   /** The height of the ground at a place of the map, the same as hillAt() above. */
