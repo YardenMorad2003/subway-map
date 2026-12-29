@@ -7,6 +7,7 @@ import { people } from './person-build.js';
 import { grow, pit } from './tree-shapes.js';
 import { shape } from './thing-shapes.js';
 import './thing-models.js';
+import './thing-fine.js';
 
 const makers = { tree: grow, bed: pit, thing: shape, front, bike: cyclist, car: carShape, people, waves: slopes, adverts, glow, ...Object.fromEntries(Object.entries({ work: 'workShape', jets: 'jetBridges', tram: 'tramway' }).map(([k, name]) => [k, async (...how) => (await import('./work-shapes.js'))[name](...how)])) };   // the last three are not for phones
 /** The memory of all lists in `v`, to be handed over instead of copied. */
