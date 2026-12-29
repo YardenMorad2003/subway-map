@@ -180,7 +180,7 @@ def warned(all_, least=150, half=.65):
         if top < least: continue
         flat = [(p[0, 2], g) for _, p in b.faces if np.ptp(p[:, 2]) < .06 and p[0, 2] > .6 * top and (g := shapely.Polygon(p[:, :2]).buffer(0)).area > 5]; at = []; towers += 1
         for z in [*sorted({z for z, _ in flat}, reverse=True), 0]:   # the highest roof of 60 square metres, also one in pieces around a sunken part
-            g = shapely.union_all([q for h, q in flat if abs(h - z) < .3]).convex_hull if z else None
+            g = shapely.union_all([q.buffer(.3) for h, q in flat if abs(h - z) < .3]) if z else None   # not its hull: lamps stood in the air there
             if not z or sum(q.area for h, q in flat if abs(h - z) < .3) > 60: break
         if top > z + 12: tip = np.concatenate([p for _, p in b.faces]); at = [(*tip[tip[:, 2] > top - .3][:, :2].mean(0), top - 2 * half)]
         if g is not None and top < z + 60:
