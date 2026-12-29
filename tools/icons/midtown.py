@@ -74,7 +74,26 @@ def rockefeller():
     return ruled(ruled(b, lambda d, n: n == west and abs(d - 180) < 20, [(999, [(7.2, two)] * 3 + [(9.9, three)] + [(7.2, two)] * 3)], 40.), lambda d, n: n == west and abs(d % 180 - 90) < 20, [(999, lambda w: [(10.6, side)] * max(1, round(w / 10.6)) if w > 9 else west)])
 
 
-def lincoln(): return modelled('Lincoln Building', 1035335, plain(style('lincoln', '9b917e', '2a2d2f', bay=2.6, floor=3.6, x=(.28, .72), y=(.25, .78), deep=.3)))
+def lincoln():
+    """The Lincoln Building (One Grand Central Place), 1930. No landmark report: all of it by eye except the shape. Buff brick in tall bays of three windows between broad piers, stone at the foot, high Gothic windows in the top storeys."""
+    c = '9b9384'; three = grouped('lincoln', 7.6, 3, 1.35, .75, c, glass='282c2f', sill='7c7362', floor=3.6, y=(.2, .82), deep=.5); foot = style('lincoln foot', 'ada491', '25292b', bay=5.1, floor=5.6, x=(.16, .84), y=(.08, .86), deep=.7, gloss=.7); high = style('lincoln top', 'ada491', '262a2d', '8b8270', bay=2.55, floor=12.4, x=(.27, .73), y=(.05, 1.), vary=.2, deep=.9, night=.05); crest = style('lincoln crest', 'ada491', '6c6557', bay=1.3, floor=30, x=(0, .4), y=(0, 1), gloss=.05)
+    b = modelled('Lincoln Building', 1035335, plain(three)); ruled(b, 'lincoln', [(17., foot), (184., three), (196.4, high), (999, crest)]); return trimmed(b, 'lincoln', 'lincoln crest', 1.7, 3.)
+
+
+def general_electric():
+    """The General Electric (first RCA Victor) Building, 1931. Known (landmark report LP-1412): a tall eight-sided tower of reddish brick, all piers with recessed spandrels between them, stepped buttresses with ornament at every setback, a crown of flamboyant tracery at the top of the piers. By eye: colours, widths, and the shape of the crown, simplified to points and pierced walls."""
+    c = '86685a'; wall = style('ge', c, '272a2c', '594339', bay=2.35, floor=3.6, x=(.24, .76), y=(.2, .84), deep=.6, every=2, thick=.4); foot = style('ge foot', '7d6155', '24272a', '4f3c33', bay=4.7, floor=6., x=(.16, .84), y=(.08, .88), deep=.7); trim = style('ge trim', 'a3897a', '65503f', bay=1.18, floor=30, x=(0, .42), y=(0, 1), gloss=.05); lace = style('ge tracery', 'a88f7b', '33241d', bay=1.5, floor=5.6, x=(.3, .7), y=(.1, .82), deep=.9, gloss=.1, night=.5); point = style('ge points', 'ad9679', kind='solid', night=.5)
+    b = modelled('570 Lexington Avenue (General Electric Building)', 1036459, lambda z, n, q, lo, hi, a: None if abs(n[2]) > .6 else lace if lo > 181 else wall); ruled(b, 'ge', [(12., foot), (174.5, wall), (999, lace)]); trimmed(b, 'ge', 'ge trim', 2.2, 3.)
+    ring = np.array([(9.6, 4.2), (6., 7.6), (-5., 7.6), (-8.8, 4.2), (-8.8, -6.8), (-5., -10.8), (6., -10.8), (9.6, -6.8)]); peak = lambda x, y, w, lo, hi: b.loft([(lo, rect(x, y, w, w)), ((lo + hi) / 2, rect(x, y, w * .6, w * .6)), (hi, rect(x, y, .12, .12))], point)
+    for q, r in zip(ring, np.roll(ring, -1, 0)):
+        peak(*q, 1.7, 180, 193.5); n = max(2, round(np.hypot(*(r - q)) / 2.6)); [peak(*(q + (r - q) * k / n), .9, 181, 188.5 if k % 2 else 190.5) for k in range(1, n)]
+    return b
+
+
+def one_wall_street():
+    """One Wall Street (Irving Trust), 1931. Known (landmark report LP-2029): limestone walls that swing in and out like cloth, with regular square windows in faceted frames, pointed tops on every bay, setbacks above the 20th storey, a crown of many facets with one great window in each main side. By eye: colours, widths, how deep the folds look; they are painted, not modelled."""
+    c = 'b0a899'; wall = grouped('one wall', 6.2, 3, 1.15, .7, c, glass='2b2f32', sill='9a9284', floor=3.75, y=(.27, .74), deep=.35); foot = style('one wall foot', c, '26292b', '6a6458', bay=5.85, floor=12.4, x=(.24, .76), y=(.06, .86), deep=.9); tips = style('one wall tips', 'b8b0a1', '857e71', bay=1.95, floor=30, x=(0, .3), y=(0, 1), gloss=.05); crown = style('one wall crown', 'b8b0a1', '2a2f34', '8f8779', bay=4.6, floor=15.2, x=(.18, .82), y=(.05, .88), deep=1.1, gloss=.9, night=.3)
+    b = modelled('One Wall Street', 1000815, lambda z, n, q, lo, hi, a: None if abs(n[2]) > .6 else crown if lo > 186 else wall); ruled(b, 'one wall', [(12.4, foot), (999, wall)]); return trimmed(b, 'one wall', 'one wall tips', 2.6, 2.)
 def trimmed(b, *more): from midtown_east import trimmed as it; return it(b, *more)   # loaded only when needed
 
 
@@ -183,5 +202,5 @@ def worldwide():
 
 def buildings():
     out = []
-    for f in (metlife, seagram, lever, cbs, general_motors, trump, madison550, rockefeller, lincoln, paramount, helmsley, waldorf, chanin, radiator, plaza, new_york_life, metropolitan_life, flatiron, worldwide): b = f(); out.append(b[0] if isinstance(b, tuple) else b)
+    for f in (metlife, seagram, lever, cbs, general_motors, trump, madison550, rockefeller, lincoln, paramount, helmsley, waldorf, chanin, radiator, plaza, new_york_life, metropolitan_life, flatiron, worldwide, general_electric, one_wall_street): b = f(); out.append(b[0] if isinstance(b, tuple) else b)
     return out
