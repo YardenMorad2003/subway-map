@@ -93,6 +93,11 @@ function apart(all) {
     for (const [n, by] of [[i, o], [o, i]]) { if (!walk(marks[by])) continue; const r = covered(n, by); if (!r) continue; const h = marks[n + 4] / 2, front = r[0] + h, back = h - r[1], loss = 2 * h - Math.max(front, back); if (!best || loss < best.loss) best = { n, loss, from: front > back ? -h : r[1], long: Math.max(front, back) }; }
     if (!best) continue; const { n, from, long } = best; if (long < 3 || long < marks[n + 4] * .3) { marks[n + 4] = 0; continue; } const m = from + long / 2; marks[n + 1] += Math.cos(marks[n + 3]) * m; marks[n + 2] += Math.sin(marks[n + 3]) * m; marks[n + 4] = long;
   }
+  // Two crosswalks side by side on one side of a crossing, as where an avenue has a median (Park Avenue at 50th Street): the city's centre lines end twice there. The shorter one goes.
+  for (const i of cross) if (walk(marks[i]) && marks[i + 4]) for (let c = -1; c < 2; c++) for (let d = -1; d < 2; d++) for (const o of net.get(key(marks[i + 1] + c * 24, marks[i + 2] + d * 24)) || []) {
+    if (o <= i || !walk(marks[o]) || !marks[o + 4] || !marks[i + 4] || Math.abs(Math.sin(marks[o + 3] - marks[i + 3])) > .3) continue; const u = Math.cos(marks[i + 3]), v = Math.sin(marks[i + 3]), dx = marks[o + 1] - marks[i + 1], dy = marks[o + 2] - marks[i + 2], along = Math.abs(dx * u + dy * v), beside = Math.abs(dy * u - dx * v), short = Math.min(marks[i + 4], marks[o + 4]);
+    if (beside < (marks[i + 5] + marks[o + 5]) / 2 + 3.5 && (marks[i + 4] + marks[o + 4]) / 2 - along > .6 * short) marks[(marks[o + 4] < marks[i + 4] ? o : i) + 4] = 0;
+  }
   const kept = []; for (let i = 0; i < marks.length; i += 7) if (marks[i + 4]) for (let k = 0; k < 7; k++) kept.push(marks[i + k]); return { ...all, marks: kept };
 }
 
