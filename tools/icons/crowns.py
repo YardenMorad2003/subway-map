@@ -201,6 +201,19 @@ def crowned(all_):
     print(towers, 'tall towers got what stands on their roofs,', sum(len(b.faces) for b in all_) - n, 'faces,', len(OWN), 'styles')
 
 
+ROUND = {'Madison Square Garden': ((-3671.3, 2278.6), ((9, 41.4), (48.4, 45.3), (61.9, 42.5)), 59.)}   # a round roof with steps: its middle on the map; the height of each floor and the radius up to which it reaches; from where on what the scan found is only the raised rim, which is drawn
+
+
+def levels(tops, packed, unzip):
+    """What the scan found on a round roof moves to the floor it stands on, its top stays where it was. The boxes that were laid round pieces of the rim go."""
+    for (x, y), floors, edge in ROUND.values():
+        k = f'{int(x // 2000)}_{int(y // 2000)}'; raw = unzip(tops.get(k, '')) if k in tops else b''
+        if len(raw) < 5: continue
+        n = int(np.frombuffer(raw[:4], '<u4')[0]); b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n).copy(); two = lambda q: b[q].astype(int) | b[q + 1].astype(int) << 8; z, high = two(0) / 10, b[9] / 10
+        far = np.hypot(two(2) / 10 + x // 2000 * 2000 - x, two(4) / 10 + y // 2000 * 2000 - y); mine = (far < floors[-1][0] + 1) & (np.abs(z - np.mean([f[1] for f in floors])) < 4); rim = mine & (z + high > 46) & ((far > edge) | (np.maximum(b[6], b[7]) * .4 > 15))
+        floor = np.select([far < r for r, _ in floors], [f for _, f in floors], floors[-1][1]); top = np.maximum(z + high - floor, .3); b[0], b[1] = (v := np.where(mine, np.round(floor * 10), two(0)).astype(int)) & 255, v >> 8; b[9] = np.where(mine, np.clip(np.round(top * 10), 0, 255), b[9]).astype(np.uint8); tops[k] = packed(np.uint32((~rim).sum()).tobytes() + b[:, ~rim].tobytes())
+
+
 def clear(site):
     """What tools/shapes/on_roofs.py found in the same places goes, and what stands in a pit goes down to its floor. on_roofs.py calls this at its end, build.py too; safe to run again."""
     sys.path.insert(0, HERE + '/../shapes'); from on_roofs import packed, unzip
@@ -213,7 +226,7 @@ def clear(site):
             if kind in 'FD': fans.append(there(shapely.union_all([shapely.Point(*p).buffer(float(w[0]) / 2 + .5) for p in points(w[2:])]).convex_hull))
             elif kind == 'B' and w[0][0] != '+': houses.append((there(shapely.box(*map(float, w[1].split(',')))), float(w[0])))
             elif kind == 'P': pits.append((there(shapely.Polygon(points(w[2:]))), float(w[0]), float(w[1])))
-    gone = down = 0; tree, drums, deep = shapely.STRtree(fans), shapely.STRtree(tanks_), shapely.STRtree([p[0] for p in pits])
+    gone = down = 0; levels(tops, packed, unzip); tree, drums, deep = shapely.STRtree(fans), shapely.STRtree(tanks_), shapely.STRtree([p[0] for p in pits])
     for k, v in tops.items():
         raw = unzip(v); n = int(np.frombuffer(raw[:4], '<u4')[0]); i, j = map(int, k.split('_'))
         if not n: continue

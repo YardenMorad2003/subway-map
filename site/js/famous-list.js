@@ -42,7 +42,7 @@ export const FAMOUS = [
   { name: 'Statue of Liberty', file: 'brooklyn', draw: 'libertyPedestal', x: -7989.9, y: -4524.2, turn: 32.7, r: 66, cut: 47 },
   { name: 'Seagram Building', file: 'brooklyn', draw: 'seagram', x: -1858.9, y: 3153.4, turn: -28.66, r: 66, cut: 147 },
   { name: 'Lever House', file: 'brooklyn', draw: 'leverHouse', x: -1935.5, y: 3287.1, turn: -29.03, r: 44, quiet: [24, 0, 34, 16] },
-  { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100 },
+  { name: 'Madison Square Garden', file: 'brooklyn', draw: 'garden', x: -3666.3, y: 2276.5, turn: -29.24, r: 100, cut: 44.02 },
 ];
 
 /** The walls of a square that front-places.js may put awnings, stoops and scaffolds on (14 numbers each, see city() in shapes.js): not those of famous buildings. */
