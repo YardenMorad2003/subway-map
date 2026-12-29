@@ -2,6 +2,7 @@
 // The data, site/data/g/, comes from tools/streets/pack.py, which describes it. Drawn by streets.js.
 import earcut from '../vendor/earcut.js';
 import { ways } from './life-ways.js';
+import { outside } from './suburb-trees.js';
 import { DOOR, GRILLE, LID, wear } from './road-wear.js';
 
 export const SUNK = .15, CURB = .16;   // metres: how far the road lies below the sidewalk, how wide the curb stone is
@@ -12,10 +13,10 @@ export const quarter = t => (t % 4 >> 1) + (t >> 3) * 2;   // which quarter of t
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, and `bus`, red lanes */
+/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, and `bus`, red lanes; `at`, the square's corner on the map, tells where New York's taxis don't park */
 export function streets(b, pave = {}) {
   const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave), { marks, curbs } = lines(b.slice(8 + ground)), roads = ways(marks, curbs, out);
-  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus), { along: new Float32Array(kerbs(curbs, edges, pave.bus)), ways: roads });
+  return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus), { along: new Float32Array(kerbs(curbs, edges, pave.bus, pave.at)), ways: roads });
 }
 
 /** Whether a place lies in one of the outlines. */
@@ -57,6 +58,13 @@ function surfaces(b, edges, pave) {
   for (let q = 0; q < 4; q++) { const own = drawn.filter(([v]) => quarter(v.t) === q), from = I.length; for (const k of [0, 1]) for (const [tile, lists] of own) put(tile, lists[k], k); quarters.push([from, I.length - from]); }
   for (const k of [2, 3]) for (const [tile, lists] of drawn) put(tile, lists[k], k);
   return { quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles };
+}
+
+/** The outlines of a square's roads alone, each with its holes, in metres from the square's corner. @param b the unpacked bytes of a square */
+export function roads(b) {
+  let at = 8; const out = [], number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v & 1 ? -(v + 1) / 2 : v / 2; };
+  for (let t = 0; t < 16; t++) for (let n = number(); n > 0; n--) { const kind = number(), rings = []; number(); for (let r = number(); r > 0; r--) { const ring = []; let x = t % 4 * TILE, y = Math.floor(t / 4) * TILE; for (let c = number(); c > 0; c--) { x += number() / UNIT; y += number() / UNIT; ring.push(x, y); } rings.push(ring); } if (kind === ROAD) out.push(rings); }
+  return out;
 }
 
 /** Undo the bundles of pack.py: marks as kind, x, y, angle, length, width and start of the dashes; curbs as x, y, angle, length and flags. x and y are the middle. */
@@ -110,7 +118,8 @@ function within(edges, x, y) {
 }
 
 /** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there is made up. */
-function kerbs(curbs, edges, bus = []) {
+function kerbs(curbs, edges, bus = [], at_) {
+  const away = (x, y) => at_ && outside(x + at_[0], y + at_[1]);
   const buses = (x, y) => { for (let i = 0; i < bus.length; i += 4) { const dx = x - bus[i] / 10, dy = y - bus[i + 1] / 10, l = bus[i + 2] / 20; if (dx * dx + dy * dy > l * l + 4) continue; const a = bus[i + 3] / 256 * Math.PI; if (Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < 1.9) return true; } return false; };   // no parking on a bus lane
   const O = [], taken = new Map(), key = (x, y) => Math.floor(x / 6) * 1000 + Math.floor(y / 6);
   /** Room for a car: all of it on the road, and no other car there. */
@@ -124,7 +133,7 @@ function kerbs(curbs, edges, bus = []) {
     if (flags & 1) {
       const busy = .58 + .34 * chance(y, x), in_ = flags & 16 ? 3.6 : 1.12, face = turn + (flags & 8 ? 0 : Math.PI); let at = ends & 1 ? 5.5 + seed * 2 : 2.8;
       for (let k = 0; at < long - (ends & 2 ? 7 : 2.2); k++) {
-        const r = chance(x + k * 3.7, y - k), kind = r < .40 ? SEDAN : r < .83 ? SUV : r < .92 ? VAN : r < .955 ? TRUCK : TAXI, need = kind === TRUCK ? 8.4 : kind === VAN ? 6.9 : 5.9; if (chance(y + k * 1.9, x + k) > busy) { at += 5.7; continue; }
+        const r = chance(x + k * 3.7, y - k), kind = r < .40 ? SEDAN : r < .83 ? SUV : r < .92 ? VAN : r < .955 ? TRUCK : away(x, y) ? SEDAN : TAXI, need = kind === TRUCK ? 8.4 : kind === VAN ? 6.9 : 5.9; if (chance(y + k * 1.9, x + k) > busy) { at += 5.7; continue; }
         const s = at + need / 2 - .4, gap = in_ + (chance(k, x) - .5) * .16; const cx = x + ux * s - nx * gap, cy = y + uy * s - ny * gap; if (s + need / 2 < long && !buses(cx, cy) && free(cx, cy, ux, uy, need / 2 - .7)) O.push(kind, cx, cy, face + (chance(k, y) - .5) * .035, 0); at += need + chance(k + x, y) * .5;
       }
     }
