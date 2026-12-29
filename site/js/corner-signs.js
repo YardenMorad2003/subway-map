@@ -52,7 +52,7 @@ export function unpack(text, { groups, first }) {
     if (level === 2 * HALF) { while (n--) show(x, y); return; } const k = n === 1 ? c.bit(20000 + level) : n < 16 ? c.tree(21000 + 16 * (n + 16 * level), 32 - Math.clz32(n)) : c.even(32 - Math.clz32(n)), bit = 1 << HALF - 1 - (level >> 1);
     if (k) split(k, level + 1, x, y); if (n - k) level % 2 ? split(n - k, level + 1, x, y + bit) : split(n - k, level + 1, x + bit, y);
   };
-  const n = c.even(16); if (n) split(n, 0, 0, 0); return out;
+  const n = c.even(16); if (n) split(n, 0, 0, 0); for (const v of [c.b, c.quick, c.slow]) v.buffer.transfer?.(0); return out;
 }
 
 /** Where the signs of a pole hang: the height of the pole, and for each sign [face, arrow, angle its front faces, height of its middle, metres along it from the pole, metres in front of the pole]. */
