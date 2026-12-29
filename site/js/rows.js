@@ -1,7 +1,7 @@
 // Rows of houses that were built together look built together: one front colour, one colour of the back walls, one style and one number along the row (the number decides lintels, trim, stoops, doors and bays), with an odd one in between that was painted or rebuilt.
 //
 // Two ways to know a row. On record (tools/windows/styles.py: neighbours with the same year, use, width and height; a number from 0 to 31 in site/data/d/), which is strict, because many years in the city's records are guesses.
-// And by eye, here: small houses whose fronts stand in one line and touch, as wide and as high as each other within less than half a metre, with a style for brick or for row houses. That is a guess: such houses were mostly built together, not always.
+// And by eye, here: small houses whose fronts stand in one line and touch, as wide and as high as each other within less than half a metre, both with a style for brick or row houses, or both small houses of the kind that Queens has in rows. That is a guess: such houses were mostly built together, not always.
 // The colour of each front was read house by house from photos from the air or guessed, so a row came out as a patchwork. Here the colour that most houses of a row have wins, if one in three has it; a house whose own colour differs keeps it in one case of four, by chance (at the back, where fewer walls were read from a photo, one of seven).
 // Runs in the worker, as the first step of city() in shapes.js; no data of its own.
 const LIKE = 34, NEAR = 150, FAR2 = 160 * 160;   // decimetres: the grid, and how far the first corners of two neighbours of a row may lie apart (squared)
@@ -22,7 +22,7 @@ export function together(d, palette, kindOf = () => 0) {
   for (let b = 0; b < n; b++) {
     const e = ends[b]; if (!e) continue; const [ax, ay, bx, by, long] = e, kind = kindOf(style[b]);
     for (const [x, y] of [[ax, ay], [bx, by]]) for (let p = -10; p < 11; p += 10) for (let q = -10; q < 11; q += 10) { const l = at.get(key(x + p, y + q)); if (!l) continue; for (const o of l) {
-      const f = ends[o]; if (o === b || Math.abs(f[4] - long) > WIDTH || Math.abs(high[o] - high[b]) > HEIGHT || kindOf(style[o]) > 1 || kind > 1) continue;
+      const f = ends[o]; if (o === b || Math.abs(f[4] - long) > WIDTH || Math.abs(high[o] - high[b]) > HEIGHT || !(kind < 2 ? kindOf(style[o]) < 2 : kind === 5 && kindOf(style[o]) === 5)) continue;
       const touch = Math.min(Math.hypot(f[0] - x, f[1] - y), Math.hypot(f[2] - x, f[3] - y)), cross = ((bx - ax) * (f[3] - f[1]) - (by - ay) * (f[2] - f[0])) / (long * f[4]); if (touch < TOUCH && Math.abs(cross) < .06) lead[find(o)] = find(b);
     } }
     for (const [x, y] of [[ax, ay], [bx, by]]) { const k = key(x, y), l = at.get(k); if (l) l.push(b); else at.set(k, [b]); }

@@ -13,6 +13,7 @@ export const pack = c => c.reduce((s, v, i) => s + round(255 * min(1, max(0, v))
 
 /** For a house of a row, a luck that all houses of the row share, so that a row has one kind of stoop, door, stone and bay; null for a house that stands alone. Rows have the numbers 4, 12, 20 ... (shapes.js), which one house in eight has by chance. */
 export const rowLuck = (seed, sub) => { const no = round(seed * 255); return no % 8 === 4 ? q => luckOf(no * 3.1 + sub * 17.7 + q * 9.1, no * .7 + q * 3.7) : null; };
+const AWNINGS = [[.70, .70, .68], [.70, .70, .68], [.55, .56, .55], [.06, .16, .09], [.20, .09, .05], [.62, .58, .48]];
 const BROWNSTONE = [.155, .083, .060], LIMESTONE = [.44, .40, .33], CREAM = [.60, .56, .48], CONCRETE = [.33, .325, .31], BLUESTONE = [.135, .155, .175], OLD_BRICK = [.27, .115, .075], IRON = [[.012, .012, .013], [.012, .012, .013], [.014, .024, .018]];
 /** What the wall is made of, as facade.js decides it: 0 brick, 1 light stone, 2 brownstone, 3 plaster or paint. */
 const made = v => { const [r, g] = v.lin, warm = g / max(r, .001); return v.grey > .3 ? v.own < .5 ? 1 : 0 : warm > .33 && v.grey < .2 ? 2 : warm < .6 ? 0 : 3; };
@@ -26,7 +27,11 @@ export function plan(v, t) {
   if (!door) { } else if (foot > 0 && !shed && long > 1.7) {
     const out = min(3.7, room - 1.6); if (out >= 2.3 && clear(at - .72, at + .72, out, .5)) { add(heavy ? STONE_STOOP : IRON_STOOP, at, 0, 0, 0, out, 1, 1, own((row || luck)(45) < .45, (row || luck)(46) < .5, 0, luck(47)), stone); deep = out; busy.push([at - 1.1, at + 1.1]); }
     else if (room > 2.7 && long > 5.1 && clear(end ? at - 3.9 : at - .95, end ? at + .95 : at + 3.9, 1.3)) { add(SIDE_STOOP, at, 0, 0, 0, 1, 1, end ? 1 : -1, 0, stone); deep = 1.25; busy.push([end ? at - 3.9 : at - 1, end ? at + 1 : at + 3.9]); }
-  } else if (!foot && room > 1.8 && clear(at - .7, at + .7, .8)) { add(t.STEP, at, 0, 0, 0, 1, 1, 1, luck(3), stone); busy.push([at - .8, at + .8]); deep = .8; }
+  } else if (!foot && room > 1.8 && clear(at - .7, at + .7, .8)) {
+    add(t.STEP, at, 0, 0, 0, 1, 1, 1, luck(3), stone); busy.push([at - .8, at + .8]); deep = .8;
+    // Rows without a high stoop, as Queens and outer Brooklyn have them: owners hung metal awnings over their doors, on some rows most of them did, each in a colour of his own.
+    if (m !== 2 && high > 3.6 && luck(56) < ((row || luck)(57) < .5 ? .68 : .12)) add(t.HOOD, at, 0, 2.72, 0, 1.6, 1, 1, luck(58), pick(AWNINGS, luck(59)));
+  }
   // The door itself, with what stands round it, is drawn even where there was no room for steps.
   const lamp = luck(48) < .62; if (!door) { } else if (foot > 0) add(kind, at, 0, foot, 0, 1, tall, 1.3, own((row || luck)(49) < .5, (row || luck)(50) < .4, lamp, paint), trim); else if (high > 3.4) add(kind === PEDIMENT ? BEAM : kind, at, 0, .3, 0, 1, 2.32, 1.02, own(0, 0, lamp, paint), trim);
 

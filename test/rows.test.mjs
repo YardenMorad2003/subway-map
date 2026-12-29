@@ -16,3 +16,9 @@ test('a house without a row keeps everything', () => {
 });
 
 test('the houses of a row have the same luck, a lone house none', () => { assert.equal(rowLuck(12 / 255, 3)(40), rowLuck(12 / 255, 3)(40)); assert.notEqual(rowLuck(12 / 255, 3)(40), rowLuck(20 / 255, 3)(40)); assert.equal(rowLuck(13 / 255, 3), null); });
+
+test('fire escapes at the back only on houses of four to seven floors that look on a yard', async () => {
+  const { behind, LOW, HIGH } = await import('../site/js/rear.js'), { wallOf, W, ESCAPE } = await import('../site/js/front-places.js'), wall = (high, flag) => { const w = new Float32Array(W); w.set([0, 0, 12, 0, high, 0, 40, flag, 3, 4, 150, 120, 100, 1]); return wallOf(w, 0); }; let tried = 0, hung = 0;
+  for (let q = 0; q < 40; q++) { const w = new Float32Array(W); w.set([q * 20, 0, q * 20 + 12, 0, 16, 0, 40, 0, q, 4, 150, 120, 100, 1]); const v = wallOf(w, 0), out = []; tried++; if (behind(v, (...a) => out.push(a), () => 9, () => false)) { hung++; for (const a of out) if (a[0] === ESCAPE) assert.ok(a[3] >= 2.6 && a[3] + 1.1 <= 16); } assert.equal(behind(v, () => assert.fail(), () => 1, () => false), 0); assert.equal(behind(v, () => assert.fail(), () => 9, () => true), 0); }
+  assert.ok(hung > tried / 2 && hung < tried, `${hung} of ${tried}`); assert.ok(LOW < 16 && HIGH > 16); assert.equal(behind(wall(9, 0), () => assert.fail(), () => 9, () => false), 0); assert.equal(behind(wall(40, 0), () => assert.fail(), () => 9, () => false), 0);
+});
