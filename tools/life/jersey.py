@@ -17,6 +17,7 @@ import shapely
 from shapely.geometry import LineString
 
 CELL, FILES, ALONE = 2000, 6, 64; site = sys.argv[1]; index = json.load(open(site + '/index.json')); streets = json.load(open(site + '/streets.json')); luck = np.random.default_rng(7); city = set(index['g'])
+suburbs = set(json.load(open(site + '/w/index.json'))['cells']) if os.path.exists(site + '/w/index.json') else set()   # there tools/suburbs/far.mjs parks the cars, where the streets near the camera have theirs
 
 
 def looks():
@@ -36,7 +37,7 @@ all_ = [(k, kind, p) for k, kind, p in lines() if len(p) > 1 and abs(p[0, 0]) < 
 P, K, L = [], [], []   # place and direction, row, line
 row = 0
 for n, (k, kind, p) in enumerate(all_):
-    if not kind or k in city: continue
+    if not kind or k in city or k in suburbs: continue
     off = 4.3 if kind == 1 else 2.95
     for (ax, ay), (bx, by) in zip(p, p[1:]):
         l = np.hypot(bx - ax, by - ay)
@@ -51,7 +52,7 @@ a, b = tree.query(shapely.points(P[:, :2]), predicate='dwithin', distance=8.5); 
 P, K, C = P[~bad], K[~bad], C[~bad]; own_look = np.full(len(P), -1)
 if len(sys.argv) > 2:
     TINTS = np.array([[int(t[i:i + 2], 16) for i in (0, 2, 4)] for t in 'e4e6e5 101114 4c5156 a2a7aa 1f3f6c 4c6d92 7f1a1c 2b4a3c 9a8f7c'.split()], float)   # as in site/js/far-cars-data.js
-    q = np.load(sys.argv[2])['cars'].astype(float); c = np.array([f'{i}_{j}' for i, j in np.floor(q[:, :2] / CELL).astype(int)]); here = np.isin(c, C) & ~np.isin(c, [*city]); q, c = q[here], c[here]
+    q = np.load(sys.argv[2])['cars'].astype(float); c = np.array([f'{i}_{j}' for i, j in np.floor(q[:, :2] / CELL).astype(int)]); here = (np.isin(c, C) | np.isin(c, [*suburbs])) & ~np.isin(c, [*city]); q, c = q[here], c[here]
     grey = q[:, 4:7].mean(1, keepdims=True); hue = q[:, 4:7] - grey; hue *= np.clip((np.abs(hue).max(1, keepdims=True) - 11) / 13, 0, 1) * 1.7; own = TINTS.mean(1); tint = (np.sqrt((own[None] - grey) ** 2 + 4.84 * ((TINTS - own[:, None])[None] - hue[:, None]) ** 2 @ np.ones(3)) * .75 + luck.random((len(q), len(TINTS))) * 14).argmin(1); shape_ = luck.choice(3, len(q), p=[.46, .47, .07])
     P = np.concatenate([P, np.stack([*q[:, :3].T, np.where(luck.random(len(q)) < .5, 1., -1.), np.zeros(len(q))], 1)]); K = np.concatenate([K, row + np.arange(len(q))]); C = np.concatenate([C, c]); own_look = np.concatenate([own_look, tint + 12 * shape_]); print(len(q), 'cars in parking lots')
 files = collections.defaultdict(dict); total = 0
