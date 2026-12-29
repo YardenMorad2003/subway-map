@@ -8,6 +8,7 @@ import { shared } from './railway.js';
 import { MADE, TILE } from './bridge-shapes.js';
 import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
+import { drawnOnce } from './unpack.js';
 import { SUNK } from './street-shapes.js';
 import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
@@ -90,7 +91,7 @@ function lightMaterial(uReal) {
 function board(signs) {
   if (typeof document === 'undefined') return null; const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1536 }), g = c.getContext('2d'); g.fillStyle = '#0f5b38'; g.fillRect(0, 0, 1024, 1536); g.textAlign = 'center'; g.textBaseline = 'middle';
   signs.forEach((t, k) => { if (!t || k > 127) return; const x = k % 8 * 128, y = floor(k / 8) * 96, [n, road] = t.split('|'); g.fillStyle = '#0f5b38'; g.fillRect(x, y, 128, 96); g.strokeStyle = '#e9ece8'; g.lineWidth = 3; g.strokeRect(x + 4, y + 4, 120, 88); g.fillStyle = '#eef0ec'; g.font = 'bold 26px "Helvetica Neue", Arial, sans-serif'; g.fillText('EXIT', x + 64, y + 26); g.font = 'bold 42px "Helvetica Neue", Arial, sans-serif'; g.fillText(n, x + 64, y + 63, 110); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return drawnOnce(t);
 }
 
 /** A path without the points that lie within a metre of the line between their neighbours. */

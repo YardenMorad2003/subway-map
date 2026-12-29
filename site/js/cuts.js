@@ -8,6 +8,7 @@
 // Measured: where the cuts are, how deep, how wide their floors and how far their slopes reach (see cuts.py). Made up: walls of concrete with a low wall on top (many have fences), steel girder bridges, their width,
 // the mouths of tunnels, and that a cut is at least 5.2 m deep.
 import * as THREE from 'three';
+import { lean } from './bytes.js';
 
 const { min, max, abs, hypot, ceil } = Math;
 const FLOOR = 0, WALL = 1, SLOPE = 2, BRIDGE = 3, PORTAL = 4, PARAPET = 5, PLATFORM = 6, UNDER = 7, ROAD = 8, RAIL = 0, HIGHWAY = 2;
@@ -67,7 +68,7 @@ class Faces {
   }
   geometry(plain = false) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.p), 3)); if (!plain) { g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, v => Math.round(v * 127)), 3, true)); g.setAttribute('at', new THREE.BufferAttribute(Float32Array.from(this.a), 4)); g.setAttribute('road', new THREE.BufferAttribute(Float32Array.from(this.r), 4)); }
-    g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); return g;
+    g.setIndex(new THREE.BufferAttribute(this.p.length / 3 > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), 1)); g.computeBoundingSphere(); return lean(g);   // the lists go back as soon as the graphics card has them
   }
 }
 

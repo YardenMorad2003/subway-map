@@ -12,4 +12,6 @@ export const opened = (url, width, height, work) => inTurn(url, async file => {
   try { return await work(image, c.getContext('2d', { willReadFrequently: true })); } finally { image.close(); c.width = c.height = 0; }
 });
 /** A stack of pictures for the graphics card. Once it is there, its numbers are forgotten here. */
+/** A picture drawn on the page that never changes again: once the graphics card has it, its drawing board is given back (a board of 1,024 by 1,536 is 6 MB). */
+export const drawnOnce = t => { t.onUpdate = () => { const c = t.image; if (c) c.width = c.height = 0; t.onUpdate = null; }; return t; };
 export const handOver = t => { t.onUpdate = () => { free(t.image.data); t.image.data = null; t.onUpdate = null; }; t.needsUpdate = true; return t; };
