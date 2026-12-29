@@ -49,10 +49,11 @@ def main(site, *found):
     near = shapely.STRtree(boxes).query(shapely.points(x, y), 'dwithin', distance=6.5)[0]; print(int(stay[np.unique(near)].sum()), 'beside trailers and buses'); stay[near] = False
     a, x, y, turn, rgb = a[stay], x[stay], y[stay], turn[stay], rgb[stay]; n = len(a); paint = np.array(json.loads(subprocess.run(['node', '--input-type=module', '-e', PAINTS, os.path.abspath(os.path.join(site, '..'))], capture_output=True, text=True, check=True).stdout), float)
     yellow = (rgb[:, 0] > 140) & (rgb[:, 1] > 95) & (rgb[:, 2] < rgb[:, 1] * .62); lot = luck.random(n); bright = rgb.mean(1); kind = np.where(yellow, 13, np.where(lot < .44, 9, np.where(lot < np.where(bright > 175, .86, .97), 10, 11)))
-    grey = rgb.mean(1, keepdims=True); want = np.clip(grey + (rgb - grey) * 1.5, 0, 255); seed = np.zeros(n, int)   # a photo from a plane is paler than the paint
+    grey = rgb.mean(1, keepdims=True); hue = rgb - grey; deep = np.abs(hue).max(1, keepdims=True); hue *= np.clip((deep - 11) / 13, 0, 1) * 1.7   # a photo from a plane is paler than the paint, and a faint tint is only its light
+    seed = np.zeros(n, int); apart = lambda c: np.concatenate([c.mean(-1, keepdims=True), (c - c.mean(-1, keepdims=True)) * 2.2], -1); paint = apart(paint); want = np.concatenate([grey, hue * 2.2], 1)   # a wrong colour is worse than a wrong shade
     for k in range(9, 14):
         q = np.flatnonzero(kind == k)
-        for part in np.array_split(q, len(q) // 20000 + 1): d = np.linalg.norm(paint[k - 9][None] - want[part][:, None], axis=2) + luck.random((len(part), 256)) * 14; seed[part] = d.argmin(1)
+        for part in np.array_split(q, len(q) // 20000 + 1): d = np.linalg.norm(paint[k - 9][None] - want[part][:, None], axis=2) * .75 + luck.random((len(part), 256)) * 14; seed[part] = d.argmin(1)
     turn = turn + np.pi * (luck.random(n) < .5); i, j = np.floor(x / SIDE).astype(int), np.floor(y / SIDE).astype(int); two = lambda v, w: np.clip((v / SIDE - w) * 65536, 0, 65535).astype(int); X, Y = two(x, i), two(y, j); T = np.round(turn / (2 * math.pi) * 256).astype(int) % 256
     index = json.load(open(site + '/index.json')); new = collections.defaultdict(list); files = {}
     for q in np.lexsort((Y, X >> 11, kind)): new[f'{i[q]}_{j[q]}'].append((kind[q], seed[q], X[q] & 255, X[q] >> 8, Y[q] & 255, Y[q] >> 8, T[q], 2))

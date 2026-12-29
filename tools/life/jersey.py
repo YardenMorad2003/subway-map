@@ -52,7 +52,7 @@ P, K, C = P[~bad], K[~bad], C[~bad]; own_look = np.full(len(P), -1)
 if len(sys.argv) > 2:
     TINTS = np.array([[int(t[i:i + 2], 16) for i in (0, 2, 4)] for t in 'e4e6e5 101114 4c5156 a2a7aa 1f3f6c 4c6d92 7f1a1c 2b4a3c 9a8f7c'.split()], float)   # as in site/js/far-cars-data.js
     q = np.load(sys.argv[2])['cars'].astype(float); c = np.array([f'{i}_{j}' for i, j in np.floor(q[:, :2] / CELL).astype(int)]); here = np.isin(c, C) & ~np.isin(c, [*city]); q, c = q[here], c[here]
-    grey = q[:, 4:7].mean(1, keepdims=True); tint = (np.linalg.norm(TINTS[None] - (grey + (q[:, 4:7] - grey) * 1.5)[:, None], axis=2) + luck.random((len(q), len(TINTS))) * 14).argmin(1); shape_ = luck.choice(3, len(q), p=[.46, .47, .07])
+    grey = q[:, 4:7].mean(1, keepdims=True); hue = q[:, 4:7] - grey; hue *= np.clip((np.abs(hue).max(1, keepdims=True) - 11) / 13, 0, 1) * 1.7; own = TINTS.mean(1); tint = (np.sqrt((own[None] - grey) ** 2 + 4.84 * ((TINTS - own[:, None])[None] - hue[:, None]) ** 2 @ np.ones(3)) * .75 + luck.random((len(q), len(TINTS))) * 14).argmin(1); shape_ = luck.choice(3, len(q), p=[.46, .47, .07])
     P = np.concatenate([P, np.stack([*q[:, :3].T, np.where(luck.random(len(q)) < .5, 1., -1.), np.zeros(len(q))], 1)]); K = np.concatenate([K, row + np.arange(len(q))]); C = np.concatenate([C, c]); own_look = np.concatenate([own_look, tint + 12 * shape_]); print(len(q), 'cars in parking lots')
 files = collections.defaultdict(dict); total = 0
 two = lambda v: (lambda t: (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())(np.asarray(v).astype(int)); one = lambda v: np.asarray(v).astype(np.uint8).tobytes()
