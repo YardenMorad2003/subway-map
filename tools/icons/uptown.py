@@ -70,7 +70,8 @@ def e77_255():
     b = start('255 East 77th Street'); (_, w), = walls(b.name)[0]; c = dull('d6cdbf'); s = solid(c, 0, .02); dark = solid('30373c', .4, .04)
     b.prism(b.lot, 0, 24, w); b.prism(box(-12.5, -19.4, 15.5, 14), 24, 46, w)
     for x0, y0, x1, y1, lo, hi in ((-9.5, -18.6, 15, 9.5, 46, 101), (-8, -17.4, 13.8, 8, 101, 110), (-6.4, -16, 12.4, 6.6, 110, 119), (-4.6, -14.4, 10.8, 5, 119, 127), (-2.8, -12.8, 9.2, 3.2, 127, 134), (-.6, -10.4, 7, 1, 134, 141), (1.2, -8.6, 5.2, -.8, 141, 146.9)): b.prism(box(x0, y0, x1, y1), lo, hi, w if hi < 135 else s)
-    arches(b, (15.5, -19.4), (15.5, 14), 5, 37, 3.4, 7.5, dark); arches(b, (-12.5, -19.4), (15.5, -19.4), 4, 37, 3.4, 7.5, dark); arches(b, (15.5, 14), (-12.5, 14), 4, 37, 3.4, 7.5, dark); arches(b, (16, -19.4), (16, 19.5), 6, 12, 3.4, 7.5, dark)
+    arches(b, (15.5, -19.4), (15.5, 14), 5, 37, 3.4, 7.5, dark); arches(b, (-12.5, -19.4), (15.5, -19.4), 4, 37, 3.4, 7.5, dark); arches(b, (15.5, 14), (-12.5, 14), 4, 37, 3.4, 7.5, dark)
+    p, q = max(zip(b.lot, np.roll(b.lot, -1, 0)), key=lambda e: (e[0] + e[1])[0] * (abs(e[1] - e[0])[1] > 15)); arches(b, *sorted((p, q), key=lambda v: v[1]), 6, 12, 3.4, 7.5, dark, out=.1)   # the avenue's side of the lot lies a little askew: an arch laid along a straight line sank into the wall by half
     return b
 
 
