@@ -160,7 +160,7 @@ export class Tracks {
     floored(this.ground.material); this.ground.renderOrder = -10;
     this.lines = new THREE.Mesh(this.ground.geometry, floored(ribbonMaterial({ track: true, min: 1900, lines: true }))); this.lines.renderOrder = -10; this.lines.frustumCulled = false; this.lines.visible = false;   // in the streets: see sink()
     yield; this.deck = ribbon(high, ribbonMaterial({ track: true, min: 1900, lift: .05, up: this.viaduct.gone })); this.deck.renderOrder = -9.5;   // before the highlighted line
-    yield; this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group()); yield; this.tiled = []; for (const v of [[this.ground, 1500, true], [this.deck, 1500, true], [this.side, 700]]) { this.tiled.push(new Tiled(...v)); yield; } this.lines.material = [this.lines.material];
+    yield; this.object.add(this.ground, this.lines, this.deck, this.sides(walls), this.piers = new THREE.Group()); yield; this.tiled = []; for (const v of [[this.ground, 1500, true], [this.deck, 1500, true], [this.side, 700]]) { this.tiled.push(Object.assign(new Tiled(...v), { bridge: 900 })); yield; } this.lines.material = [this.lines.material];
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = this.concrete; box.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(72).fill(1), 3)); const at = new THREE.Matrix4(), p = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color(), e = at.elements;
     for (const list of posts.values()) {
       const n = list.length / 10, m = new THREE.InstancedMesh(box, mat, n), round = [Infinity, Infinity, -Infinity, -Infinity, 0]; for (let i = 0; i < n; i++) {
@@ -210,7 +210,7 @@ export class Tracks {
     const { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), x = camera.position.x, y = -camera.position.z, up = camera.position.y, far = 3000 + D, hole = this.viaduct.gone.value, [ground, deck, side] = this.tiled;
     const sees = (b, far, more = 0) => { const d = gap(b, x, y), wide = more && more + d * .006; return d < far && within(planes, b[0] - wide, b[1] - wide, b[2] + wide, b[3] + wide, b[4]) && !(D < 1500 && cover?.box(b[0] - wide, b[1] - wide, b[2] + wide, b[3] + wide, b[4])); };   // lines grow wider with the distance
     const inside = b => hole > 0 && Math.hypot(Math.max(Math.abs(b[0] - x), Math.abs(b[2] - x)), Math.max(Math.abs(b[1] - y), Math.abs(b[3] - y)), up) < hole;   // there viaduct.js draws the line
-    ground.pick(b => sees(b, 1e9, 14)); deck.pick(b => !inside(b) && sees(b, 1e9, 14)); side.pick(b => !inside(b) && sees(b, D < 9000 ? far * 1.6 : 1e9)); if (this.piers.visible) for (const m of this.piers.children) m.visible = !inside(m.userData.box) && sees(m.userData.box, far);
+    ground.pick(b => sees(b, 1e9, 14)); deck.pick(b => sees(b, 1e9, 14), inside); side.pick(b => sees(b, D < 9000 ? far * 1.6 : 1e9), inside); if (this.piers.visible) for (const m of this.piers.children) m.visible = !inside(m.userData.box) && sees(m.userData.box, far);
   }
   /** Before each shadow map: all that can throw a shadow into it. */
   shade({ planes }) { const sees = b => within(planes, b[0], b[1], b[2], b[3], b[4]); if (this.side.castShadow) this.tiled[2].pick(sees); for (const m of this.piers.children) m.visible = sees(m.userData.box); }

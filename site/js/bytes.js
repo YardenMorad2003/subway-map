@@ -13,7 +13,7 @@ export function bytes(text) {
 /** Gives the memory of a list back at once, for lists that nobody reads any more. Otherwise Safari keeps it until it next clears up everything, which can be 200 MB later. */
 export const free = list => { const b = list?.buffer; if (b?.transfer && !b.detached && b.byteLength === list.byteLength) b.transfer(0); };
 /** A list of shapes that is let go of as soon as the graphics card has it. */
-export const once = a => a.onUpload(function () { free(this.array); this.array = null; });
+export const once = a => { a.lean = true; return a.onUpload(function () { free(this.array); this.array = null; }); };
 /** The same for all lists of a geometry, once it is known how large it is, which three.js would ask too late. */
 export const lean = g => { if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [g.index, ...Object.values(g.attributes)]) if (a) once(a); return g; };
 
