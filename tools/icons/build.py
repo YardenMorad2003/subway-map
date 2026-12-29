@@ -68,8 +68,8 @@ ALIKE = [.4, .2, 1e-9, 1e-9, *[.06] * 4, *[.028] * 3, .15, *[.045] * 3, .06, *[.
 
 
 def thrifty(all_, base, most=150):
-    """The table of styles has room for 8,192 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too."""
-    first, last = base['first'], base['first'] + len(base['kinds']); part = lambda s: (0, '') if s < first else (1, base['kinds'][s - first]) if s < last else (2, ''); area, there = {}, set()
+    """The table of styles has room for 8,192 rows. The walls, ground floors and parapets of buildings marked `thrifty` therefore take the row of one that looks the same, if there is one, the largest walls first; if more than `most` new rows are left, looks a little further apart count as the same too. Brick stays brick: icons.js takes walls for that by how red they are."""
+    first, last = base['first'], base['first'] + len(base['kinds']); part = lambda s: ((0, '') if s < first else (1, base['kinds'][s - first]) if s < last else (2, '')) + (STYLES[s][9] < .55 * STYLES[s][8],); area, there = {}, set()
     for b in all_:
         for s, p in b.faces:
             if not getattr(b, 'thrifty', False): there.add(int(s))
