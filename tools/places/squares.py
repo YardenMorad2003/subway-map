@@ -523,9 +523,9 @@ def memorial_paving(s):
     for c in pools: u, v = (c - o) @ e, (c - o) @ f; g = g.difference(shapely.box(u - H, v - H, u + H, v + H))
     for a, b in zip([-999] + cuts, cuts + [999]):
         for piece in shapely.get_parts(g.intersection(shapely.box(a, -999, b, 999))):
-            if piece.geom_type == 'Polygon' and piece.area > 1: s.face([(*(e * x + f * y), .05) for x, y in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], stone)
+            if piece.geom_type == 'Polygon' and piece.area > 1: s.face([(*(e * x + f * y), .12) for x, y in np.array(shapely.geometry.polygon.orient(piece).exterior.coords)[:-1]], stone)
     oculus = np.array([(-5229.5, -2006.6), (-5218.4, -1994.1), (-5115.3, -2037.3), (-5125.1, -2061.0), (-5150.1, -2098.6), (-5249.0, -2069.3)]) - o
-    s.face([(*p, .05) for p in oculus][::-1], stone)
+    s.face([(*p, .12) for p in oculus][::-1], stone)
 
 def atlas_base(q): s = Solid(); s.block(4.2, 4.2, 0, .3, DARK); s.loft([[(-1.5, -1.5, .3), (1.5, -1.5, .3), (1.5, 1.5, .3), (-1.5, 1.5, .3)], [(-1.0, -1.0, 4.2), (1.0, -1.0, 4.2), (1.0, 1.0, 4.2), (-1.0, 1.0, 4.2)]], GREY, 'b'); return s
 def holley(q): s = Solid(); s.block(4.6, 3.2, 0, .2, LIME); s.block(3.2, 1.2, .2, .9, LIME); pedestal(s, .8, .75, 2.1, LIME, .7, panel=q < 1, k=.6); [(s.block(.4, .5, .9, 1.9, LIME, e * 1.3, 0), s.block(.6, .25, .9, 1.6, LIME, e * .8, 0), s.moulded(.4, .5, [(0, 1.85), (.08, 1.95), (.08, 2.05)], LIME, e * 1.3, 0)) for e in (-1, 1)]; return s
