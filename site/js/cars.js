@@ -64,7 +64,7 @@ export class Fleet {
   }
   start() { this.missing = false; this.late = []; for (const own of this.models) if (own) for (const m of own) if (m) m.n = m.all = 0; }
   /** Put a car into the list of a form. `write` fills in its own numbers at a place of the list. */
-  add(model, form, write) { const m = this.form(model, form); if (!m) return; if (m.n < m.most) write(m.lists, m.n++); if (m !== this.models[model][2]) this.late.push(model, write); }
+  add(model, form, write) { let m = this.form(model, form); while (m && m.n >= m.most && form < 2) m = this.form(model, ++form); if (!m) return; if (m.n < m.most) write(m.lists, m.n++); if (m !== this.models[model][2]) this.late.push(model, write); }
   /** Send the lists off. The nearer cars come once more behind the rough ones, for their shadows. */
   end(ox, oz) {
     let faces = 0; const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }; for (const own of this.models) if (own?.[2]) own[2].all = own[2].n; for (let i = 0; i < this.late.length; i += 2) { const m = this.form(this.late[i], this.small ? 3 : 2); if (m && m.all < m.most) this.late[i + 1](m.lists, m.all++); }

@@ -109,7 +109,7 @@ def gothic(name, wall, trim, bay=3.4, floor=4., x=(.24, .76), y=(.18, .8)): retu
 
 def chapel():
     """St. Paul's Chapel: a cross of brick under a dome of olive tile, sixteen windows round the drum."""
-    b = lot("St. Paul's Chapel, Columbia", 1084464); w = look('chapel', wall=BRICK, sill=STONE, glass='3a3a38', bay=4.4, floor=9, x=(.3, .7), y=(.3, .8), gloss=.4, vary=.6, deep=.5); t, tile = solid(STONE), solid('83866f')
+    b = lot("St. Paul's Chapel, Columbia", 1084464); w = look('chapel', wall=BRICK, sill=STONE, glass='3a3a38', bay=4.4, floor=9, x=(.3, .7), y=(.3, .8), gloss=.4, vary=.6, deep=.5); t, tile = solid(STONE), solid('8fa08e')
     b.prism(box(-15.6, -9, 17, 8.4), 0, 14.6, w); range_(b, (-15.6, -5.8, 17, 5.6), 16.4, 18.6, w, 'x', tile); range_(b, (-6, -12.4, 6.4, 12.8), 16.4, 18.6, w, 'y', tile); b.prism([(17, -5.6), (20.6, -4.4), (22.8, -1.6), (22.8, 1.4), (20.6, 4.2), (17, 5.4)], 0, 15.6, w)
     b.prism(box(-20.4, -9, -15.6, 9), 11.4, 14.4, t, t, floor=t); b.prism(box(-15.8, -9, -15.4, 9), 0, 11.4, solid('4a4540')); [b.prism(circle(-19.4, y, .8, 8), 0, 11.4, t, False) for y in (-5.6, -1.9, 1.9, 5.6)]; [b.prism(box(-20.4, y - 1, -15.6, y + 1), 0, 11.4, w, False) for y in (-8, 8)]
     b.prism(circle(0, 0, 9, 16), 16, 24.4, look('chapel drum', wall=BRICK, sill=STONE, glass='3a3a38', bay=3.5, floor=8.4, x=(.24, .76), y=(.3, .84), gloss=.4, deep=.5), False); b.loft([(24.4, circle(0, 0, 9.6, 16)), (27.4, circle(0, 0, 8.6, 16)), (30.6, circle(0, 0, 6.2, 16)), (32.8, circle(0, 0, 3.2, 16)), (33.6, circle(0, 0, 1.1, 16))], tile); b.prism(circle(0, 0, 1.1, 8), 33.4, 35.3, t, t); return [b]

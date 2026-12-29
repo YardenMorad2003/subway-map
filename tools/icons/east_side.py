@@ -355,7 +355,7 @@ def armory():
 
 
 def gracie():
-    b = at('Gracie Mansion, East End Avenue at 88th Street', 586.7, 5120.8); w, t, d, r = solid(BRICK[3]), solid(WHITE), solid(DARK, .2), solid('565a5c'); m = lambda *q: np.array([(x * .773 + y * .635, y * .773 - x * .635) for x, y in q])   # its own axes, turned out of the grid
+    b = at('Gracie Mansion, East End Avenue at 88th Street', 586.7, 5120.8); w, t, d, r = solid('cabd95'), solid('d2d0c8'), solid(DARK, .2), solid('565a5c'); m = lambda *q: np.array([(x * .773 + y * .635, y * .773 - x * .635) for x, y in q])   # its own axes, turned out of the grid
     main, wing = m((-10.8, -.9), (12, -.9), (12, 14.4), (-10.8, 14.4)), m((-10.7, -21.8), (4.9, -21.8), (4.9, -1), (-10.7, -1))
     for o, h in ((main, 9.2), (wing, 7.4)):
         c = o.mean(0); b.prism(o, 0, h, w, None); b.loft([(h + .02, (o - c) * .94 + c), (h + 1.8, (o - c) * .45 + c)], r, r)

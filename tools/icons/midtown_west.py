@@ -341,7 +341,7 @@ def four_times_square():
 def one_penn():
     """One Penn Plaza, Kahn & Jacobs, 1972: 57 floors of solar grey glass and dark bronze aluminium, nearly black from afar, tapering in two steps, with a big light figure 1 near the top. On which sides the figure stands is a guess."""
     wall = strong('penn1', '35302d', '1b1d1f', '2b2623', bay=1.45, floor=3.72, kind='bands', x=(.08, .92), y=(.40, .97), gloss=.35, vary=.7); figure = strong('penn1 figure', 'cfe6ee', kind='solid', night=1.2)
-    gravel = look('penn1 gravel', '948b7b', kind='solid'); b = modelled('One Penn Plaza', 1014387, lambda z, n, c, lo, hi, a: (gravel if a > 60 and z < 215 else None) if abs(n[2]) > .6 else wall, least=1.5)   # pale gravel on the lower roofs, as on the city's aerial photo of 2024
+    gravel = look('penn1 gravel', '908a80', kind='solid'); b = modelled('One Penn Plaza', 1014387, lambda z, n, c, lo, hi, a: (gravel if a > 60 and z < 215 else None) if abs(n[2]) > .6 else wall, least=1.5)   # pale gravel on the lower roofs, as on the city's aerial photo of 2024
     write(b, '1', (13.4, -16.1), (1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (-54.5, 16.5), (-1, 0), 200.5, 7.5, figure, 1.3); write(b, '1', (23.1, -3), (0, 1), 200.8, 7.5, figure, 1.3); return b
 
 
@@ -601,7 +601,7 @@ def farley():
     glass = style('moynihan glass', '565b5b', kind='solid'); truss = style('moynihan truss', '8e9391', kind='solid')   # where the glass roofs lie: the city's aerial photo of 2024; their curve and height by eye (the hall is 92 feet high)
     pillow(b, 38.2, 84.6, -34, 34, 21, 7.4, 4, glass, truss); pillow(b, -7, 11.2, -13, 44.6, 20, 7, 1, glass, truss, long=False); pillow(b, -80.2, -44.8, -7.2, 7, 36.2, 1.4, 1, glass, truss)
     # the roofs as rebuilt by 2021: a white skin and machines on the western half, dark metal slopes round the hall, terraces with beds along the edge; places from the same photo, heights of the machines by eye
-    skin, metal, grey, slab, bed = (look(n, c, kind='solid') for n, c in (('moynihan skin', 'b4b1a6'), ('moynihan metal', '4c4a4d'), ('moynihan machines', '8b8d8b'), ('moynihan slabs', '918778'), ('moynihan beds', '635844')))
+    skin, metal, grey, slab, bed = (look(n, c, kind='solid') for n, c in (('moynihan skin', 'b4b1a6'), ('moynihan metal', '4c4a4d'), ('moynihan machines', '8b8d8b'), ('moynihan slabs', '8e8778'), ('moynihan beds', '635844')))
     b.faces = [(NAMES[skin if z in (31., 38.5, 32., 36.5) else slab], p) if not s and np.ptp(p[:, 2]) < .3 and (z := round(float(p[0, 2]), 1)) in (27., 31., 32., 36.5, 38.5) else (s, p) for s, p in b.faces]
     b.loft([(28.2, [(18.9, -43.9), (101.6, -43.9), (101.6, 43.9), (18.9, 43.9)]), (32.05, [(23.7, -39.4), (97.4, -39.4), (97.4, 39.6), (23.7, 39.6)])], metal)
     for y0, y1 in ((-39.4, -34.9), (34.9, 39.6)): b.flat([(37.8, y0), (89.2, y0), (89.2, y1), (37.8, y1)], 32.05, metal)
@@ -752,7 +752,7 @@ def one_high_line():
 
 # ---- the lofts, hotels, housing and warehouses between the towers ----
 
-TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='775b50', rust='82695a', orange='a2825f', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
+TONES = dict(sand='b1a694', buff='a39783', tan='948675', brown='766353', greybrown='837a6d', grey='a19d94', red='775b50', rust='82695a', orange='a08168', pink='a48f82', white='c9c6be', lime='b2ada1', dark='524b46', terrace='85625a', steel='8d979b')   # brick and stone as they are on a street, .07 (dark) to .56 (white glazed brick) of the light, with a little less colour than in the hand, because the map's low sun adds some
 PLANS = dict(   # how the windows sit in the wall. sill: how light the wall between two floors is against the piers
     loft=dict(bay=1.75, floor=3.7, x=(.13, .87), y=(.32, .80), every=3, thick=.34, deep=.3, gloss=.55, vary=.9, sill=.95),   # Garment District, 1920s: three windows between piers
     store=dict(bay=1.9, floor=4.15, x=(.07, .93), y=(.25, .83), every=3, thick=.3, deep=.45, gloss=.6, vary=.8, sill=.95),   # stores and lofts before 1915: wide panes
@@ -920,10 +920,10 @@ def pitched(b):
 def mcalpin(b):
     """Red tiles along the light courts and 33rd Street on the roof of the Hotel McAlpin; their places are on the city's aerial photo of 2016, their slope is a guess."""
     if not b.name.startswith('Herald Towers'): return b
-    tile = look('pitched 8f5140', '8f5140', kind='solid'); z = max(p[:, 2].max() for _, p in b.faces if np.ptp(p[:, 2]) < .2 and shapely.Polygon(p[:, :2]).area > 300)
+    tile = look('mcalpin tiles', '7a4439', kind='solid'); z = max(p[:, 2].max() for _, p in b.faces if np.ptp(p[:, 2]) < .2 and shapely.Polygon(p[:, :2]).area > 300)
     for (x0, y0), (x1, y1), side in (((-3187., 2165.3), (-3161.1, 2150.8), 1), ((-3192.6, 2154.1), (-3164.6, 2138.4), -1), ((-3198.9, 2117.7), (-3175.1, 2104.4), 1)):
         a, c = ((np.array(v) - (b.x, b.y)) @ b.R.T for v in ((x0, y0), (x1, y1))); u = (c - a) / np.hypot(*(c - a)); n = np.array([-u[1], u[0]]) * side; e, f = a + n * 2.6, c + n * 2.6
-        b.face([(*a, z + .3), (*c, z + .3), (*f, z + 3), (*e, z + 3)][::side], tile); b.face([(*e, z + 3), (*f, z + 3), (*f, z), (*e, z)][::side], tile)
+        b.face([(*a, z + .3), (*c, z + .3), (*f, z + 2.2), (*e, z + 2.2)][::side], tile); b.face([(*e, z + 2.2), (*f, z + 2.2), (*f, z), (*e, z)][::side], tile)
     return b
 
 
@@ -992,7 +992,12 @@ def west_34th_255():
     """The hotel at 255 West 34th Street, Stonehill Taylor, topped out in 2023: a slim slab whose upper part reaches out over its neighbour, with windows in frames that stand out from the wall. Outline and height are the city's and volunteers'; the grey of the frames, the pale blank side in the west and where the overhang begins are guesses."""
     wall = strong('west 34th 255', '6e6c69', '1d2327', '5a5855', bay=3.4, floor=3.3, x=(.12, .88), y=(.1, .88), deep=.45, gloss=.8, vary=.9); blank = strong('west 34th 255 side', '8f8b84', kind='solid'); b = Building('255 West 34th Street', -3580., 2450., GRID)
     b.prism([(8.3, 13.4), (-9.5, 13.4), (-9.5, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 0, 30, wall); b.prism([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 30, 122, lambda a: blank if 170 < a < 190 else wall, False, floor=blank); b.flat([(8.3, 13.4), (-16.6, 13.4), (-16.6, -9.3), (-.3, -9.3), (-.3, -16.4), (8.3, -16.4)], 121, look('new roof', '96928a', kind='solid'))
-    b.box(-6, 4, 9, 9, 121, 125.5, blank, blank); return b
+    b.box(-6, 4, 9, 9, 121, 125.5, blank, blank); panel, metal = look('west 34th 255 panel', '827e77', kind='solid'), look('new roof metal', '7f8283', kind='solid')
+    for i in range(9):   # the blank side in large plates of two greys, and machines on the roof: made up
+        for j in range(3):
+            if (i * 5 + j * 7) % 4 < 2: y, z = -9.3 + j * 7.57, 30.2 + i * 10.2; b.face([(-16.64, y + 7.5, z), (-16.64, y, z), (-16.64, y, z + 10), (-16.64, y + 7.5, z + 10)], panel)
+    for x, y, w, d, h in ((3.4, 6.5, 5, 8, 2.8), (4, -11, 4.5, 6, 2.2), (-12.5, -5, 3, 4, 1.6), (-13, 10, 4, 2.4, 1.8)): b.box(x, y, w, d, 121, 121 + h, metal, metal)
+    return b
 
 
 def the_cortland():
