@@ -396,6 +396,7 @@ NEXT = {
     **each('tan-brown brick', plain(T_BROWN), 'Warbasse Houses', 'Spring Creek Towers', '112 Christopher Avenue'),
     **each('tan to orange brick', plain(T_ORANGE), 'Lafayette Gardens', 'Farragut Houses', '3202 Neptune Avenue'),
     **each('tan to orange brick with balconies', decks(T_ORANGE), 'Willoughby Walk (185 Hall Street)', 'Willoughby Walk (215 Willoughby Avenue)', 'Willoughby Walk (195 Willoughby Avenue)', '2949 West 28th Street'),
+    **each('tan to orange brick, windows in pairs, balconies up the middle of the fronts (Forest Hills, job 201)', masonry(T_ORANGE, 4.4, None, n=2, win=1.25, gap=.4, y=(.28, .78), sill='b9b5a8', deep=.3), '110-20 71st Road', '110-50 71st Road'),
     **each('orange-tan brick in a frame of concrete', masonry(T_ORANGE, 4.2, None, n=2, win=1.3, gap=.5, y=(.3, .78), sill=C_GREY, deep=.3), 'Atlantic Terminal Houses, 487 Carlton Avenue'),
     **each('tan brick', plain('a08f73'), '28 Belmont Avenue', '7 Hegeman Avenue', 'Independence Towers', 'Van Dyke Houses'),
     **each('tan brick with balconies', decks('a08f73'), 'Kennedy House, 110-17 Queens Boulevard', '500 Brightwater Court', '341 10th Street'),
