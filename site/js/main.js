@@ -7,7 +7,7 @@ import { Live } from './live.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
 import { City } from './city.js';
-import { TwoShadows, mood, setLight } from './light.js';
+import { TwoShadows, mood, setLight, blueness } from './light.js';
 import { pave } from './above.js';
 import { OpenSky } from './open-sky.js';
 import { develop } from './picture.js';
@@ -88,7 +88,7 @@ function daylight(now) {
 /** Colour sun, sky and air: even and pale in the plain look, by the hour in the realistic one. */
 function shine(D, ms, dt) {
   const k = city.earth.amount, a = S.plain, b = S.mood, blend = (to, name) => to.copy(a[name]).lerp(b[name], k), low = S.day > .1 && S.up < .42 ? .23 + .19 * Math.max(S.up, 0) / .42 : Math.max(S.up, .42);   // a sun lower than that would leave all streets in shade
-  blend(scene.fog.color, 'air'); scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); { const c = sky.color, grey = c.r * .3 + c.g * .59 + c.b * .11, calm_ = k * (.6 + .1 * THREE.MathUtils.smoothstep(D, 60, 320)) * THREE.MathUtils.smoothstep(S.up, .02, .25); c.setRGB(c.r + (grey - c.r) * calm_, c.g + (grey - c.g) * calm_, c.b + (grey - c.b) * calm_); }   // down in a street the eye takes the shade for grey, not blue
+  blend(scene.fog.color, 'air'); { const c = scene.fog.color, f = blueness(S.up, S.day, k, D); c.setRGB(c.r * (1 - .13 * f), c.g * (1 - .03 * f), Math.min(c.b * (1 + .06 * f), 1)); } scene.background.copy(scene.fog.color); shared.uHaze.value.copy(scene.fog.color); blend(sky.color, 'sky'); { const c = sky.color, grey = c.r * .3 + c.g * .59 + c.b * .11, calm_ = k * (.6 + .1 * THREE.MathUtils.smoothstep(D, 60, 320)) * THREE.MathUtils.smoothstep(S.up, .02, .25); c.setRGB(c.r + (grey - c.r) * calm_, c.g + (grey - c.g) * calm_, c.b + (grey - c.b) * calm_); }   // down in a street the eye takes the shade for grey, not blue
   blend(sky.groundColor, 'ground'); blend(sun.color, 'sun'); const high = k * S.day * THREE.MathUtils.smoothstep(D, 60, 320) * (.4 + .6 * THREE.MathUtils.smoothstep(S.up, .04, .36)), above = 1 + 1.15 * high + k * (1 - S.day) * (.3 + 1.1 * THREE.MathUtils.smoothstep(D, 60, 320)), far = THREE.MathUtils.smoothstep(D, 700, 2400), less = 1 - high * (.6 + .08 * THREE.MathUtils.smoothstep(S.up, .42, .95) - .14 * far);   // from above the light is as soft as in aerial photos: much from the sky, less and whiter from the sun, so that a sunny wall gives back about 1.2 times its own brightness, one in the shade .45, level ground 1. Evenings keep more of their glow; at night the glow of the city's own sky shows roofs and walls.
   sky.intensity = (a.soft + (b.soft - a.soft) * k) * above; sun.intensity = (a.strong + (b.strong - a.strong) * k) * less; sun.shadow.radius = 1.4 + 1.8 * high; { const c = sun.color, l = c.r * .3 + c.g * .59 + c.b * .11, g = high * .95; c.setRGB(c.r + (l - c.r) * g, c.g + (l - c.g) * g, c.b + (l - c.b) * g); } { const c = sky.groundColor, l = c.r * .3 + c.g * .59 + c.b * .11, g = high * .5; c.setRGB(c.r + (l - c.r) * g, c.g + (l - c.g) * g, c.b + (l - c.b) * g); }
   S.sun = (S.sun || new THREE.Vector3()).set(S.way[0], Math.max(S.up, .42) * (1 - k) + low * k, S.way[1]).normalize(); city.wind.sun = S.sun;
@@ -326,7 +326,7 @@ function frame(ms, force) {
   camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
   { const [w, h] = S.screen, x = S.lens[0], y = S.lens[1] - (h > w ? h * .13 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW)) : 0); if (x || y) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset(); }   // an upright phone in the street shows less of the asphalt and more of the houses, which stay upright too
   camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  shine(D, ms, force ? 9 : dt); scene.fog.near = shared.uHazeNear.value = Math.max(2500, D * 1.7); scene.fog.far = shared.uHazeFar.value = Math.max(13000, D * 5.5);
+  shine(D, ms, force ? 9 : dt); { const k = city.earth.amount, far = Math.max(13000, D * 5.5), near = Math.max(2500, D * 1.7); scene.fog.near = shared.uHazeNear.value = near + (Math.max(9000 + D * 1.1, D * 1.7) - near) * k; scene.fog.far = shared.uHazeFar.value = far + (camera.far * .97 - far) * k; shared.uLineHaze.value = [near, near + (far - near) * .75, .72 * k]; }   // in the realistic look this only hides the end of the world: the air in front of far houses is aired() in light.js
   const close = city.shadow.visible = D < 6800; sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800); tracks.piers.visible = D < 5000;   // the sun keeps casting: without it, three.js makes every drawing program a second time
   if (close) {
     shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300));
