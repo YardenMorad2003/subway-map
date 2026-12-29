@@ -503,3 +503,42 @@ def chapel(q):
 _eighth = build
 def build():
     _eighth(); x, y, t = CALIXTUS; two('saint calixtus chapel', chapel, 500, 5000, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in CALIXTUS_RING])
+
+
+# ---- ninth part: the great domed tomb and the old gatehouse of First Calvary ----
+DOMED = (1857., 366.9, -62.3); GATEHOUSE = (1470.1, 667.8, 34.8)
+DOMED_RING = [[1.1, 4.5], [2.3, 5.1], [5.2, -0.4], [4.3, -0.9], [5.1, -2.5], [3.8, -3.1], [3.5, -4.9], [2.0, -5.8], [0.3, -5.4], [-0.7, -5.5], [-2.3, -4.9], [-5.3, 0.9], [-4.6, 1.3], [-5.2, 2.5], [-4.2, 3.0], [-3.4, 5.0], [-1.8, 5.5], [-0.6, 4.9], [0.6, 5.5]]
+GATEHOUSE_RING = [[5.3, 7.1], [8.0, 1.0], [8.5, -0.6], [5.0, -3.1], [6.0, -4.6], [-1.1, -9.5], [-4.7, -4.3], [-5.7, -5.1], [-8.6, -0.9], [-9.0, 1.7], [-3.2, 5.7], [2.5, 9.0], [4.1, 8.8]]
+
+
+def domed_tomb(q):
+    """The largest tomb of Calvary: a granite chapel with a round end on two sides and a dome on a drum. Outline and height (13 m) are mapped, all else is by eye."""
+    s = Solid(); g, g2, door = tone('a5a39d', 'stone'), tone('8d8b86', 'stone'), tone('3c4a3f', 'bronze')
+    s.box(-4.2, 4.2, -3.4, 3.4, -.4, .35, g2, 'd'); s.box(-3.9, 3.9, -3.1, 3.1, .35, 6.2, g, 'du'); s.box(-4.1, 4.1, -3.3, 3.3, 6.2, 6.7, g2, 'd')
+    for i in (-1, 1): s.turned([(2.6, .35), (2.6, 5.2), (2.8, 5.3), (2.8, 5.6), (0, 6.6)], 10, g, i * 3.9, 0, start=-90 if i > 0 else 90, arc=180)
+    s.turned([(3., 6.7), (3., 8.6), (3.25, 8.7), (3.25, 9.), (2.9, 9.1), (2.6, 10.3), (1.9, 11.3), (1., 12.), (.35, 12.3), (.35, 12.8), (0, 13.1)], 8 if q else 14, g, 0, 0)
+    s.face([(-.7, -3.14, .35), (.7, -3.14, .35), (.7, -3.14, 3.2), (-.7, -3.14, 3.2)], door)
+    if not q:
+        for x in (-2.6, -1.3, 1.3, 2.6): s.turned([(.3, .35), (.24, .5), (.21, 5.), (.3, 5.1), (.3, 5.3)], 8, g, x, -4.)
+        s.box(-3.3, 3.3, -4.5, -3.1, 5.3, 6.2, g2, 'f'); s.face([(-3.3, -4.5, 6.2), (3.3, -4.5, 6.2), (0, -4.5, 7.4)], g); s.face([(3.3, -4.5, 6.2), (3.3, -3.1, 6.2), (0, -3.1, 7.4), (0, -4.5, 7.4)], g2); s.face([(-3.3, -3.1, 6.2), (-3.3, -4.5, 6.2), (0, -4.5, 7.4), (0, -3.1, 7.4)], g2); s.box(-3.5, 3.5, -4.7, -3.4, -.4, .35, g2, 'd')
+    return s
+
+
+def gatehouse(q):
+    """Calvary's gatehouse of 1892 on Greenpoint Avenue: red brick with steep slate roofs and a round corner tower. Outline and height are mapped; the shape of the roofs, the tower and the windows are by memory and eye."""
+    s = Solid(); brick, trim, slate, glass = tone('6e3a2f', 'matt'), tone('b9a58c', 'stone'), tone('4b4e55', 'matt'), tone('232a33', 'glass'); w, d, h = 7.6, 6.2, 6.4
+    s.box(-w, w, -d, d, 0, h, brick, 'du'); s.box(-w - .1, w + .1, -d - .1, d + .1, -.2, .7, trim, 'd'); s.box(-w - .15, w + .15, -d - .15, d + .15, h, h + .3, trim, 'd')
+    z, r = h + .3, 11.; A, B, C, D, U, V = (-w - .4, -d - .4, z), (w + .4, -d - .4, z), (w + .4, d + .4, z), (-w - .4, d + .4, z), (-w + 4.4, 0, r), (w - 4.4, 0, r); s.face([A, B, V, U], slate); s.face([C, D, U, V], slate); s.face([B, C, V], slate); s.face([D, A, U], slate)
+    s.turned([(2.1, 0), (2.1, 9.2), (2.35, 9.3), (2.35, 9.6), (0, 12.5)], 10, brick, w - .3, -d + .3); s.turned([(2.36, 9.3), (2.36, 9.6)], 10, trim, w - .3, -d + .3); s.turned([(2.4, 9.6), (0, 12.5)], 10, slate, w - .3, -d + .3)
+    if q: return s
+    for x in np.arange(-w + 1.6, w - 2.5, 2.4):
+        for z0 in (1.4, 4.): s.face([(x - .45, -d - .03, z0), (x + .45, -d - .03, z0), (x + .45, -d - .03, z0 + 1.6), (x - .45, -d - .03, z0 + 1.6)], glass); s.face([(x + .45, d + .03, z0), (x - .45, d + .03, z0), (x - .45, d + .03, z0 + 1.6), (x + .45, d + .03, z0 + 1.6)], glass)
+    for x in (-3., 2.): s.put(solid_box(1.5, 1.1, 1.7, slate, glass), x, -d + 1.6, z + 1.4)   # dormers
+    s.box(-w + 3.6, -w + 4.3, -.35, .35, r - 1., r + 1.6, brick, 'd'); s.box(w - 5.2, w - 4.5, -.35, .35, r - 1., r + 1.6, brick, 'd')
+    return s
+
+
+_ninth = build
+def build():
+    _ninth()
+    for name, make, (x, y, t), ring in (('calvary domed tomb', domed_tomb, DOMED, DOMED_RING), ('calvary gatehouse', gatehouse, GATEHOUSE, GATEHOUSE_RING)): two(name, make, 350, 3500, x, y, t); GONE.append([[round(x + a, 1), round(y + b, 1)] for a, b in ring])
