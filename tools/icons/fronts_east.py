@@ -362,15 +362,76 @@ MORE = {
     '175 Remsen Street': (TAX, 'a pale curtain wall of 1962', 'the tint', curtain('4a5b63', '9aa1a2', 1.4, None, y=(.34, .96), spandrel='7f8c90')),
 }
 
-TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY, **MORE}
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Job 129: the tall slabs and estates one sees most from the air in Brooklyn and Queens. One entry stands for every house of an estate: "Name" also means "Name (1)", "Name (2)" ...
+# Seen on the tax photograph: the colour of the brick, whether balconies run up the front, bands of windows. Guessed everywhere: widths, the exact tone, on which walls the balconies stand (here: all).
+W_BRICK, CREAM, P_GREY, C_GREY, D_BROWN, R_BROWN, M_BROWN, T_BROWN, T_ORANGE, OLIVE, PINK = 'c2beb2', 'bbb39c', 'a8a295', '938d82', '5d4c41', '7a5547', '6c5647', '86705a', 'a5855f', '948a6c', 'ad9480'
+GUESS = 'widths, the exact tone'
+
+
+def plain(wall, **k): return apartments(wall, **{**dict(x=(.28, .72), y=(.3, .76)), **k})
+
+
+def decks(wall, rail='b9b5a8', **k):
+    """A slab whose fronts are lined with balconies: wide dark openings behind pale balcony fronts."""
+    return masonry(wall, k.pop('bay', 4.4), None, x=(.12, .88), y=(.3, .9), sill=rail, deep=.6, **k)
+
+
+def ribbons(wall, glass='3a4347', **k):
+    """Windows in level bands from end to end."""
+    return masonry(wall, k.pop('bay', 2.), None, x=(.03, .97), y=k.pop('y', (.36, .8)), glass=glass, deep=.15, kind='bands', **{**dict(vary=.2), **k})
+
+
+def each(seen, make, *names, src=TAX, guess=GUESS): return {n: (src, seen, guess, make) for n in names}
+
+
+NEXT = {
+    **each('dark brown brick', plain(D_BROWN), 'North Shore Towers', '333 Lafayette Avenue', '21 St James Place', '1655 Flatbush Avenue', '2650 Cropsey Avenue', 'Albany Houses', 'Kingsborough Houses, 1733 Bergen Street', '710 East New York Avenue'),
+    **each('dark brown brick with balconies up the front', decks(D_BROWN, 'a9a498'), 'Brighton Towers'),
+    **each('a dark front with white balconies', decks('5a5048', 'c2beb2'), 'Roy Reuther House'),
+    **each('red-brown brick', plain(R_BROWN), '70-25 Yellowstone Boulevard', 'Bushwick Houses', 'Fresh Meadows, 188-02 64th Avenue', '159 Marcus Garvey Boulevard', '2007 Surf Avenue', 'Concord Village', '2832 West 23rd Street', '2946 West 23rd Street', '229 Hoyt Street'),
+    **each('brown brick', plain(M_BROWN), '309 Lafayette Avenue', 'Jonathan Williams Plaza', '2950 West 24th Street', '2945 West 23rd Street', 'Tilden Houses', '95 Marcus Garvey Boulevard'),
+    **each('brown brick with stacks of pale balconies', decks(M_BROWN), 'Lindsay Park', 'Linden Plaza', 'LeFrak City'),
+    **each('brown to tan brick with balconies', decks(T_BROWN), '2740 Cropsey Avenue', 'Patio Gardens (590 Flatbush Avenue)', '2659 West 36th Street', '1407 Linden Boulevard'),
+    **each('tan-brown brick', plain(T_BROWN), 'Warbasse Houses', 'Spring Creek Towers', '112 Christopher Avenue'),
+    **each('tan to orange brick', plain(T_ORANGE), 'Lafayette Gardens', 'Farragut Houses', '3202 Neptune Avenue'),
+    **each('tan to orange brick with balconies', decks(T_ORANGE), 'Willoughby Walk (185 Hall Street)', 'Willoughby Walk (215 Willoughby Avenue)', 'Willoughby Walk (195 Willoughby Avenue)', '2949 West 28th Street'),
+    **each('orange-tan brick in a frame of concrete', masonry(T_ORANGE, 4.2, None, n=2, win=1.3, gap=.5, y=(.3, .78), sill=C_GREY, deep=.3), 'Atlantic Terminal Houses, 487 Carlton Avenue'),
+    **each('tan brick', plain('a08f73'), '28 Belmont Avenue', '7 Hegeman Avenue', 'Independence Towers', 'Van Dyke Houses'),
+    **each('tan brick with balconies', decks('a08f73'), 'Kennedy House, 110-17 Queens Boulevard', '500 Brightwater Court', '341 10th Street'),
+    **each('olive-tan brick', plain(OLIVE), 'Tompkins Houses', '365 Sackman Street'),
+    **each('buff brick', plain(BUFF), 'Creedmoor Building 40', '393 Powell Street', 'Ebbets Field Apartments'),
+    **each('buff to pink brick with balconies', decks(PINK), 'Trump Village', '2945 West 33rd Street', '2914 West 31st Street', '2650 Ocean Parkway', 'Luna Park Houses'),
+    **each('buff and white with balconies', decks('b3a78f', 'c6c2b6'), '1 LeFrak City Plaza'),
+    **each('white brick with balconies', decks(W_BRICK, 'cbc8be'), 'Brightwater Towers (3030 West 5th Street)', 'Brightwater Towers (601 Surf Avenue)', 'Brightwater Towers (501 Surf Avenue)', '35 Seacoast Terrace', '1169 Ocean Avenue', '370 Ocean Parkway', '1401 Ocean Avenue'),
+    **each('white brick', plain(W_BRICK), '1311 Brightwater Avenue', '160 West End Avenue', '455 Ocean Parkway', 'Brookdale Hospital (1275 Linden Boulevard)'),
+    **each('cream with balconies', decks(CREAM), '214 Thomas S. Boyland Street', 'Wyckoff Gardens', '2920 West 28th Street'),
+    **each('pale concrete', plain(P_GREY, x=(.2, .8)), 'Towers of Bay Ridge East', 'Towers of Bay Ridge West', 'Birchwood Towers', 'Sea Park East'),
+    **each('grey concrete with balconies', decks(C_GREY, 'a8a295'), 'Roy Reuther Houses, 7-11 Seagirt Avenue', 'Sea Rise', '2950 West 33rd Street'),
+    **each('rust-brown steel and dark glass in long bands', ribbons('5a4636', '2b3033', bay=3., y=(.3, .9)), 'Woodhull Hospital'),
+    **each('grey-tan brick, small windows', plain('968d7b'), 'VA Brooklyn hospital'),
+    **each('red brick with pale stone', masonry('84594a', None, None, sill='a79f90', base=(None, 'a39c8d'), cap=('a79f90', 1.)), 'Kings County Hospital'),
+    **each('pale buff brick on a stone foot', masonry('b0a58e', None, None, sill='b8b09c', base=(None, 'b5ae9f'), cap=('b8b09c', 1.)), 'Maimonides Medical Center (4801 Tenth Avenue)'),
+    **each('a cream loft of concrete with wide windows', loft(CREAM, bay=6., win=1.7), '14 53rd Street', 'Metropolitan Detention Center (100 29th Street)'),
+    **each('an orange brick frame filled with large windows', loft(T_ORANGE, bay=5.6, win=1.6), '341 39th Street'),
+    **each('white with windows in level bands', ribbons(W_BRICK), 'Coney Island Hospital (2601 Ocean Parkway)', 'Forest Hills Hospital', '35 Ryerson Street'),
+    **each('grey concrete with upright fins', masonry(C_GREY, 1.6, None, x=(.2, .8), y=(.2, .9), deep=.6), 'SUNY Downstate Medical Center'),
+    **each('', loft(CREAM, bay=6.2, win=1.8), 'Industry City', 'Brooklyn Army Terminal', 'Gair Building', src=MEM, guess='pale concrete lofts with wide windows of many panes: from memory; widths'),
+    **each('', loft('c9c6bb', bay=6., win=1.7, glass='343c40'), '29-10 Thomson Avenue', src=MEM, guess='the former bakery of white glazed brick with large windows: from memory; widths'),
+    **each('a school of 1891 with round-arched windows, towers and gables (the photograph is grey)', masonry('7e5646', None, None, x=(.26, .74), y=(.14, .84), sill='8a6a58', deep=.45), "Boys' High School (832 Marcy Avenue)", guess='red brick with red stone, from memory; widths'),
+}
+
+TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY, **MORE, **NEXT}
 
 
 def fronted(all_):
     """Called by build.py after single(): every building of the table gets its front. A name that is not there is told, not passed over."""
-    by = {b.name: b for b in all_}; n = 0
+    import re
+    by = {}; n = 0
+    for b in all_: by.setdefault(b.name, []).append(b); by.setdefault(re.sub(r' \(\d+\)$', '', b.name), []).append(b)
     for name, (_, _, _, make) in TABLE.items():
         if name not in by: print('fronts_east: not found:', name); continue
-        make(by[name]); by[name].thrifty = False; n += 1
+        for b in {id(b): b for b in by[name]}.values(): make(b); b.thrifty = False; n += 1
     print(n, 'fronts east of Manhattan and in New Jersey,', len(MINE), 'styles')
 
 

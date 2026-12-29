@@ -147,7 +147,7 @@ export class Bridges {
       for (let k = 0; k < q.length; k++) { const [X, Y] = q[k], [px, py] = q[max(0, k - 1)], [nx, ny] = q[min(q.length - 1, k + 1)];
         if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 12); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n; path.push(u, v, -dip(ox + u, oy + v, X - px, Y - py)); } }
         path.push(X, Y, dip ? -dip(ox + X, oy + Y, nx - px, ny - py) : 0); }
-      if (dip && lanes < 2) { let part = []; for (let k = 0; k <= path.length; k += 3) { if (k < path.length && path[k + 2] < -.05) part.push([ox + path[k], oy + path[k + 1], path[k + 2]]); else { if (part.length > 2) ramp(part, wide / 10); part = []; } } }   // a ramp down a bank gets asphalt under its cars
+      if (dip && lanes < 2) { let part = []; for (let k = 0; k <= path.length; k += 3) { if (k < path.length && path[k + 2] < -.05) part.push([ox + path[k], oy + path[k + 1], path[k + 2]]); else { if (part.length > 3 && part.some(v => v[2] < -1.5)) ramp(part, wide / 10); part = []; } } }   // a ramp down a bank gets asphalt under its cars
       if (!outside(i * SQUARE + path[0], j * SQUARE + path[1])) for (let k = 2; k < path.length; k += 3) if (path[k] > -SUNK) path[k] = -SUNK; return { lanes, wide: wide / 10, way: 1, path }; }) }); }
     this.all = [...this.items, ...this.level]; this.was = null;
   }

@@ -339,6 +339,20 @@ ROWS = [
     ('117 Duane Street', dict(ribbon(), wall='b0ada6')),
     ('200 Hudson Street', dict(dict(rows=[(999, S())]), wall='a09c92')),
     ('Lafayette Hall (80 Lafayette Street)', classic(base=11.)),
+    # Job 129, at the exits of the busiest subway stations, again after the tax photographs.
+    ('Lipton Hall (35 Washington Square West)', dict(flats(), wall='a8906a')),
+    ('50 Varick Street', dict(ribbon(), wall='aaa9a3')),
+    ('161 William Street', ribbon()),
+    ('53 Park Place', dict(classic(base=8.), wall='b0aa9c')),
+    ('849 Broadway', dict(classic(base=8., crown=8.), wall='a8946f')),
+    ('62 Essex Street', dict(dict(rows=[(999, S())]), wall='8f8272')),
+    ('130 Fulton Street', dict(classic(base=8.), wall='a08868')),
+    ('72 Spring Street', dict(classic(base=8., own=True), wall='a3a59c')),
+    ('129 Lafayette Street', classic(base=8., crown=4.5)),
+    ('530 Broadway', dict(classic(base=8., own=True), wall='9f9d94')),
+    ('375 Avenue of the Americas', flats()),
+    ('237 Lafayette Street', dict(classic(base=8., own=True), wall='b0aca0')),
+    ('90 West Broadway', dict(classic(base=8., crown=4.5), wall='6a5548')),
 ]
 
 # Job 121: what the city's tax photograph of the 1980s (a small video still of each lot) showed for fronts that were drawn from memory or by type. Checked there: the colour of the wall, light or dark,
@@ -438,6 +452,21 @@ TAX.update({
  "117 Duane Street": "white level bands",
  "200 Hudson Street": "a grey concrete loft with wide windows",
  "Lafayette Hall (80 Lafayette Street)": "dark red-brown brick over a pale base with columns three storeys high"
+})
+TAX.update({
+ "Lipton Hall (35 Washington Square West)": "tan-buff brick over a stone base, not red",
+ "50 Varick Street": "pale concrete with level bands of windows",
+ "161 William Street": "pale level bands",
+ "53 Park Place": "a cream-white loft over a base with columns",
+ "849 Broadway": "tan brick: a base of two storeys, a shaft with tall arches, top storeys under a cornice (LP-2620 says the same), not red-brown",
+ "62 Essex Street": "a grey-tan brick tower with even small windows, not red",
+ "130 Fulton Street": "buff brick and stone with rich cornices, not red",
+ "72 Spring Street": "pale grey-green, large windows, not red-brown",
+ "129 Lafayette Street": "a tan-brown brick loft over two storeys of base, a cornice",
+ "530 Broadway": "grey stone with large windows and arcades",
+ "375 Avenue of the Americas": "grey-buff brick over a stone base",
+ "237 Lafayette Street": "a pale loft front",
+ "90 West Broadway": "dark brown brick over a pale base, a cornice"
 })
 ROWS = [(n, dict(r, wall=TAX[n][1]) if n in TAX and isinstance(TAX[n], tuple) else r) for n, r in ROWS]
 assert not set(TAX) - {n for n, _ in ROWS}, set(TAX) - {n for n, _ in ROWS}
