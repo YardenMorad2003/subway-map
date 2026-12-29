@@ -16,6 +16,7 @@ export const FILM = `uniform vec4 uFilm; uniform vec3 uFrame;
     x = max(mix(vec3(dot(x, vec3(.3, .59, .11))), x, 1.14 + uFrame.z * (.26 - .42 * full)), 0.);
     float half_ = x.r / max(x.g, .001), green = uFrame.z * smoothstep(.02, .22, (x.g - max(x.r, x.b)) / max(x.g, .001)), lawn = smoothstep(.72, .92, half_);   // from a plane leaves are olive and dark, not the green one sees from below, and lawns are fresh
     x *= mix(vec3(1.), mix(vec3(1.02, .84, .86), vec3(1.05, 1.26, .85), lawn), green * smoothstep(.3, .55, half_));
+    float red = (x.r - x.g) / max(x.r, .001); x *= mix(vec3(1.), vec3(1.22, 1.21, 1.09), uFrame.z * step(x.b, x.r) * smoothstep(.16, .42, red) * (1. - smoothstep(.72, .86, red)));   // brick: lighter and more orange than in the shade of a street, but not the red of a train line
     if (uFrame.z > 0.) x = mix(x, mix(.2 * pow(x / .2, vec3(1.42)), 1. - .8 * pow(max(1. - x, 0.) / .8, vec3(1.32)), step(.2, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
     return mix(c, x, uFilm.y); }`;
 

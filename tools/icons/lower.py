@@ -7,7 +7,7 @@ import numpy as np
 import shapely
 
 from heights import moved
-from kit import NAMES, Building, ccw, circle, modelled, style
+from kit import NAMES, Building, ccw, circle, modelled, rgb, shared, style
 from ornament import finished, lean, spire
 from parts import parted
 
@@ -25,9 +25,12 @@ GLASS = [(0, 0), (.03, .03), (.06, .042), (.30, .095), (.60, .17), (1, .4)]
 SKIN = [(0, 0), (.04, .035), (.20, .11), (.50, .22), (.75, .36), (1, .7)]   # posts and plates of a glass front
 
 
+def even(hex_): return '%02x%02x%02x' % tuple(int(round(min(v, 1) ** (1 / 2.2) * 255)) for v in shared(rgb(hex_), 32))   # a shade that others have too: the table of walls is short
+
+
 def S(wall, glass='363b3f', sill=None, bay=2.6, floor=3.7, x=(.28, .72), y=(.22, .8), skin=WALL, **more):
     """A style by its looks alone, so that buildings that match share one."""
-    t = .9 if skin is SKIN else .62; wall, glass, sill = tone(wall, skin, t), tone(glass, GLASS, 1), sill and tone(sill, skin, t); key = 'lower ' + ' '.join(map(str, (wall, glass, sill, bay, floor, *x, *y, *sorted(more.items())))); return key if key in NAMES else style(key, wall, glass, sill, bay=bay, floor=floor, x=x, y=y, **more)
+    t = .9 if skin is SKIN else .62; wall, glass, sill = even(tone(wall, skin, t)), tone(glass, GLASS, 1), sill and even(tone(sill, skin, t)); key = 'lower ' + ' '.join(map(str, (wall, glass, sill, bay, floor, *x, *y, *sorted(more.items())))); return key if key in NAMES else style(key, wall, glass, sill, bay=bay, floor=floor, x=x, y=y, **more)
 
 
 def stone(wall, glass='363b3f', sill=None, **more): return S(wall, glass, sill, **{**dict(gloss=.55, vary=.5, deep=.3), **more})

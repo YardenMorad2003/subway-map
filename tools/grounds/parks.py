@@ -1,0 +1,250 @@
+"""The things in big parks that show from the air: Belvedere Castle, the Delacorte Theater, the bandshell, carousels, bridges over the lakes, boathouses, rinks, pools, fountains, benches in rows, and the light masts of ball fields and courts.
+
+Measured: outlines and places (OpenStreetMap, and the city's list of fields for which ones have lights), heights of the carousels, the bandshell, the castle and the boathouse (OpenStreetMap).
+By eye, from the city's photo of 2022 from above and from general knowledge: roof shapes, colours, towers, arches, steps, water jets. Made up: where masts stand round a lighted field if OpenStreetMap has none there, and how high they are.
+"""
+import json
+import os
+
+import numpy as np
+import shapely
+
+from stands import CONCRETE, DARK, GREY, LAMP, LINE, PALE, ROWS, STEEL, WHITE, Solid, at, bleacher, ccw, circle, mast, part, put, strip, tone, turned, unit
+
+OUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'outlines.json')))
+SCHIST, SLATE, LEAD, BRICK, LIME, BUFF, TILE, WOOD, PLANKS = tone('86847c', 'blocks'), tone('5d625f', 'matt'), tone('a3a8a6', 'matt'), tone('8a4d3d', 'blocks'), tone('d5cfbf', 'stone'), tone('c9b48c', 'stone'), tone('a4513a', 'matt'), tone('8a6a4a', 'wood'), tone('9a7f60', 'wood')
+IRON, CREAM, WATER, POOL, JET, BASIN, SEDUM, GRASS, BLUE, GREEN, HOLE = tone('b7ad98', 'matt'), tone('ddd8ca', 'stone'), tone('4c6a68', 'water'), tone('4fa3b8', 'water'), tone('ffffff', 'spray'), tone('aaa59a', 'stone'), tone('5d5a42', 'lawn'), tone('4c6230', 'lawn'), tone('3f6c9c', 'matt'), tone('4f7f5c', 'matt'), tone('2a2c2c', 'matt')
+G, X, Z_ = {}, {}, {}
+E_ = unit(np.array([.8726, -.4885])); N_ = np.array([-E_[1], E_[0]])   # Manhattan's grid
+ring_of = lambda k: ccw(OUT[k]['ring'])
+centre = lambda k: (OUT[k]['x'], OUT[k]['y'])
+grown = lambda p, d: ccw(shapely.get_coordinates(shapely.buffer(shapely.Polygon(p), d, join_style='mitre', mitre_limit=2)))
+
+
+def prism(s, p, z, Z, t, top=None, lid=True):
+    p = ccw(p); s.loft([at(p, z), at(p, Z)], t); lid and s.face(at(p, Z), t if top is None else top)
+
+
+def parapet(s, p, z, Z, w, t, merlons=0.):
+    """A low wall round a roof; with `merlons`, teeth of that length."""
+    p = ccw(p); q = grown(p, -w)
+    if len(q) != len(p): q = p + (p.mean(0) - p) * w / np.hypot(*(p - p.mean(0)).T)[:, None]
+    s.loft([at(p, z), at(p, Z)], t); s.loft([at(q, Z), at(q, z)], t); n = len(p)
+    for i in range(n): j = (i + 1) % n; s.face([(*p[i], Z), (*p[j], Z), (*q[j], Z), (*q[i], Z)], t)
+    if merlons:
+        for i in range(n):
+            a, b = p[i], p[(i + 1) % n]; l = np.hypot(*(b - a)); m = int(l / merlons / 2)
+            for k in range(m): u = a + (b - a) * (k * 2 + 1) / (m * 2); d = (b - a) / l; e = np.array([-d[1], d[0]]) * w; h = d * merlons / 2; prism(s, [u - h, u + h, u + h + e, u - h + e], Z, Z + merlons * .8, t)
+
+
+def hipped(s, p, z, Z, t, in_, eave=.5):
+    """A roof over an outline, its upper edge pulled in to the outline shrunk by `in_`, 0 to 1."""
+    p = ccw(p); c = shapely.get_coordinates(shapely.Polygon(p).centroid)[0]; o = c + (p - c) * (1 + eave / np.hypot(*(p - c).T))[:, None]; q = c + (p - c) * in_; s.loft([at(o, z), at(q, Z)], t, 'b' if in_ > .02 else ''); s.face(at(o, z - .02)[::-1], DARK)
+
+
+def ridge_roof(s, p, z, Z, t, eave=.6, hip=.5):
+    """A hipped roof with a ridge over the box round an outline."""
+    b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(p)))); b = np.roll(b, -1, 0) if np.hypot(*(b[1] - b[0])) < np.hypot(*(b[2] - b[1])) else b; b = grown(b, eave); b = np.roll(b, -1, 0) if np.hypot(*(b[1] - b[0])) < np.hypot(*(b[2] - b[1])) else b
+    w = np.hypot(*(b[2] - b[1])); d = unit(b[1] - b[0]); u, v = (b[0] + b[3]) / 2 + d * w * hip, (b[1] + b[2]) / 2 - d * w * hip; A, B, C, D = at(b, z); U, V = (*u, Z), (*v, Z); s.face([A, B, V, U], t); s.face([C, D, U, V], t); s.face([B, C, V], t); s.face([D, A, U], t); s.face([D, C, B, A], DARK)
+
+
+def posts(s, p, z, Z, r, t, every=0., n=6):
+    p = ccw(p); l = shapely.LinearRing(p); m = int(l.length / every) if every else 0
+    for q in ([l.interpolate(i / m, normalized=True).coords[0] for i in range(m)] if m else p): s.turned([(r, z), (r, Z)], n, t, *q)
+
+
+def arched(s, a, b, w, rise, thick, deck, side, rail=1.1, op=.7, n=14, z0=.18, open_=False, ribs=None):
+    """A bridge from a to b that rises in a bow, with one arch over `op` of its length. Rails are walls, or, `open_`, bars."""
+    a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; e = np.array([-d[1], d[0]]) / np.hypot(*d) * w / 2; u = np.linspace(0, 1, n + 1); top = z0 + rise * (1 - (2 * u - 1) ** 2); k = np.clip(1 - ((u - .5) / (op / 2)) ** 2, 0, None); low = np.where(k > 0, np.sqrt(k) * (rise + z0 - thick), 0.); P = lambda i, f, z: (*(a + d * u[i] + e * f), z)
+    for i in range(n):
+        j = i + 1; s.face([P(i, 1, top[i]), P(i, -1, top[i]), P(j, -1, top[j]), P(j, 1, top[j])], deck); s.face([P(i, -1, low[i]), P(i, 1, low[i]), P(j, 1, low[j]), P(j, -1, low[j])], side)
+        for f in (1, -1):
+            hi = lambda q: top[q] + (.12 if open_ else rail); g = [P(i, f, low[i]), P(j, f, low[j]), P(j, f, hi(j)), P(i, f, hi(i))]; s.face(g[::-1] if f > 0 else g, side)
+            if open_:
+                s.beam(P(i, f * .97, top[i] + rail), P(j, f * .97, top[j] + rail), .14, side); s.beam(P(i, f * .97, top[i]), P(i, f * .97, top[i] + rail), .12, side)
+                for g0, g1 in ((.1, rail - .06), (rail - .06, .1)): s.beam(P(i, f * .97, top[i] + g0), P(j, f * .97, top[j] + g1), .05, side)
+            else:
+                g = .32 / w * 2; s.face([P(i, f, hi(i)), P(i, f * (1 - g), hi(i)), P(j, f * (1 - g), hi(j)), P(j, f, hi(j))][::int(f)], side); h = [P(i, f * (1 - g), top[i]), P(j, f * (1 - g), top[j]), P(j, f * (1 - g), hi(j)), P(i, f * (1 - g), hi(i))]; s.face(h if f > 0 else h[::-1], side)
+
+
+def ends(k):
+    """The two ends of a bridge's outline and its width."""
+    p = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of(k))))); l = [np.hypot(*(p[(i + 1) % 4] - p[i])) for i in range(4)]; i = int(np.argmin(l)); return (p[i] + p[(i + 1) % 4]) / 2, (p[(i + 2) % 4] + p[(i + 3) % 4]) / 2, l[i]
+
+
+def castle(q):
+    """Belvedere Castle on its rock: a terrace with two pavilions, a stone keep, a square tower and a round turret with a pointed roof."""
+    s = Solid(); o = OUT['belvedere']; c = np.array([o['x'], o['y']]); main = ring_of('belvedere'); pav, hut = (ccw(np.array(OUT[k]['ring']) + (OUT[k]['x'], OUT[k]['y']) - c) for k in ('belvedere pavilion', 'belvedere hut'))
+    base = ccw(shapely.get_coordinates(shapely.simplify(shapely.buffer(shapely.convex_hull(shapely.MultiPoint(np.concatenate([main, pav, hut]))), .8, join_style='mitre'), .5))); prism(s, base, 0, 1.6, SCHIST, PALE); parapet(s, base, 1.6, 2.5, .4, SCHIST)
+    prism(s, main, 1.6, 8.4, SCHIST, PALE); parapet(s, main, 8.4, 9.3, .35, SCHIST, 0 if q else .7); box = shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(main)))[:-1]; d = unit(max((box[1] - box[0], box[2] - box[1]), key=lambda v: np.hypot(*v))); e = np.array([-d[1], d[0]]); T = lambda x, y, w, v: [np.array((x, y)) + d * a * w / 2 + e * b * v / 2 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    t = T(1.4, -3.2, 4.4, 4.4); prism(s, t, 8.4, 13.6, SCHIST, PALE); t2 = T(1.4, -3.2, 5., 5.); prism(s, t2, 13.2, 13.7, LIME); parapet(s, t2, 13.7, 14.6, .35, SCHIST, 0 if q else .7)
+    n = [14, 8][q]; x, y = 3.6, -6.8; s.turned([(1.75, 1.6), (1.75, 14.6), (2.1, 14.9), (2.1, 15.7)], n, SCHIST, x, y); s.turned([(2.25, 15.7), (.05, 20.2)], n, SLATE, x, y)
+    if q == 0:
+        s.beam((*np.mean(t, 0), 14.), (*np.mean(t, 0), 21.), .09, STEEL); m = np.mean(t, 0); s.sheet([(*m, 19.4), (*(m + (1.8, .5)), 19.3), (*(m + (1.8, .5)), 20.6), (*m, 20.8)], tone('8f3a3c', 'flag'))
+        for v in (d, -d, e, -e):   # dark window slits
+            w = np.array([-v[1], v[0]])
+            for z0, z1, off in ((10.0, 12.2, 0.),): f = m + v * 2.23; s.sheet([(*(f - w * .45), z0), (*(f + w * .45), z0), (*(f + w * .45), z1), (*(f - w * .45), z1)], HOLE)
+        p = main; l = np.hypot(*(np.roll(p, -1, 0) - p).T)
+        for i in np.argsort(-l)[:5]:
+            a, b = p[i], p[(i + 1) % len(p)]; v = (b - a) / l[i]; f = np.array([v[1], -v[0]]) * .04
+            for k in range(int(l[i] / 2.6)): u = a + v * (1.3 + k * 2.6) + f; s.face([(*(u - v * .5), 3.2), (*(u + v * .5), 3.2), (*(u + v * .5), 5.6), (*(u - v * .5), 5.6)], HOLE)
+    posts(s, pav, 1.6, 4.6, .2, WOOD, 2.4, 4); hipped(s, shapely.get_coordinates(shapely.convex_hull(shapely.Polygon(pav))), 4.6, 7.4, SLATE, .22); posts(s, hut, 1.6, 4.4, .2, WOOD, 0, 4); hipped(s, hut, 4.4, 7.2, SLATE, .02); return s
+
+
+def bent(p, n): l = shapely.LineString(p); return np.array([l.interpolate(i / (n - 1), normalized=True).coords[0] for i in range(n)])
+
+
+def delacorte(q):
+    """The open-air theater: rows of seats round a round stage, wood outside since 2025, light towers behind the rows."""
+    s = Solid(); p = OUT['delacorte']['ring']; find = lambda v: min(range(len(p)), key=lambda i: np.hypot(*np.subtract(p[i], v))); i0, i1, i2 = find((-31.9, -15.5)), find((35.1, -.6)), find((-9.4, -19.1)); out = bent(p[i0:i1 + 1], n := [29, 15][q]); inn = bent(np.array(p[:i2 + 1])[::-1], n); inn = bent(np.r_[inn, [(16.7, -14.3)]], n)
+    R = lambda u: inn + (out - inn) * u; tiers = [(0, .6, .46, 3.2), (.5, 3.4, 1., 6.8)]
+    for u, z, U, Z in tiers:
+        A, B = R(u), R(U)
+        for i in range(n - 1): s.face([(*A[i], z), (*B[i], Z), (*B[i + 1], Z), (*A[i + 1], z)][::-1], PALE if q == 0 and i % 5 == 4 else ROWS)
+    A, B = R(.46), R(.5)
+    for i in range(n - 1): s.face([(*A[i], 3.2), (*B[i], 3.4), (*B[i + 1], 3.4), (*A[i + 1], 3.2)][::-1], PALE); a, b = out[i], out[i + 1]; s.face([(*b, 0), (*a, 0), (*a, 7.8), (*b, 7.8)], PLANKS); s.face([(*a, 6.8), (*b, 6.8), (*b, 7.8), (*a, 7.8)], PLANKS)
+    for k in (0, -1): f = [(*inn[k], 0), (*out[k], 0), (*out[k], 7.8), (*out[k], 6.8), (*inn[k], .6)]; s.sheet(f, PLANKS)
+    a = np.radians(np.linspace(0, 360, [28, 14][q], endpoint=False)); c = (3.4, -19.); s.loft([np.c_[c[0] + 9.6 * np.cos(a), c[1] + 9.6 * np.sin(a), np.full(len(a), z)] for z in (0, .9)], PLANKS, 'b'); w = turned([(-11, -1.2), (11, -1.2), (11, 1.2), (-11, 1.2)], -12, 1.6, -28.6); prism(s, w, 0, 5.6, PLANKS, DARK); prism(s, turned([(-14, -4), (14, -4), (14, 4), (-14, 4)], -12, .4, -33.), 0, 3.4, DARK, SLATE)
+    for k in (.12, .37, .63, .88): v = out[int(k * (n - 1))]; mast(s, *(v * 1.02), 15.5, (3, -18), lamps=(4, 3), r=.35, plain=q > 0)
+    return s
+
+
+def bandshell(q):
+    """The Naumburg Bandshell: a half dome of limestone, open to the front, and a stage before it. Its front is +y here."""
+    s = Solid(); n = [16, 10][q]; a = np.linspace(0, np.pi, n + 1); R, r, H = 8.3, 6.7, 4.6; half = lambda k, z, y=0.: [(k * np.cos(v), y - k * np.sin(v), z) for v in a[::-1]]; e = np.linspace(0, np.pi / 2, [7, 5][q])
+    s.loft([half(R, 0), half(R, H)] + [half(R * np.cos(v), H + (12.4 - H) * np.sin(v)) for v in e[1:-1]] + [half(.02, 12.4)], LIME, open_=True)
+    inner = [half(r, 1.2), half(r, H)] + [half(max(r * np.cos(v), .02), H + (11. - H) * np.sin(v)) for v in e[1:]]; s.loft([x[::-1] for x in inner], tone('b3ab99', 'stone'), open_=True)
+    f = lambda k, h: [(k * np.cos(v), 0, H + h * np.sin(v)) for v in a]; O, I = [(R, 0, 0)] + f(R, 12.4 - H) + [(-R, 0, 0)], [(r, 0, 0)] + f(r, 11. - H) + [(-r, 0, 0)]
+    for i in range(len(O) - 1): s.face([I[i], I[i + 1], O[i + 1], O[i]], LIME)
+    s.box(-R - 1.6, R + 1.6, -.2, 7.5, 0, 1.2, LIME); s.box(-R - 2.6, R + 2.6, 7.5, 8.3, 0, .6, PALE); s.box(-r, r, -r, 0, 0, 1.2, PALE)
+    return s
+
+
+def merry(k, wall, roof, z, Z, lift, q, open_=False):
+    """An eight-sided carousel house with a raised lantern in the middle of its roof."""
+    s = Solid(); p = ring_of(k); c = p.mean(0); small = c + (p - c) * .34
+    if open_: posts(s, c + (p - c) * .93, 0, z, .3, wall, 0, 6); prism(s, c + (p - c) * .5, 0, z, wall)
+    else:
+        prism(s, c + (p - c) * .96, 0, z, wall, lid=False)
+        if q == 0:
+            for i in range(8): a, b = (c + (p[j % 8] - c) * .965 for j in (i, i + 1)); s.face([(*(a + (b - a) * .14), .3), (*(a + (b - a) * .86), .3), (*(a + (b - a) * .86), z - 1.3), (*(a + (b - a) * .5), z - .6), (*(a + (b - a) * .14), z - 1.3)], HOLE)
+    hipped(s, p, z, Z, roof, .34, .8); prism(s, small, Z - .1, Z + lift, wall if not open_ else CREAM); hipped(s, small, Z + lift, Z + lift + 1.6, roof, .05, .5); s.turned([(.25, Z + lift + 1.3), (.05, Z + lift + 3.)], 5, STEEL, *c); return s
+
+
+def davis(q):
+    """The Davis Center at the Harlem Meer, open since 2025: a lawn on its roof, a long front of glass, and the oval pool that is a rink in winter."""
+    s = Solid(); p = ring_of('davis center'); o = np.array(centre('gottesman pool')) - centre('davis center'); pool = ring_of('gottesman pool') + o; ground = ccw(shapely.get_coordinates(shapely.simplify(shapely.buffer(shapely.convex_hull(shapely.MultiPoint(np.r_[p, pool])), 13).buffer(-4), .8))); s.face(at(ground, .1), GRASS)
+    deck = ccw(shapely.get_coordinates(shapely.simplify(shapely.buffer(shapely.Polygon(pool), 7), .5))); s.face(at(deck, .16), PALE); prism(s, grown(pool, .5), .16, .34, CREAM); s.face(at(pool, .38), POOL)
+    prism(s, p, 0, 5.2, tone('6d7a80', 'glass'), PALE); inner = ccw(shapely.get_coordinates(shapely.simplify(shapely.buffer(shapely.Polygon(p), -1.6), .3))); prism(s, inner, 5.2, 5.5, PALE, GRASS); parapet(s, p, 5.2, 5.7, .4, CONCRETE); return s
+
+
+def wollman(q):
+    """Wollman Rink without its ice: a floor with fourteen pickleball courts, as every summer since 2023. Their number is real, their places are by eye."""
+    s = Solid(); p = ring_of('wollman'); prism(s, grown(p, .8), 0, .5, CONCRETE, CONCRETE); s.face(at(p, .56), GREEN); a = -72.; w, l = 3.05, 6.7; floor = shapely.buffer(shapely.Polygon(p), -1.2); best = []
+    for u in np.arange(0, 9, 1.5):
+        for v in np.arange(0, 17, 1.7):
+            l_ = [c for i in range(-5, 6) for j in range(-3, 4) for c in [turned([(u + i * 9., v + j * 16.4)], a)[0]] if floor.contains(shapely.Polygon(turned([(-w, -l), (w, -l), (w, l), (-w, l)], a, *c)))]; best = max(best, l_, key=len)
+    for x, y in sorted(best, key=lambda c: np.hypot(*(c - p.mean(0))))[:14]:
+        T = lambda q: turned(q, a, x, y); s.face(at(T([(-w, -l), (w, -l), (w, l), (-w, l)]), .6), BLUE)
+        if q == 0:
+            for e in (((-w, -l), (w, -l)), ((-w, l), (w, l)), ((-w, -l), (-w, l)), ((w, -l), (w, l)), ((-w, 2.13), (w, 2.13)), ((-w, -2.13), (w, -2.13)), ((0, 2.13), (0, l)), ((0, -2.13), (0, -l))): strip(s, *T(e), .14, .64)
+            b = T([(-w, 0), (w, 0)]); s.sheet([(*b[0], .6), (*b[1], .6), (*b[1], 1.5), (*b[0], 1.5)], DARK)
+    return s
+
+
+def boathouse(q):
+    """The Prospect Park Boathouse: white glazed brick with round arches to the water, a red tile roof behind a terrace."""
+    s = Solid(); b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of('boathouse'))))); i = int(np.argmax([np.hypot(*(b[(j + 1) % 4] - b[j])) for j in range(4)])); d = unit(b[(i + 1) % 4] - b[i]); m = b.mean(0); e = np.array([-d[1], d[0]]); e = e if e[0] > 0 else -e; d = np.array([e[1], -e[0]]); L, W = 31.4, 12.4; P = lambda x, y: m + d * x + e * y   # e points away from the water, east
+    box = lambda x, X, y, Y: ccw([P(x, y), P(X, y), P(X, Y), P(x, Y)]); prism(s, box(-L / 2, L / 2, -W / 2, W / 2), 0, 6.2, CREAM, LEAD); parapet(s, box(-L / 2, L / 2, -W / 2, W / 2), 6.2, 7.2, .3, CREAM); prism(s, box(-L / 2 + 3, L / 2 - 3, -.6, W / 2 - .5), 6.2, 9., CREAM, lid=False); ridge_roof(s, box(-L / 2 + 3, L / 2 - 3, -.6, W / 2 - .5), 9., 11.8, TILE, .5, .5)
+    for x in (-L / 2 + 5.5, L / 2 - 5.5): prism(s, [P(x, 2.6) + v for v in ((-.6, -.6), (.6, -.6), (.6, .6), (-.6, .6))], 10, 13, CREAM)
+    if q == 0:
+        for k in range(9):
+            x = (k - 4) * 3.3; f = [P(x + 1.2 * c, -W / 2 - .05) for c in (-1, 1)]; h = [(*(P(x + 1.2 * np.cos(v), -W / 2 - .05)), 3.6 + 1.2 * np.sin(v)) for v in np.linspace(np.pi, 0, 7)]; g = [(*f[1], .3), (*f[0], .3), *h] if True else 0; s.sheet(g, HOLE)
+    prism(s, ccw([P(-20, -W / 2), P(20, -W / 2), P(20, -W / 2 - 11), P(-20, -W / 2 - 11)]), 0, .35, BUFF); return s
+
+
+def grove(q):
+    """The Concert Grove Pavilion: eight iron columns under a metal roof."""
+    s = Solid(); p = ring_of('concert pavilion'); posts(s, .9 * p, 0, 4.4, .22, tone('7c4a3a', 'matt'), 0, 6); c = p.mean(0); d = unit(p[np.argmax(np.hypot(*(p - c).T))] - c)
+    ridge = lambda f: np.array([c + (np.dot(v - c, u := unit(np.array([.846, -.533]))) * f) * u for v in p]); o = c + (p - c) * 1.06; r = ridge(.42); s.loft([at(o, 4.4), at(c + (p - c) * .55, 6.6), at(c * 0 + r, 8.)], LEAD, ''); s.face(at(o, 4.38)[::-1], DARK); return s
+
+
+def peristyle(q):
+    s = Solid(); p = ccw(ring_of('peristyle')); prism(s, grown(p, .6), 0, .6, PALE); inner = grown(p, -.6); posts(s, inner, .6, 5.6, .42, CREAM, 2.75, [8, 5][q]); prism(s, p, 5.6, 7.2, CREAM, tone('4f4a47', 'matt')); parapet(s, p, 7.2, 7.7, .5, CREAM); s.face(at(p, 5.58)[::-1], CREAM); return s
+
+
+def seaglass(q):
+    """The SeaGlass Carousel at the Battery: a spiral shell of steel and glass."""
+    s = Solid(); n = [40, 22][q]; a = np.linspace(0, 2 * np.pi, n + 1); R = 9.3 + 1.6 * (a / (2 * np.pi)); L = lambda k, z: np.c_[R * k * np.cos(a + .6), R * k * np.sin(a + .6), z]; lift = 4.6 + 3.8 * (a / (2 * np.pi)); g, m = tone('8f9ea2', 'glass'), tone('b4babb', 'metal'); W = [L(.97, 0 * a), L(1., lift * .55), L(.93, lift), L(.55, lift + 1.7), L(.02, 0 * a + 8.8)]
+    for k in range(4):
+        for i in range(n): s.face([W[k][i], W[k][i + 1], W[k + 1][i + 1], W[k + 1][i]], (g if i % 2 else m) if k < 2 else m if i % 4 else g)
+    s.sheet([W[0][0], W[0][-1], W[1][-1], W[2][-1], W[3][-1], W[3][0], W[2][0], W[1][0]], g); return s
+
+
+def lakeside(q):
+    """The rinks at Prospect Park's lake: one under a planted roof on thin posts, one round and open."""
+    s = Solid(); c = np.array(centre('lakeside roof')); p = ring_of('lakeside roof'); o = ring_of('lakeside round rink') + centre('lakeside round rink') - c; prism(s, grown(o, 1.), 0, .5, CONCRETE, CONCRETE); s.face(at(o, .56), tone('c9ccca', 'matt')); s.face(at(grown(p, -3.), .3), tone('b9c4c8', 'matt'))
+    if q == 0: posts(s, grown(o, .8), .5, 1.6, .05, STEEL, 2.2, 3)
+    prism(s, p, 7.2, 9., tone('9a9c9a', 'stone'), tone('9a9c9a', 'stone')); s.face(at(p, 7.2)[::-1], tone('41556b', 'matt')); s.face(at(grown(p, -.7), 9.05), SEDUM); posts(s, grown(p, -2.), 0, 7.2, .35, STEEL, 12., [8, 4][q]); return s
+
+
+def icahn(q):
+    """Icahn Stadium's stand on Randall's Island: benches toward the track under one long white roof."""
+    s = Solid(); b = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(ring_of('icahn stand'))))); l = [np.hypot(*(b[(i + 1) % 4] - b[i])) for i in range(4)]; e = lambda i: (b[i] + b[(i + 1) % 4]) / 2; i = max((i for i in range(4) if l[i] > 60), key=lambda i: -e(i)[0]); a, c, d, f = (b[(i + k) % 4] for k in range(4)); u, v = unit(c - a), unit(f - a); L, W = np.hypot(*(c - a)), np.hypot(*(f - a)); P = lambda x, y: a + u * x + v * y   # a to c is the side at the track
+    n = [16, 6][q]; X = np.linspace(4, L - 4, n + 1)
+    for x, y in zip(X, X[1:]): s.face([(*P(x, 2), 2.2), (*P(y, 2), 2.2), (*P(y, W * .62), 11.), (*P(x, W * .62), 11.)], ROWS); s.face([(*P(x, 2), 0), (*P(y, 2), 0), (*P(y, 2), 2.2), (*P(x, 2), 2.2)], CONCRETE)
+    if q == 0:
+        for x in X[1:-1:3]: s.face([(*P(x - .7, 2), 2.24), (*P(x + .7, 2), 2.24), (*P(x + .7, W * .62), 11.04), (*P(x - .7, W * .62), 11.04)], PALE)
+    prism(s, [P(4, W * .62), P(L - 4, W * .62), P(L - 4, W - 3), P(4, W - 3)], 0, 12.5, tone('a9a69d', 'blocks'), PALE)
+    for x in (4, L - 4): s.sheet([(*P(x, 2), 0), (*P(x, W * .62), 0), (*P(x, W * .62), 11), (*P(x, 2), 2.2)], CONCRETE)
+    roof = [(0, 17.), (W * .5, 17.6), (W, 16.4)]
+    for (y, z), (Y, Z) in zip(roof, roof[1:]): s.face([(*P(0, y), z + .5), (*P(L, y), z + .5), (*P(L, Y), Z + .5), (*P(0, Y), Z + .5)], WHITE); s.face([(*P(0, y), z), (*P(0, Y), Z), (*P(L, Y), Z), (*P(L, y), z)], tone('b9bdbd', 'matt'))
+    for y, z in (roof[0], roof[-1]): s.sheet([(*P(0, y), z), (*P(L, y), z), (*P(L, y), z + .5), (*P(0, y), z + .5)], WHITE)
+    for x in np.linspace(5, L - 5, [9, 5][q]): s.beam((*P(x, W * .66), 12.4), (*P(x, W * .5), 17.5), .35, WHITE); s.beam((*P(x, W * .66), 12.4), (*P(x, W * .08), 17.), .2, WHITE)
+    return s
+
+
+def fountain(o, q):
+    s = Solid(); p = ccw(o['ring']); c = p.mean(0); p = p - c; area = shapely.Polygon(p).area; box = ccw(shapely.get_coordinates(shapely.oriented_envelope(shapely.Polygon(p)))); u, v = box[1] - box[0], box[2] - box[1]; u, v = (u, v) if np.hypot(*u) > np.hypot(*v) else (v, u); long_ = np.hypot(*u) / max(np.hypot(*v), .1); H = o['high']; n = o['jets'] if q == 0 else max(4, o['jets'] // 3)
+    prism(s, p, 0, .5, BASIN, BASIN); w = p + (0 - p) * min(.5, .45 / np.sqrt(area / np.pi)); s.face(at(w, .52), WATER)
+    if long_ < 1.6:
+        r = np.sqrt(area / np.pi) * .55; J = [(r * np.cos(k), r * np.sin(k), H * .5) for k in np.arange(n) / n * 2 * np.pi] + [(0, 0, H)]
+    else: J = [(*(u * (k / n - .5 + .5 / n) * .92 + v * f), H * .7) for k in range(n) for f in ((-.22, .22) if np.hypot(*v) > 7 else (0,))]
+    for x, y, h in J: s.turned([(.10, .5), (.16, .5 + h * .8), (.22, .5 + h * .93), (.05, .5 + h)], [5, 3][q], JET, x, y)
+    return s, c
+
+
+def met(q):
+    """One of the two round fountains before the Metropolitan Museum: a dark disc of granite with a ring of jets."""
+    s = Solid(); n = [32, 16][q]; g = tone('6a6a68', 'stone'); prism(s, circle(6.9, n), 0, .45, g, g); s.face(at(circle(6.1, n), .48), WATER)
+    for v in np.arange(k := [24, 8][q]) / k * 2 * np.pi: s.turned([(.09, .45), (.14, 2.6), (.05, 3.2)], 4, JET, 4.2 * np.cos(v), 4.2 * np.sin(v))
+    s.turned([(.3, .45), (.42, 3.2), (.1, 4.4)], 6, JET); return s
+
+
+def light(h, q):
+    s = Solid(); mast(s, 0, 0, h, (0, 1), lamps=(5, 2) if h > 15 else (3, 1), r=.2 if h > 15 else .13, plain=q > 0); return s
+
+
+def two(name, make, near, far, x, y, turn=0., **k): part(name, (make(0), near), (make(1), far), **k); put(name, round(x, 1), round(y, 1), turn)
+
+
+def build():
+    o = OUT; far = 6000; soft = dict(step=(.01, .03))
+    two('belvedere castle', castle, 700, far, *centre('belvedere')); two('delacorte theater', delacorte, 800, far, *centre('delacorte'), reach=2., **soft); two('naumburg bandshell', bandshell, 600, 4000, *(np.array(centre('bandshell')) + turned([(0, 3.5)], 73.1)[0]), 73.1, shade=False); two('central park carousel', lambda q: merry('carousel', BRICK, LEAD, 5., 7.4, 1.1, q), 600, 4000, *centre('carousel'))
+    two('davis center', davis, 900, 9000, *centre('davis center'), shade=False, step=.02); two('wollman rink', wollman, 900, 9000, *centre('wollman'), shade=False, step=.01)
+    two('prospect boathouse', boathouse, 600, 4000, *centre('boathouse')); two('prospect carousel', lambda q: merry('prospect carousel', CREAM, LEAD, 4.8, 7.6, 1.2, q, True), 600, 4000, *centre('prospect carousel')); two('concert grove pavilion', grove, 600, 4000, *centre('concert pavilion')); two('peristyle', peristyle, 500, 4000, *centre('peristyle')); two('seaglass', seaglass, 600, 4000, -5491., -3092.)
+    two('lakeside', lakeside, 600, 5000, *centre('lakeside roof')); two('icahn stand', icahn, 700, 6000, *centre('icahn stand'))
+    for k, rise, thick, deck, side, op, open_ in (('bow bridge', 3.1, .8, WOOD, IRON, .62, True), ('gapstow', 3.6, 1., PALE, SCHIST, .5, False), ('oak bridge', 1.3, .7, WOOD, PLANKS, .8, True), ('lullwater', 1.6, .7, PALE, PLANKS, .75, True), ('terrace bridge', 4.4, 1.3, GREY, BRICK, .55, False)):
+        a, b, w = ends(k); mk = lambda q: (s := Solid(), arched(s, a, b, w, rise, thick, deck, side, op=op, n=[18, 8][q], open_=open_ and q == 0))[0]; two(k, mk, 500, 5000, *centre(k))
+    for i, f in enumerate(o['fountains'][3:]): v = [fountain(f, q) for q in (0, 1)]; name = f'fountain {i}'; part(name, (v[0][0], 500), (v[1][0], 2500), shade=False); put(name, *np.round(v[0][1], 1))
+    v = [fountain(o['fountains'][0], q) for q in (0, 1)]; part('bosque fountain', (v[0][0], 500), (v[1][0], 2500), shade=False); put('bosque fountain', *np.round(v[0][1], 1)); part('met fountain', (met(0), 600), (met(1), 3000)); [put('met fountain', x, y) for x, y in ((-1077.7, 5413.4), (-1040.2, 5480.8))]
+    # rows of benches, those near each other in one part
+    left = list(o['rows']); i = 0
+    while left:
+        c = np.mean(left[0][0], 0); near = [r for r in left if np.hypot(*(np.mean(r[0], 0) - c)) < 300]; left = [r for r in left if r not in near]; s = Solid(); [bleacher(s, np.subtract(r[0], c), np.subtract(r[1], c), .5) for r in near]; part(f'benches {i}', (s, 2500), shade=False); put(f'benches {i}', *np.round(c, 1)); i += 1
+    for h in (20, 11, 9): part(f'field light {h}', (light(h, 0), 260), (light(h, 1), 1500 if h > 15 else 800), shade=False)
+    for x, y, u, v, h in o['masts']: put(f'field light {h}', x, y, round(np.degrees(np.arctan2(-(u - x), v - y)) % 360))
+
+
+def outline(k): return [[round(OUT[k]['x'] + x, 1), round(OUT[k]['y'] + y, 1)] for x, y in OUT[k]['ring']]
+GONE = [outline(k) for k in ('belvedere', 'belvedere pavilion', 'belvedere hut', 'delacorte', 'bandshell', 'carousel', 'davis center', 'gottesman pool', 'boathouse', 'prospect carousel', 'concert pavilion', 'peristyle', 'icahn stand', 'lakeside roof', 'lakeside round rink')] + [np.round(circle(10.5, 12, -5491., -3092.), 1).tolist()]
