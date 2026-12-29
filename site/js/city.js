@@ -352,7 +352,7 @@ ${ROOF}
   /** The list of what is known about the houses of Hudson County and Newark, for squares there; phones do without. */
   told(i, j) { return !this.small && known(i, j) ? this.base + (this.index.joined?.['fronts-nj.json'] || 'fronts-nj.json') : undefined; }
   /** What the worker needs for the houses of a square outside the city: the colours of the roofs, and near the Hudson what else is known, with the streets they stand on. */
-  outside(i, j) { const tops = this.roofed(i, j), facts = this.told(i, j); return facts ? this.roads.then(all => ({ tops, facts, lanes: lanes(all, i, j, CELL) }), () => ({ tops, facts, lanes: new Float32Array(0) })) : { tops }; }
+  outside(i, j) { const tops = this.roofed(i, j), facts = this.told(i, j), e = `e/${Math.floor(i / 24)}_${Math.floor(j / 24)}.json`, doors = this.small ? undefined : this.base + (this.index.joined?.[e] || e); return facts ? this.roads.then(all => ({ tops, facts, doors, lanes: lanes(all, i, j, CELL) }), () => ({ tops, facts, doors, lanes: new Float32Array(0) })) : { tops, doors }; }
   roofed(i, j) { const f = `${Math.floor(i / 24)}_${Math.floor(j / 24)}`, file = `r/${f}.json`; return !this.small && this.have.r.has(f) ? this.base + (this.index.joined?.[file] || file) : undefined; }
   /** Trees for a square outside the city, from the photo of it: see suburb-trees.js. Null if there is no photo to be had. */
   async plant(k, i, j) {
