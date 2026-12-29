@@ -38,7 +38,7 @@ export class Ready {
     const r = all[sort] ||= this.time(() => this.order(o, m)); return !!r && (r.done || this.look(r));
   }
   /** Orders programs before there is anything to draw with them, one after the other: the longest take many seconds on Windows, and so they are made while the map still loads. */
-  async early(list) { const o = blank(); for (const m of list) { await breath(); this.spent = 0; this.has(o, m); } }
+  async early(list) { const o = blank(), n = blank(); n.geometry.setAttribute('normal', n.geometry.attributes.position); for (const m of list) { await breath(); this.spent = 0; this.has(m.flatShading === false || m.isShadowMaterial ? n : o, m); } }   // what is shaded softly is drawn with shapes that have normals
   /** Writing out a program and handing it over takes some milliseconds too, so a picture orders only a few. */
   time(what) { if (this.spent > 12) return null; const from = performance.now(), r = what(); this.spent += performance.now() - from; return r; }
   order(o, m) {
