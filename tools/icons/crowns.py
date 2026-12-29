@@ -19,6 +19,7 @@ import sys
 
 import numpy as np
 import shapely
+import shapely.ops
 
 import kit
 from kit import circle, rect
@@ -135,7 +136,7 @@ class Top:
         if kind == 'M': x, y = points(w[1:2])[0]; low = self.under(x, y); self.prism(rect(x, y, .9, .9), low, low + (self.up(w[0], low) - low) * .4, look('steel'), False); return self.prism(rect(x, y, .4, .4), low, self.up(w[0], low), look('white'))
         if kind in 'BC':
             x0, y0, x1, y1 = (float(v) for v in w[1].split(',')); low = self.under((x0 + x1) / 2, (y0 + y1) / 2)
-            if low is not None: self.prism(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), low, self.up(w[0], low), look('house' if kind == 'B' else 'case'))
+            if low is not None: self.prism(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), low, self.up(w[0], low), look('house' if kind == 'B' else 'case')); self.levels()
             return
         for t in w[3:]:   # L
             a, r = t.split('>'); r, s = (r.split('+') + [''])[:2]; s, n = (s.split('*') if s else ('0,0', '1')); a, r, s = (np.array([float(v) for v in q.split(',')]) for q in (a, r, s)); wide, high = float(w[1]), float(w[2]); low = self.under(*((a + r) / 2)); z = self.up(w[0], low or 0)
@@ -150,9 +151,12 @@ LIT = {'Chrysler Building': (264, .6), '40 Wall Street': (223, .62), '20 Exchang
 # From what height a crown is lit at night, and how strongly: below .55 icons.js floodlights the wall in its own colour, from there to .85 that turns into a lamp. That these are lit is common knowledge, how strongly is a guess.
 
 
+RED = 'warning light'
+
+
 def lit(all_):
     """Light on the crowns at night. build.py calls it before the ground floors and parapets get walls of their own."""
-    held, n = {}, 0
+    held, n = {}, 0; kit.NAMES[RED] = len(kit.STYLES); kit.STYLES.append([1, 1, 3, 0, 0, 0, 0, 0, .15, .15, .15, 0., .15, .15, .15, 0, .15, .15, .15, 0, 0, 0, 0, 1.6])   # here already, or it would count as a parapet and go from afar; icons.js makes it red from 1.5 up
     for b in all_:
         if b.name not in LIT: continue
         z, night = LIT[b.name]; out = []
@@ -163,6 +167,27 @@ def lit(all_):
             for q in kit.sliced(p, z): out.append((held[s, night] if q[:, 2].mean() > z else s, q))
         b.faces = out; n += 1
     print(n, 'crowns are lit at night,', len(held), 'styles'); assert n == len(LIT) or len(all_) < 1000, set(LIT) - {b.name for b in all_}
+
+
+def warned(all_, least=150, half=.65):
+    """The red lights that planes are warned with at night: at the tip of a mast or spire, else at the corners of the highest roof. Every tower as tall as this has some; where they stand here is made up."""
+    towers = n = 0
+    for b in all_:
+        top = max(p[:, 2].max() for _, p in b.faces)
+        if top < least: continue
+        flat = [(p[0, 2], g) for _, p in b.faces if np.ptp(p[:, 2]) < .06 and p[0, 2] > .6 * top and (g := shapely.Polygon(p[:, :2]).buffer(0)).area > 5]; at = []; towers += 1
+        for z in [*sorted({z for z, _ in flat}, reverse=True), 0]:   # the highest roof of 60 square metres, also one in pieces around a sunken part
+            g = shapely.union_all([q for h, q in flat if abs(h - z) < .3]).convex_hull if z else None
+            if not z or sum(q.area for h, q in flat if abs(h - z) < .3) > 60: break
+        if top > z + 12: tip = np.concatenate([p for _, p in b.faces]); at = [(*tip[tip[:, 2] > top - .3][:, :2].mean(0), top - 2 * half)]
+        if g is not None and top < z + 60:
+            inner = g.buffer(-.7); inner = g if inner.is_empty else inner; c = np.array(shapely.oriented_envelope(g).exterior.coords)[:4]; all_p = np.concatenate([p for _, p in b.faces]); all_p = all_p[(all_p[:, 2] > z - .1) & (all_p[:, 2] < z + 5)]
+            for q in c if g.area > 900 else c[::2]:
+                x, y = shapely.get_coordinates(shapely.ops.nearest_points(inner, shapely.Point(*q))[0])[0]; near = np.hypot(all_p[:, 0] - x, all_p[:, 1] - y) < 1.6; at.append((x, y, max(all_p[near, 2], default=z) + .2))   # on the parapet
+        for x, y, h in at:
+            s = kit.NAMES[RED]; p = np.array([(x - half, y - half), (x + half, y - half), (x + half, y + half), (x - half, y + half)]); n += 1
+            b.faces += [(s, np.array([(*u, h), (*v, h), (*v, h + 2 * half), (*u, h + 2 * half)])) for u, v in zip(p, np.roll(p, -1, 0))] + [(s, np.c_[p, np.full(4, h + 2 * half)])]
+    print(n, 'red warning lights on', towers, 'towers')
 
 
 def crowned(all_):
