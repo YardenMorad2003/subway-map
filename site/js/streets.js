@@ -13,7 +13,7 @@ import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLA
 import { wearFragment, wearVertex } from './road-wear.js';
 import { lean } from './bytes.js';
 
-const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11, -11.9], FAR = 2600, UP = ['1.95', '1.75', '1.5'], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp; FAR: how many metres off streets still show from the air on computers; UP: how much lighter roads, sidewalks and paint are from the air
+const CELL = 2000, SIDE = 1024, LAYERS = 5, ORDER = [-13, -12, -11, -11.9], FAR = 2600, UP = ['1.5', '1.6', '1.5'], [ASPHALT, WORN, CONCRETE, , CRACKS] = [0, 1, 2, 3, 4], FLAG = 1.524;   // pixels and number of the pictures in data/ground.webp; FAR: how many metres off streets still show from the air on computers; UP: how much lighter roads, sidewalks and paint are from the air
 
 const COMMON = `
   precision highp sampler2DArray; uniform sampler2DArray uGround; uniform float uNear, uFades, uDetail, uPixel, uAmount; uniform vec3 uHaze, uSunAt, uTone; ${AIR} ${OVER} uniform float uHazeNear, uHazeFar; varying vec2 vAt; varying vec3 vWorld;
