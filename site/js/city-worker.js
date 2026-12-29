@@ -124,11 +124,13 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
   } if (strips > .06 * area) for (let i = from; i < q; i++) if (fine[i] < 2) fine[i] = 0; names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), position: P, wall: W, look: L, spot: A, index, fine, high: tops(P, index), styles };
 }
-/** The same for phones, already in tiles: one square of 700 m after the other, each building whole, so that the lists in between stay small and can be let go of at once. */
+/** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. */
 function iconsLean({ styles, list, base }, v) {
   const squares = new Map(), out = { names: [], tiles: [], styles }, ground = [], lobby = [], high = []; let at = 0;
   for (const l of list) { const from = at; for (let f = 0; f < l[4]; f++) at += 2 + v[at + 1] * 3; const k = Math.floor(l[1] / 700) + '_' + Math.floor(l[2] / 700); let q = squares.get(k); if (!q) squares.set(k, q = { list: [], parts: [], n: 0 }); q.list.push(l); q.parts.push(v.subarray(from, at)); q.n += at - from; }
-  for (const q of squares.values()) {
+  const wide = new Map(); for (const [k, q] of squares) { const w = k.split('_').map(v => Math.floor(v / 2)).join('_'); (wide.get(w) || wide.set(w, []).get(w)).push(q); }
+  const some = [...wide.values()].flatMap(l => l.reduce((n, q) => n + q.n, 0) > 2e5 ? l : [{ list: l.flatMap(q => q.list), parts: l.flatMap(q => q.parts), n: l.reduce((n, q) => n + q.n, 0) }]);   // 200,000 numbers are about 55,000 corners, which 16 bits can still count
+  for (const q of some) {
     const own = new Int16Array(q.n); let n = 0; for (const a of q.parts) { own.set(a, n); n += a.length; } const g = icons({ styles, list: q.list, base }, own, true); free(own); for (let i = 11; i < g.lobby.length; i += 12) g.lobby[i] += out.names.length;
     out.names.push(...q.list.map(l => l[0])); ground.push(g.ground); lobby.push(g.lobby); for (let i = 0; i < g.high.length; i += 3) high.push(((g.high[i] + 32768) * 65536 + g.high[i + 1] + 32768) * 16384 + Math.round(g.high[i + 2] * 20)); out.tiles.push(...tiles(g, Infinity, true));
   }
@@ -177,7 +179,7 @@ let materials = null; const spans = new Map();
 let standing = null; const onTowers = async (looks, cell) => { const f = await (standing ||= load(looks.replace('looks.json', 'tops.json')).catch(() => ({}))); return f[cell] ? readTops(await unzip(f[cell])) : null; };
 const shaped = async (raw, cell, from, few) => { const out = city(read(await unzip(raw)), looks.palette, 2000, await onTowers(from, cell) || [], few ? null : yards); if (out.length) { keep(cell, spared(out[0].walls, cell)); delete out[0].walls; } return out; };
 let towers = null;   // the drawn towers' faces, kept for the job that comes a little later
-const drawn = async (raw, few) => { const v = await faces(raw), out = few ? iconsLean(raw, v) : icons(raw, v); towers = few ? null : [raw.list, v]; if (few) free(v); return out; };
+const drawn = async (raw, few) => { const v = await faces(raw), out = few ? iconsLean(raw, v) : icons(raw, v); towers = [raw.list, v]; return out; };
 const stood = async raw => { const own = towers || [raw.list, await faces(raw)]; towers = null; return own; };
 onmessage = async ({ data: { id, kind, url, cell, ox = 0, oy = 0, looks: from, by, roads, real, land, pave, few, what, rim, tops, wood, size = 700 } }) => {
   if (few) most = 6; try {
