@@ -1,0 +1,21 @@
+// Records what a phone's page asks of city-worker.js while it opens and on the way into a street, then plays the same work on a bare page and shows which lines make the most objects (Chrome's engine;
+// it also counts every number it works out before the code is warm, which Safari's does not: lines that only reckon weigh less there).
+//   node tools/look/worker-jobs.mjs              ALL=1 for the opening too, N=45 for more lines, WORKER=earth-worker.js for another worker, BASE for another address than http://localhost:8080
+//   SAVE=/tmp/jobs.json node tools/look/worker-jobs.mjs      only writes the jobs down, for JOBS=/tmp/jobs.json KINDS=icons,solids GC=1 node tools/look/webkit.mjs site, which plays them in a real worker in Safari's engine
+import { createRequire } from 'module'; const { chromium, devices } = createRequire('/opt/')('playwright'); const { defaultBrowserType, ...iphone } = devices['iPhone 14'];
+const BASE = process.env.BASE || 'http://localhost:8080', WHICH = process.env.WORKER || 'city-worker.js';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), ctx = await b.newContext(iphone), p = await ctx.newPage(); p.on('pageerror', e => console.log('error', e.message.slice(0, 200)));
+await p.addInitScript(which => { window.asked = []; const W = Worker; window.Worker = class extends W { constructor(u, o) { super(u, o); this.mine = String(u).includes(which); } postMessage(m, t) { if (this.mine) { try { asked.push(structuredClone(m)); } catch { asked.push(null); } } return super.postMessage(m, t); } }; }, WHICH);
+await p.goto(BASE + '/?full'); await p.waitForFunction('window.subway', null, { timeout: 90000 }); await p.waitForTimeout(16000); const before = await p.evaluate(() => asked.length);
+await p.evaluate(() => subway.look(-1760, 2750, 17, .5, 1.45, 2)); await p.waitForTimeout(14000);
+const jobs = await p.evaluate(n => asked, 0), from = process.env.ALL ? 0 : before; console.log('asked', jobs.length, 'of which after the jump', jobs.length - before);
+if (process.env.SAVE) { const fs = await import('fs'); fs.writeFileSync(process.env.SAVE, JSON.stringify(jobs.filter(Boolean))); console.log('saved'); await b.close(); process.exit(0); }
+const kinds = {}; for (const j of jobs.slice(from)) if (j) kinds[j.kind || Object.keys(j).join()] = (kinds[j.kind || Object.keys(j).join()] || 0) + 1; console.log(JSON.stringify(kinds));
+const q = await ctx.newPage(); q.on('pageerror', e => console.log('worker error', e.message.slice(0, 300))); q.on('console', m => { if (m.type() === 'error') console.log('console', m.text().slice(0, 200)); });
+await q.goto(BASE + '/data/index.json'); const cdp = await ctx.newCDPSession(q); await cdp.send('HeapProfiler.enable');
+await q.evaluate(async ([base, which]) => { window.got = 0; window.bytes = 0; window.postMessage = (m, t) => { got++; for (const x of t || []) bytes += x.byteLength; }; await import(base + '/js/' + which); }, [BASE, WHICH]);
+await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+const todo = jobs.slice(from).filter(Boolean); await q.evaluate(async jobs => { for (const j of jobs) { const n = got; onmessage({ data: j }); for (let i = 0; i < 600 && got === n; i++) await new Promise(r => setTimeout(r, 10)); } }, todo);
+const { profile } = await cdp.send('HeapProfiler.stopSampling'); const by = {}; let all = 0; const walk = (node, up) => { const f = node.callFrame, k = `${f.url.split('/').pop()}:${f.lineNumber + 1} ${f.functionName}`; if (node.selfSize) { const key = k + ' < ' + up; by[key] = (by[key] || 0) + node.selfSize; all += node.selfSize; } for (const c of node.children) walk(c, k + ' < ' + up.split(' < ')[0]); }; walk(profile.head, '');
+console.log('the worker made', Math.round(all / 1e6), 'MB of objects for', todo.length, 'jobs, answers', await q.evaluate(() => got), 'with', Math.round(await q.evaluate(() => bytes) / 1e6), 'MB of lists'); for (const [k, v] of Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, +process.env.N || 30)) console.log('  ', (v / 1e6).toFixed(1).padStart(6), k.slice(0, 150));
+await b.close();

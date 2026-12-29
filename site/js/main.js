@@ -28,6 +28,7 @@ import { Tourists } from './tourists.js';
 import { Persons } from './persons.js';
 import { Planes } from './planes.js';
 import { Careful } from './careful.js';
+import { LADDER, Pace } from './pace.js';
 import { Ready } from './ready.js';
 import { breath } from './helper.js';
 import { touch, small } from './small.js';
@@ -280,22 +281,18 @@ function panel(now) {
 }
 
 // --- frame -----------------------------------------------------------------------------
-let lens = 40, sharp = 0, strain = 0, beat = 0, beats = [], turn = 0, late = 0;
-/** On a slow device, first draw fewer pixels, then half of the trees and small things with shadows that move less often, then fewer pixels again, and only if it still crawls the plain look. */
-function pace(ms) {
-  const gap = ms - beat; beat = ms; if (gap > 250 || gap <= 0) return; beats.push(gap); if (beats.length < 60) return;
-  const typical = beats.sort((a, b) => a - b)[30]; beats = []; if (typical > 40 && sharp > 1) return pixels(Math.max(1, sharp - .35));
-  if (typical < 56 || S.look !== 'real' || city.earth.amount < .9 || params.has('look') || city.earth.waiting || ++strain < 3) return;
-  strain = 0; if (city.share > .5) city.spare(.5); else if (sharp > .75) pixels(.75);
-  else if (typical > 75) { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); }
-}
+let lens = 40, sharp = 0, whole = 0, turn = 0, late = 0;
+/** On a slow device the detail follows the time each picture takes, down and up again: see pace.js. Only pictures of the realistic look count, while the map moves and nothing is loading. */
+const pace = new Pace(step => { if (whole) pixels(Math.max(Math.min(whole, .75), whole * step.pixels)); city.spare(Math.min(step.share, careful.level ? .5 : 1)); S.still = performance.now(); },
+  () => { S.look = 'plain'; document.querySelector('[name=look][value=plain]').checked = true; toast('Switched to the plain look, because the realistic one runs slowly here. You can change it back under the i button.'); });
+const moving = ms => !!(S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500) && S.look === 'real' && city.earth.amount >= .9 && !params.has('look') && !city.earth.waiting && city.inbox.length < 8 && !document.hidden;
 const pixels = v => { sharp = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight, false); };
 let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0, hourSet = 0;
 /** Behind the loading screen nobody sees the pictures. They are drawn all the same, since programs and shapes get to the graphics card with them, but until the drawn buildings stand the building of the city gets twice the time that each has taken. */
 let covered = true, rest = 0;
 const drive = ms => { if (!covered) return frame(ms); const from = performance.now(); if (from < rest && !city.drawn) return; frame(ms); const now = performance.now(); rest = now + 6 * (now - from); };
 function frame(ms, force) {
-  if (!force && !covered) pace(ms);
+  if (!force && !covered) pace.beat(ms, moving(ms));
   const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return;
   const dt = Math.max(0, Math.min(.25, (ms - last) / 1000)); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
   if (sec !== ticked) { ticked = sec; sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
@@ -368,7 +365,7 @@ function frame(ms, force) {
 function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
-  city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
+  city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
   careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); cuts.update(camera, real); city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
   city.life.update(camera, fine, sunny() ? 11 : S.hour);
   city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : city.modest ? 40 : 0, city.life.object.visible ? city.life.moves.far : city.modest ? 40 : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -388,7 +385,7 @@ function surround(D = dist()) {
   city.update(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D < 1500 ? 2600 : D < 7500 ? D * 1.2 + 900 : 1e5, D, camera);
 }
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, small ? Math.max(1, Math.sqrt((careful.level ? 6e5 : 1.9e6) / (w * h))) : 2); sharp = sharp ? Math.min(sharp, dpr) : dpr; renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, small ? Math.max(1, Math.sqrt((careful.level ? 6e5 : 1.9e6) / (w * h))) : 2); whole = dpr; sharp = Math.max(Math.min(dpr, .75), dpr * LADDER[pace.step].pixels); renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
   S.screen = [w, h]; camera.aspect = w / h; lens = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
 }
 
@@ -574,7 +571,7 @@ function input() {
   const sunlit = on => { S.sunny = on; lightAt = -1e9; $('sunny').setAttribute('aria-pressed', on); for (const r of document.querySelectorAll('[name=light]')) r.checked = (r.value === 'day') === on; S.still = performance.now(); };
   sunlit(params.has('day') || params.has('test') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
   $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
-  for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; strain = -20; city.spare(1); city.modest = false; careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
+  for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; pace.again(); if (whole) pixels(whole); city.spare(1); city.modest = false; careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {
     const no = () => { toast('Your location isn’t available here. Search for your station instead.'); search(); };
@@ -629,7 +626,7 @@ async function start() {
   await Promise.all([(params.has('still') ? Promise.all([rails, city.water.waves]) : land).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);

@@ -346,7 +346,23 @@ JERSEY = {
     'Waterfront Corporate Center III': (MEM, '', 'red brick with pale bands and square windows: from memory', masonry('84594a', 3., None, x=(.2, .8), y=(.28, .84), sill='a79f90', glass='2d353a', deep=.2)),
 }
 
-TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY}
+MORE = {
+    'BellTel Lofts (101 Willoughby Street)': ('report LP-2144', 'orange iron-spot brick on a granite foot, a ground storey two floors high with large display windows, above every display window two plain windows, upright bands of patterned brick between them', 'widths, the tone of the orange',
+        masonry('a67c56', 4.6, None, n=2, win=1.2, gap=.5, y=(.2, .84), sill='96704e', deep=.4, base=(8.5, '9a7350', dict(bay=4.6, floor=8.5, x=(.14, .86), y=(.08, .86), sill='3b3730', deep=.7)), top=(8., 'ae8660'), cap=('b08a66', 1.2))),
+    'Kings County Savings Bank (135 Broadway)': ('report LP-0165', 'a front of pale stone in the French manner of 1868 with a mansard roof', 'tall windows between columns, widths', masonry('b0a894', 3.4, None, x=(.28, .72), y=(.14, .86), deep=.6, cap=('b8b09c', 1.3))),
+    '130 St Edwards Street': (TAX, 'a red-brown brick slab of 1957', 'widths', apartments('7a5547')),
+    '140 St Edwards Street': (TAX, 'brown brick of 1974', 'widths', apartments('6c5647', x=(.28, .7), y=(.3, .74))),
+    '70 Clymer Street': (TAX, 'a tan brick tower of 1974', 'widths', apartments('a08f73', x=(.26, .72), y=(.3, .76))),
+    '55 Ross Street': (TAX, 'a brown brick tower of 1974', 'widths', apartments('6f5a4b', x=(.26, .72), y=(.3, .76))),
+    '55 Prospect Street': (TAX, 'cream panels with windows in level bands, 1967', 'widths', loft('b9b193', bay=5.6, win=1.7, gap=.06, y=(.36, .86))),
+    '470 Vanderbilt Avenue': (TAX, 'a large tan loft with wide windows', 'widths', loft('9c8b6e', bay=6.2, win=1.7)),
+    '25 Monroe Place': (TAX, 'a pale apartment house of 1938', 'widths', apartments('b2ab99', x=(.24, .76))),
+    'Arris Lofts (27-28 Thomson Avenue)': (TAX, 'a dark brick factory with large windows', 'widths', loft('5d4c41', bay=5.6, win=1.5, glass='30373b')),
+    '10 Clinton Street (Cadman Towers)': (TAX, 'pale concrete with balconies', 'widths', masonry('a39c8c', 3.4, None, x=(.16, .84), y=(.26, .9), sill='8b8576', deep=.6)),
+    '175 Remsen Street': (TAX, 'a pale curtain wall of 1962', 'the tint', curtain('4a5b63', '9aa1a2', 1.4, None, y=(.34, .96), spandrel='7f8c90')),
+}
+
+TABLE = {**BROOKLYN, **BROOKLYN2, **QUEENS, **JERSEY, **MORE}
 
 
 def fronted(all_):
