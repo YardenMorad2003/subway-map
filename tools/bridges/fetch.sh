@@ -7,4 +7,4 @@ soda ts r9cu-9r7b & soda inkn inkn-q76z --data-urlencode "\$where=rw_type in('2'
 soda st1 inkn-q76z --data-urlencode "\$where=rw_type='1'" --data-urlencode '$select=the_geom,rw_type,full_street_name,streetwidth,to_level_code,trafdir,number_travel_lanes,from_level_code' & wait
 python3 "$HERE/scan.py" "$W"; for part in 0 1 2 3; do python3 "$HERE/scan.py" "$W" $part & done; wait   # the parts of the scan that hold bridges, then their points
 python3 "$HERE/heights.py" "$W" "$SITE"; python3 "$HERE/pack.py" "$W" "$SITE"; python3 "$HERE/join.py" "$SITE"
-python3 "$HERE/under.py" "$SITE"; python3 "$HERE/tones.py" "$W" "$SITE"; python3 "$HERE/clear.py" "$SITE"; python3 "$HERE/portals.py" "$SITE"; python3 "$HERE/tracks.py" "$SITE"; node "$HERE/lifts.mjs" "$SITE"
+python3 "$HERE/under.py" "$SITE"; python3 "$HERE/tones.py" "$W" "$SITE"; python3 "$HERE/below.py" "$SITE"; python3 "$HERE/clear.py" "$SITE"; python3 "$HERE/portals.py" "$SITE"; python3 "$HERE/tracks.py" "$SITE"; node "$HERE/lifts.mjs" "$SITE"
