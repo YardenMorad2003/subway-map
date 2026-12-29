@@ -59,3 +59,12 @@ test('a back yard: a fence along the back, one side and a shed, all within the y
   for (let i = 0; i < a.P.length; i += 3) { assert.ok(a.P[i] >= 499.9 && a.P[i] <= 520.1 && -a.P[i + 2] >= 399.9 && -a.P[i + 2] <= 410.1, 'the house side is to the left of the back line'); assert.ok(a.P[i + 1] >= 0 && a.P[i + 1] < 3); }
   for (let i = 0; i < d.P.length; i += 3) assert.ok(d.P[i] > 1490 && d.P[i] < 1501 && -d.P[i + 2] > 1399 && -d.P[i + 2] < 1417);
 });
+test('courts, a pool, a track and a row of stalls of the suburbs', async () => {
+  const { box, read, shapes } = await import('../site/js/suburb-ground-shapes.js'), b = [], number = v => { v = v >= 0 ? v * 2 : -v * 2 - 1; while (v > 127) { b.push(v & 127 | 128); v = Math.floor(v / 128); } b.push(v); };
+  const ring = (kind, r) => { b.push(kind); number(r.length / 2); number(r[0] * 4); number(r[1] * 4); for (let i = 2; i < r.length; i++) number((r[i] - r[i - 2]) * 4); };
+  number(3); ring(4, [300, 300, 336, 300, 336, 318, 300, 318]); ring(7, [1500, 500, 1510, 500, 1510, 505, 1500, 505]); ring(1, [100, 1100, 200, 1100, 200, 1164, 100, 1164]); number(1); b.push(1 | 2 | 4); for (const v of [400, 800, 54, 0]) number(v * 4);
+  const v = read(new Uint8Array(b)); assert.deepEqual(v.areas[1], [7, [1500, 500, 1510, 500, 1510, 505, 1500, 505]]); assert.deepEqual(v.rows, [[7, 400, 800, 454, 800]]);
+  const f = box(v.areas[0][1]); assert.ok(Math.abs(f.l - 18) < .01 && Math.abs(f.w - 9) < .01 && Math.abs(f.x - 318) < .01);
+  const out = shapes(v); assert.equal(out.length, 4); assert.ok(out[0].P.length > 300, 'two tennis courts with their lines, and the stalls'); assert.equal(out[1].P.length, 2 * 2 * 3 * 3, 'water and its edge'); assert.equal(out[2].P.length, 0, 'grass is left to the photo');
+  for (const q of out) { assert.equal(q.P.length, q.N.length); assert.equal(q.P.length, q.C.length); assert.ok(q.P.every(Number.isFinite)); for (let i = 1; i < q.P.length; i += 3) assert.ok(q.P[i] >= 0 && q.P[i] < 2); }
+});
