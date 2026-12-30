@@ -11,7 +11,7 @@ const SHIFTS = Array.from({ length: PLACES }, (_, i) => i ? [halton(i, 2) - .5, 
 const quad = (uniforms, fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader });
 export class Finer {
   constructor(renderer) {
-    const gl = renderer.getContext(); Object.assign(this, { renderer, count: 0, since: 0, on: false, trial: false, slow: false, late: 0, used: 0, was: new Float32Array(35) });
+    const gl = renderer.getContext(); Object.assign(this, { renderer, count: 0, since: 0, on: false, trial: false, slow: false, late: 0, used: 0, was: new Float64Array(35) });
     this.able = !!gl.getContextAttributes()?.alpha && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
     // Light is added up, not the numbers of the screen, or small lamps and windows at night would fade: hence the squares and the roots. `about` holds, for every pixel, how bright it was on average and how much that went up and down with the shifts.
     this.add = quad({ uNow: { value: null }, uOld: { value: null }, uAbout: { value: null }, uFresh: { value: 1 } }, `precision highp float; uniform highp sampler2D uNow, uOld, uAbout; uniform float uFresh; layout(location = 0) out vec4 sum; layout(location = 1) out vec4 about;
@@ -40,8 +40,8 @@ export class Finer {
   drop() { this.now?.dispose(); this.sums?.forEach(t => t.dispose()); this.now = this.sums = null; this.count = 0; }
   /** Before drawing. `may`: whether the look is one that gets this; `ms` the time; `D` how far away the camera is; `force`: a single picture is wanted, all at once, so nothing is added up (unless `trial` is set, for test pictures). Shifts the camera's picture if it is at rest. */
   before(camera, may, ms, force, D) {
-    const { was } = this, canvas = this.renderer.domElement, a = camera.matrixWorld.elements, b = camera.projectionMatrix.elements; let same = was[32] === canvas.width && was[33] === canvas.height;
-    for (let i = 0; i < 16; i++) { if (was[i] !== Math.fround(a[i]) || was[i + 16] !== Math.fround(b[i])) same = false; was[i] = a[i]; was[i + 16] = b[i]; } was[32] = canvas.width; was[33] = canvas.height;
+    const { was } = this, canvas = this.renderer.domElement, a = camera.matrixWorld.elements, b = camera.projectionMatrix.elements, room = .05 / (b[5] * canvas.height); let same = was[32] === canvas.width && was[33] === canvas.height;   // after a flight the camera glides on for a second or two, in the end by less than a fortieth of a pixel each time: that counts as rest
+    for (let i = 0; i < 16; i++) { if (Math.abs(was[i] - a[i]) > (i > 11 ? room * D : room) || i % 4 < 2 && Math.abs(was[i + 16] - b[i]) > room) same = false; was[i] = a[i]; was[i + 16] = b[i]; } was[32] = canvas.width; was[33] = canvas.height;
     if (!same) this.since = ms; this.on = this.able && may && (this.trial || !this.slow && !force && same && ms - this.since > WAIT); if (!same || !this.on) this.count = 0;
     if (this.on && !this.trial) { this.late = this.count && ms - this.used > 110 ? this.late + 1 : 0; if (this.late > 8) { this.slow = true; this.on = false; this.count = 0; } }   // where nine such pictures in a row take that long, this device is spared from now on
     if (!this.on) { if (this.sums && ms - this.since > 0 && ms - this.used > 20000) this.drop(); return; }
