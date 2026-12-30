@@ -299,13 +299,14 @@ ${ROOF}
   /** Towers and drawn buildings, each for itself: only what is in sight, written into list `k` (the shadows need one of their own, since the view's is still in use), and the walls close by get the program that shows what is in their windows; those of famous buildings step aside for the detail. `less`: 0 for all of it, 1 without what is too thin to be seen, 2 without small faces, 3 only the large ones. Shadows and the mirror leave out level roofs: light that comes in there meets a wall before it leaves the house, and from below nobody sees them. The picture from above, list 4, is of roofs, and of walls only where they lean. */
   dress(m, plain, sees, k = 1, less = this.afar(m.userData.box)) {
     const { parts, boxes, gone, leans } = m.geometry, B = boxes.length / 5, list = m.geometry.groups = m.userData.lists[k] ||= [], far = plain(m.userData.box), by = this.shown ||= []; let n = 0;
-    let apart = false; const put = (start, count, by) => { if (!count) return; const last = list[n - 1]; if (n && !apart && last.materialIndex === by && start - last.start - last.count < (this.small ? 3000 : k === 1 ? GAP : GAP2)) { last.count = start + count - last.start; return; } const g = list[n++] ||= {}; g.start = start; g.count = count; g.materialIndex = by; apart = false; };   // a few hundred triangles out of sight cost less than another call, but never those of a famous building that has stepped aside
+    let apart = false; const put = (start, count, by) => { if (!count) return; const last = list[n - 1]; if (n && !apart && last.materialIndex === by && start - last.start - last.count < (this.small || k === 5 ? 3000 : k === 1 ? GAP : GAP2)) { last.count = start + count - last.start; return; } const g = list[n++] ||= {}; g.start = start; g.count = count; g.materialIndex = by; apart = false; };   // a few hundred triangles out of sight cost less than another call, but never those of a famous building that has stepped aside
     for (let i = 0; i < B; i++) by[i] = k === 1 && gone?.[i]?.userData.away ? -2 : B > 1 && !sees(boxes, i * 5) ? -1 : far || plain(boxes, i * 5) ? 1 : 0;
     for (let q = less; q < 12 - 2 * less; q++) if (k === 1 || k > 3 || q !== 5 && q !== 6 && q !== 8 && q !== 11) for (let i = 0, at = q * 2; i < B; i++, at += 24) if (by[i] >= 0 && (k !== 4 || q > 3 || leans?.[i])) put(parts[at], parts[at + 1], q < 4 ? by[i] : 1); else if (by[i] === -2 && parts[at + 1]) apart = true;
     list.length = n;
   }
   /** From SKYLINE on the simple shapes for the skyline stand in for the drawn buildings, tile by tile, as soon as the graphics card has them. Those tiles are marked as `simple`. */
   distant(sees, from = SKYLINE, to = Infinity) {
+    let room = 1;   // the small pictures for the glass send no more than one to the graphics card at a time
     const { pair, parts } = this.halves ||= { pair: [0, 1].map(() => ({ start: 0, count: 0 })), parts: [] };
     const { x, y, h } = this.eye, high = Math.min(1, this.scale ?? 1), off = b => Math.hypot(gap(b, x, y), Math.max(0, h - b[4] * high)); for (const m of this.skyline.children) {
       const { box, tiles } = m.userData, { starts, index, groups } = m.geometry, here = !index.array, seen = sees(box); let n = 0, open = false; for (let i = 0; i < tiles.length; i++) {
@@ -313,7 +314,7 @@ ${ROOF}
         faced(starts[i], { x: x - (u.box[0] + u.box[2]) / 2, z: (u.box[1] + u.box[3]) / 2 - y }, Math.min(.5, Math.hypot(u.box[2] - u.box[0], u.box[3] - u.box[1]) / far / Math.PI / 2), pair, parts, starts[i][SECTORS + 1]); if (parts.length > 1 && parts[0].start > parts[1].start) parts.reverse();   // no walls at the back
         for (const { start, count } of parts) { const last = groups[n - 1]; if (open && start - last.start - last.count < 900) last.count = start + count - last.start; else { const g = m.userData.all[n]; g.start = start; g.count = count; groups[n++] = g; } open = true; }   // a few out of sight cost less than another call
       }
-      if (!here && seen && off(box) > this.crisp * (SKYLINE - 1.2)) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
+      if (!here && seen && off(box) > this.crisp * (from === SKYLINE ? from - 1.2 : from) && (from === SKYLINE || room-- > 0)) { groups[0] = m.userData.all[0]; groups[0].count = 0; n = 1; } groups.length = n; m.visible = n > 0;
     }
   }
   /** How little of what is in this box can be seen, as `less` for dress(): 1 where a pixel covers more than 70 cm of it, so that parapets and narrow strips don't show, 2 where it covers more than 1.7 m, 3 from SKYLINE on. `rough` is for pictures with larger pixels. */
@@ -355,14 +356,14 @@ ${ROOF}
     if (this.eye) this.distant(sees, SKYLINE * .5, 9000); for (const m of this.icons.children) { const b = m.userData.box; m.visible = gap(b, x, y) < 9000 && sees(b); if (m.userData.simple) { m.visible = false; continue; } if (m.visible) this.dress(m, () => true, sees, 3, this.eye ? Math.max(1, this.afar(b, 2.5)) : 1); }   // a pixel of the mirror covers two of the view across and four up and down, and ripples smear it
   }
   /** One side of the picture of all that stands around `from`, for mirror.js: with roofs, coarser the further away, as each of its pixels covers three times as much as one of the view. Before cull(), which chooses anew. */
-  about(sight, from, side) {
-    if (!this.eye) this.eye = { x: from.x, y: -from.z, h: from.y }; this.look ||= { x: from.x, y: -from.z, D: 1000 }; const high = Math.min(1, this.scale ?? 1), { cover } = this, x = from.x, y = -from.z, hides = cover.on && Math.abs(cover.x - x) + Math.abs(cover.y - y) + Math.abs(cover.h - from.y) < 30, reach = 1600 + from.y * 9;
-    const sees = (b, at = 0) => within(sight.planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !(hides && cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4])), rough = this.crisp / (side * .39);   // a pixel covers 70 cm at so many metres
-    for (const group of [this.near, this.mid]) for (const m of group.children) {
-      const u = m.userData, list = u.lists[1], far = Math.hypot(gap(u.box, x, y), from.y * .5); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < reach && sees(u.box))) continue; const rest = far > 2200 ? 'tall' : far > 900 ? 'big' : 'far';
-      this.pick(u, list, 1e4, group === this.near && far < 2500, sees, -1, rest, undefined, undefined, GAP2); if (u.turned && far > 900) this.back(u, list, rest, far);
+  about(sight, from, side, half) {
+    if (!this.eye) this.eye = { x: from.x, y: -from.z, h: from.y }; this.look ||= { x: from.x, y: -from.z, D: 1000 }; const high = Math.min(1, this.scale ?? 1), { cover } = this, x = from.x, y = -from.z, hides = cover.on && Math.abs(cover.x - x) + Math.abs(cover.y - y) + Math.abs(cover.h - from.y) < 30, reach = Math.min(1600 + from.y * 9, 4500);
+    const sees = (b, at = 0) => within(sight.planes, b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4] * high) && !(hides && cover.box(b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4])), rough = this.crisp / (side * .35) * (1 + Math.min(from.y / 400, .8));   // a pixel covers 70 cm at so many metres; from high up less will do
+    if (!half) for (const group of [this.near, this.mid]) for (const m of group.children) {
+      const u = m.userData, list = u.lists[1], far = Math.hypot(gap(u.box, x, y), from.y * .5); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < reach && sees(u.box))) continue; const rest = far > 1300 ? 'tall' : far > 500 ? 'big' : 'far';
+      this.pick(u, list, 1e4, group === this.near && far < 2500, sees, -1, rest, undefined, undefined, GAP2); if (u.turned && far > 500) this.back(u, list, rest, far);
     }
-    this.skyline.visible = true; this.distant(sees, SKYLINE / rough, reach * 1.5); for (const m of this.icons.children) { const b = m.userData.box; m.visible = !m.userData.simple && gap(b, x, y) < reach && sees(b); if (m.visible) this.dress(m, () => true, sees, 5, this.afar(b, rough)); }
+    if (!half) return; this.skyline.visible = true; this.distant(sees, SKYLINE / rough / (from.y < 40 ? 1 : 1.7), reach * 1.5); for (const m of this.icons.children) { const b = m.userData.box; m.visible = !m.userData.simple && gap(b, x, y) < reach && sees(b); if (m.visible) this.dress(m, () => true, sees, 5, Math.max(from.y < 40 ? 1 : 2, this.afar(b, rough * 1.7))); }
   }
   /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. `rest`, `less`: which houses and how simple, as in pick() and dress(), for very wide squares. */
   above(x, y, size, step, rest = 'far', less = step > 3 ? 1 : 0) {
