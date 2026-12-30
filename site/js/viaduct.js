@@ -9,6 +9,7 @@ import { bullet, at, under } from './network.js';
 import { islands, moved, rows, RAMP } from './islands.js';
 import { floored } from './railway.js';
 import { light } from './light.js';
+import { WORN } from './worn.js';
 
 const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14, COAT: 15 };
 const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS, COAT } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
@@ -271,14 +272,7 @@ function station(f, c, fine) {
 const LOOK = `uniform float uDay, uIn, uOut; uniform vec3 uHaze; uniform sampler2D uNames; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vFar;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
-  /** Old paint on steel, close by: chalky patches, rust that eats its way in from the edges and joints and runs down from there, soot under the flanges. How far gone it is changes from one stretch to the next. All of it is made up. */
-  vec3 worn(vec3 base, vec2 q, float tall, float a, vec3 way) {
-    float near = 1. - smoothstep(.05, .22, a); if (near <= 0.) return base; vec2 p = vec2(vPlace.x * .8 + vPlace.z * .6 + vPlace.y * abs(way.y) * .3, mix(vPlace.y, vPlace.z * .8 - vPlace.x * .6, step(.6, abs(way.y))));
-    float old = .30 + .70 * smoothstep(.2, .7, cloud(vPlace.xz / 140. + 3.)), big = cloud(p * 1.3), mid = cloud(p * 5.1 + 11.), tiny = cloud(p * 23.), rim = 1. - smoothstep(.0, .11, min(abs(q.y), abs(tall - q.y))), under = smoothstep(.5, .95, -way.y);
-    float run = cloud(vec2(p.x * 9., p.y * .55)) * (1. - abs(way.y)), rust = smoothstep(.66 - .14 * old, .84 - .14 * old, big * .42 + mid * .30 + tiny * .16 + rim * .20 + under * .13 + .10 * old * run), drip = smoothstep(.62, .95, run) * smoothstep(.35, .7, big);
-    base = mix(base, base * 1.22 + .012, near * .55 * smoothstep(.5, .85, cloud(p * .9 + 31.)) * (1. - rust)); base *= 1. - near * (.22 * drip + .16 * under * big);
-    return mix(base, mix(vec3(.20, .075, .028), vec3(.075, .036, .022), tiny * .6 + mid * .4), near * rust * (.55 + .35 * old)); }
-  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
+${WORN}  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
   float bars(float x, float p, float w, float a) { float d = abs(mod(x, p) - p * .5), k = smoothstep(.25, .6, a / p); return mix(1. - smoothstep(w * .5 - a * .5, w * .5 + a * .5, d), w / p, k); }`;
 
 /** The stations' names, white on black, with the letters of their lines. */
