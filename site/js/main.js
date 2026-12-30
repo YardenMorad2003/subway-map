@@ -12,7 +12,7 @@ import { City } from './city.js';
 import { TwoShadows, mood, setLight, blueness } from './light.js';
 import { pave } from './above.js';
 import { OpenSky } from './open-sky.js';
-import { Weather } from './weather.js';
+import { Weather, degrees, words as sayWeather } from './weather.js'; import { Tide } from './tide.js'; import { Closures } from './closures.js';
 import { develop } from './picture.js';
 import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
@@ -58,7 +58,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 90000);
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
-const weather = new Weather(params, small, calm); scene.add(weather.object);
+const weather = new Weather(params, small, calm), tide = new Tide(), closures = new Closures(); scene.add(weather.object, closures.object); weather.on = saved('weather') !== 'off';
 sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 704 : 2048), openSky = new OpenSky(renderer, small);
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
@@ -167,7 +167,7 @@ const act = {
   street(s) {
     if (S.plane) { S.plane = null; planes.follow(null); } S.airport = null;
     if (S.walker) { S.walker.end(); S.walker = S.person = null; S.follow = false; }
-    S.dock = null; S.area = S.home = S.site = S.firm = S.district = S.school = S.employer = S.employers = null; people?.pick(null); schools?.pick(null); schools?.mark(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
+    S.sky = false; S.closed = null; S.dock = null; S.area = S.home = S.site = S.firm = S.district = S.school = S.employer = S.employers = null; people?.pick(null); schools?.pick(null); schools?.mark(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
     S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.panel = 0;
     const D = Math.min(dist(), 900); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) }));
   },
@@ -222,6 +222,12 @@ const act = {
     const c = b.getCenter(new THREE.Vector2()), s = b.getSize(new THREE.Vector2());
     fly(() => ({ x: c.x, y: c.y, D: Math.max(s.y / .62, s.x / (.62 * camera.aspect), 2500), az: 0, polar: .55 }), 1600);
   },
+  /** The weather and the tide. */
+  weather() { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.sky = true; S.panel = 0; tide.refresh(Date.now() / 1000).then(() => { S.panel = 0; }); },
+  /** The weather on the map, or a fair sky. */
+  fair() { weather.on = !weather.on; try { localStorage.setItem('weather', weather.on ? 'on' : 'off'); } catch {} S.panel = 0; S.still = performance.now(); },
+  /** A block that may be closed to cars. */
+  closed(b) { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.closed = b; S.panel = 0; const D = Math.min(dist(), 900); fly(() => ({ x: b.x, y: b.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); },
   clear() { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); sheet.close(); $('sheet').classList.remove('tall'); aim(); },
 };
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
@@ -264,7 +270,10 @@ const above = () => { const l = $('layers').getBoundingClientRect(); return l.wi
 /** Phones can fold the layer buttons away. */
 function fold(on) { document.body.classList.toggle('folded', on); const b = $('fold'); b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Show the layer buttons' : 'Hide the layer buttons'); b.style.bottom = on ? '' : above(); S.panel = 0; S.still = performance.now(); }
 function panel(now) {
-  if (S.plane) sheet.plane(S.plane, S);
+  { const w = weather.asleep || week.on ? null : weather.trial || weather.found, b = $('weather'); if (b.hidden !== !w) b.hidden = !w; if (w) { const t = degrees(w), s = sayWeather({ text: '', ...w }), k = t + s; if (b.title !== k) { b.title = k; b.setAttribute('aria-label', `Weather: ${s} ${t}`); b.firstChild.textContent = t || s; b.lastChild.textContent = t ? s : ''; } } else if (S.sky) act.clear(); }
+  if (S.sky) sheet.weather(weather, tide, now);
+  else if (S.closed) sheet.closed(S.closed);
+  else if (S.plane) sheet.plane(S.plane, S);
   else if (S.airport) sheet.airport(S.airport, planes, S.hour * 3600);
   else if (S.walker) sheet.person(S.walker, S.person, S.follow);
   else if (S.selected) sheet.train(S.selected, now, S);
@@ -341,7 +350,7 @@ function frame(ms, force) {
   if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; const x = controls.target.x, y = -controls.target.z; S.own = city.own(camera.position, x, y); S.blocked = city.hidden(camera.position, x, y, 0, Math.max(S.own, D * Math.sin(controls.getPolarAngle()) - 45), true); }   // a wall right in front of the camera; one farther off stays, as in any city seen from the air, and so do the house that one looks at and the famous ones
   tracks.sink(city.earth.amount, city.lanes.object.visible && D < 1500, D);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
-  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
+  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.closed || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
   const clear = S.own ? Math.max(2, (D * Math.sin(controls.getPolarAngle()) - S.own - 2) / 1.25) : D * .96; city.blocked = S.blocked && clear * .94; city.see(S.solid, S.blocked && !one ? clear : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid) * sun.shadow.intensity;
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; surround(D); }
@@ -463,7 +472,7 @@ function tapStreet(px, py) {
   const hit = someone(px, py); if (hit) return act.person(hit);
   const ray = new THREE.Raycaster(), at = new THREE.Vector3(); ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), camera); const seen = ray.ray.clone(); hills?.bend(ray.ray);
   if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return;
-  const reach = Math.max(15, camera.position.distanceTo(at) * .025), d = flows.bikes?.on && dist() < 6500 && docks.nearest(at.x, -at.z, reach * .8); if (d) return act.dock(d);
+  const reach = Math.max(15, camera.position.distanceTo(at) * .025), shut = closures.on && closures.nearest(at.x, -at.z, reach); if (shut) return act.closed(shut); const d = flows.bikes?.on && dist() < 6500 && docks.nearest(at.x, -at.z, reach * .8); if (d) return act.dock(d);
   const gate = flows.cars?.on && gates.nearest(at.x, -at.z, reach * .8); if (gate) return act.dock(gate);
   const site = firms?.on && dist() < 9000 && firms.nearest(at.x, -at.z, reach * .4); if (site) return act.site(site);
   let best = null, gap = Infinity;
@@ -562,7 +571,7 @@ function input() {
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on) tapStreet(start.x, start.y);
+      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on || closures.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
@@ -584,6 +593,12 @@ function input() {
     act.clear(); fly(() => g, 2600); if (!S.walked) { S.walked = true; toast(touch ? 'Drag up or down to walk, left or right to look around. Slide two fingers to look up.' : 'Drag up or down to walk, left or right to look around, or use the arrow keys. Hold the right button to look up.'); }
   };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
+  $('weather').onclick = () => S.sky ? act.clear() : act.weather();
+  $('closures').onclick = async () => {
+    const b = $('closures'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); closures.object.visible = on; S.still = performance.now(); if (!on) { if (S.closed) act.clear(); return; }
+    b.classList.add('busy'); try { await closures.load(Date.now() / 1000); if (b.getAttribute('aria-pressed') === 'true') toast(!closures.all.length ? 'The city lists no closed streets today.' : inCity() ? `${closures.all.length} blocks may be closed to cars today. ${touch ? 'Tap' : 'Click'} an orange one to see why.` : 'Closed streets cover the five boroughs only. Move to the city to see them.'); }
+    catch (e) { console.warn(e); b.setAttribute('aria-pressed', 'false'); closures.object.visible = false; toast('Closed streets couldn’t load. Check your connection and try again.'); } finally { b.classList.remove('busy'); S.still = performance.now(); }
+  };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
   for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => !!m.whole === p.homes); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
@@ -592,7 +607,7 @@ function input() {
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
   const sunlit = on => { S.sunny = on; lightAt = -1e9; $('sunny').setAttribute('aria-pressed', on); for (const r of document.querySelectorAll('[name=light]')) r.checked = (r.value === 'day') === on; S.still = performance.now(); };
   sunlit(params.has('day') || params.has('test') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
-  $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
+  $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? weather.goal(!week.on) ? 'The city by day, in the weather of this moment. The trains stay live.' : 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
   for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; pace.again(); if (whole) pixels(whole); city.spare(1); city.modest = false; careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {
@@ -648,7 +663,7 @@ async function start() {
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
   { const look = async () => { if (!document.hidden) await weather.refresh(); setTimeout(look, 6e5); }; look(); }
-  window.subway = { weather, roadside, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { weather, tide, closures, roadside, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
