@@ -294,3 +294,7 @@ test('cars seen from the air stand and drive on their own squares', async () => 
   }
   assert.equal(have.size, 0); assert(parked > 9e5 && road > 6e4 && road < 3e5, `${parked} parked, ${road} on the road`);
 });
+test('every square of New Jersey\'s photo of 2025 in the list is there, and none besides', () => {
+  const list = json('p/index.json')[5] || [], want = list.flatMap(([i, ...v]) => v.flatMap((from, k) => k % 2 ? [] : Array.from({ length: v[k + 1] }, (_, n) => `${i}_${from + n}.avif`))).sort(), dir = new URL('../site/data/p/n/', import.meta.url);
+  assert.deepEqual(fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [], want);
+});
