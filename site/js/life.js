@@ -10,6 +10,8 @@ import { geometry, made } from './maker.js';
 import { People } from './person-shapes.js';
 import { Fleet, SHADE, UNDER, SPOT, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
+import { Rules } from './rules.js';
+import { unzip } from './shapes.js';
 
 /** People and riders, for City.warm(); cars.js makes the cars. */
 export const LIVE = ['people', BIKE];
@@ -62,7 +64,7 @@ export class Life {
   /** @param streets,things see life-moves.js */
   constructor(streets, things, small) {
     // Clothes go with the trees, not with the calendar: June while the leaves are green, October and November as autumn comes (?fall).
-    this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); { const fall = shared.uFall.value; this.moves.month = fall > .5 ? 10 : fall > 0 ? 9 : 5; } this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.small = small; this.things = things; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); { const fall = shared.uFall.value; this.moves.month = fall > .5 ? 10 : fall > 0 ? 9 : 5; } this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.uniforms = { uLevel: shared.uLevel, uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uPart: this.part, uForm: { value: 1 }, uSlim: { value: 1 } };   // uForm: how much of the people's shading by form shows (0 for the look before it)
     const lambert = () => new THREE.MeshLambertMaterial({ ...mixing }), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.cycle = [dressed(lambert(), this.uniforms), dressed(depth(), this.uniforms)]; this.people = new People(this, { ...this.uniforms }, mixing, SPLINE); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
@@ -108,13 +110,18 @@ export class Life {
     { const m = this.beams.material, all = m.vertexShader, low = m.clone(); low.uniforms = m.uniforms; low.flat = true; low.vertexShader = '#define FLATLAND\n#define SHOWN (pool && uLevel < .5)\n' + all; m.vertexShader = '#define SHOWN (!pool || uLevel > .5)\n' + all; const road = this.road = new THREE.Mesh(this.beams.geometry, low); road.frustumCulled = false; road.renderOrder = 3; this.beams.add(road); }
   }
 
-  /** Before each frame: move the clock, and now and then the model. `on` while the realistic look shows and no layer colours the streets; `hour` is the hour of the day shown. */
-  update(camera, on, hour) {
-    const p = camera.position; if (this.small && p.y > 1500 && this.cars.models.length + this.parked.fleet.models.length) letGo(this.cars, this.parked.fleet); this.object.visible = on && p.y < this.moves.sight(p.y); if (!this.object.visible) { this.moves.at = null; return; }
+  /** The city's records on each street (rules.js), read when the streets first come to life. For up to five seconds the cars wait for them; without them everything goes by the rough rules. */
+  learn() {
+    if (this.asked) return; this.asked = this.moves.held = true; const on = () => { this.moves.held = false; }; setTimeout(on, 5000);
+    fetch(this.moves.streets.base + 'rules.json').then(r => { if (!r.ok) throw new Error('rules.json'); return r.json(); }).then(raw => { this.moves.rules = new Rules(raw, unzip); this.moves.known = ''; }).catch(e => console.warn('No rules for the streets', e)).finally(on);
+  }
+  /** Before each frame: move the clock, and now and then the model. `on` while the realistic look shows and no layer colours the streets; `hour` is the hour of the week shown, from Monday at midnight, and `day` the day of the year as month * 100 + day. */
+  update(camera, on, hour, day = 0) {
+    const p = camera.position; if (this.small && p.y > 1500 && this.cars.models.length + this.parked.fleet.models.length) letGo(this.cars, this.parked.fleet); this.object.visible = on && p.y < this.moves.sight(p.y); if (!this.object.visible) { this.moves.at = null; return; } if (!this.small) this.learn(); if (this.moves.rules) this.moves.rules.day = day;
     const now = Date.now() / 1000; let due = this.moves.at ? (now - this.ticked) / STEP : 1; this.now.value = this.still ? 0 : now % 3600;
     if (due > 8) { this.ticked = now - STEP; due = 1; }   // after a pause everyone goes on from where they were
     { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]); this.moves.view = p.y < 60 && l > .5 ? [-e[8] / l, e[10] / l] : null; }   // which way the camera looks along the ground, for fill(): down in the streets cars may join behind it
-    const { at } = this.moves; if (due >= 1 && !(this.still && at && this.moves.cars.length && Math.hypot(at[0] - p.x, at[1] + p.z) < 261)) { for (let k = 0; k < Math.floor(due); k++) { this.ticked = this.moves.at ? this.ticked + STEP : now; this.moves.clock = this.ticked + AHEAD; this.moves.step(p.x, -p.z, p.y, hour % 24); } this.was.x = 1e9; }
+    const { at } = this.moves; if (due >= 1 && !(this.still && at && this.moves.cars.length && Math.hypot(at[0] - p.x, at[1] + p.z) < 261)) { for (let k = 0; k < Math.floor(due); k++) { this.ticked = this.moves.at ? this.ticked + STEP : now; this.moves.clock = this.ticked + AHEAD; this.moves.step(p.x, -p.z, p.y, hour); } this.was.x = 1e9; if (this.things.fences !== this.moves.fences) { this.things.fences = this.moves.fences; this.things.was.x = 1e9; } }
     this.part.value = this.still ? 0 : Math.min(1, Math.max(0, (now - this.ticked) / STEP)); this.list(camera);
   }
   /** Write the lists of what the camera sees, after a step or when it has moved or turned. */
