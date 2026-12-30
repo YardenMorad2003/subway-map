@@ -11,9 +11,9 @@ export const SKYSHARE = !small && !!globalThis.location && new URLSearchParams(g
 
 const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
 /** Kept as it is when three.js copies a material's values: one texture for all. */
-export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
+export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; }, heldCube = () => { const t = new THREE.CubeTexture(); t.clone = () => t; return t; };
 /** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.35, .28, .05, .38) };   // uSky, uSkyAt: see SHARE
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uRound: { value: heldCube() }, uRoundAt: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.35, .28, .05, .38) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
@@ -59,7 +59,16 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
     vec4 t = textureLod(uOpen, vec2(q.x, (1. - q.y) * uAround.y), 0.); return mix(1., mix(t.r, 1., smoothstep(0., 1., w.y / max(t.g * t.g * 450., 4.))) * (1. - .32 * t.b * (1. - smoothstep(.5, 1.05, w.y / max(t.a * t.a * 450., 2.)))), k); }
 `}  vec3 reflected(vec3 r, float rough) {
     if (uAround.x <= 0.) return mix(vec3(.10), uAir.rgb, smoothstep(-.1, .1, r.y)); vec2 p = r.xz / (abs(r.x) + abs(r.y) + abs(r.z)); if (r.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
-    vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }`;
+    vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }
+${small ? 'float roundHere(vec3 p) { return 0.; } vec3 around(vec3 p, vec3 r, float blur) { return reflected(r, min(blur * .2, 1.)); } vec3 mirrorAt(vec3 p, vec3 r, float rough) { return reflected(r, rough); }' : `  uniform samplerCube uRound; uniform vec4 uRoundAt;
+  float roundHere(vec3 p) { return uRoundAt.w <= 0. ? 0. : uRoundAt.w * (1. - smoothstep(.55, 1., distance(p, uRoundAt.xyz) / (240. + 5. * uRoundAt.y))); }
+  vec3 around(vec3 p, vec3 r, float blur) {   // goes along the ray from p until it is behind what one saw in that direction from where the picture was taken, then looks closer in between
+    vec3 o = p - uRoundAt.xyz; float t = .8 + .012 * length(o), from = 0., gap = 1., end = 0.;
+    for (int k = 0; k < 15; k++) { vec3 q = o + r * t; float l = length(q), g = textureLod(uRound, q, 0.).a - l; if (g < -.25 - .015 * l) { end = -g; break; } from = t; gap = max(g, .01); t = t * 1.5 + .8; }
+    if (end > 0.) for (int k = 0; k < 4; k++) { float m = mix(from, t, clamp(gap / (gap + end), .08, .92)); vec3 q = o + r * m; float g = textureLod(uRound, q, 0.).a - length(q); if (g < 0.) { t = m; end = -g; } else { from = m; gap = g; } }
+    if (end > 0.) blur = max(blur, min(log2(1. + max(end - .03 * t - .5, 0.) / t * 60.), 5.));   // still far behind what the picture shows: the ray went where one could not see, so only the tone of what is around there
+    return textureLod(uRound, end > 0. ? o + r * t : r.y < -.002 ? o - r * (p.y / r.y) : r, blur).rgb; }
+  vec3 mirrorAt(vec3 p, vec3 r, float rough) { float k = roundHere(p); vec3 c = k < 1. ? reflected(r, rough) : vec3(0.); return k > 0. ? mix(c, around(p, r, max(rough * 7., log2(max(length(fwidth(r)) * 240., 1.)))), k) : c; }`}`;
 
 {
   const C = THREE.ShaderChunk, put = (name, from, to) => { if (!C[name].includes(from)) throw new Error(`three.js has changed: ${name}`); C[name] = C[name].replace(from, to); };
@@ -99,8 +108,8 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', ...(k === 'lambert' ? ['uRound', 'uRoundAt', 'uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep', 'uRound', 'uRoundAt']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
