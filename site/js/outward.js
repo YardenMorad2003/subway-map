@@ -37,3 +37,9 @@ export function outward(P, faces, n, each) {
   }
   return main;
 }
+/** Lets the triangles of one upright wall, those from `from` on in `I` (at most to `to`) whose corners are among the `n` from `first` on, go round so that they look the way (nx, nz). */
+export function straighten(P, I, from, to, first, n, nx, nz) {
+  for (let i = from; i < to && I[i] >= first && I[i] < first + n; i += 3) {
+    const p = I[i] * 3, u = I[i + 1] * 3, w = I[i + 2] * 3, b = P[u + 1] - P[p + 1], c = P[w + 1] - P[p + 1]; if ((b * (P[w + 2] - P[p + 2]) - c * (P[u + 2] - P[p + 2])) * nx + (c * (P[u] - P[p]) - b * (P[w] - P[p])) * nz < 0) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; }
+  }
+}

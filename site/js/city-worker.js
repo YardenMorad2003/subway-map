@@ -6,7 +6,7 @@ import { polygons, ring } from './cut.js';
 import { STEP, axis, blocks, city, faces, folded, read, readTops, unfold, unfolded, unzip, wholly } from './shapes.js';
 import { FINE, fill, lows, solids } from './hidden.js';
 import { tiles } from './tiling.js';
-import { outward } from './outward.js';
+import { outward, straighten } from './outward.js';
 import { part as opened } from './parts.js';
 import { casts } from './casts.js';
 import { skyline } from './skyline.js';
@@ -170,7 +170,7 @@ function icons({ styles, list, base = { first: 1e9 } }, v, few) {
     if (n < 5) for (let i = 2; i < n; i++) { I[t++] = q; I[t++] = q + i - 1; I[t++] = q + i; }
     else { const level = Math.abs(ny) > Math.max(Math.abs(nx), Math.abs(nz)), a = level ? 0 : Math.abs(nx) > Math.abs(nz) ? 2 : 0, b = level ? 2 : 1; LAID.length = 0; for (let i = 0; i < m; i += 3) LAID.push(F[i + a], F[i + b]); const cut = earcut(LAID); for (let k = 0; k < cut.length; k++) I[t++] = q + cut[k]; }
     q += n;
-  } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } if (about) axes[names.length] = outward(P, about, told * 6, (f, side, round) => { const a = about[f * 6], n = about[f * 6 + 1]; if (side >= 0) for (let i = a; i < a + n; i++) fine[i] |= side + 1 << 3; if (round) for (let i = cut[f]; i < t && I[i] >= a && I[i] < a + n; i += 3) { const c = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = c; } }) ?? 0;   /* a wall that went round the wrong way now throws its shadow from the same side as the others */ if (home) home.fill(names.length + 1, from, q); names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
+  } const few1 = strips <= .06 * area, few3 = strips + middling <= .25 * area, few4 = strips + middling + wider <= .4 * area; if (!few1 || !few3 || !few4) for (let i = from; i < q; i++) { let k = fine[i]; if (k === 1 && !few1) k = 3; if (k === 3 && !few3) k = 4; if (k === 4 && !few4) k = 0; fine[i] = k; } if (about) axes[names.length] = outward(P, about, told * 6, (f, side, round) => { const a = about[f * 6], n = about[f * 6 + 1]; if (side >= 0) for (let i = a; i < a + n; i++) fine[i] |= side + 1 << 3; straighten(P, I, cut[f], t, a, n, round ? -about[f * 6 + 2] : about[f * 6 + 2], round ? -about[f * 6 + 4] : about[f * 6 + 4]); }) ?? 0;   /* the shadow maps draw backs only, so each of its triangles must go round as the wall looks: in the data one wall in eight does not, and earcut turns those with five corners and more as it likes */ if (home) home.fill(names.length + 1, from, q); names.push(name); ends.push(t); }   // which triangles are whose, for famous.js
   const index = I.slice(0, t); free(I); return { names, ends, ground: new Float32Array(ground), lobby: new Float32Array(lobby), plain: new Float32Array(plain), position: P, wall: W, look: L, spot: A, index, fine, axes, home, feet: feet && new Float32Array(feet), high: few ? tops(P, index) : null, styles };
 }
 /** The same for phones, already in tiles: one square of 700 m, or 1,400 m where there is little, after the other, each building whole, so that the lists in between stay small and can be let go of at once. Each square is sent as soon as it is ready, but no more than the page can hand on to the graphics card, see portion(). */

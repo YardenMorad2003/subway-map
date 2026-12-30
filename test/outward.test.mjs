@@ -1,5 +1,5 @@
 // Which walls look outwards: a wall left out by mistake is a hole in a house.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { outward } from '../site/js/outward.js'; import { sort } from '../site/js/tiling.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { outward, straighten } from '../site/js/outward.js'; import earcut from '../site/vendor/earcut.js'; import { sort } from '../site/js/tiling.js';
 
 /** Faces given by their corners [x, height, z], as outward() wants them. */
 const pack = list => { const P = [], F = []; for (const c of list) { let nx = 0, ny = 0, nz = 0; c.forEach((a, i) => { const b = c[(i + 1) % c.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }); const l = Math.hypot(nx, nz); F.push(P.length / 3, c.length, nx, ny, nz, Math.abs(ny) > .1 * l ? 0 : 1); P.push(...c.flat()); } return [P, F]; };
@@ -25,4 +25,11 @@ test('sorted by side, no triangle gets lost and none is on another side', () => 
   const { list: sorted, parts } = sort(P, list, [0], fine, true); assert.equal(parts.length, 56); assert.deepEqual([...sorted].sort((a, b) => a - b), [...list].sort((a, b) => a - b));
   const at = k => [...sorted.subarray(parts[k * 2], parts[k * 2] + parts[k * 2 + 1])]; assert.deepEqual(new Set(at(12 + 3)), new Set([4, 5, 6, 7])); assert.deepEqual(new Set(at(12 + 4 + 3)), new Set([0, 1, 2, 3])); assert.equal(at(4).length + at(5).length, 6);
   assert.equal(sort(P, list, [0]).parts.length, 24);
+});
+test('every triangle of a wall with many corners goes round as the wall looks, whatever earcut made of it', () => {
+  const shape = [[0, 0], [20, 0], [20, 10], [8, 10], [8, 30], [0, 30]]; for (const along of [0, 1]) for (const back of [false, true]) for (const way of [1, -1]) {
+    const c = (back ? [...shape].reverse() : shape), P = c.flatMap(([u, h]) => along ? [0, h, u] : [u, h, 0]), I = [...earcut(c.flat()), 6, 7, 8], own = [0, 0, 0, 1, 0, 0, 0, 1, 0], [nx, nz] = along ? [way, 0] : [0, way], was = [...I]; straighten([...P, ...own], I, 0, I.length, 0, 6, nx, nz);
+    for (let i = 0; i < I.length - 3; i += 3) { const [a, b, d] = [0, 1, 2].map(k => P.slice(I[i + k] * 3, I[i + k] * 3 + 3)), u = b.map((v, k) => v - a[k]), w = d.map((v, k) => v - a[k]); assert.ok((u[1] * w[2] - u[2] * w[1]) * nx + (u[0] * w[1] - u[1] * w[0]) * nz > 0); }
+    assert.deepEqual(I.slice(-3), [6, 7, 8]); assert.deepEqual([...I].sort((a, b) => a - b), was.sort((a, b) => a - b));
+  }
 });
