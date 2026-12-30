@@ -78,8 +78,8 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     }
     const spot = [Math.round(X0 - ox), Math.round(oy - Y0)]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
     if (along && town) { const p = own_ || looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))), all = (r, n, top, faced) => { for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f, ...spot, ...rgb, k); } }; all(r, n, top, faced?.walls); if (seen) for (const p of seen.parts) if (p.walls) all(p.ring, 4, p.eaves, p.walls); }
-    const apart = (i, r, n, top, place, low = 0) => {   // a wall that differs from its neighbours has corners of its own
-      const o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, low, z, x, top, z); paint(W, L, at, tone, low ? 255 : 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    const apart = (i, r, n, top, place, low = 0) => {   // a wall that differs from its neighbours has corners of its own; a tower on a wide base (`low`) has windows, a low top part none
+      const o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, low, z, x, top, z); paint(W, L, at, tone, !low ? 0 : top - low > 6 ? Math.round(low / top * 255) : 255, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
     };
     const mark = i => PLACE[faced.walls[i]]; if (faced && along && town) for (let i = 0; i < n; i++) apart(i, r, n, top, mark(i));
     else {

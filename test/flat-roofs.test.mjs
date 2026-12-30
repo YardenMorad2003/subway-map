@@ -21,3 +21,9 @@ test('a flat roof without anything on it stays bare', () => {
   const f = frame(outline), u = [], v = [], z = []; for (let i = 0; i < 80; i++) for (let j = 0; j < 50; j++) { const [x, y] = at(i + .5, j + .5); u.push(x * f.c + y * f.s); v.push(-x * f.s + y * f.c); z.push(5 + (i * 7 + j * 3) % 5 * .02); }
   const t = tops(f, outline, u, v, z, 5); assert.deepEqual([t.lows.length, t.steps.length, t.machines.length], [0, 0, 0]);
 });
+test('a tower on a wide base is one block with an uneven top, not a bundle of machines', () => {
+  const tall = (u, v) => u > 30 && u < 60 && v > 14 && v < 36 ? (u - 30) % 8 < 1.2 ? 52 + u % 3 : u < 38 ? 44 : 45.2 : u > 10 && u < 13 && v > 20 && v < 24 ? 7.6 : 6, f = frame(outline), u = [], v = [], z = [];
+  for (let i = 0; i < 160; i++) for (let j = 0; j < 100; j++) { const p = (i + .5) / 2, q = (j + .5) / 2, [x, y] = at(p, q); u.push(x * f.c + y * f.s); v.push(-x * f.s + y * f.c); z.push(tall(p, q)); }
+  const t = tops(f, outline, u, v, z, 6), size = t.steps.reduce((n, e) => n + (e[1] - e[0]) * (e[3] - e[2]), 0); assert.ok(t.steps.length < 4 && Math.abs(size - 660) < 130, `${t.steps.length} blocks of ${size} m2`); assert.ok(t.steps.every(e => e[4] > 43 && e[4] < 47));
+  const [back] = onRoof(new Uint8Array(pack([t], [f.box]))), got = stepped(outline, back, back.roof, .3); for (const [corners] of got.bits) { const z = corners.map(p => p[2]), low = Math.min(...z); assert.ok(Math.max(...z) - low < 9, 'a machine stands on the tower, not on the base'); }
+});

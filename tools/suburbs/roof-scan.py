@@ -7,7 +7,7 @@
 The scans are USGS 3DEP (public domain), read from their cloud copies at https://usgs-lidar-public.s3.us-west-2.amazonaws.com/ (octrees, so only the parts needed are fetched, and no deeper than 14 million points a square):
     New Jersey: "NJ_SdL5_2014" (March and April 2014, after hurricane Sandy, before the leaves); where that one ends, in Passaic and Morris County, "NJ_NW6Co_2017" (spring 2017)
     Nassau and Suffolk County: "NY_LongIsland_Z18_2014" (spring 2014)        Westchester and Putnam: "NY_FEMAR2_Central_B1_2018"        Rockland and Orange: "NY_SE4County_1_A22" (2022)        Connecticut: "CT_Statewide_2016"
-Where two meet, a house takes the one that hit it more often. About 100 MB for a square of 2 km, 5 seconds each on four cores; all 2,150 squares: 220 GB read, 50 GB kept, three hours. (A machine with less room: name some squares, run roof-shapes.mjs on them, delete their points.)
+Where two meet, a house takes the one that hit it more often. About 100 MB for a square of 2 km, 8 seconds each on four cores with the fits running beside it; all 2,200 squares: about 220 GB read, 32 GB kept, four to five hours. (A machine with less room: name some squares, run roof-shapes.mjs on them, delete their points.)
 WORK/pts/I_J.npz keeps for each house of m/ and f/, in their order, its points: x and y from the square's corner and the height above the ground beside the house (the middle of the ground points in 10 m, filled in under houses).
 Only the last echo of each pulse counts, so that a bare tree over a roof does not hide it. Run it again when tools/tight.py has changed the houses.
 """
