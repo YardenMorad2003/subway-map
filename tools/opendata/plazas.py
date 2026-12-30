@@ -114,6 +114,7 @@ def taken(site):
 def main(city, work, site):
     D = pickle.load(open(f'{work}/checked.pkl', 'rb')); raw = pickle.load(open(f'{work}/houses.pkl', 'rb')); n = np.array([len(p) for p, _ in raw]); g = shapely.polygons(shapely.linearrings(np.concatenate([p for p, _ in raw]), indices=np.repeat(np.arange(len(n)), n))); high = np.array([z for _, z in raw]); ok = (high > 2.2) & shapely.is_valid(g); g, high = g[ok], high[ok]; H = shapely.STRtree(g)
     s = streets(site); what = np.array(s.p.tolist()); road, walk = s.g[what == 0], s.g[what != 0]; R, W = shapely.STRtree(road), shapely.STRtree(walk); lots = np.array([p for p, _ in D['parking-lots']], object); P = shapely.STRtree(lots); all_ = lambda t, a, q, d=0: shapely.union_all(shapely.buffer(a[t.query(q, 'dwithin', distance=max(d, .01))], d) if d else a[t.query(q, 'intersects')])
+    # the last number of put() stays under 128: from there on places.js takes it for the mark of a thing that is floodlit at night
     places = json.load(open(f'{site}/squares.json')); done = shapely.STRtree(shapely.points(np.array([(p[1], p[2]) for p in places['put']]))); kinds(); say = {}; ground = []
     def note(k, n=1): say[k] = say.get(k, 0) + n
     things, at, room_ = taken(site)
@@ -132,12 +133,12 @@ def main(city, work, site):
         for v in polygons(inner):
             for a, b in spread(v, 4.6, round(x), .8):
                 r = lot(a, b, 3)
-                if r < .36 and free(a, b, 3.5): put(f'parasol {k}', a, b, 360 * lot(b, a), 0, 1, int(r * 900)); note('parasols')
-                elif r < .50 and free(a, b, 3): put('table', a, b, 360 * lot(b, a), 0, 1, int(r * 900)); note('tables')
+                if r < .36 and free(a, b, 3.5): put(f'parasol {k}', a, b, 360 * lot(b, a), 0, 1, int(r * 120)); note('parasols')
+                elif r < .50 and free(a, b, 3): put('table', a, b, 360 * lot(b, a), 0, 1, int(r * 120)); note('tables')
             edge = v.exterior; t = 1.5
             while t < edge.length and v.area > 80:
                 e, f = edge.interpolate(t), edge.interpolate(min(t + .5, edge.length)); near = len(R.query(e, 'dwithin', distance=3.2)) > 0; r = lot(e.x, e.y, 5); turn = math.degrees(math.atan2(f.y - e.y, f.x - e.x))
-                if near and free(e.x, e.y, 2.5, .7 if r < .45 else 1.4 if r < .8 else .4): put(f'tub {k % 3}' if r < .45 else f'trough {k % 3}' if r < .8 else 'granite', e.x, e.y, turn, 0, 1, int(r * 900)); note('planters and stones')
+                if near and free(e.x, e.y, 2.5, .7 if r < .45 else 1.4 if r < .8 else .4): put(f'tub {k % 3}' if r < .45 else f'trough {k % 3}' if r < .8 else 'granite', e.x, e.y, turn, 0, 1, int(r * 120)); note('planters and stones')
                 t += (3.4 if r < .8 else 1.8) + 2.5 * lot(e.y, e.x)
     for v in csv.DictReader(gzip.open(f'{city}/private-public-plazas.csv.gz', 'rt')):
         if not any(w in v['kind'] for w in ('Plaza', 'Open Space', 'Concourse')) and v['kind'] or v['kind'] == 'Arcade': note('arcades, nothing to add'); continue
@@ -155,9 +156,9 @@ def main(city, work, site):
                 for along in np.arange(lo + 2.5, hi - 1.5, 4.4 if kind < .6 else 5.5):
                     a, b = o + u * along + w * off; r = lot(a, b, 7)
                     if kind > .84 or r > .82 or not room.contains(shapely.Point(a, b)) or not free(a, b, 4): continue
-                    if kind < .36: put(f'trough {tint % 3}', a, b, turn, 0, 1, int(r * 900)); note('troughs at towers')
-                    elif kind < .60: put('slab', a, b, turn, 0, 1, int(r * 900)); note('benches at towers')
-                    else: put(f'parasol {tint}' if tint > 2 else 'table', a, b, 360 * r, 0, 1, int(r * 900)); note('tables at towers')
+                    if kind < .36: put(f'trough {tint % 3}', a, b, turn, 0, 1, int(r * 120)); note('troughs at towers')
+                    elif kind < .60: put('slab', a, b, turn, 0, 1, int(r * 120)); note('benches at towers')
+                    else: put(f'parasol {tint}' if tint > 2 else 'table', a, b, 360 * r, 0, 1, int(r * 120)); note('tables at towers')
         note('towers with a plaza' if got else 'towers with no open ground left')
     for p, _ in D['community-gardens']:
         x, y = p.centroid.x, p.centroid.y; inner = p.difference(all_(H, g, p, .8)).buffer(-1.)
@@ -169,13 +170,13 @@ def main(city, work, site):
                 e = c + u * a + w * b; box = shapely.Polygon([e + u * i * (.62 if lie else 1.35) + w * j * (1.35 if lie else .62) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
                 if inner.contains(box) and free(*e, 0, .3): spots.append((a, b, *e))
         corner = (a0 if lot(x, y, 3) < .5 else a1, b0 if lot(x, y, 4) < .5 else b1); spots.sort(key=lambda s: math.hypot(s[0] - corner[0], (s[1] - corner[1]) * 1.3)); beds = spots[:min(44, round(len(spots) * (.40 + .40 * lot(x, y, 5))))]
-        for a, b, ex, ey in beds: r = lot(ex, ey); put(f'bed {int(r * 4)}', ex, ey, turn - (0 if not lie else 0) + (90 if not lie else 0) + 180 * (r > .5) + 2 * (r - .5), 0, .92 + .14 * lot(ey, ex), int(r * 900))
+        for a, b, ex, ey in beds: r = lot(ex, ey); put(f'bed {int(r * 4)}', ex, ey, turn - (0 if not lie else 0) + (90 if not lie else 0) + 180 * (r > .5) + 2 * (r - .5), 0, .92 + .14 * lot(ey, ex), int(r * 120))
         note('beds', len(beds)); rest = [s for s in spots if s not in beds and (not beds or min(math.hypot(s[0] - q[0], s[1] - q[1]) for q in beds) > 3.4)][::-1]
         for name, luck in ((f'shed {int(lot(x, y, 6) * 3)}', .8), ('bower', .35), ('table', .8), (f'parasol {int(lot(x, y, 8) * 5)}', .4)):
             if not rest or lot(x, y, len(name)) > luck: continue
             a, b, ex, ey = rest[0]
             if name[:4] in ('shed', 'bowe') and not inner.contains(shapely.Point(ex, ey).buffer(1.7)): continue
-            put(name, ex, ey, turn + 90 * int(4 * lot(ex, ey)), 0, 1, int(lot(ey, ex) * 900)); note(name.split()[0] + 's in gardens'); rest = [s for s in rest if math.hypot(s[0] - a, s[1] - b) > 4.5]
+            put(name, ex, ey, turn + 90 * int(4 * lot(ex, ey)), 0, 1, int(lot(ey, ex) * 120)); note(name.split()[0] + 's in gardens'); rest = [s for s in rest if math.hypot(s[0] - a, s[1] - b) > 4.5]
         note('gardens')
     kit.save(f'{site}/y/plazas.json'); json.dump(text(json.load(open(f'{site}/y/plazas.json'))), open(f'{site}/y/plazas.json', 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump(dict(shapes=[['%02x%02x%02x' % tuple(int(v) for v in c), *[np.round(shapely.get_coordinates(r)[:-1] * 10).astype(int).ravel().tolist() for r in shapely.get_rings(p)]] for c, p in ground]), open(f'{site}/y/ground.json', 'w'), separators=(',', ':')); print(say, len(ground), 'pieces of ground', sorted({tuple(int(v) for v in c) for c, _ in ground})[:12])
