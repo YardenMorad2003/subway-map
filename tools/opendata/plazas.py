@@ -7,7 +7,7 @@ Writes site/data/y/plazas.json (drawn by site/js/places.js like squares.json) an
 Known: the outlines of the city's pedestrian plazas and of its community gardens, and at the foot of which towers there is a plaza that belongs to the owner but is open to all.
 Measured: whether a former roadway is still asphalt or has the pale ground of a plaza, and its colour, in the city's photos of 2022 and 2024, where the sun reaches it.
 Made up: every table, parasol, planter, bed and shed, where they stand and their colours; their kinds were looked up in 30 places in the photo of 2024. The plaza at a tower is taken to be the open ground within 30 m of it that is neither street, sidewalk nor parking lot."""
-import csv, gzip, json, math, os, pickle, sys
+import base64, csv, glob, gzip, json, math, os, pickle, re, sys, zlib
 
 import numpy as np, shapely
 
@@ -17,6 +17,7 @@ import kit  # noqa: E402
 from kit import Solid, part, put, tone  # noqa: E402
 from photo import Photo, mask, pixel  # noqa: E402
 from squeeze import text  # noqa: E402
+from tight import felled  # noqa: E402
 
 lot = lambda *v: (math.sin(sum(a * b for a, b in zip(v, (12.9898, 78.233, 37.719, 9.17)))) * 43758.5453) % 1
 polygons = lambda g: [p for p in shapely.get_parts(shapely.get_parts(g)) if p.geom_type == 'Polygon']
@@ -95,12 +96,29 @@ def tones(l, work):
     return best
 
 
+def taken(site):
+    """What stands along the streets already, and how much room each needs: trees with their pits, subway stairs, shelters, lamps, food carts."""
+    pts, room = [], []
+    for f in glob.glob(f'{site}/t/*.json'):
+        for k, v in json.load(open(f)).items(): i, j = map(int, k.split('_')); a, b, _ = felled(v); pts.append(np.c_[i * 2000 + a * 2000 / 4096, j * 2000 + b * 2000 / 4096]); room.append(np.full(len(a), 1.3))
+    ROOM = {5: 2.6, 6: 1., 7: 1.4, 14: 3.8, 15: 2.8, 18: 2., 21: 1., 27: 1.6, 28: 1.6, 51: 3.}
+    for part in [json.load(open(f)) for f in glob.glob(f'{site}/o/*.json')] + [json.load(open(f'{site}/records.json'))['things']]:
+        for k, v in part.items():
+            if not re.fullmatch(r'-?\d+_-?\d+', k): continue   # names and zones, see things.js
+            i, j = map(int, k.split('_')); b = np.frombuffer(zlib.decompress(base64.b64decode(v), -15), np.uint8).reshape(8, -1).astype(int); q = (b[0] < 9) | (b[0] > 13)   # not the parked cars
+            pts.append(np.c_[i * 2000 + (b[2] | b[3] << 8)[q] / 65536 * 2000, j * 2000 + (b[4] | b[5] << 8)[q] / 65536 * 2000]); room.append(np.array([ROOM.get(k, .7) for k in b[0][q]]))
+    m = json.load(open(f'{site}/works.json'))['kinds']['carts']; X, Y = (np.cumsum(np.frombuffer(base64.b64decode(m[f]), '<i4').astype(float)) / 10 for f in 'xy'); pts.append(np.c_[X, Y]); room.append(np.full(len(X), 2.))
+    return shapely.STRtree(shapely.points(np.concatenate(pts))), np.concatenate(pts), np.concatenate(room)
+
+
 def main(city, work, site):
     D = pickle.load(open(f'{work}/checked.pkl', 'rb')); raw = pickle.load(open(f'{work}/houses.pkl', 'rb')); n = np.array([len(p) for p, _ in raw]); g = shapely.polygons(shapely.linearrings(np.concatenate([p for p, _ in raw]), indices=np.repeat(np.arange(len(n)), n))); high = np.array([z for _, z in raw]); ok = (high > 2.2) & shapely.is_valid(g); g, high = g[ok], high[ok]; H = shapely.STRtree(g)
     s = streets(site); what = np.array(s.p.tolist()); road, walk = s.g[what == 0], s.g[what != 0]; R, W = shapely.STRtree(road), shapely.STRtree(walk); lots = np.array([p for p, _ in D['parking-lots']], object); P = shapely.STRtree(lots); all_ = lambda t, a, q, d=0: shapely.union_all(shapely.buffer(a[t.query(q, 'dwithin', distance=max(d, .01))], d) if d else a[t.query(q, 'intersects')])
     places = json.load(open(f'{site}/squares.json')); done = shapely.STRtree(shapely.points(np.array([(p[1], p[2]) for p in places['put']]))); kinds(); say = {}; ground = []
     def note(k, n=1): say[k] = say.get(k, 0) + n
-    free = lambda x, y, d: not len(done.query(shapely.Point(x, y), 'dwithin', distance=d))
+    things, at, room_ = taken(site)
+    def free(x, y, d, own=1.3):   # `own`: the room it needs itself
+        near = things.query(shapely.Point(x, y), 'dwithin', distance=4 + own); return not len(done.query(shapely.Point(x, y), 'dwithin', distance=d)) and not (np.hypot(*(at[near] - (x, y)).T) < room_[near] + own).any()
 
     l = [p for p, _ in D['pedestrian-plazas']]; on = [p.intersection(all_(R, road, p)) for p in l]; seen = tones([q.buffer(-.8) if q.area > 60 and not q.buffer(-.8).is_empty else p for p, q in zip(l, on)], work)
     for p, q, (share, c) in zip(l, on, seen):
@@ -119,7 +137,7 @@ def main(city, work, site):
             edge = v.exterior; t = 1.5
             while t < edge.length and v.area > 80:
                 e, f = edge.interpolate(t), edge.interpolate(min(t + .5, edge.length)); near = len(R.query(e, 'dwithin', distance=3.2)) > 0; r = lot(e.x, e.y, 5); turn = math.degrees(math.atan2(f.y - e.y, f.x - e.x))
-                if near and free(e.x, e.y, 2.5): put(f'tub {k % 3}' if r < .45 else f'trough {k % 3}' if r < .8 else 'granite', e.x, e.y, turn, 0, 1, int(r * 900)); note('planters and stones')
+                if near and free(e.x, e.y, 2.5, .7 if r < .45 else 1.4 if r < .8 else .4): put(f'tub {k % 3}' if r < .45 else f'trough {k % 3}' if r < .8 else 'granite', e.x, e.y, turn, 0, 1, int(r * 900)); note('planters and stones')
                 t += (3.4 if r < .8 else 1.8) + 2.5 * lot(e.y, e.x)
     for v in csv.DictReader(gzip.open(f'{city}/private-public-plazas.csv.gz', 'rt')):
         if not any(w in v['kind'] for w in ('Plaza', 'Open Space', 'Concourse')) and v['kind'] or v['kind'] == 'Arcade': note('arcades, nothing to add'); continue
@@ -149,7 +167,7 @@ def main(city, work, site):
         for a in np.arange(a0 + 1.6, a1 - 1.2, du):
             for b in np.arange(b0 + 1.6, b1 - 1.2, dw):
                 e = c + u * a + w * b; box = shapely.Polygon([e + u * i * (.62 if lie else 1.35) + w * j * (1.35 if lie else .62) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-                if inner.contains(box): spots.append((a, b, *e))
+                if inner.contains(box) and free(*e, 0, .3): spots.append((a, b, *e))
         corner = (a0 if lot(x, y, 3) < .5 else a1, b0 if lot(x, y, 4) < .5 else b1); spots.sort(key=lambda s: math.hypot(s[0] - corner[0], (s[1] - corner[1]) * 1.3)); beds = spots[:min(44, round(len(spots) * (.40 + .40 * lot(x, y, 5))))]
         for a, b, ex, ey in beds: r = lot(ex, ey); put(f'bed {int(r * 4)}', ex, ey, turn - (0 if not lie else 0) + (90 if not lie else 0) + 180 * (r > .5) + 2 * (r - .5), 0, .92 + .14 * lot(ey, ex), int(r * 900))
         note('beds', len(beds)); rest = [s for s in spots if s not in beds and (not beds or min(math.hypot(s[0] - q[0], s[1] - q[1]) for q in beds) > 3.4)][::-1]
