@@ -31,5 +31,5 @@ test('the list of theatres holds names and places only, and each is looked up, n
 
 test('names of apartment houses are picked from building names, and addresses, made-up names and other uses are not', async () => {
   const tool = read('tools/signs/public.py'); assert.match(tool, /^def home\(name\):/m); assert.match(tool, /'stage', 'home'\]/);
-  assert.match(tool, /NOT_HOME = re\.compile\(r"Hotel\|/); assert.match(tool, /\(House\|Building\|Office building\|Tower\|Block\|Hall\|Loft\)s\? \(of\|near\|on\|at\) /); assert.match(read('site/js/public.js'), /s\.kind !== 10/);
+  assert.match(tool, /NOT_HOME = re\.compile\(r"Hotel\|/); assert.match(tool, /\(House\|Building\|Office building\|Tower\|Block\|Hall\|Loft\)s\? \(of\|near\|on\|at\) /); assert.match(read('site/js/public.js'), /s\.kind !== 10/); assert.match(read('site/js/public.js'), /if \(this\.small\) list = list\.filter\(r => r\[5\] < 9\);/);
 });

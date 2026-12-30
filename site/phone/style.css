@@ -181,3 +181,4 @@ button.scale { min-height: 44px; text-align: left; color: inherit; } button.scal
 .photo small { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; color: #fff; background: #000a; border-top-left-radius: 6px; }
 .photo figcaption { margin-top: 6px; font-size: 13px; color: var(--soft); } .photo a { color: inherit; display: inline-block; padding: 4px 0; }
 @media (max-width: 700px) { .photo .frame { aspect-ratio: 5 / 2; } }
+#sunny[aria-pressed="true"] svg { color: #9a5b00; } .night #sunny[aria-pressed="true"] svg { color: #ffc35c; } #sunny[aria-pressed="true"] circle { fill: currentColor; }
