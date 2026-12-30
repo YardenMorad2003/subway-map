@@ -63,6 +63,8 @@ class Run {
     let i = 0; while (i < this.n - 2 && this.cum[i + 1] <= s) i++; const a = this.p[i], b = this.p[i + 1], L = this.cum[i + 1] - this.cum[i] || 1, t = (s - this.cum[i]) / L, c = max(0, min(1, t)), mix = k => a[k] + (b[k] - a[k]) * c, tx = (b.x - a.x) / L, ty = (b.y - a.y) / L;
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx, ty, c: a.n === b.n ? a.c.map((v, k) => v + (b.c[k] - v) * c) : c < .5 ? a.c : b.c, n: c < .5 ? a.n : b.n, d: mix('d'), fl: mix('fl'), fr: mix('fr'), tl: a.tl && b.tl ? mix('tl') : 0, tr: a.tr && b.tr ? mix('tr') : 0, ll: min(a.ll, b.ll), lr: min(a.lr, b.lr) };
   }
+  /** Of that only the place and the way it runs. */
+  line(s) { let i = 0; while (i < this.n - 2 && this.cum[i + 1] <= s) i++; const a = this.p[i], b = this.p[i + 1], L = this.cum[i + 1] - this.cum[i] || 1, t = (s - this.cum[i]) / L; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, tx: (b.x - a.x) / L, ty: (b.y - a.y) / L }; }
   /** Where the cut is cut across: every 20 m, and along both edges of each bridge, which lie askew as their street does. */
   sections() {
     const out = [], reach = this.p.reduce((m, p) => max(m, p.tl, p.tr, p.fl, p.fr), 0) + 1;
@@ -78,10 +80,10 @@ export class Faces {
   constructor(ox, oy) { this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.a = []; this.r = []; this.i = []; }
   /** Corners in turn: [x, y, height]. `to`: about where it faces, [x, y, up]. at: two numbers for each corner; kind and w as in the shader. */
   face(q, to, at, kind, w = 0, road = null) {
-    const [a, b, c] = [q[0], q[1], q[2]].map(v => [v[0], v[2], -v[1]]), far = q[3] ? [q[3][0], q[3][2], -q[3][1]] : null; let ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    if (far && hypot(ux, uy, uz) < 1e-4) { ux = far[0] - a[0]; uy = far[1] - a[1]; uz = far[2] - a[2]; [ux, uy, uz, vx, vy, vz] = [vx, vy, vz, ux, uy, uz]; }
+    const a = q[0], b = q[1], c = q[2], far = q[3]; let ux = b[0] - a[0], uy = b[2] - a[2], uz = a[1] - b[1], vx = c[0] - a[0], vy = c[2] - a[2], vz = a[1] - c[1];
+    if (far && hypot(ux, uy, uz) < 1e-4) { ux = vx; uy = vy; uz = vz; vx = far[0] - a[0]; vy = far[2] - a[2]; vz = a[1] - far[1]; }
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = hypot(nx, ny, nz); if (!l) return; nx /= l; ny /= l; nz /= l; const out = nx * to[0] + ny * to[2] - nz * to[1] >= 0, k = this.p.length / 3; if (!out) { nx = -nx; ny = -ny; nz = -nz; }
-    q.forEach((v, j) => { this.p.push(v[0] - this.ox, v[2], -(v[1] - this.oy)); this.n.push(nx, ny, nz); this.a.push(at[j][0], at[j][1], kind, w); const c = road?.[j]; this.r.push(c ? c[0] : 0, c ? c[1] : 0, c ? c[2] : 0, c ? c[3] : 0); });
+    for (let j = 0; j < q.length; j++) { const v = q[j], c = road?.[j]; this.p.push(v[0] - this.ox, v[2], -(v[1] - this.oy)); this.n.push(nx, ny, nz); this.a.push(at[j][0], at[j][1], kind, w); this.r.push(c ? c[0] : 0, c ? c[1] : 0, c ? c[2] : 0, c ? c[3] : 0); }
     if (out) this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); else this.i.push(k, k + 2, k + 1, k, k + 3, k + 2);
   }
   geometry(plain = false) {
@@ -158,10 +160,14 @@ export class Cuts {
   none() { known(null); }
   /** In pieces of a few milliseconds, so that the page does not stand still while it opens. */
   async build(data, net) {
-    const rest = pieces(); const long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); const stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
-    for (const raw of data.runs) {
-      const r = new Run(raw), f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
-      const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const e = r.at(s + k * off + shift); return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
+    const rest = pieces(), long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); this.stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
+    for (const raw of data.runs) { const r = new Run(raw); this.runs.push(r); if (!this.small) { this.make(r); await rest(); } }
+    this.tell(); return this;
+  }
+  /** The shapes of one cut. On phones only once it comes near, see update(): all of the region's at once left 100 MB lying about while the map opened. */
+  make(r) {
+      const f = new Faces(r.x, r.y), lid = new Faces(r.x, r.y), hole = new Faces(r.x, r.y), top = new Faces(r.x, r.y), S = r.sections(), up = [0, 0, 1], down = [0, 0, -1];
+      const cross = S.map(({ s, k }) => { const c = r.at(s), way = (off, shift = 0) => { const d = k * off + shift, e = d ? r.line(s + d) : c; return [e.x - e.ty * off, e.y + e.tx * off]; }; let spot = (off, h, shift = 0) => [...way(off, shift), h];
         if (k) { const l = c.tl || c.fl, w = l + (c.tr || c.fr), a = way(l), b = way(l - w), ux = (a[0] - b[0]) / w, uy = (a[1] - b[1]) / w; spot = (off, h, shift = 0) => [a[0] + ux * (off - l) + c.tx * shift, a[1] + uy * (off - l) + c.ty * shift, h]; }   // a street is straight also where the cut bends below it
         return { ...c, s, k, spot, left: [-c.ty, c.tx, 0], right: [c.ty, -c.tx, 0], on: [c.tx, c.ty, 0], back: [-c.tx, -c.ty, 0], L: c.tl || c.fl, R: c.tr || c.fr }; });
       for (let i = 0; i + 1 < S.length; i++) {
@@ -200,11 +206,12 @@ export class Cuts {
         lid.face([E.spot(E.L + E.ll, LID), E.spot(-E.R - E.lr, LID), far(-E.R - E.lr, LID), far(E.L + E.ll, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
         if (r.ends[k] === 1 && E.d > 2 || r.ends[k] === 0 && E.d > .3) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
       }
-      if (r.kind === RAIL) for (const [x, y, long] of stations) this.platforms(f, r, x, y, long);
+      if (r.kind === RAIL) for (const [x, y, long] of this.stations) this.platforms(f, r, x, y, long);
       const add = (faces, material, order, plain) => { const g = faces.geometry(plain), m = new THREE.Mesh(g, material); m.position.set(r.x, 0, -r.y); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r + 420); m.renderOrder = order; m.matrixAutoUpdate = false; m.updateMatrix(); this.object.add(m); return m; };
       r.lid = add(lid, this.lidMaterial, -.5, true); r.mesh = add(f, this.material, 0); r.mesh.receiveShadow = !this.small; r.mesh.castShadow = !this.small; r.hole = add(hole, this.holeMaterial, -1, true); r.hole.layers.set(1); r.top = add(top, this.topMaterial, -.9); r.top.receiveShadow = !this.small;   // seen only by the picture of flat things that hills.js takes
-      this.runs.push(r); await rest();
-    }
+  }
+  /** Tells the others where the cuts are. */
+  tell() {
     const all = new Map(); for (const r of this.runs) r.p.forEach((p, i) => { const k = Math.floor(p.x / 64) * 4096 + Math.floor(p.y / 64); if (!all.has(k)) all.set(k, []); all.get(k).push([r, i]); });
     opening.has = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of all.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
       const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx;
@@ -217,7 +224,6 @@ export class Cuts {
     known(grid.size ? (x, y, dx = 0, dy = 0) => { let deep = 0; const l = hypot(dx, dy); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [r, i] of grid.get((Math.floor(x / 64) + a) * 4096 + Math.floor(y / 64) + b) || []) {
       const p = r.p[i], q = r.p[min(r.n - 1, i + 1)], o = r.p[max(0, i - 1)], n = hypot(q.x - o.x, q.y - o.y) || 1, tx = (q.x - o.x) / n, ty = (q.y - o.y) / n, along = (x - p.x) * tx + (y - p.y) * ty, off = -(x - p.x) * ty + (y - p.y) * tx; if (abs(along) > 11 || (l && abs(dx * tx + dy * ty) < .6 * l)) continue;   // a road that crosses is on a bridge
       const e = r.at(r.cum[i] + along), side = off > 0 ? [e.fl, e.tl, off] : [e.fr, e.tr, -off], on = side[2] <= side[0] + .5 ? 1 : side[1] > side[0] && side[2] < side[1] ? (side[1] - side[2]) / (side[1] - side[0]) : 0; deep = max(deep, e.d * on); } return deep; } : null);
-    return this;
   }
   /** Two platforms outside the tracks, as long as the longest train (made up: some real stations have one between the tracks). */
   platforms(f, r, x, y, long) {
@@ -235,7 +241,9 @@ export class Cuts {
   lids(on) { this.lidMaterial.visible = on; this.flat = on; }
   /** Before each picture. `on`: the realistic look is switched on. */
   update(camera, on) {
-    this.object.visible = on && this.runs.length > 0; reach.value = this.object.visible ? FAR : 0; if (!this.object.visible) return; const p = camera.position;
-    for (const r of this.runs) { const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; r.top.visible = near; }
+    this.object.visible = on && this.runs.length > 0; reach.value = this.object.visible ? FAR : 0; if (!this.object.visible) return false; const p = camera.position; let made = false;
+    if (this.small) { let next = null, best = FAR + 300; for (const r of this.runs) if (!r.mesh) { const d = hypot(max(0, hypot(r.x - p.x, r.y + p.z) - r.r), p.y); if (d < best) { best = d; next = r; } } if (next) { this.make(next); this.onhole?.(next.hole); made = true; } }   // one in each picture, the nearest first
+    for (const r of this.runs) { if (!r.mesh) continue; const near = hypot(r.x - p.x, r.y + p.z) - r.r < FAR; r.mesh.visible = r.lid.visible = r.hole.visible = near; r.top.visible = near; }
+    return made;
   }
 }
