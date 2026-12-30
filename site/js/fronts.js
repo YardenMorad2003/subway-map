@@ -9,6 +9,7 @@ import { shared } from './railway.js';
 import { AWNING, ESCAPE, ROW, SHED } from './front-places.js';
 import { KINDS, MADE, WHEN } from './front-shapes.js';
 import { geometry, made } from './maker.js';
+import { few } from './light.js';
 import { HOME, HOME_FAR, PAVING, dress } from './rowhouses.js';
 import { HOUSE, HOUSE_FAR, trimmed } from './house-depth.js';
 
@@ -117,7 +118,7 @@ export class Fronts {
       for (const [name, List, unit] of [['spot', Float32Array, false], ['size', Float32Array, false], ['tone', Uint8Array, true]]) { const a = new THREE.InstancedBufferAttribute(new List(most * 4), 4, unit); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
       g.setAttribute('held', new THREE.InstancedBufferAttribute(new Float32Array([HELD[KINDS[q].name] ?? WALL]), 1, false, 1e6));   // one number for all
       g.instanceCount = 0; const m = new THREE.Mesh(g, KINDS[q].mirror || KINDS[q].both ? this.both : this.material); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
-    }, k = this.kinds[q] = { near: make(fine, MOST.near), far: make(rough, MOST.far) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = !KINDS[q].flat;
+    }, k = this.kinds[q] = { near: make(fine, MOST.near), far: make(rough, MOST.far) }; k.far.customDepthMaterial = this.cast; k.far.castShadow = !KINDS[q].flat; if (!this.small && k.far.castShadow) few.add(k.far, ['spot', 0, 2, 1], false);
     k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.was.x = 1e9; this.changed = true;   // near things throw the shadow of their cheap shape, kept at the end of the list
   }
   /** The soft dark spot under a thing; at night the lamps of a sidewalk shed light it instead. Drawing it is also how the camera is met. */
