@@ -11,9 +11,11 @@ export const SKYSHARE = !small && !!globalThis.location && new URLSearchParams(g
 
 const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are not copied for each material, so changing them once is enough
 /** Kept as it is when three.js copies a material's values: one texture for all. */
+/** Half the width of the sun, as metres of soft edge for each metre between a thing and its shadow. The real one is .0047; a little more, by eye, so that it shows. */
+const SUN = '.0062';
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
-/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uWeather: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.18, .12, .05, .38) };   // uSky, uSkyAt: see SHARE
+/** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one; its last four numbers are for the camera at rest, see TwoShadows.rest(). uStill: takes back the shift of finer.js for what moves by itself. */
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0, 0, 0, 0, 0), uStill: vec(0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uWeather: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.18, .12, .05, .38) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
@@ -99,13 +101,32 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
       if (uWeather.y > 0. || uWeather.z > 0.) { float up_ = (normal * mat3(viewMatrix)).y; vec3 at_ = cameraPosition - vViewPosition * mat3(viewMatrix); vec3 own_ = material.diffuseColor; float leaf_ = step(own_.r * 1.08, own_.g) * step(own_.b * 1.3, own_.g); material.diffuseColor = mix(own_ * wetOn(up_), vec3(.80, .82, .85) * (1. - .62 * uAirFrom.y), snowOn(at_, up_) * (1. - .55 * leaf_)); }
     #endif\n`;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
-  put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
+  put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[3];');
   put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
       vec3 sharp = shadowCoord.xyz * uClose[0].xyz + uClose[1].xyz; vec2 rim = abs(sharp.xy - .5); bool close = max(rim.x, rim.y) < .43 + .06 * interleavedGradientNoise(gl_FragCoord.xy);
       shadowCoord.xyz = close ? vec3(sharp.xy, sharp.z + uClose[1].w) : vec3(shadowCoord.xy, shadowCoord.z + shadowBias);`);
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
+  C.common += '\n#if defined( USE_SHADOWMAP ) && ! defined( GOES )\n\t#define REST uClose[2].y\n\t#ifdef LAMBERT\n\t\t#define fwidth(v) (fwidth(v) * (1. - .5 * uClose[2].x))\n\t#endif\n#else\n\t#define REST 0.\n#endif';   // which picture of the camera at rest this is, 0 while it moves: a pattern of dots that stands for something half see-through takes other places in each, and in the sum of them (finer.js) no dots are left. Lines, panes and joints that are drawn as wide as a pixel, so that they don't flicker, may be half as wide in such a sum
+  if (!small) {
+    put('shadowmap_pars_fragment', 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', 'float phi = fract(interleavedGradientNoise(gl_FragCoord.xy) + REST * .618034) * PI2;');
+    // While the camera rests (finer.js) a shadow is made as the real one is: the sun is a disc, not a point. Every picture asks from each place for one point of that disc, and the sum of many gives an edge that is sharp at the foot of a thing and soft far from it. The map only answers whether anything stands further away than so many metres, so the way to the sun is asked in six stretches, each three times as long as the one before.
+    put('shadowmap_pars_fragment', /\) \* 0\.2;/.exec(C.shadowmap_pars_fragment)[0], `) * 0.2;
+      #if ! defined( GOES ) && ! defined( LEAFY )
+        if (uClose[2].x > 0.) {
+          float n = uClose[2].y, turn = fract(interleavedGradientNoise(gl_FragCoord.xy) + n * .7548777) * PI2, off = sqrt(fract(interleavedGradientNoise(gl_FragCoord.yx + 31.) + n * .5698403)), from = 0., to = 1.2 * pow(3., fract(n * .381966)), hid = 0.;
+          vec2 way = vec2(cos(turn), sin(turn)) * off * ${SUN} * uClose[2].w * (close ? uClose[0].x : 1.) * vec2(.5, 1.); vec3 at = shadowCoord.xyz;
+          #define HID(q, t) (1. - textureLod(shadowMap, vec3(close ? max((q).x, .5) : min((q).x, .5), (q).y, at.z - (t) * uClose[2].z), 0.))
+          if (HID(at.xy, 0.) > .5) {   /* in the shade: how far off is what throws it? The point of the disc is then looked for at that distance, and anything at all in the way counts, or light would leak in where one roof stands before another */
+            float t = to * .5; for (int i = 0; i < 5; i++) { if (HID(at.xy, to) > .5) t = to * 1.732; to *= 3.; } hid = HID(at.xy + way * t, 0.);
+          } else for (int i = 0; i < 6; i++) { vec2 q = at.xy + way * (i == 0 ? to * .5 : from * 1.732); hid += max(HID(q, from) - (i < 5 ? HID(q, to) : 0.), 0.); from = to; to *= 3.; }
+          shadow = 1. - min(hid, 1.);
+        }
+      #endif`);
+    // What moves by itself is not added up, so it must not be shifted either.
+    C.logdepthbuf_pars_vertex += '\n#ifdef GOES\n\tuniform vec2 uStill;\n#endif'; C.logdepthbuf_vertex += '\n#ifdef GOES\n\tgl_Position.xy += uStill * gl_Position.w;\n#endif'; THREE.ShaderLib.lambert.uniforms.uStill = light.uStill;
+  }
   for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', 'uWeather', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
   for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep', 'uWeather']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
@@ -238,10 +259,14 @@ export class TwoShadows {
     else { this.due = [0, 1].filter(k => !this.maps[k].was.falls.holds(this.sight)); const k = this.turn++ % 3 === 2 ? 0 : 1; if (!this.due.length) this.due = [k]; }
     for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = this.fresh = true;
   }
+  /** `n`: how many pictures of the camera at rest are added up already (finer.js), 0 while it moves. After the first few, shadows get their true soft edges, and the maps shift by a part of a pixel each time they are drawn: that takes the stairs out of the sum. */
+  rest(n) {
+    const c = light.uClose.value, wide = this.wide.place; if (!n && !c[9]) return; this.wobble = n; c.set([n > 4 && wide ? 1 : 0, n, 1 / this.deep, wide ? .5 / wide[3] : 0], 8);
+  }
   settle() {
-    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both
+    az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1, [ox, oy] = this.wobble ? [this.wobble * .7548777 % 1 - .5, this.wobble * .5698403 % 1 - .5] : [0, 0];   // metres from front to back, the same in both
     for (const k of this.due) {   // in steps of whole pixels, or edges would crawl as the view moves
-      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = Math.round(m.at.dot(ax) / step) * step, y = Math.round(m.at.dot(ay) / step) * step, z = m.at.dot(az) + DEEP * .44;
+      const m = this.maps[k], c = m.camera, h = m.half, step = h * 2 / side, x = (Math.round(m.at.dot(ax) / step) + ox) * step, y = (Math.round(m.at.dot(ay) / step) + oy) * step, z = m.at.dot(az) + DEEP * .44;
       c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
       s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
     }

@@ -1,5 +1,5 @@
 // What stands in the street: lamps, signals, hydrants, baskets, shelters, kiosks, benches, mailboxes, parked cars, subway stairs, newsstands, bikes, meters, food carts, trash and so on.
-// Data: site/data/o/, made by tools/things/pack.py and more.mjs, which describe it. Shapes: thing-shapes.js and thing-models.js; what is printed on them: thing-prints.js; cars.js draws the parked cars.
+// Data: site/data/o/, made by tools/things/pack.py and more.mjs, which describe it, and records.json, what the city's lists have besides (tools/things/records.mjs, computers only). Shapes: thing-shapes.js and thing-models.js; what is printed on them: thing-prints.js; cars.js draws the parked cars.
 //
 // Only what is close to the camera is drawn. Each kind has a detailed shape for nearby and a cheap one further out (some a third, finest one for the last metres: BEST in thing-fine.js), and each of the two is drawn in one go,
 // from a list of places that is written anew when the camera has moved a few metres. At night all lamps of a square are one more list, of light alone.
@@ -12,6 +12,7 @@ import { geometry, made } from './maker.js';
 import { CROSS, KINDS, MADE } from './thing-shapes.js';
 import * as M from './thing-models.js';
 import { BEST, BINS, CROWD, DELIVERY, MOPED, RELAY, SCRAPS, PALLETS, WOOD, wired } from './thing-fine.js';
+import { BAR, FOUNTAIN, PRESS, RESTROOM, TABLES, TALL, TALL_PLAIN } from './thing-records.js';
 import { PRINTS, Prints } from './thing-prints.js';
 import { Parked, SPOT } from './cars.js';
 
@@ -22,12 +23,12 @@ const AHEAD = 1, CELL = 2000, PATCH = 100, SIDE = CELL / PATCH, NEAR = 700, FAR 
 //             lamp signal post hydrant basket shelter kiosk bench mailbox sedan suv van truck taxi entrance newsstand
 const CLOSE = [115, 125, 125, 70, 70, 115, 95, 75, 75, 120, 120, 120, 125, 120, 115, 110, ...Array(21).fill(60)], REACH = [450, 450, 420, 200, 200, 400, 340, 230, 230, 430, 430, 450, 450, 430, 400, 420, ...Array(21).fill(150)];   // metres from the camera
 const FOOT = [[0, 0], [.3, .3], [.2, .2], [.2, .2], [.3, .3], [.95, 2.3], [.5, .2], [.3, 1.1], [.3, .3], [2.42, .90], [2.33, .93], [2.9, .97], [3.5, 1.1], [2.42, .90], [0, 0], [1.0, 2.35], ...Array.from({ length: 21 }, () => [.3, .3])];   // half the length and width of the dark spot under each, and how far its middle is from the thing's own
-for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 30, 170, .3, .3], [M.SHARED, 20, 180, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 22, 140, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 22, 140, .58, .12, .515, .11], [PALLETS, 40, 220, .6, 1.4], [BINS, 38, 190, .45, 1.1], [CROWD, 40, 220, .3, 2.4], [RELAY, 45, 180, .28, .3], [MOPED, 26, 150, .25, .95], [SCRAPS, 45, 200, .3, .34], ...[0, 1, 2, 3].map(e => [WOOD + e, 115, 450, .3, .3])]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
+for (const [kind, close, reach, ...foot] of [[M.TWIN, 90, 450, .3, .3], [M.CROOK, 90, 450, .25, .25], [M.DOCK, 30, 170, .3, .3], [M.SHARED, 20, 180, .62, .12, 1.055, 0], [M.PAY, 60, 260, .2, .3], [M.HOOP, 32, 130, 0, 0], [M.LOCKED, 22, 140, .58, .12, .515, .11], [M.METER, 45, 190, .15, .18], [M.ALARM, 45, 210, .2, .2], [M.PAPER, 45, 180, .2, .24], [M.BAGS, 38, 190, .42, .85], [M.CART, 60, 320, .5, 1.0], [M.FRUIT, 60, 320, .6, 1.3], [M.PLANTER, 34, 190, .4, .4], [M.BOLLARD, 35, 130, .1, .1], [M.WORKS, 45, 260, 0, 0], [M.STEAM, 60, 380, .3, .3], [M.SKIP, 60, 330, 2.7, 1.05], [M.ARCH, 32, 130, 0, 0], [M.PULL, 45, 210, .2, .2], [M.BOXES, 38, 190, .4, .9], [DELIVERY, 22, 140, .58, .12, .515, .11], [PALLETS, 40, 220, .6, 1.4], [BINS, 38, 190, .45, 1.1], [CROWD, 40, 220, .3, 2.4], [RELAY, 45, 180, .28, .3], [MOPED, 26, 150, .25, .95], [SCRAPS, 45, 200, .3, .34], [FOUNTAIN, 40, 200, .25, .35], [TALL, 90, 700, .45, .2], [TALL_PLAIN, 90, 700, .45, .2], [BAR, 40, 170, .1, .7], [TABLES, 50, 420, 1.2, 1.5], [RESTROOM, 30, 120, 0, 0], [PRESS, 45, 200, .33, .33], ...[0, 1, 2, 3].map(e => [WOOD + e, 115, 450, .3, .3])]) { CLOSE[kind] = close; REACH[kind] = reach; FOOT[kind] = foot; }
 const LINES = ['#d5322c', '#1c8f43', '#a43a94', '#1f55a5', '#ee6a1e', '#69b43f', '#f2c40f', '#8a6338', '#8b8d8f', '#1c8f43'];
 const pick = (list, seed) => { let r = (seed * 167 % 256 + .5) / 256; for (const [share, ...tones] of list) { if (r < share) return tones[seed % tones.length]; r -= share; } return list[0][1]; };
 const PAINTS = { 4: s => ['#2f6349', '#26292b', '#83888a'][s % 3], 8: () => '#ffffff', 14: s => LINES[s % LINES.length],
   [M.SHARED]: s => s % 10 < 8 ? ['#14478a', '#184f94', '#113f7a'][s % 3] : '#c3c9cc', [M.LOCKED]: s => pick([[.34, '#1b1c1e', '#2a2c2f'], [.14, '#a7abae', '#d9dadb'], [.16, '#8e2320', '#a63a24'], [.14, '#234a7a', '#3d7d9c'], [.10, '#2c5a3c', '#7f9a4a'], [.12, '#d8842a', '#d9b72f']], s), [DELIVERY]: s => ['#1d1e20', '#2a2c2f', '#7a2420', '#243f66', '#3a3d40', '#c8ccce'][s % 6], [MOPED]: s => ['#1d1e20', '#c8ccce', '#8e2320', '#234a7a', '#2a2c2f', '#d9dadb', '#d8842a', '#2c5a3c'][s % 8], [PALLETS]: s => ['#b08a5a', '#d9dcdc', '#c9cdd0', '#a57f52', '#3f6f9a', '#b9936a', '#2f3133', '#c8b48a'][s % 8], [M.PAPER]: s => ['#b8262a', '#1f4f9a', '#d9902a', '#2b7a44', '#1d1f22', '#d8d5ca', '#6a3a86', '#e0c02a'][s % 8], [M.CART]: s => ['#1f58a8', '#c9302a', '#2c7a45', '#e3b321'][s % 4], [M.FRUIT]: s => ['#2f7d4a', '#c9302a', '#1f58a8', '#d9772a'][s % 4],
-  [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
+  [TABLES]: s => ['#2f5d3f', '#b8362c', '#e9e2cf', '#24446e', '#d6a23a', '#efeadc', '#7a2a33', '#3d4042'][s % 8], [M.PLANTER]: s => ['#d8584a', '#f0d04a', '#e9e4ee', '#b04a8e', '#e98a3a'][s % 5], [M.SKIP]: s => ['#2f5d3f', '#3a5a86', '#8a3a2a', '#6a6d6c', '#b98a2a'][s % 5] };
 const chance = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 export const tones = new Uint8Array(KINDS.length * 768).fill(255); for (const [kind, of] of Object.entries(PAINTS)) for (let s = 0; s < 256; s++) { const c = new THREE.Color(of(s)).convertLinearToSRGB(); tones.set([c.r, c.g, c.b].map(v => Math.round(v * 255)), kind * 768 + s * 3); }
 
@@ -110,6 +111,7 @@ function unpack(kind, x, y, turn, v, zone, put, keep) {
   if (kind === M.DOCK) { const n = v & 127, full = .25 + .6 * luck(0, 1); for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * .72, p = at(s); put(M.DOCK, ...p, turn + road, 0); if (luck(i) < full) put(M.SHARED, ...p, turn + road + (luck(i, 2) - .5) * .05, Math.floor(luck(i, 3) * 256)); if (road && i % 3 === 1) keep(...at(s, 1), 3.6); } put(M.PAY, ...at(-(n + 1.4) / 2 * .72 - .3, -.05), turn + road, 0); return; }
   if (kind === M.HOOP) { const n = v & 15, what = v & 16 ? M.ARCH : M.HOOP, along = n < 2 && !road; for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * (road ? 1.5 : 1.05), p = at(s), way = turn + (along ? Math.PI / 2 : 0); put(what, ...p, way + road, 0); if (luck(i) < (zone & 4 ? .55 : .32)) put(zone & 4 && luck(i, 5) < .3 ? DELIVERY : M.LOCKED, ...p, way + road + (luck(i, 2) < .5 ? Math.PI : 0) + (luck(i, 4) - .5) * .16, -1); if (road) keep(...p, 3.8); } return; }
   if (kind === M.PAPER) { for (let i = 0; i < v; i++) put(kind, ...at((i - (v - 1) / 2) * .52, (luck(i) - .5) * .08), turn + (luck(i, 1) - .5) * .12, Math.floor(luck(i, 2) * 256)); return; }
+  if (kind === TABLES) { const tone = Math.floor(luck(0) * 256); for (let i = 0; i < v; i++) { const p = at((i - (v - 1) / 2) * 3); put(kind, ...p, turn + LOW - .1681469, tone); keep(...p, 4.1); } return; }   // one restaurant, one colour of parasol (made up)
   put(kind === M.ALARM && v ? M.PULL : kind, x, y, turn, v);
 }
 
@@ -179,18 +181,20 @@ export class Things {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0 }; if (!this.files.has(k)) { c.bare = true;   /* a square of the suburbs, where suburb-streets.js sets wooden poles of its own */ Promise.resolve().then(() => { if (!c.dead) this.fill(c, new Uint8Array(0), this.extra.get(k)); }); return c; } const own = `o/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, file = this.joined[own] || own; let p = this.packs.get(file); if (!p) { p = fetch(this.base + file).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); p.catch(() => this.packs.delete(file)); this.packs.set(file, p); if (this.packs.size > 4) this.packs.delete(this.packs.keys().next().value); }
-    p.then(all => Promise.all([k, k + 'n', k + 'z', k + 'd'].map(q => all[q] ? unzip(all[q]) : null))).then(([b, names, zone, drive]) => { c.drive = drive; if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
+    p.then(all => Promise.all([...[k, k + 'n', k + 'z', k + 'd'].map(q => all[q] ? unzip(all[q]) : null), this.records().then(v => v[k] ? unzip(v[k]) : null)])).then(([b, names, zone, drive, added]) => { c.drive = drive; c.added = added; if (c.dead) return; c.names = names && JSON.parse(new TextDecoder().decode(names)); c.zone = zone; if (b || zone || added) this.fill(c, b || new Uint8Array(0), this.extra.get(k)); }).catch(() => this.cells.delete(k)); return c;
   }
+  /** What the city's lists have besides, by square; without the file, and on phones, nothing. */
+  records() { return this.asks ||= this.small ? Promise.resolve({}) : fetch(this.base + 'records.json').then(r => r.ok ? r.json() : {}).then(v => v.things || {}).catch(() => ({})); }
   /** Parked cars and lamps that streets.js worked out for a square: rows of kind, x, y, angle and variant, from the square's corner. */
   more(k, list) { this.extra.set(k, list); if (this.extra.size > 16) this.extra.delete(this.extra.keys().next().value); const c = this.cells.get(k); if (c?.bytes) this.fill(c, c.bytes, list); }
   /** Sort a square's records by patch, so that those near the camera are found at once. `more` are those of more(). */
   fill(c, b, more = []) {
-    c.bytes = b; const own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL, stops = new Map(), lights = [], net = new Map(); let door = 0, n = 0, { rows, before } = room;   // the records are stored byte by byte
+    c.bytes = b; const stops = new Map(), lights = [], net = new Map(); let door = 0, n = 0, { rows, before } = room;   // the records are stored byte by byte
     const put = (kind, x, y, turn, v) => {   // `before`: the one put into the same 8 m before it
       if (n === before.length) { const old = room; rows = new Float64Array(n * 10); before = new Int32Array(n * 2); rows.set(old.rows); before.set(old.before); room = { rows, before }; }
       const at = Math.floor(x / 8) * 1000 + Math.floor(y / 8), o = n * 5; rows[o] = kind; rows[o + 1] = x; rows[o + 2] = y; rows[o + 3] = turn; rows[o + 4] = v; before[n] = net.get(at) ?? -1; net.set(at, n++);
     }, keep = (x, y, gap) => { const at = Math.floor(x / 50) * 1000 + Math.floor(y / 50); if (!stops.has(at)) stops.set(at, []); stops.get(at).push(x, y, gap); }, zone = (x, y) => c.zone ? c.zone[Math.floor(x / 50) * 40 + Math.floor(y / 50)] || 0 : 0;
-    for (let q = 0; q < own; q++) {
+    for (const b of [c.bytes, c.added]) if (b) for (let q = 0, own = b.length >> 3, two = (q, at) => (b[own * at + q] | b[own * at + own + q] << 8) / 65536 * CELL; q < own; q++) {
       const kind = b[q], x = two(q, 2), y = two(q, 4), turn = b[own * 6 + q] / 256 * 2 * Math.PI, v = b[own + q]; if (kind > 15) { unpack(kind, x, y, turn, v, zone(x, y), put, keep); continue; }
       put(kind === 13 && !(zone(x, y) & 8) && chance(x, y) * 1000 % 1 > .12 ? chance(x, y) * 100 % 1 < .5 ? 9 : 10 : kind, x, y, turn, isCar(kind) ? b[own * 7 + q] === 2 ? v : -1 : kind === 14 && c.names ? c.names[1][door++] : v); const gap = kind === 3 ? HYDRANT : kind === 5 ? 13 : 0; if (gap) keep(x, y, gap); if (kind === 3 && chance(x, y) < .35) for (const s of [-.8, .8]) put(M.BOLLARD, x - Math.sin(turn) * s, y + Math.cos(turn) * s, 0, 0); if (kind === 4 && chance(x, y) * 10 % 1 < .12) put(SCRAPS, x - Math.sin(turn) * .85, y + Math.cos(turn) * .85, turn, 0);   /* an orange food scrap bin beside one litter basket in eight (made up) */ if (kind === 8 && chance(x, y) * 10 % 1 < .3) put(RELAY, x - Math.sin(turn) * .68, y + Math.cos(turn) * .68, turn, 0);   /* a green relay box beside three mailboxes in ten (made up) */
     }
@@ -242,6 +246,9 @@ export class Things {
         }
       }
     }
+    for (const [X, y, turn] of this.fences || []) {   // barriers of the open streets, which come and go with the hours (life-moves.js)
+      const Z = -y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[CROWD] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue; const k = this.kinds[CROWD]; if (!k) { this.kind(CROWD); break; } const x = X - ox, z = Z - oz, low = turn + LOW - .1681469;
+      add(d < CLOSE[CROWD] * scale ? k.near : k.far, CROWD, x, z, low, 0, Math.round(255 * Math.min(1, (far - d) / (far * .14)))); if (d < shade * 2) add(k.cast, CROWD, x, z, low, 0, 255); }
     for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces + (k.best ? k.best.n * k.best.faces : 0); }
     for (let o = 0; o < kept; o += 4) { const kind = late[o], c = this.cells.get(late[o + 2] + '_' + late[o + 3]), q = late[o + 1], x = c.i * CELL + c.spot[q * 3], z = -c.j * CELL + c.spot[q * 3 + 1]; if (p.y > STREET || (x - p.x) ** 2 + (z - p.z) ** 2 < shade * shade) add(this.kinds[kind].cast, kind, x - ox, z - oz, c.spot[q * 3 + 2], c.seed[q], 255); }
     return faces;
