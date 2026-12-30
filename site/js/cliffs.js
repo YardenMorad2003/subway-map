@@ -22,10 +22,10 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
   float ridge(float v, float wide) { return 1. - smoothstep(0., wide, abs(fract(v) - .5)); }
   #define SEEN(size) clamp((size) / px * .5 - .5, 0., 1.)
   float flat2(vec2 q) { return lump(vec3(q, 2.5)); }
-  vec4 columns(vec3 p, float k, float px) {
-    k = mod(k, 8.); float a = k * .7854, u = p.z * cos(a) - p.x * sin(a), t = p.y / 17. + 1.7 * flat2(vec2(u / 38., k)) + .35 * dice(vec3(floor(u / 3.3), k, 2.)), tier = floor(t), s = u + 3.2 * (flat2(vec2(u / 4.2, p.y / 26.)) - .5) + 5.3 * tier, c1 = floor(s / 1.7), c2 = floor(s / 6.1);
-    float g = (dice(vec3(c1, tier, k)) - .5) * .8 * SEEN(1.7) + (dice(vec3(c2, tier, k + 9.)) - .5) * .9 * SEEN(6.1) + (flat2(vec2(u / 21., p.y / 30.)) - .5) * .9 + (lump(p / vec3(.7, 1.6, .7)) - .5) * .8 * SEEN(.7), edge = 1. - smoothstep(0., .16, .5 - abs(fract(s / 1.7) - .5)), split = 1. - smoothstep(0., .09, .5 - abs(fract(s / 6.1) - .5));
-    float ledge = ridge(t + .5, .06); return vec4(g, max(max(edge * .55 * SEEN(.8), split * .95 * SEEN(1.3)) * (.4 + dice(vec3(c1, tier, 4.))), ledge * .5 * SEEN(1.)), flat2(vec2(u / 9., p.y / 40.) + 5.), 1.); }
+  vec4 columns(vec3 p, float k, float px) {   // light or dark, joint, tone. Each column breaks off at heights of its own, and its rounded front faces a little to one side
+    k = mod(k, 8.); float a = k * .7854, u = p.z * cos(a) - p.x * sin(a), s = u + 3.2 * (flat2(vec2(u / 4.2, p.y / 26.)) - .5) + .5 * (flat2(vec2(u / .9, p.y / 2.3)) - .5), c1 = floor(s / 1.7), c2 = floor(s / 6.1), own = dice(vec3(c1, k, 2.)), t = p.y / (7. + 11. * own) + 9. * own + .25 * flat2(vec2(u / .8, p.y / 3.)), i = floor(t), across = fract(s / 1.7) - .5;
+    float face = (dice(vec3(c1, i, k)) - .5) * 1.5, g = (across * face * 1.6 + (dice(vec3(c1, i, k + 5.)) - .5) * .35) * SEEN(1.7) + (dice(vec3(c2, k, 9.)) - .5) * .8 * SEEN(6.1) + (flat2(vec2(u / 21., p.y / 30.)) - .5) * .9 + (lump(p / vec3(.6, 1.1, .6)) - .5) * .9 * SEEN(.6) + (lump(p / .17) - .5) * .8 * SEEN(.17);
+    float edge = 1. - smoothstep(0., .13, .5 - abs(across)), split = 1. - smoothstep(0., .08, .5 - abs(fract(s / 6.1) - .5)), broken = smoothstep(.2, .6, lump(p / vec3(1.3, 4., 1.3) + 3.)); return vec4(g, max(max(edge * .75 * SEEN(.8) * broken, split * .95 * SEEN(1.3) * (.4 + .6 * broken)), ridge(t + .5, .03) * .4 * SEEN(.5) * broken), flat2(vec2(u / 9., p.y / 40.) + 5.), 1.); }
   vec3 stone(vec3 c, vec3 n, float px, float shade) {
     float tilt = length(n.xz) / max(n.y, .02), rough = lump(vAt / 11.) - .5, bare = smoothstep(.62, .98, tilt + rough * .55); if (bare <= 0.) return c;
     ivec2 k = cliffOf(vAt.xz); vec3 much = vec3(1., 0., 0.); if (k.x >= 0) {   // how much of each kind, between the four places around
@@ -34,7 +34,7 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
     vec3 p = vAt, dye; float g = 0., dark = 0., green = smoothstep(.52, .75, lump(p / vec3(17., 8., 17.)) + .16 * (1. - smoothstep(.9, 2., tilt)));
     if (kind == 1) {   // columns of diabase in tiers: drawn on upright planes that face eight ways, so that a joint runs straight down whatever way the cliff leans
       vec2 way = normalize(n.xz + 1e-4); float turn = atan(way.y, way.x) / .7854, a = floor(turn); vec4 one = columns(p, a, px), two = columns(p, a + 1., px), both = mix(one, two, smoothstep(.35, .65, turn - a));
-      g = both.x; dark = both.y; dye = mix(vec3(.112, .106, .097), vec3(.205, .190, .170), both.z); dye = mix(dye, vec3(.235, .185, .140), .5 * smoothstep(.62, .8, lump(p / 19. + 11.)));
+      g = both.x; dark = both.y; dye = mix(vec3(.098, .095, .090), vec3(.178, .170, .157), both.z); dye = mix(dye, vec3(.235, .185, .140), .5 * smoothstep(.62, .8, lump(p / 19. + 11.)));
     } else if (kind == 0) {   // schist: layers that lean, and rounded lumps
       vec3 q = vec3(p.x + .3 * p.y, p.y + .45 * p.x - .25 * p.z, p.z - .2 * p.y), W = vec3(lump(p / 6.), lump(p / 6. + 7.), lump(p / 6. + 13.)), b = q / vec3(3.7, 1.3, 3.1) + .7 * W, i = floor(b), B = q / vec3(12., 4.4, 10.) + .6 * W, I = floor(B); vec2 f = .5 - abs(b.xy - i.xy - .5), F = .5 - abs(B.xy - I.xy - .5);
       g = (dice(i) - .5) * 1.05 * SEEN(1.6) + (dice(I + 40.) - .5) * 1.1 * SEEN(6.) + (lump(q / vec3(1.7, .22, 1.7)) - .5) * .9 * SEEN(.45) + (lump(p / 1.1) - .5) * .7 * SEEN(1.1) + (lump(p / 5.) - .5) * .7 * SEEN(5.);
@@ -45,7 +45,7 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
       dye = mix(vec3(.205, .195, .175), vec3(.275, .260, .230), lump(p / vec3(8., 20., 8.))); green *= .55;
     }
     vec3 m = normalize(n + vec3(g, g * .6, -g) * .38); float sunny = max(dot(m, uSunWay), 0.);
-    vec3 rock = dye * (1. + .75 * g) * (1. - .62 * dark); rock = mix(rock, vec3(.050, .072, .024) * (1. + g), green * .72); rock *= uRockSun * sunny * (1. - 2. * shade) + uRockSky * (.55 + .45 * m.y) * (1. - .45 * dark);
+    vec3 rock = dye * (1. + .75 * g) * (1. - .62 * dark); rock = mix(rock, vec3(.050, .072, .024) * (1. + g), green * .72); rock *= mix(.3, 1., uAirSun.w); rock *= uRockSun * sunny * (1. - 2. * shade) + mix(uRockSky, vec3(dot(uRockSky, vec3(.3, .6, .1))), .5) * (.55 + .45 * m.y) * (1. - .45 * dark);
     return mix(c, linearToOutputTexel(vec4(aired(film(rock), vec3(vAt.x, vAt.y - hMore.x, vAt.z) - hEye.xyz), 1.)).rgb, bare); }`;
 
 export class Cliffs {
