@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { light } from './light.js';
 import { LEVEL } from './water.js';
+import { aside, blank } from './ready.js';
 
 const UNIT = 31, AROUND = 192, OUT = 168;   // the last of the graphics card's places for textures, which three.js never reaches; the net
 const HEIGHT = `
@@ -66,7 +67,7 @@ export class Hills {
     gl.useProgram = p => { use(p); if (p && !known.has(p)) { known.add(p); ['hHeights', 'hAround', 'hPads', 'hLevels', 'hShades', 'hHomes'].forEach((name, k) => { const at = gl.getUniformLocation(p, name); if (at) gl.uniform1i(at, UNIT - k); }); } };
     this.block = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.block); gl.bufferData(gl.UNIFORM_BUFFER, 176, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block);
     const { shadowMap } = renderer, shade = shadowMap.render.bind(shadowMap); shadowMap.render = (lights, scene, camera) => { const { mask } = camera.layers, was = this.on; camera.layers.mask = -1; this.say(false); shade(lights, scene, camera); camera.layers.mask = mask; this.say(was); };   // shadows belong to the flat world
-    this.net();
+    this.net(); this.prepare();
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
@@ -125,6 +126,34 @@ export class Hills {
     } o.y = from; return best;
   }
   say(on) { const { gl } = this; this.on = on; this.data[25] = on ? 1 : 0; gl.bindBuffer(gl.UNIFORM_BUFFER, this.block); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data); }
+  /** What the hills draw for themselves, and the orders for its programs. They are given as soon as the map starts: a program that is used in the picture that orders it makes the page wait until the graphics card has translated it, on Windows up to some seconds. Until all are there the map is drawn flat, behind the loading screen (`waits`). */
+  prepare() {
+    const { renderer: r } = this; if (r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float')) {
+      const target = () => new THREE.WebGLRenderTarget(SIDE, SIDE, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
+      const paint = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uPad: { value: new THREE.Vector4() } }, vertexShader: `${HEIGHT} attribute vec2 spot; attribute float home; uniform vec4 uPad; varying float vLevel;
+        void main() { vLevel = homeAt(home, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); gl_Position = vec4(((modelMatrix * vec4(position, 1.)).xz - uPad.xy) * uPad.z * 2. - 1., 0., 1.); }`, fragmentShader: 'varying float vLevel; void main() { gl_FragColor = vec4(vLevel, 1., 0., 1.); }' });
+      const wider = new THREE.ShaderMaterial({ defines: { FLATLAND: 1 }, depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uReach: { value: 1 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+        fragmentShader: `uniform highp sampler2D uFrom; uniform int uReach; void main() { ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(uFrom, 0) - 1; vec2 c = texelFetch(uFrom, p, 0).rg;
+          for (int k = 1; k <= 2 && c.g < .5; k++) for (int i = 0; i < 8 && c.g < .5; i++) { float a = float(i) * .7854; c = texelFetch(uFrom, clamp(p + ivec2(round(vec2(cos(a), sin(a)) * float(uReach * k) * .5)), ivec2(0), m), 0).rg; } gl_FragColor = vec4(c, 0., 1.); }` });
+      // Before that, the levels: for each house the lowest and the highest ground at the feet of its walls, written where its `spot` lies, a metre for each dot. Every corner of every wall is drawn as a dot there, and the card keeps the least and the most.
+      // The fourth number keeps the most, the others the least. Blue and the fourth: the lowest and highest ground before walls with a door or shops (the fourth plus one). Red and green: lowest h and lowest 256 - h, that is the highest, of walls on a street, both divided by 4096 so that they win over those of all other walls, which are kept as h + 1 and 256 - h.
+      // The house then stands halfway between the two, but its highest corner never more than 1.2 m in the ground (without a street wall 1.5 m): it would hide the door.
+      const dots = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendEquationAlpha: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uLevel: { value: new THREE.Vector4() } },
+        vertexShader: `${HEIGHT} attribute vec4 wall, look; attribute vec2 spot; uniform vec4 uLevel; varying vec4 vGround;
+        void main() { vec2 s = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h = hillAt((modelMatrix * vec4(position, 1.)).xz), at = mod(floor(look.a * 255. + .5), 6.); bool house = floor(wall.a * 255. / 16. + .5) < 8.5, street = house && at > 2.5, door = street && abs(at - 4.) > .5; vGround = vec4(street ? vec2(h, 256. - h) / 4096. : vec2(h + 1., 256. - h), door ? vec2(h, h + 1.) : vec2(1e4, 0.)); gl_PointSize = 1.; gl_Position = position.y <= .01 ? vec4((floor(s - uLevel.xy + .5) + .5) * uLevel.z * 2. - 1., 0., 1.) : vec4(2., 2., 2., 1.); }`, fragmentShader: 'varying vec4 vGround; void main() { gl_FragColor = vGround; }' });   // the places of walls are those of PLACE in shapes.js: 3 on a street, 4 the same without a door, 5 with shops
+      const levels = new THREE.WebGLRenderTarget(SIDE, SIDE, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), points = new THREE.Scene(); points.matrixWorldAutoUpdate = false;
+      const all = new THREE.Scene(), one = new THREE.Scene(); all.matrixWorldAutoUpdate = one.matrixWorldAutoUpdate = false; const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wider); whole.frustumCulled = false; one.add(whole);
+      this.pad = { first: target(), last: target(), paint, wider, all, one, dots, levels, points, dotted: [], eye: new THREE.Camera(), spare: [], x: 1e9, y: 1e9, side: 0, sign: '', due: 0 };
+      const s = this.shade = { target: new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), x: 1e9, y: 1e9, side: 0, sun: [0, 0, 0], scene: new THREE.Scene(),
+        paint: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uBox: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() } }, vertexShader: `${HEIGHT} void main() { gl_Position = vec4(position.xy, 0., 1.); }`,
+          fragmentShader: `${HEIGHT} uniform vec3 uBox, uSun; void main() { vec2 p = uBox.xy + gl_FragCoord.xy / 1024. * uBox.z, way = normalize(uSun.xz); float fall = uSun.y / length(uSun.xz), top = -1e4;
+            for (int i = 0; i < 40; i++) { float t = 6. * pow(1.155, float(i)); top = max(top, hillAt(p + way * t) - t * fall); } gl_FragColor = vec4(top, 0., 0., 1.); }` }) };
+      { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), s.paint); m.frustumCulled = false; s.scene.add(m); s.scene.matrixWorldAutoUpdate = false; }
+    }
+    const eye = new THREE.Camera(), own = this.pad ? [[blank(), this.pad.paint], [new THREE.Points(blank().geometry, this.pad.dots), this.pad.dots], [this.pad.one.children[0], this.pad.wider], [this.shade.scene.children[0], this.shade.paint]] : [], there = aside(r, eye, new THREE.Scene(), own), { ground, scene } = this;
+    r.compile({ traverseVisible() {}, traverse(f) { f(ground); } }, eye, scene); const all = [...r.properties.get(ground.material).programs.values()]; this.ordered = () => there() && all.every(p => p.isReady());
+  }
+  get waits() { return !!this.grids && !this.off && !this.dead && !!this.ordered; }
   /** The ground: a fan of triangles from the foot of the camera to the horizon. */
   net() {
     const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 6); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
@@ -148,24 +177,7 @@ export class Hills {
   /** The picture of levels: seen from straight above, each house of the map around (x, y) painted with the height it stands at, and a little beyond its walls, for what hangs on them.
    *  It is painted anew when the view has moved on, or houses have come or gone. */
   pads(x, y, D, camera) {
-    const { city, renderer: r, gl, data } = this, have = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'); if (!city || !have) return;
-    if (!this.pad) {
-      const target = () => new THREE.WebGLRenderTarget(SIDE, SIDE, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
-      const paint = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uPad: { value: new THREE.Vector4() } }, vertexShader: `${HEIGHT} attribute vec2 spot; attribute float home; uniform vec4 uPad; varying float vLevel;
-        void main() { vLevel = homeAt(home, (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz); gl_Position = vec4(((modelMatrix * vec4(position, 1.)).xz - uPad.xy) * uPad.z * 2. - 1., 0., 1.); }`, fragmentShader: 'varying float vLevel; void main() { gl_FragColor = vec4(vLevel, 1., 0., 1.); }' });
-      const wider = new THREE.ShaderMaterial({ defines: { FLATLAND: 1 }, depthTest: false, depthWrite: false, uniforms: { uFrom: { value: null }, uReach: { value: 1 } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
-        fragmentShader: `uniform highp sampler2D uFrom; uniform int uReach; void main() { ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(uFrom, 0) - 1; vec2 c = texelFetch(uFrom, p, 0).rg;
-          for (int k = 1; k <= 2 && c.g < .5; k++) for (int i = 0; i < 8 && c.g < .5; i++) { float a = float(i) * .7854; c = texelFetch(uFrom, clamp(p + ivec2(round(vec2(cos(a), sin(a)) * float(uReach * k) * .5)), ivec2(0), m), 0).rg; } gl_FragColor = vec4(c, 0., 1.); }` });
-      // Before that, the levels: for each house the lowest and the highest ground at the feet of its walls, written where its `spot` lies, a metre for each dot. Every corner of every wall is drawn as a dot there, and the card keeps the least and the most.
-      // The fourth number keeps the most, the others the least. Blue and the fourth: the lowest and highest ground before walls with a door or shops (the fourth plus one). Red and green: lowest h and lowest 256 - h, that is the highest, of walls on a street, both divided by 4096 so that they win over those of all other walls, which are kept as h + 1 and 256 - h.
-      // The house then stands halfway between the two, but its highest corner never more than 1.2 m in the ground (without a street wall 1.5 m): it would hide the door.
-      const dots = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendEquationAlpha: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uLevel: { value: new THREE.Vector4() } },
-        vertexShader: `${HEIGHT} attribute vec4 wall, look; attribute vec2 spot; uniform vec4 uLevel; varying vec4 vGround;
-        void main() { vec2 s = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h = hillAt((modelMatrix * vec4(position, 1.)).xz), at = mod(floor(look.a * 255. + .5), 6.); bool house = floor(wall.a * 255. / 16. + .5) < 8.5, street = house && at > 2.5, door = street && abs(at - 4.) > .5; vGround = vec4(street ? vec2(h, 256. - h) / 4096. : vec2(h + 1., 256. - h), door ? vec2(h, h + 1.) : vec2(1e4, 0.)); gl_PointSize = 1.; gl_Position = position.y <= .01 ? vec4((floor(s - uLevel.xy + .5) + .5) * uLevel.z * 2. - 1., 0., 1.) : vec4(2., 2., 2., 1.); }`, fragmentShader: 'varying vec4 vGround; void main() { gl_FragColor = vGround; }' });   // the places of walls are those of PLACE in shapes.js: 3 on a street, 4 the same without a door, 5 with shops
-      const levels = new THREE.WebGLRenderTarget(SIDE, SIDE, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), points = new THREE.Scene(); points.matrixWorldAutoUpdate = false;
-      const all = new THREE.Scene(), one = new THREE.Scene(); all.matrixWorldAutoUpdate = one.matrixWorldAutoUpdate = false; const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wider); whole.frustumCulled = false; one.add(whole);
-      this.pad = { first: target(), last: target(), paint, wider, all, one, dots, levels, points, dotted: [], eye: new THREE.Camera(), spare: [], x: 1e9, y: 1e9, side: 0, sign: '', due: 0 };
-    }
+    const { city, renderer: r, gl, data } = this; if (!city || !this.pad) return;
     // Only houses whose shapes the graphics card has already (`forced`: a picture that is wanted whole at once, as for tests, has no such list): this picture must not send them all at once, ready.js does that a few at a time (`sent`, from main.js). As more arrive the picture is made again.
     const p = this.pad, side = D < 260 ? 1024 : D < 620 ? 2048 : 4096, groups = [city.near, city.mid, city.icons], now = performance.now();
     let sign = ''; sign = (this.homed || 0) + ' '; for (const g of groups) { let on = 0; for (const m of g.children) if (m.userData.on !== false && (this.forced || !this.sent || this.sent(m.geometry))) on++; sign += g.children.length + '.' + on + ' '; }
@@ -211,11 +223,7 @@ export class Hills {
   /** The shadows of the hills: a picture from above that says for each place below which height the sun does not reach it, because higher ground lies on the way to the sun. Made anew when the view or the sun has moved on. */
   shades(x, y, D, camera) {
     const { renderer: r, gl, data } = this, sun = light.uSunWay.value, strong = sun[1] > .02 ? .42 * light.uAirSun.value[3] * Math.min(1, sun[1] * 12) : 0; if (!(strong > 0) || !this.pad) { data[43] = 0; return; }
-    const s = this.shade ||= { target: new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), x: 1e9, y: 1e9, side: 0, sun: [0, 0, 0], scene: new THREE.Scene(),
-      paint: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uBox: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() } }, vertexShader: `${HEIGHT} void main() { gl_Position = vec4(position.xy, 0., 1.); }`,
-        fragmentShader: `${HEIGHT} uniform vec3 uBox, uSun; void main() { vec2 p = uBox.xy + gl_FragCoord.xy / 1024. * uBox.z, way = normalize(uSun.xz); float fall = uSun.y / length(uSun.xz), top = -1e4;
-          for (int i = 0; i < 40; i++) { float t = 6. * pow(1.155, float(i)); top = max(top, hillAt(p + way * t) - t * fall); } gl_FragColor = vec4(top, 0., 0., 1.); }` }) };
-    if (!s.scene.children.length) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), s.paint); m.frustumCulled = false; s.scene.add(m); s.scene.matrixWorldAutoUpdate = false; }
+    const s = this.shade;
     const side = D < 700 ? 4096 : 16384, e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, ahead = side * .22 * Math.min(1, l * 3); x -= e[8] / l * ahead; y += e[10] / l * ahead; data[43] = strong;
     if (side === s.side && Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) < side * .2 && Math.abs(sun[0] - s.sun[0]) + Math.abs(sun[1] - s.sun[1]) + Math.abs(sun[2] - s.sun[2]) < .01) return;
     s.side = side; s.x = x; s.y = y; s.sun = [...sun]; const x0 = x - side / 2, z0 = -y - side / 2; s.paint.uniforms.uBox.value.set(x0, z0, side); s.paint.uniforms.uSun.value.set(sun[0], Math.max(sun[1], .02), sun[2]);
@@ -229,7 +237,7 @@ export class Hills {
   }
   /** Before anything is chosen for the picture. (x, y): the place looked at, D metres away. `aloft`, 0 to 1: how far the visitor is on the way to the deck of a great bridge, which stands as high above the sea as it is, whatever the ground below; there the sea is what counts as nothing. Gives a camera that sees a little more, for choosing: hills may bring things into view that would be just outside. */
   look(camera, x, y, D, aloft = 0) {
-    this.mark(); this.homes(); this.idle = this.off || this.dead || !this.grids; if (this.city) this.city.cover.ground = this.idle ? null : this.rise; if (this.idle) { this.flat = true; return camera; } this.pads(x, y, D, camera); this.shades(x, y, D, camera);
+    this.mark(); this.homes(); if (this.ordered && (this.forced || this.ordered())) this.ordered = null; this.idle = this.off || this.dead || !this.grids || !!this.ordered; if (this.city) this.city.cover.ground = this.idle ? null : this.rise; if (this.idle) { this.flat = true; return camera; } this.pads(x, y, D, camera); this.shades(x, y, D, camera);
     const e = camera.position, r = Math.min(400, D * .06); let z = 0; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) z += this.at(x + i * r, y + j * r) / 5; const own = this.at(e.x, -e.z), up = Math.max(z, own - Math.max(e.y - Math.min(e.y, 1.6 + D * .05), 0)) * (1 - aloft); this.zero = up;
     // Whether anything moves on the screen at all: where all in sight is as flat as before, the map is drawn as before. And what a hill brings into the picture from below its lower edge, or a valley from above its upper one.
     camera.updateMatrixWorld(); const d = camera.getWorldDirection(this.way ||= new THREE.Vector3()), mid = Math.atan2(d.z, d.x), P = camera.projectionMatrix.elements, half = d.y < -.8 ? Math.PI : Math.atan(1 / P[0]) * 1.4, M = camera.matrixWorldInverse.elements; let below = 0, above = 0, aside = 0, moved = 0, low = up;

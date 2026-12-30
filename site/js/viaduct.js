@@ -347,16 +347,20 @@ export class Viaduct {
     const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
     this.all = [...this.pieces, ...this.stations];
   }
-  /** Tracks and stations on the ground. Which stretches lie in a tunnel is known only when under.json has come (tunnels() in network.js), so they are cut then. Not on phones. */
-  ground() {
-    if (this.grounded || this.small || !this.net.patterns.some(p => p.under)) return; this.grounded = true; const hid = new Map(), p = {}, n = this.pieces.length;
-    for (const t of this.net.patterns) for (const [a, b] of t.under || []) for (let s = a; s <= b; s += 25) { at(t.shape, s, p); const k = floor(p.x / 50) * 65536 + floor(p.y / 50); let g = hid.get(k); if (!g) hid.set(k, g = new Set()); g.add(t.route); }
+  /** Tracks and stations on the ground. Which stretches lie in a tunnel is known only when under.json has come (tunnels() in network.js), so they are cut then, a few milliseconds' worth with each picture (all at once took a tenth of a second). Not on phones. Returns whether more is to come. */
+  ground(most) {
+    if (this.grounded || this.small || !this.net.patterns.some(p => p.under)) return false; const work = this.laying ||= this.lay(), from = performance.now();
+    while (!work.next().done) if (performance.now() - from > most) return true; this.grounded = true; this.laying = null; return false;
+  }
+  *lay() {
+    const hid = new Map(), p = {}, n = this.pieces.length; let steps = 0;
+    for (const t of this.net.patterns) for (const [a, b] of t.under || []) for (let s = a; s <= b; s += 25) { at(t.shape, s, p); const k = floor(p.x / 50) * 65536 + floor(p.y / 50); let g = hid.get(k); if (!g) hid.set(k, g = new Set()); g.add(t.route); if (!(++steps & 1023)) yield; }
     const below = (t, x, y) => { const i = floor(x / 50), j = floor(y / 50); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const g = hid.get((i + u) * 65536 + j + v); if (g && t.routes.some(r => g.has(r))) return true; } return false; };
     for (const t of this.net.tracks) {
       let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, false, 'ground'); run = null; };
-      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); } end();
+      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); if (!(++steps & 63)) yield; } end();
     }
-    const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
+    yield; const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
     for (const q of this.net.patterns) q.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h <= .4 && s.h > -.3 && s.name !== '~edge' && !seen.has(i) && !under(q, q.pos[k])) { seen.add(i); this.stations.push({ s, p: q, pos: q.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: min(210, longest.get(i) + 4), low: true }); } });
     this.laid = this.pieces.length - n; this.all = [...this.pieces, ...this.stations]; this.was.x = 1e9;
   }
@@ -423,7 +427,7 @@ export class Viaduct {
 
   /** Bring in what is near the camera and let go of the rest. Builds a few pieces each time, the closest first; returns whether more are to come. */
   update(camera, on, budget = 3) {
-    this.object.visible = on; if (!on) { this.gone.value = 0; return false; } if (this.pools) this.pools.visible = this.day.value < .7 && camera.position.y < 500; this.ground(); const p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return false; this.was.copy(p); const want = []; let hole = this.reach;
+    this.object.visible = on; if (!on) { this.gone.value = 0; return false; } if (this.pools) this.pools.visible = this.day.value < .7 && camera.position.y < 500; const more = this.ground(budget < 9 ? 5 : Infinity), p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return more; this.was.copy(p); const want = []; let hole = this.reach;
     for (const v of this.nearby(p)) {
       const d = max(0, hypot(v.x - p.x, v.y + p.z) - (v.r || 0)), D = hypot(d, max(0, p.y - v.h - 6)), to = v.s ? (this.small ? 700 : 1300) : this.reach;
       if (D < to + 120) { if (!v.simple && !v.none) { want.push([D, v, false]); if (!v.s) hole = min(hole, D); } } else if (v.simple && D > to + 400) { this.drop(v, 'simple'); if (v.slot) { this.names.give(v.slot); v.slot = undefined; } }
@@ -431,7 +435,7 @@ export class Viaduct {
       if (v.simple) { v.simple.visible = D < to; v.simple.castShadow = D < 600; v.simple.material = v.fine ? v.s ? this.wideFar : this.far : v.s ? this.wide : this.full; } if (v.fine) v.fine.visible = D < this.near;
     }
     want.sort((a, b) => a[0] - b[0]); const start = performance.now(); for (const [k, [, v, fine]] of want.slice(0, budget).entries()) { if (k && budget < 9 && performance.now() - start > 5) break; const m = this.make(v, fine); if (!m) { v.none = true; continue; } v[fine ? 'fine' : 'simple'] = m; this.live.add(v); if (fine) m.material = this.close; }
-    this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy;
+    this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy || more;
   }
 }
 export { edge, FLOOR };

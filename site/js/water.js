@@ -12,6 +12,7 @@ import { AIR } from './light.js';
 import { wet } from './above.js';
 import { OWN, cell } from './icons.js';
 import { made } from './maker.js';
+import { breath } from './helper.js';
 import { aside, blank } from './ready.js';
 import { slopes } from './sheets.js';
 
@@ -166,11 +167,11 @@ export class Water extends THREE.Mesh {
     const r = this.renderer, was = r.getRenderTarget(), alpha = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate; r.setClearColor(0, 0); r.shadowMap.autoUpdate = false; r.autoClear = false;
     try { what(r); } finally { r.setRenderTarget(was); r.setClearColor(colour, alpha); r.autoClear = auto; r.shadowMap.autoUpdate = shade; }
   }
-  /** Where the land lies in squares of 50 m, drawn once from its outline (base.json): extent() asks it, so that a 500 m square with water in a far corner doesn't turn the mirror on behind houses. Computers only. */
+  /** Where the land lies in squares of 50 m, drawn once from its outline (base.json): extent() asks it, so that a 500 m square with water in a far corner doesn't turn the mirror on behind houses. Computers only, and a few milliseconds' worth at a time. */
   async finer(base) {
-    const w = this.wetness; if (!w || this.small || typeof OffscreenCanvas === 'undefined') return; const d = await fetch(base + 'base.json').then(r => r.json()), K = 10, n = w.w * K, m = w.h * K, s = w.size / K, c = new OffscreenCanvas(n, m).getContext('2d'); c.fillStyle = '#fff';
-    for (const p of d.land) { c.beginPath(); for (const r of p) { let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; const px = (x / 10 - w.x * w.size) / s, py = (y / 10 - w.y * w.size) / s; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); } c.fill('evenodd'); }
-    const a = c.getImageData(0, 0, n, m).data, dry = new Uint8Array(n * m); for (let i = 0; i < n * m; i++) dry[i] = a[i * 4 + 3] > 215 ? 1 : 0; w.dry = dry; w.k = K;
+    const w = this.wetness; if (!w || this.small || typeof OffscreenCanvas === 'undefined') return; const d = await fetch(base + 'base.json').then(r => r.json()), K = 10, n = w.w * K, m = w.h * K, s = w.size / K, c = new OffscreenCanvas(n, m).getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; let from = performance.now(); const rest = async () => { if (performance.now() - from > 6) { await breath(); from = performance.now(); } };
+    for (const p of d.land) { await rest(); c.beginPath(); for (const r of p) { let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; const px = (x / 10 - w.x * w.size) / s, py = (y / 10 - w.y * w.size) / s; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); } c.fill('evenodd'); }
+    const dry = new Uint8Array(n * m), high = 50; for (let j = 0; j < m; j += high) { await rest(); const a = c.getImageData(0, j, n, Math.min(high, m - j)).data, at = j * n; for (let i = 3, k = at; i < a.length; i += 4, k++) dry[k] = a[i] > 215 ? 1 : 0; } w.dry = dry; w.k = K;
   }
   /** How many pixels high the nearest water in view is at most, and in `share` how much of the picture water takes up. Water that houses hide doesn't count, as long as hidden.js looks from about the same place: while the camera moves its table is a picture old. */
   extent(camera, D) {
