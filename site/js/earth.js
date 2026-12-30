@@ -13,13 +13,13 @@ import { free } from './bytes.js';
 const PIECE = 512, COPIES = 8, WHOLE = { x: -125000, z: -162000, size: 320000 };
 const CT = [[24752, 28317], [18779, 41143], [39484, 53614], [33748, 62798], [39112, 146553]];   // its border with New York, from the Sound to the north, in metres of the map
 /** size: metres to a piece. n: the texture holds n x n pieces. below: loaded when the camera is nearer than this. skip: not drawn where a pixel of the screen covers more metres. to: how far the square of pieces is moved from the place looked at towards the camera, as roofs near it need the sharpest photo. from: which of our own sheets, 2 to 32 km wide, has the place.
- *  live: the city's own photo at this zoom of the web map, and those of the states of New Jersey and (on computers) New York; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 26 MB on the graphics chip. */
+ *  live: the city's own photo at this zoom of the web map, and those of the states of New Jersey and (on computers) New York; zoom: the federal photo outside the city. Phones get the same photos as computers, but fewer pieces: packed, their levels take 30 MB on the graphics chip. */
 const LEVELS = SMALL
-  ? [{ size: 125, n: 6, below: 800, skip: .85, from: 0, live: 19, to: .3 }, { size: 250, n: 5, below: 1500, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 5, below: 5600, skip: 26, from: 0, zoom: 16 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
+  ? [{ size: 125, n: 6, below: 800, skip: .85, from: 0, live: 19, to: .3 }, { size: 250, n: 5, below: 1500, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 7, below: 5600, skip: 26, from: 0, zoom: 16, to: .15 }, { size: 2000, n: 5, below: 26000, skip: 100, from: 1, zoom: 14 }, { size: 8000, n: 6, below: 150000, skip: 400, from: 2 }]
   : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20, to: .45 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 60, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 11, below: 26000, skip: 420, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 1800, from: 2 }];   // towards the horizon a pixel covers a long strip of ground: it is the strip's length that `skip` looks at, while the graphics card reads several places along it
 const ROWS = LEVELS.map((l, i) => LEVELS.slice(0, i).reduce((t, v) => t + v.n, 0)), LAST = LEVELS.length, float = v => Number.isInteger(v) ? v + '.' : String(v);
 
-/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. photoOfRoof() is the same for a roof, without the green that our own coarse sheets smear over it. */
+/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. photoOfRoof() is the same for a roof, without the green that our own coarse sheets smear over it, nor the purple beside that green: in these sheets a grey roof has 9 % more green than the mean of its red and blue. */
 export const PHOTO = `
   uniform sampler2D ${LEVELS.map((l, i) => 'uP' + i).join(', ')}, uP${LAST}; uniform highp sampler2D uSlots; uniform float uReal, uMute, uDay;
   ${ABOVE}
@@ -36,7 +36,7 @@ export const PHOTO = `
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
   }
-  vec3 photoOfRoof(vec2 w, vec2 dx, vec2 dy) { vec3 c = photo(w, dx, dy); c.g = mix(c.g, min(c.g, (c.r + c.b) * .505), roughly); return c; }`;
+  vec3 photoOfRoof(vec2 w, vec2 dx, vec2 dy) { vec3 c = photo(w, dx, dy); c.g = mix(c.g, clamp(c.g, min(c.r, c.b) * 1.07, (c.r + c.b) * .55), roughly); return c; }`;
 
 const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE.Box3();
 

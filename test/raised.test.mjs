@@ -29,3 +29,9 @@ test('cars on the city\'s highways and bridges follow the traffic counts', async
   for (const [key, roads] of Object.entries(JSON.parse(fs.readFileSync(new URL('data/highways.json', root))))) { const [i, j] = key.split('_').map(Number); for (const [lanes, , ...p] of roads) { let x = 0, y = 0; const path = []; for (let k = 0; k < p.length; k += 2) path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (path.length < 6 || outside(i * 2000 + path[0], j * 2000 + path[1])) continue; const v = Flow.prototype.load.call(f, { x: i * 2000, y: j * 2000 }, { lanes, way: 1, path }, 1); all++; if (v) { known++; near.push(v); } } }
   assert.ok(known > all * .75, `${known} of ${all} roads`); for (const [gap, pace] of near) assert.ok(gap >= 10.5 && pace > 3 && pace < 30, `a car every ${gap} m at ${pace} m a second`);
 });
+
+test('only passenger cars drive on the parkways, trucks on the expressways', async () => {
+  const { Flow } = await import(root + 'js/bridge-traffic.js'), f = {}; Flow.prototype.keep.call(f, JSON.parse(fs.readFileSync(new URL('data/parkways.json', root)))); const km = [0, 0, 0, 0];
+  for (const [key, roads] of Object.entries(JSON.parse(fs.readFileSync(new URL('data/highways.json', root))))) { const [i, j] = key.split('_').map(Number); for (const [, , ...p] of roads) { let x = 0, y = 0, l = 0; const path = []; for (let k = 0; k < p.length; k += 2) { path.push((x += p[k]) / 10, (y += p[k + 1]) / 10, 0); if (k) l += Math.hypot(p[k], p[k + 1]) / 1e4; } if (path.length > 5) km[Flow.prototype.allowed.call(f, { x: i * 2000, y: j * 2000 }, { path })] += l; } }
+  assert.ok(km[1] > 600 && km[1] < 900 && km[2] > 120 && km[2] < 260 && km[3] > 2400, km.map(Math.round).join(', '));
+});
