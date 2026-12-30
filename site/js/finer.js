@@ -20,7 +20,7 @@ export class Finer {
         ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); vec2 was = texelFetch(uAbout, p, 0).rg; about = vec4(0.);
         if (now.a < .99) {   // something on the move: half of the last picture, as far as its colour is still found here, calms the edges of leaves and leaves no trail
           vec3 low = now.rgb, top = low; for (int i = 0; i < 9; i++) if (i != 4) { vec3 c = texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb; low = min(low, c); top = max(top, c); }
-          sum = vec4(uFresh > .5 ? now.rgb * now.rgb : mix(clamp(old.rgb, low * low, top * top), now.rgb * now.rgb, .5), 0.); return;
+          sum = vec4(uFresh > .5 ? now.rgb * now.rgb : mix(clamp(old.rgb, low * low, top * top), now.rgb * now.rgb, now.a > .88 ? 1. : .5), 0.); return;   // rain writes .9, not 0: its drops are too thin to be halved
         }
         float own = bright(now.rgb), low = own, top = own, n = uFresh > .5 ? 0. : old.a; for (int i = 0; i < 9; i++) if (i != 4) { float b = bright(texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb); low = min(low, b); top = max(top, b); }
         float far = max(low - was.x, was.x - top) - 1.4 * sqrt(max(was.y - was.x * was.x, 0.)); if (far > .02) n *= mix(.8, .25, smoothstep(.02, .14, far));   // what goes up and down by itself, as a window smaller than a pixel does, is no news
@@ -49,7 +49,7 @@ export class Finer {
   }
   /** Things on the move leave their mark from now on, or no longer. */
   mark(on) {
-    const back = this.on ? this.back : NONE; light.uStill.value.set(back); for (const { m, within, still } of moving) { const goes = this.on && this.D < within; m.blendDstAlpha = on && goes ? THREE.ZeroFactor : THREE.OneFactor; still?.value.set(goes ? back : NONE); }
+    const back = this.on ? this.back : NONE; light.uStill.value.set(back); for (const { m, within, still, thin } of moving) { const goes = this.on && this.D < within; m.blendDstAlpha = on && goes ? thin ? THREE.ConstantAlphaFactor : THREE.ZeroFactor : THREE.OneFactor; still?.value.set(goes ? back : NONE); }
   }
   /** After drawing: adds the picture to the sum and shows that instead. */
   after(camera) {

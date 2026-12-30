@@ -100,6 +100,6 @@ export class Weather {
         void main() { float a = mix((1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * .5, 1. - smoothstep(.35, 1., length(vAt)), uSnow) * uSolid * (1. - smoothstep(.7, 1., vFar)); if (a < .01) discard;
           vec3 c = mix(uHaze * mix(1.6, 1.12, uDay) + .06, mix(uHaze * 1.5 + vec3(.20, .19, .17), vec3(.93, .95, .98), uDay), uSnow); gl_FragColor = vec4(min(c, 1.), a * mix(.8, 1., uSnow));
           #include <colorspace_fragment>
-        }` }))); /* falling: not to be added up while the camera rests, see finer.js */ m.frustumCulled = false; m.renderOrder = 50; this.object.add(m); return m;
+        }` }), Infinity, null, true)); /* falling: not to be added up while the camera rests, see finer.js */ m.frustumCulled = false; m.renderOrder = 50; this.object.add(m); return m;
   }
 }

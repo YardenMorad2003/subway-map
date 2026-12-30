@@ -31,8 +31,8 @@ export function develop(amount, D, day, up, seen, shaded, dt, canvas) {
 
 /** The materials of what moves by itself: trains, cars, people, boats. While the camera rests, finer.js adds up many pictures, and these stay out of the sum. Each with the distance of the camera up to which that holds, and with its own number to take back the shift of the picture, if it has one. */
 export const moving = [];
-/** For such a material: it looks as before, and leaves the picture's alpha alone until finer.js says otherwise. Only for opaque ones, and for those with their own way of blending. GOES: see light.js. With `within`, for leaves in the wind, it only counts as moving from closer than that. */
-export function goes(m, within = Infinity, still = null) {
+/** For such a material: it looks as before, and leaves the picture's alpha alone until finer.js says otherwise. Only for opaque ones, and for those with their own way of blending. GOES: see light.js. With `within`, for leaves in the wind, it only counts as moving from closer than that. `thin`: rain and snow. */
+export function goes(m, within = Infinity, still = null, thin = false) {
   if (small) return m; m.defines = { ...m.defines, GOES: '' }; if (m.blending !== CustomBlending) Object.assign(m, { blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor });
-  m.blendSrcAlpha = ZeroFactor; m.blendDstAlpha = OneFactor; moving.push({ m, within, still }); return m;
+  m.blendSrcAlpha = ZeroFactor; m.blendDstAlpha = OneFactor; if (thin) m.blendAlpha = .9; moving.push({ m, within, still, thin }); return m;
 }
