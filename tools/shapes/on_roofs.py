@@ -5,7 +5,7 @@ usage: python3 tools/shapes/on_roofs.py site/data [i_j ...]      after scan.py; 
 Works from the roofs the map shows, not from the city's records, so it can run again at any time: after pack.py, and after tools/icons has drawn more buildings.
 Buildings without a scan at hand keep what they have. tools/shapes/pack.py describes the format; here a thing on roof 255 stands on the last thing that isn't.
 tops.json has the same for the buildings of icons.json, whose roofs aren't in d/: {"i_j": bytes, deflated, in base64}, being uint32 T and then
-  [T] height of the roof, 2 bytes, 0.1 m   [T] x, y, 2 bytes each, 0.1 m from the square's south-west corner   [T] half width, half depth, 0.2 m   [T] angle, 180/256 degrees   [T] height, 0.1 m   [T] red, green, blue of the walls
+  [T] height of the roof, 2 bytes, 0.1 m   [T] x, y, 2 bytes each, 0.1 m from the square's south-west corner   [T] half width, half depth, 0.2 m   [T] angle, 180/256 degrees, even: machines.py marks its machines with odd ones   [T] height, 0.1 m   [T] red, green, blue of the walls
 """
 import base64
 import glob
@@ -202,7 +202,7 @@ def square(job):
             if many[b] + len(group) > 250 or row[0] - D['lead'][b] > 254: continue
             for e in group:
                 many[b] += 1
-                for a, v in zip(T, (STACKED if e is not row else row[0] - D['lead'][b], (e[1] - home[0]) * 10 - sx, (e[2] - home[1]) * 10 - sy, max(e[3] * 5, 1), e[4] and max(e[4] * 5, 1), e[5] / np.pi * 256 % 256, e[6] * 10)): a.append(v)
+                for a, v in zip(T, (STACKED if e is not row else row[0] - D['lead'][b], (e[1] - home[0]) * 10 - sx, (e[2] - home[1]) * 10 - sy, max(e[3] * 5, 1), e[4] and max(e[4] * 5, 1), round(e[5] / np.pi * 128) % 128 * 2, e[6] * 10)): a.append(v)
     n = len(T[0]); head = D['head'].copy(); B, R = D['B'], D['R']; head[5] = n; body = np.array(T, float); at_many = 28 + 3 * B
     out = head.astype('<u4').tobytes() + raw[28:at_many] + many.astype(np.uint8).tobytes() + raw[at_many + B:D['before']] + one(body[0]) + signed(body[1]) + signed(body[2]) + one(body[3]) + one(body[4]) + (np.round(body[5]).astype(int) % 256).astype(np.uint8).tobytes() + one(body[6]) + raw[D['after']:]
     # drawn buildings, each in the square its middle is in
@@ -214,7 +214,7 @@ def square(job):
             tint = TINT[of[r] - D['B']]; rowz.append([top[r], *row[1:7], tint])
             rowz += [[top[r] + row[6], *e[1:7], tint] for _, e in kids.get(q, [])]
     icon = np.uint32(0).tobytes()   # an entry says that the scan was read here, so the map makes nothing up
-    if rowz: a = np.array([v[:7] for v in rowz]); c = np.array([v[7] for v in rowz]); icon = np.uint32(len(a)).tobytes() + two(a[:, 0] * 10) + two((a[:, 1] - home[0]) * 10) + two((a[:, 2] - home[1]) * 10) + one(np.maximum(a[:, 3] * 5, 1)) + one(np.where(a[:, 4] > 0, np.maximum(a[:, 4] * 5, 1), 0)) + (np.round(a[:, 5] / np.pi * 256).astype(int) % 256).astype(np.uint8).tobytes() + one(a[:, 6] * 10) + b''.join(one(c[:, k]) for k in range(3))
+    if rowz: a = np.array([v[:7] for v in rowz]); c = np.array([v[7] for v in rowz]); icon = np.uint32(len(a)).tobytes() + two(a[:, 0] * 10) + two((a[:, 1] - home[0]) * 10) + two((a[:, 2] - home[1]) * 10) + one(np.maximum(a[:, 3] * 5, 1)) + one(np.where(a[:, 4] > 0, np.maximum(a[:, 4] * 5, 1), 0)) + (np.round(a[:, 5] / np.pi * 128).astype(int) % 128 * 2).astype(np.uint8).tobytes() + one(a[:, 6] * 10) + b''.join(one(c[:, k]) for k in range(3))
     return key, packed(out), packed(icon), int(len(old[0])), n, len(rowz), int((body[4] == 0).sum()) if n else 0, round(time.time() - t0, 1)
 
 
@@ -234,4 +234,4 @@ if __name__ == '__main__':
     for f, d in files.items(): json.dump(d, open(f, 'w'), separators=(',', ':'))
     json.dump(dict(sorted(tops.items())), open(f'{site}/tops.json', 'w'), separators=(',', ':')); print('things before, now, on drawn buildings, water tanks:', *total, '|', before >> 10, 'KB before,', sum(map(os.path.getsize, files)) >> 10, 'KB now, tops.json', os.path.getsize(f'{site}/tops.json') >> 10, 'KB')
     from columns import clean; clean(site)
-    from crowns import clear; clear(site)
+    from machines import run; run(site, only)   # the city's own list of cooling machines and water tanks; ends with crowns.clear()

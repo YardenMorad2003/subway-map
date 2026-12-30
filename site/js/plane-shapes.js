@@ -1,5 +1,6 @@
 // The shape of an airliner, one metre long with its nose towards +x, for planes.js. Every corner says which part it belongs to; the paint is worked out in the shader. No airline's design: a coloured tail and engines on a white body.
 import * as THREE from 'three';
+import { goes } from './picture.js';
 
 const BODY = 0, WING = 1, ENGINE = 2, DARK = 3, GEAR = 4, FIN = 5;
 
@@ -24,7 +25,7 @@ export function planeShape(fine) {
 
 /** The paint. Every plane's own colour is its instanceColor. */
 export function planePaint(uniforms) {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'plane';
+  const m = goes(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })); m.customProgramCacheKey = () => 'plane';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart, vLong; varying vec3 vShape, vWhere;').replace('#include <begin_vertex>', `vec3 transformed = position; vPart = part; vShape = position; vLong = 40.;
       #ifdef USE_INSTANCING
