@@ -236,7 +236,7 @@ def within(P, city=[]):
 def beyond(got, k):
     """The trees of a square outside the city, for its file. Measured: place, height, width, foot, and from how little light came down to the ground in March that some are evergreen. Made up: the other kinds, by size."""
     i, j = map(int, k.split('_')); new, light = got['new'].astype(float), got['light']; new[:, 4] += .35   # bare twigs then, leaves in summer
-    high, half = new[:, 2], new[:, 4]; s = (high < most(half)) & ((high > 4) | (half > 2.4)) & (half > 1.3)
+    high, half = new[:, 2], new[:, 4]; s = (high < most(half)) & ((high > 5) | (half > 2.6)) & (half > 1.6)   # not every shrub
     P = new[:, :2] + (i * CELL, j * CELL); inside = within(P)
     for a, b, c, d in DOCKS: s &= ~((P[:, 0] > a) & (P[:, 0] < c) & (P[:, 1] > b) & (P[:, 1] < d))
     s &= ~inside; new, light, high = new[s], light[s], high[s]; luck = (np.sin(new[:, 0] * 12.9898 + new[:, 1] * 78.233) * 43758.5453) % 1; sort = np.select([(light < .18) & (high > 6) & (new[:, 4] > 1.8) & (new[:, 4] < 4.8) & (high > 2.2 * new[:, 4]), high > 16, high > 9], [6, LARGE[(luck * len(LARGE)).astype(int)], MIDDLE[(luck * len(MIDDLE)).astype(int)]], SMALL[(luck * len(SMALL)).astype(int)])
