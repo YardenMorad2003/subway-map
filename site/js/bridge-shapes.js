@@ -291,11 +291,19 @@ function ledges(b) {
 const PIECE = 150;
 /** Everything there is to build: of each great bridge its frame, and its stretches. */
 export function plan(file) { return { great: file.great.map(b => { const [a, c] = b.s, reach = b.out ? b.out[0] * b.out[1] : 0, at = [...(reach < 0 ? steps(a + reach, a, PIECE).slice(0, -1) : []), ...steps(a, c, PIECE), ...(reach > 0 ? steps(c, c + reach, PIECE).slice(1) : [])]; return { name: b.name, x: b.at[0], y: b.at[1], way: b.way, half: b.half, s: b.s, wet: b.wet, paths: ledges(b), long: [at[0], at.at(-1)], high: b.high, top: max(...b.high, ...(b.towers || []).map(t => t[1]), b.crown || 0), pieces: at.slice(1).map((v, i) => [at[i], v]) }; }), tiles: Object.keys(file.tiles), above: file.above, signs: file.signs }; }
+const SLICE = 40;
+/** Sorts the triangles of a bridge's towers and cables into stretches of SLICE metres along it, so that a shadow map draws only the stretch that shows in it (seen() in light.js, which says what `parts` and `starts` are). */
+function sliced({ position: P, index: I }, [u, v], [x, y]) {
+  const n = I.length / 3, at = new Float32Array(n); if (!n) return {}; let lo = Infinity, hi = -Infinity; for (let t = 0; t < n; t++) { let s = 0; for (let k = 0; k < 3; k++) { const c = I[t * 3 + k] * 3; s += P[c] * u - P[c + 2] * v; } at[t] = s /= 3; if (s < lo) lo = s; if (s > hi) hi = s; }
+  const m = floor((hi - lo) / SLICE) + 1, of = s => min(m - 1, floor((s - lo) / SLICE)), starts = new Uint32Array(m + 1), parts = new Float32Array(m * 5), out = new I.constructor(I.length); for (let t = 0; t < n; t++) starts[of(at[t]) + 1] += 3; for (let k = 0; k < m; k++) { starts[k + 1] += starts[k]; parts.set([1e9, 1e9, -1e9, -1e9, 0], k * 5); }
+  const next = starts.slice(); for (let t = 0; t < n; t++) { const k = of(at[t]), b = k * 5; for (let c = 0; c < 3; c++) { const i = out[next[k]++] = I[t * 3 + c], X = P[i * 3] + x, Y = y - P[i * 3 + 2]; parts[b] = min(parts[b], X); parts[b + 1] = min(parts[b + 1], Y); parts[b + 2] = max(parts[b + 2], X); parts[b + 3] = max(parts[b + 3], Y); parts[b + 4] = max(parts[b + 4], P[i * 3 + 1]); } }
+  return { index: out, parts, starts };
+}
 /** How far a deck goes. */
 const span = ({ s: [a, c], out }, dh) => out && dh >= 0 ? out[0] < 0 ? [a - out[1], c] : [a, c + out[1]] : [a, c];
 export function great(file, k, piece, fine) {
-  const g = new Bridge(finer.fix(file.great[k])); if (piece) { stretch(g, ...piece, fine); return g.geometry(); } frame(g, fine);
-  const traffic = g.b.decks.filter(d => d[2] === 0).map(([o0, o1, , dh, lanes, way]) => ({ lanes, wide: o1 - o0, way, path: steps(...span(g.b, dh), 20).flatMap(s => { const [x, h, z] = g.spot(s, (o0 + o1) / 2, g.high(s) + dh); return [x, -z, h]; }) })); return Object.assign(g.geometry(), { traffic });
+  const g = new Bridge(finer.fix(file.great[k])); if (piece) { stretch(g, ...piece, fine); return g.geometry(); } frame(g, fine); const whole = g.geometry();
+  const traffic = g.b.decks.filter(d => d[2] === 0).map(([o0, o1, , dh, lanes, way]) => ({ lanes, wide: o1 - o0, way, path: steps(...span(g.b, dh), 20).flatMap(s => { const [x, h, z] = g.spot(s, (o0 + o1) / 2, g.high(s) + dh); return [x, -z, h]; }) })); return Object.assign(whole, { traffic }, sliced(whole, g.u, file.great[k].at));
 }
 
 /** Swaps the shared side of two triangles of `tri` (corners in `flat`) wherever that makes them less thin. Earcut's long splinters join corners far apart, so a deck that climbs would sag between them, below its own lanes. */
@@ -318,6 +326,11 @@ const FREE = 6.2;   // metres from the rails to the top of such a deck
 function above(tracks, x, y) {
   let d = 1e9; for (const t of tracks) for (let i = 2; i < t.length; i += 2) { const ax = t[i - 2], ay = t[i - 1], dx = t[i] - ax, dy = t[i + 1] - ay, k = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); d = min(d, hypot(ax + dx * k - x, ay + dy * k - y)); }
   const t = max(0, min(1, (d - 9) / 26)); return FREE * (1 - t * t * (3 - 2 * t));
+}
+/** The same for the shadow of a square of raised decks, across which roads run any way: in strips along its longer side. Its own list of triangles stays as it is, with the small parts last. */
+export function strips(g, key) {
+  const [i, j] = key.split('_').map(Number), P = g.position, b = [1e9, 1e9, -1e9, -1e9]; for (let k = 0; k < P.length; k += 3) { b[0] = min(b[0], P[k]); b[1] = min(b[1], P[k + 2]); b[2] = max(b[2], P[k]); b[3] = max(b[3], P[k + 2]); }
+  const { index: cast, parts, starts } = sliced(g, b[2] - b[0] > b[3] - b[1] ? [1, 0] : [0, 1], [i * TILE, j * TILE]); return cast && { cast, parts, starts };
 }
 /** A square of raised decks. */
 export function raised(b, fine, key, tones = '', black = false) {

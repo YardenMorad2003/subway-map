@@ -156,8 +156,9 @@ export class Hills {
   get waits() { return !!this.grids && !this.off && !this.dead && !!this.ordered; }
   /** The ground: a fan of triangles from the foot of the camera to the horizon. */
   net() {
-    const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 6); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
-    n = 0; for (let j = 0; j < OUT; j++) for (let i = 0; i < AROUND; i++) { const a = j * (AROUND + 1) + i, b = a + AROUND + 1; I.set([a, a + 1, b, a + 1, b + 1, b], n); n += 6; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 9); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
+    n = 0; for (let j = 0; j < OUT; j++) for (let i = 0; i < AROUND; i++) { const a = j * (AROUND + 1) + i, b = a + AROUND + 1; I.set([a, a + 1, b, a + 1, b + 1, b], n); n += 6; }
+    for (let j = 0; j < OUT; j++) for (let i = 0; i < AROUND; i += 2) { const a = j * (AROUND + 1) + i, b = a + AROUND + 1; I.set([a, a + 2, b, a + 2, b + 2, b], n); n += 6; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
     const u = this.uniforms = { uFlat: { value: null }, uFan: { value: new THREE.Vector4() }, uFlatLens: { value: new THREE.Matrix4() }, uSunWay: light.uSunWay, uAirSun: light.uAirSun, uAir: light.uAir, uAirFrom: light.uAirFrom };
     const m = this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${HEIGHT} uniform vec4 uFan; uniform mat4 uFlatLens; varying vec4 vFlat; varying vec3 vAt;
       void main() { float turn = uFan.x + position.x * uFan.y, far = position.y <= 0. ? 0. : uFan.z * exp(position.y * uFan.w); /* the first ring closes at the point below the eye, or a round hole of 3 % of the height showed the sky there from straight above */ vec2 w = hEye.xz + vec2(cos(turn), sin(turn)) * far; float h = hillAt(w), low = ${LEVEL.toFixed(2)} * smoothstep(1., 0., h);
@@ -272,6 +273,7 @@ export class Hills {
   /** Which part of the ground the net has to cover. */
   fan(camera, e) {
     const v = new THREE.Vector3(), d = camera.getWorldDirection(v).clone(), mid = Math.atan2(d.z, d.x); let half = 0, steep = 0; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) { v.set(x, y, .5).unproject(camera).sub(e).normalize(); steep = Math.max(steep, -Math.asin(v.y)); half = Math.max(half, Math.abs(Math.atan2(Math.sin(Math.atan2(v.z, v.x) - mid), Math.cos(Math.atan2(v.z, v.x) - mid)))); }
-    const over = steep > 1.25 || -d.y > .97, near = over ? e.y * .03 : Math.max(e.y * .03, e.y / Math.tan(Math.min(steep + .12, 1.5)) * .35), far = camera.far * 2; this.uniforms.uFan.value.set(mid, over ? Math.PI : Math.min(Math.PI, half + .15), near, Math.log(far / near));
+    const over = steep > 1.25 || -d.y > .97, near = over ? e.y * .03 : Math.max(e.y * .03, e.y / Math.tan(Math.min(steep + .12, 1.5)) * .35), far = camera.far * 2; const wide = over ? Math.PI : Math.min(Math.PI, half + .15), few = e.y > 60 && wide < 1.3; this.ground.geometry.setDrawRange(few ? AROUND * OUT * 6 : 0, AROUND * OUT * (few ? 3 : 6));   // from the air every second spoke will do: the rings lie further apart than those
+    this.uniforms.uFan.value.set(mid, wide, near, Math.log(far / near));
   }
 }

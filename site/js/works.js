@@ -87,7 +87,7 @@ export class Works {
   mesh(shape, most, from = geometry(shape)) {
     const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tint', 'own']) g.setAttribute(k, from.attributes[k]); g.setIndex(from.index); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const lists = { spot: new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), big: new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3), dye: new THREE.InstancedBufferAttribute(new Uint8Array(most * 4), 4, true) }; for (const [k, a] of Object.entries(lists)) { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
-    g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.customDepthMaterial = this.cast; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; this.object.add(m); return Object.assign(m, { lists, most });
+    g.instanceCount = 0; const m = new THREE.Mesh(g, this.material); m.customDepthMaterial = this.cast; m.castShadow = m.receiveShadow = true; m.visible = false; this.object.add(m); return Object.assign(m, { lists, most, parts: null });
   }
   write(m, i, x, y, turn, foot, long, high, wide, colour, seed) { const { spot, big, dye } = m.lists; spot.array.set([x, -y, turn, foot], i * 4); big.array.set([long, high, wide], i * 3); dye.array.set([colour >> 16, colour >> 8 & 255, colour & 255, seed], i * 4); }
   /** One kind from the file: n things in the order of their squares. at: x and y as steps of a tenth of a metre from the thing before; turn: 1/256 of a circle; sizes: in tenths of a metre, one for all if the list is short; dye: indices into the colours. */
@@ -107,8 +107,8 @@ export class Works {
     for (const m of this.still?.children || []) { const b = m.userData.box; m.visible = sees(...b, 80, m.userData.far) >= 0; }
     if (this.cabins) this.glide(t); const still = this.mix.elements.every((v, i) => v === this.seen?.[i]) && !this.changed && this.was; if (still) return; this.seen = Array.from(this.mix.elements); const picks = [], key = []; let id = 0;
     for (const k of this.kinds) { const [near, far, top] = k.reach; for (const q of k.cells) { id++; const x = q.cx * CELL, y = q.cy * CELL, d = sees(x, y, x + CELL, y + CELL, top, far); if (d < 0) continue; const fine = d < near ? 1 : 0; picks.push([k, q, fine]); key.push(id * 2 + fine); } }
-    const now = key.join(); if (now === this.was) return; this.was = now; for (const k of this.kinds) for (const m of k.forms) if (m) m.count = 0;
-    for (const [k, q, fine] of picks) { const m = this.form(k, fine) || this.form(k, 1 - fine); if (!m) continue; const n = q.to - q.from; for (const [name, size] of [['spot', 4], ['big', 3], ['dye', 4]]) m.lists[name].array.set(k.all[name].subarray(q.from * size, q.to * size), m.count * size); m.count += n; }
+    const now = key.join(); if (now === this.was) return; this.was = now; for (const k of this.kinds) for (const m of k.forms) if (m) { m.count = 0; m.parts = []; }
+    for (const [k, q, fine] of picks) { const m = this.form(k, fine) || this.form(k, 1 - fine); if (!m) continue; const n = q.to - q.from; for (const [name, size] of [['spot', 4], ['big', 3], ['dye', 4]]) m.lists[name].array.set(k.all[name].subarray(q.from * size, q.to * size), m.count * size); m.count += n; m.parts.push(q.cx * CELL - 60, q.cy * CELL - 60, (q.cx + 1) * CELL + 60, (q.cy + 1) * CELL + 60, k.reach[2]); }
     for (const k of this.kinds) for (const m of k.forms) if (m) { m.visible = m.count > 0; m.geometry.instanceCount = m.count; if (m.count) for (const a of Object.values(m.lists)) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; } }
   }
   /** The two cabins of the tramway: three minutes over, a stay of four and a half; which one is where is made up. */

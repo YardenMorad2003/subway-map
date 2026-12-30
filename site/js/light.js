@@ -161,34 +161,72 @@ function sight(camera) {
   return { x: m[12], z: m[14], way: Math.atan2(x, z), wide: low > .1 && l > .1 ? Math.max(Math.atan2(1 / p[0], low), Math.atan2(1 / p[0], l)) : Math.PI };
 }
 /** Whether the shadow of what stands in a box can fall into the picture, for boxes as [x, y, x, y, height] of the map, even after the camera has gone `room` metres or turned by nine degrees; `holds` says if it still is as near. */
+const LIFT = 50;   // metres: how much higher or lower hills may put a thing than the flat map has it
 function falls(s, room, sun) {
   const wide = s.wide + .15; if (wide > 1.45) { const all = () => true; all.holds = t => t.wide > 1.3; return all; }
   const back = room / Math.sin(wide), x = s.x - Math.sin(s.way) * back, z = s.z - Math.cos(s.way) * back, sides = [-1, 1].map(k => { const a = s.way + k * (wide + Math.PI / 2); return [Math.sin(a), Math.cos(a)]; }), low = Math.max(sun.y, .05);
   const test = (b, at = 0) => { const h = b[at + 4], u = -sun.x / low * h, v = -sun.z / low * h, x0 = b[at] + Math.min(u, 0) - x, x1 = b[at + 2] + Math.max(u, 0) - x, z0 = -b[at + 3] + Math.min(v, 0) - z, z1 = -b[at + 1] + Math.max(v, 0) - z; return sides.every(([p, q]) => Math.min(p * x0, p * x1) + Math.min(q * z0, q * z1) < 0); };
   test.holds = t => Math.hypot(t.x - s.x, t.z - s.z) < room && Math.abs(Math.atan2(Math.sin(t.way - s.way), Math.cos(t.way - s.way))) + t.wide < wide; return test;
 }
+const ball = new THREE.Sphere(), cube = new THREE.Box3();
+/** For the frustum of a shadow map: what throws its shadow where nobody looks is left out as well. A mesh of many places far apart or a very long one has o.parts, five numbers for each: x0, y0, x1, y1 on the map and the top; with o.starts, the first corner of each part in its list of triangles, only the stretch from the first to the last part that counts is drawn. */
+function seen(o) {
+  if (o.parts) {
+    const { parts: b, starts } = o, n = b.length / 5; let a = -1, z = -1; for (let i = 0; i < n; i++) { const at = i * 5; if (!this.test(b, at)) continue; cube.min.set(b[at], -LIFT, -b[at + 3]); cube.max.set(b[at + 2], b[at + 4] + LIFT, -b[at + 1]); if (!this.intersectsBox(cube)) continue; if (a < 0) a = i; z = i; if (!starts) return true; }
+    if (a >= 0) o.geometry.setDrawRange(starts[a], starts[z + 1] - starts[a]); return a >= 0;
+  }
+  if (!THREE.Frustum.prototype.intersectsObject.call(this, o)) return false; const g = o.boundingSphere !== undefined ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+  const { center: c, radius: r } = ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return !(r < 1e5) || this.test([c.x - r, -c.z - r, c.x + r, -c.z + r, c.y + r]);
+}
+/** Small things near the eye (plants, stoops, people) stand in lists of all that the camera sees. Their shadows come from copies of these lists, which only the shadow maps draw: first those that stand inside the close map, which draws no others, then the rest for the wide one. From near the ground (LOW_EYE) the wide one leaves out what is no taller than a person: beyond the close map such a shadow is thinner than a pixel there. */
+const LOW_EYE = 4, SLACK = [5, 14];   // metres: how far a thing may reach out of the map, across the light, and along it, where hills lift it too
+class Few {
+  constructor() { this.all = new Map(); }
+  /** `m`: the mesh of the list, m.n (or m.all, with some that only throw shadows at the end) things long. `where`: its attribute with the places, and which of its numbers are x, z and, if it has one, the height. */
+  add(m, [name, ix, iz, iy], slight) {
+    const g = new THREE.InstancedBufferGeometry(), rows = [], twins = new Map(), twin = (a, make, step) => { let b = twins.get(a); if (!b) { b = make(new a.array.constructor(a.array.length)); b.setUsage(THREE.DynamicDrawUsage); twins.set(a, b); rows.push([a, b, step]); } return b; };
+    for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(twin(a.data, v => new THREE.InstancedInterleavedBuffer(v, a.data.stride), a.data.stride), a.itemSize, a.offset, a.normalized) : a.isInstancedBufferAttribute && a.meshPerAttribute === 1 ? twin(a, v => new THREE.InstancedBufferAttribute(v, a.itemSize, a.normalized), a.itemSize) : a);
+    g.setIndex(m.geometry.index); g.instanceCount = 0; const c = new THREE.Mesh(g, m.material); c.customDepthMaterial = m.customDepthMaterial; c.castShadow = true; c.frustumCulled = c.visible = c.matrixAutoUpdate = false; c.onAfterShadow = () => { c.visible = false; };
+    const at = m.geometry.attributes[name]; this.all.set(m, { c, rows, slight, at: at.data || at, step: at.data?.stride || at.itemSize, ix, iz, iy, close: 0, wide: 0 }); m.castShadow = false; m.parent.add(c); return m;
+  }
+  /** Before the maps are drawn: write the copies. */
+  sort({ place: [px, py, , h] }, low) {
+    for (const [m, k] of this.all) {
+      const n = m.visible ? m.all ?? m.n : 0, A = k.at.array, { x: ox, y: oy, z: oz } = m.position; let near = 0, far = n; k.close = k.wide = 0; if (!n) continue; const order = this.order?.length >= n ? this.order : this.order = new Uint16Array(n * 2);
+      for (let i = 0; i < n; i++) { const o = i * k.step, x = A[o + k.ix] + ox, z = A[o + k.iz] + oz, y = k.iy === undefined ? oy : A[o + k.iy] + oy; if (Math.abs(x * ax.x + y * ax.y + z * ax.z - px) < h + SLACK[0] && Math.abs(x * ay.x + y * ay.y + z * ay.z - py) < h + SLACK[1]) order[near++] = i; else order[--far] = i; }
+      k.close = near; k.wide = k.slight && low ? 0 : n; const much = k.wide || near; if (!much) continue;
+      for (const [a, b, s] of k.rows) { const from = a.array, to = b.array; for (let i = 0; i < much; i++) { const o = order[i] * s, p = i * s; for (let q = 0; q < s; q++) to[p + q] = from[o + q]; } b.clearUpdateRanges(); b.addUpdateRange(0, much * s); b.needsUpdate = true; }
+      k.c.matrix.copy(m.matrix); k.c.matrixWorld.copy(m.matrixWorld);
+    }
+  }
+  /** For one of the maps: what it is to draw. */
+  *show(close) { for (const [m, k] of this.all) { const n = close ? k.close : k.wide; k.c.visible = n > 0 && m.visible; k.c.geometry.instanceCount = n; if (k.c.visible) yield k.c; } }
+}
+export const few = new Few();
 /** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
 export class TwoShadows {
   constructor(sun, side) {
     const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
     this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
     this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
-    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; this.before?.(f, half * 2 / this.side, this.way, this.high && this.maps[this.due[i]].was.falls); return f; }; s.updateMatrices = () => this.settle();
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; const { falls: test } = this.maps[this.due[i]].was; f.test = test; f.intersectsObject = seen; const own = [...few.show(this.due[i] === 1)]; this.before?.(f, half * 2 / this.side, this.way, test, own); return f; }; s.updateMatrices = () => this.settle();
     this.deep = 4990; s.normalBias = .3; s.radius = 1.4;
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
-    this.way = way; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    this.way = way; this.low = camera.position.y < LOW_EYE; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
+  /** Has the camera turned or gone so far that a shadow may be missing? Then a map has to be drawn again with this very picture. */
+  get lost() { return this.maps.some(m => m.was && !m.was.falls.holds(this.sight)); }
   /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
   next(both, high, city) {
     this.high = high;
     if (this.goal > this.deep || this.goal < this.deep * .75 && this.deep > 4990) { this.deep = this.goal > 4990 ? this.goal * 1.15 : 4990; both = true; }
     if (both || !this.maps.every(m => m.place)) this.due = [0, 1];
     else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01 || !w.falls.holds(this.sight); }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
-    else this.due = [this.turn++ % 3 === 2 ? 0 : 1];
-    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = true;
+    else { this.due = [0, 1].filter(k => !this.maps[k].was.falls.holds(this.sight)); const k = this.turn++ % 3 === 2 ? 0 : 1; if (!this.due.length) this.due = [k]; }
+    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = this.fresh = true;
   }
   settle() {
     az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both
@@ -197,6 +235,7 @@ export class TwoShadows {
       c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
       s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
     }
+    if (this.fresh) { this.fresh = false; few.sort(this.close, this.low); }
     s.map.texture.format = THREE.RedFormat;   // only the depth is read; in full colour the picture that comes with it takes four times the memory
     s.map.scissorTest = one; const b = this.maps[this.due[0]].box; if (one) s.map.scissor.set(b.x * side, 0, side, side);   // or drawing one would wipe the other
     const [x, y, z, h] = this.wide.place, [u, v, w, n] = this.close.place, k = h / n; light.uClose.value.set([k, k, 1, 0, .5 - .5 * k + (x - u) / (2 * n), .5 - .5 * k + (y - v) / (2 * n), (w - z) / DEEP, -Math.max(.10, n / side * 6) / DEEP]); s.bias = -Math.max(.6, h / side * 7) / DEEP;
