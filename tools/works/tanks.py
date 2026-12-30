@@ -24,3 +24,4 @@ if __name__ == '__main__':
     d['kinds']['tank'] = write(all_); json.dump(d, open(path, 'w'), separators=(',', ':')); print(new, 'tanks added,', len(all_), 'now')
     with tempfile.NamedTemporaryFile('w', suffix='.json') as f:   # no tree stands in a tank or right beside it: two squares, one turned, are nearly the circle
         json.dump({'trees': [[v[0], v[1], (v[3] + 3) * .76, (v[3] + 3) * .76, turn] for v in all_ for turn in (0, 45)]}, f); f.flush(); subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/../places/clear_trees.py', site, f.name], check=True)
+        subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/../trees/out.mjs', site, f.name], check=True)
