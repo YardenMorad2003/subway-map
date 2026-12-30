@@ -196,7 +196,7 @@ export class Cuts {
           }
         } else {
           hole.face([A.spot(A.L, 0), B.spot(B.L, 0), B.spot(-B.R, 0), A.spot(-A.R, 0)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
-          { const z = [[0, 0], [0, 0], [0, 0], [0, 0]], lo = -max(A.d, B.d) - .6, o = .35;   // a dark tub behind the walls and below the floor: wherever two pieces do not quite meet one sees it, not the sky below the ground
+          { const z = [[0, 0], [0, 0], [0, 0], [0, 0]], lo = -max(A.d, B.d) - 6, o = .35;   // a dark tub behind the walls and below the floor: wherever two pieces do not quite meet one sees it, not the sky below the ground. Well below: on a hillside its rims lie higher than the road, and at .6 m it came up through the lanes of the Prospect Expressway
             f.face([A.spot(A.L + o, .02), B.spot(B.L + o, .02), B.spot(B.L + o, lo), A.spot(A.L + o, lo)], A.right, z, UNDER); f.face([A.spot(-A.R - o, .02), B.spot(-B.R - o, .02), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], A.left, z, UNDER); f.face([A.spot(A.L + o, lo), B.spot(B.L + o, lo), B.spot(-B.R - o, lo), A.spot(-A.R - o, lo)], up, z, UNDER); }
           if (A.tl && B.tl && min(A.ll, B.ll) > 0) lidded(A.tl + A.ll, B.tl + B.ll, B.tl, A.tl); if (A.tr && B.tr && min(A.lr, B.lr) > 0) lidded(-A.tr, -B.tr, -B.tr - B.lr, -A.tr - A.lr);
         }
