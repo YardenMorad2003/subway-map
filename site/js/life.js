@@ -7,6 +7,7 @@ import { shared } from './railway.js';
 import { SUNK } from './street-shapes.js';
 import { CLOTH, HAS, PART, RIDE } from './life-shapes.js';
 import { geometry, made } from './maker.js';
+import { few } from './light.js';
 import { People } from './person-shapes.js';
 import { Fleet, SHADE, UNDER, SPOT, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
@@ -81,7 +82,7 @@ export class Life {
     const make = (s, most) => {
       const g = geometry(s, new THREE.InstancedBufferGeometry()); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
     };
-    const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
+    const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; if (!this.small) few.add(k.far, ['a0', 0, 1], true); else k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
   }
   /** The dark spot under each, where the sky does not reach. Around the camera it goes as the body of a car does (DRIVEN), or a black patch would lie on the road. */
   dark() {
