@@ -27,7 +27,7 @@ const SPOTS = [[-2700, 2500, 1700, 1], [-5300, -2500, 1300, .9], [-3700, 400, 15
 export const busy = (x, y) => { let v = .10; for (const [a, b, r, k] of SPOTS) v = max(v, k * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * r * r))); return v; };
 export const island = (x, y) => { const s = x * sin(.5103) + y * cos(.5103), t = x * cos(.5103) - y * sin(.5103); return t > -5600 && t < -1300 + max(0, s - 6000) * .15 && s > -7600 && s < 13500; };   // Manhattan, roughly
 
-const SIZES = { 0: [.3, .3], 3: [.4, .4], 4: [.45, .45], 5: [2.5, 1.1], 6: [.6, .5], 7: [1.2, .5], 8: [.4, .4], 14: [2.7, 1.2], 15: [2.5, 1.3], 16: [.3, .3], 17: [.3, .3], 18: [.4, 2.3], 20: [.4, .5], 21: [.7, .6], 22: [.9, .7], 23: [.3, .3], 24: [.3, .3], 25: [.4, .4], 26: [1, .6], 27: [1.2, .8], 28: [1.5, .9], 29: [.6, .5], 34: [.7, .6], 35: [.3, .3], 36: [1.1, .6] };   // of the street objects that people walk around, by kind: half their length along the curb, half their depth
+const SIZES = { 0: [.3, .3], 3: [.4, .4], 4: [.45, .45], 5: [2.5, 1.1], 6: [.6, .5], 7: [1.2, .5], 8: [.4, .4], 14: [2.7, 1.2], 15: [2.5, 1.3], 16: [.3, .3], 17: [.3, .3], 18: [.4, 2.3], 20: [.4, .5], 21: [.7, .6], 22: [.9, .7], 23: [.3, .3], 24: [.3, .3], 25: [.4, .4], 26: [1, .6], 27: [1.2, .8], 28: [1.5, .9], 29: [.6, .5], 34: [.7, .6], 35: [.3, .3], 36: [1.1, .6], 48: [.5, .4], 49: [.55, .35], 50: [.55, .35], 51: [.8, .3], 54: [.45, .45] };   // of the street objects that people walk around, by kind: half their length along the curb, half their depth
 
 class Path {   // a line of points with a length
   constructor(p) { this.p = p; this.s = [0]; for (let i = 2; i < p.length; i += 2) this.s.push(this.s.at(-1) + hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1])); this.len = this.s.at(-1); }

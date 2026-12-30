@@ -14,7 +14,7 @@ import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
 import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT } from './light.js';
-import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
+import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FOUNTAIN, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
 import { lean } from './bytes.js';
@@ -409,8 +409,9 @@ export class Lawns {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0, meshes: [] }, add = (g, mat, order) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); m.updateMatrixWorld(); c.meshes.push(m); this.object.add(m); return m; };
-    this.ask('lawns', `l/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(v => {
-      if (c.dead) return; const flat = (position, about, index, mat, order) => { if (!index.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('about', new THREE.BufferAttribute(about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); if (this.small) lean(g); return add(g, mat, order); };
+    Promise.all([this.ask('lawns', `l/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }), this.real?.()]).then(([v, real]) => {
+      if (c.dead) return; if (real?.[k]) v.things = v.things.filter((_, q) => v.things[q - q % 5] !== FOUNTAIN);   /* the city's real drinking fountains stand there (things.js), so no made-up ones */
+      const flat = (position, about, index, mat, order) => { if (!index.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('about', new THREE.BufferAttribute(about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); if (this.small) lean(g); return add(g, mat, order); };
       c.ground = flat(v.position, v.about, v.index, this.flat, -18); flat(v.edgePosition, v.edgeAbout, v.edgeIndex, this.edge, -21);
       if (v.place.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('place', new THREE.InstancedBufferAttribute(v.place, 4)); g.setAttribute('sort', new THREE.InstancedBufferAttribute(v.sort, 3)); g.instanceCount = v.place.length / 4; add(g, this.paint, -17); }
       this.fill(c, v.things); const lamps = []; for (let q = 0; q < c.n; q++) if (c.kind[q] === LAMP) lamps.push(c.spot[q * 3], c.spot[q * 3 + 1]);
