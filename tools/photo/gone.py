@@ -1,8 +1,8 @@
-"""Houses torn down since the city's photo of 2016, which computers show from close by: their roofs lay flat on the ground of what is an empty lot today. Large lots get the photo of 2024 (code 24, as in newer.py), small ones and those cleared since then plain gravel (code 94; earth-worker.js paints it).
+"""Houses torn down since the city's photo of 2016, which computers show from close by: their roofs lay flat on the ground of what is an empty lot today. Large lots get the photo of 2024 (code 24, as in newer.py), small ones and those that the list dates 2022 or later plain gravel (one in six of the houses of 2022 and 2023 still stands in the photo of spring 2024) (code 94; earth-worker.js paints it).
 Houses the map still draws on these lots go, too, also those torn down since 2013.
 gone.py site/data      after newer.py, pools.mjs, sites.py and tools/icons/ghosts.py, before tools/signs/move.py and tools/fronts/prune.mjs; can be run again. Needs numpy, shapely, pandas and node.
 Asks NYC Open Data for the outlines of torn down buildings (ipkp-snf6) and of those that stand today (5zhs-2jue), and keeps what is empty now. Written into site/data/p/new.json. Measured: the outlines and years. Made up: the gravel."""
-import json, math, os, subprocess, sys, tempfile, urllib.parse, urllib.request
+import csv, io, json, math, os, subprocess, sys, tempfile, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import shapely
@@ -23,8 +23,18 @@ def ask(name, **q):
 def there(f): g = affine_transform(shape(f['geometry']), place); return g if g.is_valid else g.buffer(0)
 
 
-old = [(there(f), int(f['properties']['demolition_year'])) for f in ask('ipkp-snf6', select='the_geom,demolition_year', where="demolition_year between '2013' and '2030' and shape_area > 860", limit=60000, order=':id')]   # square feet
-with ThreadPoolExecutor(3) as pool: now = [g for part in pool.map(lambda k: [there(f) for f in ask('5zhs-2jue', select='the_geom', limit=100000, offset=100000 * k, order=':id')], range(12)) for g in part]   # in small parts, or they take several GB
+old = [(there(f), int(f['properties']['demolition_year'])) for f in ask('ipkp-snf6', select='the_geom,demolition_year', where="demolition_year between '2013' and '2030' and shape_area > 60", limit=60000, order=':id')]   # the city measures these areas on the web's map projection, 1.74 to a square metre, so this is 35 m2. Until December 30, 2026 it said 860, taken for square feet: 18,000 houses under 495 m2 were never looked at, and 3,100 of them still stood on the map
+def today(k):
+    """A part of the city's outlines of today as text, which shapely reads all at once: a fifth of the time that one by one took."""
+    for go in range(4):
+        try: b = urllib.request.urlopen('https://data.cityofnewyork.us/resource/5zhs-2jue.csv?' + urllib.parse.urlencode({'$select': 'the_geom', '$limit': 100000, '$offset': 100000 * k, '$order': ':id'}), timeout=170).read().decode(); break
+        except Exception:
+            if go == 3: raise
+    return shapely.make_valid(shapely.transform(shapely.from_wkt(np.array([r[0] for r in csv.reader(io.StringIO(b)) if r and r[0][:5] == 'MULTI'], object)), lambda p: (p + (73.95, -40.73)) * (KX, KY)))
+
+
+csv.field_size_limit(10 ** 9)
+with ThreadPoolExecutor(4) as pool: now = np.concatenate(list(pool.map(today, range(12))))
 print(len(old), 'torn down,', len(now), 'stand today'); new = json.load(open(file)); new = {k: [s for s in v if s[0] != 94 and not (s[0] == 24 and s[-1] == s[-3] and s[-2] == s[-4])] for k, v in new.items()}   # ours end with the same corner twice, so that they can be told from those of newer.py
 done = [Polygon([(int(k.split('_')[0]) * C + s[n], -int(k.split('_')[1]) * C - s[n + 1]) for n in range(1, len(s), 2)]).buffer(0) for k, v in new.items() for s in v if len(s) > 6 and s[0] != 93]   # 93: a roof with a tone of its own, from tools/roofs/smudge.py
 stand = shapely.STRtree([*now, *done]); all_ = stand.geometries; by, away = {}, []
@@ -33,7 +43,7 @@ for g, year in old:
     if len(drawn.query(g.buffer(5), 'contains')): continue
     others = all_[stand.query(g, 'intersects')]; rest = g.difference(shapely.union_all(shapely.buffer(others, .6))).buffer(-1.2).buffer(1.2) if len(others) else g
     for p in getattr(rest, 'geoms', [rest]) if year > 2015 else ():   # what went before is not in the photo, only on the map, whose shapes are of 2014
-        if p.area > 80 and p.area > .3 * g.area: by.setdefault(24 if year < 2024 else 94, []).append(p)
+        if p.area > 80 and p.area > .3 * g.area: by.setdefault(24 if year < 2022 else 94, []).append(p)
     if rest.area > .6 * g.area: away.append(g.buffer(1.5, join_style='mitre'))
 lots = {code: [Polygon(p.exterior) for p in shapely.get_parts(shapely.union_all(shapely.buffer(v, 1.6, join_style='mitre')).simplify(.8))] for code, v in by.items()}; print({k: len(v) for k, v in lots.items()}); n = 0
 for code, shapes in lots.items():
