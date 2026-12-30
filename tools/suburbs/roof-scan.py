@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Fetches the points of the federal laser scan that fall on the houses outside the city, for tools/suburbs/roof-shapes.mjs.
+"""Fetches the points of the federal laser scans that fall on the houses outside the city, for tools/suburbs/roof-shapes.mjs.
 
     pip install "laspy[lazrs]" numpy opencv-python-headless
-    python3 tools/suburbs/roof-scan.py WORK site/data [square ...]        without squares: all of northern New Jersey and Nassau County, nearest first
+    python3 tools/suburbs/roof-scan.py WORK site/data [square ...]        without squares: everything within 62 km of the map's middle, and the rest of northern New Jersey, nearest first
 
-The scans: USGS 3DEP, "NJ_SdL5_2014" (New Jersey after hurricane Sandy, flown in March and April 2014, before the leaves; public domain), about 5 points a square metre, and where that one ends, in Passaic and Morris County,
-"NJ_NW6Co_2017" (flown in spring 2017); a house takes the one that hit it more often. Nassau County: "NY_LongIsland_Z18_2014" (spring 2014). All are read from their cloud copies at https://usgs-lidar-public.s3.us-west-2.amazonaws.com/ (octrees, so only the parts needed are fetched: about 120 MB for a square of 2 km, 80 GB for all 663 squares, an hour on
-four cores). WORK/pts/I_J.npz keeps for each house of m/ and f/, in their order, its points: x and y from the square's corner and the height above the ground beside the house (the middle of the ground points in 10 m, filled in under houses).
+The scans are USGS 3DEP (public domain), read from their cloud copies at https://usgs-lidar-public.s3.us-west-2.amazonaws.com/ (octrees, so only the parts needed are fetched, and no deeper than 14 million points a square):
+    New Jersey: "NJ_SdL5_2014" (March and April 2014, after hurricane Sandy, before the leaves); where that one ends, in Passaic and Morris County, "NJ_NW6Co_2017" (spring 2017)
+    Nassau and Suffolk County: "NY_LongIsland_Z18_2014" (spring 2014)        Westchester and Putnam: "NY_FEMAR2_Central_B1_2018"        Rockland and Orange: "NY_SE4County_1_A22" (2022)        Connecticut: "CT_Statewide_2016"
+Where two meet, a house takes the one that hit it more often. About 100 MB for a square of 2 km, 8 seconds each on four cores with the fits running beside it; all 2,200 squares: about 220 GB read, 32 GB kept, four to five hours. (A machine with less room: name some squares, run roof-shapes.mjs on them, delete their points.)
+WORK/pts/I_J.npz keeps for each house of m/ and f/, in their order, its points: x and y from the square's corner and the height above the ground beside the house (the middle of the ground points in 10 m, filled in under houses).
 Only the last echo of each pulse counts, so that a bare tree over a roof does not hide it. Run it again when tools/tight.py has changed the houses.
 """
 import io, json, math, os, sys, time, glob, urllib.request
@@ -15,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, as_compl
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'photo'))
 from roofs import houses
 WORK, SITE = sys.argv[1:3]
-B = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'; SCANS = {'USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015': (2, 18), 'NJ_NW6Co_2017': (2,), 'USGS_LPC_NY_LongIsland_Z18_2014_LAS_2015': (2, 18)}   # and the classes that mean ground
+B = 'https://usgs-lidar-public.s3.us-west-2.amazonaws.com/'; SCANS = {'USGS_Lidar_Point_Cloud_NJ_SdL5_2014_LAS_2015': (2, 18), 'NJ_NW6Co_2017': (2,), 'USGS_LPC_NY_LongIsland_Z18_2014_LAS_2015': (2, 18), 'NY_FEMAR2_Central_B1_2018': (2,), 'NY_SE4County_1_A22': (2,), **{f'CT_Statewide_B{k}_2016': (2,) for k in range(1, 8)}, 'USGS_LPC_CT_Statewide_B8_2016': (2,)}   # and the classes that mean ground
 def get(p, n=5):
     for k in range(n):
         try: return urllib.request.urlopen(B + p, timeout=60).read()
@@ -30,7 +32,7 @@ def tree(name, key):
     if not os.path.exists(f): d = get(f'{name}/ept-hierarchy/{key}.json'); os.makedirs(f'{WORK}/hier/{name}', exist_ok=True); open(f + str(os.getpid()), 'wb').write(d); os.replace(f + str(os.getpid()), f)
     return json.load(open(f))
 def nodes(name, box):
-    out = []; CUBE = CUBES[name]; SIDE = CUBE[3] - CUBE[0]
+    out = []; CUBE = CUBES[name]; SIDE = CUBE[3] - CUBE[0]; level = {}
     def walk(d, a, b, c, part):
         k = f'{d}-{a}-{b}-{c}'; n = part.get(k)
         if n is None: return
@@ -39,10 +41,14 @@ def nodes(name, box):
         if n == -1:
             if (name, k) not in H: H[name, k] = tree(name, k)
             part = H[name, k]; n = part.get(k, 0)
-        if n > 0: out.append(k)
+        if n > 0: out.append(k); level[d] = level.get(d, 0) + n * (min(box[2], x + s) - max(box[0], x)) * (min(box[3], y + s) - max(box[1], y)) / s ** 2
         for q in range(8): walk(d + 1, a * 2 + (q & 1), b * 2 + (q >> 1 & 1), c * 2 + (q >> 2), part)
     if (name, 0) not in H: H[name, 0] = tree(name, '0-0-0-0')
-    walk(0, 0, 0, 0, H[name, 0]); return out
+    walk(0, 0, 0, 0, H[name, 0]); most, have = 99, 0
+    for d in sorted(level):   # each depth adds points between the others: 14 million on a square, three and a half a square metre, are enough
+        have += level[d]
+        if have > 1.4e7: most = d; break
+    return [k for k in out if int(k.split('-')[0]) <= most]
 def points(name, cell):
     """The last echoes over a square: x and y from its corner, height above the ground, class."""
     i, j = map(int, cell.split('_')); a, b = merc(i * 2000 - 30, j * 2000 - 30), merc(i * 2000 + 2030, j * 2000 + 2030); ks = nodes(name, (*a, *b)); P = []
@@ -81,10 +87,8 @@ def texts(cell, S=SITE):
         if cell in d: o[k] = d[cell]
     return o
 def everywhere():
-    out = []
-    for k, n in (('m', 6), ('f', 12)):
-        for f in glob.glob(f'{SITE}/{k}/*.json'): out += [c for c in json.load(open(f))]
-    near = lambda c: (int(c.split('_')[0]) * 2000 + 1000, int(c.split('_')[1]) * 2000 + 1000); return [c for c in dict.fromkeys(out) if -33000 < near(c)[0] < -2500 + max(0, (near(c)[1] - 11000) * .35) and -11000 < near(c)[1] < 41000 or 16000 < near(c)[0] < 46000 and -18000 < near(c)[1] < 22000]
+    out = [c for f in glob.glob(f'{SITE}/m/*.json') for c, v in json.load(open(f)).items() if v]   # squares inside the city are empty in m/
+    near = lambda c: (int(c.split('_')[0]) * 2000 + 1000, int(c.split('_')[1]) * 2000 + 1000); return [c for c in out if -33000 < near(c)[0] < -2500 + max(0, (near(c)[1] - 11000) * .35) and -11000 < near(c)[1] < 41000 or 16000 < near(c)[0] < 46000 and -18000 < near(c)[1] < 22000 or math.hypot(*near(c)) < 62000]
 if __name__ == '__main__':
     os.makedirs(f'{WORK}/pts', exist_ok=True); order = sys.argv[3:] or sorted(everywhere(), key=lambda c: math.hypot(int(c.split('_')[0]) + 5, (int(c.split('_')[1]) - 5) * .8)); t = time.time(); done = 0
     with ProcessPoolExecutor(int(os.environ.get('CORES', 4))) as pool:

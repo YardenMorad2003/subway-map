@@ -76,7 +76,19 @@ function gables(p, u, v, z, at, most) {
   p.err = at.reduce((s, k, i) => s + err(now[i], k), 0); return out;
 }
 /** All blocks of one house, the largest first, from its points u, v, z in the frame of its outline `f`; null where the scan does not say enough. */
-export function house(f, u, v, z, tight) {
+/** The box of an outline without those edges where the scan met no roof: many outlines lie a metre or two beside their house. */
+export function trimmed(f, u, v, z) {
+  const box = [...f.box], up = Array.from(z).filter(h => h > 1.8), low = max(1.6, (up.length ? median(up) : 0) * .45);
+  for (let round = 0; round < 6; round++) for (const s of [0, 1, 2, 3]) { const [t, w, a] = s < 2 ? [u, v, 2] : [v, u, 0], way = s & 1 ? -1 : 1; let n = 0, bad = 0; for (let i = 0; i < z.length; i++) { const d = (t[i] - box[s]) * way; if (d >= 0 && d < .5 && w[i] > box[a] + .3 && w[i] < box[a + 1] - .3) { n++; if (z[i] < low) bad++; } } if (n && bad > n * .55 && abs(box[s ^ 1] - box[s]) > 4) box[s] += way * .5; }
+  return box;
+}
+/** house(), and where that fails again on the trimmed box and less strictly. */
+export function shape(f, u, v, z, tight) {
+  const first = house(f, u, v, z, tight); if (first || size(f.box) > 400) return first; const box = trimmed(f, u, v, z), keep = Array.from(z.keys()).filter(i => u[i] >= box[0] && u[i] <= box[1] && v[i] >= box[2] && v[i] <= box[3]), g = a => Float64Array.from(keep, i => a[i]); const got = house({ ...f, box }, g(u), g(v), g(z), tight, .5);
+  if (got) for (const p of got.slice(1)) if (p.eaves > got[0].eaves + got[0].slope * wide(got[0].box) / 2 + 4) Object.assign(p, { form: FLAT, eaves: got[0].eaves, slope: 0, more: [] });   // a tree over one corner
+  return got;
+}
+export function house(f, u, v, z, tight, loose = 0) {
   const box = f.box, all = size(box); let at = Array.from(z.keys()); if (at.length < 15 || at.length < all * .9) return null; if (at.length > 420) { const step = at.length / 420; at = Array.from({ length: 420 }, (_, i) => at[floor(i * step)]); }
   if (!tight) {   // an outline with corners of its own: the ground around it, within its box, is empty
     const r = []; f.U.forEach((a, i) => r.push(a, f.V[i])); const g = max(.6, Math.sqrt(all / 420)), more = []; for (let x = box[0] + g / 2; x < box[1]; x += g) for (let y = box[2] + g / 2; y < box[3]; y += g) if (!inside(r, x, y)) more.push([x, y]); const n = u.length; u = Float64Array.from([...u, ...more.map(p => p[0])]); v = Float64Array.from([...v, ...more.map(p => p[1])]); z = Float64Array.from([...z, ...more.map(() => 0)]); more.forEach((_, i) => at.push(n + i));
@@ -87,7 +99,9 @@ export function house(f, u, v, z, tight) {
   }
   parts = parts.slice(0, 5); const there = parts.reduce((s, p) => s + size(p.box), 0); if (!parts.length || there < all * (tight ? .4 : .3) || parts.some(p => p.eaves + p.slope * wide(p.box) > 25)) return null;
   let left = 3; for (const p of parts) { const own = at.filter(k => u[k] >= p.box[0] && u[k] <= p.box[1] && v[k] >= p.box[2] && v[k] <= p.box[3]); p.more = left && p.err > p.n * .05 && p.n > 30 ? gables(p, u, v, z, own, left) : []; left -= p.more.length; }
-  let err = 0; for (const k of at) { let h = 0; for (const p of parts) h = max(h, full(p, u[k], v[k])); err += min(1, abs(z[k] - h)); } return err / at.length < .5 ? Object.assign(parts, { err: err / at.length }) : null;
+  let err = 0; for (const k of at) { let h = 0; for (const p of parts) h = max(h, full(p, u[k], v[k])); err += min(1, abs(z[k] - h)); } if (err / at.length < .5) return Object.assign(parts, { err: err / at.length });
+  // Walls and the ground beside a house that is drawn a metre off spoil the sum: it also counts if half of what is as high as a roof lies within half a metre of ours.
+  let up = 0, on = 0; for (const k of at) if (z[k] > 1.8) { let h = 0; for (const p of parts) h = max(h, full(p, u[k], v[k])); up++; if (abs(z[k] - h) < .5) on++; } return loose && up > at.length * .6 && on > up * loose ? Object.assign(parts, { err: err / at.length }) : null;
 }
 /** The same as height(), with gables and dormers. */
 export function full(p, x, y) {
@@ -132,22 +146,26 @@ export function pack(list) {
   }
   return Buffer.concat([Buffer.from(new Uint32Array([list.length, B[0].length, A[0].length]).buffer), Buffer.from(heads), ...B.map(v => Buffer.from(v)), ...A.map(v => Buffer.from(v))]);
 }
+/** What the scan tells of house `b`, number k of its list: { box, parts }, { whole, fronts } or null. */
+export function one(b, P, kind, k) {
+  const f = frame(ring(b, 2)), { u, v, z } = points(P, kind, k, f), tight = b.length === 10, parts = b[0] > 250 ? null : shape(f, u, v, z, tight), flatly = () => { const r = ring(b, 2), xy = points(P, kind, k, { c: 1, s: 0 }); return level(r, xy.u, xy.v, xy.z); }; if (!parts) return size(f.box) > 250 && b[0] < 250 ? flatly() : null;
+  if (!tight) { const flat = parts.filter(p => p.form === FLAT || p.slope < .12), all = parts.reduce((n, p) => n + size(p.box), 0), most = parts.reduce((n, p) => n + (abs(p.eaves - parts[0].eaves) < 1.2 && flat.includes(p) ? size(p.box) : 0), 0); if (most > all * .85 || size(f.box) > 900) { const near = median(Array.from(z).filter(h => h > 1.5)); if (abs(near - parts[0].eaves) >= 1.5 && most <= all * .5) return flatly(); const whole = parts[0].form === FLAT ? parts[0].eaves : near, r = ring(b, 2), xy = size(f.box) > 300 && points(P, kind, k, { c: 1, s: 0 }); return { whole, fronts: xy ? fronts(r, xy.u, xy.v, xy.z, whole) : [] }; } }   // one flat roof: the outline is truer than its box
+  return { box: f.box, parts };
+}
 if (process.argv[1]?.endsWith('roof-shapes.mjs')) {
   const [, , work, site, ...rest] = process.argv, zlib = await import('zlib'); fs.mkdirSync(`${work}/out`, { recursive: true });
   if (rest[0] === 'one') {   // some squares, in a process of their own
     for (const cell of rest.slice(1)) {
       const P = npz(`${work}/pts/${cell}.npz`), got = {}, told = {}; for (const kind of 'mf') {
         const list = await read(site, kind, cell); if (!list.length) continue; if (P[kind + 'start']?.length !== list.length + 1) { console.log(cell, kind, 'other houses than when the scan was read'); continue; }
-        const all = list.map((b, k) => { const f = frame(ring(b, 2)), { u, v, z } = points(P, kind, k, f), tight = b.length === 10, parts = b[0] > 250 ? null : house(f, u, v, z, tight), flatly = () => { const r = ring(b, 2), xy = points(P, kind, k, { c: 1, s: 0 }); return level(r, xy.u, xy.v, xy.z); }; if (!parts) return size(f.box) > 250 && b[0] < 250 ? flatly() : null;
-          if (!tight) { const flat = parts.filter(p => p.form === FLAT || p.slope < .12), all = parts.reduce((n, p) => n + size(p.box), 0), most = parts.reduce((n, p) => n + (abs(p.eaves - parts[0].eaves) < 1.2 && flat.includes(p) ? size(p.box) : 0), 0); if (most > all * .85 || size(f.box) > 900) { const near = median(Array.from(z).filter(h => h > 1.5)); if (abs(near - parts[0].eaves) >= 1.5 && most <= all * .5) return flatly(); const whole = parts[0].form === FLAT ? parts[0].eaves : near, r = ring(b, 2), xy = size(f.box) > 300 && points(P, kind, k, { c: 1, s: 0 }); return { whole, fronts: xy ? fronts(r, xy.u, xy.v, xy.z, whole) : [] }; } }   // one flat roof: the outline is truer than its box
-          return { box: f.box, parts }; }); told[kind] = [all.length, all.filter(Boolean).length, all.reduce((n, h) => n + (h?.parts?.length || 0), 0)]; if (told[kind][1]) got[kind] = zlib.deflateRawSync(pack(all), { level: 9 }).toString('base64');
+        const all = list.map((b, k) => one(b, P, kind, k)); told[kind] = [all.length, all.filter(Boolean).length, all.reduce((n, h) => n + (h?.parts?.length || 0), 0)]; if (told[kind][1]) got[kind] = zlib.deflateRawSync(pack(all), { level: 9 }).toString('base64');
       }
       fs.writeFileSync(`${work}/out/${cell}.json`, JSON.stringify({ got, told }));
     }
   } else {
-    const { spawn } = await import('child_process'), cells = (rest.length ? rest : fs.readdirSync(`${work}/pts`).filter(f => /^-?\d+_-?\d+\.npz$/.test(f)).map(f => f.slice(0, -4))).filter(c => rest.length || !fs.existsSync(`${work}/out/${c}.json`)), todo = []; while (cells.length) todo.push(cells.splice(0, 4));
+    const pack = rest[0] === 'pack'; const { spawn } = await import('child_process'), cells = (pack ? [] : rest.length ? rest : fs.readdirSync(`${work}/pts`).filter(f => /^-?\d+_-?\d+\.npz$/.test(f)).map(f => f.slice(0, -4))).filter(c => rest.length || !fs.existsSync(`${work}/out/${c}.json`)), todo = []; while (cells.length) todo.push(cells.splice(0, 4));
     await Promise.all(Array.from({ length: +process.env.CORES || 4 }, async () => { while (todo.length) { const c = todo.shift(); await new Promise(r => spawn(process.execPath, [process.argv[1], work, site, 'one', ...c], { stdio: 'inherit' }).on('exit', r)); } }));
-    const files = {}, sum = [0, 0, 0]; for (const f of fs.readdirSync(`${work}/out`)) { const cell = f.slice(0, -5), [i, j] = cell.split('_').map(Number), { got, told } = JSON.parse(fs.readFileSync(`${work}/out/${f}`)), own = files[`${floor(i / 6)}_${floor(j / 6)}`] ||= {}; if (got.m) own[cell] = got.m; if (got.f) own[cell + 'f'] = got.f; (told.m || []).forEach((v, q) => sum[q] += v); }
+    const files = {}, sum = [0, 0, 0]; for (const f of fs.readdirSync(`${work}/out`)) { const cell = f.slice(0, -5), [i, j] = cell.split('_').map(Number), { got, told } = JSON.parse(fs.readFileSync(`${work}/out/${f}`)), own = files[`${floor(i / 6)}_${floor(j / 6)}`] ||= {}; if (got.m) own[cell] = got.m; if (got.f) own[cell + 'f'] = got.f; if (got.t) own[cell + 't'] = got.t; if (got.ft) own[cell + 'ft'] = got.ft; (told.m || []).forEach((v, q) => sum[q] += v); }
     fs.rmSync(`${site}/q`, { recursive: true, force: true }); fs.mkdirSync(`${site}/q`); const names = Object.keys(files).filter(k => Object.keys(files[k]).length).sort(); let bytes = 0; for (const k of names) { const t = JSON.stringify(files[k]); bytes += t.length; fs.writeFileSync(`${site}/q/${k}.json`, t); }
     const index = JSON.parse(fs.readFileSync(`${site}/index.json`)); index.q = names; fs.writeFileSync(`${site}/index.json`, JSON.stringify(index)); console.log(sum[0], 'houses,', sum[1], 'with a shape from the scan,', sum[2], 'blocks,', names.length, 'files,', round(bytes / 1000), 'KB');
   }

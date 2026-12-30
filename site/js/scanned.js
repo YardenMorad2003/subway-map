@@ -1,6 +1,6 @@
-// Houses outside the city as the federal laser scan saw them (USGS 3DEP, New Jersey and Nassau County, flown in spring 2014 and 2017): of which blocks a house is made (the house itself, porches, garages, lower wings), how high each one's eaves are,
+// Houses outside the city as the federal laser scan saw them (USGS 3DEP, flown between 2014 and 2022; everything within about 60 km of Manhattan): of which blocks a house is made (the house itself, porches, garages, lower wings), how high each one's eaves are,
 // what roof it has and how steep, and where a gable or a dormer stands on it. tools/suburbs/roof-scan.py fetches the points, roof-shapes.mjs fits the blocks and packs them into site/data/q/.
-// Measured: all of that, to about 0.3 m. Made up: how far the eaves stick out, the windows and colours of dormers, chimneys, and how walls look.
+// Measured: all of that, to about 0.3 m. Made up: how far the eaves stick out, the windows and colours of dormers, chimneys, how walls look, and the tall signs of shops by the road (pylon()).
 import { frame } from './low-houses.js';
 export const FLAT = 0, ALONG = 1, ACROSS = 2, HIP = 3, EAST = 4, WEST = 5, NORTH = 6, SOUTH = 7;   // flat; a ridge along u, or along v; a hip; a lean-to that is highest where u or v is large (EAST, NORTH) or small
 const DEEP = [.6, 1.2, 2, 3, 5, 8, 14, 25];   // how far a raised front goes back, in metres
@@ -57,6 +57,12 @@ export function fronts(r, list, h, seed, shop) {
       const at = (s, d, y) => P(m + s * half, d, c + y * t); flat([at(-1, f, -1), at(1, f, -1), at(1, f, 1), at(-1, f, 1)], rgb); flat([at(-1, f, 1), at(1, f, 1), at(1, o, 1), at(-1, o, 1)], dark); flat([at(1, f, -1), at(1, o, -1), at(1, o, 1), at(1, f, 1)], dark); flat([at(-1, o, -1), at(-1, f, -1), at(-1, f, 1), at(-1, o, 1)], dark); }
   });
   return { gables, bits };
+}
+/** The tall sign of a shopping strip or a large store beside its street, made up: posts, a board for the whole, and below it one for each of `shops` shops. `at`: [x, y, the way to the street]; it is read by those who drive along. */
+export function pylon([X, Y, a, b], shops, seed) {
+  const bits = [], n = min(5, max(0, shops - 1)), wide = 1.5 + .5 * lot(seed * 17.9), foot = 2.2 + 1.2 * lot(seed * 5.7), big = 1.5 + .6 * lot(seed * 71.3), rgb = k => BOARDS[lot(seed * 97.3 + k * 1.77) * BOARDS.length | 0], P = (s, d, z) => [X + a * s - b * d, Y + b * s + a * d, z];
+  const box = (s0, s1, d, z0, z1, face, side) => { const put = (c, f, t) => bits.push([c, f, t]), q = [0, 1, 2, 0, 2, 3]; put([P(s0, -d, z0), P(s1, -d, z0), P(s1, -d, z1), P(s0, -d, z1)], q, face); put([P(s1, d, z0), P(s0, d, z0), P(s0, d, z1), P(s1, d, z1)], q, face); put([P(s1, -d, z0), P(s1, d, z0), P(s1, d, z1), P(s1, -d, z1)], q, side); put([P(s0, d, z0), P(s0, -d, z0), P(s0, -d, z1), P(s0, d, z1)], q, side); put([P(s0, -d, z1), P(s1, -d, z1), P(s1, d, z1), P(s0, d, z1)], q, side); };
+  const steel = [128, 126, 122], top = foot + n * .72 + big; for (const s of [-wide * .72, wide * .72]) box(s - .14, s + .14, .14, 0, top - .1, steel, steel); for (let k = 0; k < n; k++) box(-wide, wide, .2, foot + k * .72, foot + k * .72 + .62, rgb(k + 1), steel); box(-wide - .15, wide + .15, .26, top - big, top, rgb(0), steel); return bits;
 }
 /** A window with a light frame on a wall: `P` takes how far along the wall, how far before it, and the height. */
 function pane(P, n, z0, z1, bits) { for (const [w, o, rgb] of [[.1, .02, [226, 224, 218]], [0, .04, [58, 66, 74]]]) bits.push([[P(-n - w, o, z0 - w), P(n + w, o, z0 - w), P(n + w, o, z1 + w), P(-n - w, o, z1 + w)], [0, 2, 1, 0, 3, 2], rgb]); }
