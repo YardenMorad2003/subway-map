@@ -18,6 +18,13 @@ test('a gable roof, its dormer and a porch are found where they stand', () => {
   assert.equal(m.more.length, 1); const [p] = m.more; assert.ok(Math.abs(p.x - 307) < .4 && Math.abs(p.y - 408) < .1 && Math.abs(p.half - 4) < .4 && Math.abs(p.deep - 2) < .3 && Math.abs(p.top - 2.9) < .15 && Math.abs(p.low - 2.5) < .15 && p.street);
 });
 
+test('a house with a wing gets two sloped roofs for the lid of the model, whatever tree stands beside it', () => {
+  const { h } = house([300, 400], () => 0), X = [0, 140, 140, 60, 60, 0].map(v => 3000 + v), Y = [0, 0, 60, 60, 130, 130].map(v => 4000 + v); h.parts[0] = { ...h.parts[0], X, Y, feet: X.map(() => 0), front: X.map(() => 0), top: 95, area: 126 }; h.area = 126;
+  const up = (x, y) => x < 0 || y < 0 || x > 14 || y > 13 || x > 6 && y > 6 ? 0 : Math.max(y < 6 ? 9.5 - Math.abs(y - 3) * 1.1 : 0, x < 6 ? 9.5 - Math.abs(x - 3) * 1.1 : 0), pts = []; let q = 7; const chance = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5000; i++) { const x = -3 + 20 * chance(), y = -3 + 19 * chance(), tree = Math.hypot(x - 14, y - 6) < 2.5 && i % 2, z = tree ? 4 + 10 * chance() : up(x, y); pts.push([300 + x, 400 + y, 20 + z, z < .1 ? 2 : 1]); }
+  const [m] = square([h], () => [0, 1, 2, 3].map(k => Float64Array.from(pts, p => p[k]))); assert.ok(m.changed && m.parts.length > 1); let err = 0, n = 0; for (let x = .5; x < 14; x++) for (let y = .5; y < 13; y++) if (up(x, y)) { const k = m.parts.find(p => { let c = false; for (let a = 0, b = p.X.length - 1; a < p.X.length; b = a++) if (p.Y[a] > y * 10 + 4000 !== p.Y[b] > y * 10 + 4000 && x * 10 + 3000 < (p.X[b] - p.X[a]) * (y * 10 + 4000 - p.Y[a]) / (p.Y[b] - p.Y[a]) + p.X[a]) c = !c; return c; }); if (k) { err += Math.min(3, Math.abs(roof(k, 300 + x, 400 + y) - up(x, y))); n++; } } assert.ok(n > 100 && err / n < .5, `${err / n}`);
+});
+
 test('a house that fits the scan stays as it is, and one torn down too', () => { for (const up of [(x, y) => within(x, y) ? 6.5 : 0, () => 0, (x, y) => within(x, y) ? 6.5 - x * .03 : 0]) { const { h, get } = house([300, 400], up), [m] = square([h], get); assert.ok(!m || !m.changed && !m.dormers.length && !m.more.length); } });
 
 test('a higher half gets walls down to the lower one, none where it is hidden', () => {
