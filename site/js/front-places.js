@@ -3,7 +3,7 @@
 // facade.js draws flat versions of many of these on the wall, seen from further away. Those here must sit in exactly the same places, so this file repeats its sums, hash() included.
 // Real: the buildings with a sidewalk shed and with tables outside (site/data/fronts.json, made by tools/fronts/pack.mjs). Everything else is likely for its kind of building, and made up.
 import { bytes } from './bytes.js';
-import { GARDEN, inManhattan, smallHouse } from './small-houses.js';
+import { carried, GARDEN, inManhattan, smallHouse } from './small-houses.js';
 import { NO_DOOR, PORCH, pack, pave, plan, rowLuck } from './rowhouses.js';
 import { pane, trimOf, wallColour } from './walls-same.js';
 import { THREES, styleOf } from './wall-styles.js';
@@ -75,11 +75,11 @@ export async function places(cell, make, ground, real, about = null, few = false
   const near = new Map(), key = (x, y) => floor(x / 4) * 1000 + floor(y / 4); for (const [x, y] of pairs(real?.sheds?.[cell], 2)) { const k = key(x, y); near.set(k, [...near.get(k) || [], x, y]); }
   const shedded = (x, y) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = near.get(key(x + a * 4, y + b * 4)); if (l) for (let q = 0; q < l.length; q += 2) if (hypot(l[q] - x, l[q + 1] - y) < .5) return true; } return false; };
   const cafes = pairs(real?.cafes?.[cell], 3), tables = new Map(); for (const [x, y, many] of cafes) tables.set(key(x, y), [...tables.get(key(x, y)) || [], [x, y, many]]);
-  const [ox, oy] = cell.split('_').map(v => +v * 2000), tools = { chance, walk: (...a) => walks.hit(...a), curb: (...a) => { const d = roads.hit(...a); return roads.into ? d : 0; }, solid: (...a) => solid.hit(...a), inside: () => solid.into, lot: (...a) => lots.push(a), push: (kind, x, y, up, turn, sx, sy, sz, seed, colour) => out.push(kind, x, y, up, turn, sx, sy, sz, floor(seed * 255.99), pack(colour)), clear: (v, a, b, deep) => { for (const s of [a, (a + b) / 2, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * .15, y + v.ny * .15, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return [.5, 1].every(q => solid.hit(x + v.nx * deep * q, y + v.ny * deep * q, v.tx, v.ty, b - a) >= b - a); } };   // for small-houses.js
+  const scan = w.extra, [ox, oy] = cell.split('_').map(v => +v * 2000), tools = { scan: !!scan, porches: id => scan?.get(id)?.porches, chance, walk: (...a) => walks.hit(...a), curb: (...a) => { const d = roads.hit(...a); return roads.into ? d : 0; }, solid: (...a) => solid.hit(...a), inside: () => solid.into, lot: (...a) => lots.push(a), push: (kind, x, y, up, turn, sx, sy, sz, seed, colour) => out.push(kind, x, y, up, turn, sx, sy, sz, floor(seed * 255.99), pack(colour)), clear: (v, a, b, deep) => { for (const s of [a, (a + b) / 2, b]) { const [x, y] = v.at(s); if (solid.hit(x + v.nx * .15, y + v.ny * .15, v.nx, v.ny, deep) < deep) return false; } const [x, y] = v.at(a); return [.5, 1].every(q => solid.hit(x + v.nx * deep * q, y + v.ny * deep * q, v.tx, v.ty, b - a) >= b - a); } };   // for small-houses.js
   const STRIP = 2.7, away = { ...tools, walk: (x, y, dx, dy, far) => { const d = roads.hit(x, y, dx, dy, far + STRIP); return roads.into && d < far + STRIP ? Math.max(0, d - STRIP) : far; } };   // New Jersey has no plan of its sidewalks: there one is taken to lie along the guessed curb, 2.7 m wide with its strip of grass, so that small houses get their front yards too (left from job 188)
   for (let i = 0; i < w.length;) {   // a building at a time
     const id = w[i + 13], own = []; for (; i < w.length && w[i + 13] === id; i += W) if (w[i + 7] > 100) { const v = wallOf(w, i); if (v.high > 2.6 && v.kind < 8.5) own.push(v); } else if (w[i + 7] < 1 && w[i + 4] > 12 && w[i + 4] < 25.5 && w[i + 5] < 2) back(wallOf(w, i));
-    for (const v of own) if (v.long > .8) v.gap = strip(v); before(own); if (!few && own.length && !inManhattan(ox + own[0].x, oy + own[0].y)) smallHouse(own, about ? away : tools); for (const v of own) if (v.long > (v.k === 1 ? .8 : 1.6)) front(v);
+    for (const v of own) if (v.long > .8) v.gap = strip(v); before(own); if (!few && own.length && !inManhattan(ox + own[0].x, oy + own[0].y)) smallHouse(own, about ? away : tools); const decks = !few && tools.porches(id); if (decks) carried(decks, tools); for (const v of own) if (v.long > (v.k === 1 ? .8 : 1.6)) front(v);
   }
   return { list: new Float32Array(out), homes: new Float32Array(homes), shops: new Float32Array(trade), plain: new Float32Array(plain), ...yards(lots) };
 

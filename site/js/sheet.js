@@ -9,6 +9,8 @@ import { dollars } from './firms.js';
 import { KINDS, rough, tag } from './homes.js';
 import { photo } from './photo.js';
 import { OWNERS } from './employers.js';
+import { degrees, words } from './weather.js';
+import { when } from './open-streets.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
 const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
@@ -156,6 +158,28 @@ export class Sheet {
       el('div', { class: 'ends' }, el('span', {}, '12 AM'), el('span', {}, 'Noon'), el('span', {}, '11 PM'))];
   }
 
+  /** The weather in Central Park and the tide at the Battery. */
+  weather(w, tide, now) {
+    const v = w.trial ? { text: '', ...w.trial } : w.found; if (!v) return; const hm = s => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(s * 1000), turns = tide.turns(now), l = tide.level, mph = Math.round(v.wind / 1.609), far = v.sight / 1609.34, feet = Math.abs(l?.feet || 0).toFixed(1);
+    this.show(`weather#${v.at}${w.on}${l?.at}${turns[0]?.at}`, () => [this.head(null, words(v)), el('div', { class: 'stats flat' },
+      el('div', { class: 'big' }, el('b', {}, degrees(v) ? degrees(v) + 'F' : 'No temperature'), v.at ? el('span', {}, `Central Park, ${hm(v.at)}`) : null),
+      el('p', {}, `${mph < 2 ? 'Almost no wind' : `Wind ${mph} mph`}. You can see ${far >= 9.5 ? '10 miles or more' : far < 1 ? `about ${num(Math.round(v.sight * 3.281 / 100) * 100)} feet` : `about ${far < 3 ? Math.round(far * 2) / 2 : Math.round(far)} miles`}.${v.inches >= .5 ? ` ${v.inches} inches of snow lay on the ground this morning.` : ''}`),
+      el('p', {}, 'Measured by the National Weather Service at one station. It can be different where you’re looking. The drops, flakes and clouds are drawn, and from high up we thin the fog so that you can still see the city.')),
+      el('div', { class: 'actions' }, el('button', { class: 'pill' + (w.on ? ' on' : ''), 'aria-pressed': String(w.on), onclick: () => this.act.fair() }, w.on ? 'Weather is on the map' : 'Show it on the map')),
+      l || turns.length ? el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, 'Tide at the Battery'), turns[0] ? el('span', {}, turns[0].high ? 'Rising' : 'Falling') : null),
+        l ? el('p', {}, `The water is ${feet === '0.0' ? 'at its average level' : `${feet} feet ${l.feet > 0 ? 'above' : 'below'} its average level`} (${hm(l.at)}).`) : null, turns.length ? el('p', {}, turns.map((t, i) => `${i ? 'then ' : 'Next '}${t.high ? 'high' : 'low'} tide at ${hm(t.at)}`).join(', ') + '. The water on the map doesn’t move with it.') : null) : null].filter(Boolean));
+  }
+  /** A block with a permit to close it. */
+  closed(b) {
+    this.show('closed' + b.key, () => [this.head(null, b.name), el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, 'May be closed to cars')), el('p', {}, `Between ${b.between.map(s => /^Dead End$/i.test(s) ? 'the dead end' : s).join(' and ')}.`), ...b.why.map(w => el('p', {}, w + '.')),
+      el('p', {}, `The city’s permit runs until ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(Date.parse(b.until + 'T12:00:00Z'))}. The street can be open for part of that time: the list doesn’t give hours.`))]);
+  }
+  /** A block of the Open Streets program; `now` as in open-streets.js. */
+  openStreet(b, now) {
+    const slow = (b.plan[5] & 3) === 2, school = b.plan[5] & 4; this.show(b.key + '#' + now, () => [this.head(null, b.name), el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, 'Open Street'), el('span', {}, now === 1 ? 'No cars at this hour' : now === 2 ? 'Slow local cars only at this hour' : 'Open to cars at this hour')),
+      el('p', {}, `${school ? 'A school’s street: at these hours children have the road instead of cars. ' : slow ? 'At these hours only slow local traffic may drive here. ' : 'At these hours people have the road instead of cars. '}${when(b.plan)}`),
+      el('p', {}, 'This is from the city’s last list, which ended in 2025. We don’t know if this street is still in the program. The people and barriers on the road here are drawn from that list, not from live news.'))]);
+  }
   street(s, hour) {
     const flow = s.flow, bikes = flow.style.kind === 'bikes', cars = flow.style.kind === 'cars', d = Math.floor(hour / 24), h = Math.floor(hour % 24), i = s.i, least = bikes ? 5 : 20;
     const about = n => n < least ? `Fewer than ${least}` : 'About ' + num(n < 200 ? Math.round(n / (bikes ? 5 : 10)) * (bikes ? 5 : 10) : n < 1000 ? Math.round(n / 50) * 50 : Math.round(n / 100) * 100), low = t => t[0].toLowerCase() + t.slice(1);

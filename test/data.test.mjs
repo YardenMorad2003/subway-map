@@ -86,7 +86,13 @@ test('packed buildings can be read, and well-known towers have their real height
 
 test('trees can be read, and stand inside their square', async () => {
   let n = 0; for (const f of fs.readdirSync(new URL('../site/data/t/', import.meta.url))) for (const text of Object.values(json('t/' + f))) { const t = felled(await unzip(text)); n += t.n; assert.ok(t.x.every(v => v >= 0 && v < 4096) && t.y.every(v => v >= 0 && v < 4096), f); }
-  assert.ok(n > 3e6, `${n} trees`);
+  assert.ok(n > 1.6e6, `${n} trees`);   // 3.3 million while woods were an invented grid, 2 million since every crown is one that shows in the laser scan (tools/trees/crowns.py)
+  const here = new URL('../site/data/z/', import.meta.url); if (fs.existsSync(here)) for (const f of fs.readdirSync(here)) for (const text of Object.values(json('z/' + f))) { const t = felled(await unzip(text)); assert.ok(t.x.every(v => v >= 0 && v < 4096) && t.y.every(v => v >= 0 && v < 4096) && t.kind.every(v => v >> 8 & 15), f); }
+});
+
+test('a tree keeps the measures of its crown', () => {
+  const two = v => [...v.map(n => n & 255), ...v.map(n => n >> 8)], bytes = more => Uint8Array.from([...two([20, 3]), ...two([8, 5]), 0x95, 0x12, ...more]), a = felled(bytes([])), b = felled(bytes([...two([0x1234, 0]), 0, 0, 0, 3]));   // three empty bytes and their number
+  assert.deepEqual([[...a.x], [...a.y], [...a.kind]], [[10, 8], [4, 1], [0x95, 0x12]]); assert.deepEqual([b.n, ...b.kind], [2, 0x123495, 0x12]);
 });
 
 test('planes land, taxi, park and take off without jumping', () => {
@@ -287,4 +293,8 @@ test('cars seen from the air stand and drive on their own squares', async () => 
       const [, , , look, from, move, stay, long, lo, hi, bits] = v.going.subarray(q, q + 12), rounds = Math.floor(bits) % 8; assert(look >= 0 && look < MANY * 5 && from >= 0 && move > 0 && stay >= move && long >= 0 && long / move < 11 && lo < hi && hi - lo < 330 && lo <= long + .01 && hi > 0 && rounds >= 1 && rounds < 7 && bits % 1 < .995, `${k}: hop ${q / 12}: ${v.going.subarray(q, q + 12)}`); if (bits < 128) road += Math.min(1, (bits % 1)) * stay / 66 * Math.min(1, (Math.min(hi, long) - Math.max(lo, 0)) / Math.max(long, .1)); }
   }
   assert.equal(have.size, 0); assert(parked > 9e5 && road > 6e4 && road < 3e5, `${parked} parked, ${road} on the road`);
+});
+test('every square of New Jersey\'s photo of 2025 in the list is there, and none besides', () => {
+  const list = json('p/index.json')[5] || [], want = list.flatMap(([i, ...v]) => v.flatMap((from, k) => k % 2 ? [] : Array.from({ length: v[k + 1] }, (_, n) => `${i}_${from + n}.avif`))).sort(), dir = new URL('../site/data/p/n/', import.meta.url);
+  assert.deepEqual(fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [], want);
 });

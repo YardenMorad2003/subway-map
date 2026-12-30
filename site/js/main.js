@@ -4,6 +4,7 @@ import { Network, toXY, bullet, serves, tunnelsGently } from './network.js';
 import { Timetable, newYork } from './timetable.js';
 import { join, isRail } from './rail.js';
 import { Live } from './live.js';
+import { RAILROADS } from './rails.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
 import { platformLife } from './platform-life.js';
@@ -12,6 +13,7 @@ import { City } from './city.js';
 import { TwoShadows, mood, setLight, blueness } from './light.js';
 import { pave } from './above.js';
 import { OpenSky } from './open-sky.js';
+import { Weather, degrees, words as sayWeather } from './weather.js'; import { Tide } from './tide.js'; import { Closures } from './closures.js'; import { OpenStreets, dayOf } from './open-streets.js';
 import { develop } from './picture.js';
 import { Labels } from './labels.js';
 import { Sheet, distance } from './sheet.js';
@@ -46,8 +48,8 @@ const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
 shared.uFall.value = Math.min(1, Math.max(0, +params.get('fall') || 0));   // ?fall=0.6: how far autumn has come, 0 to 1
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
-let roadside = null, hills = null, stairs = null, net, timetable, live, tracks, trains, cuts, night, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
+const S = { rails: new Set(), trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
+let roadside = null, hills = null, finer = null, stairs = null, net, timetable, live, tracks, trains, cuts, night, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
 // --- scene ---------------------------------------------------------------------
@@ -57,6 +59,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 90000);
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
+const weather = new Weather(params, small, calm), tide = new Tide(), closures = new Closures(), openStreets = new OpenStreets(); scene.add(weather.object, closures.object, openStreets.object); weather.on = saved('weather') !== 'off';
 sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 704 : 2048), openSky = new OpenSky(renderer, small);
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
@@ -86,7 +89,7 @@ function daylight(now) {
   city.water.material.color.copy(mix('water')); city.landMat.color.copy(mix('land')); city.parkMat.color.copy(mix('park'));
   for (const m of [city.streetMat, city.roadMat]) m.uniforms.uColor.value.copy(mix('street')); city.countyMat.uniforms.uColor.value.set(d < .45 ? '#8d95a0' : '#6d6459'); city.wallMat.color.copy(mix('wall')); tracks.concrete.color.copy(mix('pier'));
   S.plain = { air: mix('sky'), sky: new THREE.Color('#ffffff'), ground: new THREE.Color('#8d8578'), soft: NIGHT.hemi + (DAY.hemi - NIGHT.hemi) * d, sun: new THREE.Color('#fff3dd'), strong: NIGHT.sun + (DAY.sun - NIGHT.sun) * d };
-  S.mood = mood(up); S.up = up; S.way = [d > .1 ? east : .5, d > .1 ? -north : -.5]; S.day = d;
+  S.mood = weather.tint(mood(up)); S.up = up; S.way = [d > .1 ? east : .5, d > .1 ? -north : -.5]; S.day = d;
   S.dark = .1 + .24 * d; S.night = d < .45; document.body.classList.toggle('night', S.night);
   document.querySelector('meta[name=theme-color]').content = S.night ? '#1b1d21' : '#ece9e3';
 }
@@ -104,7 +107,7 @@ function shine(D, ms, dt) {
     const p = camera.position, t = controls.target, w = S.sun, far = 700 / Math.hypot(w.x, w.z), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz) || 1, dark = (x, z, y = 1) => city.hidden({ x: x + w.x * far, y: y + w.y * far, z: z + w.z * far }, x, -z, y); let n = 0;
     if (D < 420) for (let i = 0; i < 6; i++) { const d = l * .6 + 8 + i * 9; if (dark(p.x + dx / l * d, p.z + dz / l * d)) n++; } S.lit = { due: ms + 200, seen: D < 420 && !dark(p.x, p.z, p.y), shaded: n / 6 + (D < 200 ? .55 * (1 - THREE.MathUtils.smoothstep(D, 110, 200)) * openSky.leafy(city, p.x + dx / l * 20, p.z + dz / l * 20) : 0)   /* comes in between 200 and 110 m: all at once it made the whole picture a sixth lighter in one step while flying down beside a park (job 218) */ };
   }
-  develop(k, D, S.day, S.up, S.lit.seen, S.lit.shaded, dt, renderer.domElement);
+  develop(k, D, S.day, S.up, S.lit.seen && weather.deck < .6, S.lit.shaded * (1 - .6 * weather.deck), dt, renderer.domElement); weather.air(k, D);
 }
 
 // --- moving the camera -----------------------------------------------------------
@@ -165,7 +168,7 @@ const act = {
   street(s) {
     if (S.plane) { S.plane = null; planes.follow(null); } S.airport = null;
     if (S.walker) { S.walker.end(); S.walker = S.person = null; S.follow = false; }
-    S.dock = null; S.area = S.home = S.site = S.firm = S.district = S.school = S.employer = S.employers = null; people?.pick(null); schools?.pick(null); schools?.mark(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
+    S.sky = false; S.closed = null; S.dock = null; S.area = S.home = S.site = S.firm = S.district = S.school = S.employer = S.employers = null; people?.pick(null); schools?.pick(null); schools?.mark(null); firms?.pick(null); if (!s && !S.street) return; S.street = s; for (const f of Object.values(flows)) f.pick(f === s?.flow ? s : null); if (!s) return;
     S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.panel = 0;
     const D = Math.min(dist(), 900); fly(() => ({ x: s.x, y: s.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) }));
   },
@@ -220,6 +223,12 @@ const act = {
     const c = b.getCenter(new THREE.Vector2()), s = b.getSize(new THREE.Vector2());
     fly(() => ({ x: c.x, y: c.y, D: Math.max(s.y / .62, s.x / (.62 * camera.aspect), 2500), az: 0, polar: .55 }), 1600);
   },
+  /** The weather and the tide. */
+  weather() { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.sky = true; S.panel = 0; tide.refresh(Date.now() / 1000).then(() => { S.panel = 0; }); },
+  /** The weather on the map, or a fair sky. */
+  fair() { weather.on = !weather.on; try { localStorage.setItem('weather', weather.on ? 'on' : 'off'); } catch {} S.panel = 0; S.still = performance.now(); },
+  /** A block that may be closed to cars. */
+  closed(b) { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.closed = b; S.panel = 0; const D = Math.min(dist(), 900); fly(() => ({ x: b.x, y: b.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); },
   clear() { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); sheet.close(); $('sheet').classList.remove('tall'); aim(); },
 };
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
@@ -227,23 +236,24 @@ function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; c
 // --- trains --------------------------------------------------------------------------
 function sync(now) {
   const status = live.status(now), was = S.live; S.live = status.ok && !week.on;
-  const runs = S.live ? [...live.runs(now), ...timetable.runs(now, now, true)] : timetable.runs(now), keep = new Set();
+  const rails = week.on ? new Set() : live.railroads(now), changed = was !== S.live || [...rails].join() !== [...S.rails].join(), runs = [...S.live ? live.runs(now) : [], ...rails.size ? live.railRuns(now) : [], ...timetable.runs(now, now, S.live, rails)], keep = new Set(); S.rails = rails;
   for (const run of runs) {
     keep.add(run.key); let t = S.trains.get(run.key);
     if (!t) S.trains.set(run.key, t = { key: run.key, run, d: undefined, pos: {}, info: {} });
     if (t.run.pattern !== run.pattern) t.d = undefined; t.run = run;
   }
-  for (const [k, t] of S.trains) if (!keep.has(k)) { S.trains.delete(k); if (S.selected === t) { act.clear(); if (was === S.live) toast(`The ${bullet(t.run.route).letter} train to ${t.run.head} has finished its trip.`); } }
+  for (const [k, t] of S.trains) if (!keep.has(k)) { S.trains.delete(k); if (S.selected === t) { act.clear(); if (!changed) toast(`The ${bullet(t.run.route).letter} train to ${t.run.head} has finished its trip.`); } }
   S.list = [...S.trains.values()];
   const b = $('status'); b.className = 'plain ' + (week.on ? 'sim' : S.live ? 'live' : 'plan'); b.lastElementChild.textContent = week.on ? 'Typical week' : S.live ? innerWidth < 440 ? 'Live' : `Live · ${Math.round(status.age)} s ago` : 'Timetable';
   $('clock').textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(now * 1000);
   $('source').textContent = week.on ? 'You’re watching a typical week without holidays, following the MTA’s published timetable.' : !S.live ? 'Live data isn’t available here right now, so trains are moving to the MTA’s published timetable. Delays and changes won’t show.'
-    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak) follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
+    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. ${rails.size ? `${S.list.filter(t => t.run.feedTime && isRail(t.run.route)).length} trains of ${RAILROADS.filter(([k]) => rails.has(k)).map(([, n]) => n === 'LIRR' ? 'the LIRR' : n).join(' and ')} are live too; the other railroads` : 'The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak)'} follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
+  $('railnews').textContent = rails.size ? `Trains of ${RAILROADS.filter(([k]) => rails.has(k)).map(([, n]) => n === 'LIRR' ? 'the LIRR' : n).join(' and ')} are live, from the MTA’s feeds: we place each one by its latest times at the stations, so between stations its position is worked out. The other railroads follow their published timetables, and delays won’t show there.` : 'These trains follow their published timetables, so delays won’t show.';
 }
 function move(now, dt) {
   for (const t of S.list) {
     if (t.rest > 0) { t.slept = (t.slept || 0) + dt; continue; }   // out of sight, see Trains.update()
-    const i = locate(t.run, now), p = t.run.pattern; S.live ? glide(t, i.d, dt + (t.slept || 0)) : t.d = i.d; t.slept = 0;
+    const i = locate(t.run, now), p = t.run.pattern; t.run.feedTime ? glide(t, i.d, dt + (t.slept || 0), isRail(p.route) ? 60 : 30) : t.d = i.d; t.slept = 0;
     i.left = Math.max(0, p.pos[i.next] + p.length / 2 - t.d); t.info = i;
   }
 }
@@ -262,7 +272,10 @@ const above = () => { const l = $('layers').getBoundingClientRect(); return l.wi
 /** Phones can fold the layer buttons away. */
 function fold(on) { document.body.classList.toggle('folded', on); const b = $('fold'); b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Show the layer buttons' : 'Hide the layer buttons'); b.style.bottom = on ? '' : above(); S.panel = 0; S.still = performance.now(); }
 function panel(now) {
-  if (S.plane) sheet.plane(S.plane, S);
+  { const w = weather.asleep || week.on ? null : weather.trial || weather.found, b = $('weather'); if (b.hidden !== !w) b.hidden = !w; if (w) { const t = degrees(w), s = sayWeather({ text: '', ...w }), k = t + s; if (b.title !== k) { b.title = k; b.setAttribute('aria-label', `Weather: ${s} ${t}`); b.firstChild.textContent = t || s; b.lastChild.textContent = t ? s : ''; } } else if (S.sky) act.clear(); }
+  if (S.sky) sheet.weather(weather, tide, now);
+  else if (S.closed) S.closed.open ? sheet.openStreet(S.closed, openStreets.at(S.closed, S.hour, S.date)) : sheet.closed(S.closed);
+  else if (S.plane) sheet.plane(S.plane, S);
   else if (S.airport) sheet.airport(S.airport, planes, S.hour * 3600);
   else if (S.walker) sheet.person(S.walker, S.person, S.follow);
   else if (S.selected) sheet.train(S.selected, now, S);
@@ -275,7 +288,7 @@ function panel(now) {
   else if (S.district) sheet.district(S.district, schools);
   else if (S.school) S.school.kind === 'public' ? sheet.publicSchool(S.school, schools) : sheet.school(S.school, schools);
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
-  else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
+  else if (S.group) sheet.station(S.group, [...S.live ? live.all(now) : [], ...S.rails.size ? live.railAll(now) : [], ...timetable.runs(now, now + 3600, S.live, S.rails)], now);
   else if (S.only) sheet.line(S.only, S.list, now);
   way();
   if (week.on) {
@@ -299,11 +312,11 @@ let last = performance.now(), drawn = 0, ticked = -1, lightAt = -1e9, hourAt = 0
 let covered = true, uncover, rest = 0, gate = null, aheadAt = 0, shown = 0; const SLOW = 150, uncovered = new Promise(ok => uncover = ok);   // uncovered: what the first picture does not need waits for this
 const drive = ms => { if (!covered) return frame(ms); gate?.(); const from = performance.now(); if (from < rest && !city.drawn) { if (rest > 1e8 && from > aheadAt) { ready.ahead(); aheadAt = performance.now() + 400; } return; } frame(ms); shown++; const now = performance.now(); rest = now + (now - from > SLOW && !small ? 1e9 : 6 * (now - from)); };   // where a picture takes that long, without a graphics card for instance, it takes the processors from the workers: none then until the drawn buildings stand
 function frame(ms, force) {
-  if (!force && !covered) pace.beat(ms, moving(ms));
+  if (!force && !covered) pace.beat(ms, moving(ms) && !finer?.on);
   const D = dist(), busy = S.fly || S.ride || fingers.active || keys.active || week.on && week.playing || ms - S.still < 1500; if (!force && !busy && ms - drawn < (D < (small ? 1500 : 4000) ? 30 : small && D > 4000 ? 90 : 60)) return; if (!force) ready.collect();   // first of all, see there
   const dt = Math.max(0, Math.min(.25, (ms - last) / 1000)); last = drawn = ms; week.step(dt); const now = clockNow(), sec = Math.floor(now);
-  if (sec !== ticked) { ticked = sec; sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
-  S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600;
+  if (sec !== ticked) { ticked = sec; S.date = dayOf(now); sync(now); if (!week.on) { hourAt = hourOfWeek(now); hourSet = now; } } if (weather.step(force ? 9 : dt, !week.on, force)) lightAt = -1e9; if (Math.abs(now - lightAt) > 60) { lightAt = now; daylight(now); }
+  S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600; if (openStreets.on && openStreets.update(S.hour, S.date)) S.still = performance.now();
   move(now, dt);
   S.walker?.step(calm ? 0 : dt);
   const t = S.selected, lead = t || S.plane || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
@@ -330,8 +343,8 @@ function frame(ms, force) {
   street.come(force ? 9 : dt, !S.follow); camera.updateMatrixWorld();
   camera.fov = lens + 20 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW));   // someone in the street sees more to both sides
   { const [w, h] = S.screen, x = S.lens[0], y = S.lens[1] - (h > w ? h * .13 * (1 - THREE.MathUtils.smoothstep(D, 18, LOW)) : 0); if (x || y) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset(); }   // an upright phone in the street shows less of the asphalt and more of the houses, which stay upright too
-  camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); camera.far = Math.max(16000, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  shine(D, ms, force ? 9 : dt); { const k = city.earth.amount, far = Math.max(13000, D * 5.5), near = Math.max(2500, D * 1.7); scene.fog.near = shared.uHazeNear.value = near + (Math.max(9000 + D * 1.1, D * 1.7) - near) * k; scene.fog.far = shared.uHazeFar.value = far + (camera.far * .97 - far) * k; shared.uLineHaze.value = [near, near + (far - near) * .75, .72 * k]; }   // in the realistic look this only hides the end of the world: the air in front of far houses is aired() in light.js
+  camera.near = D < 90 ? Math.max(.4, D / 60) : Math.max(1.5, D / 60); const horizon = !city.farCity ? 0 : 36000 * THREE.MathUtils.smoothstep(camera.position.y, 60, 400) * city.earth.amount; camera.far = Math.max(16000 + horizon, D * 7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  shine(D, ms, force ? 9 : dt); { const k = city.earth.amount, far = Math.max(13000, D * 5.5), near = Math.max(2500, D * 1.7); scene.fog.near = shared.uHazeNear.value = near + (Math.max(9000 + D * 1.1 + horizon * .5, D * 1.7) - near) * k; scene.fog.far = shared.uHazeFar.value = far + (camera.far * .97 - far) * k; shared.uLineHaze.value = [near, near + (far - near) * .75, .72 * k]; }   // in the realistic look this only hides the end of the world: the air in front of far houses is aired() in light.js
   const close = city.shadow.visible = D < 6800; sun.shadow.intensity = 1 - THREE.MathUtils.smoothstep(D, 5600, 6800); tracks.piers.visible = D < 5000;   // the sun keeps casting: without it, three.js makes every drawing program a second time
   if (close) {
     shadows.aim(S.sun, camera, controls.target, D); city.shadow.position.set(controls.target.x, .02, controls.target.z); city.shadow.scale.setScalar(Math.max(1, D / 3300));
@@ -339,7 +352,7 @@ function frame(ms, force) {
   if (D > 170 || street.eye) S.blocked = false; else if (force || !(ms < S.peek)) { S.peek = ms + 180; const x = controls.target.x, y = -controls.target.z; S.own = city.own(camera.position, x, y); S.blocked = city.hidden(camera.position, x, y, 0, Math.max(S.own, D * Math.sin(controls.getPolarAngle()) - 45), true); }   // a wall right in front of the camera; one farther off stays, as in any city seen from the air, and so do the house that one looks at and the famous ones
   tracks.sink(city.earth.amount, city.lanes.object.visible && D < 1500, D);
   // Buildings keep their real height. What stands in front of the thing being looked at turns see-through instead.
-  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.plane?.pos.up === 0;
+  const auto = S.tall === 'auto', still = calm || force, ease = (now, goal) => { const v = now + (goal - now) * (still ? 1 : Math.min(1, dt * 3.5)); return Math.abs(goal - v) < .003 ? goal : v; }, one = S.walker || S.selected || S.group || S.closed || S.plane?.pos.up === 0;
   city.squash = S.squash = ease(S.squash, auto ? 1 : +S.tall); S.solid = ease(S.solid, !auto ? 1 : one || showing().length || firms?.on ? .25 : painted() ? .75 : S.blocked ? .08 : 1);
   const clear = S.own ? Math.max(2, (D * Math.sin(controls.getPolarAngle()) - S.own - 2) / 1.25) : D * .96; city.blocked = S.blocked && clear * .94; city.see(S.solid, S.blocked && !one ? clear : one && !showing().length ? D * 1.05 : D * 3, S.blocked && !one ? .17 : 0); city.shadow.material.opacity = S.dark * (S.blocked ? 1 : .35 + .65 * S.solid) * sun.shadow.intensity;
   if (ms - (S.city || 0) > 350 || force) { S.city = ms; surround(D); }
@@ -348,18 +361,19 @@ function frame(ms, force) {
   if (!S.told && D < 1000 && showing().length && $('toast').hidden) { S.told = true; crowd().catch(() => {}); if (!S.walker) toast(`${touch ? 'Tap' : 'Click'} anyone to see who they might be.`); }
   if (flows.bikes?.on) docks.update(D, S.hour, S.night, S.dock); if (flows.cars?.on) gates.update(D, S.night, S.dock);
   const again = ready.dim && late++ % 8 === 7;   // while the map opens, more things throw shadows from moment to moment
-  if (close && (force || again || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.casts.children.length * 1e8 + city.scale); shadows.before ||= (f, step, way, falls) => { city.shade(f, step, way, falls); city.bridges.shaded(); tracks.shade(f); ready.shade(city.near.children, city.icons.children, city.casts.children, tracks.piers.children, city.bridges.casters || []); };   // shadows are costly, and nobody sees them lag a frame
+  if (close && (force || again || !(D > 1500) && shadows.lost || turn++ % (city.share < 1 ? 6 : small ? 3 : 2) === 0)) shadows.next(force || again, D > 1500, city.near.children.length + city.icons.children.length * 1e4 + city.casts.children.length * 1e8 + city.scale); shadows.before ||= (f, step, way, falls, few) => { city.shade(f, step, way, falls); city.bridges.shaded(); tracks.shade(f); ready.shade(few, city.near.children, city.icons.children, city.casts.children, tracks.piers.children, city.bridges.casters || []); };   // shadows are costly, and nobody sees them lag a frame
   const ground = painted() && painter(); if (ground) { ground.update(D, S.night); if (S.keyed !== S.night) { S.keyed = S.night; legend(); } }
   if (firms?.on) firms.update(D, S.night);
   if (employers?.on && (force || ms - (S.roofs || 0) > 200)) { S.roofs = ms; employers.raise(controls.target.x, -controls.target.z, D, city); }
   realism(ms, dt, D, force);
+  if (weather.draw(camera, D, painted() ? 0 : city.earth.amount, ms / 1000)) S.still = Math.max(S.still, ms - 1300);
   night?.update(camera, city.bridges?.level, city.bridges?.items);
   { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 130 ? 190 : D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), camera, city.earth.sky.material.uniforms, ms, force); }
   city.boats.update(S.hour * 3600, city.wind.value, camera, D, city.earth.amount > .5 && !city.earth.quiet);
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
   city.shore.update(camera, D, city.earth.amount > .5 && !city.earth.quiet, city.earth.amount * 2 - 1);
   if (hills) hills.off = !LADDER[pace.step].hills || careful.level > 0;   // the first thing a slow computer gives up after pixels, see pace.js
-  if (hills) hills.forced = !!force; const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); shared.uLevel.value = !hills || hills.flat ? 1 : 0; shared.uRun.value = performance.now() / 1000 % 3600; try { if (hills) hills.draw(camera); else renderer.render(scene, camera); } finally { ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
+  if (hills) hills.forced = !!force; const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); shared.uLevel.value = !hills || hills.flat ? 1 : 0; shared.uRun.value = performance.now() / 1000 % 3600; finer?.before(camera, S.look === 'real' && city.earth.amount >= .9 && !city.earth.quiet && !painted() && !careful.level && !(week.on && week.playing), ms, force, D); shadows.rest(finer?.on ? finer.count : 0); try { if (hills) hills.draw(camera); else { finer?.mark(true); renderer.render(scene, camera); } } finally { finer?.after(camera); ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
   const s = $('sheet'), streets = [], unseen = n => { if (force || !(ms < n.due)) { n.due = ms + 150 + Math.abs(n.x) % 100; n.behind = city.hidden(camera.position, n.x, n.y); } return n.behind; };   // looked up now and then, a few names a frame
   if (D < 2600) for (const c of city.cells.values()) if (city.apart(c, controls.target.x, -controls.target.z) < D * 1.1 + 200) for (const n of c.names) if (Math.hypot(n.x - controls.target.x, n.y + controls.target.z) < D * 1.1 && (S.solid < .98 || !unseen(n))) { if (n.up === undefined && city.bridges.great) n.up = city.bridges.carries(n); streets.push(n); }
   streets.sort((a, b) => b.major - a.major);
@@ -375,8 +389,8 @@ function realism(ms, dt, D, force) {
   const e = city.earth; e.on = S.look === 'real'; e.hush = !!painted(); e.quiet = showing().length > 0; if (e.on && !e.started) e.start().catch(err => { console.warn('Photos did not load', err); });
   if (force || ms - (S.earth || 0) > 180) { S.earth = ms; const v = camera.position.clone().sub(controls.target), lean = D < 26000 ? .22 : 0; e.want(controls.target.x - v.x * lean, -controls.target.z + v.z * lean, D, camera); }
   city.signs.update(controls.target.x, -controls.target.z, D, (S.solid > .98 || S.blocked) && S.squash > .98 && !painted() && !city.modest, force); city.signs.letters.send(renderer); if (city.signs.changed) { city.signs.changed = false; S.still = Math.max(S.still, ms - 1300); }
-  careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); if (cuts.update(camera, real)) S.still = Math.max(S.still, ms - 1300); roadside?.update(camera, real, city.bridges.level); if (stairs) { stairs.update(camera, real && !e.quiet && !painted()); if (stairs.changed) { stairs.changed = false; S.still = Math.max(S.still, ms - 1300); } } city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
-  platformLife(city.life.moves, tracks?.viaduct); city.life.update(camera, fine, sunny() ? 11 : S.hour);
+  careful.note(street.on ? 'Street level' : D > 2000 ? 'from above' : 'close', ms); if (e.step(dt, force)) S.still = Math.max(S.still, ms - 1300); const real = e.amount > .5, fine = real && !e.quiet && !painted() && !city.modest; if (tracks.update(camera, real && !e.quiet && !painted(), force ? 60 : 2)) S.still = Math.max(S.still, ms - 1300); if (cuts.update(camera, real)) S.still = Math.max(S.still, ms - 1300); roadside?.update(camera, real, city.bridges.roads); if (stairs) { stairs.update(camera, real && !e.quiet && !painted()); if (stairs.changed) { stairs.changed = false; S.still = Math.max(S.still, ms - 1300); } } city.trees.files = e.wooded; city.trees.update(controls.target.x, -controls.target.z, D, real && !e.quiet, camera, force ? 9 : dt); city.lanes.update(camera.position.x, -camera.position.z, camera.position.y, fine, Math.min(1, e.amount * 2 - 1), 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, D);
+  platformLife(city.life.moves, tracks?.viaduct); city.life.update(camera, fine, sunny() ? Math.floor(S.hour / 24) * 24 + 11 : S.hour, S.date);
   city.farCars.update(camera, real && !e.quiet && !painted(), sunny() ? 11 : S.hour, city.things.object.visible ? city.things.cars.reach : city.modest ? 40 : 0, city.life.object.visible ? city.life.moves.far : city.modest ? 40 : 0, 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height, city.share, city.cover); if (city.farCars.changed) { city.farCars.changed = false; S.still = Math.max(S.still, ms - 1300); }
   city.famous.update(camera.position.x, -camera.position.z, camera.position.y, real && !e.quiet && !painted() && S.squash > .98 && (S.solid > .98 || S.blocked), city.jobs.size > 0); if (city.famous.changed) { city.famous.changed = false; S.still = Math.max(S.still, ms - 1300); }
   const high = renderer.domElement.height; city.bridges.update(camera, 2 * Math.tan(camera.fov * Math.PI / 360) / high, high, real && !e.quiet && !painted(), ms / 1000, D, sunny() ? 11 : S.hour); if (city.bridges.changed) { city.bridges.changed = false; S.still = Math.max(S.still, ms - 1300); }
@@ -460,7 +474,7 @@ function tapStreet(px, py) {
   const hit = someone(px, py); if (hit) return act.person(hit);
   const ray = new THREE.Raycaster(), at = new THREE.Vector3(); ray.setFromCamera(new THREE.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), camera); const seen = ray.ray.clone(); hills?.bend(ray.ray);
   if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at)) return;
-  const reach = Math.max(15, camera.position.distanceTo(at) * .025), d = flows.bikes?.on && dist() < 6500 && docks.nearest(at.x, -at.z, reach * .8); if (d) return act.dock(d);
+  const reach = Math.max(15, camera.position.distanceTo(at) * .025), shut = closures.on && (closures.nearest(at.x, -at.z, reach) || openStreets.nearest(at.x, -at.z, reach)); if (shut) return act.closed(shut); const d = flows.bikes?.on && dist() < 6500 && docks.nearest(at.x, -at.z, reach * .8); if (d) return act.dock(d);
   const gate = flows.cars?.on && gates.nearest(at.x, -at.z, reach * .8); if (gate) return act.dock(gate);
   const site = firms?.on && dist() < 9000 && firms.nearest(at.x, -at.z, reach * .4); if (site) return act.site(site);
   let best = null, gap = Infinity;
@@ -559,7 +573,7 @@ function input() {
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on) tapStreet(start.x, start.y);
+      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on || closures.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
@@ -581,6 +595,12 @@ function input() {
     act.clear(); fly(() => g, 2600); if (!S.walked) { S.walked = true; toast(touch ? 'Drag up or down to walk, left or right to look around. Slide two fingers to look up.' : 'Drag up or down to walk, left or right to look around, or use the arrow keys. Hold the right button to look up.'); }
   };
   $('planes').onclick = () => { const on = $('planes').getAttribute('aria-pressed') !== 'true'; if (on && !planes) return flights(); $('planes').setAttribute('aria-pressed', String(on)); if (planes) planes.object.visible = on; if (!on && (S.plane || S.airport)) act.clear(); S.still = performance.now(); };
+  $('weather').onclick = () => S.sky ? act.clear() : act.weather();
+  $('closures').onclick = async () => {
+    const b = $('closures'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); closures.object.visible = openStreets.object.visible = on; S.still = performance.now(); if (!on) { if (S.closed) act.clear(); return; }
+    b.classList.add('busy'); try { const list = openStreets.load().catch(e => console.warn('No open streets', e)); await closures.load(Date.now() / 1000); await list; openStreets.update(S.hour, S.date); if (b.getAttribute('aria-pressed') === 'true') toast(!inCity() ? 'Closed streets cover the five boroughs only. Move to the city to see them.' : `${closures.all.length ? `Orange: ${closures.all.length} blocks may be closed to cars today for construction.` : 'The city lists no construction closures today.'}${openStreets.all.length ? ' Green: Open Streets from the city’s last list.' : ''} ${touch ? 'Tap' : 'Click'} one to read more.`); }
+    catch (e) { console.warn(e); b.setAttribute('aria-pressed', 'false'); closures.object.visible = openStreets.object.visible = false; toast('Closed streets couldn’t load. Check your connection and try again.'); } finally { b.classList.remove('busy'); S.still = performance.now(); }
+  };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
   for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => !!m.whole === p.homes); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
@@ -589,7 +609,7 @@ function input() {
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
   const sunlit = on => { S.sunny = on; lightAt = -1e9; $('sunny').setAttribute('aria-pressed', on); for (const r of document.querySelectorAll('[name=light]')) r.checked = (r.value === 'day') === on; S.still = performance.now(); };
   sunlit(params.has('day') || params.has('test') || saved('light') === 'day'); const choose = on => { sunlit(on); try { localStorage.setItem('light', on ? 'day' : 'now'); } catch {} };
-  $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
+  $('sunny').onclick = () => { choose(!S.sunny); toast(S.sunny ? weather.goal(!week.on) ? 'The city by day, in the weather of this moment. The trains stay live.' : 'The city by day. The trains stay live.' : 'The light of this moment in New York.'); }; for (const r of document.querySelectorAll('[name=light]')) r.onchange = () => choose(r.value === 'day');
   for (const r of document.querySelectorAll('[name=look]')) { r.checked = r.value === S.look; r.onchange = () => { S.look = r.value; pace.again(); if (whole) pixels(whole); city.spare(1); city.modest = false; careful.again(); try { localStorage.setItem('look', S.look); } catch {} S.still = performance.now(); }; }
   for (const r of document.querySelectorAll('[name=tall]')) r.onchange = () => { S.tall = r.value; S.still = performance.now(); };
   $('near').onclick = () => {
@@ -627,7 +647,8 @@ function input() {
 // --- start ------------------------------------------------------------------------------------
 async function start() {
   const bar = document.querySelector('progress'), step = v => bar.value = v, get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }).catch(e => { e.missing = f; throw e; });
-  if (params.get('hills') !== '0' && !small) { const { Hills } = await import('./hills.js'); hills = new Hills(renderer, scene); if (hills.broken) hills = null; else hills.more = () => { S.still = performance.now(); }, hills.load('data/hills.bin', 'data/hills-city.bin', 'data/hills-wide.bin', () => uncovered).then(() => { S.still = performance.now(); hills.steep('data/cliffs.bin').catch(e => console.warn('Cliffs did not load', e)); }, e => console.warn('Hills did not load', e)); }   // a trial, see hills.js; before any drawing program is made
+  if (params.get('finer') !== '0' && !small) { const { Finer } = await import('./finer.js'); finer = new Finer(renderer); }
+  if (params.get('hills') !== '0' && !small) { const { Hills } = await import('./hills.js'); hills = new Hills(renderer, scene); hills.finer = finer; if (hills.broken) hills = null; else hills.more = () => { S.still = performance.now(); }, hills.load('data/hills.bin', 'data/hills-city.bin', 'data/hills-wide.bin', () => uncovered).then(() => { S.still = performance.now(); hills.steep('data/cliffs.bin').catch(e => console.warn('Cliffs did not load', e)); }, e => console.warn('Hills did not load', e)); }   // a trial, see hills.js; before any drawing program is made
   city = new City('data/', small, renderer); if (hills) { hills.city = city; city.water.hills = hills; } pace.skip = step => !hills && step === LADDER.findIndex(s => !s.hills); city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); city.earth.hold = () => covered && !small && !city.drawn && performance.now() < 12000; /* the sharper pieces of the photo wait for the drawn buildings: unpacking them takes the processors those need */ if (hills) hills.sent = g => ready.sent.has(g); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
   await breath(); net = new Network(a); get('data/under.json').then(v => tunnelsGently(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
@@ -644,7 +665,8 @@ async function start() {
   await Promise.all([(params.has('still') ? Promise.all([rails, city.water.waves]) : land).catch(e => console.warn('City shapes did not load', e)), Promise.race([live.refresh(), new Promise(r => setTimeout(r, 1500))])]); step(1); city.roads?.then(v => { street.roads = v; S.panel = 0; }).catch(() => {});
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
-  window.subway = { roadside, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  { const look = async () => { if (!document.hidden) await weather.refresh(); setTimeout(look, 6e5); }; look(); }
+  window.subway = { weather, tide, closures, openStreets, roadside, finer, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);

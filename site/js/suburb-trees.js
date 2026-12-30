@@ -39,7 +39,7 @@ function crowns(v) {
 }
 
 /** Whether a house stands within `r` metres of a place. `rings`: the outlines of the houses, in metres, or for each a list of them, the holes after the outline; `FINE`: metres to a step of the map that is made of them. */
-function built(rings, FINE = 2) {
+export function built(rings, FINE = 2) {
   const M = SIDE / FINE, map = new Uint8Array(M * M); for (const part of rings) {
     const all = typeof part[0] === 'number' ? [part] : part; let y0 = Infinity, y1 = -Infinity; for (let q = 1; q < all[0].length; q += 2) { y0 = min(y0, all[0][q]); y1 = max(y1, all[0][q]); }
     for (let row = max(0, floor(y0 / FINE)); row < M && row * FINE <= y1; row++) { const y = min(max((row + .5) * FINE, y0 + .01), y1 - .01), cuts = []; for (const r of all) for (let q = 0, n = r.length; q < n; q += 2) { const e = (q + 2) % n; if (r[q + 1] > y !== r[e + 1] > y) cuts.push(r[q] + (r[e] - r[q]) * (y - r[q + 1]) / (r[e + 1] - r[q + 1])); } cuts.sort((a, b) => a - b); for (let q = 0; q + 1 < cuts.length; q += 2) for (let x = max(0, floor(cuts[q] / FINE)); x < M && x * FINE <= cuts[q + 1]; x++) map[row * M + x] = 1; }

@@ -334,7 +334,7 @@ def bryant_lawn(s):
     from shapely import get_parts; from shapely.geometry import box
     green, rim = (tone('4f6039'), tone('576841')), tone('b7b1a4', 'stone'); lawn = bryant_plan()[1]
     def up(p, z, t): s.face([(*(E_ * u + N_ * v), z) for u, v in list(p.exterior.coords if p.exterior.is_ccw else p.exterior.coords[::-1])[:-1]], t)
-    up(lawn.buffer(.45, join_style=2), .07, rim)
+    edge = lawn.buffer(.45, join_style=2).difference(lawn.buffer(-.5)); [up(q, .07, rim) for x in (-60, -10) for y in (-40, -4) for q in get_parts(edge.intersection(box(x, y, x + 50, y + 36))) if q.geom_type == 'Polygon' and q.area > .01]   # only a ring, in four pieces: a whole sheet under the lawn lies on the hills in other triangles than the stripes and came out through them as a pale wedge
     for i in range(12):
         for q in get_parts(lawn.intersection(box(-60, -31.2 + i * 4.5, 40, -26.7 + i * 4.5))):
             if q.geom_type == 'Polygon' and q.area > .5: up(q, .10, green[i % 2])

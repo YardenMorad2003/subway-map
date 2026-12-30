@@ -7,7 +7,7 @@ import { DOOR, GRILLE, LID, wear } from './road-wear.js';
 
 export const SUNK = .15, CURB = .16;   // metres: how far the road lies below the sidewalk, how wide the curb stone is
 export const [ROAD, WALK, PLAZA, FACE, STONE, GUTTER, SETT] = [0, 1, 2, 3, 4, 5, 6];   // kinds of surface
-export const [SOLID, DASH, DOUBLE, ZEBRA, LINES, STOP, GREEN, BIKE, RED, HATCH, BUS, ARROW, LADDER, RAMP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];   // kinds of paint
+export const [SOLID, DASH, DOUBLE, ZEBRA, LINES, STOP, GREEN, BIKE, RED, HATCH, BUS, ARROW, LADDER, RAMP, HUMP, BUMP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];   // kinds of paint
 const CELL = 2000, TILE = 500, UNIT = 10, NET = 25, [LAMP, SEDAN, SUV, VAN, TRUCK, TAXI] = [0, 9, 10, 11, 12, 13];
 export const quarter = t => (t % 4 >> 1) + (t >> 3) * 2;   // which quarter of the square a tile is in
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
@@ -42,15 +42,29 @@ function among(list = []) {
 /** Which way a surface runs, 256 for half a turn, by its longest edges. */
 function runs(r) { let s = 0, c = 0; for (let i = 0, n = r.length; i < n; i += 2) { const x = r[(i + 2) % n] - r[i], y = r[(i + 3) % n] - r[i + 1], a = Math.atan2(y, x) * 2, l = x * x + y * y; s += Math.sin(a) * l; c += Math.cos(a) * l; } return Math.round((Math.atan2(s, c) / 2 / Math.PI + 1) * 256) & 255; }
 
+const ROUGH = .8;   // metres
+/** Which corners of an outline are worth keeping from afar, where a pixel covers half a metre and more: without them no edge moves by more than ROUGH. Those on the edge of a tile all stay, or gaps would open to the next one. */
+function kept(r) {
+  const n = r.length / 2, keep = new Uint8Array(n), edge = v => v < .01 || v > TILE - .01; if (n < 5) return keep.fill(1);
+  let far = 0, most = -1; keep[0] = 1; for (let i = 0; i < n; i++) { const d = Math.hypot(r[i * 2] - r[0], r[i * 2 + 1] - r[1]); if (d > most) { most = d; far = i; } if (edge(r[i * 2]) || edge(r[i * 2 + 1])) keep[i] = 1; } keep[far] = 1;
+  const go = (a, c) => {   // between two that stay; c may be n, the first once more
+    let worst = 0, at = -1; const x = r[a * 2], y = r[a * 2 + 1], X = r[c % n * 2] - x, Y = r[c % n * 2 + 1] - y, l = X * X + Y * Y || 1;
+    for (let i = a + 1; i < c; i++) { const dx = r[i * 2] - x, dy = r[i * 2 + 1] - y, t = Math.max(0, Math.min(1, (dx * X + dy * Y) / l)), d = Math.hypot(dx - X * t, dy - Y * t); if (d > worst) { worst = d; at = i; } }
+    if (worst > ROUGH) { keep[at] = 1; go(a, at); go(at, c); }
+  };
+  let last = 0; for (let i = 1; i <= n; i++) if (i === n || keep[i]) { go(last, i); last = i; } return keep;
+}
 function surfaces(b, edges, pave) {
   let at = 0; const number = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, signed = () => { const v = number(); return v & 1 ? -(v + 1) / 2 : v / 2; };   // the sign is the last bit
   const P = [], A = [], I = [], tiles = [], drawn = [], old = among(pave.old);
   for (let t = 0; t < 16; t++) {
-    const ox = t % 4 * TILE, oy = Math.floor(t / 4) * TILE, lists = [[], [], [], []], from = P.length / 3, corner = (x, h, y, kind, way, more = 0, aged = 0) => { P.push(x + ox, h, -(y + oy)); A.push(kind, way, more, aged); return P.length / 3 - 1; };
+    const ox = t % 4 * TILE, oy = Math.floor(t / 4) * TILE, lists = [[], [], [], []], afar = pave.far ? [[], []] : lists, from = P.length / 3, corner = (x, h, y, kind, way, more = 0, aged = 0) => { P.push(x + ox, h, -(y + oy)); A.push(kind, way, more, aged); return P.length / 3 - 1; };
     for (let n = signed(); n > 0; n--) {
       const kind = signed(), way = signed(), rings = [], flat = [], holes = []; for (let r = signed(); r > 0; r--) { const ring = []; let x = 0, y = 0; for (let c = signed(); c > 0; c--) { x += signed(); y += signed(); ring.push(x / UNIT, y / UNIT); } rings.push(ring); }
       const q = P.length / 3, r0 = rings[0] || [0, 0]; let mx = 0, my = 0; for (let i = 0; i < r0.length; i += 2) { mx += r0[i]; my += r0[i + 1]; } const aged = kind !== ROAD && old(mx * 2 / r0.length + ox, my * 2 / r0.length + oy) ? 255 : 0; rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < r.length; i += 2) { flat.push(r[i], r[i + 1]); corner(r[i], 0, r[i + 1], kind, way, 0, aged); } });
-      const list = lists[kind === ROAD ? 1 : 0]; for (const i of earcut(flat, holes)) list.push(q + i); if (kind !== ROAD) continue;
+      const list = lists[kind === ROAD ? 1 : 0]; for (const i of earcut(flat, holes)) list.push(q + i);
+      if (pave.far) { const few = [], gaps = [], who = []; let from = q; rings.forEach((r, k) => { const keep = kept(r); let n = 0; for (const v of keep) n += v; if (n > 2) { if (k) gaps.push(few.length / 2); keep.forEach((v, i) => { if (v) { few.push(r[i * 2], r[i * 2 + 1]); who.push(from + i); } }); } from += r.length / 2; }); const to = afar[kind === ROAD ? 1 : 0]; for (const i of earcut(few, gaps)) to.push(who[i]); }
+      if (kind !== ROAD) continue;
       rings.forEach((r, k) => {   // the road is to the left of each edge
         if ((area(r) > 0) === k > 0) { const back = []; for (let i = r.length - 2; i >= 0; i -= 2) back.push(r[i], r[i + 1]); r = back; } const m = r.length / 2, X = i => r[(i + m) % m * 2], Y = i => r[(i + m) % m * 2 + 1], cut = i => X(i) === X(i + 1) && (X(i) === 0 || X(i) === TILE) || Y(i) === Y(i + 1) && (Y(i) === 0 || Y(i) === TILE);
         const side = i => { const x = X(i + 1) - X(i), y = Y(i + 1) - Y(i), l = Math.hypot(x, y) || 1; return [y / l, -x / l]; }, miter = (i, a) => { const p = cut(i - 1) ? a : side(i - 1), n = cut(i) ? a : side(i), x = p[0] + n[0], y = p[1] + n[1], l = Math.max(.7, (x * x + y * y) / 2); return [x / l, y / l]; };
@@ -63,14 +77,15 @@ function surfaces(b, edges, pave) {
       });
     }
     for (const rings of pave.setts || []) {   // stone blocks lie on the road, each piece in the tile of its first corner
-      if (Math.min(3, Math.floor(rings[0][0] / TILE)) !== t % 4 || Math.min(3, Math.floor(rings[0][1] / TILE)) !== Math.floor(t / 4)) continue; const q = P.length / 3, way = runs(rings[0]), flat = [], holes = []; rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < r.length; i += 2) { flat.push(r[i], r[i + 1]); corner(r[i] - ox, 0, r[i + 1] - oy, SETT, way); } }); for (const i of earcut(flat, holes)) lists[1].push(q + i);
+      if (Math.min(3, Math.floor(rings[0][0] / TILE)) !== t % 4 || Math.min(3, Math.floor(rings[0][1] / TILE)) !== Math.floor(t / 4)) continue; const q = P.length / 3, way = runs(rings[0]), flat = [], holes = []; rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (let i = 0; i < r.length; i += 2) { flat.push(r[i], r[i + 1]); corner(r[i] - ox, 0, r[i + 1] - oy, SETT, way); } }); for (const i of earcut(flat, holes)) { lists[1].push(q + i); if (pave.far) afar[1].push(q + i); }
     }
     if (P.length / 3 === from) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = from * 3; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 2]); y1 = Math.max(y1, P[i + 2]); }
-    const tile = { t, parts: [], ball: [(x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2] }; tiles.push(tile); drawn.push([tile, lists]);
+    const tile = { t, parts: [], ball: [(x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2] }; tiles.push(tile); drawn.push([tile, lists, afar]);
   }
   // From far off a quarter of the square is drawn at once, so its sidewalks and then its roads follow each other in the list. Curbs and gutters, two thirds of all triangles, are only for close by.
   const quarters = [], put = (tile, l, k) => { tile.parts[k] = [I.length, l.length]; for (const i of l) I.push(i); };
   for (let q = 0; q < 4; q++) { const own = drawn.filter(([v]) => quarter(v.t) === q), from = I.length; for (const k of [0, 1]) for (const [tile, lists] of own) put(tile, lists[k], k); quarters.push([from, I.length - from]); }
+  if (pave.far) for (let q = 0; q < 4; q++) { const from = I.length; for (const k of [0, 1]) for (const [v, , afar] of drawn) if (quarter(v.t) === q) for (const i of afar[k]) I.push(i); quarters[q] = [from, I.length - from]; }   // of the same corners, but only those that still show: round curbs take most of them
   for (const k of [2, 3]) for (const [tile, lists] of drawn) put(tile, lists[k], k);
   return { quarters, position: new Float32Array(P), about: new Uint8Array(A), index: new Uint32Array(I), tiles };
 }

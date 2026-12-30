@@ -3,7 +3,7 @@
 
 usage: python3 tools/bridges/posts.py site/data      (after pack.py, under.py, beyond.mjs, widen.py and rails.py; safe to run again)
 
-Along every lane line more than 4.6 m up, a row of posts is added each 26 m where no other row of about that height stands within 30 m. Posts keep off the lanes of roads below and off the middle of the streets in streets.json.
+Along every lane line more than 4.6 m up, a row of posts is added each 26 m where no other row of about that height stands within 30 m. None under a road on a bank (4 in its flags). Posts keep off the lanes of roads below and off the middle of the streets in streets.json.
 Where a row finds no room it moves up to 9 m along the road, and is left out if that does not help. Nothing measured: that posts stand there is a guess, the heights are those of the deck."""
 import base64
 import json
@@ -24,7 +24,7 @@ great, lanes, rows = [], [], []
 for f, tiles in T.items():
     n = sum(len(t[0]) for t in tiles.values()); every = decks(site, f + '.json')[0].geometries; great += list(every[:len(every) - n])
     for k, (_, L, C) in tiles.items():
-        i, j = map(int, k.split('_')); lanes += [(np.array(l, float)[:, :3] / 10 + (i * 1000, j * 1000, 0), h[1] / 10, f, k) for h, l in L if len(l) > 1]; rows += [(h[0] / 10 + i * 1000, h[1] / 10 + j * 1000, h[3] / 10) for h, _ in C]
+        i, j = map(int, k.split('_')); lanes += [(np.array(l, float)[:, :3] / 10 + (i * 1000, j * 1000, 0), h[1] / 10, f, k) for h, l in L if len(l) > 1 and not h[3] & 4]; rows += [(h[0] / 10 + i * 1000, h[1] / 10 + j * 1000, h[3] / 10) for h, _ in C]
 for _, wide, *v in json.load(open(f'{site}/junctions.json'))['ways']: lanes.append((np.cumsum(np.array(v).reshape(-1, 3), 0) / 10, wide / 10, None, None))
 big = shapely.STRtree(great); lines = [shapely.LineString(p[:, :2]) for p, *_ in lanes]; tree = shapely.STRtree(lines)
 rings = lambda v: [np.cumsum(np.array(r, float).reshape(-1, 2), 0) / 10 for r in v]

@@ -8,6 +8,7 @@
 import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 import { inTurn } from './unpack.js';
 import { AROUND, geometry, made } from './maker.js';
 import { aside, there } from './ready.js';
@@ -24,6 +25,8 @@ export const ALOFT = 'float aloft() { return smoothstep(8., 55., cameraPosition.
 export const CLUMPS = 'float clumps(vec2 q, float own) { q = q * 2.7 + own * vec2(61., 37.); return sin(q.x * 1.9 + 1.7 * sin(q.y * 1.3 + own * 9.)) * sin(q.y * 2.3 + 1.3 * sin(q.x * 1.5)) + .35 * sin(q.x * 4.7 + q.y * 1.1) * sin(q.y * 5.3 - q.x * 1.7); }';
 /** Whether the bed of a sidewalk tree at this place of the map is one that somebody tends, with a guard, an edge or flowers. Made up: all of them within 4 km of the line from the Battery to Inwood, fewer and fewer out to 9 km, none beyond, where street trees stand in plain soil or a strip of grass. */
 const tended = (x, y, luck) => { const ax = -5600, ay = -3200, bx = 1500, by = 15300, t = min(1, max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))), d = Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t); return (luck * 7.13) % 1 < 1 - (d - 4000) / 5000; };
+/** What the laser scan says of a crown (tools/trees/crowns.py), as the two bytes behind a tree's kind hold it. How much wider than its kind it is for its height, 1 if nobody measured it. */
+export const wider = c => c & 15 ? .5 * 1.1 ** ((c & 15) - 1) : 1;
 export const KINDS = {
   uniform: { value: table.map(t => new THREE.Vector3(...t)) },
   shape: `uniform vec3 uKind[8]; const vec3 GREEN[8] = vec3[8](${table.map(t => `vec3(${t.slice(3)})`)});
@@ -31,12 +34,19 @@ export const KINDS = {
     float swap(vec2 span, float own) { return mix(span.x + 9., span.y - 6., fract(own * 29.)); }   // at what distance the card takes over: every tree has its own, so that few are half gone at a time
     float lamp(float size, float own, float height) { return size < 0. && fract(own * 17.) < .6 ? smoothstep(12., 3.5, height) : 0.; }   // trees in the sidewalk, whose size is stored as less than nothing, may stand by a street light
     ${ALOFT}
+    attribute float crown;   // measured, or 0: how wide (4 bits), where the crown starts (4 bits), how far its middle stands off the trunk, east and north (3 bits each, in steps of .8 m); 2 more are for the height, see trees.js
+    vec2 leaning() { int c = int(crown + .5); if ((c & 15) == 0) return vec2(0.); ivec2 o = ivec2(c >> 8 & 7, c >> 11 & 7); return vec2(o - o / 4 * 8) * vec2(.8, -.8); }
     /** No two trees of a kind have the same build: how much wider and higher this one's crown is. Made up; the height moves little, because it is measured. */
     vec2 build(float own) { return vec2(mix(.84, 1.17, fract(own * 71.)), mix(.93, 1.08, fract(own * 113.))); }
+    /** Half the width of a crown, half its height, and how high its middle is: measured, or else as its kind is built. */
+    vec3 crowned(int sort, float big, float own) { vec3 k = uKind[sort] * big; int c = int(crown + .5); if ((c & 15) == 0) { vec2 b = build(own); return vec3(k.x * b.x, k.y * b.y, k.z + 1.2); }
+      float top = k.y + k.z + 1.2, foot = top * float(c >> 4 & 15) * .044; return vec3(k.x * .5 * pow(1.1, float((c & 15) - 1)), (top - foot) * .5, (top + foot) * .5); }
     /** From the air a wood is deep and a little dusty, with trees of olive among those of a dark, cool green. */
+    const vec3 AIR[8] = vec3[8](vec3(1.20, 1.10, .86), vec3(1.12, 1.03, .96), vec3(.80, .88, .86), vec3(1., 1.10, .80), vec3(.92, 1., .96), vec3(.93, .92, .90), vec3(.86, .80, .66), vec3(1.04, .96, 1.));   // how each kind differs from the others from above, made up after how they are known: honey locusts light and yellowish, planes pale olive, pears and lindens dark, firs dark
+    vec3 rare(int sort, float own) { float r = fract(own * 131.); return sort == ${NEEDLE} ? vec3(1.) : r < (sort == 7 ? .05 : .003) ? vec3(1.62, .36, 1.05) : r < .10 ? vec3(1.) : r < .12 ? vec3(1.32, 1.10, .74) : vec3(1.); }   // made up: dark red leaves on one tree in 300, more often among cherries and plums, and one in 50 turning yellow
     vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(), f = fract(own * 47.);
       vec3 tone = f < .32 ? vec3(.60, .72, .80) : f < .50 ? vec3(.80, .84, .60) : f < .76 ? vec3(.63, .81, .84) : f < .97 ? vec3(.70, .92, .68) : vec3(.86, .94, .72);   /* made up: dark and cool, olive, bluish, fresh green, and now and then a yellower one */
-      c = mix(c, c * tone * 1.12, .45); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), tone * 1.02, .8), up) : c; }
+      c = mix(c, c * tone * 1.12, .45) * rare(sort, own); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), mix(tone, vec3(.78, .86, .74), .35) * 1.02, .8) * AIR[sort], up) : c; }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
@@ -49,7 +59,7 @@ export const READ = `vec3 readLeaf(vec3 t) { float y = dot(t, vec3(.299, .587, .
 /** Dimmer and bluer after dark, and warm where a street light is near. */
 export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .42) * .16 * vLamp * (1. - uDay); diffuseColor.rgb *= mix(vec3(.2, .24, .34) * (1. + .8 * aloft()), vec3(1.), uDay);';
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
-export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
+export const SHADE = '#define LEAFY\n' + THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
 /** Sunlight that shines through the leaves towards you. */
 export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft()); reflectedLight.indirectDiffuse *= 1. + .3 * aloft();`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
@@ -66,7 +76,7 @@ export class NearTrees {
     this.at = new THREE.Vector3(1e9, 0, 0); this.turn = new THREE.Quaternion(); this.view = new THREE.Matrix4(); this.frustum = new THREE.Frustum(); this.visit = 0; this.empty();
     renderer?.domElement.addEventListener('webglcontextrestored', () => this.release());
   }
-  empty() { this.found = new Float32Array(1024 * 6); this.order = null; this.lists = []; this.models = this.pits = this.feet = this.target = null; this.about = {}; }
+  empty() { this.found = new Float32Array(1024 * 7); this.order = null; this.lists = []; this.models = this.pits = this.feet = this.target = null; this.about = {}; }
   /** The pictures: a dozen layers, each with its own smaller copies. Phones get a file of half the size. */
   async load() {
     const { visit } = this, side = this.small ? 256 : 512, own = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, tiles = [];
@@ -99,20 +109,20 @@ export class NearTrees {
         fragmentShader: 'varying vec2 vAt; varying float vFade; void main() { float r = length(vAt), dark = .40 * exp(-r * r * 7.) + .22 * (1. - smoothstep(.0, 1., r)); dark *= smoothstep(.12, .42, r); gl_FragColor = vec4(vec3(.12), vFade * dark); }' })), tris: 2, n: 0, room: 0 }; this.feet.mesh.frustumCulled = false; this.feet.mesh.renderOrder = 3.5; this.object.add(this.feet.mesh); }
   }
   paint() {
-    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const still = { value: new Float32Array(2) }; goes(mat, 200, still);   // in the street their leaves are seen to sway, from the air not
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
+      Object.assign(s.uniforms, { uStill: still, uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 tree, leaf, face; attribute vec3 hub; uniform float uSize, uFull, uWind, uFall; uniform vec2 uFar; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; uniform vec3 uSunWay; ${KINDS.shape}`).replace('#include <begin_vertex>', `
-        int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid = middle(sort, big), foot = max(mid - big * uKind[sort].y * build(own).y, .4), top = mid + big * uKind[sort].y * build(own).y, a = own * 61.; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
+        int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid, foot, top, a = own * 61.; vec3 round3 = crowned(sort, big, own); mid = round3.z; foot = max(mid - round3.y, .4); top = mid + round3.y; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
         bool wood = sheet >= ${ROUGH} && sheet <= ${SMOOTH}, spray = !wood; vec3 mirror = vec3(fract(own * 23.) < .5 ? 1. : -1., 1., 1.), eye = cameraPosition - modelMatrix[3].xyz - vec3(0., lift, 0.); float far = distance(eye, vec3(tree.x, mid, tree.y)), keep = clamp(uFull / far, ${LEAST.toFixed(2)}, 1.), rank = face.w;
         float shown = clamp(rank < 0. ? (.1 - rank * .9 - keep) * 10. : (keep - rank * .9) * 10., 0., 1.), grown = spray ? shown * min(inversesqrt(keep), ${GROWN}) : shown, pick = fract(dot(hub, vec3(17.3, 9.1, 23.7)));
         vec2 season = autumn(sort, own, uFall); if (sheet == ${IVY}) { season = vec2(0.); grown = tree.z > 4. && fract(own * 37.) < .10 ? shown : 0.; } else if (sheet < ${ROUGH} && fract(pick * 7.3) < season.y * .75) sheet = ${BARE};
         if (sheet < ${ROUGH} && sort != ${NEEDLE}) { float luck = fract(own * 53.), way = own * 211., reach = length(hub.xz) + .001, toward = dot(hub.xz, vec2(cos(way), sin(way))) / reach;   /* made up: one tree in five has a gap in its crown, where a limb was lost or a neighbour stood, and one in nine a dead branch or two with bare twigs */
           if (luck < .20 && toward > .62 - .2 * fract(own * 7.9) && hub.y > -.5 + fract(own * 3.3) && reach > .3) { if (luck < .11 && fract(pick * 5.1) < .5) sheet = ${BARE}; else grown = 0.; } }
         vec3 at = hub * mirror; at.xz *= wood && hub.y < -1. ? 1. : 1. + .13 * sin(hub.y * 2.6 + own * 90.) * smoothstep(-1., -.4, hub.y); if (spray) at *= 1. - .10 * (max(grown, 1.) - 1.) * step(-.9, hub.y);   // larger sprays move inwards, or the crown would swell; and no two crowns bulge alike
-        at.xz = turn * at.xz * uKind[sort].x * build(own).x * big; at.y = at.y < -1. ? (at.y + 2.) * foot : foot + (at.y + 1.) * .5 * (top - foot); at.xz += tree.xy;
-        vec3 out3 = position * mirror * big, look = eye - at; float close = length(look); vec3 f = face.xyz * mirror; f.xz = turn * f.xz; float facing = spray ? abs(dot(f, look)) / close : 1.;
+        at.xz = turn * at.xz * round3.x; at.y = at.y < -1. ? (at.y + 2.) * foot : foot + (at.y + 1.) * .5 * (top - foot); at.xz += tree.xy + leaning() * min(at.y / mid, 1.);
+        vec3 out3 = position * mirror * (spray ? mix(big, round3.x / uKind[sort].x, .6) : big), look = eye - at; float close = length(look); vec3 f = face.xyz * mirror; f.xz = turn * f.xz; float facing = spray ? abs(dot(f, look)) / close : 1.;
         if (spray) grown *= smoothstep(1.2, 2.6, close) * smoothstep(.17, .5, facing);   // sprays right in front of the camera, or seen from the side, are not drawn
         out3.xz = turn * out3.xz; float bend = at.y / 14.; vec3 transformed = at + out3 * grown;
         transformed.xz += vec2(.8, .55) * bend * bend * (.16 * sin(uWind * .8 + (tree.x + tree.y) * .06) + .06 * sin(uWind * 1.9 + own * 40.));
@@ -162,7 +172,7 @@ export class NearTrees {
   }
   start() { if (!this.asked) { this.asked = true; const { visit } = this; this.load().catch(e => { console.warn('Leaves did not load', e); setTimeout(() => { if (visit === this.visit) this.asked = false; }, 20000); }); } }
   /** Make room for n trees in a list. three.js remembers how many the first one held, and must forget it. */
-  fit(l, n) { if (n > l.room) { l.room = Math.ceil(n * 1.5) + 8; const a = l.data = new THREE.InstancedBufferAttribute(new Float32Array(l.room * 4), 4); a.setUsage(THREE.DynamicDrawUsage); l.mesh.geometry.setAttribute('tree', a); l.mesh.geometry._maxInstanceCount = undefined; } l.n = 0; }
+  fit(l, n) { if (n > l.room) { l.room = Math.ceil(n * 1.5) + 8; const a = l.data = new THREE.InstancedBufferAttribute(new Float32Array(l.room * 4), 4); a.setUsage(THREE.DynamicDrawUsage); l.mesh.geometry.setAttribute('tree', a); const b = l.crown = new THREE.InstancedBufferAttribute(new Float32Array(l.room), 1); b.setUsage(THREE.DynamicDrawUsage); l.mesh.geometry.setAttribute('crown', b); l.mesh.geometry._maxInstanceCount = undefined; } l.n = 0; }
 
   /** Pick the trees in view near the camera, again only after it has moved or turned a little. */
   update(camera, dt) {
@@ -186,23 +196,23 @@ export class NearTrees {
         if (!t.mesh.visible || Math.hypot(max(t.x - p.x, 0, p.x - t.x - t.side), max(t.y + p.z, 0, -p.z - t.y - t.side)) > limit) continue; const mx = t.mesh.position.x, mz = t.mesh.position.z, many = min(Math.ceil(t.n * trees.share), t.n), a = t.t;
         for (let i = 0; i < many; i++) {
           const x = a[i * 4] + mx, z = a[i * 4 + 1] + mz, dx = x - p.x, dz = z - p.z; if (dx > limit || dx < -limit || dz > limit || dz < -limit) continue; const w = a[i * 4 + 3], big = abs(a[i * 4 + 2]) * half, y = big * table[w & 7][2] + 1.2 + (w >> 3) * .1, d = Math.hypot(dx, y - p.y, dz); if (d > limit) continue;
-          const room = -(big * 2.1 + 3 + d * .035); if (A.normal.x * x + A.normal.y * y + A.normal.z * z + A.constant < room || B.normal.x * x + B.normal.y * y + B.normal.z * z + B.constant < room || C.normal.x * x + C.normal.y * y + C.normal.z * z + C.constant < room || D.normal.x * x + D.normal.y * y + D.normal.z * z + D.constant < room) continue;
+          const room = -(big * 2.6 + 3 + d * .035); if (A.normal.x * x + A.normal.y * y + A.normal.z * z + A.constant < room || B.normal.x * x + B.normal.y * y + B.normal.z * z + B.constant < room || C.normal.x * x + C.normal.y * y + C.normal.z * z + C.constant < room || D.normal.x * x + D.normal.y * y + D.normal.z * z + D.constant < room) continue;
           if (hid && d > 30 && hid(x, -z)) continue;
-          if ((n + 1) * 6 > this.found.length) { const more = new Float32Array(this.found.length * 2); more.set(this.found); this.found = more; }
-          const o = n++ * 6, f = this.found; f[o] = d; f[o + 1] = x - X; f[o + 2] = z - Z; f[o + 3] = a[i * 4 + 2]; f[o + 4] = w; f[o + 5] = a[i * 4 + 2] < 0 && d < full ? 1 : 0; rings[min(d / RING | 0, RINGS - 1)]++; if (f[o + 5]) { t.turn ||= new Float32Array(t.n).fill(9); if (t.turn[i] === 9) t.turn[i] = this.street(t.cell, a[i * 4], -a[i * 4 + 1]); f[o + 5] = 1 + t.turn[i] + PI; }
+          if ((n + 1) * 7 > this.found.length) { const more = new Float32Array(this.found.length * 2); more.set(this.found); this.found = more; }
+          const o = n++ * 7, f = this.found; f[o + 6] = t.crowns[i]; f[o] = d; f[o + 1] = x - X; f[o + 2] = z - Z; f[o + 3] = a[i * 4 + 2]; f[o + 4] = w; f[o + 5] = a[i * 4 + 2] < 0 && d < full ? 1 : 0; rings[min(d / RING | 0, RINGS - 1)]++; if (f[o + 5]) { t.turn ||= new Float32Array(t.n).fill(9); if (t.turn[i] === 9) t.turn[i] = this.street(t.cell, a[i * 4], -a[i * 4 + 1]); f[o + 5] = 1 + t.turn[i] + PI; }
         }
       }
     }
     // Nearest ring first.
-    const f = this.found, order = this.order?.length >= n ? this.order : this.order = new Uint32Array(n * 2 + 64), start = new Uint32Array(RINGS + 1), count = new Uint32Array(last + 1); for (let i = 0; i < n; i++) start[min(f[i * 6] / RING | 0, RINGS - 1) + 1]++; for (let r = 0; r < RINGS; r++) start[r + 1] += start[r];
-    for (let i = 0; i < n; i++) { const d = f[i * 6]; order[start[min(d / RING | 0, RINGS - 1)]++] = i; count[this.level(d) * 8 + (f[i * 6 + 4] & 7)]++; if (f[i * 6 + 5]) count[last]++; }
+    const f = this.found, order = this.order?.length >= n ? this.order : this.order = new Uint32Array(n * 2 + 64), start = new Uint32Array(RINGS + 1), count = new Uint32Array(last + 1); for (let i = 0; i < n; i++) start[min(f[i * 7] / RING | 0, RINGS - 1) + 1]++; for (let r = 0; r < RINGS; r++) start[r + 1] += start[r];
+    for (let i = 0; i < n; i++) { const d = f[i * 7]; order[start[min(d / RING | 0, RINGS - 1)]++] = i; count[this.level(d) * 8 + (f[i * 7 + 4] & 7)]++; if (f[i * 7 + 5]) count[last]++; }
     lists.forEach((l, i) => this.fit(l, count[i])); this.fit(this.pits, count[last]); if (this.feet) this.fit(this.feet, Math.min(n, 400));
     for (let q = 0; q < n; q++) {
-      const o = order[q] * 6, l = lists[this.level(f[o]) * 8 + (f[o + 4] & 7)], at = l.n++ * 4, a = l.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 3]; a[at + 3] = f[o + 4];
+      const o = order[q] * 7, l = lists[this.level(f[o]) * 8 + (f[o + 4] & 7)], at = l.n * 4, a = l.data.array; l.crown.array[l.n++] = f[o + 6]; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 3]; a[at + 3] = f[o + 4];
       if (this.feet && f[o] < 75 && this.feet.n < 400) { const at = this.feet.n++ * 4, a = this.feet.data.array, big = abs(f[o + 3]) * this.half; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = min(2.2, .75 + big * .22); a[at + 3] = min(1, (75 - f[o]) / 20); }
       if (f[o + 5]) { const at = this.pits.n++ * 4, a = this.pits.data.array; a[at] = f[o + 1]; a[at + 1] = f[o + 2]; a[at + 2] = f[o + 5] - 1 - PI; a[at + 3] = tended(X + f[o + 1], -(Z + f[o + 2]), f[o + 4] % 1) ? f[o + 4] % 1 : .029; }   /* .029 stands for a plain bed */
     }
-    let tris = 0; for (const l of [...lists, this.pits, ...(this.feet ? [this.feet] : [])]) { l.mesh.visible = l.n > 0; l.mesh.position.set(X, 0, Z); l.mesh.geometry.instanceCount = l.n; tris += l.n * l.tris; if (l.n) { l.data.clearUpdateRanges(); l.data.addUpdateRange(0, l.n * 4); l.data.needsUpdate = true; } } this.about = { trees: n, levels: LEVELS.map((_, i) => lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.n, 0)), pits: this.pits.n, tris, far: Math.round(far) };
+    let tris = 0; for (const l of [...lists, this.pits, ...(this.feet ? [this.feet] : [])]) { l.mesh.visible = l.n > 0; l.mesh.position.set(X, 0, Z); l.mesh.geometry.instanceCount = l.n; tris += l.n * l.tris; if (l.n) { l.data.clearUpdateRanges(); l.data.addUpdateRange(0, l.n * 4); l.data.needsUpdate = true; if (l.tris > 2 && l !== this.pits) { l.crown.clearUpdateRanges(); l.crown.addUpdateRange(0, l.n); l.crown.needsUpdate = true; } } } this.about = { trees: n, levels: LEVELS.map((_, i) => lists.slice(i * 8, i * 8 + 8).reduce((a, l) => a + l.n, 0)), pits: this.pits.n, tris, far: Math.round(far) };
   }
   /** Which way the nearest street runs, for the pit of a tree at (x, y) in square c: the open side looks at the curb. */
   street(c, x, y) {

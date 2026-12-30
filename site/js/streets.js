@@ -14,7 +14,7 @@ import { small as phone } from './small.js';
 import { OVER, wet } from './above.js';
 import { FALLEN } from './litter.js';
 import { drawnOnce, handOver, opened } from './unpack.js';
-import { BIKE, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
+import { BIKE, BUMP, BUS, DASH, DOUBLE, FACE, GREEN, GUTTER, HATCH, HUMP, LADDER, LINES, PLAZA, RAMP, RED, ROAD, SETT, STONE, STOP, SUNK, WALK, ZEBRA, quarter } from './street-shapes.js';
 import { wearFragment, wearVertex } from './road-wear.js';
 import { lean } from './bytes.js';
 
@@ -39,9 +39,12 @@ const COMMON = `
   float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
   /** Seen from a plane, old asphalt is a middle grey and concrete nearly white; standing on it one sees both darker, with the sun low over them. By eye. */
   vec3 lifted(vec3 c, float most) { return c * mix(1., most, smoothstep(100., 420., cameraPosition.y)); }
-  float gloss = 0.;
+  float gloss = 0., snowy = .22;   // snowy: how much of the snow stays lying here
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
+    if (uWeather.y > 0. || uWeather.z > 0.) {   // wet asphalt is dark and mirrors the sky at a low angle, most in puddles; snow is ploughed and salted off the road and stays on the sidewalks
+      float puddle = smoothstep(.56, .70, cloud(wideAt() / 1.9) * .55 + cloud(wideAt() / .6 + 3.) * .25 + cloud(wideAt() / 17.) * .20); c *= wetOn(1.); c = mix(c, vec3(.60, .62, .65), snowOn(vWorld, 1.) * snowy);
+      float mirror = uWeather.y * (1. - snowOn(vWorld, 1.) * snowy) * (.02 + .55 * low) * mix(.45, 1.5, puddle); c = mix(c, uHaze * .9, clamp(mirror, 0., .8)) + vec3(1., .66, .34) * uAirFrom.y * mirror * .5; }
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
     ${phone ? '' : 'c += vec3(1., .80, .55) * pow(max(dot(normalize(r * vec3(1., .35, 1.)), normalize(uSunAt * vec3(1., .35, 1.))), 0.), 14.) * pow(1. - clamp(-v.y, 0., 1.), 3.) * gloss * .22 * (1. - smoothstep(.10, .42, uSunAt.y)) * smoothstep(0., .05, uSunAt.y) * (1. - uAirFrom.y);'}   // towards a low sun worn asphalt and stone shine, in a long streak: only seen along the ground, never from the air
     return mix(aired(film(c * (uTone * 1.22 + vec3(1.02, .65, .32) * uAirFrom.y * uAirFrom.z * smoothstep(180., 500., far) * (1. + 1.5 * smoothstep(600., 2200., far)) + vec3(.22, .19, .30) * screensAt(vWorld.xz) * uAirFrom.z)), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
@@ -114,12 +117,12 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
     if (plain > 0. && plain < 1.) c = mix(c, broad(kind, p, q, w), plain);
     c = lifted(c, kind == ${ROAD} || kind == ${SETT} ? ${UP[0]} : kind == ${GUTTER} ? 1. : ${UP[1]});
     if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .4 : kind == ${GUTTER} ? .4 + 2.4 * edge * edge : 1.); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
-    gl_FragColor = vec4(finish(c, shine), a);
+    snowy = kind == ${WALK} || kind == ${PLAZA} ? .72 : kind == ${ROAD} || kind == ${SETT} ? .22 : .5; gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;
 
 const paintVertex = `attribute vec4 place, sort; varying vec2 vAt, vOn; varying vec3 vWorld; varying vec4 vSort; varying float vLong, vThin; uniform float uPixel; void main() {
-  float c = cos(place.z), s = sin(place.z), kind = sort.x; bool ramp = kind > ${RAMP - 0.5};
+  float c = cos(place.z), s = sin(place.z), kind = sort.x; bool ramp = kind > ${RAMP - 0.5} && kind < ${RAMP + 0.5};
   // Lines thinner than a pixel are drawn a pixel wide and fainter, or they would flicker; a little stronger than that, because the eye follows them.
   float px = distance(cameraPosition, (modelMatrix * vec4(place.x, 0., -place.y, 1.)).xyz) * uPixel, more = kind < ${DOUBLE + .5} || kind == ${STOP}. ? max(1., px / sort.y) : 1.; vThin = pow(more, -.62); vec2 on = ramp ? vec2(position.x + .5, position.y) * vec2(place.w, sort.y) : position.xy * vec2(place.w, sort.y * more), at = place.xy + vec2(on.x * c - on.y * s, on.x * s + on.y * c);
   vOn = vec2(on.x, on.y / more); vSort = sort; vLong = place.w; vAt = at; vec4 w = modelMatrix * vec4(at.x, ramp ? -${SUNK} * (.5 - position.x) : -${SUNK}, -at.y, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -139,7 +142,8 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     else if (kind == ${GREEN}) { c = mix(vec3(.075, .30, .155), vec3(.120, .200, .130) * mix(.86, 1.14, cloud(wideAt() / 23.)), smoothstep(12., 75., cameraPosition.y)) * mix(1., worn, .5); keep = .86; }
     else if (kind == ${RED}) { c = mix(vec3(.33, .075, .060), vec3(.225, .098, .085) * mix(.86, 1.14, cloud(wideAt() / 23.)), smoothstep(12., 75., cameraPosition.y)) * mix(1., worn, .5); keep = .84; }   // seen from above both are dusty: red is a brick tone, green a pale one, in the proportion to the road that the city's photo of 2024 shows
     else if (kind == ${HATCH}) { float s = (x + y) / 3.2; on = span(0., .20, (s - floor(s)) * 3.2, wx + wy); }
-    else if (kind == ${BIKE} || kind == ${BUS}) { vec2 u = vec2(1. - y / wide, x / vLong); on = texture2D(uSigns, vec2((u.x + (kind == ${BUS} ? 1. : 0.)) * .5, u.y)).r; }
+    else if (kind == ${BIKE} || kind == ${BUS} || kind == ${BUMP}) { vec2 u = vec2(1. - y / wide, x / vLong); on = texture2D(uSigns, vec2((u.x + (kind == ${BUS} ? 1. : kind == ${BUMP} ? 2. : 0.)) / 3., u.y)).r; }
+    else if (kind == ${HUMP}) { float s = abs(vOn.y), h = vLong * .5; on = max(span(-.17, .17, (s - (h - vOn.x) * .46) * .91, w), min(clamp((h * -.28 - vOn.x) / w + .5, 0., 1.), clamp(((h * -.28 - vOn.x) * .60 - s) / w + .5, 0., 1.))); on *= clamp((h - abs(vOn.x)) / w + .5, 0., 1.); }   // before a speed hump: an arrowhead with a small filled one inside, as the city's photo of 2024 shows them
     if ((kind == ${HATCH} || kind == 0) && vSort.z > 11.93) c = vec3(.62, .38, .045);   // a painted median between the two directions is yellow, with the line around it (tools/streets/painted.py)
     // Tires take the paint off, first in their tracks and where the stones stick out. Every line was painted in another year.
     if (kind != ${RAMP}) {
@@ -151,12 +155,13 @@ const paintFragment = `uniform float uDay; uniform sampler2D uSigns; ${COMMON} v
     #include <colorspace_fragment>
   }`;
 
-/** What is written on lanes: a bicycle under two chevrons, and BUS ONLY, each stretched to be read from a low angle. */
+/** What is written on lanes: a bicycle under two chevrons, BUS ONLY and BUMP, each stretched to be read from a low angle. */
 function signs() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 1024); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 20;
+  const c = document.createElement('canvas'); c.width = 768; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 768, 1024); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 20;
   g.save(); g.scale(1, 1.55); const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }, line = (...p) => { g.beginPath(); p.forEach((v, i) => i % 2 || g[i ? 'lineTo' : 'moveTo'](v, p[i + 1])); g.stroke(); };
   ring(66, 560, 46); ring(190, 560, 46); line(66, 560, 104, 490, 168, 490, 128, 560, 66, 560); line(128, 560, 96, 470); line(190, 560, 160, 460, 186, 452); line(78, 468, 114, 468); g.lineWidth = 34; line(40, 190, 128, 110, 216, 190); line(40, 290, 128, 210, 216, 290); g.restore();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 200px Arial, Helvetica, sans-serif'; for (const [t, y] of [['ONLY', 270], ['BUS', 760]]) { g.save(); g.translate(384, y); const k = 236 / g.measureText(t).width; g.scale(k, 2.35); g.fillText(t, 0, 0); g.restore(); }
+  g.save(); g.translate(640, 512); g.scale(236 / g.measureText('BUMP').width, 6.2); g.fillText('BUMP', 0, 0); g.restore();
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return drawnOnce(t);
 }
 
@@ -167,7 +172,7 @@ const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
 });
 
 const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3), CORNERS = new THREE.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1);
-/** The part of pave.json, lanes.json and drives.json for one square, in metres from its corner. */
+/** The part of pave.json, lanes.json with humps.json, and drives.json for one square, in metres from its corner. */
 function around(all, k, i, j) {
   const X = i * CELL, Y = j * CELL, near = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let q = 0; q < r.length; q += 2) { a = Math.min(a, r[q]); c = Math.max(c, r[q]); b = Math.min(b, r[q + 1]); d = Math.max(d, r[q + 1]); } return a < X + CELL && c > X && b < Y + CELL && d > Y; };
   return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], more: all.more?.[k] || [], drives: all.drives?.[k] || [], stops: all.drives?.stops?.[k] || [], at: [X, Y] };
@@ -187,7 +192,7 @@ export class Streets {
   }
   /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lines and lanes that the packed streets lack; without the files all is asphalt and concrete. */
   set most(share) { spareYards(share); spareGrounds(share); }
-  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; this.counts = drives?.cars; return Object.assign(all, { more, drives }); }); }
+  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json', 'humps.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives, humps]) => { for (const [k, l] of Object.entries(humps.paint || {})) { const all = more[k] = [...more[k] || [], ...l]; for (let i = 0; i < l.length; i += 6) if (l[i + 5] === 43) { const a = l[i + 4] / 2048 * Math.PI; all.push(BUMP, l[i + 1] - Math.cos(a) * 180, l[i + 2] - Math.sin(a) * 180, 24, l[i + 4], 46); } }   /* the word BUMP, 18 m before the arrowhead of a speed hump */ this.stops = drives?.stops; this.counts = drives?.cars; return Object.assign(all, { more, drives }); }); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
@@ -204,7 +209,7 @@ export class Streets {
   }
   load(k, i, j, sub = false, id = k) {
     const c = { used: 0, meshes: [], far: this.small ? [] : [0, 1, 2, 3].map(q => ({ x: i * CELL + (q & 1) * CELL / 2, y: j * CELL + (q >> 1) * CELL / 2 })), wait: null }, add = (g, mat, order, ball, near = 1e9, flat = false, q = -1, whole = false) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; Object.assign(m.userData, { near, flat, q, whole }); if (ball) { m.userData.ball = ball; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(ball[0], 0, ball[1]), ball[2]); } else g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); c.meshes.push(m); this.object.add(m); };
-    this.old().then(all => sub ? this.ask('suburb', `w/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, { cell: k, pave: { at: [i * CELL, j * CELL] } }) : this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: around(all, k, i, j) })).then(v => {
+    this.old().then(all => sub ? this.ask('suburb', `w/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`, { cell: k, pave: { at: [i * CELL, j * CELL] } }) : this.ask('streets', `g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k, pave: { ...around(all, k, i, j), far: !this.small } })).then(v => {
       if (c.dead) return; const position = new THREE.BufferAttribute(v.position, 3), about = new THREE.BufferAttribute(v.about, 4), index = new THREE.BufferAttribute(v.index, 1);
       for (const t of v.tiles) t.parts.forEach(([from, n], q) => { if (!n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', position); g.setAttribute('about', about); g.setIndex(index); g.setDrawRange(from, n); add(g, this.material, ORDER[q], t.ball, 1e9, q < 2, quarter(t.t)); lean(g); });
       const marks = (layer, from, n, ball, near, ...more) => { const g = new THREE.InstancedBufferGeometry(), four = a => new THREE.InstancedBufferAttribute(a.subarray(from, from + n), 4); g.setAttribute('position', SQUARE); g.setIndex(CORNERS); g.setAttribute('place', four(v.place)); g.setAttribute('sort', four(v.sort)); g.instanceCount = n / 4; add(g, layer % 2 ? this.paint : this.wear, [-11.7, -11.5, -11.4, -10.7][layer], ball, near, ...more); };

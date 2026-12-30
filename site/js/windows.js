@@ -61,6 +61,17 @@ export const WINDOWS = `
   /** How far a blind is drawn down in a window, 0 to 1. The same number near and far, so that nothing changes as one comes closer. */
   float shades = 1., lampAlways = 0.;   // for icons.js: fewer blinds; every window lit, because it says by itself which are
   float drawn(vec2 id, float face) { float b = hash(vec3(id, face + 23.)); return shades * (b < .40 ? 0. : b < .86 ? .10 + .62 * fract(b * 9.) : 1.); }
+  /** Windows from the air by day, 130 m away and more, fainter in the far haze: no two panes alike (job 281). id: which window, at: metres along the wall and up, wall: 1 for windows cut into a wall, 0 for a front of glass. In walls some panes are dark rooms, some show the sky or a sunny neighbour, more of them in one part of the front than in another; on glass whole floors and stretches of floors differ. All made up; how wide the tones spread was compared with free photographs taken from a drone and a plane. */
+  float paneTone = 1.;   // how light this pane's mirror image is beside its neighbours'; city.js multiplies by it
+  vec3 afar(vec3 pane, vec2 id, vec2 at, float face, float wall) {
+    float away = distance(vWall, cameraPosition), there = aloft() * uDay * smoothstep(130., 280., away) * (1. - .35 * smoothstep(700., 1700., away)); if (there <= 0.) return pane;
+    float one = hash(vec3(id, face + 41.)), two = hash(vec3(id, face + 43.)), part = soft2(at / vec2(15., 19.) + face * 3.7, 47.);
+    if (wall > .5) { vec3 c = pane * (.45 + 1.1 * one); float sky_ = smoothstep(.30, .80, .60 * part + .55 * two); c = mix(c, vec3(.165, .180, .198) * (.55 + .9 * one), .85 * sky_ * step(.26, one)); c = mix(c, vec3(.36, .345, .31), .7 * step(.93, two)); return mix(pane, c, there); }   // some panes mirror the sky, some a dark house, a few have a pale shade down
+    float floor_ = hash(vec3(id.y, face, 49.)), run = hash(vec3(floor((id.x + 5. * floor(floor_ * 7.)) / 6.), id.y, face + 45.)), k = (.30 + 1.35 * run) * (.72 + .56 * one) * (.60 + .85 * part);
+    paneTone = mix(1., clamp(.70 + .34 * k, .70, 1.36), there);
+    vec3 c = pane * k; c = mix(c, vec3(.21, .21, .205) * (.6 + .7 * run), .40 * step(.90, floor_) + .34 * step(.86, run) * step(two, .8) * step(floor_, .90));   // a floor or a stretch of one with its shades down
+    return mix(pane, c, there);
+  }
   vec3 blindPaint(vec2 id, float face) { float a = fract(hash(vec3(id, face + 11.)) * 7.3); return a < .62 ? vec3(.80, .79, .74) : a < .80 ? vec3(.70, .62, .46) : a < .92 ? vec3(.46, .47, .47) : vec3(.30, .22, .15); }
 
   /** A window: frame, sashes, blinds or curtains, and the room behind. u is a place on it, from 0 to size; "top" is its height right here, less under an arch. */

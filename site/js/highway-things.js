@@ -75,7 +75,7 @@ export class HighwayThings {
   }
   /** Everything of one square of highways. */
   build(sq) {
-    const heap = new Heap(), lights = new Heap(), roads = sq.traffic.map((t, k) => ({ k, lanes: t.lanes, wide: t.wide, p: places(t.path) })).filter(r => r.p.length > 2), main = roads.filter(r => r.lanes >= 2);
+    const heap = new Heap(), lights = new Heap(), roads = sq.traffic.map((t, k) => ({ k, lanes: t.lanes, wide: t.wide, bank: t.bank, p: places(t.path) })).filter(r => r.p.length > 2), main = roads.filter(r => r.lanes >= 2);
     const grid = new Map(), key = (x, y) => floor(x / 32) * 4096 + floor(y / 32); for (const r of main) r.p.forEach((q, i) => { const k = key(q.x, q.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, i]); });
     for (const r of main) for (const q of r.p) {   // the other direction on the left: how far, and whose it is
       let best = 0, whose = null; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [o, i] of grid.get(key(q.x - q.ty * 14 + a * 32, q.y + q.tx * 14 + b * 32)) || []) { if (o === r) continue; const e = o.p[i]; if (e.tx * q.tx + e.ty * q.ty > -.8 || abs(e.z - q.z) > 1.5) continue;
@@ -98,7 +98,7 @@ export class HighwayThings {
       if (r.lanes < 2) { if (i % 4 === 2) lamp(q.x + q.ty * (r.wide / 2 + 1.1), q.y - q.tx * (r.wide / 2 + 1.1), q.z, q.tx, q.ty, 9, [1]); return; }
       if (q.mate) { if (paired && i % 3 === 1) lamp(q.x - q.ty * q.mid, q.y + q.tx * q.mid, q.z + (q.z > -.5 ? .8 : 0), q.tx, q.ty, 11.5, [1, -1]); }
       else if (i % 3 === 1 && clear(r, q.x + q.ty * (r.wide / 2 + 1.4), q.y - q.tx * (r.wide / 2 + 1.4))) lamp(q.x + q.ty * (r.wide / 2 + 1.4), q.y - q.tx * (r.wide / 2 + 1.4), q.z, q.tx, q.ty, 11, [1]);
-      if (n && q.z > -.5 && q.z < .5 && n.z > -.5 && n.z < .5) { const o = r.wide / 2 + .95, a = [q.x + q.ty * o, q.y - q.tx * o], b = [n.x + n.ty * o, n.y - n.tx * o];   // a steel guard rail along the right edge, with a gap where a ramp leaves or joins
+      if (n && q.z > -.5 && n.z > -.5 && (r.bank || q.z < .5 && n.z < .5)) { const o = r.wide / 2 + .95, a = [q.x + q.ty * o, q.y - q.tx * o], b = [n.x + n.ty * o, n.y - n.tx * o];   // a steel guard rail along the right edge, with a gap where a ramp leaves or joins
         if (clear(r, ...a) && clear(r, ...b) && clear(r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { heap.quad([[...a, q.z + .42], [...b, n.z + .42], [...b, n.z + .74], [...a, q.z + .74]], RAIL); for (const t of [0, .5]) heap.box(a[0] + (b[0] - a[0]) * t - q.ty * .08, a[1] + (b[1] - a[1]) * t + q.tx * .08, q.z, q.z + .7, q.tx, q.ty, .05, .05, DARK); } }
       if (paired && n && n.mate === q.mate && abs(n.mid - q.mid) < 1.2 && q.z > -.5 && n.z > -.5) {   // the wall between the two directions; in a cut cuts.js has built it
         const at = (e, o, z) => [e.x - e.ty * (e.mid + o), e.y + e.tx * (e.mid + o), e.z + z];
@@ -109,11 +109,11 @@ export class HighwayThings {
     for (const [h, mat] of [[heap, this.material], [lights, this.glow]]) if (h.i.length) { const mesh = new THREE.Mesh(h.geometry(0, 0), mat); mesh.matrixAutoUpdate = false; if (mat === this.glow) mesh.glow = true; group.add(mesh); }
     return group;
   }
-  /** Before each picture. `squares`: bridges.level, the highways on the ground; `on`: the realistic look is switched on. */
+  /** Before each picture. `squares`: bridges.roads, the highways on the ground and on banks; `on`: the realistic look is switched on. */
   update(camera, on, squares) {
     this.object.visible = on && !this.small && camera.position.y < HIGH; if (!this.object.visible || !squares) return; const p = camera.position, night = this.day.value < .35; let free = true;
     if (!this.material.sheet && typeof document !== 'undefined') this.material.sheet = this.sheet();
-    for (const sq of squares) { if (!sq.traffic?.length) continue; const d = hypot(max(sq.x - p.x, 0, p.x - sq.x - 2000), max(sq.y + p.z, 0, -p.z - sq.y - 2000)); let g = this.made.get(sq);
+    for (const sq of squares) { if (!sq.traffic?.length) continue; const d = hypot(max(sq.x - p.x, 0, p.x - sq.x - (sq.wide || 2000)), max(sq.y + p.z, 0, -p.z - sq.y - (sq.wide || 2000))); let g = this.made.get(sq);
       if (!g && d < NEAR && free) { g = this.build(sq); this.made.set(sq, g); this.object.add(g); free = false; }   // one square a picture
       if (g && d > FAR) { this.object.remove(g); for (const m of g.children) m.geometry.dispose(); this.made.delete(sq); continue; }
       if (g) { g.visible = d < NEAR * 1.2; for (const m of g.children) if (m.glow) m.visible = night; } }

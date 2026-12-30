@@ -6,6 +6,7 @@
 // kinds of car in use (three doors on the narrow numbered lines, four on the lettered ones). Riders, seats and advertisements inside are made up.
 import * as THREE from 'three';
 import { bullet } from './network.js';
+import { goes } from './picture.js';
 
 /** What a face is made of. */
 const MADE = { MATT: 0, SIDE: 1, FRONT: 2, ROOF: 3, METAL: 4, LAMP: 5 }, { MATT, SIDE, FRONT, ROOF, METAL } = MADE;
@@ -174,7 +175,7 @@ const PAINT = `
 /** The material of one kind of car. All kinds share one program. */
 export function trainMaterial(kind, signs, shared, reach) {
   const c = CARS[kind], u = v => ({ value: v }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSigns: u(signs.texture), uReach: u(reach), uL: u(c.L), uW: u(c.W), uH: u(c.H), uDoors: u(c.doors), uPitch: u(c.pitch), uHalf: u(c.half), uPane: u(c.pane), uStyle: u(c.style), uFace: u(c.face ?? (c.style === 2 ? 1 : 0)), uPanes: u(new THREE.Vector2(...c.panes)), uY: u(new THREE.Vector2(...c.y)), uSeat: u(new THREE.Vector3(...c.seat)) };
-  const m = new THREE.MeshLambertMaterial(); m.onBeforeCompile = s => {
+  const m = goes(new THREE.MeshLambertMaterial()); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint, own; attribute float slant; uniform float uL; varying vec4 vTint, vOwn; varying vec3 vP, vRay, vN0; varying float vD;')
       .replace('#include <begin_vertex>', `vec3 transformed = position; bool cab = position.z > .5 ? mod(own.x + .1, 2.) > 1. : own.x > 1.5; if (cab) transformed.z += slant;

@@ -14,7 +14,7 @@ export function npz(path) {
 const median = a => { if (!a.length) return 0; a = Float64Array.from(a).sort(); return a[a.length >> 1]; };
 const E = new Float64Array(4096), T = new Float64Array(4096), F = new Float64Array(4096);
 /** z = top - slope * f, with little weight for what lies far off (trees, chimneys, walls): [top, slope, middle of the error, of which nothing counts more than a metre]. */
-function line(f, z, n, least) {
+export function line(f, z, n, least) {
   let lo = Infinity, hi = -Infinity, a, b = 0; for (let i = 0; i < n; i++) { if (f[i] < lo) lo = f[i]; if (f[i] > hi) hi = f[i]; }
   if (hi - lo < .5) a = median(z.subarray(0, n)); else {   // a first guess that some spoiled points don't move: the middle heights in four steps of f
     const q = [[], [], [], []], k = 4 / (hi - lo); for (let i = 0; i < n; i++) q[min(3, (f[i] - lo) * k | 0)].push(z[i]); const P = [], s = []; q.forEach((v, i) => { if (v.length > 1) P.push([lo + (i + .5) / k, median(v)]); }); for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) s.push((P[i][1] - P[j][1]) / (P[j][0] - P[i][0])); b = max(least, median(s)); a = median(P.map(p => p[1] + b * p[0]));
@@ -37,7 +37,7 @@ function fit(box, u, v, z, at) {
   for (let i = 0; i < n; i++) F[i] = max(abs(v[at[i]] - vm) + min(0, L - W), abs(u[at[i]] - um) + min(0, W - L), 0); take(HIP, min(L, W), .03); return best;
 }
 /** Where a rectangle is best cut in two: places where the height jumps, along u (axis 0) and v, the clearest first. */
-function jumps([a, b, c, d], u, v, z, at) {
+export function jumps([a, b, c, d], u, v, z, at) {
   const out = []; for (const axis of [0, 1]) {
     const p = axis ? v : u, q = axis ? u : v, from = axis ? c : a, to = axis ? d : b, q0 = axis ? a : c, q1 = axis ? b : d, N = floor((to - from) / .5), M = max(1, floor((q1 - q0) / 1)); if (N < 6) continue; const s = new Float64Array(N * M), n = new Float64Array(N * M);
     for (const k of at) { const i = floor((p[k] - from) / (to - from) * N), j = floor((q[k] - q0) / (q1 - q0) * M); if (i < 0 || j < 0 || i >= N || j >= M) continue; s[i * M + j] += max(0, z[k]); n[i * M + j]++; }

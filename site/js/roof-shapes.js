@@ -1,5 +1,5 @@
 // Works out, for one square of the city, what its roofs need close to the camera: the edges of flat roofs, and what stands on them. Runs in city-worker.js; roof-things.js draws it.
-// Measured: outlines, heights, parapets, and the boxes and tanks (tools/shapes/on_roofs.py). A guess: which box is a lift house, a chimney or an air conditioner. Made up: pipes and vents, and where the scan of 2017 was not read also small coolers, ducts, skylights and dishes.
+// Measured: outlines, heights, parapets, and the boxes and tanks (tools/shapes/on_roofs.py). A guess: which box is a lift house, a chimney or an air conditioner. Which of them are cooling machines comes from the city's own list (tools/shapes/machines.py). Made up: pipes and vents, and where the scan of 2017 was not read also small coolers, ducts, skylights and dishes.
 import { STACKED, plain } from './shapes.js';
 import { PATCH, SIDE, SORT, SPARE } from './roof-models.js';
 import { crowd } from './roof-crowd.js';
@@ -47,7 +47,7 @@ export function tops(d, palette, side, more, few) {   // few: for a phone, which
       }
       const R = { X, Y, shut, B, top: d.top[r], rim: d.kind[r] & 7 ? 0 : d.kind[r] >> 3, flat: !(d.kind[r] & 7), box: [x0, y0, x1, y1], size: Math.abs(area(X, Y)) }; B.roofs.push(R); B.top = Math.max(B.top, R.top); all.push(R); cells(x0, y0, x1, y1, k => { const l = grid.get(k); l ? l.push(R) : grid.set(k, [R]); });
     }
-    let deck = null; for (const e = t + d.many[b]; t < e; t++) { const on = d.on[t] === STACKED ? deck?.[0] : B.roofs[d.on[t]], up = d.on[t] === STACKED ? deck?.[1] : on.top, h = d.h[t] / 10; if (!on) continue; if (d.on[t] !== STACKED) deck = [on, up + h * 10]; B.things.push([bx + d.tx[t], by + d.ty[t], on, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h, up]); } buildings.push(B);
+    let deck = null; for (const e = t + d.many[b]; t < e; t++) { const on = d.on[t] === STACKED ? deck?.[0] : B.roofs[d.on[t]], up = d.on[t] === STACKED ? deck?.[1] : on.top, h = d.h[t] / 10; if (!on) continue; if (d.on[t] !== STACKED) deck = [on, up + h * 10]; B.things.push([bx + d.tx[t], by + d.ty[t], on, d.w[t] * 2, d.d[t] * 2, d.turn[t] * Math.PI / 256, h, up, d.turn[t] & 1]); } buildings.push(B);
   }
   /** The highest other roof over a place, if any. */
   const over = (x, y, own) => { let best = null; for (const R of grid.get(Math.floor(x / BOX) * 4096 + Math.floor(y / BOX)) || []) if (R !== own && (!best || R.top > best.top) && x >= R.box[0] && x <= R.box[2] && y >= R.box[1] && y <= R.box[3] && inside(R.X, R.Y, x, y)) best = R; return best; };
@@ -73,19 +73,20 @@ export function tops(d, palette, side, more, few) {   // few: for a phone, which
   // Things: [x, up, z, turn, half width, half depth, height, seed, colour].
   let spot = null;   // where the plain box stands, which says what patch it goes by
   const put = (kind, x, y, up, turn, w, d, h, rgb, shade = true) => { if (kind && d > w) { [w, d] = [d, w]; turn += Math.PI / 2; } const [sx, sz] = spot || [Math.round(x / 10), Math.round(-y / 10)]; things.push(kind * SIDE * SIDE + patch(sx, sz), x / 10, up / 10, -y / 10, turn, w / 10, d / 10, h, (chance(x, y) * .98 + .01) * (shade ? 1 : -1), Math.round(rgb[0]) * 65536 + Math.round(rgb[1]) * 256 + Math.round(rgb[2])); };
-  const METAL = [150, 150, 146];
+  const METAL = [150, 150, 146], SHUT = [150, 150, 145];   // SHUT: a box that is not on the city's list of cooling machines, so no fans on it
   const DULL = [[106, 82, 73], [98, 78, 71], [112, 99, 88]];   // old chimney bricks, dark with soot
   /** What a box most likely is, by its size and place. */
-  const stand = (x0, y0, x, y, shade, up, w, d2, turn, h, homes, low, rgb) => {
+  const stand = (x0, y0, x, y, shade, up, w, d2, turn, h, homes, low, rgb, cool) => {
     spot = [Math.round(x0 / 10), Math.round(-y0 / 10)]; const a = chance(x, y); if (!d2) { put(SORT.TANK, x, y, up, turn, w, w, h, [98, 84, 71], shade); return; }
-    const size = w * d2 * .04, long = Math.max(w, d2) / Math.min(w, d2), own = h > 2.1 && size > 8 || h > 3.4;   // what is high and narrow is a shaft or a stack of the house's own brick, no machine
-    const kind = own ? size < 3.5 ? SORT.CHIMNEY : up > 450 && size > 14 && size < 140 && h > 2.6 && h < 7 && h < 1.1 * Math.sqrt(size) && long < 4 && a < .4 ? SORT.COOLER : SORT.HOUSE : h > 1.5 && size < 5.5 && low && homes && a < .75 ? SORT.CHIMNEY : h < 1.65 && size > 1.6 && size < 34 && low && a < (size < 6 ? .2 : .3) ? SORT.SKYLIGHT : size < 7 && h < 2.2 ? SORT.CONDENSER : SORT.UNIT;
-    put(kind, x, y, up, turn, w, d2, h, kind === SORT.CHIMNEY && homes && up < 600 ? DULL[Math.floor(chance(y, x) * 3) % 3] : own && rgb ? plain(rgb) : METAL, shade);   // only houses have brick chimneys; a tower's shafts are like its walls, or metal
+    const size = w * d2 * .04; if (cool) { put(size > 8 && h > 2.5 && Math.max(w, d2) > 1.6 * Math.min(w, d2) && Math.max(w, d2) < 3.2 * Math.min(w, d2) ? SORT.COOLER : size < 7 && h < 2.6 ? SORT.CONDENSER : SORT.UNIT, x, y, up, turn, w, d2, h, METAL, shade); return; }
+    const long = Math.max(w, d2) / Math.min(w, d2), own = h > 2.1 && size > 8 || h > 3.4;   // what is high and narrow is a shaft or a stack of the house's own brick, no machine
+    const kind = own ? size < 3.5 ? SORT.CHIMNEY : SORT.HOUSE : h > 1.5 && size < 5.5 && low && homes && a < .75 ? SORT.CHIMNEY : h < 1.65 && size > 1.6 && size < 34 && low && a < (size < 6 ? .2 : .3) ? SORT.SKYLIGHT : size < 7 && h < 2.2 ? SORT.CONDENSER : SORT.UNIT;
+    put(kind, x, y, up, turn, w, d2, h, kind === SORT.CHIMNEY && homes && up < 600 ? DULL[Math.floor(chance(y, x) * 3) % 3] : own && rgb ? plain(rgb) : own ? METAL : SHUT, shade);   // only houses have brick chimneys; a tower's shafts are like its walls, or metal
   };
-  for (const [x, y, up, w, d2, turn, h, rgb] of more || []) stand(x, y, x, y, true, up * 10, w, d2, turn, h, false, false, rgb);
+  for (const [x, y, up, w, d2, turn, h, rgb, cool] of more || []) stand(x, y, x, y, true, up * 10, w, d2, turn, h, false, false, rgb, cool);
   for (const B of buildings) {
     const homes = B.kind < 2 || B.kind === 5, taken = [];
-    for (const [x0, y0, R, w, d2, turn, h, up] of B.things) { const [x, y, shade] = more ? [x0, y0, settle(R, x0, y0, w, d2 || w, turn)[2]] : settle(R, x0, y0, w, d2 || w, turn); taken.push([x, y, Math.max(w, d2) + 6]); stand(x0, y0, x, y, shade, up, w, d2, turn, h, homes, B.top < 300, B.kind === 3 ? null : B.rgb); }
+    for (const [x0, y0, R, w, d2, turn, h, up, cool] of B.things) { const [x, y, shade] = more ? [x0, y0, settle(R, x0, y0, w, d2 || w, turn)[2]] : settle(R, x0, y0, w, d2 || w, turn); taken.push([x, y, Math.max(w, d2) + 6]); stand(x0, y0, x, y, shade, up, w, d2, turn, h, homes, B.top < 300, B.kind === 3 ? null : B.rgb, cool); }
     for (const [sort, x, y, top, w, d2, turn, h, rgb] of crowd(B.roofs, B.things.map(v => [v[0], v[1], Math.max(v[3], v[4])]), B.bx, B.by, B.kind)) { spot = [Math.round(x / 10), Math.round(-y / 10)]; taken.push([x, y, Math.max(w, d2) + 6]); put(sort, x, y, top, turn, w, d2, h, rgb || plain(B.rgb)); }   // made-up machines on large bare roofs, the same as city() draws from afar
     spot = null; for (const R of B.roofs) {
       if (!R.flat || R.size < 32 || R.top < 40) continue; const [x0, y0, x1, y1] = R.box, few = more ? Math.min(5, 1 + Math.floor(R.size / 90)) : Math.min(9, 2 + Math.floor(R.size / 70)), way = facing(R);
