@@ -1,7 +1,7 @@
 // Builds the shapes of one square's streets: roads a little lower than the sidewalks, curbs, painted lines, ramps and parked cars. Runs in city-worker.js.
 // The data, site/data/g/, comes from tools/streets/pack.py, which describes it. Drawn by streets.js.
 import earcut from '../vendor/earcut.js';
-import { ways } from './life-ways.js';
+import { drives, ways } from './life-ways.js';
 import { outside } from './suburb-trees.js';
 import { DOOR, GRILLE, LID, wear } from './road-wear.js';
 
@@ -23,14 +23,14 @@ function unburied(all, at) {
   return { marks: keep(all.marks, 7, 1), curbs: keep(all.curbs, 5, 0) };
 }
 
-/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, `bus`, red lanes, and `more`, other lines that the square lacks; `at`, the square's corner on the map, tells where New York's taxis don't park */
+/** @param b the unpacked bytes of a square; @param pave what tools/streets/pave.py knows about it: `old`, outlines of historic districts, and `setts`, roads of stone blocks, both in metres from the square's corner, `bus`, red lanes, `more`, other lines that the square lacks, and `drives`, streets that it has no lanes for (tools/streets/drives.mjs); `at`, the square's corner on the map, tells where New York's taxis don't park */
 export function streets(b, pave = {}) {
   const head = new DataView(b.buffer, b.byteOffset), ground = head.getUint32(0, true), edges = new Map(), out = surfaces(b.subarray(8, 8 + ground), edges, pave); return dressed(out, edges, unburied(lines(b.slice(8 + ground)), pave.at), pave);
 }
 /** Paint, wear, lanes, parked cars and lamps for surfaces that are there: the second half of streets(), which suburb-streets.js needs too. `all` holds marks and curbs as lines() gives them, `edges` the rims of the roads;
  *  `parked`: other stretches of curb for cars and lamps than those the lanes are read from; `extra`: more for the list of cars, as kind, x, y, turn, 0. */
 export function dressed(out, edges, all, pave = {}, parked, extra = []) {
-  const { marks, curbs } = apart(all), roads = ways(marks, curbs, out), along = kerbs(parked || curbs, edges, marks, pave.bus, pave.at); for (const v of extra) along.push(v);
+  const { marks, curbs } = apart(all), late = drives(pave.drives), roads = ways(marks, curbs, out, late), along = kerbs(late.length ? [parked || curbs, ...late.map(s => s.curbs)].flatMap(v => [...v]) : parked || curbs, edges, marks, pave.bus, pave.at, pave.stops); for (const v of extra) along.push(v);
   return Object.assign(out, paint(marks, edges, roads, curbs, among((pave.setts || []).map(p => p[0])), pave.bus, pave.more), { along: new Float32Array(along), ways: roads });
 }
 
@@ -168,7 +168,7 @@ function foot(edges, x, y) {
 
 const LONG = { [SEDAN]: 4.76, [SUV]: 4.9, [VAN]: 5.72, [TRUCK]: 7.24, [TAXI]: 4.9 }, HALF = { [SEDAN]: .92, [SUV]: .95, [VAN]: 1, [TRUCK]: 1.2, [TAXI]: .94 };   // metres: how long the cars of a kind are, and half as wide (car-shapes.js)
 /** Parked cars and lamps along the curbs. The city says where cars may park and how a street runs; which cars stand there, and how full a street is, is made up. tools/life/parked.mjs counts what is wrong with them. */
-function kerbs(curbs, edges, marks, bus = [], at_) {
+function kerbs(curbs, edges, marks, bus = [], at_, stops = []) {
   const away = (x, y) => at_ && outside(x + at_[0], y + at_[1]), cap = (v, a, b) => Math.max(a, Math.min(b, v));
   const buses = (x, y) => { for (let i = 0; i < bus.length; i += 4) { const dx = x - bus[i] / 10, dy = y - bus[i + 1] / 10, l = bus[i + 2] / 20; if (dx * dx + dy * dy > l * l + 4) continue; const a = bus[i + 3] / 256 * Math.PI; if (Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) < 1.9) return true; } return false; };   // no parking on a bus lane
   const O = [], taken = new Map(), key = (x, y) => Math.floor(x / 6) * 1000 + Math.floor(y / 6);
@@ -187,11 +187,13 @@ function kerbs(curbs, edges, marks, bus = [], at_) {
   for (let i = 0; i < curbs.length; i += 5) {
     const [mx, my, turn, long, flags] = curbs.slice(i, i + 5), ends = flags >> 5, ux = Math.cos(turn), uy = Math.sin(turn), x = mx - ux * long / 2, y = my - uy * long / 2, out = flags & 4 ? 1 : -1, nx = -uy * out, ny = ux * out, seed = chance(x, y);   // (nx, ny) points away from the road
     if (flags & 1) {
+      const bays = [], ahead = flags & 8 ? 1 : -1; for (let q = 0; q < stops.length; q += 2) { const dx = stops[q] / 10 - mx, dy = stops[q + 1] / 10 - my, s = dx * ux + dy * uy + long / 2, off = dx * nx + dy * ny; if (off > -1.5 && off < 4.5 && s > -30 && s < long + 30) bays.push([s - ahead * 11 - 16, s - ahead * 11 + 16]); }   // free for buses: from 27 m before a stop to 5 m behind it
       // How full: nearly all of the curb in and around Manhattan, about half of it far out. The gaps are what is left between cars, too short for one more, or now and then a free place.
       const far = away(mx, my), full = far || !at_ ? .58 + .34 * chance(y, x) : cap(.90 - cap((Math.hypot(mx + at_[0] + 2500, my + at_[1] - 500) - 4000) / 13000, 0, 1) * .42 + (chance(y, x) - .5) * .26, .3, .97), stop = long - (ends & 2 ? 1.2 + chance(y, x + 1) * 5 : .5); let at = ends & 1 ? 1.2 + seed * 5 : .3 + seed * .6;
       for (let k = 0; at < stop && k < 400; k++) {
         const r = chance(x + k * 3.7, y - k), cab = far ? 0 : at_ && Math.hypot(mx + at_[0] + 3000, my + at_[1] - 1500) < 6500 ? .022 : .006, kind = r < .27 ? SEDAN : r < .905 - cab ? SUV : r < .905 ? TAXI : r < .985 ? VAN : TRUCK, l = LONG[kind] / 2, half = HALF[kind], s = at + l, luck = chance(k + x, y); if (s + l > stop) { if (kind === SEDAN) break; at += .4; continue; }
         // It stands along the curb as it is there, not along the line of the whole block: measured at both axles.
+        const bay = bays.find(([a, b]) => s + l > a && s - l < b); if (bay) { at = Math.max(at + .4, bay[1]); continue; }
         let cx, cy, vx = ux, vy = uy; if (flags & 16) { const off = 2.8 + half; cx = x + ux * s - nx * off; cy = y + uy * s - ny * off; } else {
           const [a, b] = [-1.6, 1.6].map(t => { const px = x + ux * (s + t) - nx * 1.2, py = y + uy * (s + t) - ny * 1.2, f = foot(edges, px, py); return f && f[0] > 0 && f[0] < 3 && (f[1] - px) * nx + (f[2] - py) * ny > .7 * f[0] ? f : null; }), dx = a && b ? b[1] - a[1] : 0, dy = a && b ? b[2] - a[2] : 0, d = Math.hypot(dx, dy); if (d < 2.6 || d > 3.8 || Math.abs(dy * ux - dx * uy) > .13 * d) { at += 1.2; continue; }
           vx = dx / d; vy = dy / d; const off = half + .12 + .3 * luck * luck; cx = (a[1] + b[1]) / 2 + vy * out * off; cy = (a[2] + b[2]) / 2 - vx * out * off; }
