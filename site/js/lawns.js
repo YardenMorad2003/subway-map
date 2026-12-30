@@ -13,7 +13,7 @@ import { FALLEN } from './litter.js';
 import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
 import { Island } from './island.js';
-import { AIR, OPEN as SKYLIGHT } from './light.js';
+import { AIR, OPEN as SKYLIGHT, few } from './light.js';
 import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
@@ -94,7 +94,7 @@ const SURFACE = `
 
 /** What city.js adds to the land, the parks and the piers: near the camera, a surface instead of the blurred photo. `kind` is one of the three above. */
 export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
-    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
+    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)) * (1. - keen * smoothstep(60., 110., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); vec3 made = lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen);
       if (uBeyond > .5) made = mix(graded(found, .42, 1.35, .75) * .66 * mix(1., grit(0, p / 2.6), .5) * mix(1., grit(1, p / 13.), .4), made, max(.3, smoothstep(.25, .6, greenness(seen))));   // outside the city streets are only in the photo
       found = mix(found, made, k); } }
@@ -335,7 +335,7 @@ export class Lawns {
   kind(q) {
     if (this.kinds[q]) return this.kinds[q]; const look = material(q, this.uniforms), cast = material(q, this.uniforms, true), make = (fine, most) => {
       const s = shape(q, fine), g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal', 'tint', 'leaf']) g.setAttribute(a, s[a]); g.attributes.tint.normalized = true; g.setIndex(s.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.instanceCount = 0;
-      const m = new THREE.Mesh(g, look); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = q !== FLOWERS && q !== FERN; m.customDepthMaterial = cast; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
+      const m = new THREE.Mesh(g, look); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = q !== FLOWERS && q !== FERN; m.customDepthMaterial = cast; this.object.add(m); if (!this.small && m.castShadow) { const p = s.position.array; let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); few.add(m, ['spot', 0, 1], top < 2.2); } return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
     }; return this.kinds[q] = { near: make(true, NEARBY), far: make(false, FURTHER) };
   }
 

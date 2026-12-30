@@ -9,7 +9,7 @@ from multiprocessing import Pool
 import cv2, numpy as np, shapely
 from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'icons')); from fold import unfolded
-WORK, SITE = sys.argv[1:3]; KX, KY, Z, N, G, HIGH, C, FIT, AT = 84478, 111049, 19, 2 ** 19 * 256, .4, 30, 500, 2., np.arange(-.5, .5001, .01); cv2.setNumThreads(1)
+WORK, SITE = sys.argv[1:3]; KX, KY, Z, N, G, HIGH, C, FIT, FLY, AT = 84478, 111049, 19, 2 ** 19 * 256, .4, 30, 500, 2., 4500, np.arange(-.5, .5001, .01); cv2.setNumThreads(1)
 PHOTO = 'https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile/%d/%d/%d'
 # Not there yet in the spring of 2020: the photo shows a car park, earth or cranes. Seen by eye in the state's photo; they get a plain roof, as in sites.py.
 LATER = ('Singh Tower', 'Bisby at Newport', 'Iconiq 777', 'RVR at Xchange', '55 Hudson Street', 'The Hendrix', '88 Regent Street', 'Stevens residence tower', 'Journal Squared 3', 'Journal Square tower', 'Journal Square Lofts', 'Vantage, second tower')
@@ -73,7 +73,7 @@ def agreed(near):
     for i in range(len(P)):
         D = P[i] - P; d = (D ** 2).sum(1); T = np.zeros((n, n), np.float32); s = 0
         for j in np.where(d < (2.4 * near) ** 2)[0]:
-            w = math.exp(-d[j] / 2 / near ** 2) * min(H[j], 120) / 120; a, b = (int(round(q / 4500 / .01)) for q in D[j]); s += w; T[max(0, a):n + a, max(0, b):n + b] += w * M[j, max(0, -a):n - a, max(0, -b):n - b]
+            w = math.exp(-d[j] / 2 / near ** 2) * min(H[j], 120) / 120; a, b = (int(round(q / FLY / .01)) for q in D[j]); s += w; T[max(0, a):n + a, max(0, b):n + b] += w * M[j, max(0, -a):n - a, max(0, -b):n - b]
         T /= s; k = T.argmax(); out[i] = AT[k // n], AT[k % n], T.max()
     return out
 if __name__ == '__main__':
@@ -86,14 +86,14 @@ if __name__ == '__main__':
     with Pool(3) as p: near, wide, far = p.map(agreed, (150, 300, 500))
     # The points below the plane, from the houses that agree with their neighbours; then every house takes the one that fits it best.
     def at(i, v): a, b = (int(round((q + .5) * 100)) for q in v); return M[i][max(0, a - 2):a + 3, max(0, b - 2):b + 3].max() if max(abs(v[0]), abs(v[1])) < .49 else -1
-    sure = [i for i in range(len(B)) if abs(near[i, :2] - wide[i, :2]).max() < .035 and near[i, 2] > 1.9 and at(i, near[i, :2]) > 2]; Q = np.array([P[i] - 4500 * near[i, :2] for i in sure]); points = []
+    sure = [i for i in range(len(B)) if abs(near[i, :2] - wide[i, :2]).max() < .035 and near[i, 2] > 1.9 and at(i, near[i, :2]) > 2]; Q = np.array([P[i] - FLY * near[i, :2] for i in sure]); points = []
     while len(Q):
         n = ((Q[:, None] - Q[None]) ** 2).sum(-1) < 130 ** 2; k = n.sum(1).argmax()
         if n[k].sum() < 3: break
         points.append((np.median(Q[n[k]], 0), int(n[k].sum()))); Q = Q[~n[k]]
     print(len(points), 'points below the plane'); out = collections.defaultdict(list); moved = []
     for i, (name, x, y, h, L) in enumerate(B):
-        c = [(at(i, v) + .6 * sum(math.exp(-((P[j] - P[i]) ** 2).sum() / 2 / 250 ** 2) * at(j, (P[j] - q) / 4500) for j in np.where(((P - P[i]) ** 2).sum(1) < 600 ** 2)[0] if j != i) / 3, at(i, v), v) for q, _ in points for v in [(P[i] - q) / 4500] if abs(v).max() < .49]
+        c = [(at(i, v) + .6 * sum(math.exp(-((P[j] - P[i]) ** 2).sum() / 2 / 250 ** 2) * at(j, (P[j] - q) / FLY) for j in np.where(((P - P[i]) ** 2).sum(1) < 600 ** 2)[0] if j != i) / 3, at(i, v), v) for q, _ in points for v in [(P[i] - q) / FLY] if abs(v).max() < .49]
         if not c: continue
         _, fit, v = max(c, key=lambda c: c[0]); moved.append((i, v, fit))
         new = name.startswith(LATER)
