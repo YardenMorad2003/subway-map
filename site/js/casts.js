@@ -26,7 +26,12 @@ export function walls({ nu, nw, W, H, put: place }, step) {
   }
   return out;
 }
-const broad = (v, at, n) => { let low = 1e9, high = -1e9, size = 0; for (let i = 0, a = at + n * 3 - 3; i < n; i++) { const b = at + i * 3; low = Math.min(low, v[b + 2]); high = Math.max(high, v[b + 2]); size += v[a] * v[b + 1] - v[b] * v[a + 1]; a = b; } return high - low < 40 && Math.abs(size) > 80 * 400; };
+/** Whether a face of a style behind the ground floors counts from afar: parapets and small things on roofs stand there, but the glass of many towers too. Its corners are in steps of 5 cm. */
+const broad = (v, at, n) => {
+  let low = 1e9, high = -1e9, left = 1e9, right = -1e9, front = 1e9, back = -1e9, X = 0, Y = 0, Z = 0; for (let i = 0, a = at + n * 3 - 3; i < n; i++) {
+    const b = at + i * 3, x = v[b], y = v[b + 1], z = v[b + 2]; low = Math.min(low, z); high = Math.max(high, z); left = Math.min(left, x); right = Math.max(right, x); front = Math.min(front, y); back = Math.max(back, y); X += v[a + 1] * z - y * v[a + 2]; Y += v[a + 2] * x - z * v[a]; Z += v[a] * y - x * v[a + 1]; a = b;
+  } const size = Math.hypot(X, Y, Z) / 800, long = Math.hypot(right - left, back - front, high - low) / 20; return high - low < 40 ? Math.abs(Z) > 80 * 400 : size > 40 && size > 2 * long;
+};
 /** Goes through the buildings of icons.json: each({ ox, oy, tall, F, faces, feet, k }), with `F` and `faces` as grid() wants them and the style of each face as its last number; `feet`: how many metres of its walls stand on the ground. From style `last` on come parapets and small things on roofs, which nobody misses from afar, but also the roofs of newer buildings, which the photo does not show yet: what is level there and larger than 40 m2 counts as a roof. */
 export function houses(list, v, last, each) {
   let at = 0, F = new Float64Array(9e3);
