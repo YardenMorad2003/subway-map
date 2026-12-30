@@ -13,11 +13,14 @@ const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are n
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; };
 /** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.18, .12, .05, .38) };   // uSky, uSkyAt: see SHARE
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uWeather: vec(0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.18, .12, .05, .38) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
-  uniform vec4 uAir, uAirSun, uCloud, uDeep; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  uniform vec4 uAir, uAirSun, uCloud, uDeep, uWeather; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  // The weather of the moment, see weather.js. snowOn(): how much snow lies on a surface at a place, up being 1 for level ground; it comes in patches first. wetOn(): how much darker rain makes it.
+  float snowOn(vec3 w, float up) { if (uWeather.z <= 0.) return 0.; vec2 p = w.xz; float n = .5 + (1. - smoothstep(150., 700., distance(w, cameraPosition))) * (.13 * sin(p.x * .61 + 1.7 * sin(p.y * .43)) + .12 * sin(p.y * 1.13 + 1.3 * sin(p.x * .87 + 1.)) + .07 * sin(p.x * 3.1 + p.y * 2.3)); return smoothstep(n * .85, n * .85 + .30, uWeather.z * 1.15) * min(uWeather.z * 2.5, 1.) * smoothstep(.45, .85, up); }
+  float wetOn(float up) { return 1. - uWeather.y * mix(.10, .34, clamp(up, 0., 1.)); }
   // The shade of clouds, seen from the air: how much of the sun reaches a place, a little over 1 in the clear and down to half under the middle of a cloud. The clouds are made up: soft heaps one to two kilometres wide, 700 m up, drifting the way the sky's clouds do. uCloud: where they have drifted to, and how strong (0 in the street, on phones and at night).
   float cloudSun(vec3 w) {
     if (uCloud.z <= 0.) return 1.; vec2 p = (w.xz - uSunWay.xz / max(uSunWay.y, .12) * (700. - w.y)) / 900. + uCloud.xy;
@@ -91,6 +94,10 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
           if (uAirFrom.y > 0.) irradiance += vec3(4.6, 4.0, 5.6) * (1. + 1.6 * uAirFrom.z) * screensAt(here.xz) * exp(-max(here.y - 6., 0.) / (46. + 60. * uAirFrom.z)) * (1.8 - .9 * abs(face.y));   // Times Square, in the light of its screens
         } }
     #endif\n` + C.lights_fragment_end;
+  // Rain darkens what it falls on, snow lies on what looks up.
+  C.lights_lambert_fragment += `\n#if defined( USE_FOG )
+      if (uWeather.y > 0. || uWeather.z > 0.) { float up_ = (normal * mat3(viewMatrix)).y; vec3 at_ = cameraPosition - vViewPosition * mat3(viewMatrix); vec3 own_ = material.diffuseColor; float leaf_ = step(own_.r * 1.08, own_.g) * step(own_.b * 1.3, own_.g); material.diffuseColor = mix(own_ * wetOn(up_), vec3(.80, .82, .85) * (1. - .62 * uAirFrom.y), snowOn(at_, up_) * (1. - .55 * leaf_)); }
+    #endif\n`;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
   put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
@@ -99,8 +106,8 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', 'uWeather', ...(k === 'lambert' ? ['uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep', 'uWeather']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
