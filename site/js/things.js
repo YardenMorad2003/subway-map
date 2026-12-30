@@ -246,6 +246,9 @@ export class Things {
         }
       }
     }
+    for (const [X, y, turn] of this.fences || []) {   // barriers of the open streets, which come and go with the hours (life-moves.js)
+      const Z = -y, d = Math.sqrt((X - p.x) ** 2 + (Z - p.z) ** 2 + high), far = REACH[CROWD] * scale; if (d > far || !this.sees(planes, X, Z, 9 + d * .04)) continue; const k = this.kinds[CROWD]; if (!k) { this.kind(CROWD); break; } const x = X - ox, z = Z - oz, low = turn + LOW - .1681469;
+      add(d < CLOSE[CROWD] * scale ? k.near : k.far, CROWD, x, z, low, 0, Math.round(255 * Math.min(1, (far - d) / (far * .14)))); if (d < shade * 2) add(k.cast, CROWD, x, z, low, 0, 255); }
     for (const k of this.kinds) if (k) { faces += k.near.n * k.near.faces + k.far.n * k.far.faces + (k.best ? k.best.n * k.best.faces : 0); }
     for (let o = 0; o < kept; o += 4) { const kind = late[o], c = this.cells.get(late[o + 2] + '_' + late[o + 3]), q = late[o + 1], x = c.i * CELL + c.spot[q * 3], z = -c.j * CELL + c.spot[q * 3 + 1]; if (p.y > STREET || (x - p.x) ** 2 + (z - p.z) ** 2 < shade * shade) add(this.kinds[kind].cast, kind, x - ox, z - oz, c.spot[q * 3 + 2], c.seed[q], 255); }
     return faces;
