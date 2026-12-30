@@ -3,7 +3,7 @@
 // A shadow map keeps the walls that face away from the sun (BackSide). Such a wall may as well reach down to the ground: what it adds there lies inside the house, where all is dark anyway. So the heights of a house in steps of a few metres, along its own walls, say enough: wherever a step stands well above the next one there is a wall, and roofs don't matter.
 import { SECTORS, boxOf, sector } from './bytes.js';
 
-const SIDE = 4, STEP = 6, UNIT = .1, CELL = 2000;
+const SIDE = 4, STEP = 6, UNIT = .1;
 /** The heights of one building in squares of about `side` metres, along most of its edges, or null. `F`: corners of its faces, x, y, z over and over; `faces`: [where a face begins, how many corners, its way nx, ny, nz (of any length), whether it is level, that length]. `H` holds the heights with an empty row all around, `by` which face each comes from; put(u, w) says where a place counted in squares lies. */
 export function grid(F, faces, side, by2 = 1) {
   const turns = new Float64Array(90); for (const [from, n, , ny, , flat] of faces) if (flat) for (let i = 0; i < n; i++) { const a = (from + i) * 3, b = (from + (i + 1) % n) * 3, x = F[b] - F[a], z = F[b + 2] - F[a + 2], l = Math.hypot(x, z); if (l > 2) turns[Math.floor((Math.atan2(z, x) * 180 / Math.PI + 360) % 90)] += l; }
@@ -45,9 +45,9 @@ export function houses(list, v, last, each) {
     each({ ox, oy, tall, F, faces, feet, k });
   });
 }
-/** The shadow shapes of all buildings of icons.json, joined into squares of 2 km: [{ position (whole numbers in steps of `unit` metres from `at`), index, starts: where in it each sector begins (see facing() in bytes.js) and, as the last, what is drawn whatever the sun does, box }]. What stands on legs, such as a bridge or a crane, keeps its own faces. */
+/** The shadow shapes of all buildings of icons.json, joined into squares of 1 km, the rougher ones of 2 km: [{ position (whole numbers in steps of `unit` metres from `at`), index, starts: where in it each sector begins (see facing() in bytes.js) and, as the last, what is drawn whatever the sun does, box }]. What stands on legs, such as a bridge or a crane, keeps its own faces. */
 export function casts(list, v, last, side = SIDE, step = STEP) {
-  const squares = new Map(); houses(list, v, last, ({ ox, oy, tall, F, faces, feet }) => {
+  const CELL = side > SIDE ? 2000 : 1000, squares = new Map(); houses(list, v, last, ({ ox, oy, tall, F, faces, feet }) => {
     const g = grid(F, faces, side), w = g ? walls(g, step) : []; let round = 0; for (let i = 0; i < w.length; i += 6) round += Math.hypot(w[i] - w[i + 2], w[i + 1] - w[i + 3]) * (w[i + 4] < tall * .5 ? .5 : 1);
     const k = Math.floor(ox / CELL) + '_' + Math.floor(-oy / CELL); let s = squares.get(k); if (!s) squares.set(k, s = { x: (Math.floor(ox / CELL) + .5) * CELL, z: (Math.floor(-oy / CELL) + .5) * CELL, corners: new Map(), P: [], I: Array.from({ length: SECTORS + 1 }, () => []) });
     const corner = (x, y, z) => { const a = Math.max(-32767, Math.min(32767, Math.round((x - s.x) / UNIT))), b = Math.round(y / UNIT), c = Math.max(-32767, Math.min(32767, Math.round((z - s.z) / UNIT))), k = ((a + 32768) * 65536 + c + 32768) * 32768 + b; let i = s.corners.get(k); if (i === undefined) { s.corners.set(k, i = s.P.length / 4); s.P.push(a, b, c, 0); } return i; };
