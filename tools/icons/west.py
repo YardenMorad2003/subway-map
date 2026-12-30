@@ -61,7 +61,7 @@ def vessel():
 
 
 def spiral():
-    b = Building('The Spiral (66 Hudson Boulevard)', *place(40.7552, -73.9997), GRID); glass = style('spiral', '3e4142', '2b2f30', '363a3b', bay=1.52, floor=4.1, x=(.04, .96), y=(.16, .98), shine=.25, gloss=.6, vary=.25); plants = style('spiral terraces', '59674b', kind='solid'); c = np.array([-4183.9, 2802.6]) - (b.x, b.y); u, v = b.R @ c
+    b = Building('The Spiral (66 Hudson Boulevard)', *place(40.7552, -73.9997), GRID); glass = style('spiral', '3e4142', '2b2f30', '363a3b', bay=1.52, floor=4.1, x=(.04, .96), y=(.16, .98), shine=.25, gloss=.6, vary=.25); plants = style('spiral terraces', '6c7065', kind='solid'); c = np.array([-4183.9, 2802.6]) - (b.x, b.y); u, v = b.R @ c
     b.box(u, v, 93.4, 53.8, 0, 32, glass, plants); full, cut = (91., 51.), 6.2; floors = np.arange(32, 312, 8.)   # the terraces climb once around the tower, one at every floor; how they are spaced is read from pictures
     W, D = full; sides = [((W / 2, D / 2), (-W / 2, D / 2)), ((-W / 2, D / 2), (-W / 2, -D / 2)), ((-W / 2, -D / 2), (W / 2, -D / 2)), ((W / 2, -D / 2), (W / 2, D / 2))]; span = np.cumsum([0, 1, .7, 1, .7]) / 3.4
     for z in floors:
