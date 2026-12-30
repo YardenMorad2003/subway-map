@@ -168,8 +168,8 @@ export function lanes(b) {
   return out;
 }
 
-/** The middle lines of a square's streets in the form of lanes() in street-walls.js, which finds the fronts of houses by them: [x0, y0, x1, y1, class] over and over, the class by how wide the street is (0: 7.5 m to the curb, 1: 6 m, 2: 4.6 m). */
+/** The middle lines of a square's streets in the form of lanes() in street-walls.js, which finds the fronts of houses by them: [x0, y0, x1, y1, class] over and over, the class by how wide the street is (0: 7.5 m to the curb, 1: 6 m, 2: 4.6 m; 8: a highway, onto which only shops look). */
 export function middles(b) {
-  const out = []; for (const s of read(b).streets) { if (s.sort >= FAST) continue; const p = s.p, k = s.wide > 13.5 ? 0 : s.wide > 10.8 ? 1 : 2; for (let i = 0; i + 3 < p.length; i += 2) out.push(p[i], p[i + 1], p[i + 2], p[i + 3], k); }
+  const out = []; for (const s of read(b).streets) { const p = s.p, k = s.sort >= FAST ? 8 : s.wide > 13.5 ? 0 : s.wide > 10.8 ? 1 : 2; for (let i = 0; i + 3 < p.length; i += 2) out.push(p[i], p[i + 1], p[i + 2], p[i + 3], k); }
   return new Float32Array(out);
 }

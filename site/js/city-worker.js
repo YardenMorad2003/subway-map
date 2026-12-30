@@ -22,7 +22,8 @@ import { spared } from './famous-list.js';
 import { yards } from './yards.js';
 import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
-import { fronts as raisedFronts, raised as built, scanned } from './scanned.js';
+import { fronts as raisedFronts, pylon, raised as built, scanned } from './scanned.js';
+import { onRoof, stepped } from './flat-roofs.js';
 import { SHOPS, PLACE, Streets, brick, curbs, dressed, level, steep, towards } from './street-walls.js';
 
 /** A growing list, and in the end a copy of just what it holds. */
@@ -60,11 +61,13 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
   const lone = k => !rowed[k] && Math.abs(Math.abs(area(outlines[k])) - 130) < 90, usually = tiled && list.filter((b, k) => lone(k)).map(b => b[0] / 10).sort((a, b) => a - b), most = tiled && Math.max(9.5, 1.6 * (usually[usually.length >> 1] || 0));   // a small house that stands alone and is far taller than its neighbours was measured with the tree above it
   list.forEach((b, k) => {
     let h = tiled && lone(k) ? Math.min(b[0] / 10, most) : b[0] / 10, r = ring(b, 2), n = r.length / 2; const low = (b[1] || 0) / 10; if (n < 3 || h < 1) return;
-    const whole = scan?.[k]?.whole, before = whole && scan[k].fronts?.length && r.slice(); if (whole) h = whole; let [X0, Y0] = r; const seen = scan?.[k] && !whole ? built(r, scan[k], scatter(r[0], r[1])) : null; if (seen) { r = seen.main.ring; n = 4; h = (seen.main.eaves + seen.main.high) / 2; }   // the main block takes the place of the outline
+    const on = scan?.tops?.[k], whole = on ? on.roof : scan?.[k]?.whole, before = whole && (on || scan[k].fronts?.length) && r.slice(), lifted = before && scan[k]?.fronts || []; if (whole) h = whole; let [X0, Y0] = r; const seen = scan?.[k] && !whole ? built(r, scan[k], scatter(r[0], r[1])) : null; if (seen) { r = seen.main.ring; n = 4; h = (seen.main.eaves + seen.main.high) / 2; }   // the main block takes the place of the outline
     if (area(r) < 0) { for (let i = 0, j = n - 1; i < j; i++, j--) for (const o of [0, 1]) { const t = r[i * 2 + o]; r[i * 2 + o] = r[j * 2 + o]; r[j * 2 + o] = t; } }
     if (!seen) [X0, Y0] = r;   // its colours and all else that chance decides hang on this corner
+    const wings = on && whole ? stepped(before, on, h, scatter(X0, Y0)) : null; if (wings) { r = wings.ring; n = r.length / 2; }   // a large flat roof: what the scan saw on it, and the outline without its lower wings
+    const wall = q => wings ? wings.from.indexOf(q) : area(before) < 0 ? (2 * n - 2 - q) % n : q;   // which wall of `r` that one of the outline is now
     if (tiled) { const q = (h > 18 ? 0 : h > 13 || Math.abs(area(r)) > 250 ? 9 : 18) + third(X0) + third(Y0) * 3; I = parts[q]; R = lids ? lids[q] : I; }
-    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(X0, Y0), facts = street ? street.facts[k] : 0, town = street && (!street.only || facts & 4), faced = along && town && !low && h > 2.4 ? along.of(r, facts & 4, street.only && facts & 4 && Math.abs(area(r)) > 1500 ? 110 : undefined) : doors && !low && h > 2.4 && Math.abs(area(r)) > 45 ? towards(r, doors[k >> 1] >> (k & 1) * 4 & 15) : null, suited = town ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(X0 + 3, Y0), scatter(Y0, X0 + 7), !!street.only) : null, at = suited ? among(suited, scatter(Y0, X0)) : sure ? own[k] : likely(X0, Y0, h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(Y0, X0 + 7));
+    const q = P.length / 3, tone = axis(r.filter((_, i) => i % 2 < 1), r.filter((_, i) => i % 2)) * 255, seed = scatter(X0, Y0), facts = street ? street.facts[k] : 0, town = street && (!street.only || facts & 4), faced = along && town && !low && h > 2.4 ? along.of(r, facts & 4, street.only && facts & 4 && Math.abs(area(r)) > 1500 ? 110 : undefined, facts & 4 && lifted.length ? new Set(lifted.filter(g => g.deep < 9).map(g => wall(g.edge))) : null) : doors && !low && h > 2.4 && Math.abs(area(r)) > 45 ? towards(r, doors[k >> 1] >> (k & 1) * 4 & 15) : null, suited = town ? dressed(facts, h, Math.abs(area(r)), faced?.wide, street.brick, scatter(X0 + 3, Y0), scatter(Y0, X0 + 7), !!street.only) : null, at = suited ? among(suited, scatter(Y0, X0)) : sure ? own[k] : likely(X0, Y0, h, Math.abs(area(r)), tiled && !rowed[k]), style = suited ? suited[1] : usual(looks.palette[at]?.[3] ?? 0, h, scatter(Y0, X0 + 7));
     own_ = tiled && h < 13 ? sided(at, X0, Y0, Math.abs(area(r))) : null;
     const size = Math.abs(area(r)), slant = facts && steep(facts) && size < 240, house = (looks.palette[at]?.[3] === HOUSE || slant && suited) && h < 13 && !rowed?.[k], sign = tops ? tops[k] >> 5 : 0, hue = hues && tops ? hues[tops[k] & 31] : null, even = town && level(facts, h, size) || sign === 3 && h > 7 && !slant || hue && size > 45 && hue[0] + hue[1] + hue[2] > 520, /* white is a coat on a flat roof */ roof = seen ? seen.main.flat && !seen.parts.length ? null : { eaves: seen.main.eaves, lid: seen.main.flat, slopes: seen.slopes, gables: seen.gables, bits: seen.bits } : tiled && !few && house && !even && !whole ? pitched(r, h, seed, sign, size) : null;
     const gable = !roof && (!tiled || few) && house && n === 4 && h > 4.5, top = roof ? roof.eaves : gable ? h * .7 : h;
@@ -74,8 +77,8 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     }
     const spot = [Math.round(X0 - ox), Math.round(oy - Y0)]; if (fine && !low) fill(fine, r.filter((_, i) => i % 2 < 1).map(v => v * 10), r.filter((_, i) => i % 2).map(v => v * 10), top * 10);
     if (along && town) { const p = own_ || looks.palette[at], g = .93 + seed * .14, kind = p[3], rgb = [0, 1, 2].map(q => Math.floor(Math.min(255, p[q] * g))), all = (r, n, top, faced) => { for (let i = 0; i < n; i++) { const e = (i + 1) % n, f = faced?.[i] || 0; walls.push(r[i * 2], r[i * 2 + 1], r[e * 2], r[e * 2 + 1], top, kind + style / 32, Math.floor(seed * 255), f, ...spot, ...rgb, k); } }; all(r, n, top, faced?.walls); if (seen) for (const p of seen.parts) if (p.walls) all(p.ring, 4, p.eaves, p.walls); }
-    const apart = (i, r, n, top, place) => {   // a wall that differs from its neighbours has corners of its own
-      const o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, 0, z, x, top, z); paint(W, L, at, tone, 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    const apart = (i, r, n, top, place, low = 0) => {   // a wall that differs from its neighbours has corners of its own
+      const o = P.length / 3; for (const [e, way] of [[i, 1], [(i + 1) % n, 7]]) { const x = r[e * 2] - ox, z = -(r[e * 2 + 1] - oy); A.push(...spot, ...spot); P.push(x, low, z, x, top, z); paint(W, L, at, tone, low ? 255 : 0, seed, way, style, place); paint(W, L, at, tone, 255, seed, way, style, place); } I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
     };
     const mark = i => PLACE[faced.walls[i]]; if (faced && along && town) for (let i = 0; i < n; i++) apart(i, r, n, top, mark(i));
     else {
@@ -87,6 +90,7 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
       if (faced) for (let i = 0; i < n; i++) if (faced.walls[i]) apart(i, r, n, top, mark(i));
     }
     if (seen) for (const p of seen.parts) for (let i = 0; i < 4; i++) if (p.open[i]) apart(i, p.ring, 4, p.eaves, PLACE[p.walls?.[i] || 0]);
+    if (wings) for (const p of wings.wings) for (let i = 0, m = p.ring.length / 2; i < m; i++) apart(i, p.ring, m, p.top, PLACE[0], p.low);
     if (gable) {   // a pitched roof, its ridge along the longer side
       const c = i => [r[i * 2 % 8] - ox, r[i * 2 % 8 + 1] - oy], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), s = len(c(0), c(1)) > len(c(1), c(2)) ? 1 : 0, mid = i => { const a = c(i), b = c(i + 1); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }, v = i => q + ((i % 4) * 2) + 1, e = q + 8;
       for (const m of [mid(s), mid(s + 2)]) { A.push(...spot); P.push(m[0], h, -m[1]); paint(W, L, at, tone, 255, seed, 4, style); }
@@ -97,10 +101,12 @@ function buildings(list, ox, oy, known, tiled = false, few = false, tops = null,
     const coat = hue || tile(roof, seed), shade = .94 + .12 * scatter(Y0, X0), put = (x, y, z, tint = coat) => { A.push(...spot); P.push(x - ox, z, oy - y); W.push(Math.min(255, tint[0] * shade), Math.min(255, tint[1] * shade), Math.min(255, tint[2] * shade), SHINGLE * 16); L.push(tone, 255, seed * 255, style * 6); return P.length / 3 - 1; };
     if (!roof || roof.lid) { const o = P.length / 3; for (let i = 0; i < n; i++) put(r[i * 2], r[i * 2 + 1], top); for (const t of n === 4 ? SQUARE : earcut(r)) R.push(o + t); }
     if (roof) for (const [a, b, c, d, e, f, hip] of roof.slopes) { const A = put(...a), B = put(...b), C = put(...c), D = put(...d), E = put(...e), F = put(...f); R.push(A, B, F, A, F, E, C, D, E, C, E, F); if (hip) R.push(D, A, E, B, C, F); }
-    const front = before && raisedFronts(before, scan[k].fronts, h, seed, q => (facts & 4) > 0 && faced?.walls[area(before) < 0 ? (2 * n - 2 - q) % n : q] === SHOPS);   // what stands above the edge of a flat roof
+    const front = lifted.length ? raisedFronts(before, lifted, h, seed, q => (facts & 4) > 0 && faced?.walls[wall(q)] === SHOPS) : null;   // what stands above the edge of a flat roof
     if (roof || front) for (const g of (roof || front).gables) { const o = P.length / 3; g.forEach(([x, y, z], i) => { A.push(...spot); P.push(x - ox, z, oy - y); paint(W, L, at, tone, 255, seed, [1, 7, 4][i], style); }); I.push(o, o + 1, o + 2); }
-    if (front) for (const [corners, faces, rgb] of front.bits) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) R.push(o + v); }
-    if (!bare || seen) for (const [corners, faces, rgb] of bare ? seen.bits : roof ? seen?.main.flat ? [...roof.bits, ...machines(r, top, seed, size)] : roof.bits : machines(r, top, seed, size)) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) R.push(o + v); }
+    const post = !few && faced?.post && size > 500 && h < 14 ? pylon(faced.post, Math.round(faced.wide / 9), seed) : null; if (front) for (const [corners, faces, rgb] of front.bits) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) R.push(o + v); }
+    if (wings) for (const p of wings.wings) { const o = P.length / 3; for (let i = 0; i < p.ring.length; i += 2) put(p.ring[i], p.ring[i + 1], p.top); for (const t of earcut(p.ring)) R.push(o + t); }
+    if (!bare || seen || wings) for (const [corners, faces, rgb] of wings ? wings.bits : bare ? seen.bits : roof ? seen?.main.flat ? [...roof.bits, ...machines(r, top, seed, size)] : roof.bits : machines(r, top, seed, size)) { const o = P.length / 3; for (const c of corners) put(...c, rgb || coat); for (const v of faces) R.push(o + v); }
+    if (post) { spot[0] = Math.round(faced.post[0] - ox); spot[1] = Math.round(oy - faced.post[1]); for (const [corners, faces, rgb] of post) { const o = P.length / 3; for (const c of corners) put(...c, rgb); for (const v of faces) R.push(o + v); } }   // last, as it stands on ground of its own
   });
   if (along) keep(street.cell + '_m', new Float32Array(walls));
   const out = { position: P.done(), wall: W.done(), look: L.done(), spot: A.done() }; if (!tiled) return { ...out, index: I.done() };
@@ -211,7 +217,7 @@ async function colours(file, cell, url) { const all = file && await load(file).c
 async function doorsOf(file, cell) { const own = file && (await load(file).catch(() => null))?.[cell]; return own ? unzip(own) : file ? new Uint8Array(0) : null; }
 
 /** What the laser scan says of the houses of a square, from site/data/q/. */
-async function shapesOf(file, cell, url) { const own = file && (await load(file).catch(() => null))?.[large(url) ? cell + 'f' : cell]; return own ? scanned(await unzip(own)) : null; }
+async function shapesOf(file, cell, url) { const all = file && await load(file).catch(() => null), key = large(url) ? cell + 'f' : cell, own = all?.[key]; if (!own) return null; const shapes = scanned(await unzip(own)), more = all[key + 't'] && onRoof(await unzip(all[key + 't'])); if (more?.length === shapes.length) shapes.tops = more; return shapes; }
 
 /** Triangles made ahead of time, for the one file that needs them, see cut.js. */
 async function cuts(url) { if (!/wide\.json$/.test(url)) return null; const all = await fetch(url.replace('.json', '-cut.json')).then(r => r.ok ? r.json() : null).catch(() => null); for (const k in all) all[k] = await unzip(all[k]); return all; }

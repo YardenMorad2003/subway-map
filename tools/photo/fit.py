@@ -25,6 +25,19 @@ def shapes(b, who):
     B, A = b[at:at + 6 * nb].reshape(6, nb)[:, of(many)], b[at + 6 * nb:].reshape(4, na)[:, of(adds)]; return np.array([len(who), B.shape[1], A.shape[1]], '<u4').tobytes() + heads[who].tobytes() + B.tobytes() + A.tobytes()
 
 
+def roofs(b, who):
+    """What stands on the large flat roofs of the houses `who`; tools/suburbs/roof-tops.mjs describes the bytes."""
+    own, k, at = {}, 0, 4
+    while at < len(b):
+        gap = int(b[at]); at += 1; k += gap
+        if gap < 255: long = 4 + 6 * int(b[at:at + 3].astype(int).sum()); own[k] = b[at:at + long].tobytes(); at += long; k += 1
+    out, gap = np.array([len(who)], '<u4').tobytes(), 0
+    for k in who:
+        if k in own: out += b'\xff' * (gap // 255) + bytes([gap % 255]) + own[k]; gap = 0
+        else: gap += 1
+    return out
+
+
 def drop(site, kind, stay):
     """`stay`: for each square how many houses it had, and which of them are still there, by number. How many lists changed."""
     tail, many = 'f' if kind == 'f' else '', 0
@@ -35,6 +48,9 @@ def drop(site, kind, stay):
             if k + tail not in all: continue
             b = raw(all[k + tail]); own = '/q/' in f
             if (int.from_bytes(b[:4].tobytes(), 'little') if own else len(b)) == had: all[k + tail] = packed(shapes(b, np.asarray(who, int)) if own else b[who].tobytes()); new += 1
+            if own and k + tail + 't' in all:
+                b = raw(all[k + tail + 't'])
+                if int.from_bytes(b[:4].tobytes(), 'little') == had: all[k + tail + 't'] = packed(roofs(b, np.asarray(who, int))); new += 1
         if new: json.dump(all, open(f, 'w'), separators=(',', ':')); many += new
     return many
 

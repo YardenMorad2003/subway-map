@@ -35,3 +35,11 @@ test('the files fit the houses', { skip: !fs.existsSync(new URL('../site/data/q'
   for (const f of index.q.slice(0, 6)) { const q = json(`q/${f}.json`), m = json(`m/${f}.json`); for (const cell of Object.keys(q).filter(c => !c.endsWith('f')).slice(0, 4)) { const list = scanned(await unzip(q[cell])), b = await unzip(m[cell]), [boxes, shapes] = new Uint32Array(b.slice(0, 12).buffer); assert.equal(list.length, boxes + shapes, `${cell}: the houses have changed, run tools/suburbs/roof-scan.py and roof-shapes.mjs again`); all += list.length; told += list.filter(Boolean).length; } }
   assert.ok(told > all * .5, `${told} of ${all}`);
 });
+test('the worker builds whole squares of suburbs, with shops, scan and all', async () => {
+  const D = new URL('../site/data/', import.meta.url).pathname; let done; globalThis.onmessage = null; globalThis.postMessage = m => done(m); globalThis.fetch = async u => ({ ok: fs.existsSync(u), json: async () => JSON.parse(fs.readFileSync(u)), arrayBuffer: async () => fs.readFileSync(u).buffer }); await import('../site/js/city-worker.js');
+  for (const [i, j] of [[-8, 14], [-6, 12], [-7, -4], [18, -1]]) for (const scan of [true, false]) {
+    const f = (d, n) => { const p = `${D}${d}/${Math.floor(i / n)}_${Math.floor(j / n)}.json`; return fs.existsSync(p) ? p : undefined; }, cell = `${i}_${j}`, facts = `${D}w/f_${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`;
+    const m = await new Promise(r => { done = r; globalThis.onmessage({ data: { id: 1, looks: D + 'looks.json', kind: 'packed', url: f('m', 6), cell, by: cell, ox: i * 2000, oy: j * 2000, tops: f('r', 24), facts: fs.existsSync(facts) ? facts : undefined, streets: f('w', 6), doors: f('e', 24), shapes: scan ? f('q', 6) : undefined } }); });
+    assert.equal(m.error, undefined, cell); assert.ok(m.out.index.length > 30000, cell); assert.ok(m.out.position.every(Number.isFinite), cell);
+  }
+});

@@ -69,7 +69,7 @@ export function pitched(r, h, seed, sign, size) {
   return { eaves, lid: left > size * .03, slopes, gables, bits };
 }
 /** A box without a floor: its corners, its triangles and its colour. Half as long as `l` along (c, s), half as deep as `d`. */
-function block(x, y, low, high, l, d, c, s, rgb) {
+export function block(x, y, low, high, l, d, c, s, rgb) {
   const at = [[-l, -d], [l, -d], [l, d], [-l, d]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]); return [[...at.map(p => [...p, low]), ...at.map(p => [...p, high])], [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7], rgb];
 }
 const WIDE = 1400, MOST = 150;   // square metres from which a roof gets rows of machines; how many boxes one roof may have
