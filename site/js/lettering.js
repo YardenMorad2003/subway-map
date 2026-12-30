@@ -21,6 +21,8 @@ const KINDS = [
   { face: SLAB, k: 1, thick: .1, off: .2, glow: 1, side: .5 },        // letters of light bulbs
 ];
 
+const STEEL = new THREE.Color('#3a3d40');
+
 export class Lettering {
   /** `signs`: the shop signs, whose letters, material and group these words share. */
   constructor(base, signs, small) {
@@ -32,10 +34,10 @@ export class Lettering {
   }
   read(list) {
     const parts = new Map();
-    for (const [x, y, z, turn, wide, tall, kind, face, colour, night, text, panel] of list) {
+    for (const [x, y, z, turn, wide, tall, kind, face, colour, night, text, panel, legs] of list) {
       if (hushed(x, y)) continue;   // a famous building says it in stone itself (`quiet` in famous-list.js)
       const a = Math.floor(x / PART), b = Math.floor(y / PART), key = a + '_' + b; let p = parts.get(key); if (!p) parts.set(key, p = { x: a * PART, y: b * PART, list: [] });
-      p.list.push({ x: x - p.x, y: y - p.y, z, turn: turn * Math.PI / 180, wide, tall, kind, face, colour: new THREE.Color('#' + colour), night, text, panel: panel && new THREE.Color('#' + panel) });
+      p.list.push({ x: x - p.x, y: y - p.y, z, turn: turn * Math.PI / 180, wide, tall, kind, face, colour: new THREE.Color('#' + colour), night, text, panel: panel && new THREE.Color('#' + panel), legs });
     }
     this.parts = [...parts.values()]; this.signs.changed = true;
   }
@@ -54,6 +56,12 @@ export class Lettering {
       const spot = [s.x - nx * IN, -(s.y - ny * IN), 0];   // a spot inside the house: with real hills the whole line stands at the level there (hills.js, LETTERED)
       const long = this.signs.write(ink, s.text, s.face < 0 ? K.face : s.face, at, [nx, 0, -ny], { wide: s.wide, tall: s.tall * 1.02 * K.k, colour: s.colour, glow: s.night ? K.glow : 0, spot, thick: this.small ? 0 : K.thick, off: K.off, side: K.side });
       if (s.panel) { const w = long / 2 + s.tall * .9, h = s.tall * 1.05, o = K.off - .06, n = [nx, 0, -ny]; board.quad([at(-w, -h, o), at(w, -h, o), at(w, h, o), at(-w, h, o)], white, n, s.panel, 1, 0, spot); for (const [a, b, m] of [[-w, w, h], [w, -w, -h]]) board.quad([at(a, m, o), at(b, m, o), at(b, m, 0), at(a, m, 0)], white, [0, Math.sign(m), 0], s.panel, .8, 0, spot); for (const a of [-w, w]) board.quad([at(a, -h, o), at(a, h, o), at(a, h, 0), at(a, -h, 0)], white, [-ny * Math.sign(a), 0, -nx * Math.sign(a)], s.panel, .7, 0, spot); }
+      if (s.legs && !this.small) {   // letters that stand free: a frame of dark steel behind them, posts down to the roof or the ground and two rails (made up)
+        const w = long / 2 + s.tall * .2, lo = -s.tall * .55 - s.legs, hi = s.tall * .55, posts = Math.max(2, Math.round(w * 2 / Math.max(3, s.tall * .9)) + 1), r = Math.max(.08, s.tall * .035), n = [nx, 0, -ny], back = n.map(v => -v);
+        const bar = (a, b, u0, u1) => { board.quad([at(a, u0, -.05), at(b, u0, -.05), at(b, u1, -.05), at(a, u1, -.05)], white, n, STEEL, .9, 0, spot); board.quad([at(b, u0, -.12), at(a, u0, -.12), at(a, u1, -.12), at(b, u1, -.12)], white, back, STEEL, .7, 0, spot); };
+        for (let i = 0; i < posts; i++) { const a = -w + 2 * w * i / (posts - 1); bar(a - r, a + r, lo, hi); }
+        for (const u of [-s.tall * .5, s.tall * .5, lo + Math.min(s.legs, 1) * .5]) bar(-w, w, u - r, u + r);
+      }
     }
     p.mesh = new THREE.Group(); p.mesh.position.set(p.x, 0, -p.y); const words = ink.mesh(this.ink); words.renderOrder = 2; p.mesh.add(words); if (board.n) p.mesh.add(board.mesh(this.board));
     this.object.add(p.mesh); p.list = null; this.signs.changed = true;

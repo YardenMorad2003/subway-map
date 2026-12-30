@@ -119,7 +119,9 @@ def main(a):
         if got is None: lost += 1; print('not placed:', r['text'], '-', note); continue
         x, y, z, turn, wide, wall, holes = got; out.append([x, y, z, turn, wide, r['tall'], STYLE[r['style']], r.get('face', -1), ink(r, wall), int(bool(r.get('night'))), r['text']])
         if r.get('panel', holes and r['style'] in PANEL): out[-1].append(r['panel'] if isinstance(r.get('panel'), str) else hexed(np.asarray(wall, float) * PANEL[r['style']]))
-    json.dump({'about': 'Words on buildings, see tools/signs/lettering.py: x, y, height of the middle, the way the wall looks (degrees from east), width, height of the letters, kind, typeface, colour, lit at night, words, and where there is one the colour of a panel behind the words', 'list': out},
+        legs = r['up'] + .3 if r.get('roof') else 0   # a steel frame under letters that stand free: so many metres down from their feet
+        if legs: out[-1] += [''] * (12 - len(out[-1])) + [round(legs, 1)]
+    json.dump({'about': 'Words on buildings, see tools/signs/lettering.py: x, y, height of the middle, the way the wall looks (degrees from east), width, height of the letters, kind, typeface, colour, lit at night, words, where there is one the colour of a panel behind the words (else nothing or an empty text), and for letters that stand free the height of the steel frame under them', 'list': out},
               open(os.path.join(a[0], 'lettering.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{len(out)} inscriptions on buildings, {lost} not placed')
 
