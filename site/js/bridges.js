@@ -10,6 +10,7 @@ import { Flow } from './bridge-traffic.js';
 import { once } from './bytes.js';
 import { drawnOnce } from './unpack.js';
 import { SUNK } from './street-shapes.js';
+import { WORN } from './worn.js';
 import { outside } from './suburb-trees.js';
 import { PHOTO } from './earth.js';
 import { sunk, ramp } from './cuts.js'; import { risen } from './junctions.js';
@@ -20,7 +21,7 @@ const { STEEL, CONCRETE, STONE, ROAD, WOOD, PATH, RAILING, TRUSS, LAMP, UNDER, S
 const PARS = `uniform vec3 uHaze; uniform sampler2D uSigns; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vThin;
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
-  /** How much of a pixel, w wide, lies between a and b. */
+${WORN}  /** How much of a pixel, w wide, lies between a and b. */
   float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
   /** A row of bars, w of every p metres, evened out when they get too fine to see. */
   float bars(float x, float p, float w, float a) { float d = abs(mod(x, p) - p * .5), k = smoothstep(.25, .6, a / p); return mix(1. - smoothstep(w * .5 - a * .5, w * .5 + a * .5, d), w / p, k); }
@@ -44,7 +45,7 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${earth ? PHOTO : 'uniform float uDay, uReal;'}\n${PARS}`).replace('#include <color_fragment>', `
       int made = int(vTint.a + .5); vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = max(fwidth(q), 1e-4); float a = max(fw.x, fw.y), solid = vThin, night = 1. - uDay, shine = 0.; vec3 up = normalize(cross(dFdx(vPlace), dFdy(vPlace))); float pixel = length(fwidth(vPlace));
       vec3 lampLight = vec3(1., .70, .40); float seen = distance(vPlace, cameraPosition);
-      if (made == ${STEEL} || made >= ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30);
+      if (made == ${STEEL} || made >= ${CABLE}) { float grime = pixel < 1.5 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.35, .22)) : .5, streak = pixel < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 2.6, vPlace.y * .4)) : .5; base *= .78 + .34 * grime; base = mix(base, vec3(.17, .075, .035), smoothstep(.70, .98, streak) * .30); if (made == ${STEEL} && vAt.z > .3) base = mix(base, worn(base, q, vAt.z, a, up), vPlace.y < 24. ? .85 : .4);
         if (pixel < .03 && vAt.z > .3 && made == ${STEEL}) { vec2 r = vec2(mod(q.x, .20) - .10, min(q.y, vAt.z - q.y) - .06); base *= 1. - .35 * (1. - smoothstep(.014, .026, length(r))) * (1. - smoothstep(.012, .03, pixel)); } glow = base * lampLight * night * .11; }
       else if (made == ${CONCRETE}) { float grime = pixel < 2. ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.30, .30)) : .5, streak = pixel < .4 ? cloud(vec2((vPlace.x + vPlace.z) * 1.4, vPlace.y * .16)) : .5; base *= .84 + .26 * grime; base *= 1. - .34 * smoothstep(.55, .95, streak); base *= 1. - .30 * span(-.02, .02, mod(q.x + 3., 6.) - 3., max(fw.x, .01)) * step(fw.x, .3); if (vAt.z < 1.) base *= mix(.72, 1., smoothstep(0., .35, q.y));
         if (pixel < .08) { float nearC = 1. - smoothstep(.03, .08, pixel), run = vPlace.x + vPlace.z;   // near the eye (job 243): the lines the formwork left, a row of tie holes, fine grain and thin runs of rain water. All made up.
@@ -74,7 +75,9 @@ export function bridgeMaterial(uReal, uPixel, uSigns, small, earth) {
       else if (made == ${LACE}) { vec2 p = vec2(fract(q.x / 1.6), fract(q.y / 1.6)); float d = min(abs(p.x - p.y), abs(1. - p.x - p.y)), e = min(p.x, 1. - p.x), f = max(fw.x, fw.y) / 1.6; float lace = max(1. - smoothstep(.09, .09 + f, d), 1. - smoothstep(.13, .13 + f, e)); solid = mix(max(lace, .0), .72, smoothstep(.2, .7, f)); base *= .9 + .2 * cloud(vPlace.xy * .3); }
       else if (made == ${LAMP}) glow = mix(vec3(.45), vec3(2.2, 1.75, 1.15), night);
       else if (made == ${BEACON}) glow = vec3(1.6, .10, .06) * mix(.4, 1.2, night);
-      else if (made == ${UNDER}) { base *= .74 + .3 * cloud(vPlace.xz * .25); base *= 1. - .22 * smoothstep(.55, .9, cloud(vPlace.xz * vec2(.9, .12))); /* the underside lies in its own shade (job 243): it was brighter than the sunlit piers; with long damp stains */ if (vAt.z > 0.) { base *= 1. - .45 * bars(q.y, 2.9, 1.6, fw.y); base *= 1. - .3 * bars(q.x, 6., .5, fw.x); } glow = base * lampLight * night * .05; }
+      else if (made == ${UNDER}) { base *= .74 + .3 * cloud(vPlace.xz * .25); base *= 1. - .22 * smoothstep(.55, .9, cloud(vPlace.xz * vec2(.9, .12)));
+        if (up.y < -.5) { float close = 1. - smoothstep(.10, .45, pixel), n1 = cloud(vPlace.xz * .55), n2 = cloud(vPlace.xz * 2.3 + 9.), n3 = cloud(vPlace.xz * 11.); base *= vec3(1.45, 1.62, 1.82);   /* bare concrete between the girders: grey, not brown. Near the eye damp rings, pale lime where water came through a crack, a few rust marks. All made up. */
+          float crack = abs(n1 * .65 + n2 * .35 - .5), damp = smoothstep(.62, .80, n1 * .7 + n2 * .3); base *= 1. - close * (.24 * damp + .14 * (n3 - .5) + .10 * n2); base = mix(base, vec3(.36, .355, .33), close * .30 * (1. - smoothstep(.004, .020, crack)) * smoothstep(.45, .7, n3 * .5 + n2 * .5)); base = mix(base, vec3(.17, .075, .035), close * .30 * smoothstep(.78, .90, n2 * .6 + n3 * .4)); } /* the underside lies in its own shade (job 243): it was brighter than the sunlit piers; with long damp stains */ if (vAt.z > 0.) { base *= 1. - .45 * bars(q.y, 2.9, 1.6, fw.y); base *= 1. - .3 * bars(q.x, 6., .5, fw.x); } glow = base * lampLight * night * .05; }
       else if (made == ${SIGN}) { float k = floor(vAt.z + .5), c = mod(k, 8.), r = floor(k / 8.); vec3 t = texture2D(uSigns, (vec2(c, r) + vec2(clamp(q.x, .01, .99), clamp(1. - q.y, .01, .99))) * vec2(.125, 1. / 16.)).rgb; base = t * .85; glow = t * night * .55; }
       if (up.y < -.5 && made != ${UNDER}) base *= 2.6;   // light from the ground, so that the girders show against the deck above them
       if (solid < .03) discard; vec3 plain = vec3(.40, .385, .355); if (made == ${ROAD}) plain = vec3(.33, .32, .30); if (made == ${LAMP} || made == ${BEACON}) glow *= uReal * .6 + .4; base = mix(plain, base, uReal);
