@@ -45,7 +45,8 @@ for g, year in old:
     for p in getattr(rest, 'geoms', [rest]) if year > 2015 else ():   # what went before is not in the photo, only on the map, whose shapes are of 2014
         if p.area > 80 and p.area > .3 * g.area: by.setdefault(24 if year < 2022 else 94, []).append(p)
     built = now[here.query(g, 'intersects')]   # only houses count here: a lot that has the newer photo already is empty all the same
-    if not len(built) or g.difference(shapely.union_all(built)).area > .6 * g.area: away.append(g.buffer(1.5, join_style='mitre'))
+    left = g.difference(shapely.union_all(built)) if len(built) else g
+    if left.area > .6 * g.area: away.append(left.buffer(1.5, join_style='mitre').difference(shapely.union_all(built)) if len(built) else g.buffer(1.5, join_style='mitre'))   # what was built on a part of the lot stays
 lots = {code: [Polygon(p.exterior) for p in shapely.get_parts(shapely.union_all(shapely.buffer(v, 1.6, join_style='mitre')).simplify(.8))] for code, v in by.items()}; print({k: len(v) for k, v in lots.items()}); n = 0
 for code, shapes in lots.items():
     for g in shapes:
