@@ -14,8 +14,8 @@ const FACES = [4, 0, 4, 2, 2, 1];   // typefaces of signs.js: fine, bold, serif,
 export function number(v) { return v & 1 << 23 ? Math.floor((v & 0x7fffff) / 100) + '-' + String((v & 0x7fffff) % 100).padStart(2, '0') : String(v); }
 
 export class HouseNumbers {
-  constructor(base, signs, lettering, small, squares) {
-    this.base = base; this.squares = squares;   // the city's squares (index.json, l): outside them there are no numbers, and asking brought a 404 for each square of New Jersey
+  constructor(base, signs, lettering, small) {
+    this.base = base; this.squares = null;   // city.js sets it: the city's squares (index.json, l): outside them there are no numbers, and asking brought a 404 for each square of New Jersey
     this.signs = signs; this.lettering = lettering; this.files = new Map(); this.parts = new Map(); this.object = new THREE.Group(); signs.object.add(this.object); if (small) return;
     const update = signs.update.bind(signs); signs.update = (x, y, D, on, all) => { update(x, y, D, on, all); const near = signs.object.visible && D < 260; if (near) this.update(x, y); if (this.object.visible !== near) { this.object.visible = near; signs.changed = true; } };
   }
