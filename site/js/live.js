@@ -1,5 +1,10 @@
 // Trains as they are: the MTA's live feeds, matched to our track shapes.
 import { decodeFeed } from './gtfsrt.js';
+import { RAILROADS, Rails } from './rails.js';
+
+// Our own small server, which keeps a copy of the feeds (feed-helper/README.md). The MTA's terms ask for that: visitors shouldn't read straight from its servers.
+// Empty: it isn't set up yet. Then the subway is read as before and the railroads follow their timetables; they never read from the MTA directly.
+export const HELPER = '';
 
 const BASE = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs';
 export const FEEDS = ['', '-ace', '-bdfm', '-g', '-jz', '-nqrw', '-l', '-si'];
@@ -8,12 +13,13 @@ const STALE = 240;
 
 export class Live {
   constructor(net, timetable) {
-    this.net = net; this.timetable = timetable; this.feeds = new Map(); this.matched = new Map();
+    this.net = net; this.timetable = timetable; this.feeds = new Map(); this.matched = new Map(); this.rails = new Rails(net, timetable); this.helper = HELPER.replace(/\/+$/, '');
     this.byRoute = new Map();
     for (const p of net.patterns) this.byRoute.set(p.route, [...(this.byRoute.get(p.route) || []), p]);
   }
 
   async refresh(get = fetch) {
+    if (this.helper) return void await Promise.all([this.group('subway', FEEDS, (f, feed) => this.accept(f, feed), get), this.group('rail', RAILROADS.map(r => r[0]), (k, feed) => this.rails.accept(k, feed), get)]);
     await Promise.all(FEEDS.map(async f => {
       const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
       try {
@@ -22,6 +28,16 @@ export class Live {
         this.accept(f, decodeFeed(new Uint8Array(await r.arrayBuffer())));
       } catch { /* keep the last good copy until it goes stale */ } finally { clearTimeout(timer); }
     }));
+  }
+
+  /** Several feeds in one answer of the helper: for each, four bytes with its length, then the feed; length 0 means there is none right now. */
+  async group(name, names, accept, get) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
+    try {
+      const r = await get(`${this.helper}/${name}`, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const all = new Uint8Array(await r.arrayBuffer()), view = new DataView(all.buffer); let at = 0;
+      for (const f of names) { if (at + 4 > all.length) break; const n = view.getUint32(at); at += 4; if (n) try { accept(f, decodeFeed(all.subarray(at, at + n))); } catch { /* one broken feed doesn't spoil the others */ } at += n; }
+    } catch { /* keep the last good copy until it goes stale */ } finally { clearTimeout(timer); }
   }
 
   accept(name, feed) {
@@ -39,6 +55,11 @@ export class Live {
   }
 
   all(now) { return [...this.feeds.values()].filter(f => now - f.timestamp < STALE).flatMap(f => f.runs); }
+
+  /** The railroads that are live now, as the first two letters of their lines, and their trains. */
+  railroads(now) { return this.rails.fresh(now, STALE); }
+  railRuns(now) { return this.rails.runs(now, STALE); }
+  railAll(now) { return this.rails.all(now, STALE).filter(r => now < r.dep[r.to]); }
 
   runs(now) {
     return this.all(now).filter(r => {

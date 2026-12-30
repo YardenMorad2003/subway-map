@@ -1,11 +1,13 @@
 // The fronts of small houses as Brooklyn, Queens, the Bronx and Staten Island have them: a front yard with grass, shrubs or paving and a low fence, a path to the door, a driveway beside the house or before its garage, porches open or closed in, bays, metal awnings.
 //
+// Where the laser scan of 2017 was read (measured.js), porches stand only where it shows one, as deep, wide and high as it says; what carries their roofs is made up here, and whether they have a floor.
 // Runs in the worker, as part of front-places.js, for each building with a small house's walls. On computers only, and not in Manhattan.
 // Measured: the house, the curb and the sidewalk, and so how deep the yard is and how much room there is to the neighbour. Everything that stands there is made up, by what the city's tax photos of the 1980s show most often on fifteen streets picked by chance. Houses of a row share most of it.
 import { BAY, BAY_TOP, NO_DOOR, PORCH, rowLuck } from './rowhouses.js';
 import { pane } from './walls-same.js';
 
 export const SMALL_FIRST = 40, [CLOSED, VISOR, GARAGE, FENCE, HEDGE, SHRUB] = Array.from({ length: 6 }, (_, i) => SMALL_FIRST + i);   // their numbers in KINDS of front-shapes.js
+export const DECK = 52;   // the last one there
 export const [GRASS, GARDEN, PAVED] = [3, 5, 16];   // kinds of ground, as in lawn-shapes.js
 const { floor, max, min, round, hypot, PI } = Math, HOUSE = 5, ROW = 1, REACH = 11;
 const bits = (a, b, c, rest = .5) => ((a ? 128 : 0) + (b ? 64 : 0) + (c ? 32 : 0) + floor(min(.999, max(0, rest)) * 32) + .5) / 255.99, pick = (list, a) => list[min(list.length - 1, floor(a * list.length))];
@@ -57,7 +59,9 @@ export function smallHouse(own, t) {
     const { long, n, cx, cy, high, seed, sub, own: mine, last: floors } = v, end = v.k === HOUSE ? mine >= .5 : mine >= .5, bay = end ? n - 1 : 0; v.doorway = (bay + .5) * cx; if (n < .5) return;
     const curb = (() => { const [x, y] = v.at(long / 2); return t.curb(x, y, v.nx, v.ny, 18); })(), wood = v.k === HOUSE, roofed = high > 4.2, share = !wood || sub === 4 || sub === 5 ? 0 : [.72, .50, .22, .55, 0, 0, .10, .45][sub] ?? 0;
     // A porch across the front, as deep as the yard lets it be.
-    const deep = min(2.25, G - .9, curb - 2.9); if (n > 1.5 && roofed && share && row(310) < share && deep > 1.25 && long > 4.2 && long < 11 && t.clear(v, .1, long - .1, deep)) {
+    const p = (t.porches?.(v.id) || []).find(g => { const dx = g.x - v.x, dy = g.y - v.y; return Math.cos(g.way) * v.nx + Math.sin(g.way) * v.ny > .94 && Math.abs(dx * v.nx + dy * v.ny) < .7 && Math.abs(dx * v.tx + dy * v.ty - v.doorway) < g.half + .3; });   // the scan shows one at the door
+    if (p) { const c = (p.x - v.x) * v.tx + (p.y - v.y) * v.ty; p.door = v.doorway > c ? 1 : -1; v.done = true; v.ahead = p.deep; v.gate = c + p.door * max(0, p.half - .72); }
+    const deep = min(2.25, G - .9, curb - 2.9); if (!v.done && !t.scan && n > 1.5 && roofed && share && row(310) < share && deep > 1.25 && long > 4.2 && long < 11 && t.clear(v, .1, long - .1, deep)) {
       const shut = row(311) < (sub === 3 ? .7 : .5), wide = end ? long - .1 : .1 - long;   // the door at the same end as in the wall behind
       if (shut) things(CLOSED, long / 2, 0, 0, 0, deep, 1, wide, bits(row(312) < .45, 0, 0, luck(313)), v.wall); else things(PORCH, long / 2, 0, 0, 0, deep, 1, end ? long - .3 : .3 - long, luck(61), PALE); v.done = true; v.ahead = deep; v.gate = end ? long - .72 : .72;
     }
@@ -72,3 +76,6 @@ export function smallHouse(own, t) {
     if (!v.done && wood) { things(VISOR, v.doorway, 0, 2.72, 0, 1.45, 1.1, 1.7, stripes, colour); v.hooded = true; }
   }
 }
+
+/** Posts under the measured porch roofs `list` of a house: at its door with a floor, a railing and steps, elsewhere as an awning has them. After smallHouse(). */
+export function carried(list, t) { for (const g of list) { if (g.low < 1.9) continue; t.push(DECK, g.x, g.y, 0, g.way, g.deep, g.low - .2, (g.door || 1) * g.half * 2, bits(!!g.door, 0, 0), PALE); } }

@@ -39,9 +39,12 @@ const COMMON = `
   float nearby() { return 1. - smoothstep(uDetail * .6, uDetail, distance(vWorld, cameraPosition)); }
   /** Seen from a plane, old asphalt is a middle grey and concrete nearly white; standing on it one sees both darker, with the sun low over them. By eye. */
   vec3 lifted(vec3 c, float most) { return c * mix(1., most, smoothstep(100., 420., cameraPosition.y)); }
-  float gloss = 0.;
+  float gloss = 0., snowy = .22;   // snowy: how much of the snow stays lying here
   vec3 finish(vec3 c, float shine) {
     vec3 v = normalize(vWorld - cameraPosition); float far = distance(vWorld, cameraPosition), low = pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z);
+    if (uWeather.y > 0. || uWeather.z > 0.) {   // wet asphalt is dark and mirrors the sky at a low angle, most in puddles; snow is ploughed and salted off the road and stays on the sidewalks
+      float puddle = smoothstep(.56, .70, cloud(wideAt() / 1.9) * .55 + cloud(wideAt() / .6 + 3.) * .25 + cloud(wideAt() / 17.) * .20); c *= wetOn(1.); c = mix(c, vec3(.60, .62, .65), snowOn(vWorld, 1.) * snowy);
+      float mirror = uWeather.y * (1. - snowOn(vWorld, 1.) * snowy) * (.02 + .55 * low) * mix(.45, 1.5, puddle); c = mix(c, uHaze * .9, clamp(mirror, 0., .8)) + vec3(1., .66, .34) * uAirFrom.y * mirror * .5; }
     c = mix(c, uHaze, low * shine) + vec3(1., .9, .72) * pow(max(dot(r, uSunAt), 0.), 24.) * shine * .35;
     ${phone ? '' : 'c += vec3(1., .80, .55) * pow(max(dot(normalize(r * vec3(1., .35, 1.)), normalize(uSunAt * vec3(1., .35, 1.))), 0.), 14.) * pow(1. - clamp(-v.y, 0., 1.), 3.) * gloss * .22 * (1. - smoothstep(.10, .42, uSunAt.y)) * smoothstep(0., .05, uSunAt.y) * (1. - uAirFrom.y);'}   // towards a low sun worn asphalt and stone shine, in a long streak: only seen along the ground, never from the air
     return mix(aired(film(c * (uTone * 1.22 + vec3(1.02, .65, .32) * uAirFrom.y * uAirFrom.z * smoothstep(180., 500., far) * (1. + 1.5 * smoothstep(600., 2200., far)) + vec3(.22, .19, .30) * screensAt(vWorld.xz) * uAirFrom.z)), vWorld - cameraPosition), uHaze, smoothstep(uHazeNear, uHazeFar, far)); }`;
@@ -114,7 +117,7 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
     if (plain > 0. && plain < 1.) c = mix(c, broad(kind, p, q, w), plain);
     c = lifted(c, kind == ${ROAD} || kind == ${SETT} ? ${UP[0]} : kind == ${GUTTER} ? 1. : ${UP[1]});
     if (uFall > 0. && kind != ${FACE}) { float edge = vAbout.z / 255.; vec4 l = litter(p, vWorld.xz, w, kind == ${ROAD} ? .4 : kind == ${GUTTER} ? .4 + 2.4 * edge * edge : 1.); c = mix(c, l.rgb, l.a); a = mix(a, all, l.a); }
-    gl_FragColor = vec4(finish(c, shine), a);
+    snowy = kind == ${WALK} || kind == ${PLAZA} ? .72 : kind == ${ROAD} || kind == ${SETT} ? .22 : .5; gl_FragColor = vec4(finish(c, shine), a);
     #include <colorspace_fragment>
   }`;
 

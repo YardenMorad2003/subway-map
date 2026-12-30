@@ -8,7 +8,7 @@ import json, os, sys
 import numpy as np, shapely, shapely.affinity
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
-from tight import felled, trees
+from tight import felled, other, trees
 from central import MALL
 
 CELL, ELM, PLANE = 2000, 4, 1   # VASE and PLANE in site/js/tree-shapes.js
@@ -34,7 +34,7 @@ if __name__ == '__main__':
         for k in all_:
             i, j = map(int, k.split('_'))
             if not shapely.box(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL).intersects(park): continue
-            a, b, kind = felled(all_[k]); inside = shapely.contains_xy(park, i * CELL + a * CELL / 4096, j * CELL + b * CELL / 4096) & (kind >> 4 != PLANE)
-            if inside.any(): kind = np.where(inside, PLANE << 4 | np.maximum(kind & 15, 9), kind); all_[k] = trees(a, b, kind); changed = True; turned += int(inside.sum())
+            a, b, kind = felled(all_[k]); inside = shapely.contains_xy(park, i * CELL + a * CELL / 4096, j * CELL + b * CELL / 4096) & ((kind >> 4 & 15) != PLANE)
+            if inside.any(): kind = np.where(inside, np.where(kind >> 8, other(kind, PLANE), PLANE << 4 | np.maximum(kind & 15, 9)), kind); all_[k] = trees(a, b, kind); changed = True; turned += int(inside.sum())
         if changed: json.dump(all_, open(f'{site}/t/{name}', 'w'), separators=(',', ':'))
     print(turned, 'trees in Bryant Park are planes now')
