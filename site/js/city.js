@@ -8,7 +8,7 @@ import { FACADE, surfaces } from './facade.js';
 import { ROOF } from './roof.js';
 import { Roofs, TIDY } from './roof-things.js';
 import { RoofLife } from './roof-life.js';
-import { STEP, WIDE } from './shapes.js';
+import { STEP, WIDE, felled, unzip } from './shapes.js';
 import { FAMOUS } from './famous-list.js';
 import { Signs } from './signs.js';
 import { Lettering } from './lettering.js';
@@ -201,7 +201,7 @@ ${ROOF}
     };
     const base = this.ask('base', 'base.json'); base.catch(() => {});
     this.share = 1; this.index = await fetch(this.base + 'index.json').then(r => r.json());
-    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r), q: new Set(this.index.q) }; this.lanes.have = new Set(this.index.g); if (!this.small) fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : {}).then(v => { this.lanes.more = new Set(v.cells || []); this.lanes.yards = new Set(v.yards || []); this.lanes.grounds = new Set(v.grounds || []); this.shopped = new Set(v.shops || []); /* squares of the suburbs with shops, tools/suburbs/shops.py */ }).catch(() => {}); /* streets of the suburbs, see suburb-streets.js */ this.farCars.have = new Set([...this.index.g, ...this.index.v || []]); this.lawns.have = new Set(this.index.l);
+    this.have = { d: new Set(this.index.d), m: new Set(this.index.m), f: new Set(this.index.f), r: new Set(this.index.r), q: new Set(this.index.q), z: new Set(this.index.z) }; this.lanes.have = new Set(this.index.g); if (!this.small) fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : {}).then(v => { this.lanes.more = new Set(v.cells || []); this.lanes.yards = new Set(v.yards || []); this.lanes.grounds = new Set(v.grounds || []); this.shopped = new Set(v.shops || []); /* squares of the suburbs with shops, tools/suburbs/shops.py */ }).catch(() => {}); /* streets of the suburbs, see suburb-streets.js */ this.farCars.have = new Set([...this.index.g, ...this.index.v || []]); this.lawns.have = new Set(this.index.l);
     this.roads = fetch(this.base + 'streets.json').then(r => r.json()); this.roads.then(v => this.trees.near.roads = v).catch(() => {});
     const put = async (g, own) => { const cut = await stand(g, own); if (g.high) this.towers.push(g.high); if (g.feet) (this.feet ||= []).push(g.feet); if (g.ground) await this.shops.ground(g.ground, g.lobby, g.names, g.plain); return cut; };
     const next = file => this.ask('solids', file).then(({ solid, high }) => { this.towers.push(...high); for (const q of solid) { const k = q.i + '_' + q.j; this.stands.set(k, q); raise(this.cells.get(k)?.low, q); } this.version++; }).catch(() => {}).then(() => this.small ? this.brief.end() : this.ask('casts', file).then(l => this.thrown(l)).catch(e => console.warn(e))), there = () => { this.drawn = true; this.up?.(); this.hand(); };   // what needs all drawn buildings; what waits until those of the first view stand
@@ -388,9 +388,10 @@ ${ROOF}
   /** What the federal laser scan says of the houses' shapes (scanned.js), for squares of northern New Jersey; phones do without. */
   shaped(i, j) { const f = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`, file = `q/${f}.json`; return !this.small && this.have.q.has(f) ? this.base + (this.index.joined?.[file] || file) : undefined; }
   roofed(i, j) { const f = `${Math.floor(i / 24)}_${Math.floor(j / 24)}`, file = `r/${f}.json`; return !this.small && this.have.r.has(f) ? this.base + (this.index.joined?.[file] || file) : undefined; }
-  /** Trees for a square outside the city, from the photo of it: see suburb-trees.js. Null if there is no photo to be had. */
+  /** Trees for a square outside the city: measured, where the federal laser scan was read (tools/trees/crowns.py, files z/), else from the photo of it, see suburb-trees.js. Null if there is no photo to be had. */
   async plant(k, i, j) {
     const block = `m/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`; if (!this.have?.m.has(block.slice(2, -5)) || !suburban(i, j)) return null;
+    const seen = `${Math.floor(i / 2)}_${Math.floor(j / 2)}`; if (this.have.z.has(seen)) try { const file = `z/${seen}.json`, all = await (this.woods ||= new Map()).get(seen) || await fetch(this.base + (this.index.joined?.[file] || file)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); this.woods.set(seen, all); if (this.woods.size > 6) this.woods.delete(this.woods.keys().next().value); if (all[k]) return felled(await unzip(all[k])); } catch (e) { console.warn('No measured trees for a square outside the city', e); }
     try {
       await this.earth.start(); const sheet = `${Math.floor(i / 4)}_${Math.floor(j / 4)}`, own = this.earth.levels.find(l => l.from === 1).sheets.has(sheet) && `${this.base}p/1/${sheet}.webp`, far = `${Math.floor(i / 16)}_${Math.floor(j / 16)}`, last = own || this.earth.levels.find(l => l.from === 2).sheets.has(far) && `${this.base}p/2/${far}.webp`, land = [Math.abs(i + .5) < 23.5 && j > -25 && j < 20 && 'base.json', !(Math.abs(i + .5) < 22 && j > -24 && j < 19) && 'wide.json'].filter(Boolean).map(f => this.base + (this.index.joined?.[f] || f));   // the first ends, and the other begins, in the middle of a square
       const from = photo => this.ask('grove', block, { cell: k, wood: { from: photo, hurry: !!own, i, j, land, roads: (this.lanes.have.has(k) || this.lanes.more?.has(k)) && (this.lanes.have.has(k) ? `${this.base}g/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json` : `${this.base}w/${Math.floor(i / 6)}_${Math.floor(j / 6)}.json`), sub: !this.lanes.have.has(k), hazy: this.earth.state((i + .5) * CELL, (-j - .5) * CELL) === 1 || this.earth.abroad((i + .5) * CELL, (j + .5) * CELL) === 'ct23' } }); if (this.earth.open('usgs')) try { return await from(null); } catch { /* the federal photo is out of reach: our own coarser one, if it covers this place */ }
