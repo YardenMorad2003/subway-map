@@ -315,7 +315,7 @@ export function wholly(v, at, faces, styles, W) {
   for (let f = 0; f < faces; f++) {
     const s = styles[v[at]], c = v[at + 1], end = at + 2 + c * 3; W[f] = 0; if (!s || s[11] >= .3 || c < 3) { at = end; continue; }
     let nx = 0, ny = 0, nz = 0, foot = 1e9, peak = -1e9; for (let i = at + 2, j = end - 3; i < end; j = i, i += 3) { const x = v[i], y = v[i + 1], z = v[i + 2], X = v[j], Y = v[j + 1], Z = v[j + 2]; nx += (Y - y) * (z + Z); ny += (Z - z) * (x + X); nz += (X - x) * (y + Y); if (z < foot) foot = z; if (z > peak) peak = z; }
-    const l = Math.hypot(nx, ny); if (l > 0 && Math.abs(nz) < .1 * l) {
+    const l = Math.sqrt(nx * nx + ny * ny); if (l > 0 && Math.abs(nz) < .1 * l) {
       const tx = -ny / l, ty = nx / l; let a = 1e9, b = -1e9; for (let i = at + 2; i < end; i += 3) { const u = v[i] * tx + v[i + 1] * ty; if (u < a) a = u; if (u > b) b = u; }
       const i = n++; wf[i] = f; wid[i] = v[at]; wfoot[i] = foot; wpeak[i] = peak; wtx[i] = tx; wty[i] = ty; wa[i] = a; wb[i] = b; wo[i] = v[at + 2] * ty - v[at + 3] * tx; wnext[i] = -1;
       let g = wgroup.get(foot); if (g === undefined) { g = groups++; wgroup.set(foot, g); whead[g] = i; } else wnext[wtail[g]] = i; wtail[g] = i; wrank[i] = g;   // walls with the same foot, in their order
@@ -326,7 +326,7 @@ export function wholly(v, at, faces, styles, W) {
   for (let k = 0; k < n; k++) {
     const p = worder[k], g = wgroup.get(wpeak[p]); if (g === undefined) continue; let part = 0, top = 0; const ps = styles[wid[p]];
     for (let q = whead[g]; q >= 0; q = wnext[q]) {
-      const qs = styles[wid[q]]; if (wtx[p] * wtx[q] + wty[p] * wty[q] < .99 || Math.abs(ps[8] - qs[8]) + Math.abs(ps[9] - qs[9]) + Math.abs(ps[10] - qs[10]) > .1) continue; const mid = (wa[q] + wb[q]) / 2, x = mid * wtx[q] + wo[q] * wty[q], y = mid * wty[q] - wo[q] * wtx[q]; if (Math.abs(x * wty[p] - y * wtx[p] - wo[p]) > 5) continue;   // in the same plane, to 25 cm
+      if (wtx[p] * wtx[q] + wty[p] * wty[q] < .99) continue; const qs = styles[wid[q]]; if (qs !== ps && Math.abs(ps[8] - qs[8]) + Math.abs(ps[9] - qs[9]) + Math.abs(ps[10] - qs[10]) > .1) continue; const mid = (wa[q] + wb[q]) / 2, x = mid * wtx[q] + wo[q] * wty[q], y = mid * wty[q] - wo[q] * wtx[q]; if (Math.abs(x * wty[p] - y * wtx[p] - wo[p]) > 5) continue;   // in the same plane, to 25 cm
       const m = x * wtx[p] + y * wty[p], h = (wb[q] - wa[q]) / 2, both = Math.min(m + h, wb[p]) - Math.max(m - h, wa[p]); if (both > 0) { part += both; top = Math.max(top, W[wf[q]] || wpeak[q]); }
     }
     if (part > .5 * (wb[p] - wa[p])) W[wf[p]] = top;
