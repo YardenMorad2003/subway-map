@@ -13,11 +13,14 @@ const vec = (...v) => ({ value: new Float32Array(v) });   // plain numbers are n
 /** Kept as it is when three.js copies a material's values: one texture for all. */
 export const held = () => { const t = new THREE.ExternalTexture(); t.clone = () => t; return t; }, heldArray = () => { const t = new THREE.DataArrayTexture(); t.clone = () => t; return t; };
 /** uAir: colour of the air, and how much of it lies in a metre. uAirSun: what the sun adds when one looks towards it, and how far the realistic look is switched on. uAirFrom: metres of perfectly clear air before the haze begins, how much light the street lamps give, and how much one looks from above, 0 to 1: there the depth of a street shows as a gentle darkening toward its ground. uSunWay: direction of the sun. uSkyTop: the sky overhead. uTone: the light on open ground, 1 at noon. uOpen, uOpenBox, uAround: see open-sky.js. uClose: from places in the wide shadow map to the close one. */
-export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uRound: { value: heldArray() }, uRoundAt: vec(0, 0, 0, 0, 0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.35, .28, .05, .38) };   // uSky, uSkyAt: see SHARE
+export const light = { uAir: vec(0, 0, 0, 0), uAirSun: vec(0, 0, 0, 0), uAirFrom: vec(0, 0, 0), uSunWay: vec(0, 1, 0), uSkyTop: vec(.1, .27, .58), uTone: vec(1, 1, 1), uOpen: { value: held() }, uOpenBox: vec(0, 0, 0, 0), uAround: vec(0, 1, 0, 0), ...camera, uClose: vec(0, 0, 0, 0, -9, -9, 0, 0), uSky: { value: held() }, uSkyAt: vec(1, 0, 0, 1.15), uCloud: vec(0, 0, 0, 0), uWeather: vec(0, 0, 0, 0), uRound: { value: heldArray() }, uRoundAt: vec(0, 0, 0, 0, 0, 0, 0, 0), uDeep: small ? vec(0, 0, 0, 0) : vec(.18, .12, .05, .38) };   // uSky, uSkyAt: see SHARE
 
 /** Shader code: aired(colour, ray) puts the air between here and there in front of a colour; the ray goes from the eye to the place, in metres. */
 export const AIR = `${FILM}
-  uniform vec4 uAir, uAirSun, uCloud, uDeep; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  uniform vec4 uAir, uAirSun, uCloud, uDeep, uWeather; uniform vec3 uSunWay; uniform vec3 uAirFrom;
+  // The weather of the moment, see weather.js. snowOn(): how much snow lies on a surface at a place, up being 1 for level ground; it comes in patches first. wetOn(): how much darker rain makes it.
+  float snowOn(vec3 w, float up) { if (uWeather.z <= 0.) return 0.; vec2 p = w.xz; float n = .5 + (1. - smoothstep(150., 700., distance(w, cameraPosition))) * (.13 * sin(p.x * .61 + 1.7 * sin(p.y * .43)) + .12 * sin(p.y * 1.13 + 1.3 * sin(p.x * .87 + 1.)) + .07 * sin(p.x * 3.1 + p.y * 2.3)); return smoothstep(n * .85, n * .85 + .30, uWeather.z * 1.15) * min(uWeather.z * 2.5, 1.) * smoothstep(.45, .85, up); }
+  float wetOn(float up) { return 1. - uWeather.y * mix(.10, .34, clamp(up, 0., 1.)); }
   // The shade of clouds, seen from the air: how much of the sun reaches a place, a little over 1 in the clear and down to half under the middle of a cloud. The clouds are made up: soft heaps one to two kilometres wide, 700 m up, drifting the way the sky's clouds do. uCloud: where they have drifted to, and how strong (0 in the street, on phones and at night).
   float cloudSun(vec3 w) {
     if (uCloud.z <= 0.) return 1.; vec2 p = (w.xz - uSunWay.xz / max(uSunWay.y, .12) * (700. - w.y)) / 900. + uCloud.xy;
@@ -93,18 +96,22 @@ ${small ? 'float roundHere(vec3 p) { return 0.; } vec3 around(vec3 p, vec3 r, fl
   // The light of the sky: less of it between houses and under trees, more from the side where the sun is, so that things in the shade keep their form, and little low down, where the road takes it away.
   // What faces away from the sun looks at the houses across the street that stand in it, and gets some of their light back: warm, and more of it higher up, where more of them is lit.
   C.lights_fragment_end = `#if defined( LAMBERT ) && defined( RE_IndirectDiffuse ) && defined( USE_FOG )
-      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.36, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
+      { vec3 face = geometryNormal * mat3(viewMatrix), here = cameraPosition - vViewPosition * mat3(viewMatrix); ${SKYSHARE ? `float warm = 0., yard = 0., free = 1.; if (uOpenBox.w > 0.) { free = mix(.36 + .07 * uFrame.z, 1., skyShare(here + face * mix(1.4 + .8 * uSkyAt.x, .3, clamp(face.y, 0., 1.)), face, warm, yard)) * leafAt(here + face * 1.4); }
         irradiance *= 1. + (min(uSkyAt.w, 9.) - 1.) * uOpenBox.w * (1. - uAirFrom.y); if (uSkyAt.w > 9.) { irradiance = vec3(3.2) * free * free / diffuseColor.rgb * .3; reflectedLight.directDiffuse *= 0.; }` : 'float free = uOpenBox.w > 0. ? openAt(here + face * 1.4) : 1.;'} irradiance *= pow(free, 1. + (.7 + uDeep.x) * uAirFrom.z); irradiance *= 1. - uDeep.y * uFrame.z * (1. - abs(face.y)) * (.5 - .5 * dot(face.xz, normalize(uSunWay.xz + 1e-4))); reflectedLight.directDiffuse *= 1. + uDeep.w * uFrame.z;   /* seen from a plane, walls turned away from the sun and the gaps between towers are far darker than the eye in the street finds them */ { float low_ = inStreet() * (1. - abs(face.y)) * (1. - smoothstep(0., .5, here.y)) * step(-.3, here.y); irradiance *= 1. - .42 * low_; reflectedLight.directDiffuse *= 1. - .16 * low_; }   /* contact shade: the lowest hand of a wall, a stoop, a car or a planter sees the ground instead of the sky */ { float glow = inStreet() * (1. - uAirFrom.y); reflectedLight.directDiffuse *= 1. + .26 * glow; irradiance *= 1. - .04 * glow; }   /* the glow of a sunny street: what the sun hits stands out more against the shade (job 254) */ { float cloud = cloudSun(here); irradiance *= cloud;${small ? '' : ' { float away = smoothstep(1800., 6500., length(vViewPosition)) * uCloud.w; irradiance *= 1. - .10 * away; reflectedLight.directDiffuse *= 1. + .5 * away; }'} reflectedLight.directDiffuse *= (1. - ${SKYSHARE ? '.40' : '.55'} * uAirFrom.z * (1. - free)) * cloud; }
         if (uFilm.y > 0.) {
           irradiance *= 1. + uFilm.y * (.30 * dot(face.xz, uSunWay.xz) - ${SKYSHARE ? '.15' : '.40'} * exp(-1.7 * max(here.y + .1, 0.)) * (1. - .7 * max(face.y, 0.)));
           irradiance *= 1. + (uFilm.y - uAirFrom.y) * inStreet() * vec3(.82, 1., 1.22) * (1. - abs(face.y)) * (.34 - .14 * dot(face.xz, uSunWay.xz));   // in a street by day walls stay light in the shade, for they see the bright ground and each other, and the road below them is the dark part
           #if NUM_DIR_LIGHTS > 0
-            ${SKYSHARE ? `irradiance += directionalLights[0].color * vec3(.40, .30, .21) * (uFilm.y * warm * .55 * smoothstep(-.02, .12, uSunWay.y) * min(.35 + .032 * max(here.y, 0.), 1.));   // the wall across the street stands in the sun: its warm light on what faces it` : `irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));`}
+            ${SKYSHARE ? `irradiance += directionalLights[0].color * mix(vec3(.40, .30, .21), vec3(.37, .31, .25), uFrame.z) * (uFilm.y * warm * (.55 + 1.45 * uFrame.z) * smoothstep(-.02, .12, uSunWay.y) * min(.35 + .032 * max(here.y, 0.), 1.));   // the wall across the street stands in the sun: its warm light on what faces it` : `irradiance += directionalLights[0].color * vec3(.36, .31, .24) * (uFilm.y * (1. - free) * max(.18 - dot(face.xz, uSunWay.xz), 0.) * min(.35 + .032 * max(here.y, 0.), 1.));`}
           #endif
           if (uAirFrom.y > 0.) irradiance += mix(vec3(4.6, 2.75, 1.05), vec3(12.5, 7.6, 3.4), uAirFrom.z) * uAirFrom.y * ${SKYSHARE ? '(1. - .85 * yard) *' : ''} (.75 + .25 * face.y) * exp(-max(here.y - 3., 0.) / (5. + 13. * uAirFrom.z));   // what the street lamps throw on the lower floors
           if (uAirFrom.y > 0.) irradiance += vec3(4.6, 4.0, 5.6) * (1. + 1.6 * uAirFrom.z) * screensAt(here.xz) * exp(-max(here.y - 6., 0.) / (46. + 60. * uAirFrom.z)) * (1.8 - .9 * abs(face.y));   // Times Square, in the light of its screens
         } }
     #endif\n` + C.lights_fragment_end;
+  // Rain darkens what it falls on, snow lies on what looks up.
+  C.lights_lambert_fragment += `\n#if defined( USE_FOG )
+      if (uWeather.y > 0. || uWeather.z > 0.) { float up_ = (normal * mat3(viewMatrix)).y; vec3 at_ = cameraPosition - vViewPosition * mat3(viewMatrix); vec3 own_ = material.diffuseColor; float leaf_ = step(own_.r * 1.08, own_.g) * step(own_.b * 1.3, own_.g); material.diffuseColor = mix(own_ * wetOn(up_), vec3(.80, .82, .85) * (1. - .62 * uAirFrom.y), snowOn(at_, up_) * (1. - .55 * leaf_)); }
+    #endif\n`;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');
   put('shadowmap_pars_fragment', /shadowCoord\.xyz \/= shadowCoord\.w;\s*#ifdef USE_REVERSED_DEPTH_BUFFER\s*shadowCoord\.z -= shadowBias;\s*#else\s*shadowCoord\.z \+= shadowBias;\s*#endif/.exec(C.shadowmap_pars_fragment)[0], `shadowCoord.xyz /= shadowCoord.w;
@@ -113,8 +120,8 @@ ${small ? 'float roundHere(vec3 p) { return 0.; } vec3 around(vec3 p, vec3 r, fl
   put('shadowmap_pars_fragment', 'shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0', 'shadowIntensity > 0. && shadowCoord.x >= 0.002 && shadowCoord.x <= 0.998 && shadowCoord.y >= 0.002 && shadowCoord.y <= 0.998');
   put('shadowmap_pars_fragment', 'vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', 'vec2 texelSize = vec2( .5, 1. ) / shadowMapSize; shadowCoord.x = shadowCoord.x * .5 + (close ? .5 : 0.);');
   put('shadowmap_pars_fragment', 'vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * (close ? 1.7 : 1.) * texelSize;');
-  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', ...(k === 'lambert' ? ['uRound', 'uRoundAt', 'uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
-  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep', 'uRound', 'uRoundAt']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
+  for (const k of ['lambert', 'basic']) for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uFilm', 'uFrame', 'uCloud', 'uDeep', 'uWeather', ...(k === 'lambert' ? ['uRound', 'uRoundAt', 'uOpen', 'uOpenBox', 'uAround', 'uClose', 'uSky', 'uSkyAt'] : [])]) THREE.ShaderLib[k].uniforms[n] = light[n];
+  for (const n of ['uAir', 'uAirSun', 'uAirFrom', 'uSunWay', 'uClose', 'uOpen', 'uOpenBox', 'uAround', 'uFilm', 'uFrame', 'uSky', 'uSkyAt', 'uCloud', 'uDeep', 'uWeather', 'uRound', 'uRoundAt']) THREE.ShaderLib.shadow.uniforms[n] = light[n];
 }
 
 // How high the sun stands (the sine of its angle), then colours: air at the horizon, sky overhead, sun and its strength, sky light and its strength, light from the ground, glow of the air towards the sun.
@@ -175,34 +182,75 @@ function sight(camera) {
   return { x: m[12], z: m[14], way: Math.atan2(x, z), wide: low > .1 && l > .1 ? Math.max(Math.atan2(1 / p[0], low), Math.atan2(1 / p[0], l)) : Math.PI };
 }
 /** Whether the shadow of what stands in a box can fall into the picture, for boxes as [x, y, x, y, height] of the map, even after the camera has gone `room` metres or turned by nine degrees; `holds` says if it still is as near. */
+const LIFT = 50;   // metres: how much higher or lower hills may put a thing than the flat map has it
 function falls(s, room, sun) {
   const wide = s.wide + .15; if (wide > 1.45) { const all = () => true; all.holds = t => t.wide > 1.3; return all; }
   const back = room / Math.sin(wide), x = s.x - Math.sin(s.way) * back, z = s.z - Math.cos(s.way) * back, sides = [-1, 1].map(k => { const a = s.way + k * (wide + Math.PI / 2); return [Math.sin(a), Math.cos(a)]; }), low = Math.max(sun.y, .05);
   const test = (b, at = 0) => { const h = b[at + 4], u = -sun.x / low * h, v = -sun.z / low * h, x0 = b[at] + Math.min(u, 0) - x, x1 = b[at + 2] + Math.max(u, 0) - x, z0 = -b[at + 3] + Math.min(v, 0) - z, z1 = -b[at + 1] + Math.max(v, 0) - z; return sides.every(([p, q]) => Math.min(p * x0, p * x1) + Math.min(q * z0, q * z1) < 0); };
   test.holds = t => Math.hypot(t.x - s.x, t.z - s.z) < room && Math.abs(Math.atan2(Math.sin(t.way - s.way), Math.cos(t.way - s.way))) + t.wide < wide; return test;
 }
+const ball = new THREE.Sphere(), cube = new THREE.Box3();
+/** For the frustum of a shadow map: what throws its shadow where nobody looks is left out as well. A mesh of many places far apart or a very long one has o.parts, five numbers for each: x0, y0, x1, y1 on the map and the top; with o.starts, the first corner of each part in its list of triangles, only the stretch from the first to the last part that counts is drawn. */
+function seen(o) {
+  if (o.parts) {
+    const { parts: b, starts } = o, n = b.length / 5; let a = -1, z = -1; for (let i = 0; i < n; i++) { const at = i * 5; if (!this.test(b, at)) continue; cube.min.set(b[at], -LIFT, -b[at + 3]); cube.max.set(b[at + 2], b[at + 4] + LIFT, -b[at + 1]); if (!this.intersectsBox(cube)) continue; if (a < 0) a = i; z = i; if (!starts) return true; }
+    if (a >= 0) o.geometry.setDrawRange(starts[a], starts[z + 1] - starts[a]); return a >= 0;
+  }
+  if (!THREE.Frustum.prototype.intersectsObject.call(this, o)) return false; const g = o.boundingSphere !== undefined ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+  const { center: c, radius: r } = ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return !(r < 1e5) || this.test([c.x - r, -c.z - r, c.x + r, -c.z + r, c.y + r]);
+}
+const shown = m => { for (; m; m = m.parent) if (!m.visible) return false; return true; };   // with all it hangs on: a copy that no map reaches would stay in the picture
+/** Small things near the eye (plants, stoops, people) stand in lists of all that the camera sees. Their shadows come from copies of these lists, which only the shadow maps draw: first those that stand inside the close map, which draws no others, then the rest for the wide one. From near the ground (LOW_EYE) the wide one leaves out what is no taller than a person: beyond the close map such a shadow is thinner than a pixel there. */
+const LOW_EYE = 4, SLACK = [5, 14];   // metres: how far a thing may reach out of the map, across the light, and along it, where hills lift it too
+class Few {
+  constructor() { this.all = new Map(); }
+  /** `m`: the mesh of the list, m.n (or m.all, with some that only throw shadows at the end) things long. `where`: its attribute with the places, and which of its numbers are x, z and, if it has one, the height. */
+  add(m, [name, ix, iz, iy], slight) {
+    const g = new THREE.InstancedBufferGeometry(), rows = [], twins = new Map(), twin = (a, make, step) => { let b = twins.get(a); if (!b) { b = make(new a.array.constructor(a.array.length)); b.setUsage(THREE.DynamicDrawUsage); twins.set(a, b); rows.push([a, b, step]); } return b; };
+    for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(twin(a.data, v => new THREE.InstancedInterleavedBuffer(v, a.data.stride), a.data.stride), a.itemSize, a.offset, a.normalized) : a.isInstancedBufferAttribute && a.meshPerAttribute === 1 ? twin(a, v => new THREE.InstancedBufferAttribute(v, a.itemSize, a.normalized), a.itemSize) : a);
+    g.setIndex(m.geometry.index); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); m.geometry.boundingSphere ||= g.boundingSphere; /* both share one shape: once either has gone to the graphics card its numbers are gone, and three.js could not work out a sphere for the other */ const c = new THREE.Mesh(g, m.material); c.customDepthMaterial = m.customDepthMaterial; c.castShadow = true; c.frustumCulled = c.visible = c.matrixAutoUpdate = false; c.onAfterShadow = () => { c.visible = false; };
+    const at = m.geometry.attributes[name]; this.all.set(m, { c, rows, slight, at: at.data || at, step: at.data?.stride || at.itemSize, ix, iz, iy, close: 0, wide: 0 }); m.castShadow = false; m.parent.add(c); return m;
+  }
+  /** Before the maps are drawn: write the copies. */
+  sort({ place: [px, py, , h] }, low) {
+    for (const [m, k] of this.all) {
+      const n = m.visible ? m.all ?? m.n : 0, A = k.at.array, { x: ox, y: oy, z: oz } = m.position; let near = 0, far = n; k.close = k.wide = 0; if (!n) continue; const order = this.order?.length >= n ? this.order : this.order = new Uint16Array(n * 2);
+      for (let i = 0; i < n; i++) { const o = i * k.step, x = A[o + k.ix] + ox, z = A[o + k.iz] + oz, y = k.iy === undefined ? oy : A[o + k.iy] + oy; if (Math.abs(x * ax.x + y * ax.y + z * ax.z - px) < h + SLACK[0] && Math.abs(x * ay.x + y * ay.y + z * ay.z - py) < h + SLACK[1]) order[near++] = i; else order[--far] = i; }
+      k.close = near; k.wide = k.slight && low ? 0 : n; const much = k.wide || near; if (!much) continue;
+      for (const [a, b, s] of k.rows) { const from = a.array, to = b.array; for (let i = 0; i < much; i++) { const o = order[i] * s, p = i * s; for (let q = 0; q < s; q++) to[p + q] = from[o + q]; } b.clearUpdateRanges(); b.addUpdateRange(0, much * s); b.needsUpdate = true; }
+      k.c.matrix.copy(m.matrix); k.c.matrixWorld.copy(m.matrixWorld);
+    }
+  }
+  hide() { for (const { c } of this.all.values()) c.visible = false; }
+  /** For one of the maps: what it is to draw. */
+  *show(close) { for (const [m, k] of this.all) { const n = close ? k.close : k.wide; k.c.visible = n > 0 && shown(m); k.c.geometry.instanceCount = n; if (k.c.visible) yield k.c; } }
+}
+export const few = new Few();
 /** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
 export class TwoShadows {
   constructor(sun, side) {
     const s = this.shadow = sun.shadow; this.side = side; s.mapSize.setScalar(side); s._frameExtents.set(2, 1); s.autoUpdate = false; this.turn = 0; this.due = [0, 1];
     this.wide = { camera: s.camera, matrix: s.matrix, frustum: s._frustum, half: 260, at: new THREE.Vector3(), box: new THREE.Vector4(0, 0, 1, 1) };
     this.close = { camera: new THREE.OrthographicCamera(), matrix: new THREE.Matrix4(), frustum: new THREE.Frustum(), half: 60, at: new THREE.Vector3(), box: new THREE.Vector4(1, 0, 1, 1) }; this.maps = [this.wide, this.close];
-    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; this.before?.(f, half * 2 / this.side, this.way, this.high && this.maps[this.due[i]].was.falls); return f; }; s.updateMatrices = () => this.settle();
+    s.getViewportCount = () => this.due.length; s.getViewport = i => this.maps[this.due[i]].box; s.getCamera = i => this.maps[this.due[i]].camera; s.getFrustum = i => { const { frustum: f, half } = this.maps[this.due[i]]; const { falls: test } = this.maps[this.due[i]].was; f.test = test; f.intersectsObject = seen; const own = [...few.show(this.due[i] === 1)]; this.before?.(f, half * 2 / this.side, this.way, test, own); return f; }; s.updateMatrices = () => this.settle();
     this.deep = 4990; s.normalBias = .3; s.radius = 1.4;
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
-    this.way = way; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
+    few.hide();
+    this.way = way; this.low = camera.position.y < LOW_EYE; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
+  /** Has the camera turned or gone so far that a shadow may be missing? Then a map has to be drawn again with this very picture. */
+  get lost() { return this.maps.some(m => m.was && !m.was.falls.holds(this.sight)); }
   /** Draw one of them again with the next picture, or both. High up, where nothing that moves throws a shadow one could see, only when the view has moved some way or `city`, which says what stands there, is another. */
   next(both, high, city) {
     this.high = high;
     if (this.goal > this.deep || this.goal < this.deep * .75 && this.deep > 4990) { this.deep = this.goal > 4990 ? this.goal * 1.15 : 4990; both = true; }
     if (both || !this.maps.every(m => m.place)) this.due = [0, 1];
     else if (high) { const old = m => { const w = m.was; return w.city !== city || w.at.distanceTo(m.at) > m.half * .15 || Math.abs(Math.log(w.half / m.half)) > .06 || w.way.distanceTo(this.way) > .01 || !w.falls.holds(this.sight); }, k = [0, 1].map(i => (this.turn + i) % 2).find(i => old(this.maps[i])); this.turn++; if (k === undefined) return; this.due = [k]; }
-    else this.due = [this.turn++ % 3 === 2 ? 0 : 1];
-    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = true;
+    else { this.due = [0, 1].filter(k => !this.maps[k].was.falls.holds(this.sight)); const k = this.turn++ % 3 === 2 ? 0 : 1; if (!this.due.length) this.due = [k]; }
+    for (const k of this.due) { const m = this.maps[k]; m.was = { at: m.at.clone(), half: m.half, way: this.way.clone(), city, falls: falls(this.sight, m.half * .15, this.way.clone()) }; } this.shadow.needsUpdate = this.fresh = true;
   }
   settle() {
     az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1;   // metres from front to back, the same in both
@@ -211,6 +259,7 @@ export class TwoShadows {
       c.left = c.bottom = -h; c.right = c.top = h; c.near = 10; c.far = 10 + DEEP; c.updateProjectionMatrix(); c.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, y).addScaledVector(az, z); c.up.copy(UP); c.lookAt(ax.clone().multiplyScalar(x).addScaledVector(ay, y).addScaledVector(az, z - 1)); c.updateMatrixWorld();
       s._updateMatrix(c, m.matrix, m.frustum); m.place = [x, y, z, h];
     }
+    if (this.fresh) { this.fresh = false; few.sort(this.close, this.low); }
     s.map.texture.format = THREE.RedFormat;   // only the depth is read; in full colour the picture that comes with it takes four times the memory
     s.map.scissorTest = one; const b = this.maps[this.due[0]].box; if (one) s.map.scissor.set(b.x * side, 0, side, side);   // or drawing one would wipe the other
     const [x, y, z, h] = this.wide.place, [u, v, w, n] = this.close.place, k = h / n; light.uClose.value.set([k, k, 1, 0, .5 - .5 * k + (x - u) / (2 * n), .5 - .5 * k + (y - v) / (2 * n), (w - z) / DEEP, -Math.max(.10, n / side * 6) / DEEP]); s.bias = -Math.max(.6, h / side * 7) / DEEP;

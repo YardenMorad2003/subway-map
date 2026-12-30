@@ -281,7 +281,7 @@ export class Trains {
     let shown = 0; m.onBeforeShadow = () => { shown = m.count; m.count = this.shade; }; m.onAfterShadow = () => m.count = shown;   // a car with its real shape has the shadow of the plain one, kept at the end of the list
     // Cars further away have fewer corners and no shadow.
     this.afar = new THREE.InstancedMesh(carGeometry(true), mat, max); this.afar.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.afar.frustumCulled = false; this.object.add(this.afar); this.view = new THREE.Frustum();
-    for (const v of [m, this.afar]) { v.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); v.ends = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); v.geometry.setAttribute('ends', v.ends); }
+    for (const v of [m, this.afar]) { v.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); v.ends = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); v.geometry.setAttribute('ends', v.ends); } this.forms = [m.geometry, carGeometry(true).setAttribute('ends', m.ends)];
     this.colors = new Map(Object.entries(net.routes).map(([k, r]) => [k, new THREE.Color(r.color)]));
     this.a = {}; this.b = {};
   }
@@ -312,6 +312,7 @@ export class Trains {
 
   /** `cover` knows what the houses hide; it and the camera are those of the picture before, so there is some room to spare. */
   update(trains, camera, only, goal = 1000, cover = null, chosen = null, force = false) {
+    this.mesh.geometry = this.forms[+(this.real && goal > 400)];   // from there on its bevels, 25 cm wide, are under a pixel, in the view as in the shadow
     this.mesh.castShadow = goal < 1500;   // from higher up the shadows stay as they are while the view does (see next() in light.js), and trains would leave theirs behind
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();

@@ -26,3 +26,11 @@ test('at rest nothing is drawn, and a slow computer gives it up', () => {
   const m = make(), camera = { position: new THREE.Vector3(0, 400, 0) }; let ms = 0; run(m, camera, ms, false, true); assert.equal(m.steps, 12); for (let i = 0; i < 400; i++) run(m, camera, ms += 16.7); assert.equal(m.steps, 12); assert.ok(weights()[0] + weights()[1] > .999);
   for (let i = 0; i < 60; i++) run(m, camera, ms += 16.7, true); assert.equal(weights()[0] + weights()[1], 0); assert.equal(m.steps, 12);
 });
+test('its drawing programs say every value only once', () => {
+  const seen = [], props = new Map(), get = o => { if (!props.has(o)) props.set(o, {}); return props.get(o); }, m = new Mirror({ getContext: () => ({ getExtension: () => ({}) }), domElement: { addEventListener() {} }, initRenderTarget() {}, properties: { get }, getRenderTarget: () => null, setRenderTarget() {}, compile() {} });
+  try { m.start({ earth: { sky: { material: { uniforms: {} } }, uniforms: {} }, styles: {}, trees: {} }, { high: {} }); } catch (e) { if (!m.leaves) throw e; }   // what comes after the last program needs a real graphics card
+  for (const s of [m.houses, m.back.material, m.leaves]) for (const k of ['vertexShader', 'fragmentShader']) {
+    const text = s[k].replace(/\/\*[^]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), names = [...text.matchAll(/\buniform\s+(?:(?:low|medium|high)p\s+)?\w+\s+([^;]+);/g)].flatMap(a => a[1].split(',').map(n => n.trim().replace(/\[.*/, ''))); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], k); seen.push(names.length);
+  }
+  assert.ok(seen.length === 6 && seen[1] > 10 && seen[3] > 10 && seen[5] > 10);
+});
