@@ -199,10 +199,11 @@ def head(name):
         if buzz: hairy |= line(p) > .5
         if beard: hairy |= jaw(p) > .5
         return np.where(lips, 0, np.where(hairy, 2, 1))
-    def light(l, p, w): return np.where(w == 2, 1 + .22 * np.sin(p[:, 0] * 900) * np.sin(p[:, 1] * 1100 + p[:, 2] * 700), np.where(w == 0, l * 1.15, 1 + (l - 1) * .9))
+    side = abs(at('l-eye')[2])
+    def light(l, p, w): return np.where(w == 2, 1 + .22 * np.sin(p[:, 0] * 900) * np.sin(p[:, 1] * 1100 + p[:, 2] * 700), np.where(w == 0, l * 1.15, (1 + (l - 1) * .9) * (1 - .5 * soft(.004, .010, p[:, 0] - eye[0]) * soft(.0045, .0025, abs(p[:, 1] - eye[1] - .0075)) * soft(.017, .013, abs(abs(p[:, 2]) - side)))))   # a line of lashes over each eye
     skin_ = Shape(N3, F, h.WEIGHTS, 'face', B[1][FT], paint, which, None); skin_.mean = [usual] * 3; skin_.light = light; parts = [skin_]
     e = h.Garment(P + 'eyes/low-poly', '../materials/brown.mhmat'); parts.append(Shape(R.stand(V, h.turn(e.on(V)), e.weights()), e.F, e.weights(), 'face', e.T[e.FT], e.paint, lambda c, p: np.ones(len(p), int), lambda l, p, w: np.where(l > .9, 2., .25))); parts[-1].mean = [.62] * 3
-    w = h.Garment(P + 'eyebrows/eyebrow' + ('001' if sex == 'male' else '006')); parts.append(Shape(R.stand(V, h.turn(w.on(V)), w.weights()), w.F, w.weights(), 'face', w.T[w.FT], w.paint, lambda c, p: np.full(len(p), 2), lambda l, p, w_: np.full(len(p), .62)))
+    w = h.Garment(P + 'eyebrows/eyebrow' + ('001' if sex == 'male' else '006')); parts.append(Shape(R.stand(V, h.turn(w.on(V)), w.weights()), w.F, w.weights(), 'face', w.T[w.FT], w.paint, lambda c, p: np.full(len(p), 2), lambda l, p, w_: np.full(len(p), .46)))
     cover = []
     if hair:
         g = h.Garment(hair); gw = g.weights().copy(); I = [i for i in range(len(h.ALL)) if i > 4]; gw[:, 2] += gw[:, I].sum(1); gw[:, I] = 0; gv = R.stand(V, h.turn(g.on(V)), gw)   # hair does not follow the arms

@@ -98,7 +98,7 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
     #ifdef THING
       vec3 own = kind < .5 ? look0.rgb : kind < 1.5 ? look1.rgb : kind < 2.5 ? vec3(.10) : kind < 3.5 ? vec3(.62) : kind < 4.5 ? vec3(.62, .70, .82) : vec3(.9); vCloth = pow(own, vec3(2.2)) * paint.x; vSpot.w = clip.w > 0. ? look2.r : 0.; vRest = vec4(position, seed);
     #else
-      vec3 c0, c1, c2; ivec4 d = ivec4(look4 * 255. + .5); if (kind < .5) { c0 = look0.rgb; c1 = uDyes[d.z]; c2 = uDyes[d.w]; } else if (kind < 1.5) { c0 = look1.rgb; c1 = uDyes[d.w]; c2 = c1; } else if (kind < 2.5) { c0 = c1 = c2 = look2.rgb; } else if (kind < 3.5) { c0 = uDyes[d.x]; c1 = c0 * .55; c2 = d.x == 0 || d.x == 30 ? c0 * 1.5 : vec3(.82); } else if (kind < 4.5) { c0 = c1 = c2 = uDyes[d.y]; } else { c0 = look2.rgb * vec3(.92, .72, .70); c1 = look2.rgb; c2 = look3.rgb; }
+      vec3 c0, c1, c2; ivec4 d = ivec4(look4 * 255. + .5); if (kind < .5) { c0 = look0.rgb; c1 = uDyes[d.z]; c2 = uDyes[d.w]; } else if (kind < 1.5) { c0 = look1.rgb; c1 = uDyes[d.w]; c2 = c1; } else if (kind < 2.5) { c0 = c1 = c2 = look2.rgb; } else if (kind < 3.5) { c0 = uDyes[d.x]; c1 = c0 * .55; c2 = d.x == 0 || d.x == 30 ? c0 * 1.5 : vec3(.82); } else if (kind < 4.5) { c0 = c1 = c2 = uDyes[d.y]; } else { c0 = look2.rgb * mix(vec3(.94, .78, .76), vec3(.84, .50, .53), fract(seed * .61) * fract(seed * .61));   /* lips: from hardly tinted to clearly red, by person */ c1 = look2.rgb; c2 = look3.rgb; }
       #ifdef PICTURED
         vCloth = pow(c0, vec3(2.2)); vCloth1 = pow(c1, vec3(2.2)); vCloth2 = pow(c2, vec3(2.2));
       #else

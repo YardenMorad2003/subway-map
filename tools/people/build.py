@@ -182,7 +182,7 @@ def main():
         shapes = dict(zip(jobs, pool.map(made, jobs))); at = xatlas.Atlas(); order = []
         for w, (_, out, _) in shapes.items():
             for (size, k), (V, F, B) in out.items():
-                if size == 'near' and len(F): at.add_mesh((V * (2.3 if w[0] == 'head' and k == 'face' else 1.5 if w[0] == 'head' else 1)).astype(np.float32), F.astype(np.uint32)); order.append((w, size, k))
+                if size == 'near' and len(F): at.add_mesh((V * (3.6 if w[0] == 'head' and k == 'face' else 1.5 if w[0] == 'head' else 1)).astype(np.float32), F.astype(np.uint32)); order.append((w, size, k))
         c, p = xatlas.ChartOptions(), xatlas.PackOptions(); c.max_iterations = 3; c.normal_deviation_weight = .5; c.normal_seam_weight = 1.; c.max_cost = 24.; p.padding = 2; p.resolution = WIDE; p.bilinear = True; p.rotate_charts = True
         p.texels_per_unit = float(os.environ.get('DENSE', 92)); at.generate(c, p); print('texels in a metre', round(p.texels_per_unit), 'pages', at.atlas_count, at.width, at.height, 'used', [round(at.get_utilization(i), 2) for i in range(at.atlas_count)], 'charts', at.chart_count)
         TALL = at.height * at.atlas_count; L, M, on = np.zeros((TALL, WIDE)), np.zeros((TALL, WIDE)), np.zeros((TALL, WIDE), bool); texels = {}; flat = {}
