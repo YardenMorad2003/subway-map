@@ -10,8 +10,10 @@ import { BIKE, DASH, DOUBLE, FACE, GREEN, HATCH, LADDER, LINES, RED, SOLID, STOP
 
 const [work, data, only] = process.argv.slice(2), CELL = 2000, NET = 25, STEP = 4, REACH = 26, { floor, round, hypot, abs, min, max, atan2, cos, sin, PI, ceil, sign } = Math;
 const read = f => JSON.parse(fs.readFileSync(f)), at = (x, y) => floor(x / NET) + '_' + floor(y / NET), put = (m, k, v) => m.get(k)?.push(v) || m.set(k, [v]);
-const edges = new Map(), paint = new Map(), across_ = new Map(), roads = new Map(), pave = read(data + '/pave.json'), more = read(data + '/lanes.json');
+const taken = [], tips = new Map(), edges = new Map(), paint = new Map(), across_ = new Map(), roads = new Map(), pave = read(data + '/pave.json'), more = read(data + '/lanes.json');
 const line = (kind, x, y, a, l, w) => { const u = cos(a), v = sin(a), n = max(1, ceil(l / 3)); for (let k = 0; k <= n; k++) { const s = l * (k / n - .5); put(paint, at(x + u * s, y + v * s), { x: x + u * s, y: y + v * s, a, kind, w }); } };
+/** The end of a street at (x, y), seen from (ax, ay): the bed of the crossing goes on from there. */
+const tip = (ax, ay, x, y, half) => { const l = hypot(x - ax, y - ay) || 1, t = { x, y, u: (x - ax) / l, v: (y - ay) / l, half }; put(tips, at(x, y), t); return t; };
 for (const f of fs.readdirSync(data + '/g')) for (const [k, text] of Object.entries(read(data + '/g/' + f))) {
   if (only && k !== only) continue; const s = streets(new Uint8Array(zlib.inflateRawSync(bytes(text)))), { position: P, about: A, place, sort } = s, [i, j] = k.split('_').map(Number), X = i * CELL, Y = j * CELL;
   for (let i = 0; i < A.length / 4; i++) if (A[i * 4] === FACE) { const e = [P[i * 3] + X, Y - P[i * 3 + 2], P[i * 3 + 3] + X, Y - P[i * 3 + 5]], n = ceil(hypot(e[2] - e[0], e[3] - e[1]) / 10), seen = new Set(); for (let q = 0; q <= n; q++) seen.add(at(e[0] + (e[2] - e[0]) * q / n, e[1] + (e[3] - e[1]) * q / n)); for (const t of seen) put(edges, t, e); i += 3; }
@@ -21,12 +23,14 @@ for (const f of fs.readdirSync(data + '/g')) for (const [k, text] of Object.entr
   }
   for (let b = pave.bus?.[k] || [], i = 0; i < b.length; i += 4) line(RED, b[i] / 10 + X, b[i + 1] / 10 + Y, b[i + 3] / 256 * PI, b[i + 2] / 10, 3);
   for (let b = more[k] || [], i = 0; i < b.length; i += 6) line(b[i], b[i + 1] / 10 + X, b[i + 2] / 10 + Y, b[i + 4] / 2048 * PI, b[i + 3] / 10, b[i + 5] / 20);
+  for (const w of s.ways) { const p = w.p, n = p.length; tip(p[2] + X, p[3] + Y, p[0] + X, p[1] + Y, w.wide / 2); tip(p[n - 4] + X, p[n - 3] + Y, p[n - 2] + X, p[n - 1] + Y, w.wide / 2); }
   const what = paved(s), on = new Uint8Array(CELL * CELL);
-  // 2: a lane is there already; 3: within 20 m of the end of one, that is mostly the crossing
-  for (const w of s.ways) { const p = w.p, h = w.wide / 2 + .5; for (let i = 2; i < p.length; i += 2) { const [ax, ay, bx, by] = p.slice(i - 2, i + 2), l = hypot(bx - ax, by - ay) || 1, u = (bx - ax) / l, v = (by - ay) / l, before = i === 2 ? 20 : 1, after = i === p.length - 2 ? 20 : 1, r = h + 20;
-    for (let y = max(0, floor(min(ay, by) - r)); y < min(CELL, max(ay, by) + r); y++) for (let x = max(0, floor(min(ax, bx) - r)); x < min(CELL, max(ax, bx) + r); x++) { const dx = x + .5 - ax, dy = y + .5 - ay, q = dx * u + dy * v; if (q > -before && q < l + after && abs(dy * u - dx * v) < h) { const n = y * CELL + x, k = q > -1 && q < l + 1 ? 2 : 3; if (on[n] !== 2) on[n] = k; } } } }
+  for (const w of s.ways) taken.push([w.p.map((v, q) => v + (q % 2 ? Y : X)), w.wide / 2 + .5]);
   roads.set(k, [on, what]);
 }
+// 2: a lane is there already; 3: within 20 m of the end of one, that is mostly the crossing. Streets reach over the edge of their square, so this waits until all are read.
+for (const [p, h] of taken) for (let i = 2; i < p.length; i += 2) { const [ax, ay, bx, by] = p.slice(i - 2, i + 2), l = hypot(bx - ax, by - ay) || 1, u = (bx - ax) / l, v = (by - ay) / l, before = i === 2 ? 20 : 1, after = i === p.length - 2 ? 20 : 1, r = h + 20;
+  for (let y = floor(min(ay, by) - r); y < max(ay, by) + r; y++) for (let x = floor(min(ax, bx) - r); x < max(ax, bx) + r; x++) { const dx = x + .5 - ax, dy = y + .5 - ay, q = dx * u + dy * v; if (!(q > -before && q < l + after && abs(dy * u - dx * v) < h)) continue; const on = roads.get(floor(x / CELL) + '_' + floor(y / CELL))?.[0]; if (!on) continue; const n = (y - floor(y / CELL) * CELL) * CELL + x - floor(x / CELL) * CELL, k = q > -1 && q < l + 1 ? 2 : 3; if (on[n] !== 2) on[n] = k; } }
 const road = (x, y) => { const i = floor(x / CELL), j = floor(y / CELL), r = roads.get(i + '_' + j); if (!r) return 0; const [X, Y] = [x - i * CELL, y - j * CELL]; return (r[1](X, Y) & 7) === 4 ? r[0][floor(Y) * CELL + floor(X)] || 1 : 0; };
 /** Where the line across a street meets curbs, in metres to the left of the middle: the beds of road between them (as in more.mjs). */
 function across(x, y, u, v) {
@@ -44,7 +48,7 @@ function lanes(wide, way, told, park, list) {
     if (bike.length) { beyond[k] = park[k] ? 1 : 0; return min(...bike, ...own) - .9 - (park[k] ? 2.5 : 0); } return min(half - park[k], own.length ? min(...own) : 99);
   });
   const lay = (lo, hi, dir, many, least = 2.3) => {
-    const w = hi - lo; if (w < least) return; let cuts = of(DASH).filter(o => o > lo + 1.7 && o < hi - 1.7).sort((a, b) => a - b).filter((o, i, a) => !i || o - a[i - 1] > 1.7); if (!cuts.length) { const n = max(1, min(many, floor(w / 2.9))); cuts = Array.from({ length: n - 1 }, (_, i) => lo + w * (i + 1) / n); } cuts = [lo, ...cuts, hi];
+    const w = hi - lo; if (w < least) return; let cuts = of(DASH).filter(o => o > lo + 2.4 && o < hi - 2.4).sort((a, b) => a - b); { let was = lo; cuts = cuts.filter(o => o - was > 2.4 && (was = o, true)); } /* narrower than that is no lane, but the edge of parked cars */ if (!cuts.length) { const n = max(1, min(many, floor(w / 2.9))); cuts = Array.from({ length: n - 1 }, (_, i) => lo + w * (i + 1) / n); } cuts = [lo, ...cuts, hi];
     for (let i = 1; i < cuts.length; i++) { let l = cuts[i - 1], h = cuts[i]; if (cuts.length > 2) { if (i === 1) l = max(l, h - 3.6); if (i === cuts.length - 1) h = min(h, l + 3.6); } if (h - l > 6) { if (dir > 0) h = l + 3.8 + (h - l - 3.8) / 2; else l = h - 3.8 - (h - l - 3.8) / 2; } const m = (l + h) / 2; out.push([m, dir, of(RED).some(r => abs(r - m) < 1.6) ? 1 : 0]); }
   };
   if (way) {
@@ -114,5 +118,15 @@ for (const [lines_, p] of all_) {
     }
   }
 }
-if (only) { console.log(tell, JSON.stringify(out[only])); process.exit(); } const was = fs.existsSync(data + '/drives.json') && read(data + '/drives.json').stops; if (was) out.stops = was;   // from stops.mjs
+// Some ran on into the crossing, where the curbs of a wide street beside it looked like their own, and their cars waited for green in the middle of it. Ends that lie in the bed of a street across are taken back to before it.
+{
+  const rows = []; for (const [k, list] of Object.entries(out)) { const [X, Y] = k.split('_').map(v => v * CELL); for (let i = 0; i < list.length; i += list[i] + 1) { const row = list.slice(i + 1, i + 1 + list[i]), head = 3 + row[2] * 2, p = []; let x = X, y = Y; for (let q = head; q < row.length; q += 2) p.push([x += row[q] / 10, y += row[q + 1] / 10]); rows.push({ k, X, Y, head: row.slice(0, head), p, half: row[1] / 20 }); } }
+  for (const r of rows) { const p = r.p; r.own = [tip(...p[1], ...p[0], r.half), tip(...p.at(-2), ...p.at(-1), r.half)]; } let shut = 0, metres = 0, dropped = 0; for (const k in out) out[k] = [];
+  const within = (r, x, y, u, v) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of tips.get(floor(x / NET) + a + '_' + (floor(y / NET) + b)) || []) { if (r.own.includes(t) || abs(t.u * u + t.v * v) > .75) continue; const dx = x - t.x, dy = y - t.y, on = dx * t.u + dy * t.v; if (on > -1 && on < 24 && abs(dy * t.u - dx * t.v) < t.half + 1.5) return true; } return false; };
+  for (const r of rows) { let all = 0; for (let i = 1; i < r.p.length; i++) all += hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]);
+    for (let e = 0; e < 2; e++) { const q = r.p; q.reverse(); let left = 0; for (; left < 22 && q.length > 1; left += .5) { const [a, b] = [q.at(-2), q.at(-1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l; if (!within(r, b[0], b[1], u, v)) break; if (l > 1) { b[0] -= u * .5; b[1] -= v * .5; } else q.pop(); } if (left) { shut++; metres += left; all -= left; } }
+    if (r.p.length < 2 || all < 14) { dropped++; continue; } const row = [...r.head, ...r.p.map(([x, y]) => [round((x - r.X) * 10), round((y - r.Y) * 10)]).flatMap(([x, y], i, a) => i ? [x - a[i - 1][0], y - a[i - 1][1]] : [x, y])]; out[r.k].push(row.length, ...row); }
+  for (const k in out) if (!out[k].length) delete out[k]; console.log(shut, 'ends taken back from crossings,', round(metres), 'm;', dropped, 'pieces left out');
+}
+if (only) { console.log(tell, JSON.stringify(out[only])); process.exit(); } for (const k of ['stops', 'cars']) { const was = fs.existsSync(data + '/drives.json') && read(data + '/drives.json')[k]; if (was) out[k] = was; }   // from stops.mjs and tools/life/far.mjs
 fs.writeFileSync(data + '/drives.json', JSON.stringify(out)); const t = fs.readFileSync(data + '/drives.json'); console.log(Object.entries(tell).map(([k, v]) => k + ' ' + round(v)).join(', '), ';', round(t.length / 1000), 'KB, gz', round(zlib.gzipSync(t).length / 1000));
