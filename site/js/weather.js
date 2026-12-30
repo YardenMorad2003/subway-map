@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { light } from './light.js';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 
 const NOW = 'https://api.weather.gov/stations/KNYC/observations?limit=8', DEPTH = 'https://data.rcc-acis.org/StnData', { smoothstep, clamp } = THREE.MathUtils;
 const EVERY = 10 * 60, OLD = 3 * 3600;   // seconds: how often the station is asked, and how old a report may be
@@ -86,7 +87,7 @@ export class Weather {
   make() {
     const most = this.small ? 2600 : 14000, seed = new Float32Array(most * 4), g = new THREE.InstancedBufferGeometry(); let r = 1234567; for (let i = 0; i < seed.length; i++) { r = Math.imul(r ^ r >>> 15, r | 1); r ^= r + Math.imul(r ^ r >>> 7, r | 61); seed[i] = ((r ^ r >>> 14) >>> 0) / 4294967296; r = r + 0x6D2B79F5 | 0; }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4));
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    const m = new THREE.Mesh(g, goes(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       uniforms: { uSnow: { value: 0 }, uWay: { value: new THREE.Vector3() }, uGone: { value: new THREE.Vector3() }, uSize: { value: 30 }, uSway: { value: 0 }, uSolid: { value: 1 }, uHaze: shared.uHaze, uDay: shared.uDay, uFrame: light.uFrame },
       vertexShader: `#define FLATLAND
         attribute vec4 seed; uniform vec3 uWay, uGone; uniform vec4 uFrame; uniform float uSnow, uSize, uSway; varying vec2 vAt; varying float vFar;
@@ -99,6 +100,6 @@ export class Weather {
         void main() { float a = mix((1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * .5, 1. - smoothstep(.35, 1., length(vAt)), uSnow) * uSolid * (1. - smoothstep(.7, 1., vFar)); if (a < .01) discard;
           vec3 c = mix(uHaze * mix(1.6, 1.12, uDay) + .06, mix(uHaze * 1.5 + vec3(.20, .19, .17), vec3(.93, .95, .98), uDay), uSnow); gl_FragColor = vec4(min(c, 1.), a * mix(.8, 1., uSnow));
           #include <colorspace_fragment>
-        }` })); m.frustumCulled = false; m.renderOrder = 50; this.object.add(m); return m;
+        }` }), Infinity, null, true)); /* falling: not to be added up while the camera rests, see finer.js */ m.frustumCulled = false; m.renderOrder = 50; this.object.add(m); return m;
   }
 }

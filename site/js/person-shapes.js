@@ -5,6 +5,7 @@
 // The colours are each person's own: the picture only says how light a spot is and which of three colours it takes.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 import { made } from './maker.js';
 import { few } from './light.js';
 import { DYES } from './person-dyes.js';
@@ -141,7 +142,7 @@ export class People {
     const picture = new THREE.DataTexture(seen.data, seen.width, seen.height, THREE.RGFormat); picture.generateMipmaps = true; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.magFilter = THREE.LinearFilter; picture.anisotropy = 2; handOver(picture);
     const bones = new THREE.DataTexture(half, p.wide, p.high, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; handOver(bones); Object.assign(this.uniforms, { uBones: { value: bones }, uPicture: { value: picture }, uDyes: { value: DYES.map(c => new THREE.Vector3(...rgb(c).map(v => v / 255))) }, uSunWay: shared.uSunWay }); this.code = BODY(this.spline, p.wide, p.high); this.ready = true; this.life.was.x = 1e9;
   }
-  material(level, what) { const k = `m${level}${what}`; this.made ||= {}; return this.made[k] ||= clothed(new THREE.MeshLambertMaterial({ ...this.mixing, side: level === FAR ? THREE.FrontSide : THREE.DoubleSide }), this.uniforms, this.code, level, what); }
+  material(level, what) { const k = `m${level}${what}`; this.made ||= {}; return this.made[k] ||= clothed(goes(new THREE.MeshLambertMaterial({ ...this.mixing, side: level === FAR ? THREE.FrontSide : THREE.DoubleSide })), this.uniforms, this.code, level, what); }
   casts(what) { const k = 'd' + what; this.made ||= {}; return this.made[k] ||= clothed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), this.uniforms, this.code, what ? MIDDLE : FAR, what); }
   /** The draw for one shape, made when it is first needed. */
   mesh(kind, name, size) {
