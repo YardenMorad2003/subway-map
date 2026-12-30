@@ -10,6 +10,7 @@ import { KINDS, rough, tag } from './homes.js';
 import { photo } from './photo.js';
 import { OWNERS } from './employers.js';
 import { degrees, words } from './weather.js';
+import { when } from './open-streets.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k === 'class' ? n.className = v : k === 'css' ? Object.entries(v).forEach(([a, b]) => n.style.setProperty(a, b)) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
 const ICON = { ride: 'M4 5h16v10H4zM7 19l2-4M17 19l-2-4M4 11h16', line: 'M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3', close: 'M6 6l12 12M18 6 6 18', plane: 'M12 3v6l8 5v1l-8-2v5l2 2h-4l2-2v-5l-8 2v-1l8-5', find: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8' };
@@ -172,6 +173,12 @@ export class Sheet {
   closed(b) {
     this.show('closed' + b.key, () => [this.head(null, b.name), el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, 'May be closed to cars')), el('p', {}, `Between ${b.between.map(s => /^Dead End$/i.test(s) ? 'the dead end' : s).join(' and ')}.`), ...b.why.map(w => el('p', {}, w + '.')),
       el('p', {}, `The city’s permit runs until ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(Date.parse(b.until + 'T12:00:00Z'))}. The street can be open for part of that time: the list doesn’t give hours.`))]);
+  }
+  /** A block of the Open Streets program; `now` as in open-streets.js. */
+  openStreet(b, now) {
+    const slow = (b.plan[5] & 3) === 2, school = b.plan[5] & 4; this.show(b.key + '#' + now, () => [this.head(null, b.name), el('div', { class: 'stats flat' }, el('div', { class: 'big' }, el('b', {}, 'Open Street'), el('span', {}, now === 1 ? 'No cars at this hour' : now === 2 ? 'Slow local cars only at this hour' : 'Open to cars at this hour')),
+      el('p', {}, `${school ? 'A school’s street: at these hours children have the road instead of cars. ' : slow ? 'At these hours only slow local traffic may drive here. ' : 'At these hours people have the road instead of cars. '}${when(b.plan)}`),
+      el('p', {}, 'This is from the city’s last list, which ended in 2025. We don’t know if this street is still in the program. The people and barriers on the road here are drawn from that list, not from live news.'))]);
   }
   street(s, hour) {
     const flow = s.flow, bikes = flow.style.kind === 'bikes', cars = flow.style.kind === 'cars', d = Math.floor(hour / 24), h = Math.floor(hour % 24), i = s.i, least = bikes ? 5 : 20;

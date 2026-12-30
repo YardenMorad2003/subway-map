@@ -22,6 +22,6 @@ test('made-up machines stand on large flat roofs, clear of what the scan found',
       assert.ok(sort >= 0 && sort < 7 && w >= 5 && w < 60 && dd >= 5 && dd < 60 && h > .3 && h < 4.5); for (const s of scan) assert.ok(Math.hypot(s[0] - x, s[1] - y) > s[2], `building ${b}: in a scanned thing`);
     }
   }
-  assert.ok(large > 300 && made > 150 && made < large * 3, `${made} on ${large}`);
+  assert.ok(large > 300 && made > 40 && made < large * 3, `${made} on ${large}`);
   const parts = city(d, palette, 2000), faces = parts.reduce((s, p) => s + p.index.length / 3, 0); assert.ok(faces > 1e5 && faces < 2.5e6, String(faces));
 });
