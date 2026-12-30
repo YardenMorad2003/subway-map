@@ -4,7 +4,7 @@
 // Which leaves have fallen where is made up; where the trees stand and of what kind they are is not (see README).
 import * as THREE from 'three';
 import { shared } from './railway.js';
-import { FALL, KINDS, LITTER, NEEDLE, READ } from './trees-near.js';
+import { FALL, KINDS, LITTER, NEEDLE, READ, wider } from './trees-near.js';
 
 const SIDE = 256, BOX = 34, MANY = 220;   // pixels of the map; metres around the camera in which leaves fall, and how many
 Object.assign(shared, { uLitter: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uLitterBox: { value: new THREE.Vector4(0, 0, 1, 0) }, uLeaves: { value: null } });
@@ -49,7 +49,7 @@ export class Litter {
       const mx = t.mesh.position.x - box.x, mz = t.mesh.position.z - box.y; if (t.x - box.x > side || t.x + t.side < box.x || -t.y - box.y < 0 || -t.y - t.side - box.y > side) continue;
       for (let i = 0; i < t.n; i++) {
         const x = (t.t[i * 4] + mx) * k, z = (t.t[i * 4 + 1] + mz) * k, w = t.t[i * 4 + 3], sort = w | 0, own = w % 1; if (sort === NEEDLE || sort > 7 || x < -9 || z < -9 || x > SIDE + 9 || z > SIDE + 9) continue;
-        const late = part(own * 5.7 + sort * .23), down = min(max(fall * 1.7 - .25 - late * .8, 0), 1); if (down <= 0) continue; const r = max(Math.abs(t.t[i * 4 + 2]) * .88 * KINDS.uniform.value[sort].x * 1.7 * k, .8), hue = min(max(part(own * 3.1) * .8 + .1, 0), 1), a = PALETTE[sort * 2], b = PALETTE[sort * 2 + 1];
+        const late = part(own * 5.7 + sort * .23), down = min(max(fall * 1.7 - .25 - late * .8, 0), 1); if (down <= 0) continue; const r = max(Math.abs(t.t[i * 4 + 2]) * .88 * KINDS.uniform.value[sort].x * wider(t.crowns[i]) * 1.7 * k, .8), hue = min(max(part(own * 3.1) * .8 + .1, 0), 1), a = PALETTE[sort * 2], b = PALETTE[sort * 2 + 1];
         for (let v = max(Math.ceil(z - r), 0); v <= min(z + r, SIDE - 1); v++) for (let u = max(Math.ceil(x - r), 0); u <= min(x + r, SIDE - 1); u++) { const d = ((u - x) ** 2 + (v - z) ** 2) / (r * r); if (d >= 1) continue; const f = (1 - d) * down, o = (v * SIDE + u) * 4; for (let q = 0; q < 3; q++) sum[o + q] += (a[q] + (b[q] - a[q]) * hue) * f; sum[o + 3] += f; }
       }
     }

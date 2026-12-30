@@ -71,8 +71,8 @@ export function columns(b, at = 0) {
   const signed = n => { const v = two(n); for (let i = 0; i < n; i++) v[i] = v[i] & 1 ? -(v[i] + 1) / 2 : v[i] / 2; return v; }, steps = n => { const v = signed(n); for (let i = 1; i < n; i++) v[i] += v[i - 1]; return v; };
   return { one, two, signed, steps };
 }
-/** The trees of a square: places in units of 2000 / 4096 m, and a byte for size and kind. */
-export function felled(b) { const n = b.length / 5, c = columns(b); return { n, x: c.steps(n), y: c.steps(n), kind: c.one(n) }; }
+/** The trees of a square: places in units of 2000 / 4096 m, and a number whose lowest byte says size and kind, and the two bytes above it how wide the crown is, where it starts and which way it leans, 0 if nobody measured it (trees-near.js, `crown`). */
+export function felled(b) { const more = b.length % 5 === 3, n = more ? (b.length - 1 - b[b.length - 1]) / 7 : b.length / 5, c = columns(b), x = c.steps(n), y = c.steps(n), kind = Int32Array.from(c.one(n)); if (more) c.two(n).forEach((v, q) => kind[q] |= v << 8); return { n, x, y, kind }; }
 
 /** The packed numbers, list by list. */
 export function read(bytes) {
