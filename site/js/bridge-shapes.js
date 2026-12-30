@@ -19,6 +19,8 @@ class Bag {
   constructor() { this.p = []; this.n = []; this.t = []; this.a = []; this.f = []; this.i = []; this.lights = []; this.small = []; this.color('#888888', STEEL); }
   /** What `make` adds is too small to be seen from far off: it goes to the end of the list, see geometry(). */
   close(make, really = true) { const from = this.i.length; make(); if (really) this.small.push(from, this.i.length); }
+  /** What `make` adds stands in for all the rest from far off, see geometry(). */
+  apart(make) { const from = this.i.length; make(); this.away = this.i.splice(from); }
   color(c, made, shade = 1) { const v = parseInt(c.slice(1), 16), k = q => max(0, min(255, q * shade | 0)); this.tint = [k(v >> 16), k(v >> 8 & 255), k(v & 255), made]; return this; }
   corner(p, n, at, fat) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.t.push(...this.tint); this.a.push(at[0], at[1], at[2] || 0); if (fat) this.f.push(fat[0], fat[1], fat[2]); else this.f.push(0, 0, 0); return this.p.length / 3 - 1; }
   /** A flat face with its corners in turn, facing n; at: what the shader draws by. */
@@ -43,8 +45,9 @@ class Bag {
   /** Turn faces of a rope or a polygon the right way out later: three.js draws both sides here, normals decide the light. */
   geometry() {
     const { small } = this, first = [], last = []; let from = 0; for (let k = 0; k < small.length; k += 2) { for (let i = from; i < small[k]; i++) first.push(this.i[i]); for (let i = small[k]; i < small[k + 1]; i++) last.push(this.i[i]); from = small[k + 1]; } const light = first.length + this.i.length - from; if (small.length) this.i = first.concat(this.i.slice(from), last);   // `light`: so much of the list is enough from far off
+    const far = this.away?.length ? [this.i.length, this.away.length] : undefined; if (far) this.i = this.i.concat(this.away);   // `far`: where in the list what stands in for the rest from further off begins, and how long it is
     const n = this.p.length / 3, wide = v => max(-32767, min(32767, round(v * 2048)));
-    return { position: Float32Array.from(this.p), normal: Int8Array.from({ length: n * 4 }, (_, k) => k % 4 === 3 ? 0 : round(max(-1, min(1, this.n[(k >> 2) * 3 + k % 4])) * 127)), tint: Uint8Array.from(this.t), at: Float32Array.from(this.a), fat: Int16Array.from({ length: n * 4 }, (_, k) => k % 4 === 3 ? 0 : wide(this.f[(k >> 2) * 3 + k % 4])), index: n > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), lights: Float32Array.from(this.lights), light };
+    return { position: Float32Array.from(this.p), normal: Int8Array.from({ length: n * 4 }, (_, k) => k % 4 === 3 ? 0 : round(max(-1, min(1, this.n[(k >> 2) * 3 + k % 4])) * 127)), tint: Uint8Array.from(this.t), at: Float32Array.from(this.a), fat: Int16Array.from({ length: n * 4 }, (_, k) => k % 4 === 3 ? 0 : wide(this.f[(k >> 2) * 3 + k % 4])), index: n > 65535 ? Uint32Array.from(this.i) : Uint16Array.from(this.i), lights: Float32Array.from(this.lights), light, far };
   }
 }
 
@@ -326,6 +329,7 @@ function plump(flat, tri) {
 }
 /** Where tracks in the open lie below a deck that comes down to the ground beside them, because this map has no hills: the deck stays above the trains here. Per square, tracks as x, y, x, y ... in metres from its corner. */
 const OVER = { '-11_-10': [[555, 422, 547, 410, 538, 399, 531, 388, 524, 375, 517, 364, 510, 352, 504, 340, 499, 329, 493, 316, 489, 304, 484, 292, 480, 280, 477, 268, 474, 250]] };   // St George, Staten Island
+const mean = (a, b) => '#' + [1, 3, 5].map(i => (parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16) >> 1).toString(16).padStart(2, '0')).join('');
 const EMPTY = 3000;   // square metres of a deck without lanes from which on it shows the photo from above, if that is much of it
 const within = (rings, x, y) => { let odd = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) odd = !odd; return odd; };
 const FREE = 6.2;   // metres from the rails to the top of such a deck
@@ -346,17 +350,28 @@ function bank(g, b, P) {
   for (let i = 0, k = 0; i < SIDE; i++) for (let j = 0, v = 0; j < SIDE; j++, k++) { v = v + b[k] & 255; h[k] = v ? v / 10 : -.4; }
   g.color('#6a6b52', ROAD); for (let i = 0; i < SIDE - 1; i++) for (let j = 0; j < SIDE - 1; j++) { const a = at(i, j), c = at(i + 1, j), d = at(i + 1, j + 1), e = at(i, j + 1); if (max(a, c, d, e) < .2) continue; const k = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)]; if (abs(a - d) < abs(c - e)) g.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); else g.i.push(k[0], k[1], k[3], k[1], k[2], k[3]); }
 }
+/** Which corners of an outline [x, y, h, wall] are worth keeping from kilometres away: without the others no edge moves by more than `off` metres, and none gets longer than 80 m, or hills would lift it unlike the ground. */
+function spare(r, off = 1.5) {
+  const n = r.length, keep = new Uint8Array(n); if (n < 5) return r; let far = 0, most = -1; for (let i = 0; i < n; i++) { const d = hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]); if (d > most) { most = d; far = i; } if (!r[i][3] !== !r[(i + n - 1) % n][3]) keep[i] = 1; } keep[0] = keep[far] = 1;
+  const go = (a, c) => {
+    const A = r[a], C = r[c % n], x = C[0] - A[0], y = C[1] - A[1], l = x * x + y * y || 1; let worst = 0, at = -1;
+    for (let i = a + 1; i < c; i++) { const p = r[i], dx = p[0] - A[0], dy = p[1] - A[1], t = max(0, min(1, (dx * x + dy * y) / l)), d = hypot(dx - x * t, dy - y * t, (p[2] - A[2] - (C[2] - A[2]) * t) * 1.5); if (d > worst) { worst = d; at = i; } }
+    if (at > 0 && (worst > off || l > 6400)) { if (worst <= off) at = (a + c) >> 1; keep[at] = 1; go(a, at); go(at, c); }
+  };
+  let last = 0; for (let i = 1; i <= n; i++) if (i === n || keep[i]) { go(last, i); last = i; } return r.filter((_, i) => keep[i]);
+}
 /** A square of raised decks. Of the decks, sort 1 is green and sort 2 is a road on a bank, with no underside and no walls. Lanes with 4 in their flags run on a bank too. */
-export function raised(b, fine, key, tones = '', black = false, banks = null) {
+export function raised(b, fine, key, tones = '', black = false, banks = null, away = false) {
   const g = new Bag(), [ti, tj] = key.split('_').map(Number), over = OVER[key], bare = []; let at = 0; const u = () => { let v = 0, k = 1, c; do { c = b[at++]; v += (c & 127) * k; k *= 128; } while (c > 127); return v; }, n = () => { const v = u(); return v & 1 ? -(v + 1) / 2 : v / 2; };
   const line = (m, flags) => { const out = []; let x = 0, y = 0, h = 0; for (let i = 0; i < m; i++) { x += n(); y += n(); h += n(); out.push([x / 10, y / 10, over ? max(h / 10, above(over, x / 10, y / 10)) : h / 10, flags ? n() : 0]); } return out; };
-  const X = ti * TILE, Y = tj * TILE, steel = black || X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = black ? '#3c4143' : steel ? '#7f8a80' : '#8c9290', under = black ? 3.2 : steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
+  const plain = [], X = ti * TILE, Y = tj * TILE, steel = black || X < -2600 && Y < -3500 && X > -6500 || X < -1500 && Y > -3500 && Y < 500 && X > -5200, dam = '#a19c91', paint = black ? '#3c4143' : steel ? '#7f8a80' : '#8c9290', under = black ? 3.2 : steel ? 1.7 : 1.5, P = (x, y, h) => [x, h, -y];
   for (let d = n(), nth = 0; d > 0; d--) {
     const sort = n(), kind = sort === 1 ? 1 : 0, solid = sort === 2, rings = [], flat = [], holes = []; for (let r = n(); r > 0; r--) rings.push(line(n(), true)); rings.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = rings.flat(), size = Math.abs(rings.reduce((t, r) => t + r.reduce((v, p, i) => { const q = r[(i + 1) % r.length]; return v + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0), 0));
     if (over) for (const t of over) for (let i = 0; i < t.length; i += 2) if (within(rings, t[i], t[i + 1])) { holes.push(flat.length / 2); flat.push(t[i], t[i + 1]); all.push([t[i], t[i + 1], max(FREE, above(over, t[i], t[i + 1])), 0]); }   // a corner of its own above each bend of the track
     const tri = plump(flat, earcut(flat, holes)), up = [0, 1, 0], mine = kind ? null : finer.ends.tint(all, X, Y);   // mine: the paint of a great bridge whose approach this is
-    g.color(kind ? '#7f7a6c' : solid ? '#595a5c' : banks ? '#6a6964' : pavement(102 + (max(102, parseInt(tones.substr(nth++ * 2, 2), 16) || 118) - 102) * .55), kind ? GREEN : ROAD); let k = all.map(p => g.corner(P(p[0], p[1], p[2]), up, [p[0] + X, p[1] + Y, 0])); for (let i = 0; i < tri.length; i += 3) g.i.push(k[tri[i]], k[tri[i + 1]], k[tri[i + 2]]); if (solid) { g.close(() => { g.color('#918c82', CONCRETE); for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length], l = hypot(c[0] - a[0], c[1] - a[1]); if (l > .3) g.face([P(a[0], a[1], max(-.3, a[2] - 1.4)), P(c[0], c[1], max(-.3, c[2] - 1.4)), P(c[0], c[1], c[2]), P(a[0], a[1], a[2])], [(c[1] - a[1]) / l, 0, (c[0] - a[0]) / l], [[0, 0], [l, 0], [l, 1.4], [0, 1.4]], 1.4); } }); continue; }   /* its edge, down to the bank */ if (!kind) bare.push({ rings, size, whole: size, from: k[0], n: k.length });
+    g.color(kind ? '#7f7a6c' : solid ? '#595a5c' : banks ? '#6a6964' : pavement(102 + (max(102, parseInt(tones.substr(nth++ * 2, 2), 16) || 118) - 102) * .55), kind ? GREEN : ROAD); const k0 = g.p.length / 3; let k = all.map(p => g.corner(P(p[0], p[1], p[2]), up, [p[0] + X, p[1] + Y, 0])); for (let i = 0; i < tri.length; i += 3) g.i.push(k[tri[i]], k[tri[i + 1]], k[tri[i + 2]]); if (solid) { g.close(() => { g.color('#918c82', CONCRETE); for (const r of rings) for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length], l = hypot(c[0] - a[0], c[1] - a[1]); if (l > .3) g.face([P(a[0], a[1], max(-.3, a[2] - 1.4)), P(c[0], c[1], max(-.3, c[2] - 1.4)), P(c[0], c[1], c[2]), P(a[0], a[1], a[2])], [(c[1] - a[1]) / l, 0, (c[0] - a[0]) / l], [[0, 0], [l, 0], [l, 1.4], [0, 1.4]], 1.4); } }); continue; }   /* its edge, down to the bank */ if (!kind) bare.push({ rings, size, whole: size, from: k[0], n: k.length });
     if (all.some(p => p[2] > 3)) g.close(() => { g.color(mine || (steel ? '#6d7570' : '#8b877e'), UNDER, .8); k = all.map(p => g.corner(P(p[0], p[1], max(-.3, p[2] - (kind ? .9 : .5))), [0, -1, 0], [p[0], p[1], 0])); for (let i = 0; i < tri.length; i += 3) if (all[tri[i]][2] + all[tri[i + 1]][2] + all[tri[i + 2]][2] > 7) g.i.push(k[tri[i]], k[tri[i + 2]], k[tri[i + 1]]); });
+    if (away && (kind || size > 40)) plain.push({ rings, kind, mine, from: k0 });
     for (const r of rings) {
       let area = 0; for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length]; area += a[0] * c[1] - c[0] * a[1]; } const turn = (area > 0) === (r === rings[0]) ? 1 : -1, N = r.length, side = i => { const a = r[(i + N) % N], c = r[(i + 1 + N) % N], x = c[0] - a[0], y = c[1] - a[1], l = hypot(x, y) || 1; return [y / l * turn, -x / l * turn, l]; }, miter = i => { const a = side(i - 1), c = side(i), x = a[0] + c[0], y = a[1] + c[1], l = max(.6, (x * x + y * y) / 2); return [x / l, y / l]; }; let along = 0;
       for (let i = 0; i < N; i++) {
@@ -405,5 +420,14 @@ export function raised(b, fine, key, tones = '', black = false, banks = null) {
     else { g.color('#a19d94', CONCRETE); const w = water ? 2.2 : 1.35, cap = water ? 1.7 : 1.35; g.bar(P2(-r, top - cap / 2), P2(r, top - cap / 2), w + .25, cap, along, true, false); if (k === 1 && !water) { g.bar(P2(spots[0], -.2), P2(spots[0], top - cap), 2.6, w, side, false, false); } else for (const o of spots) { g.bar(P2(o, -.3), P2(o, top - cap), w, w, side, false, false); if (fine) g.bar(P2(o, -.3), P2(o, .5), w + .5, w + .5, side, true, false); } if (fine && !water && k > 1) hung(w / 2 + .02); if (water) { g.color('#8f8b82', CONCRETE); g.bar(P2(-r, .4), P2(r, .4), 4.6, 2.4, along, true, false); } } }, !water && top < 15);
   }
   if (banks?.length) bank(g, banks, P); finer.ends.under(g, key, fine, MADE, P, X, Y);
+  if (away) g.apart(() => { for (const { rings, kind, mine, from } of plain) {   // from 2 km on: the deck and one wall below it, with few corners
+    const few = rings.map(r => spare(r)).filter(r => r.length > 2), flat = [], holes = []; few.forEach((r, k) => { if (k) holes.push(flat.length / 2); for (const p of r) flat.push(p[0], p[1]); }); const all = few.flat(), tri = plump(flat, earcut(flat, holes));
+    g.tint = g.t.slice(from * 4, from * 4 + 4); const k = all.map(p => g.corner(P(p[0], p[1], p[2]), [0, 1, 0], [p[0] + X, p[1] + Y, g.a[from * 3 + 2]])); for (const t of tri) g.i.push(k[t]);
+    for (const r of few) {
+      let area = 0; const N = r.length; for (let i = 0; i < N; i++) { const a = r[i], c = r[(i + 1) % N]; area += a[0] * c[1] - c[0] * a[1]; } const turn = (area > 0) === (r === few[0]) ? 1 : -1;
+      for (let i = 0; i < N; i++) { const a = r[i], c = r[(i + 1) % N], l = hypot(c[0] - a[0], c[1] - a[1]); if (!a[3] || l < .5) continue; const tall = kind ? .9 : .92, ground = a[2] < 3.4 || c[2] < 3.4, f0 = a[2] < 3.4 ? -.2 : a[2] - under, f1 = c[2] < 3.4 ? -.2 : c[2] - under;
+        g.color(ground ? dam : kind ? '#5d6664' : steel || mine ? mean(mine || paint, '#a29e95') : '#a6a299', kind && !ground ? STEEL : CONCRETE); g.face([P(a[0], a[1], f0), P(c[0], c[1], f1), P(c[0], c[1], c[2] + tall), P(a[0], a[1], a[2] + tall)], [(c[1] - a[1]) / l * turn, 0, (c[0] - a[0]) / l * turn], [[0, 0], [l, 0], [l, c[2] + tall - f1], [0, a[2] + tall - f0]], 4); }
+    }
+  } });
   return Object.assign(g.geometry(), { traffic });
 }
