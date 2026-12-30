@@ -11,12 +11,10 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 LINES = [[(-4990, 3660), (-4490, 3340)], [(-6330, -300), (-5400, -400)], [(-5560, -3250), (-5010, -4830)], [(-1320, 1790), (-880, 1400)]]   # Lincoln, Holland, Brooklyn-Battery, Queens-Midtown; roughly, in metres
-# Under the Battery the Brooklyn-Battery Tunnel and the underpass of the FDR Drive run below the park, and their roadways lay across its lawns and the East Coast Memorial: there they go on land too.
-# The four lines are OpenStreetMap's (tunnel=yes), the outline is the park's, drawn in by 6 m.
-UNDER = [[(-5533, -2809), (-5541, -2837), (-5550, -2889), (-5557, -2954), (-5559, -2998), (-5557, -3051), (-5550, -3110), (-5532, -3199)], [(-5510, -3221), (-5532, -3128), (-5542, -3050), (-5544, -3014), (-5542, -2956), (-5535, -2891), (-5526, -2841), (-5518, -2811)],
-         [(-5642, -2838), (-5629, -2906), (-5588, -3044), (-5574, -3083), (-5538, -3136), (-5525, -3149), (-5487, -3178)], [(-5482, -3170), (-5519, -3142), (-5530, -3129), (-5555, -3094), (-5569, -3068), (-5619, -2903), (-5629, -2856), (-5632, -2812)]]
-BATTERY = [(-5705, -2876), (-5657, -2863), (-5635, -2812), (-5513, -2810), (-5444, -2833), (-5456, -2985), (-5439, -3028), (-5402, -3075), (-5402, -3090), (-5417, -3107), (-5419, -3181), (-5443, -3179), (-5446, -3159), (-5473, -3149), (-5489, -3182), (-5483, -3194), (-5504, -3227), (-5544, -3186), (-5614, -3103), (-5696, -2978), (-5710, -2929)]
-under = unary_union([LineString(v).buffer(16) for v in UNDER]).intersection(Polygon(BATTERY))
+# Under the Battery the Brooklyn-Battery Tunnel and the underpass of the FDR Drive run below the park, and their roadways lay across its lawns, Castle Clinton and the East Coast Memorial: there they go on land too.
+# No road runs inside the park, so all asphalt goes. The outline is the park's (OpenStreetMap), drawn in by 6 m on the side of the streets and out over the water on the other; street-shapes.js has the same one for curbs and paint.
+BATTERY = [(-5712, -2868), (-5657, -2863), (-5655, -2813), (-5513, -2810), (-5444, -2833), (-5456, -2985), (-5439, -3028), (-5402, -3075), (-5402, -3090), (-5417, -3107), (-5419, -3181), (-5443, -3179), (-5446, -3159), (-5473, -3149), (-5489, -3182), (-5483, -3194), (-5500, -3250), (-5540, -3240), (-5570, -3205), (-5645, -3118), (-5730, -2990), (-5745, -2925)]
+under = Polygon(BATTERY)
 data = sys.argv[1]; near = [LineString(v).buffer(140) for v in LINES]; wet = unary_union(near); near.append(under); land = []
 for rings in json.load(open(data + '/base.json'))['land']:
     p = [np.cumsum(np.array(r, float).reshape(-1, 2), 0) / 10 for r in rings]
@@ -63,3 +61,17 @@ for f in sorted(glob.glob(data + '/g/*.json')):
         if cut: z = zlib.compressobj(9, zlib.DEFLATED, -15); d[key] = base64.b64encode(z.compress(np.array([len(out), *np.frombuffer(raw[4:8], '<u4')], '<u4').tobytes() + bytes(out) + raw[8 + size:]) + z.flush()).decode(); hit += cut
     if hit: json.dump(d, open(f, 'w'), separators=(',', ':')); print(f, round(hit), 'square metres'); total += hit
 print(round(total), 'square metres of road taken off the water and the Battery')
+
+# highways.json has the lanes of roads for through traffic, with cars and tall lamps: one led out of the tunnel through the castle and the memorial.
+f = data + '/highways.json'; d = json.load(open(f)); gone = 0
+for key, rows in d.items():
+    i, j = map(int, key.split('_')); keep = []
+    for w in rows:
+        p = np.cumsum(np.array(w[2:], float).reshape(-1, 2), 0) / 10 + (i * 2000, j * 2000); line = LineString(p) if len(p) > 1 else None
+        if line is None or not line.intersects(under): keep.append(w); continue
+        gone += line.intersection(under).length
+        for g in getattr(line.difference(under), 'geoms', [line.difference(under)]):
+            if g.length > 15: q = np.round((np.array(g.coords) - (i * 2000, j * 2000)) * 10).astype(int); keep.append([*w[:2], *q[0].tolist(), *np.diff(q, axis=0).ravel().tolist()])
+    d[key] = keep
+if gone: json.dump(d, open(f, 'w'), separators=(',', ':'))
+print(round(gone), 'metres of lanes taken out of the Battery')
