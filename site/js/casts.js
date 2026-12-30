@@ -30,7 +30,7 @@ export function walls({ nu, nw, W, H, put: place }, step) {
 const broad = (v, at, n) => {
   let low = 1e9, high = -1e9, left = 1e9, right = -1e9, front = 1e9, back = -1e9, X = 0, Y = 0, Z = 0; for (let i = 0, a = at + n * 3 - 3; i < n; i++) {
     const b = at + i * 3, x = v[b], y = v[b + 1], z = v[b + 2]; low = Math.min(low, z); high = Math.max(high, z); left = Math.min(left, x); right = Math.max(right, x); front = Math.min(front, y); back = Math.max(back, y); X += v[a + 1] * z - y * v[a + 2]; Y += v[a + 2] * x - z * v[a]; Z += v[a] * y - x * v[a + 1]; a = b;
-  } const size = Math.hypot(X, Y, Z) / 800, long = Math.hypot(right - left, back - front, high - low) / 20; return high - low < 40 ? Math.abs(Z) > 80 * 400 : size > 40 && size > 2 * long;
+  } const size = Math.hypot(X, Y, Z) / 800, long = Math.hypot(right - left, back - front, high - low) / 20; return high - low < 40 ? Math.abs(Z) > 80 * 400 ? 1 : 0 : size > 40 && size > 2 * long ? 2 : 0;   /* 1 a roof, 2 a wall, which keeps its own style */
 };
 /** Goes through the buildings of icons.json: each({ ox, oy, tall, F, faces, feet, k }), with `F` and `faces` as grid() wants them and the style of each face as its last number; `feet`: how many metres of its walls stand on the ground. From style `last` on come parapets and small things on roofs, which nobody misses from afar, but also the roofs of newer buildings, which the photo does not show yet: what is level there and larger than 40 m2 counts as a roof. */
 export function houses(list, v, last, each) {
@@ -38,7 +38,7 @@ export function houses(list, v, last, each) {
   list.forEach(([, ox, oy, tall, many], k) => {
     const faces = []; let q = 0, feet = 0;
     for (let f = 0; f < many; f++) {
-      const own = v[at++], n = v[at++], from = q, id = own < last ? own : 0; if (id < own && !(n > 2 && broad(v, at, n))) { at += n * 3; continue; } if ((q + n) * 3 > F.length) { const w = new Float64Array(F.length * 2 + n * 3); w.set(F); F = w; } let low = 1e9; for (let i = 0; i < n; i++, at += 3, q++) { F[q * 3] = ox + v[at] / 20; low = Math.min(low, F[q * 3 + 1] = v[at + 2] / 20); F[q * 3 + 2] = -oy - v[at + 1] / 20; }
+      const own = v[at++], n = v[at++], from = q, what = own < last ? 2 : n > 2 ? broad(v, at, n) : 0, id = what > 1 ? own : 0; if (!what) { at += n * 3; continue; } if ((q + n) * 3 > F.length) { const w = new Float64Array(F.length * 2 + n * 3); w.set(F); F = w; } let low = 1e9; for (let i = 0; i < n; i++, at += 3, q++) { F[q * 3] = ox + v[at] / 20; low = Math.min(low, F[q * 3 + 1] = v[at + 2] / 20); F[q * 3 + 2] = -oy - v[at + 1] / 20; }
       let nx = 0, ny = 0, nz = 0, long = 0; for (let i = 0; i < n; i++) { const a = (from + i) * 3, b = (from + (i + 1) % n) * 3; nx += (F[a + 1] - F[b + 1]) * (F[a + 2] + F[b + 2]); ny += (F[a + 2] - F[b + 2]) * (F[a] + F[b]); nz += (F[a] - F[b]) * (F[a + 1] + F[b + 1]); if (F[a + 1] < 3 && F[b + 1] < 3) long += Math.hypot(F[a] - F[b], F[a + 2] - F[b + 2]); }
       const all = Math.hypot(nx, ny, nz); if (all > 0) faces.push([from, n, nx, ny, nz, Math.abs(ny) > .9 * all, all, id]); if (low < 3 && Math.abs(ny) < .3 * all) feet += long;
     }
