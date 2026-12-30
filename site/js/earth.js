@@ -19,20 +19,20 @@ const LEVELS = SMALL
   : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20, to: .45 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 60, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 11, below: 26000, skip: 420, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 1800, from: 2 }];   // towards the horizon a pixel covers a long strip of ground: it is the strip's length that `skip` looks at, while the graphics card reads several places along it
 const ROWS = LEVELS.map((l, i) => LEVELS.slice(0, i).reduce((t, v) => t + v.n, 0)), LAST = LEVELS.length, float = v => Number.isInteger(v) ? v + '.' : String(v);
 
-/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. photoOfRoof() is the same for a roof, without the green that a coarse photo smears over it. */
+/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. photoOfRoof() is the same for a roof, without the green that our own coarse sheets smear over it. */
 export const PHOTO = `
   uniform sampler2D ${LEVELS.map((l, i) => 'uP' + i).join(', ')}, uP${LAST}; uniform highp sampler2D uSlots; uniform float uReal, uMute, uDay;
   ${ABOVE}
   float finely = 0.;   // how much of it came from New Jersey's photo of 2025, which shows roofs and yards so well that little is drawn over them
+  float roughly = 0.;   // how much of it came from our own sheets, which are there first: in them the green of the yards lies on the roofs beside them
   void level(inout vec3 c, inout float left, sampler2D tiles, int row, float n, float size, float skip, vec2 w, vec2 dx, vec2 dy, float px) {
     if (px > skip || left < .004) return; vec2 q = floor(w / size); vec4 e = texelFetch(uSlots, ivec2(mod(q, n)) + ivec2(0, row), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
-    float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part; finely += part * e.w;
+    float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part; finely += part * max(e.w, 0.); roughly += part * max(-e.w, 0.);
   }
   float crisply = 0.;   // how much of the last colour came from photos finer than half a metre to a pixel
-  float roughly = 0.;   // how much of it came from the sheets that are there first, with 4 m and more to a pixel: there the green of the yards lies on the roofs beside them
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
-    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; finely = 0.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
-    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}${!l.from && LEVELS[i + 1]?.from ? ' roughly = left;' : ''}`).join('\n    ')}
+    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; finely = roughly = 0.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
+    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}${!l.from && LEVELS[i + 1]?.from ? ' roughly += left;' : ''}`).join('\n    ')}
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
   }
@@ -137,7 +137,7 @@ export class Earth {
     if (finest) mine.fine = 1;
     if (finest) what = { photo: 'nj25', finest, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north) };
     else if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, near: this.near(west, north, l.size), gain: this.gain(west, -north) } : {} };
-    else if (side === PIECE && own) what = own;
+    else if (side === PIECE && own) { what = own; mine.fine = -1; }
     else if (l.live && !alone && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && ((near = this.near(west, north, l.size)) || this.open('usgs')) && this.open(photo.slice(0, 2))) { if (l.live < 20 || photo === 'ct23') what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
