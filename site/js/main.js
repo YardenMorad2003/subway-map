@@ -13,6 +13,7 @@ import { City } from './city.js';
 import { TwoShadows, mood, setLight, blueness } from './light.js';
 import { pave } from './above.js';
 import { OpenSky } from './open-sky.js';
+import { Mirror } from './mirror.js';
 import { Weather, degrees, words as sayWeather } from './weather.js'; import { Tide } from './tide.js'; import { Closures } from './closures.js'; import { OpenStreets, dayOf } from './open-streets.js';
 import { develop } from './picture.js';
 import { Labels } from './labels.js';
@@ -60,7 +61,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 5, 
 scene.background = new THREE.Color(); scene.fog = new THREE.Fog('#fff', 1, 2);
 const sky = new THREE.HemisphereLight('#ffffff', '#8d8578', 1.7), sun = new THREE.DirectionalLight('#fff3dd', 2.3);
 const weather = new Weather(params, small, calm), tide = new Tide(), closures = new Closures(), openStreets = new OpenStreets(); scene.add(weather.object, closures.object, openStreets.object); weather.on = saved('weather') !== 'off';
-sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 704 : 2048), openSky = new OpenSky(renderer, small);
+sun.castShadow = true; const shadows = new TwoShadows(sun, small ? 704 : 2048), openSky = new OpenSky(renderer, small), mirror = small || params.get('mirror') === '0' ? null : new Mirror(renderer);
 scene.add(sky, sun, sun.target);
 const controls = new MapControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: !calm, dampingFactor: .12, minDistance: 9, maxDistance: 520000, maxPolarAngle: 1.36, zoomToCursor: true, zoomSpeed: 1.1, rotateSpeed: .55 });
@@ -371,6 +372,7 @@ function frame(ms, force) {
   { const lx = controls.target.x - camera.position.x, lz = controls.target.z - camera.position.z, l = Math.hypot(lx, lz) || 1, go = D < 130 ? 190 : D < 350 ? 380 : 0; openSky.update(city, controls.target.x + lx / l * go, controls.target.z + lz / l * go, D, city.earth.amount * (.45 + .55 * S.day), camera, city.earth.sky.material.uniforms, ms, force); }
   city.boats.update(S.hour * 3600, city.wind.value, camera, D, city.earth.amount > .5 && !city.earth.quiet);
   city.water.update(camera, controls.target, D, city.wind.value, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), force, sun.shadow.needsUpdate);
+  mirror?.update(city, openSky, camera, D, city.earth.quiet ? 0 : city.earth.amount, sun.color.clone().multiplyScalar(sun.intensity), sky.color.clone().multiplyScalar(sky.intensity), ms, dt, force, pace.step > 0, sun.shadow.needsUpdate);
   city.shore.update(camera, D, city.earth.amount > .5 && !city.earth.quiet, city.earth.amount * 2 - 1);
   if (hills) hills.off = !LADDER[pace.step].hills || careful.level > 0;   // the first thing a slow computer gives up after pixels, see pace.js
   if (hills) hills.forced = !!force; const wide = hills ? hills.look(camera, controls.target.x, -controls.target.z, D, street.aloft) : camera; city.cull(wide, controls.target.x, -controls.target.z, D); tracks.cull(wide, D, city.cover); if (!force) ready.hold(sun.shadow.needsUpdate); cuts.lids(!hills || hills.flat); if (sooner && !force) sooner.work(renderer, camera, ms); shared.uLevel.value = !hills || hills.flat ? 1 : 0; shared.uRun.value = performance.now() / 1000 % 3600; finer?.before(camera, S.look === 'real' && city.earth.amount >= .9 && !city.earth.quiet && !painted() && !careful.level && !(week.on && week.playing), ms, force, D); shadows.rest(finer?.on ? finer.count : 0); try { if (hills) hills.draw(camera); else { finer?.mark(true); renderer.render(scene, camera); } } finally { finer?.after(camera); ready.release(); } if (ready.queue) S.still = Math.max(S.still, ms - 1300);
@@ -666,7 +668,7 @@ async function start() {
   const poll = async () => { if (!document.hidden) await live.refresh(); setTimeout(poll, 20000); }; setTimeout(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) live.refresh(); });
   { const look = async () => { if (!document.hidden) await weather.refresh(); setTimeout(look, 6e5); }; look(); }
-  window.subway = { weather, tide, closures, openStreets, roadside, finer, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
+  window.subway = { mirror, weather, tide, closures, openStreets, roadside, finer, Raycaster: THREE.Raycaster, get labels() { return labels; }, sooner, pace, hills, cuts, ready, openSky, street, fingers, S, act, net, look, frame, controls, camera, renderer, live, city, week, sheet, layer, flows, tracks, trains, get docks() { return docks; }, get gates() { return gates; }, get people() { return people; }, get schools() { return schools; }, get firms() { return firms; }, get persons() { return persons; }, get planes() { return planes; }, get homes() { return homes; }, get employers() { return employers; }, someone };
   if (!params.has('still')) renderer.setAnimationLoop(drive); else frame(performance.now(), true);
   if (careful.fell) toast('Your phone ran out of room last time, so the map now opens in a lighter form.'); else if (touch) toast('Twist two fingers to turn. Slide two fingers up or down to tilt.');
   if (!small && !params.has('still')) setTimeout(() => city.warm(ready, scene).catch(e => console.warn('Not all could be made ahead of time', e)), 1500);
