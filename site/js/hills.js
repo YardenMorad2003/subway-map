@@ -13,13 +13,14 @@ import * as THREE from 'three';
 import { light } from './light.js';
 import { LEVEL } from './water.js';
 import { aside, blank } from './ready.js';
+import { AIR, Cliffs, FINE, HOLE, STONE } from './cliffs.js';
 
 const UNIT = 31, AROUND = 192, OUT = 168;   // the last of the graphics card's places for textures, which three.js never reaches; the net
 const HEIGHT = `
-layout(std140) uniform Hills { vec4 hEye, hRight, hUp, hBack, hLens, hBox, hMore, hWide, hPad, hLevel, hShade; }; uniform highp sampler2D hHeights, hAround, hPads, hLevels, hShades, hHomes;
-float hillAt(vec2 w, bool span) { vec2 p = vec2(w.x, -w.y), q = (p - hBox.xy) * hBox.zw, e = min(q, 1. - q), both = vec2(1., span ? 1. : 0.); float near = e.x <= 0. || e.y <= 0. ? 0. : smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y), h = 0.;   // the city's fine grid, and around it the coarse one of the suburbs
+layout(std140) uniform Hills { vec4 hEye, hRight, hUp, hBack, hLens, hBox, hMore, hWide, hPad, hLevel, hShade, hCliff; }; uniform highp sampler2D hHeights, hAround, hPads, hLevels, hShades, hHomes, hCliffs;${FINE}float evenAt(vec2 w, bool span) { vec2 p = vec2(w.x, -w.y), q = (p - hBox.xy) * hBox.zw, e = min(q, 1. - q), both = vec2(1., span ? 1. : 0.); float near = e.x <= 0. || e.y <= 0. ? 0. : smoothstep(0., .04, e.x) * smoothstep(0., .04, e.y), h = 0.;   // the city's fine grid, and around it the coarse one of the suburbs
   if (near < 1.) { vec2 r = (p - hWide.xy) * hWide.zw, f = min(r, 1. - r); if (f.x > 0. && f.y > 0.) h = dot(textureLod(hAround, r, 0.).rg, both) * smoothstep(0., .04, f.x) * smoothstep(0., .04, f.y); }
   return near > 0. ? mix(h, dot(textureLod(hHeights, q, 0.).rg, both), near) : h; }
+float hillAt(vec2 w, bool span) { return evenAt(w, span) + (span ? 0. : fineAt(w)); }   // the cliffs of cliffs.js are not for bridges and raised roads, whose heights go by the smooth ground
 float hillAt(vec2 w) { return hillAt(w, false); }
 float levelAt(vec2 s) { float l = hillAt(s, false); vec2 q = (floor(s - hLevel.xy + .5) + .5) * hLevel.z, e = min(q, 1. - q); if (hLevel.w <= 0. || e.x <= 0. || e.y <= 0.) return l; vec4 t = textureLod(hLevels, q, 0.); if (t.r > 1e3) return l;
   bool door = t.a > .5, street = t.r < .06; float lo = door ? t.b : street ? t.r * 4096. : t.r - 1., hi = door ? t.a - 1. : 256. - (street ? t.g * 4096. : t.g); return mix(l, hi - min(.5 * (hi - lo), door || street ? 1.2 : 1.5), smoothstep(0., .1, min(e.x, e.y))); }   // the level of the house whose spot is s, where the picture of levels knows it: see dots in pads()
@@ -38,6 +39,7 @@ const KINDS = {
   front: 'vec3 q_ = (modelMatrix * vec4(spot.xyz, 1.)).xyz; vec2 p_ = padAt(q_.xz + vec2(-cos(spot.w), sin(spot.w)) * .7); float u_ = hillAt(w_.xz, false), o_ = hillAt(q_.xz, false), l_ = mix(o_, p_.x, p_.y), h_ = held < -1.5 ? spot.y > .4 ? l_ : o_ : held < -.5 ? w_.y <= .06 ? min(l_, u_) : l_ : held > 2.25 && l_ - o_ < -.5 ? -1e5 : held > 0. ? mix(u_, held > 2.25 && l_ - o_ > 2.7 ? o_ : l_, clamp(w_.y / held, 0., 1.)) : u_;',   // fronts.js: what hangs on a wall takes the level of the house behind it; a stoop or a canopy reaches from the ground up to that level, the canopy goes with the lobby door in facade.js: down to the sidewalk where that is in the base, away (far under the ground) where there is none, see entered(); bins and pots stand upright on the ground; fences and sidewalk sheds run along with it. `held` says which, HELD in fronts.js
   thing: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.z, 1.)).xz, p_ = padAt(s_); float h_ = mix(hillAt(s_, false), p_.x, p_.y);',   // what stands on a roof, as a whole
   edge: 'vec2 a_ = from.xz, e_ = EDGE - a_, n_ = e_ / max(length(e_), .01), p_ = padAt((modelMatrix * vec4(a_.x + e_.x * .5 + n_.y * 1.5, 0., a_.y + e_.y * .5 - n_.x * 1.5, 1.)).xz); float h_ = mix(hillAt(w_.xz, false), p_.x, p_.y);',   // the edge of a roof, as a whole: asked for 1.5 m inside its house, for its corners may lie over the neighbour's
+  tree: 'vec2 s_ = (modelMatrix * vec4(tree.x, 0., tree.y, 1.)).xz; float h_ = hillAt(s_, false); { float u_ = fineAt(s_ + vec2(2.5, 0.)) - fineAt(s_ - vec2(2.5, 0.)), v_ = fineAt(s_ + vec2(0., 2.5)) - fineAt(s_ - vec2(0., 2.5)); if (u_ * u_ + v_ * v_ > 42.) h_ = -1e5; else if (u_ == 0. && v_ == 0.) h_ = hillAt(w_.xz, false); }',   // a tree at a cliff stands as a whole on the ground at its trunk, and none stands on a sheer face; elsewhere it leans with the ground
   words: 'vec2 s_ = (modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz; float h_ = hillAt(s_, false); vec2 p_ = padAt(s_); if (p_.y > 0.) h_ = mix(h_, p_.x, p_.y);',   // lettering.js: a whole line of words takes the level of one spot inside its house, or its letters would bend where they reach past the wall
   place: 'float h_ = hillAt(w_.xz, false); if (more.y >= 512.) { float o_ = hillAt((modelMatrix * vec4(spot.x, 0., spot.y, 1.)).xz, false); h_ = position.y <= .01 ? min(h_, o_) : o_; }',   // places.js: a part marked level (a terrace, a house in a park) stands as a whole on the ground at its middle, its feet reach down
 };
@@ -55,7 +57,7 @@ export function row(d, from, a, j, w, n, plain) {
 
 export class Hills {
   constructor(renderer, scene) {
-    this.renderer = renderer; this.scene = scene; const gl = this.gl = renderer.getContext(); this.data = new Float32Array(44); this.on = false; this.zero = 0; this.triangles = 0;
+    this.renderer = renderer; this.scene = scene; const gl = this.gl = renderer.getContext(); this.data = new Float32Array(48); this.on = false; this.zero = 0; this.triangles = 0;
     // First a small program with all that is added to others: where the graphics card won't have it, the map stays flat, and nothing else is touched.
     { const p = gl.createProgram(), part = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float; precision highp int;\n' + text); gl.compileShader(s); gl.attachShader(p, s); return s; };
       const a = part(gl.VERTEX_SHADER, `uniform mat4 modelMatrix; in vec3 position; in vec2 spot; in float home; out float hShade_;\n${HEIGHT}\nvoid main() { gl_Position = vec4(position, 1.); ${LIFT('wall')} ${LIFT('house')} ${LIFT('span')} }`), b = part(gl.FRAGMENT_SHADER, 'in float hShade_; out vec4 c; void main() { c = vec4(hShade_); }');
@@ -64,14 +66,14 @@ export class Hills {
     // three.js hands over the two halves of a program one after the other, first the one for corners, then the one for pixels: the second learns from the first whether a hill may shade what it draws.
     const create = gl.createShader.bind(gl), kinds = new WeakMap(); let shaded = false; gl.createShader = type => { const s = create(type); if (s) kinds.set(s, type); return s; };
     gl.shaderSource = (s, text) => { if (kinds.get(s) === gl.FRAGMENT_SHADER) return source(s, shaded ? this.dimmed(text) : text); const out = this.lifted(text); shaded = out !== text; source(s, out); };
-    gl.useProgram = p => { use(p); if (p && !known.has(p)) { known.add(p); ['hHeights', 'hAround', 'hPads', 'hLevels', 'hShades', 'hHomes'].forEach((name, k) => { const at = gl.getUniformLocation(p, name); if (at) gl.uniform1i(at, UNIT - k); }); } };
-    this.block = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.block); gl.bufferData(gl.UNIFORM_BUFFER, 176, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block);
+    gl.useProgram = p => { use(p); if (p && !known.has(p)) { known.add(p); ['hHeights', 'hAround', 'hPads', 'hLevels', 'hShades', 'hHomes', 'hCliffs'].forEach((name, k) => { const at = gl.getUniformLocation(p, name); if (at) gl.uniform1i(at, UNIT - k); }); } };
+    this.block = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, this.block); gl.bufferData(gl.UNIFORM_BUFFER, 192, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block);
     const { shadowMap } = renderer, shade = shadowMap.render.bind(shadowMap); shadowMap.render = (lights, scene, camera) => { const { mask } = camera.layers, was = this.on; camera.layers.mask = -1; this.say(false); shade(lights, scene, camera); camera.layers.mask = mask; this.say(was); };   // shadows belong to the flat world
     this.net(); this.prepare();
   }
   lifted(text) {
     if (!text.includes('gl_Position') || text.includes('hillAt(') || text.includes('#define FLATLAND') || text.includes('gl_Position.w * .999;')) return text;   // the sky stays where it is
-    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text) && !text.includes('#define SPAN'), front = text.includes(FRONT), old = text.includes('#define varying'); return text.slice(0, main) + HEIGHT + (wall && !text.includes('float home') ? (old ? 'attribute' : 'in') + ' float home;\n' : wall ? '' : front ? (old ? 'attribute' : 'in') + ' float held;\n' : '') + (old ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(front ? 'front' : text.includes('#define SPAN') ? 'span' : text.includes('#define DECKED') ? 'deck' : wall ? 'wall' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? (/attribute vec4 (share, )?spot, size;/.test(text) ? 'thing' : text.includes('attribute vec4 from, to;') ? 'rim' : /attribute vec4 (part, )?from; attribute vec4 to;/.test(text) ? 'edge' : 'house') : text.includes('#define PLACED') ? 'place' : 'ground', /\bvFoot\b/.test(text)) + text.slice(end);
+    const main = text.search(/void\s+main\s*\(/), end = text.lastIndexOf('}'); const wall = WALL.test(text) && !text.includes('#define SPAN'), front = text.includes(FRONT), old = text.includes('#define varying'); return text.slice(0, main) + HEIGHT + (wall && !text.includes('float home') ? (old ? 'attribute' : 'in') + ' float home;\n' : wall ? '' : front ? (old ? 'attribute' : 'in') + ' float held;\n' : '') + (old ? 'varying' : 'out') + ' float hShade_;\n' + text.slice(main, end) + LIFT(front ? 'front' : text.includes('#define SPAN') ? 'span' : text.includes('#define DECKED') ? 'deck' : wall ? 'wall' : /attribute vec4 tree\b/.test(text) ? 'tree' : text.includes('#define LETTERED') ? 'words' : text.includes('#define ON_HOUSE') ? (/attribute vec4 (share, )?spot, size;/.test(text) ? 'thing' : text.includes('attribute vec4 from, to;') ? 'rim' : /attribute vec4 (part, )?from; attribute vec4 to;/.test(text) ? 'edge' : 'house') : text.includes('#define PLACED') ? 'place' : 'ground', /\bvFoot\b/.test(text)) + text.slice(end);
   }
   /** The half of a program that colours the pixels: what a hill shades is darker. */
   dimmed(text) {
@@ -98,6 +100,8 @@ export class Hills {
       this.data.set([x - step / 2, y - step / 2, 1 / (w * step), 1 / (h * step)], k ? 28 : 20); grids.push({ x: x - step / 2, y: y - step / 2, step, w, h, per, heights: a, texture: t }); await breath();
     } this.grids = grids; if (this.pad) this.pad.side = 0; if (this.shade) this.shade.side = 0; return this;
   }
+  /** Cliffs come after the hills. Without them the ground stays as smooth as it is. */
+  steep(file) { return this.cliffs.load(file).then(() => { if (this.pad) this.pad.side = 0; if (this.shade) this.shade.side = 0; this.more?.(); }); }
   bound(k, what) { const { gl } = this, was = gl.getParameter(gl.ACTIVE_TEXTURE); gl.activeTexture(gl.TEXTURE0 + UNIT - k); what(); gl.activeTexture(was); }
   /** The height of the ground at a place of the map, the same as hillAt() above. */
   at(x, y) {
@@ -106,7 +110,7 @@ export class Hills {
       const { w, h, step, heights, per, x: x0, y: y0 } = this.grids[k], u = (x - x0) / step - .5, v = (y - y0) / step - .5; if (u < -.5 || v < -.5 || u > w - .5 || v > h - .5) continue;
       const c = (i, n) => i < 0 ? 0 : i > n - 1 ? n - 1 : i, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, g = (i, j) => heights[c(j, h) * w + c(i, w)], edge = q => THREE.MathUtils.smoothstep(Math.min(q, 1 - q), 0, .04), near = edge((u + .5) / w) * edge((v + .5) / h);
       z += (((g(i, j) * (1 - s) + g(i + 1, j) * s) * (1 - t) + (g(i, j + 1) * (1 - s) + g(i + 1, j + 1) * s) * t) / per - (k ? 0 : z)) * near;
-    } return z;
+    } return z + this.cliffs.at(x, y);
   }
   /** By how much something on the ground at (x, y) shows higher than the flat world says. */
   lift(x, y) { return this.idle ? 0 : this.at(x, y) - this.zero; }
@@ -156,22 +160,43 @@ export class Hills {
   get waits() { return !!this.grids && !this.off && !this.dead && !!this.ordered; }
   /** The ground: a fan of triangles from the foot of the camera to the horizon. */
   net() {
-    const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 6); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
+    this.cliffs = new Cliffs(this);     const P = new Float32Array((AROUND + 1) * (OUT + 1) * 3), I = new Uint32Array(AROUND * OUT * 6); let n = 0; for (let j = 0; j <= OUT; j++) for (let i = 0; i <= AROUND; i++) { P[n++] = i / AROUND * 2 - 1; P[n++] = j / OUT; n++; }
     n = 0; for (let j = 0; j < OUT; j++) for (let i = 0; i < AROUND; i++) { const a = j * (AROUND + 1) + i, b = a + AROUND + 1; I.set([a, a + 1, b, a + 1, b + 1, b], n); n += 6; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
-    const u = this.uniforms = { uFlat: { value: null }, uFan: { value: new THREE.Vector4() }, uFlatLens: { value: new THREE.Matrix4() }, uSunWay: light.uSunWay, uAirSun: light.uAirSun, uAir: light.uAir, uAirFrom: light.uAirFrom };
-    const m = this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${HEIGHT} uniform vec4 uFan; uniform mat4 uFlatLens; varying vec4 vFlat; varying vec3 vAt;
-      void main() { float turn = uFan.x + position.x * uFan.y, far = position.y <= 0. ? 0. : uFan.z * exp(position.y * uFan.w); /* the first ring closes at the point below the eye, or a round hole of 3 % of the height showed the sky there from straight above */ vec2 w = hEye.xz + vec2(cos(turn), sin(turn)) * far; float h = hillAt(w), low = ${LEVEL.toFixed(2)} * smoothstep(1., 0., h);
-        vec3 p = vec3(w.x, low, w.y); vFlat = uFlatLens * vec4(p, 1.); vAt = vec3(w.x, h, w.y); p.y += h - hMore.x; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+    const u = this.uniforms = { uFlat: { value: null }, uFan: { value: new THREE.Vector4() }, uFlatLens: { value: new THREE.Matrix4() }, uSunWay: light.uSunWay, uAirSun: light.uAirSun, uAir: light.uAir, uAirFrom: light.uAirFrom, uFilm: light.uFilm, uFrame: light.uFrame, uCloud: light.uCloud, uDeep: light.uDeep, ...this.cliffs.uniforms };
+    const own = { side: THREE.DoubleSide, uniforms: u, vertexShader: `${HEIGHT} uniform vec4 uFan; uniform mat4 uFlatLens; varying vec4 vFlat; varying vec3 vAt;
+      #ifdef NET
+      attribute vec2 square;
+      #endif
+      void main() {
+        #ifdef NET
+        vec2 w = square + position.xz * 4.; float h = hillAt(w), low = ${LEVEL.toFixed(2)} * smoothstep(1., 0., h), drop = position.y * 9.;
+        #else
+        float drop = 0.; float turn = uFan.x + position.x * uFan.y, far = position.y <= 0. ? 0. : uFan.z * exp(position.y * uFan.w); /* the first ring closes at the point below the eye, or a round hole of 3 % of the height showed the sky there from straight above */ vec2 w = hEye.xz + vec2(cos(turn), sin(turn)) * far; float h = hillAt(w), low = ${LEVEL.toFixed(2)} * smoothstep(1., 0., h);
+        #endif
+        vec3 p = vec3(w.x, low, w.y); vFlat = uFlatLens * vec4(p, 1.); vAt = vec3(w.x, h, w.y); p.y += h - hMore.x - drop; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         vec4 back = projectionMatrix * viewMatrix * vec4(p + (p - hEye.xyz) * min(.5 / max(distance(p, hEye.xyz), 1.) + .004, .2), 1.); gl_Position.z = back.z / back.w * gl_Position.w; }`,   // a little behind, so that what lies on the ground is not cut by it
-      fragmentShader: `${HEIGHT} uniform sampler2D uFlat; uniform vec3 uSunWay; uniform vec4 uAirSun, uAir; uniform vec3 uAirFrom; varying vec4 vFlat; varying vec3 vAt;
+      fragmentShader: `${HEIGHT} uniform sampler2D uFlat; ${AIR} varying vec4 vFlat; varying vec3 vAt;
       float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float lump(vec3 p) { vec3 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec2 o = vec2(0., 1.); return mix(mix(mix(dice(i), dice(i + o.yxx), f.x), mix(dice(i + o.xyx), dice(i + o.yyx), f.x), f.y), mix(mix(dice(i + o.xxy), dice(i + o.yxy), f.x), mix(dice(i + o.xyy), dice(i + o.yyy), f.x), f.y), f.z); }
-      void main() { vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec4 flat_ = texture2D(uFlat, clamp(q, .001, .999)); vec3 c = flat_.rgb; { float open = min(min(c.r, c.b) - c.g, ${this.gl.getContextAttributes()?.alpha ? '1. - flat_.a' : '1.'}); if (open > .5) discard; open = clamp(open, 0., .5); c = (c - open * vec3(1., 0., 1.)) / (1. - open); }   // an open cut, marked by cuts.js in a colour and with no alpha: the ground leaves it out. By the colour alone the purple line of the 7 turned grey
-        float s = 24., clear = exp(-max(distance(vAt, hEye.xyz) - uAirFrom.x, 0.) * uAir.w);   // the haze lies in the picture already, so far off neither grain nor shade may stand out
+      ${STONE}
+      void main() {
+        #ifndef NET
+        ${HOLE}
+        #endif
+        vec2 q = vFlat.xy / vFlat.w * .5 + .5; vec4 flat_ = texture2D(uFlat, clamp(q, .001, .999)); vec3 c = flat_.rgb; { float open = min(min(c.r, c.b) - c.g, ${this.gl.getContextAttributes()?.alpha ? '1. - flat_.a' : '1.'}); if (open > .5) discard; open = clamp(open, 0., .5); c = (c - open * vec3(1., 0., 1.)) / (1. - open); }   // an open cut, marked by cuts.js in a colour and with no alpha: the ground leaves it out. By the colour alone the purple line of the 7 turned grey
+        #ifdef NET
+        float s = 3.;
+        #else
+        float s = 24.;
+        #endif
+        float clear = exp(-max(distance(vAt, hEye.xyz) - uAirFrom.x, 0.) * uAir.w);   // the haze lies in the picture already, so far off neither grain nor shade may stand out
         vec2 size = 1. / vec2(textureSize(uFlat, 0)); float few = smoothstep(.5, .12, abs(determinant(mat2(dFdx(q) / size, dFdy(q) / size)))) * smoothstep(1., 4., vAt.y);   // where one pixel of the flat picture covers many of the screen, as on a cliff seen from the river, it would be drawn out into streaks
         if (few > 0.) { float px = max(length(dFdx(vAt)), length(dFdy(vAt))), g = 0., all = 0.; for (float w = 14.; w > .6; w *= .47) { float k = clamp(w / px - 1.6, 0., 1.) * (.4 + w / 14.); g += (lump(vAt / w) - .5) * k; all += k; } c = mix(c, textureLod(uFlat, clamp(q, .001, .999), 0.).rgb * (1. + 1.1 * clear * g / max(all, .8)), few); } vec3 n = normalize(vec3(hillAt(vAt.xz - vec2(s, 0.)) - hillAt(vAt.xz + vec2(s, 0.)), 2. * s, hillAt(vAt.xz - vec2(0., s)) - hillAt(vAt.xz + vec2(0., s))));
-        float sun = max(uSunWay.y, .15), lit = clamp(dot(n, uSunWay) / sun, .35, 1.5); c *= pow(mix(1., lit, .6 * uAirSun.w * clear), .45) * (1. - shadeAt(vAt));   // slopes turned to the sun are brighter, and hills throw shadows
-        gl_FragColor = vec4(c, 1.); }` }));
+        float sun = max(uSunWay.y, .15), lit = clamp(dot(n, uSunWay) / sun, .35, 1.5); c *= pow(mix(1., lit, .6 * uAirSun.w * clear), .45) * (1. - shadeAt(vAt));
+        #ifdef NET
+        c = stone(c, n, max(length(dFdx(vAt)), length(dFdy(vAt))), shadeAt(vAt));
+        #endif   // slopes turned to the sun are brighter, and hills throw shadows
+        gl_FragColor = vec4(c, 1.); }` }, m = this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial(own)); this.cliffs.dress(new THREE.ShaderMaterial({ ...own, defines: { NET: 1 } })); this.scene.add(this.cliffs.group);
     m.frustumCulled = false; m.renderOrder = -20; m.visible = false; this.scene.add(m);
   }
   /** The picture of levels: seen from straight above, each house of the map around (x, y) painted with the height it stands at, and a little beyond its walls, for what hangs on them.
@@ -254,7 +279,7 @@ export class Hills {
     data.set([E[12], E[13], E[14], 0, E[0], E[1], E[2], 0, E[4], E[5], E[6], 0, E[8], E[9], E[10], 0, L[0], L[5], -L[8], -L[9]]); data[24] = this.low; data[26] = L[10]; gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.block); this.bind(); this.say(true); return true;
   }
   done() { this.data.set(this.kept); this.say(false); }
-  bind() { const { gl } = this; this.grids.forEach((g, k) => this.bound(k, () => gl.bindTexture(gl.TEXTURE_2D, g.texture))); if (this.pad?.texture) { this.bound(2, () => gl.bindTexture(gl.TEXTURE_2D, this.pad.texture)); this.bound(3, () => gl.bindTexture(gl.TEXTURE_2D, this.renderer.properties.get(this.pad.levels.texture).__webglTexture)); } this.bound(5, () => gl.bindTexture(gl.TEXTURE_2D, this.home ||= this.numbers(new Float32Array(1), 1, 1))); if (this.shade?.texture) this.bound(4, () => gl.bindTexture(gl.TEXTURE_2D, this.shade.texture)); }
+  bind() { const { gl } = this; this.grids.forEach((g, k) => this.bound(k, () => gl.bindTexture(gl.TEXTURE_2D, g.texture))); if (this.pad?.texture) { this.bound(2, () => gl.bindTexture(gl.TEXTURE_2D, this.pad.texture)); this.bound(3, () => gl.bindTexture(gl.TEXTURE_2D, this.renderer.properties.get(this.pad.levels.texture).__webglTexture)); } this.bound(5, () => gl.bindTexture(gl.TEXTURE_2D, this.home ||= this.numbers(new Float32Array(1), 1, 1))); if (this.cliffs.texture) this.bound(6, () => gl.bindTexture(gl.TEXTURE_2D, this.cliffs.texture)); if (this.shade?.texture) this.bound(4, () => gl.bindTexture(gl.TEXTURE_2D, this.shade.texture)); }
   /** The picture: first what lies flat, then all else with the ground. */
   draw(camera) {
     const { renderer: r, scene, gl, data, uniforms: u, ground } = this; if (this.flat) return r.render(scene, camera);
@@ -266,7 +291,7 @@ export class Hills {
     for (let i = 0; i < flat.length; i += 2) flat[i].layers.mask = 2;
     this.say(false); r.render(scene, lens); this.triangles = r.info.render.triangles; this.calls = r.info.render.calls; r.copyFramebufferToTexture(u.uFlat.value);
     for (let i = 0; i < chosen.length; i += 3) { chosen[i].visible = chosen[i + 1]; if (chosen[i + 2]) chosen[i].geometry.groups = chosen[i + 2]; }   // the shadow map, drawn on the way, chooses other houses than the view
-    this.fan(camera, e); ground.visible = true; ground.updateMatrixWorld(); this.say(true); try { r.render(scene, camera); } finally { this.say(false); ground.visible = false; scene.matrixWorldAutoUpdate = tiles; for (let i = 0; i < flat.length; i += 2) flat[i].layers.mask = flat[i + 1]; }
+    this.fan(camera, e); this.cliffs.choose(camera); ground.visible = true; ground.updateMatrixWorld(); this.say(true); try { r.render(scene, camera); } finally { this.say(false); ground.visible = this.cliffs.group.visible = false; scene.matrixWorldAutoUpdate = tiles; for (let i = 0; i < flat.length; i += 2) flat[i].layers.mask = flat[i + 1]; }
     r.info.render.triangles += this.triangles; r.info.render.calls += this.calls; if (check) { const e = gl.getError(); if (e !== gl.NO_ERROR) { this.dead = true; console.warn('Hills switched off, the graphics card said', e); } }
   }
   /** Which part of the ground the net has to cover. */
