@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { bullet, at, under } from './network.js';
 import { islands, moved, rows, RAMP } from './islands.js';
 import { floored } from './railway.js';
+import { light } from './light.js';
+import { WORN } from './worn.js';
 
 const MADE = { STEEL: 0, CONCRETE: 1, WOOD: 2, RAIL: 3, DECK: 4, ROOF: 5, TACTILE: 6, LAMP: 7, SIGN: 8, PLATFORM: 9, PANEL: 10, RAILING: 11, BED: 12, HOUSE: 13, STEPS: 14, COAT: 15 };
 const { STEEL, CONCRETE, WOOD, RAIL, DECK, ROOF, TACTILE, LAMP, SIGN, PLATFORM, PANEL, RAILING, BED, HOUSE, STEPS, COAT } = MADE, { min, max, abs, hypot, floor, ceil, round, sign, sqrt } = Math;
@@ -110,7 +112,7 @@ function line(f, c, s0, s1, fine, shift) {
   const bends = way.bends(s0, s1); for (let k = 0; k + 1 < bends.length; k++) if (bank || min(way.at(bends[k])[2], way.at(bends[k + 1])[2]) < 3.6) low.push([bends[k], bends[k + 1]]);
   if (kind === 'steel') {
     f.color(steel, STEEL); for (const s of [-1, 1]) if (fine) { const x = s * (edge - .16); f.run(x - .02, x + .02, -1.30, .04, s0, s1, 10); f.run(x - .17, x + .17, .02, .07, s0, s1); f.run(x - .17, x + .17, -1.34, -1.29, s0, s1); } else f.run(min(s * edge, s * (edge - .3)), max(s * edge, s * (edge - .3)), -1.34, .06, s0, s1);
-    if (!fine) { f.color('#4d463f', DECK); f.pull([[edge - .3, -.02], [-edge + .3, -.02]], s0, s1, true); f.pull([[-edge + .3, -.05], [edge - .3, -.05]], s0, s1, true); }
+    if (!fine) { f.color('#4d463f', DECK); f.pull([[edge - .3, -.02], [-edge + .3, -.02]], s0, s1, true); f.pull([[-edge + .3, -.05], [edge - .3, -.05]], s0, s1, true); f.color(steel, STEEL, dark); for (const t of tracks) for (const r of [-.72, .72]) f.run(t + r - .06, t + r + .06, -.95, -.26, s0, s1, 11); }   // the girders under each track, which also throw a shadow
     else {
       for (let k = ceil(s0 / 1.5); k * 1.5 < s1; k++) for (const s of [-1, 1]) { const w = way.at(k * 1.5); f.bar(f.spot(0, s * (edge - .09), -1.29, w), f.spot(0, s * (edge - .09), .02, w), .10, .02, [w[3] * s, 0, -w[4] * s]); }   // stiffeners
       f.color(steel, STEEL, dark); for (const t of tracks) for (const r of [-.72, .72]) { f.run(t + r - .015, t + r + .015, -.95, -.26, s0, s1, 10); f.run(t + r - .14, t + r + .14, -.99, -.95, s0, s1); f.run(t + r - .14, t + r + .14, -.29, -.25, s0, s1, 11); }
@@ -270,7 +272,7 @@ function station(f, c, fine) {
 const LOOK = `uniform float uDay, uIn, uOut; uniform vec3 uHaze; uniform sampler2D uNames; varying vec4 vTint; varying vec3 vAt, vPlace; varying float vFar;
   float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(chance(i), chance(i + vec2(1., 0.)), f.x), mix(chance(i + vec2(0., 1.)), chance(i + 1.), f.x), f.y); }
-  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
+${WORN}  /** A row of bars, w of every p metres, evened out when they get too fine to see. */
   float bars(float x, float p, float w, float a) { float d = abs(mod(x, p) - p * .5), k = smoothstep(.25, .6, a / p); return mix(1. - smoothstep(w * .5 - a * .5, w * .5 + a * .5, d), w / p, k); }`;
 
 /** The stations' names, white on black, with the letters of their lines. */
@@ -304,6 +306,16 @@ export class Viaduct {
     const glow = floored(new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uDay: shared.uDay }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uDay; varying vec2 vU; void main() { float k = max(0., 1. - dot(vU, vU)); gl_FragColor = vec4(vec3(.39, .29, .16) * k * k * (1. - uDay), 1.); }' }));
     this.pools = new THREE.Mesh(q, glow); this.pools.renderOrder = -10.3; this.pools.frustumCulled = false; this.pools.visible = false; this.object.add(this.pools);
   }
+  /** What throws the shadow: the simple shape, but between ties and between tracks the sun comes through. A tie is .2 m thick, so a low sun along the line finds no way between two of them. */
+  sieve() {
+    const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { s.uniforms.uSunWay = light.uSunWay;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tint; attribute vec3 at; varying float vMade; varying vec3 vAt, vPlace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMade = tint.a * 255.; vAt = at; vPlace = (modelMatrix * vec4(position, 1.)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunWay; varying float vMade; varying vec3 vAt, vPlace;').replace('void main() {', `void main() {
+        vec2 px = dFdx(vPlace.xz), py = dFdy(vPlace.xz); float sx = dFdx(vAt.x), sy = dFdy(vAt.x);
+        if (abs(vMade - ${DECK}.) < .5) { float t = abs(mod(vAt.y, 4.) - 2.), side = abs(vAt.y), det = px.x * py.y - px.y * py.x; if (side < vAt.z * .5 - .66) { if (t > 1.28) discard;
+          if (abs(sx) + abs(sy) < .2 && abs(t - .752) > .06 && abs(det) > 1e-9) { vec2 along = vec2(sx * py.y - sy * px.y, sy * px.x - sx * py.x) / det; float low = dot(along, -uSunWay.xz / max(uSunWay.y, .04)) * .2, u = mod(vAt.x, ${TIE}), v = u + low; if (min(u, v) > .115 && max(u, v) < ${TIE - .115}) discard; } } }`); };
+    return m;
+  }
   material(shared, uIn, uOut) {
     const m = new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uIn, uOut, uNames: { value: this.names.texture } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, uniforms);
@@ -311,14 +323,14 @@ export class Viaduct {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LOOK}`).replace('#include <color_fragment>', `
         int made = int(vTint.a + .5); float solid = 1. - smoothstep(uOut - (uOut < 200. ? 14. : 60.), uOut, vFar); if (uIn > 0.) solid = min(solid, smoothstep(uIn - 32., uIn - 14., vFar)); if (solid < .02) discard;
         vec3 base = pow(vTint.rgb, vec3(2.2)), glow = vec3(0.); vec2 q = vAt.xy, fw = fwidth(q); float a = max(max(fw.x, fw.y), .002), tall = vAt.z, night = 1. - uDay, shine = 0., grime = a < .4 ? cloud(vec2(vPlace.x + vPlace.z, vPlace.y) * vec2(.8, .5)) : .5; vec3 way = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
-        if (made == ${STEEL}) { float streak = a < .15 ? cloud(vec2((vPlace.x + vPlace.z) * 3.1, vPlace.y * .55)) : .5; base *= .80 + .30 * grime; base = mix(base, vec3(.16, .065, .03), smoothstep(.72, .98, streak) * .38); base *= mix(.72, 1., smoothstep(-.9, .4, way.y + .5));
+        if (made == ${STEEL}) { float streak = a < .15 ? cloud(vec2((vPlace.x + vPlace.z) * 3.1, vPlace.y * .55)) : .5; base *= .80 + .30 * grime; base = mix(base, vec3(.16, .065, .03), smoothstep(.72, .98, streak) * .38); base = worn(base, q, tall, a, way); base *= mix(.72, 1., smoothstep(-.9, .4, way.y + .5));
           if (a < .02 && tall > .3) { vec2 r = vec2(mod(q.x, .17) - .085, min(q.y, tall - q.y) - .07); float d = length(r), k = 1. - smoothstep(.008, .02, a); base *= 1. + k * (.45 * (1. - smoothstep(.010, .022, length(r - vec2(0., .006)))) - .40 * (1. - smoothstep(.014, .030, length(r + vec2(0., .008))))); } }
         else if (made == ${CONCRETE}) { float streak = a < .2 ? cloud(vec2((vPlace.x + vPlace.z) * 1.7, vPlace.y * .22)) : .5; base *= .82 + .28 * grime; base *= 1. - .30 * smoothstep(.55, .95, streak); base *= 1. - .35 * (1. - smoothstep(.01, .01 + a, abs(mod(q.x, 6.) - 3.))) * step(a, .08) * step(1., tall); base *= mix(.72, 1., smoothstep(-.9, .4, way.y + .5)); }
         else if (made == ${WOOD}) { base *= .75 + .5 * cloud(vec2(q.x * 1.3, q.y * 22.) + floor(vPlace.xz * 2.)) * (1. - smoothstep(.02, .08, a)) + .25 * smoothstep(.02, .08, a); }
         else if (made == ${RAIL}) { base = mix(base, vec3(.42, .43, .44), step(.5, way.y)); shine = .35 * step(.5, way.y); }
         else if (made == ${DECK} || made == ${BED}) {   // ties and rails from further off, with the gaps between them
-          float t = abs(mod(q.y, 4.) - 2.), tie = bars(q.x, ${TIE}, .25, fw.x) * (1. - smoothstep(1.28, 1.28 + a, t)), k = 1. - smoothstep(.10, .5, fw.y); float walk = smoothstep(1.32, 1.32 + a, t) * .8; vec3 wood = base * (.8 + .4 * chance(vec2(floor(q.x / ${TIE}), floor(q.y / 4.))) * (1. - smoothstep(.2, .6, fw.x)) + .2 * smoothstep(.2, .6, fw.x));
-          float rail = (1. - smoothstep(.04, .04 + fw.y, abs(t - .752))) * min(1., .08 / max(fw.y, .08) + .15); if (made == ${BED}) { base = base * (.75 + .5 * chance(floor(q * 9.))) * (1. - smoothstep(.05, .2, a)) + base * smoothstep(.05, .2, a); base = mix(base, vec3(.27, .26, .24), tie * .6); } else { base = mix(wood * .45, wood, max(tie, walk)); solid *= max(max(tie, walk), max(rail, .12)); }
+          float t = abs(mod(q.y, 4.) - 2.), tie = bars(q.x, ${TIE}, .25, fw.x) * (1. - smoothstep(1.28, 1.28 + a, t)), k = 1. - smoothstep(.10, .5, fw.y); float walk = max(smoothstep(tall * .5 - .66 - a, tall * .5 - .66, abs(q.y)) * .8, step(0., way.y) * smoothstep(1.32, 1.32 + a, t) * .72);   /* from the air the gaps between the tracks look dark: the girders in them lie in the shade */ vec3 wood = base * (.8 + .4 * chance(vec2(floor(q.x / ${TIE}), floor(q.y / 4.))) * (1. - smoothstep(.2, .6, fw.x)) + .2 * smoothstep(.2, .6, fw.x));
+          float rail = (1. - smoothstep(.04, .04 + fw.y, abs(t - .752))) * min(1., .08 / max(fw.y, .08) + .15); if (made == ${BED}) { base = base * (.75 + .5 * chance(floor(q * 9.))) * (1. - smoothstep(.05, .2, a)) + base * smoothstep(.05, .2, a); base = mix(base, vec3(.27, .26, .24), tie * .6); } else { base = mix(wood * .45, wood, max(tie, walk)); solid *= max(max(tie, walk), max(rail, .06)); }
           base = mix(base, mix(vec3(.10, .085, .075), vec3(.40, .41, .42), step(.3, way.y)), rail); shine = .3 * rail * step(.3, way.y); if (way.y < 0.) base *= .5; }
         else if (made == ${ROOF}) { float k = 1. - smoothstep(.03, .12, fw.x); base *= .86 + .14 * grime + .22 * k * sin(q.x * 6.2832 / .22); base = mix(base, vec3(.15, .07, .035), smoothstep(.72, .95, grime) * .4); glow = base * vec3(1., .84, .6) * night * step(way.y, 0.) * .5; }
         else if (made == ${TACTILE}) { vec2 g = mod(q, .10) - .05; base *= 1. - .28 * smoothstep(.022, .034, length(g)) * (1. - smoothstep(.02, .06, a)) - .10 * grime; glow = base * vec3(1., .84, .6) * night * .30; }
@@ -347,16 +359,20 @@ export class Viaduct {
     const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
     this.all = [...this.pieces, ...this.stations];
   }
-  /** Tracks and stations on the ground. Which stretches lie in a tunnel is known only when under.json has come (tunnels() in network.js), so they are cut then. Not on phones. */
-  ground() {
-    if (this.grounded || this.small || !this.net.patterns.some(p => p.under)) return; this.grounded = true; const hid = new Map(), p = {}, n = this.pieces.length;
-    for (const t of this.net.patterns) for (const [a, b] of t.under || []) for (let s = a; s <= b; s += 25) { at(t.shape, s, p); const k = floor(p.x / 50) * 65536 + floor(p.y / 50); let g = hid.get(k); if (!g) hid.set(k, g = new Set()); g.add(t.route); }
+  /** Tracks and stations on the ground. Which stretches lie in a tunnel is known only when under.json has come (tunnels() in network.js), so they are cut then, a few milliseconds' worth with each picture (all at once took a tenth of a second). Not on phones. Returns whether more is to come. */
+  ground(most) {
+    if (this.grounded || this.small || !this.net.patterns.some(p => p.under)) return false; const work = this.laying ||= this.lay(), from = performance.now();
+    while (!work.next().done) if (performance.now() - from > most) return true; this.grounded = true; this.laying = null; return false;
+  }
+  *lay() {
+    const hid = new Map(), p = {}, n = this.pieces.length; let steps = 0;
+    for (const t of this.net.patterns) for (const [a, b] of t.under || []) for (let s = a; s <= b; s += 25) { at(t.shape, s, p); const k = floor(p.x / 50) * 65536 + floor(p.y / 50); let g = hid.get(k); if (!g) hid.set(k, g = new Set()); g.add(t.route); if (!(++steps & 1023)) yield; }
     const below = (t, x, y) => { const i = floor(x / 50), j = floor(y / 50); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const g = hid.get((i + u) * 65536 + j + v); if (g && t.routes.some(r => g.has(r))) return true; } return false; };
     for (const t of this.net.tracks) {
       let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, false, 'ground'); run = null; };
-      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); } end();
+      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); if (!(++steps & 63)) yield; } end();
     }
-    const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
+    yield; const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
     for (const q of this.net.patterns) q.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h <= .4 && s.h > -.3 && s.name !== '~edge' && !seen.has(i) && !under(q, q.pos[k])) { seen.add(i); this.stations.push({ s, p: q, pos: q.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: min(210, longest.get(i) + 4), low: true }); } });
     this.laid = this.pieces.length - n; this.all = [...this.pieces, ...this.stations]; this.was.x = 1e9;
   }
@@ -411,7 +427,7 @@ export class Viaduct {
       if (out.length && out.at(-1)[1] === s) out.at(-1)[1] = e; else out.push([s, e]);
     } return out;
   }
-  mesh(f, v) { const m = new THREE.Mesh(f.geometry(), this.full); m.position.set(v.x, 0, -v.y); m.receiveShadow = !this.small; this.object.add(m); return m; }
+  mesh(f, v) { const m = new THREE.Mesh(f.geometry(), this.full); m.position.set(v.x, 0, -v.y); m.receiveShadow = !this.small; if (!this.small) m.customDepthMaterial = this.cast ??= this.sieve(); this.object.add(m); return m; }
   drop(v, k) { if (!v[k]) return; this.object.remove(v[k]); v[k].geometry.dispose(); v[k] = null; if (!v.simple && !v.fine) this.live?.delete(v); }
   /** The pieces an update has to look at: those in squares of 1 km around the camera, and those that have a shape, which may have to go. Looking at all 28,000 for every picture took 4 ms of each. */
   nearby(p) {
@@ -423,7 +439,7 @@ export class Viaduct {
 
   /** Bring in what is near the camera and let go of the rest. Builds a few pieces each time, the closest first; returns whether more are to come. */
   update(camera, on, budget = 3) {
-    this.object.visible = on; if (!on) { this.gone.value = 0; return false; } if (this.pools) this.pools.visible = this.day.value < .7 && camera.position.y < 500; this.ground(); const p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return false; this.was.copy(p); const want = []; let hole = this.reach;
+    this.object.visible = on; if (!on) { this.gone.value = 0; return false; } if (this.pools) this.pools.visible = this.day.value < .7 && camera.position.y < 500; const more = this.ground(budget < 9 ? 5 : Infinity), p = camera.position; if (!this.busy && p.distanceToSquared(this.was) < 16) return more; this.was.copy(p); const want = []; let hole = this.reach;
     for (const v of this.nearby(p)) {
       const d = max(0, hypot(v.x - p.x, v.y + p.z) - (v.r || 0)), D = hypot(d, max(0, p.y - v.h - 6)), to = v.s ? (this.small ? 700 : 1300) : this.reach;
       if (D < to + 120) { if (!v.simple && !v.none) { want.push([D, v, false]); if (!v.s) hole = min(hole, D); } } else if (v.simple && D > to + 400) { this.drop(v, 'simple'); if (v.slot) { this.names.give(v.slot); v.slot = undefined; } }
@@ -431,7 +447,7 @@ export class Viaduct {
       if (v.simple) { v.simple.visible = D < to; v.simple.castShadow = D < 600; v.simple.material = v.fine ? v.s ? this.wideFar : this.far : v.s ? this.wide : this.full; } if (v.fine) v.fine.visible = D < this.near;
     }
     want.sort((a, b) => a[0] - b[0]); const start = performance.now(); for (const [k, [, v, fine]] of want.slice(0, budget).entries()) { if (k && budget < 9 && performance.now() - start > 5) break; const m = this.make(v, fine); if (!m) { v.none = true; continue; } v[fine ? 'fine' : 'simple'] = m; this.live.add(v); if (fine) m.material = this.close; }
-    this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy;
+    this.busy = want.length > 0; this.gone.value = max(0, hole - 60); return this.busy || more;
   }
 }
 export { edge, FLOOR };

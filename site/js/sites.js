@@ -46,7 +46,7 @@ export class Sites {
     this.small = small; this.parts = []; this.object = new THREE.Group(); this.object.visible = false;
     this.material = new THREE.MeshLambertMaterial({ map: picture(), vertexColors: true, alphaTest: .45, side: THREE.DoubleSide }); this.material.defines = { LETTERED: 1 };   // hills.js: all of a site takes the level of one spot inside its house
     this.material.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 spot;'); };
-    const update = signs.update.bind(signs); signs.update = (x, y, D, on, all) => { update(x, y, D, on, all); const show = !!on && D < 6000 && this.parts.length > 0; if (this.object.visible !== show) { this.object.visible = show; signs.changed = true; } if (show) this.update(x, y, D, signs); };
+    const update = signs.update.bind(signs); signs.update = (x, y, D, on, all) => { update(x, y, D, on, all); const show = !!on && D < 6000 && this.parts.length > 0; if (this.object.visible !== show) { this.object.visible = show; signs.changed = true; } if (show) this.update(x, y, D, signs, all); };
     fetch(base + 'sites.json').then(r => r.ok ? r.json() : null).then(v => { if (v) this.read(v.list); }).catch(() => {});
   }
   read(list) {
@@ -54,12 +54,15 @@ export class Sites {
     list.forEach(([x, y, high, crane, ring, street], i) => { const a = Math.floor(x / PART), b = Math.floor(y / PART), key = a + '_' + b; let p = parts.get(key); if (!p) parts.set(key, p = { x: a * PART, y: b * PART, list: [] }); p.list.push({ x: x - p.x, y: y - p.y, high, crane, ring, street, i }); });
     this.parts = [...parts.values()];
   }
-  update(x, y, D, signs) {
+  /** All sites in view at once held the map for a tenth of a second as it opened: now one square is built with each picture, the nearest first (`all`: test pictures get everything). */
+  update(x, y, D, signs, all) {
+    let next = null, least = 1e9;
     const reach = Math.min(Math.max(D * 1.3, 900), this.small ? 2000 : 4500);
     for (const p of this.parts) {
       const gap = Math.hypot(Math.max(p.x - x, 0, x - p.x - PART), Math.max(p.y - y, 0, y - p.y - PART)), near = gap < reach;
-      if (near && !p.mesh) this.build(p); if (p.mesh && p.mesh.visible !== near) { p.mesh.visible = near; signs.changed = true; }
+      if (near && !p.mesh) { if (all) this.build(p); else if (gap < least) { least = gap; next = p; } } if (p.mesh && p.mesh.visible !== near) { p.mesh.visible = near; signs.changed = true; }
     }
+    if (next) { this.build(next); signs.changed = true; }
   }
   build(p) {
     const f = new Faces();
