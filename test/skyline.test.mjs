@@ -11,5 +11,6 @@ test('every drawn building keeps its height and its outline in the skyline', asy
     after += g.index.length / 3; if (top < tall * .8 - 6) lost.push(`${f.list[k][0]}: ${Math.round(top)} of ${Math.round(tall)} m high`); if (x1 - x0 < (X1 - X0) * .7 - 8) lost.push(`${f.list[k][0]}: ${Math.round(x1 - x0)} of ${Math.round(X1 - X0)} m wide`);
     assert.equal(g.starts.length, 2); assert.equal(g.starts[0].at(-1), g.index.length); assert.equal(g.starts[1].at(-1), g.index.length); assert.ok(g.index.every(i => i < p.length / 3)); assert.ok(p.every(Number.isFinite));
   });
+  for (const name of ['30 Hudson Yards', 'One57', 'One Vanderbilt']) { const k = f.list.findIndex(l => l[0] === name), g = at.get(k); let glass = 0; for (let i = 0; i < g.look.length; i += 4) if (g.look[i + 2] + 256 * g.look[i + 3] >= last) glass++; assert.ok(glass > g.look.length / 16, name + ' lost its glass'); }   // styles behind the ground floors: the glass of newer towers
   assert.deepEqual(lost, []); assert.ok(after < before / 4, `${after} of ${before} triangles`);
 });
