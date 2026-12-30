@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { AIR } from './light.js';
+import { goes } from './picture.js';
 import { boat, dock, landing, MADE, posts, SIZE } from './boat-shapes.js';
 import { LEVEL } from './water.js';
 
@@ -31,7 +32,7 @@ export const AFLOAT = `attribute vec4 place, paint; uniform float uWave;
 const NOISE = 'float dice(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float cloudy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(dice(i), dice(i + vec2(1., 0.)), f.x), mix(dice(i + vec2(0., 1.)), dice(i + 1.), f.x), f.y); }';
 
 function painted(uniforms) {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); m.customProgramCacheKey = () => 'boat';
+  const m = goes(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); m.customProgramCacheKey = () => 'boat';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tint; attribute vec2 own; varying vec4 vTint, vPaint; varying vec2 vOwn; varying vec3 vWhere, vShape; ${AFLOAT}`).replace('#include <beginnormal_vertex>', 'vec3 lies = position, objectNormal = normal; vec3 set = afloat(lies, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = set; vTint = tint; vPaint = paint; vOwn = own; vShape = position; vWhere = set + modelMatrix[3].xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uDay; uniform vec3 uHaze; uniform sampler2D uPlan; uniform vec4 uShoreBox; varying vec4 vTint, vPaint; varying vec2 vOwn; varying vec3 vWhere, vShape; vec3 reflected(vec3 r, float rough); ${NOISE}

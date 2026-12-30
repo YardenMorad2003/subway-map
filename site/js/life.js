@@ -4,9 +4,11 @@
 // metres gone and moves arms and legs in step, so nobody's feet slide. The lists are written anew at each step and when the camera turns; other frames only move the clock.
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 import { SUNK } from './street-shapes.js';
 import { CLOTH, HAS, PART, RIDE } from './life-shapes.js';
 import { geometry, made } from './maker.js';
+import { few } from './light.js';
 import { People } from './person-shapes.js';
 import { Fleet, SHADE, UNDER, SPOT, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
@@ -64,7 +66,7 @@ export class Life {
     // Clothes go with the trees, not with the calendar: June while the leaves are green, October and November as autumn comes (?fall).
     this.small = small; this.parked = things.cars; this.object = new THREE.Group(); this.object.visible = false; this.moves = new Moves(streets, things, small); { const fall = shared.uFall.value; this.moves.month = fall > .5 ? 10 : fall > 0 ? 9 : 5; } this.kinds = new Map(); this.fit = 1; this.budget = small ? 95000 : 235000; this.part = { value: 0 }; this.now = { value: 0 }; this.ticked = 0; this.was = { x: 1e9, y: 0, z: 0, fov: 0, way: new THREE.Vector3() }; this.still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.uniforms = { uLevel: shared.uLevel, uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uPart: this.part, uForm: { value: 1 }, uSlim: { value: 1 } };   // uForm: how much of the people's shading by form shows (0 for the look before it)
-    const lambert = () => new THREE.MeshLambertMaterial({ ...mixing }), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    const lambert = () => goes(new THREE.MeshLambertMaterial({ ...mixing })), depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     this.cycle = [dressed(lambert(), this.uniforms), dressed(depth(), this.uniforms)]; this.people = new People(this, { ...this.uniforms }, mixing, SPLINE); this.dark(); this.shine(); this.cars = new Fleet(this.uniforms, small, DRIVEN); this.object.add(this.cars.object);
   }
   /** One draw for a shape, with room for `most` of it; `own` are the numbers each one has besides its last four places. */
@@ -81,7 +83,7 @@ export class Life {
     const make = (s, most) => {
       const g = geometry(s, new THREE.InstancedBufferGeometry()); return this.mesh(g, this.cycle[0], most, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true]]);
     };
-    const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
+    const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; if (!this.small) few.add(k.far, ['a0', 0, 1], true); else k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
   }
   /** The dark spot under each, where the sky does not reach. Around the camera it goes as the body of a car does (DRIVEN), or a black patch would lie on the road. */
   dark() {

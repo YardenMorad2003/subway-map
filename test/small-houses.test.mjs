@@ -5,7 +5,7 @@ let done; globalThis.postMessage = m => done(m); globalThis.fetch = async u => (
 const ask = data => new Promise(r => { done = r; globalThis.onmessage({ data: { id: 1, looks: D + 'looks.json', kind: 'fronts', url: D + 'd/1_-1.json', cell: '4_-3', by: '4_-3', roads: D + 'g/1_-1.json', real: D + 'fronts.json', ...data } }); }), row = 10;
 
 test('the shapes stand where small-houses.js looks for them', () => {
-  assert.ok(KINDS.length >= S.SMALL_FIRST + SMALL.length); for (const [n, name] of [[S.CLOSED, 'closed porch'], [S.VISOR, 'metal awning'], [S.GARAGE, 'garage door'], [S.FENCE, 'low fence'], [S.HEDGE, 'hedge'], [S.SHRUB, 'shrub']]) assert.equal(KINDS[n].name, name);
+  assert.ok(KINDS.length > S.DECK && S.DECK >= S.SMALL_FIRST + SMALL.length); for (const [n, name] of [[S.DECK, 'porch posts'], [S.CLOSED, 'closed porch'], [S.VISOR, 'metal awning'], [S.GARAGE, 'garage door'], [S.FENCE, 'low fence'], [S.HEDGE, 'hedge'], [S.SHRUB, 'shrub']]) assert.equal(KINDS[n].name, name);
 });
 
 test('a house 5 m behind the sidewalk gets a yard that ends there, with openings at its door', () => {
@@ -21,7 +21,8 @@ test('a house 5 m behind the sidewalk gets a yard that ends there, with openings
 });
 
 test('Ozone Park has yards, and phones do not', async () => {
-  const { out } = await ask({}), many = new Array(KINDS.length).fill(0); for (let o = 0; o < out.list.length; o += row) many[out.list[o]]++; assert.ok(!out.list.some(Number.isNaN)); assert.ok(out.yardIndex.length > 30000); assert.equal(out.yards.length / 3, out.yardKinds.length / 4); assert.ok(many[S.CLOSED] > 300 && many[S.GARAGE] > 50 && many[S.FENCE] > 3000 && many[S.VISOR] > 1000);
+  const { out } = await ask({}), many = new Array(KINDS.length).fill(0); for (let o = 0; o < out.list.length; o += row) many[out.list[o]]++; assert.ok(!out.list.some(Number.isNaN)); assert.ok(out.yardIndex.length > 30000); assert.equal(out.yards.length / 3, out.yardKinds.length / 4); assert.ok(many[S.GARAGE] > 50 && many[S.FENCE] > 3000 && many[S.VISOR] > 1000);
+  const scan = JSON.parse(fs.readFileSync(D + 'index.json')).j?.includes('1_-1'); if (scan) { assert.ok(many[S.DECK] > 1000); assert.equal(many[S.CLOSED], 0); } else { assert.ok(many[S.CLOSED] > 300); assert.equal(many[S.DECK], 0); }   // porches: those of the laser scan (measured.js), or made-up ones without it, never both
   const phone = (await ask({ few: true })).out; assert.equal(phone.yardIndex.length, 0); for (let o = 0; o < phone.list.length; o += row) assert.ok(phone.list[o] < S.SMALL_FIRST);
 });
 
