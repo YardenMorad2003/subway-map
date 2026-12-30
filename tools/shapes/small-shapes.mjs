@@ -39,15 +39,21 @@ function cut({ X, Y, f }, axis, at) {
 }
 /** Whole decimetres, without corners that say nothing. */
 function tidy(ring) { let X = [], Y = []; for (const v of ring) { const x = round(v.x), y = round(v.y), n = X.length; if (n && X[n - 1] === x && Y[n - 1] === y) continue; X.push(x); Y.push(y); } while (X.length > 1 && X[0] === X[X.length - 1] && Y[0] === Y[Y.length - 1]) { X.pop(); Y.pop(); } for (let q = 0; q < X.length && X.length > 3; q++) { const p = (q + X.length - 1) % X.length, e = (q + 1) % X.length, l = hypot(X[e] - X[p], Y[e] - Y[p]); if (l && abs((X[e] - X[p]) * (Y[q] - Y[p]) - (Y[e] - Y[p]) * (X[q] - X[p])) / l < .35 && (X[q] - X[p]) * (X[e] - X[q]) + (Y[q] - Y[p]) * (Y[e] - Y[q]) > 0) { X.splice(q, 1); Y.splice(q, 1); q--; } } return { X, Y }; }
-/** The pieces of a part of a house: cut where that makes the errors clearly smaller, up to `left` pieces. */
-function split(p, x, y, z, left, all) {
+/** Where the outline of a piece turns inwards, in its frame: there a wing begins. */
+function corners({ X, Y, f }) { const w = area(X, Y) > 0 ? 1 : -1, m = X.length, out = []; for (let q = 0; q < m; q++) { const p = (q + m - 1) % m, e = (q + 1) % m, a = X[q] - X[p], b = Y[q] - Y[p], c = X[e] - X[q], d = Y[e] - Y[q]; if ((a * d - b * c) * w < -.3 * hypot(a, b) * hypot(c, d)) { const x = X[q] / 10 - f.x, y = Y[q] / 10 - f.y; out.push([x * f.c + y * f.s, y * f.c - x * f.s]); } } return out; }
+/** The pieces of a part of a house: cut where the heights jump or a wing begins, if that makes the errors clearly smaller, up to `left` pieces. */
+function split(p, x, y, z, left, all, wings = false) {
   if (left < 2 || p.at.length < 30 || p.err < p.at.length * .11) return [p]; const { f, at } = p, n = at.length, u = new Float64Array(n), v = new Float64Array(n), h = new Float64Array(n), own = Array.from({ length: n }, (_, i) => i); at.forEach((k, i) => { const a = x[k] - f.x, b = y[k] - f.y; u[i] = a * f.c + b * f.s; v[i] = b * f.c - a * f.s; h[i] = z[k]; });
-  let best = null, gain = max(p.err * .16, all * .012); for (const [, axis, c0] of jumps([-f.U, f.U, -f.V, f.V], u, v, h, own)) for (const c of [c0 - .25, c0, c0 + .25]) {
-    const o = axis ? v : u, long = axis ? f.V : f.U; if (c + long < 1.2 || long - c < 1.2) continue; const got = cut(p, axis, c); if (!got || got.some(l => !l.length) || got[0].length + got[1].length > left) continue; const list = []; let err = 0;
-    got.forEach((l, side) => { const mine = own.filter(i => o[i] < c === !side).map(i => at[i]); for (const r of l) { const q = { ...r, at: l.length > 1 ? mine.filter(k => inside(r.X, r.Y, x[k] * 10, y[k] * 10)) : mine, from: p.from }; cover(q, x, y, z, true); err += q.err; list.push(q); } }); if (list.some(q => q.at.length < 8 || q.f.V < .6 || abs(area(q.X, q.Y)) < 2.5)) continue;
-    const won = p.err - err; if (won > gain) { gain = won; best = list; }
+  let best = null, gain = max(p.err * (wings ? .09 : .16), all * .012); const lines = []; for (const [, axis, c] of jumps([-f.U, f.U, -f.V, f.V], u, v, h, own)) for (const d of [-.25, 0, .25]) lines.push([axis, c + d]); for (const [a, b] of corners(p)) for (const v of [[0, a], [1, b]]) if (!lines.some(l => l[0] === v[0] && abs(l[1] - v[1]) < .3)) lines.push(v);
+  const parted = (p, axis, c, left) => {   // the pieces on both sides of a line, or null
+    const { f, at } = p, long = axis ? f.V : f.U; if (c + long < 1.2 || long - c < 1.2) return null; const got = cut(p, axis, c); if (!got || got.some(l => !l.length) || got[0].length + got[1].length > left) return null; const list = [], off = k => axis ? (y[k] - f.y) * f.c - (x[k] - f.x) * f.s : (x[k] - f.x) * f.c + (y[k] - f.y) * f.s;
+    got.forEach((l, side) => { const mine = at.filter(k => off(k) < c === !side); for (const r of l) { const q = { ...r, at: l.length > 1 ? mine.filter(k => inside(r.X, r.Y, x[k] * 10, y[k] * 10)) : mine, from: p.from }; cover(q, x, y, z, true); list.push(q); } }); return list.some(q => q.at.length < 8 || q.f.V < .6 || abs(area(q.X, q.Y)) < 2.5) ? null : list;
+  }, sum = l => l.reduce((s, q) => s + q.err, 0), take = (list, least = 0) => { const won = p.err - sum(list) - least; if (won > gain) { gain = won; best = list; } };
+  for (const [axis, c] of lines) {
+    const list = parted(p, axis, c, left); if (!list) continue; take(list); if (!wings || left < 3) continue;   // a wing in the middle of a side shows only after two cuts
+    list.forEach((q, i) => { if (q.at.length < 60) return; for (const [a, b] of corners(q)) for (const [axis, c] of [[0, a], [1, b]]) { const two = parted(q, axis, c, left - list.length + 1); if (two) take([...list.slice(0, i), ...two, ...list.slice(i + 1)], all * .01); } });
   }
-  if (!best) return [p]; for (const q of best) cover(q, x, y, z); let out = [...best].sort((q, r) => r.err - q.err), room = left - out.length + 1; const end = []; for (const q of out) { const l = split(q, x, y, z, room, all); room -= l.length - 1; end.push(...l); } return end;
+  if (!best) return [p]; for (const q of best) cover(q, x, y, z); let out = [...best].sort((q, r) => r.err - q.err), room = left - out.length + 1; const end = []; for (const q of out) { const l = split(q, x, y, z, room, all, wings); room -= l.length - 1; end.push(...l); } return end;
 }
 /** Dormers and gables across the ridge of a piece: where the points stand above its roof. { x, y: the middle of its face, way: which way that looks, half: half as wide, top, slope: 0 for a flat one, wall: it stands on the wall }. */
 function dormers(p, x, y, z, at, most) {
@@ -91,18 +97,21 @@ function against(parts, x, y, z, up) {
 export function laid(h, x, y, z0, kind) {
   const n = z0.length, own = h.parts.map(() => []), out = new Uint8Array(n), ground = []; for (let i = 0; i < n; i++) { if (kind[i] === 2) ground.push(z0[i]); let k = -1; for (let q = 0; q < h.parts.length; q++) if (inside(h.parts[q].X, h.parts[q].Y, x[i] * 10, y[i] * 10)) { k = q; break; } if (k < 0) out[i] = kind[i] === 2 ? 2 : 1; else own[k].push(i); }
   const total = own.reduce((s, l) => s + l.length, 0); if (total < h.area * 2 || total < 25 || ground.length < 8) return null; const earth = median(ground), bins = new Float64Array(60);   // the foot of the house: where most of the scan agrees with the model, near the ground
-  own.forEach((l, k) => { for (const i of l) { const b = floor((z0[i] - roof(h.parts[k], x[i], y[i]) - earth + 3) * 10); if (b >= 0 && b < 60) bins[b]++; } }); let most = 0, at = -1; for (let b = 2; b < 58; b++) { const s = bins[b - 2] + bins[b - 1] + bins[b] + bins[b + 1] + bins[b + 2]; if (s > most) { most = s; at = b; } } const shift = (at + .5) / 10 - 3, base = most > total * .33 && shift > -2.4 && shift < 1 ? earth + shift : earth - .15;
-  const z = Float64Array.from(z0, v => v - base), now = [], then = []; own.forEach((l, k) => { for (const i of l) { now.push(z[i]); then.push(roof(h.parts[k], x[i], y[i])); } }); const a = median(now), b = median(then); if (abs(a - b) > 2.4 || most < total * .2 && abs(a - b) > 1.6) return null;   // built anew since, or torn down
-  return { h, x, y, z0, base, z, own, out, total };
+  own.forEach((l, k) => { for (const i of l) { const b = floor((z0[i] - roof(h.parts[k], x[i], y[i]) - earth + 3) * 10); if (b >= 0 && b < 60) bins[b]++; } }); let most = 0, at = -1; for (let b = 2; b < 58; b++) { const s = bins[b - 2] + bins[b - 1] + bins[b] + bins[b + 1] + bins[b + 2]; if (s > most) { most = s; at = b; } } const shift = (at + .5) / 10 - 3; let base = most > total * .33 && shift > -2.4 && shift < 1 ? earth + shift : earth - .15;
+  const now = [], then = []; own.forEach((l, k) => { for (const i of l) { now.push(z0[i]); then.push(roof(h.parts[k], x[i], y[i])); } }); const a = median(now), b = median(then) + base, odd = abs(a - b) > 2.4 || most < total * .2 && abs(a - b) > 1.6; if (odd) { base = earth - .15; if (a - base < 2.4) return null; }   // odd: a flat lid at the height of the ridge, or built anew since. Torn down: null
+  return { h, x, y, z0, base, z: Float64Array.from(z0, v => v - base), own, out, total, odd };
 }
 const fewer = (l, most) => { if (l.length <= most) return l; const s = l.length / most; return Array.from({ length: most }, (_, i) => l[floor(i * s)]); };
+/** Branches, no roof: beside each other the heights differ by more than on any slope. */
+function ragged(at, x, y, z) { const cells = new Map(); for (const i of at) { const k = floor(x[i] / .7) * 8192 + floor(y[i] / .7), c = cells.get(k); if (!c) cells.set(k, [z[i], z[i], 1]); else { c[0] = min(c[0], z[i]); c[1] = max(c[1], z[i]); c[2]++; } } const all = [...cells.values()].filter(c => c[2] > 2).map(c => c[1] - c[0]); return all.length < 3 || median(all) > 1.1; }
 /** The best pieces for each part of a house by itself: adds `fit`, for each part { l: the points used, old and err: sums of errors with the model's roof and the new pieces, pieces: null to keep the part as it is }. */
 export function alone(m) {
   const { h, x, y, z, own } = m; m.fit = h.parts.map((p, k) => {
-    const l = fewer(own[k], 420), old = l.reduce((s, i) => s + min(1, abs(z[i] - roof(p, x[i], y[i]))), 0), keep = { l, old, err: old, pieces: null }; if (l.length < 25 || p.area < 8 || old < l.length * (p.held ? .5 : .1)) return keep;
-    const got = split(cover({ X: p.X, Y: p.Y, at: l }, x, y, z), x, y, z, h.parts.length > 3 ? 3 : 5, l.length), err = got.reduce((s, q) => s + q.err, 0), real = got.filter(q => !q.none); if (old - err < max(l.length * .05, old * .2) || got.some(q => q.err > q.at.length * .45) || real.reduce((s, q) => s + abs(area(q.X, q.Y)), 0) < p.area * .6) return keep;
+    if (!p.kind) { const low = own[k].filter(i => z[i] < p.top / 10 + 1.2); if (low.length > own[k].length * .5 && low.length < own[k].length && ragged(own[k].filter(i => z[i] >= p.top / 10 + 1.2), x, y, z)) own[k] = low; }   // a tree above the model's lid
+    const l = fewer(own[k], 420), old = l.reduce((s, i) => s + min(1, abs(z[i] - roof(p, x[i], y[i]))), 0), keep = { l, old, err: old, pieces: null }, lid = !p.kind && !p.held && p.area > 25 && old > l.length * .4; if (l.length < 25 || p.area < 8 || old < l.length * (p.held ? .5 : .1)) return keep;
+    const got = split(cover({ X: p.X, Y: p.Y, at: l }, x, y, z), x, y, z, h.parts.length > 3 ? 3 : lid ? 6 : 5, l.length, lid), err = got.reduce((s, q) => s + q.err, 0), real = got.filter(q => !q.none); if (old - err < max(l.length * .05, old * .2) || got.some(q => q.err > q.at.length * (lid ? .8 : .45)) || got.some(q => !q.none && q.top > p.top + 10 && q.err > q.at.length * .2) || real.reduce((s, q) => s + abs(area(q.X, q.Y)), 0) < p.area * .6) return keep;
     if (got.length === 1) { const q = got[0], even = q => !q.kind || (q.kind === SHED || q.kind === SHED_ACROSS) && abs(q.rise) * 2 * (q.kind === SHED ? q.f : frame(q.X, q.Y))[q.kind === SHED ? 'U' : 'V'] < .9; if (!q.f) q.f = frame(q.X, q.Y); if (even(q) && even({ ...p, f: q.f }) ? abs(median(l.map(i => z[i] - roof(p, x[i], y[i])))) < .4 : q.kind === p.kind && old - err < l.length * .12) return keep; }   // nobody sees that a flat roof falls half a metre to the back
-    return { l, old, err, pieces: real };
+    return { l, old, err, pieces: real, lid };
   });
 }
 /** One roof over two parts, of the same house or of a pair of houses that share a wall, where the model has two: [[house, part], [house, part]] of those that fit it better. */
@@ -122,11 +131,15 @@ function whole(m) {
   const { h, x, y, z, own, fit } = m; m.parts = []; m.changed = false; h.parts.forEach((p, k) => { const f = fit[k]; if (!f.pieces) return m.parts.push({ ...p, from: k, at: own[k] }); m.changed = true; for (const q of f.pieces) { q.at = f.pieces.length > 1 ? own[k].filter(i => inside(q.X, q.Y, x[i] * 10, y[i] * 10)) : own[k]; if (!q.kind) q.step = f.pieces.length > 1 || p.kind ? -2 : p.step; q.area = abs(area(q.X, q.Y)); q.from = k; m.parts.push(q); } });
   m.dormers = []; let left = 5; m.parts.forEach((p, k) => { if (left > 0 && p.kind && p.area > 25) { const l = dormers(p, x, y, z, fewer(p.at, 800), min(4, left)); for (const g of l) m.dormers.push({ ...g, part: k }); left -= l.length; } }); return m;
 }
+/** How far the points of a house lie from its new roofs with their dormers, a metre at most; without trees above it, if at least half of the points are left. */
+function misfit(m) {
+  const { x, y, z } = m; let sum = 0, n = 0, trees = 0; m.parts.forEach((p, k) => { const more = m.dormers.filter(g => g.part === k).map(g => [Math.cos(g.way), Math.sin(g.way), g]); for (const i of p.at) { let h = roof(p, x[i], y[i]); for (const [a, b, g] of more) { const s = abs((y[i] - g.y) * a - (x[i] - g.x) * b); if (s < g.half && (x[i] - g.x) * a + (y[i] - g.y) * b < .2) h = max(h, g.top - (g.slope ? max(.45, p.rise) * s : 0)); } const e = z[i] - h; if (e > 1.2) trees++; else { sum += min(1, abs(e)); n++; } } }); return trees > n ? 1 : sum / n;
+}
 /** What the scan says of all small houses of a square: `list` as buildings() has it, `get(h)` gives a house's points [x, y, z, class]. */
 export function measured(list, get, skip = () => false) {
   const all = list.map(h => { if (!isSmall(h) || h.area < 14 || skip(h)) return null; const m = laid(h, ...get(h)); if (m) { alone(m); m.more = []; } return m; }), grid = new Map(), key = (x, y) => floor(x / 10) * 4096 + floor(y / 10);
   list.forEach((h, i) => h.parts.forEach((p, k) => { const a = min(...p.X) / 10, b = max(...p.X) / 10, c = min(...p.Y) / 10, d = max(...p.Y) / 10; for (let u = floor(a / 10); u <= floor(b / 10); u++) for (let v = floor(c / 10); v <= floor(d / 10); v++) { const q = u * 4096 + v; (grid.get(q) || grid.set(q, []).get(q)).push([i, k]); } }));
-  const joined = together(all, (x, y) => (grid.get(key(x, y)) || []).find(([i, k]) => all[i] && inside(list[i].parts[k].X, list[i].parts[k].Y, x * 10, y * 10))); for (const m of all) if (m) whole(m); all.joined = joined; return all;
+  const joined = together(all, (x, y) => (grid.get(key(x, y)) || []).find(([i, k]) => all[i] && inside(list[i].parts[k].X, list[i].parts[k].Y, x * 10, y * 10))); all.forEach((m, i) => { if (!m) return; whole(m); if (!m.odd && !m.fit.some(f => f.lid)) return; const e = misfit(m); if (e < (m.fit.some(f => f.lid) ? .43 : .3)) return; if (m.odd) all[i] = null; else { for (const f of m.fit) if (f.lid) f.pieces = null; whole(m); } }); all.joined = joined; return all;
 }
 const STREET = 3, NO_WALL = 1, FROM = 2;
 /** Gives every edge of the changed parts its wall: as before on the outside, and inside a house and between neighbours from the lower roof up. Houses beside a changed one get longer walls where a gap would open. */
