@@ -34,10 +34,10 @@ export function locate(run, now) {
 }
 
 /** Live predictions shift every update, so glide to the new position instead of jumping. */
-export function glide(train, target, dt) {
+export function glide(train, target, dt, top = 30) {
   const gap = target - train.d;
   if (train.d === undefined || Math.abs(gap) > 900) train.d = target;
-  else if (gap > 0) train.d += Math.min(gap, Math.min(30, Math.max(gap * .3, 5)) * dt);
+  else if (gap > 0) train.d += Math.min(gap, Math.min(top, Math.max(gap * .3, 5)) * dt);
   // A train that turns out to be further back waits for its position to catch up; trains don't reverse.
   return train.d;
 }
