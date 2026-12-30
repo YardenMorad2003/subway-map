@@ -5,13 +5,13 @@ usage: python3 tools/opendata/ground.py WORK site/data      (after check.py and 
 
 site/data/y/{i // 3}_{j // 3}.json = {"i_j": the base64 of deflated bytes} for squares of 2000 m. The bytes are whole numbers, one byte for every 7 bits, the sign last. For each of the square's 16 tiles of 500 m (from the
 south-west, eastwards): how many shapes; for each its kind, a number of its own, how many rings, and for each ring its number of corners and the corners, in 10 cm from the tile's corner, each as a step from the one before (the count begins anew with every tile).
-Kinds: 0 a pool in the ground, 1 a round one that stands on it, 2 a parking lot (shown in the city's photo of 2024, because the cars drawn in the lots are the ones of that photo), 3 a bed of a community garden (the number is its crop), 4 the ground of a garden.
+Kinds: 0 a pool in the ground, 1 a round one that stands on it, 2 a parking lot (shown in the city's photo of 2024, because the cars drawn in the lots are the ones of that photo).
 """
 import base64, collections, json, os, pickle, sys, zlib
 
 import numpy as np, shapely
 
-CELL, TILE = 2000, 500; POOL, ROUND, LOT, BED, PLOT = range(5)
+CELL, TILE = 2000, 500; POOL, ROUND, LOT = range(3)
 
 
 def number(out, v):

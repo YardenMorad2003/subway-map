@@ -1,6 +1,6 @@
-// What the city's lists know about the ground, painted into its photo before it goes to the graphics card (earth-worker.js; computers only): backyard and public pools, parking lots as they were in 2024, community gardens.
+// What the city's lists know about the ground, painted into its photo before it goes to the graphics card (earth-worker.js; computers only): backyard and public pools, parking lots as they were in 2024.
 // The data, site/data/y/, comes from tools/opendata/ground.py, whose header describes the bytes. No triangle and no draw call is spent on any of this.
-export const [POOL, ROUND, LOT, BED, PLOT] = [0, 1, 2, 3, 4]; const CELL = 2000, TILE = 500, files = new Map();
+export const [POOL, ROUND, LOT] = [0, 1, 2]; const CELL = 2000, TILE = 500, files = new Map();
 
 /** Reads a square: for each of its 16 tiles a list of [kind, own number, rings], each ring [x, y, x, y ...] in metres from the tile's corner. */
 export function read(b) {
