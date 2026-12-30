@@ -8,7 +8,7 @@ import { ALOFT, CLUMPS, KINDS, LOOKS, NIGHT, NearTrees, PICTURE, SHADE, THROUGH,
 
 const CELL = 2000, WIDE = 4, PART = CELL / WIDE;   // the squares of the data, in metres; into how many by how many smaller ones each is cut, which are drawn, or skipped when out of view
 const FULL = 600;   // metres from the camera up to which every tree is drawn
-const LOW = 1200, HIGH = 1700;   // phones have room for trees only near the ground: they load when the camera comes below the first height, in metres, and go when it rises above the second
+const LOW = 2400, HIGH = 3000;   // phones show no trees from very high up: they load when the camera comes below the first height, in metres, and go when it rises above the second
 /** Two lists of trees as one. */
 const joined = (a, b) => { const all = { n: a.n + b.n }; for (const k of ['x', 'y', 'kind']) { all[k] = new a[k].constructor(all.n); all[k].set(a[k].subarray(0, a.n)); all[k].set(b[k].subarray(0, b.n), a.n); } return all; };
 
@@ -56,9 +56,9 @@ export class Trees {
     const eye = camera?.position, up = eye ? eye.y : D; if (this.small) { if (up < LOW) this.low = true; else if (up > HIGH && this.low) this.release(); on &&= this.low; }
     this.sparse = D > 350; this.aloft.value = THREE.MathUtils.smoothstep(up, 8, 55);
     this.object.visible = on && D < 5400 && this.near.ready; if (on && D < 5400 && !this.near.ready) { this.near.start(); this.changed = true; } if (!this.object.visible || !this.files) return; const reach = this.small ? Math.min(Math.max(D * 1.4, 700), 1500) : Math.min(Math.max(D * 1.4, 700 + 1100 * THREE.MathUtils.smoothstep(up, 60, 250)), 2600), now = performance.now(), n = Math.ceil(reach / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-    const share = this.share = Math.min(this.most, (this.small ? 700 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3)) * (this.small ? 1 : 1 + .1 * this.aloft.value);   // seen from the air the crowns of a wood touch; from there on the photo's own green stands in for them
+    const share = this.share = Math.min(this.most, (this.small ? 900 : 1300) / Math.max(D, 1)); this.size.value = (1 - .85 * THREE.MathUtils.smoothstep(D, 4400, 5400)) / Math.sqrt(Math.max(share, .3)) * (this.small ? 1 : 1 + .1 * this.aloft.value);   // seen from the air the crowns of a wood touch; from there on the photo's own green stands in for them
     if (!this.small) { if (this.loaded) this.grown = dt > 0 && dt < 1 ? Math.min(this.grown + dt * 1.4, 1) : 1; this.size.value *= .05 + .95 * this.grown * this.grown * (3 - 2 * this.grown); }   // the first trees grow in within a second instead of standing there all at once, some seconds after the city (job 218); a still picture has them at full size
-    if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .8, HIGH)), .05); }
+    if (this.small) { if (this.loaded) this.grown = Math.min(this.grown + dt * 1.5, 1); this.size.value *= Math.max(this.grown * (1 - THREE.MathUtils.smoothstep(up, HIGH * .85, HIGH)), .05); }
     for (let i = cx - n; i <= cx + n; i++) for (let j = cy - n; j <= cy + n; j++) {
       const d = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)), k = i + '_' + j, file = `${Math.floor(i / 6)}_${Math.floor(j / 6)}`; if (d > reach || !this.files.has(file) && !this.plant) continue;
       let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j, file)); c.used = now;
