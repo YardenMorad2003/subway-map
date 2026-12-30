@@ -1,8 +1,9 @@
 """New Jersey's photo of 2025, 15 cm to a pixel, for the towns nearest the city: site/data/p/n/, squares of 125 m, which computers show from close by (site/js/earth-worker.js, `nj25`).
-jersey25.py WORK site/data get | tone | bake | list      in this order; needs numpy, opencv, pillow with AVIF, pyproj, shapely. 249 files of 210 MB pass through, 25 GB stay in WORK; about 25 minutes on four cores.
+jersey25.py WORK site/data get | tone | lean | bake | list      in this order; needs numpy, opencv, pillow with AVIF, pyproj, shapely. 249 files of 210 MB pass through, 25 GB stay in WORK; about 25 minutes on four cores.
 The state's files lie open on Amazon's servers (free for any use, credit asked: NJOIT, Office of GIS), but every pixel takes eight bytes there, too much for a visitor's line. So the squares are cut here, turned to the map's metres and packed small, about 2 MB a km2.
 tone: the photo is darker in the shade and bluer than that of 2020, which shows further away; one curve for each colour, measured on places all over the area, brings it to the same tone.
-list: writes which squares there are into p/index.json as its sixth entry: for each column [i, first j, how many, first j, how many ...]. Water squares are left out: 6,500 squares, 160 MB. Everything is measured, nothing made up. Unlike the photo of 2020 this one is true: towers stand upright in it, so lean.py is not needed."""
+list: writes which squares there are into p/index.json as its sixth entry: for each column [i, first j, how many, first j, how many ...]. Water squares are left out: 6,500 squares, 160 MB. Everything is measured, nothing made up. 
+lean: tall houses lean in this photo too, though by a tenth of their height at most, a third of what they do in that of 2020. Measured with lean.py's own search (which has the how), for drawn houses of 22 m or more, together with their neighbours; bake then lays each roof on its outline. Squares that are there already are left as they are, unless named."""
 import io, json, math, os, struct, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool
@@ -52,12 +53,21 @@ def old(i, j, z=17):
     n = 100; g = (np.arange(n) + .5) / n * C; u = ((i * C + g) / KX - 73.95 + 180) / 360 * 2 ** z * 256; v = (1 - np.arcsinh(np.tan(np.radians((-j * C - g) / KY + 40.73))) / math.pi) / 2 * 2 ** z * 256
     a, b, c, d = int(u[0] // 256), int(u[-1] // 256), int(v[0] // 256), int(v[-1] // 256); im = np.concatenate([np.concatenate([cv2.imdecode(np.frombuffer(urllib.request.urlopen(OLD % (z, y, x), timeout=30).read(), np.uint8), 1)[..., ::-1] for x in range(a, b + 1)], 1) for y in range(c, d + 1)])
     X, Y = np.meshgrid(u - a * 256 - .5, v - c * 256 - .5); return cv2.remap(im, X.astype('f4'), Y.astype('f4'), cv2.INTER_LINEAR)
+def seen(x0, y0, x1, y1):
+    """For lean.py: this photo between two places of the map."""
+    G = lean.G; X, Y = np.meshgrid(x0 + (np.arange(round((x1 - x0) / G)) + .5) * G, y1 - (np.arange(round((y1 - y0) / G)) + .5) * G); q, have = cut(*PLANE.transform(X / KX - 73.95, Y / KY + 40.73)); return q[..., :3] if have.mean() > .98 else None
+def straight(q, i, j):
+    """Lays the roofs of tall houses on their outlines."""
+    for e, n, *p in ROOFS.get(f'{i}_{j}', ()):
+        p = np.array(p).reshape(-1, 2); m = np.zeros((PX, PX), np.uint8); cv2.fillPoly(m, [np.round((p - (i * C, -j * C)) * (1, -1) / C * PX * 16).astype(np.int32)], 1, shift=4); a = np.where(m.any(0))[0]; b = np.where(m.any(1))[0]
+        if not len(a): continue
+        g = (np.arange(PX) + .5) / PX * C; X, Y = np.meshgrid(i * C + g[a[0]:a[-1] + 1] + e, -j * C - g[b[0]:b[-1] + 1] + n); r, have = cut(*PLANE.transform(X / KX - 73.95, Y / KY + 40.73)); k = have & (m[b[0]:b[-1] + 1, a[0]:a[-1] + 1] > 0); q[b[0]:b[-1] + 1, a[0]:a[-1] + 1][k] = r[k]
 def bake(s):
     f = f'{SITE}/p/n/{s[0]}_{s[1]}.avif'
-    if os.path.exists(f): return s, os.path.getsize(f)
+    if os.path.exists(f) and not sys.argv[4:]: return s, os.path.getsize(f)
     q, have = cut(*plane(*s)); water = (q[..., 3] < 90) & (q[..., 3] < .8 * q[..., 1])
     if have.mean() < .999 or water.mean() > .95: return s, 0
-    im = np.stack([CURVE[k][q[..., k]] for k in range(3)], -1); Image.fromarray(im).save(f, 'AVIF', quality=QUALITY, speed=6, max_threads=1); return s, os.path.getsize(f)
+    straight(q, *s); im = np.stack([CURVE[k][q[..., k]] for k in range(3)], -1); Image.fromarray(im).save(f, 'AVIF', quality=QUALITY, speed=6, max_threads=1); return s, os.path.getsize(f)
 if __name__ == '__main__':
     os.makedirs(WORK + '/raw', exist_ok=True); step = sys.argv[3]; S = squares() if step != 'list' else 0; f = WORK + '/tone.json'
     if step == 'get':
@@ -76,8 +86,23 @@ if __name__ == '__main__':
         a, b = np.concatenate(a), np.concatenate(b); p = np.r_[0, .5, 1, 2, 4, np.arange(7, 94, 3), 96, 98, 99, 99.5, 100]; out = []
         for k in range(3): x, y = np.percentile(a[:, k], p), np.percentile(b[:, k], p); x, n = np.unique(x, return_index=True); c = np.interp(np.arange(256), np.r_[0, x[1:-1], 255], np.r_[y[0] * .5, y[n][1:-1], 255]); out.append(np.clip(np.round(np.maximum.accumulate(cv2.GaussianBlur(c[None].astype('f4'), (0, 0), 4)[0])), 0, 255).astype(int).tolist())
         json.dump(out, open(f, 'w')); print('mean', a.mean(0).round(), 'to', b.mean(0).round(), [c[::32] for c in out])
+    if step == 'lean':
+        import lean; lean.patch, lean.HIGH, lean.FLY = seen, 22, 6000; near = set(S); B = [b for b in lean.buildings() if (int(b[1] // C), int(-b[2] // C)) in near]
+        with Pool(4) as p: M = p.map(lean.tried, B, 4)
+        B, M = [b for b, m in zip(B, M) if m is not None], np.array([m for m in M if m is not None]); lean.M, lean.P, lean.H = M, np.array([b[1:3] for b in B], float), np.array([b[3] for b in B]); A = lean.AT; out = {}; long = []
+        for (name, x, y, h, L), m, (e, n, sure) in zip(B, M, lean.agreed(300)):
+            a, b = (int(round((v + .5) * 100)) for v in (e, n)); a, b = max(a - 3, 0), max(b - 3, 0); w = m[a:a + 7, b:b + 7]; k = w.argmax(); v = np.array([A[a + k // w.shape[1]], A[b + k % w.shape[1]]])
+            if sure < 1.5 or w.max() < 2 or np.hypot(*v) > .3: continue
+            long.append(np.hypot(*v))
+            for z, g in L[::-1]:
+                for q in getattr(g, 'geoms', [g]):
+                    if q.area < 25 or z * np.hypot(*v) < 1: continue
+                    c = np.array(q.exterior.coords)[:-1]; (x0, y0), (x1, y1) = c.min(0), c.max(0)
+                    for i in range(int(x0 // C), int(x1 // C) + 1):
+                        for j in range(int(-y1 // C), int(-y0 // C) + 1): out.setdefault(f'{i}_{j}', []).append([round(float(t), 1) for t in (*(z * v), *c.ravel())])
+        json.dump(out, open(WORK + '/lean.json', 'w')); print(len(B), 'tall houses,', len(long), 'sure, lean', np.median(long).round(3), 'of their height;', len(out), 'squares'); print(*out, file=open(WORK + '/lean-squares.txt', 'w'))
     if step == 'bake':
-        CURVE = np.array(json.load(open(f)), np.uint8); os.makedirs(SITE + '/p/n', exist_ok=True); part = sys.argv[4:] and [tuple(map(int, a.split('_'))) for a in sys.argv[4:]] or S
+        CURVE = np.array(json.load(open(f)), np.uint8); g = WORK + '/lean.json'; ROOFS = json.load(open(g)) if os.path.exists(g) else {}; os.makedirs(SITE + '/p/n', exist_ok=True); part = sys.argv[4:] and [tuple(map(int, a.split('_'))) for a in sys.argv[4:]] or S
         with Pool(4) as p: r = [n for _, n in p.imap_unordered(bake, part, 16) if n]
         print(len(r), 'squares', sum(r) / 1e6, 'MB')
     if step == 'list':
