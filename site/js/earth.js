@@ -23,13 +23,14 @@ const ROWS = LEVELS.map((l, i) => LEVELS.slice(0, i).reduce((t, v) => t + v.n, 0
 export const PHOTO = `
   uniform sampler2D ${LEVELS.map((l, i) => 'uP' + i).join(', ')}, uP${LAST}; uniform highp sampler2D uSlots; uniform float uReal, uMute, uDay;
   ${ABOVE}
+  float finely = 0.;   // how much of it came from New Jersey's photo of 2025, which shows roofs and yards so well that little is drawn over them
   void level(inout vec3 c, inout float left, sampler2D tiles, int row, float n, float size, float skip, vec2 w, vec2 dx, vec2 dy, float px) {
     if (px > skip || left < .004) return; vec2 q = floor(w / size); vec4 e = texelFetch(uSlots, ivec2(mod(q, n)) + ivec2(0, row), 0); if (e.z <= 0. || e.x != q.x || e.y != q.y) return;
-    float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part;
+    float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part; finely += part * e.w;
   }
   float crisply = 0.;   // how much of the last colour came from photos finer than half a metre to a pixel
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
-    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
+    float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; finely = 0.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
     ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}`).join('\n    ')}
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
@@ -39,7 +40,7 @@ const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE
 
 export class Earth {
   constructor(base, small, renderer, wind) {
-    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.amount = 0; this.was = [0, 0, 0, 0, 0]; this.moved = 0;
+    this.base = base; this.small = small; this.renderer = renderer; this.gl = renderer.getContext(); this.jobs = new Map(); this.next = 0; this.done = []; this.on = false; this.dull = 0; this.amount = 0; this.was = [0, 0, 0, 0, 0]; this.moved = 0;
     this.tops = new Map(); this.sites = Object.fromEntries(['city', 'nj', 'ny', 'ct', 'usgs'].map(k => [k, { lost: 0, pause: 0 }]));
     const wide = Math.max(...LEVELS.map(l => l.n)), rows = LEVELS.reduce((t, l) => t + l.n, 0); this.table = new THREE.DataTexture(new Float32Array(wide * rows * 4), wide, rows, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true;
     this.uniforms = { uReal: { value: 0 }, uMute: { value: 0 }, uSlots: { value: this.table } };
@@ -59,7 +60,7 @@ export class Earth {
       if (data.error) j?.no(new Error(data.error)); else j ? j.ok(data.piece) : data.piece.close?.();
     }));
     return this.started = (async () => {
-      const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4];
+      const list = await fetch(this.base + 'p/index.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); for (const l of this.levels) l.sheets = new Set(list[l.from] || []); this.city = new Set(list[0] || []); this.wooded = new Set(list[3] || []); this.light = list[4]; this.sharp = SMALL ? null : new Map((list[5] || []).map(([i, ...v]) => [i, v]));
       const etc = this.small && this.gl.getExtension('WEBGL_compressed_texture_etc'), bc = !this.small && this.gl.getExtension('WEBGL_compressed_texture_s3tc'); this.pack = etc ? 'etc' : bc ? 'bc1' : null; this.inside = etc ? etc.COMPRESSED_RGB8_ETC2 : bc ? bc.COMPRESSED_RGB_S3TC_DXT1_EXT : this.gl.RGB565; if (!this.small) this.heights(); this.listed = !this.small; const im = await this.ask({ url: `${this.base}p/3${this.small ? 's' : ''}.webp` }); this.store(this.whole, im.width, im); im.close?.(); this.ready = this.listed = true;
     })().catch(e => { this.started = null; throw e; });
   }
@@ -73,6 +74,12 @@ export class Earth {
     if (!SMALL && x > west && y > 27000 + (x - 24752) * .2 && y < 145000 && this.state(x, -y) < 2) return 'ct23';
     const s = this.state(x, -y), line = y > 29980 ? 4220 - (y - 29980) * 1.694 : y > 13500 ? (y - 13500) * .256 : 8000; if (s && s !== 5) return null;
     return x > line ? SMALL ? null : y < 15500 + (x - 13000) * .35 ? 'ny23' : 'ny21' : s || x < -5000 ? 'nj20' : null;
+  }
+  /** The squares of New Jersey's photo of 2025 (tools/photo/jersey25.py, 125 m wide, 15 cm to a pixel) that make up a piece, each with where it goes in the piece; undefined if one is missing. Only near the city, and only on computers. */
+  finest(size, i, j) {
+    if (!this.sharp?.size || size > 250 || performance.now() < this.dull) return; const n = Math.max(1, size / 125), k = size / 125, w = PIECE / k, a = Math.floor(i * k), b = Math.floor(j * k), out = [];
+    for (let x = a; x < a + n; x++) for (let y = b; y < b + n; y++) { const v = this.sharp.get(x); let has = false; for (let q = 0; v && q < v.length; q += 2) has ||= y >= v[q] && y < v[q] + v[q + 1]; if (!has) return; out.push([`${this.base}p/n/${x}_${y}.avif`, (x - i * k) * w, (y - j * k) * w, w, w]); }
+    return out;
   }
   /** 5 is New Jersey, 1 to 4 are other states, 0 is New York and wherever two meet (tools/photo/index.py). */
   state(x, z) { const t = this.light; return +(t.rows[Math.floor(z / 8000) - t.z]?.[Math.floor(x / 8000) - t.x] || 0); }
@@ -124,17 +131,20 @@ export class Earth {
   load(l, i, j, slot, alone) {
     const mine = { i, j, used: performance.now(), fade: 0 }, west = i * l.size, north = -j * l.size, wide = 2000 * 4 ** l.from, side = l.size / wide * 2048, I = Math.floor(west / wide), J = Math.ceil(north / wide) - 1, k = I + '_' + J; let what = null, photo, near;
     const own = l.sheets.has(k) && { url: `${this.base}p/${l.from}/${k}.webp`, sx: Math.round((west - I * wide) / wide * 2048), sy: Math.round(((J + 1) * wide - north) / wide * 2048), side };
-    if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, near: this.near(west, north, l.size), gain: this.gain(west, -north) } : {} };
+    const finest = l.live > 17 && !alone && ((near = this.near(west, north, l.size)) || this.open('usgs')) && this.finest(l.size, i, j);
+    if (finest) mine.fine = 1;
+    if (finest) what = { photo: 'nj25', finest, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north) };
+    else if (l.live && own && this.open('city') && !alone) what = { ...own, site: 'city', live: [west, north, l.size, l.live], ...!SMALL && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) ? { photo, under: l.live < 20 && 16, near: this.near(west, north, l.size), gain: this.gain(west, -north) } : {} };
     else if (side === PIECE && own) what = own;
-    else if (l.live && !alone && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && ((near = this.near(west, north, l.size)) || this.open('usgs')) && this.open(photo.slice(0, 2))) { if (l.live < 20) what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
+    else if (l.live && !alone && (photo = this.abroad(west + l.size / 2, north - l.size / 2)) && ((near = this.near(west, north, l.size)) || this.open('usgs')) && this.open(photo.slice(0, 2))) { if (l.live < 20 || photo === 'ct23') what = { site: photo.slice(0, 2), photo, live: [west, north, l.size, l.live], under: 16, near, gain: this.gain(west, -north), lean: !SMALL && photo === 'nj20' && this.base + 'p/lean.json' }; }
     else if (l.zoom && this.open('usgs')) what = { site: 'usgs', live: [west, north, l.size, l.zoom], gain: this.gain(west + l.size / 2, l.size / 2 - north) };
     l.held.set(slot, mine); this.mark(l, slot, mine, 0); if (!what) return;
     this.ask(what).then(piece => { if (l.held.get(slot) === mine) this.done.push({ l, slot, mine, piece }); else piece.close?.(); }, () => {
-      if (l.held.get(slot) !== mine) return; const again = ms => setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), ms);
-      if (!what.live) again(4000); else if (!alone && (own ? side === PIECE : l.live && l.zoom)) this.load(l, i, j, slot, true); else again(6e4);   // our own photo instead, if there is one of that size
+      if (l.held.get(slot) !== mine) return; if (what.finest) this.dull = performance.now() + 6e4; const again = ms => setTimeout(() => l.held.get(slot) === mine && l.held.delete(slot), ms);
+      if (!what.live) again(4000); else if (what.finest) again(100); else if (!alone && (own ? side === PIECE : l.live && l.zoom)) this.load(l, i, j, slot, true); else again(6e4);   // our own photo instead, if there is one of that size
     });
   }
-  mark(l, slot, m, fade) { const { data, width } = this.table.image; data.set([m.i, m.j, fade, 0], (slot % l.n + (l.row + Math.floor(slot / l.n)) * width) * 4); this.table.needsUpdate = true; }
+  mark(l, slot, m, fade) { const { data, width } = this.table.image; data.set([m.i, m.j, fade, m.fine || 0], (slot % l.n + (l.row + Math.floor(slot / l.n)) * width) * 4); this.table.needsUpdate = true; }
 
   /** Every frame: hand a few finished pieces to the graphics chip, and fade in the newest. True while something is still changing. */
   step(dt, force) {

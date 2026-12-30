@@ -12,12 +12,12 @@ from kit import STYLES
 TINTS = dict(grey=(1., 1.02, 1.04), green=(.70, 1.10, .92), bluegrey=(.80, 1., 1.20), silver=(1., 1.03, 1.07), teal=(.66, 1.08, 1.12), bronze=(1.32, .96, .66), blue=(.62, .95, 1.45), black=(1., 1., 1.02))
 SHARE = [('grey', 28), ('green', 20), ('bluegrey', 18), ('silver', 12), ('teal', 9), ('bronze', 7), ('blue', 6)]
 # from memory, not looked up
-KNOWN = {'One World Trade Center': 'bluegrey', '7 World Trade Center': 'silver', '4 World Trade Center': 'silver', '3 World Trade Center': 'bluegrey', 'Bank of America Tower': 'silver', 'One Vanderbilt': 'silver',
+KNOWN = {'3 Times Square (Reuters Building)': 'silver', '5 Times Square': 'grey', 'One World Trade Center': 'bluegrey', '7 World Trade Center': 'silver', '4 World Trade Center': 'silver', '3 World Trade Center': 'bluegrey', 'Bank of America Tower': 'silver', 'One Vanderbilt': 'silver',
          'Solow Building': 'black', 'Metropolitan Tower': 'black', '53 West 53': 'black', 'One Astor Plaza': 'black', 'One Liberty Plaza': 'black', '140 Broadway': 'black', 'Trump Tower': 'bronze',
          '4 Times Square': 'green', 'Times Square Tower (7 Times Square)': 'bluegrey', '1540 Broadway (Bertelsmann Building)': 'green', '1585 Broadway (Morgan Stanley)': 'teal', 'One57': 'blue',
          'Central Park Tower': 'silver', 'Deutsche Bank Center': 'grey', '200 West Street': 'grey', 'Goldman Sachs Tower (30 Hudson Street)': 'teal', 'Bloomberg Tower': 'grey', 'Hearst Tower': 'grey',
          '30 Hudson Yards': 'grey', '10 Hudson Yards': 'grey', '15 Hudson Yards': 'silver', 'One Manhattan West': 'bluegrey', 'Two Manhattan West': 'bluegrey', 'The Spiral (66 Hudson Boulevard)': 'grey',
-         'One Court Square': 'green', '8 Spruce Street': 'silver', '1717 Broadway': 'blue', '425 Park Avenue': 'grey', 'One Manhattan Square': 'bluegrey', 'Jersey City Urby': 'grey', '99 Hudson Street': 'bluegrey'}
+         'One Penn Plaza': 'grey', 'One Court Square': 'green', '8 Spruce Street': 'silver', '1717 Broadway': 'blue', '425 Park Avenue': 'grey', 'One Manhattan Square': 'bluegrey', 'Jersey City Urby': 'grey', '99 Hudson Street': 'bluegrey'}
 LUM = np.array([.2126, .7152, .0722])
 
 

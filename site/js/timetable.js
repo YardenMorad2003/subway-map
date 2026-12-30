@@ -40,12 +40,12 @@ export class Timetable {
   }
 
   /** Every run under way between epochs a and b. */
-  runs(a, b = a, rail = false) {   // rail: only the railroads, which have no live feed here
+  runs(a, b = a, rail = false, live = null) {   // rail: only the railroads; live: those of them (LI, MN) whose trains come from their live feed instead
     const ny = newYork(a), out = new Map(), midnight = Math.floor(a) - ny.seconds;
     for (const back of [0, 1]) {
       const day = new Date(Date.UTC(ny.year, ny.month - 1, ny.day - back)), zero = midnight - back * DAY;
       for (const name of this.servicesOn(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate())) {
-        if (rail && !isRail(name)) continue;
+        if (rail && !isRail(name) || live?.has(name.slice(0, 2))) continue;
         for (const t of this.services[name] || []) {
           if (zero + t.start - 40 > b) break;
           if (zero + t.end + 30 < a) continue;

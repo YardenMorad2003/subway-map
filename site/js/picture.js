@@ -2,6 +2,7 @@
 //
 // All of it happens inside the shaders of what is drawn, never in an extra pass over the screen. So it costs next to nothing, and lines, labels and layers, which do not call film(), keep their exact colours.
 import { MathUtils } from 'three';
+import { small } from './small.js';
 
 const vec = (...v) => ({ value: new Float32Array(v) }), { smoothstep } = MathUtils;
 /** uFilm: exposure, how far the look is switched on, how much darker the corners are, light scattered in the lens when the sun is in view. uFrame: one over the size of the picture in pixels, how much one looks from above by day, 0 to 1, and how much one stands in a street in the shade by day. */
@@ -14,11 +15,11 @@ export const FILM = `uniform vec4 uFilm, uFrame;
     x = x * (1.076 * x + .0353) / (x * (x + .667) + .0699);
     float top = max(x.r, max(x.g, x.b)), full = (top - min(x.r, min(x.g, x.b))) / max(top, .001);   // 0 for grey, 1 for a pure colour: those get no fuller, or brick would glow
     x = max(mix(vec3(dot(x, vec3(.3, .59, .11))), x, 1.14 + uFrame.z * (.26 - .42 * full)), 0.);
-    float half_ = x.r / max(x.g, .001), green = uFrame.z * smoothstep(.02, .22, (x.g - max(x.r, x.b)) / max(x.g, .001)), lawn = smoothstep(.72, .92, half_);   // from a plane leaves are olive and dark, not the green one sees from below, and lawns are fresh
-    x *= mix(vec3(1.), mix(vec3(1.02, .84, .86), vec3(1.05, 1.26, .85), lawn), green * smoothstep(.3, .55, half_));
+    float half_ = x.r / max(x.g, .001), green = uFrame.z * smoothstep(.02, .22, (x.g - max(x.r, x.b)) / max(x.g, .001)), lawn = smoothstep(.72, .92, half_);   // from a plane leaves are duller than from below, and lawns are fresh: measured beside federal summer photos (USDA) of five places, where leaves have .63 as much red as green and .55 as much blue. dull: river water, which has more blue, stays as it was
+    green *= smoothstep(.3, .55, half_); float dull = 1. - smoothstep(.48, .64, x.b / max(x.g, .001)), leaf = green * (1. - lawn) * dull; x *= mix(vec3(1.), mix(mix(vec3(1.02, .84, .86), vec3(1.15, 1.03, 1.28), dull), vec3(.86, 1.26, 1.10), lawn), green);
     float red = (x.r - x.g) / max(x.r, .001); x *= mix(vec3(1.), vec3(1.22, 1.21, 1.09), uFrame.z * step(x.b, x.r) * smoothstep(.16, .42, red) * (1. - smoothstep(.72, .86, red)));   // brick: lighter and more orange than in the shade of a street, but not the red of a train line
     if (uFrame.w > 0.) x = mix(x, mix(.13 * pow(x / .13, vec3(1.32)), 1. - .87 * pow(max(1. - x, 0.) / .87, vec3(1.16)), step(.13, x)), uFrame.w);   // in the shade of a street nothing is lit from one side, so the difference between dark and light things has to be clear
-    if (uFrame.z > 0.) x = mix(x, mix(.2 * pow(x / .2, vec3(1.42)), 1. - .8 * pow(max(1. - x, 0.) / .8, vec3(1.32)), step(.2, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
+    if (uFrame.z > 0.) x = mix(x, mix(.2 * pow(x / .2, vec3(${small ? '1.42 - .34' : '1.30 - .22'} * leaf)), 1. - .8 * pow(max(1. - x, 0.) / .8, vec3(1.32)), step(.2, x)), uFrame.z);   // from the air by day: fuller colours and deeper windows, as in pictures taken from a plane
     return mix(c, x, uFilm.y); }`;
 
 let glare = 0, dim = 0;
