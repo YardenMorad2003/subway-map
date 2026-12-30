@@ -2,7 +2,7 @@
 //
 // Six small pictures from the camera's place, one for each side of a box, drawn one a frame with the houses in plain walls and window grids. Each place in them also holds how far away the thing is that one sees there. So a pane
 // that stands somewhere else finds what it mirrors: around() in light.js follows the mirrored ray through the picture until it comes out behind something. What the camera cannot see from where it is, the glass doesn't know either.
-// A set of six stays as long as the camera is near the place it was taken from, and is replaced as a whole when the next one is finished. Where houses, trees and streets stand is real, and so is the light on them; their windows are only a grid.
+// A set of six stays as long as the camera is near the place it was taken from, and then the next one, drawn into the other half of the same picture, melts into it. Where houses, trees and streets stand is real, and so is the light on them; their windows are only a grid.
 // Not in it: people, cars, lamps, signs, water, bridges, and the hills (everything stands on flat ground, as the rest of the map does until the last moment, see hills.js).
 import * as THREE from 'three';
 import { AIR, OPEN, light } from './light.js';
@@ -15,7 +15,7 @@ import { aside, blank } from './ready.js';
 
 const SIDE = 512, FAR = 6e4;   // pixels of each side; the distance written down for the sky
 /** Which way each side looks, and what is up there, as graphics cards number the sides of such a box. */
-const SIDES = [[1, 0, 0, 0, 1, 0], [-1, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, -1], [0, -1, 0, 0, 0, 1], [0, 0, 1, 0, 1, 0], [0, 0, -1, 0, 1, 0]];
+export const SIDES = [[1, 0, 0, 0, 1, 0], [-1, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, -1], [0, -1, 0, 0, 0, 1], [0, 0, 1, 0, 1, 0], [0, 0, -1, 0, 1, 0]];
 
 /** Light on things in the picture: the sun where no house stands in its way, from open-sky.js's picture of heights, the sky as far as one sees it from there, and what sunny walls across the street give back. */
 const LIT = `uniform sampler2D uHigh; uniform vec3 uBox, uSunLight, uSkyLight;
@@ -29,12 +29,12 @@ const flatland = '#define FLATLAND\n';   // hills.js leaves these alone
 
 export class Mirror {
   constructor(renderer) {
-    this.renderer = renderer; const gl = renderer.getContext(); this.none = !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); this.side = 12; this.on = 0; this.due = 0; this.at = new THREE.Vector3(1e9, 0, 0); this.next = new THREE.Vector3(); this.key = ''; this.triangles = this.calls = 0;
+    this.renderer = renderer; const gl = renderer.getContext(); this.none = !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); this.side = 12; this.on = this.shown = 0; this.melt = 1; this.due = 0; this.at = new THREE.Vector3(1e9, 0, 0); this.next = new THREE.Vector3(); this.key = ''; this.triangles = this.calls = 0;
     this.eye = new THREE.PerspectiveCamera(-90, 1, .5, 2e4); this.eye.matrixAutoUpdate = false; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false;
-    renderer.domElement.addEventListener('webglcontextrestored', () => { this.key = ''; this.on = light.uRoundAt.value[3] = 0; this.side = 12; this.sets = null; });
+    renderer.domElement.addEventListener('webglcontextrestored', () => { this.key = ''; light.uRoundAt.value.fill(0); this.on = this.shown = 0; this.side = 12; this.target = null; });
   }
   start(city, openSky) {
-    const make = () => new THREE.WebGLCubeRenderTarget(SIDE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); this.sets = [make(), make()]; if (this.houses) return;
+    this.target = new THREE.WebGLArrayRenderTarget(SIDE, SIDE, 12, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); this.renderer.initRenderTarget(this.target); this.renderer.properties.get(light.uRound.value).__webglTexture = this.renderer.properties.get(this.target.texture).__webglTexture; if (this.houses) return;
     const { uSunTint, uSkyTint, uNoise, uWind } = city.earth.sky.material.uniforms, u = this.uniforms = { ...shared, ...light, ...city.earth.uniforms, uHigh: { value: openSky.high.texture }, uBox: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() }, uStyle: city.styles.uStyle, uSunTint, uSkyTint, uNoise, uWind, uSize: city.trees.size, uKind: KINDS.uniform };
     this.houses = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${flatland} attribute vec4 wall, look; uniform highp sampler2D uStyle; varying vec3 vRay, vPaint, vPane; varying vec4 vGrid; varying vec3 vCell;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vRay = w.xyz - cameraPosition; float kind = floor(wall.a * 255. / 16. + .5);
@@ -48,7 +48,7 @@ export class Mirror {
         vec3 ray = vRay, vAt = vRay + cameraPosition, dx = dFdx(ray), dy = dFdy(ray), n = normalize(cross(dx, dy)), c = vPaint, glow = vec3(0.); if (dot(n, ray) > 0.) n = -n;
         if (n.y > .7) c = mix(vPaint, photo(vAt.xz, dx.xz, dy.xz), uReal);
         else if (vGrid.y > 0.) { float turn = floor(atan(n.z, n.x) * 28.65 + .5) / 28.65; vec2 g = vec2(dot(vAt.xz, vec2(-sin(turn), cos(turn))), vAt.y - vCell.z) / vCell.xy, w = max(abs(dFdx(g)) + abs(dFdy(g)), .001); float pane = part(g.x, vGrid.x, vGrid.y, w.x) * part(g.y, vGrid.z, vGrid.w, w.y) * step(0., g.y); vec2 id = floor(g);
-          vec3 glass = vPane * .5 + mix(vec3(.018), uHaze * .15, smoothstep(15., 130., vAt.y)) * uDay; float own = mix(dice(id + floor(turn * 28.65 + .5) * 31.), .5, smoothstep(.4, 1., max(w.x, w.y))); glass *= .6 + .8 * own; c = mix(c, vec3(0.), pane); glow = pane * mix(vec3(1., .74, .42) * (own == .5 ? .22 : step(.70, own) * .75), glass, uDay); }
+          vec3 glass = vPane * .5 + mix(vec3(.018), uHaze * .15, smoothstep(15., 130., vAt.y)) * uDay; float own = mix(dice(id + floor(turn * 28.65 + .5) * 31.), .5, smoothstep(.4, 1., max(w.x, w.y))); glass *= .6 + .8 * own; c = mix(c, vec3(0.), pane); glow = pane * mix(vec3(1., .74, .42) * (own == .5 ? .13 : step(.70, own) * .5), glass, uDay); }
         gl_FragColor = vec4(aired(lit(c * mix(vec3(.16, .19, .27), vec3(1.), uDay), vAt, n) + glow, ray), length(ray)); }` });
     const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.back = new THREE.Mesh(quad, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: u, vertexShader: `${flatland} varying vec3 vWay; void main() { vWay = transpose(mat3(viewMatrix)) * vec3(position.x / projectionMatrix[0][0], position.y / projectionMatrix[1][1], -1.); gl_Position = vec4(position.xy, 0., 1.); }`,
@@ -67,23 +67,27 @@ export class Mirror {
   }
   /** Before each picture and before the city chooses what it shows. `strong`: how far the realistic look is switched on; `off`: a slow computer has given this up; `busy`: this picture draws a shadow map or the water's mirror as well. */
   update(city, openSky, camera, D, strong, sun, sky, ms, dt, force, off, busy) {
-    const at = light.uRoundAt.value; this.triangles = this.calls = 0; if (this.none || off || !(strong > .5) || !openSky.box || D > 9000) { this.on = Math.max(0, this.on - dt * 2); at[3] = this.on; if (this.none || !this.on) { this.key = ''; this.side = 12; } return; }
-    if (!this.sets) this.start(city, openSky); if (!force && !this.early()) return;
-    const p = camera.position, step = 5 + Math.max(0, p.y - 4) * .05, gone = this.at.distanceTo(p), u = this.uniforms; if (gone > step * 20) this.on = 0; at[3] = this.on = this.key ? Math.min(1, this.on + (force ? 1 : dt * 2.5)) : 0;
+    const at = light.uRoundAt.value; this.triangles = this.calls = 0; if (this.none || off || !(strong > .5) || !openSky.box || D > 9000) { this.on = Math.max(0, this.on - dt * 2); this.weigh(); if (this.none || !this.on) { this.key = ''; this.side = 12; } return; }
+    if (!this.target) this.start(city, openSky); if (!force && !this.early()) return;
+    const p = camera.position, step = 5 + Math.max(0, p.y - 4) * .05, gone = this.at.distanceTo(p), u = this.uniforms; if (gone > step * 20) this.on = 0; this.on = this.key ? Math.min(1, this.on + (force ? 1 : dt * 2.5)) : 0; this.melt = force ? 1 : Math.min(1, this.melt + dt * 3.5); this.weigh();
     const w = v => Math.round(v * 30), key = [...light.uSunWay.value].map(w).join() + '_' + w(shared.uDay.value) + '_' + openSky.box.join() + '_' + city.near.children.length + '_' + city.icons.children.length + '_' + city.trees.cells.size + '_' + city.icons.children.reduce((n, m) => n + (m.userData.on ? 1 : 0), 0) + '_' + city.skyline.children.reduce((n, m) => n + (m.geometry.index.array ? 0 : 1), 0);
-    if (this.side > 11) { if (gone < step && key === this.key || !force && ms < this.due) return; this.side = 0; this.want = key; this.next.copy(p); u.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); u.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); const b = openSky.box; u.uBox.value.set(b[0], b[1], b[3]); }
+    if (this.side > 11) { if (gone < step && key === this.key || !force && (gone < step && ms < this.due || this.melt < 1)) return; this.side = 0; this.want = key; this.next.copy(p); u.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); u.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); const b = openSky.box; u.uBox.value.set(b[0], b[1], b[3]); }
     else if (busy && !force && !(this.waits = !this.waits)) return;
     do { this.draw(city, this.side >> 1, this.side & 1); this.side++; } while (force && this.side < 12);
-    if (this.side > 11) { this.sets.reverse(); this.at.copy(this.next); this.key = this.want; this.due = ms + (gone > step ? 150 : 2500); at.set([this.at.x, this.at.y, this.at.z]); this.renderer.properties.get(light.uRound.value).__webglTexture = this.renderer.properties.get(this.sets[0].texture).__webglTexture; if (force) at[3] = this.on = 1; }
+    if (this.side > 11) { this.shown = 1 - this.shown; this.melt = force || !this.on ? 1 : 0; this.at.copy(this.next); this.key = this.want; this.due = ms + 2500; at.set([this.at.x, this.at.y, this.at.z], this.shown * 4); if (force) this.on = 1; this.weigh(); }
   }
+  /** How much of each set shows: a new one melts into the old one, or the glass would twitch while one flies. */
+  weigh() { const at = light.uRoundAt.value, k = this.melt * this.melt * (3 - 2 * this.melt); at[this.shown * 4 + 3] = this.on * k; at[7 - this.shown * 4] = this.on * (1 - k); }
+  /** The camera of side k. Its place has to be in its matrix before it is turned: lookAt() goes by the matrix, not by `position`. */
+  turn(k, from) { const e = this.eye, [x, y, z, a, b, c] = SIDES[k]; e.up.set(a, b, c); e.position.copy(from); e.updateMatrix(); e.updateMatrixWorld(true); e.near = from.y < 30 ? .5 : 2; e.updateProjectionMatrix(); e.lookAt(from.x + x, from.y + y, from.z + z); e.updateMatrix(); e.updateMatrixWorld(true); }
   /** Side k, in two pictures: first ground, sky and plain houses, then the drawn buildings, the towers far away and the trees. */
   draw(city, k, half) {
-    const r = this.renderer, e = this.eye, s = this.stage, target = this.sets[1], [x, y, z, a, b, c] = SIDES[k], from = this.next, info = r.info.autoReset, was = r.getRenderTarget(), clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate;
-    e.up.set(a, b, c); e.position.copy(from); e.near = from.y < 30 ? .5 : 2; e.updateProjectionMatrix(); e.lookAt(from.x + x, from.y + y, from.z + z); e.updateMatrix(); e.updateMatrixWorld(); city.object.updateMatrixWorld();
+    const r = this.renderer, e = this.eye, s = this.stage, target = this.target, from = this.next, info = r.info.autoReset, was = r.getRenderTarget(), clear = r.getClearAlpha(), colour = r.getClearColor(new THREE.Color()), auto = r.autoClear, shade = r.shadowMap.autoUpdate;
+    this.turn(k, from); city.object.updateMatrixWorld();
     city.about(this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse)), from, SIDE, half);
     r.setClearColor(0, 0); r.autoClear = r.shadowMap.autoUpdate = false; r.info.autoReset = false; const before = [r.info.render.triangles, r.info.render.calls]; target.texture.generateMipmaps = k === 5 && !!half;
     try {
-      r.setRenderTarget(target, k); if (!half) { r.clear(); s.overrideMaterial = null; s.children = [this.back]; r.render(s, e); } s.overrideMaterial = this.houses; s.children = (half ? [city.icons, city.skyline] : [city.near, city.mid]).filter(o => o.visible); r.render(s, e); s.overrideMaterial = null; s.children = half ? this.crowns(city, from) : []; if (s.children.length) r.render(s, e);
+      r.setRenderTarget(target, k + 6 * (1 - this.shown)); if (!half) { r.clear(); s.overrideMaterial = null; s.children = [this.back]; r.render(s, e); } s.overrideMaterial = this.houses; s.children = (half ? [city.icons, city.skyline] : [city.near, city.mid]).filter(o => o.visible); r.render(s, e); s.overrideMaterial = null; s.children = half ? this.crowns(city, from) : []; if (s.children.length) r.render(s, e);
     } finally { s.children = []; s.overrideMaterial = null; r.setRenderTarget(was); r.setClearColor(colour, clear); r.autoClear = auto; r.shadowMap.autoUpdate = shade; this.triangles += r.info.render.triangles - before[0]; this.calls += r.info.render.calls - before[1]; r.info.autoReset = info; }
   }
   /** The trees in sight of this side, near ones all, further ones thinned as the view does. One right over the camera is left out in the drawing: it would cover half the picture, and glass across the street sees past it. */
