@@ -3,7 +3,7 @@
 // Metres. x points out of the wall, y up, z along the wall. Forms are those one sees again and again on the city's tax photos of the 1980s, simplified; no real house is copied.
 import { A, B, C, MADE, NOT_A, NOT_B, bar, dice, leaves, panel } from './front-kit.js';
 
-const { MATT, TONE, IRON, CLOTH, BARS, DOOR, LEAVES, BUSH, SPRAY, SASH } = MADE, { cos, sin, PI, sqrt } = Math, WHITE = '#ffffff', TRIM = '#cfcfcb', STONE = '#8f8b83', ROOF = '#5d5b59', FLOOR = .45;
+const { MATT, TONE, IRON, CLOTH, BARS, DOOR, LEAVES, BUSH, SPRAY, SASH } = MADE, { cos, sin, PI, sqrt, min, max } = Math, WHITE = '#ffffff', TRIM = '#cfcfcb', STONE = '#8f8b83', ROOF = '#5d5b59', FLOOR = .45;
 
 /** A porch closed in with boards and windows, 2 m deep and 6 m wide, with the door and its steps at the end of positive z. First bit: a gable instead of a sloping roof. Its colour is the wall's. */
 function closed(k, fine) {
@@ -52,6 +52,14 @@ function shrub(k, fine) {
   leaves(k, 90, 43, r => { const a = r() * 2 * PI, u = r(), c = sqrt(1 - (u * 2 - 1) ** 2); return [[.54 * c * cos(a), .06 + .78 * u, .54 * c * sin(a)], [c * cos(a), u, c * sin(a)], .3 * r()]; }, .06, [34, 56, 26], [112, 152, 70], LEAVES + A);
 }
 
+/** What carries a measured porch roof (measured.js), 2 m deep and 6 m wide, up to 2.4 m, stretched to the roof's height: three posts; with the first bit also a floor two steps up, a railing, and the steps at the end of positive z. */
+function deck(k, fine) {
+  const D = 2, Z = 3, F = .30, H = 2.4, W = '#f2f2f0', T = TONE, gate = Z - 1.38, post = (x, z, low, when) => { k.box(x - .06, x + .06, low, H, z - .06, z + .06, W, T + when, 'yY'); if (fine) k.box(x - .085, x + .085, H - .12, H, z - .085, z + .085, W, T + when, 'Y'); };
+  for (const z of [-Z + .10, Z - .10]) { post(D - .10, z, F, A); post(D - .10, z, 0, NOT_A); } post(D - .10, gate, F, A); if (fine) post(D - .10, 0, 0, NOT_A);
+  k.box(0, D, 0, F - .05, -Z, Z, '#8d8a84', T + A, 'xy'); k.box(0, D + .04, F - .05, F, -Z - .02, Z + .02, '#b9b5ac', T + A, 'x'); k.box(D, D + .34, 0, .15, gate + .1, Z - .1, '#a9a59c', T + A, 'xy');
+  const rail = (a, b) => { k.sheet([a, b, [b[0], 1.12, b[2]], [a[0], 1.12, a[2]]], '#ffffff', BARS + A); if (fine) k.box(min(a[0], b[0]) - .025, max(a[0], b[0]) + .025, 1.10, 1.16, min(a[2], b[2]) - .025, max(a[2], b[2]) + .025, W, T + A); };
+  rail([D - .10, F + .08, gate - .06], [D - .10, F + .08, -Z + .14]); for (const z of [-Z + .10, Z - .10]) rail([.05, F + .08, z], [D - .16, F + .08, z]);
+}
 const free = null;
 /** Joined to KINDS in front-shapes.js after the shapes of row houses, in the order of their numbers in small-houses.js. */
 export const SMALL = [
@@ -62,3 +70,5 @@ export const SMALL = [
   { name: 'hedge', draw: hedge, near: 26, far: 240, size: [1, 1, 2.4], hold: { z: free }, both: true, ground: true, foot: [-.35, .35, 1.1, .5] },
   { name: 'shrub', draw: shrub, near: 26, far: 200, size: [1, 1, 1], hold: { x: free, y: free, z: free }, both: true, ground: true, foot: [-.4, .4, .4, .55] },
 ];
+/** The last of KINDS, after those of house-depth-shapes.js, whose numbers must not change. */
+export const DECKS = [{ name: 'porch posts', draw: deck, near: 40, far: 260, size: [2, 2.4, 6], hold: { x: [0, 2], y: [0, 2.4], z: [-3, 0, 3] }, foot: [0, 1, 3, .35], long: true, mirror: true, both: true, tall: 3, ground: true }];
