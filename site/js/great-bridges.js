@@ -10,7 +10,7 @@ let K, STEEL, CONCRETE, STONE, LAMP, CABLE, WIRE, WOOD, RAILING, UNDER, BEACON; 
 
 /** What differs from the table: paint after colour photographs, and the colours of the main cables and of the ropes they carry. */
 const FIX = {
-  Brooklyn: { paint: '#7d6e63', rope: ['#b3a898', '#a89c8d'], stone: ['#79716a', '#8e867c', '#655f58'] },   // granite and limestone, grey-brown; the cables are lighter than the tan steel
+  Brooklyn: { paint: '#7d6e63', rope: ['#b3a898', '#a89c8d'], stone: ['#777370', '#8b8783', '#63605d'] },   // granite and limestone, a warm grey; the cables are lighter than the tan steel
   Manhattan: { paint: '#42525f', rope: ['#aeb3b2', '#a9aead'] },   // blue steel, pale cables and hangers
   Williamsburg: { paint: '#727a7f', rope: ['#9aa0a2', '#93999a'] },   // from here on by the rule for paint in the sun and from memory, no colour photograph was at hand: a little darker than the table
   'George Washington': { paint: '#8b9092', rope: ['#a2a8a9', '#9ba1a2'], ropes: 2 },

@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>if (location.hostname.endsWith('github.io') && matchMedia('(pointer: coarse)').matches && !/[?&]full\b/.test(location.search)) location.replace('phone/' + location.search + location.hash);   // phones and tablets: the lighter map, until this version has run on a real phone; then take this line away, the next one stays</script>
 <script>/* The way out for phones, see js/careful.js: a phone that closed the map gets the lighter one of 27 December at once, because Safari shows an error page when that happens twice. ?again, a button there, tries this one once more, a step lighter. Touch screens only: a small window on a computer leaves the same note, and a second tab would end up there. */
 if (matchMedia('(pointer: coarse)').matches && location.hostname.endsWith('github.io')) try {
   const key = 'subway-map-open', v = JSON.parse(localStorage.getItem(key)), age = v ? Date.now() - v.at : 0, reload = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
