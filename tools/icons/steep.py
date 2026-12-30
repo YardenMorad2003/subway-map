@@ -47,6 +47,17 @@ def bend(p):
     P = planes(np.array(p['X'], float), np.array(p['Y'], float), p['kind'], p['step'], p['eaves'] / 10, p['rise']); return high, [r for r in (under(P, k, ring) for k in range(len(P))) if len(r) > 2]
 
 
+def triangles(s):
+    """An outline, even one that touches itself, in triangles."""
+    for g in shapely.get_parts(shapely.make_valid(shapely.Polygon(s))):
+        for g in shapely.get_parts(g):
+            if g.geom_type != 'Polygon' or g.area < .05: continue
+            g = shapely.simplify(shapely.set_precision(g, .02), .02)
+            for h in shapely.get_parts(g):
+                if h.geom_type == 'Polygon' and h.area > .05:
+                    for t in shapely.get_parts(shapely.constrained_delaunay_triangles(h)): yield np.array(shapely.geometry.polygon.orient(t).exterior.coords)[:3]
+
+
 def steeped(all_):
     if not os.path.exists(FILE): return
     sys.path.append(os.path.join(HERE, '..', 'shapes')); rows = json.load(open(FILE)); done = 0
@@ -63,7 +74,7 @@ def steeped(all_):
             for s in strips:
                 z = high(s)
                 if len(s) > 4 or np.ptp(z) < .01:
-                    for t in shapely.get_parts(shapely.constrained_delaunay_triangles(shapely.Polygon(s))): c = np.array(shapely.geometry.polygon.orient(t).exterior.coords)[:3]; faces.append((0, np.c_[c + off, high(c)]))
+                    for c in triangles(s): faces.append((0, np.c_[c + off, high(c)]))
                 else: faces.append((0, np.c_[s + off, z]))
             for p, q in zip(ring, np.roll(ring, -1, 0)):
                 d = q - p; l = np.hypot(*d)
