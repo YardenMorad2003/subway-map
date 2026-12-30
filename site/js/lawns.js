@@ -14,7 +14,7 @@ import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
 import { Island } from './island.js';
 import { AIR, OPEN as SKYLIGHT, few } from './light.js';
-import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
+import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FOUNTAIN, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
 import { lean } from './bytes.js';
@@ -94,7 +94,7 @@ const SURFACE = `
 
 /** What city.js adds to the land, the parks and the piers: near the camera, a surface instead of the blurred photo. `kind` is one of the three above. */
 export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
-    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
+    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)) * (1. - keen * smoothstep(60., 110., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); vec3 made = lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen);
       if (uBeyond > .5) made = mix(graded(found, .42, 1.35, .75) * .66 * mix(1., grit(0, p / 2.6), .5) * mix(1., grit(1, p / 13.), .4), made, max(.3, smoothstep(.25, .6, greenness(seen))));   // outside the city streets are only in the photo
       found = mix(found, made, k); } }
@@ -409,8 +409,9 @@ export class Lawns {
   }
   load(k, i, j) {
     const c = { used: 0, i, j, n: 0, meshes: [] }, add = (g, mat, order) => { const m = new THREE.Mesh(g, mat); m.position.set(i * CELL, 0, -j * CELL); m.renderOrder = order; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CELL / 2, 0, -CELL / 2), CELL * .75); m.updateMatrixWorld(); c.meshes.push(m); this.object.add(m); return m; };
-    this.ask('lawns', `l/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }).then(v => {
-      if (c.dead) return; const flat = (position, about, index, mat, order) => { if (!index.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('about', new THREE.BufferAttribute(about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); if (this.small) lean(g); return add(g, mat, order); };
+    Promise.all([this.ask('lawns', `l/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, { cell: k }), this.real?.()]).then(([v, real]) => {
+      if (c.dead) return; if (real?.[k]) v.things = v.things.filter((_, q) => v.things[q - q % 5] !== FOUNTAIN);   /* the city's real drinking fountains stand there (things.js), so no made-up ones */
+      const flat = (position, about, index, mat, order) => { if (!index.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('about', new THREE.BufferAttribute(about, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); if (this.small) lean(g); return add(g, mat, order); };
       c.ground = flat(v.position, v.about, v.index, this.flat, -18); flat(v.edgePosition, v.edgeAbout, v.edgeIndex, this.edge, -21);
       if (v.place.length) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('place', new THREE.InstancedBufferAttribute(v.place, 4)); g.setAttribute('sort', new THREE.InstancedBufferAttribute(v.sort, 3)); g.instanceCount = v.place.length / 4; add(g, this.paint, -17); }
       this.fill(c, v.things); const lamps = []; for (let q = 0; q < c.n; q++) if (c.kind[q] === LAMP) lamps.push(c.spot[q * 3], c.spot[q * 3 + 1]);

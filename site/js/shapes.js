@@ -88,7 +88,7 @@ export function read(bytes) {
 /** What stands on the hand-drawn buildings of a square, from tops.json (tools/shapes/on_roofs.py): [x, y, height of the roof, half width, half depth, angle, height, colour], in 0.1 m but for the heights. */
 export function readTops(bytes) {
   const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); let at = 4; const one = () => bytes.subarray(at, at += n), two = () => { const lo = one(), hi = one(); return i => lo[i] | hi[i] << 8; };
-  const up = two(), x = two(), y = two(), w = one(), d = one(), turn = one(), h = one(), r = one(), g = one(), b = one(); return Array.from(w, (_, i) => [x(i), y(i), up(i) / 10, w[i] * 2, d[i] * 2, turn[i] * Math.PI / 256, h[i] / 10, [r[i], g[i], b[i]]]);
+  const up = two(), x = two(), y = two(), w = one(), d = one(), turn = one(), h = one(), r = one(), g = one(), b = one(); return Array.from(w, (_, i) => [x(i), y(i), up(i) / 10, w[i] * 2, d[i] * 2, turn[i] * Math.PI / 256, h[i] / 10, [r[i], g[i], b[i]], turn[i] & 1]);   // an odd angle marks a machine of the city's own list (tools/shapes/machines.py)
 }
 /** The number of a thing's roof when it stands on another thing: the last one before it that doesn't. */
 export const STACKED = 255;
