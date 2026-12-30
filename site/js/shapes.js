@@ -4,6 +4,7 @@ import { Grown, apart, facing, bytes, free } from './bytes.js';
 import earcut from '../vendor/earcut.js';
 import { CUTS, FINE, crossed, fill, lows } from './hidden.js';
 import { SHINGLE } from './low-houses.js';
+import { dormer, porch } from './measured.js';
 import { FIRST_OF, STYLES, likely } from './wall-styles.js';
 import { wallOf } from './front-places.js';
 import { together } from './rows.js';
@@ -280,7 +281,7 @@ export function city(d, palette, side, more = [], behind = null) {
     }
     if (shops === 128 && (face[3] === 16 || face[3] === 80)) oneDoor(parts);
     const lone = d.top[first] > 200 && streets.length && !parts.some(([X, Y, feet], i) => feet.some((v, q) => { if (!v) return false; const e = (q + 1) % X.length, dx = X[e] - X[q], dy = Y[e] - Y[q], l = Math.hypot(dx, dy) || 1, x = (X[q] + X[e]) / 2 + dy / l * 4, y = (Y[q] + Y[e]) / 2 - dx / l * 4; return l > 20 && !parts.some((p, j) => j !== i && within(p[0], p[1], x, y)); }));   // a tower on a lawn has no blank side walls: nothing of it is hidden by a neighbour
-    pile.brush.axis = axis(parts[0][0], parts[0][1]) * 255;
+    pile.brush.axis = axis(parts[0][0], parts[0][1]) * 255; const extra = d.extra?.get(b); if (extra) { for (const g of extra.porches) porch(pile, small ? pile.close : pile.fine, g); }   // measured by the laser scan: measured.js
     for (let i = 0; i < parts.length; i++) {
       const [X, Y, feet, ring, front] = parts[i], m = X.length, at = first + i, brush = pile.brush; mark(high, X, Y, d.top[at]); let area = 0; for (let q = 0; q < m; q++) area += X[q] * Y[(q + 1) % m] - X[(q + 1) % m] * Y[q];
       // Walls that look onto a street have their own colour; so do those further up that look the same way, unless they are narrow, as in light courts.
@@ -289,7 +290,7 @@ export function city(d, palette, side, more = [], behind = null) {
         brush.rgb = flag > 32 ? face : wall; return brush.front = flag;
       };
       const kind = d.kind[at] & 7, more = d.kind[at] >> 3, away = small || parts.length > 1 && area < 6000 && d.top[at] < 60 ? null : d.top[at] > 180 ? pile.tall : d.top[at] > 130 || area > 50000 ? pile.far : pile.small;   // porches and sheds don't show from afar, and houses of less than 250 square metres only up to some distance
-      const P = kind ? planes(X, Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48) : null;
+      const over = d.over?.get(at), P = kind ? planes(over ? over[0] : X, over ? over[1] : Y, kind, more - 2, d.eaves[s] / 10, (d.rise[s] << 24 >> 24) / 48) : null; if (P && extra) for (const g of extra.dormers) if (g.part === i) dormer(pile, small ? pile.close : pile.fine, P, g, streets.some(([a, b]) => { const p = P.reduce((m, q) => q[0] + q[1] * g.x + q[2] * g.y < m[0] + m[1] * g.x + m[2] * g.y ? q : m); return -p[1] * b + p[2] * a > .9 * Math.hypot(p[1], p[2]); }) ? face : wall);
       fill(fine, X, Y, P ? Math.min(...X.map((x, q) => lowest(P, x, Y[q]))) * 10 : d.top[at]);
       for (let q = 0; q < m; q++) if (!feet[q]) { const e = (q + 1) % m; turn(q); const tops = P ? bends(P, X[q], Y[q], X[e], Y[e]).map(t => lowest(P, X[q] + (X[e] - X[q]) * t, Y[q] + (Y[e] - Y[q]) * t)) : null; walls.push(X[q] / 10, Y[q] / 10, X[e] / 10, Y[e] / 10, P ? Math.max(...tops) : (d.top[at] + more) / 10, brush.rgb[3] / 16 + style / 32, Math.floor(brush.seed), brush.front, brush.x, brush.y, brush.rgb[0], brush.rgb[1], brush.rgb[2], b); if (P && Math.max(...tops) - Math.min(...tops) > .3) sloped(X[e] / 10, Y[e] / 10, Math.max(...tops)); }   // a wall under a gable, for house-depth.js
       if (kind) { slopes(pile, small, away, ring, X, Y, feet, P, turn); s++; } else level(pile, small, away, ring, X, Y, feet, d.top[at], more, turn);
