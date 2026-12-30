@@ -94,7 +94,7 @@ const SURFACE = `
 
 /** What city.js adds to the land, the parks and the piers: near the camera, a surface instead of the blurred photo. `kind` is one of the three above. */
 export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.replace('precision highp sampler2DArray;', '')} ${LOFTY}`, use: `
-    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
+    { float far = distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition), k = uLawn * (1. - smoothstep(70., 210., far)) * (1. - keen * smoothstep(60., 110., far)); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); float w = max(length(fwidth(p)) * .7, .0015); vec3 seen = photo(vSpot, vec2(1.3, 0.), vec2(0., 1.3));
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); vec3 made = lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen);
       if (uBeyond > .5) made = mix(graded(found, .42, 1.35, .75) * .66 * mix(1., grit(0, p / 2.6), .5) * mix(1., grit(1, p / 13.), .4), made, max(.3, smoothstep(.25, .6, greenness(seen))));   // outside the city streets are only in the photo
       found = mix(found, made, k); } }

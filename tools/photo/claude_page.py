@@ -21,7 +21,7 @@ for kind,small in (('m',600_000),('f',330_000),('g',450_000),('o',100_000),('l',
         v=load(D+kind+'/'+f); assert all(k=='palette' and part[k]==v[k] for k in set(v)&set(part)); part.update(v); names.append(f); total+=size(D+kind+'/'+f); os.remove(D+kind+'/'+f)
     close()
 dump(D+'index.json',index)
-photos=load(S+'p/index.json'); photos[0]=[]
+photos=load(S+'p/index.json'); photos[0]=[]; photos=photos[:5]
 for i,q in ((1,50),(2,42)):
     os.makedirs(f'{D}p/{i}',exist_ok=True)
     for k in photos[i]: cv2.imwrite(f'{D}p/{i}/{k}.webp',cv2.imread(f'{S}p/{i}/{k}.webp'),[cv2.IMWRITE_WEBP_QUALITY,q])
