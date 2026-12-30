@@ -178,9 +178,12 @@ ${ROOF}
     while (this.queue.length) {
       const free = this.workers.reduce((a, w) => w.load < a.load ? w : a); if (free.load >= (this.small ? 2 : this.workers.length > 2 ? 3 : 5) - .01) return;
       const hurry = this.hurry && !this.drawn && performance.now() < 12000; let best = -1, least = Infinity; this.queue.forEach((q, i) => { const v = this.wait(q); if (v < least && (this.begun || !q.late) && !(hurry && (q.cell ? gap([q.cell[0] * CELL, q.cell[1] * CELL, (q.cell[0] + 1) * CELL, (q.cell[1] + 1) * CELL], this.focus.x, this.focus.y) : v) > (this.arrived || !this.index?.icons ? FIRST : NEAREST))) { least = v; best = i; } }); if (best < 0) return;   // hurry: on a computer, until the drawn buildings stand, only what the first view waits for is worked on, the squares around the place looked at; the rest of the city would take their workers' time
+      if (this.small && this.stale(free)) { free.renew(); this.stale(free); }
       const [{ data, home }] = this.queue.splice(best, 1), on = PINNED.has(data.kind) && this.drew || (home.load === free.load ? home : free), cost = this.small ? 1 : COST[data.kind] || 1; if (data.kind === 'icons' || data.kind === 'block') this.drew = on; Object.assign(this.jobs.get(data.id), { on, cost }); on.load += cost; on.send(data);
     }
   }
+  /** Phones: has this worker done 14 pieces of work, or 5 for a place over 2.5 km from where the visitor looks now? Then a new one goes on: what the old one left lying about and what the engine made of its program comes back at once, 65 MB on average and up to 100 at the peaks. A slow phone, where a new one needs over 1.5 s for its first answer (`warm`), changes only after 40. */
+  stale(w) { const { x, y } = this.focus; if (!w.real) w.done = 0; if (w.done >= (w.warm > 1500 ? 40 : 14) || w.done >= 5 && Math.hypot(w.at.x - x, w.at.y - y) > 2500) return true; if (!w.done) w.at = this.focus; w.done++; return false; }
   /** Are houses still on their way that stand right where you look? */
   get bare() { const { x, y } = this.focus; return !this.begun || !this.drawn || [...this.cells.values()].some(c => c.wait && this.apart(c, x, y) < 1200); }
   /** Tells the worker how much of the drawn buildings the graphics card has taken since the last time; `left` bytes are still in our lists. */
