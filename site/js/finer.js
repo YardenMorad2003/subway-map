@@ -13,17 +13,19 @@ export class Finer {
   constructor(renderer) {
     const gl = renderer.getContext(); Object.assign(this, { renderer, count: 0, since: 0, on: false, trial: false, slow: false, late: 0, used: 0, was: new Float32Array(35) });
     this.able = !!gl.getContextAttributes()?.alpha && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
-    this.add = quad({ uNow: { value: null }, uOld: { value: null }, uFresh: { value: 1 } }, `precision highp float; uniform highp sampler2D uNow, uOld; uniform float uFresh; out vec4 sum;
+    // Light is added up, not the numbers of the screen, or small lamps and windows at night would fade: hence the squares and the roots. `about` holds, for every pixel, how bright it was on average and how much that went up and down with the shifts.
+    this.add = quad({ uNow: { value: null }, uOld: { value: null }, uAbout: { value: null }, uFresh: { value: 1 } }, `precision highp float; uniform highp sampler2D uNow, uOld, uAbout; uniform float uFresh; layout(location = 0) out vec4 sum; layout(location = 1) out vec4 about;
+      float bright(vec3 c) { return dot(c, vec3(.33, .45, .22)); }
       void main() {
-        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); if (now.a < .99) { sum = vec4(now.rgb, 0.); return; }
-        vec3 low = now.rgb, top = low; for (int i = 0; i < 9; i++) if (i != 4) { vec3 c = texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb; low = min(low, c); top = max(top, c); }
-        vec3 off = max(low - old.rgb, old.rgb - top); float n = uFresh > .5 ? 0. : old.a, far = max(off.r, max(off.g, off.b)); if (far > .05) n *= mix(.92, .3, smoothstep(.05, .22, far));   // a line thinner than a pixel is missing in some pictures: that is little, a passing shadow is much
-        n = min(n + 1., ${MOST}.); sum = vec4(n < 1.5 ? now.rgb : mix(old.rgb, now.rgb, 1. / n), n);
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); vec2 was = texelFetch(uAbout, p, 0).rg; about = vec4(0.); if (now.a < .99) { sum = vec4(now.rgb * now.rgb, 0.); return; }
+        float own = bright(now.rgb), low = own, top = own, n = uFresh > .5 ? 0. : old.a; for (int i = 0; i < 9; i++) if (i != 4) { float b = bright(texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb); low = min(low, b); top = max(top, b); }
+        float far = max(low - was.x, was.x - top) - 1.4 * sqrt(max(was.y - was.x * was.x, 0.)); if (far > .02) n *= mix(.8, .25, smoothstep(.02, .14, far));   // what goes up and down by itself, as a window smaller than a pixel does, is no news
+        n = min(n + 1., ${MOST}.); float k = 1. / n; sum = vec4(n < 1.5 ? now.rgb * now.rgb : mix(old.rgb, now.rgb * now.rgb, k), n); about.rg = mix(was, vec2(own, own * own), k);
       }`);
     this.show = quad({ uSum: { value: null } }, `precision highp float; uniform highp sampler2D uSum; out vec4 seen;
       void main() {
-        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uSum, 0) - 1; vec4 c = texelFetch(uSum, p, 0); vec3 low = c.rgb, top = low, all = vec3(0.); float n = c.a;
-        for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSum, clamp(p + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), end), 0); low = min(low, q.rgb); top = max(top, q.rgb); all += q.rgb; n = min(n, q.a); }
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uSum, 0) - 1; vec4 c = texelFetch(uSum, p, 0); c.rgb = sqrt(c.rgb); vec3 low = c.rgb, top = low, all = vec3(0.); float n = c.a;
+        for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSum, clamp(p + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), end), 0); q.rgb = sqrt(q.rgb); low = min(low, q.rgb); top = max(top, q.rgb); all += q.rgb; n = min(n, q.a); }
         seen = vec4(clamp(c.rgb + .55 * smoothstep(1., 12., n) * (c.rgb - all * .25), low - .02, top + .02), 1.);   // adding up softens a little, this takes it back
       }`);
     this.scene = new THREE.Scene(); this.eye = new THREE.Camera(); this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.sheet.frustumCulled = false; this.scene.add(this.sheet); this.scene.matrixWorldAutoUpdate = false;
@@ -47,10 +49,10 @@ export class Finer {
   after(camera) {
     if (!this.on) return; this.on = false; this.mark(false); this.on = true; const b = camera.projectionMatrix.elements; [b[8], b[9]] = this.kept;
     const r = this.renderer, w = this.was[32], h = this.was[33], { calls, triangles } = r.info.render, auto = r.autoClear, info = r.info.autoReset;
-    if (this.now?.image.width !== w || this.now.image.height !== h) { this.drop(); this.now = new THREE.FramebufferTexture(w, h); this.sums = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); }
+    if (this.now?.image.width !== w || this.now.image.height !== h) { this.drop(); this.now = new THREE.FramebufferTexture(w, h); this.sums = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); t.textures[1].format = THREE.RGFormat; return t; }); }
     r.copyFramebufferToTexture(this.now); r.autoClear = false; r.info.autoReset = false; const [old, sum] = this.sums; this.sums.reverse();
-    Object.assign(this.add.uniforms, { uNow: { value: this.now }, uOld: { value: old.texture }, uFresh: { value: this.count ? 0 : 1 } }); this.sheet.material = this.add; r.setRenderTarget(sum); r.render(this.scene, this.eye);
-    this.show.uniforms.uSum.value = sum.texture; this.sheet.material = this.show; r.setRenderTarget(null); r.render(this.scene, this.eye); this.count++;
+    Object.assign(this.add.uniforms, { uNow: { value: this.now }, uOld: { value: old.textures[0] }, uAbout: { value: old.textures[1] }, uFresh: { value: this.count ? 0 : 1 } }); this.sheet.material = this.add; r.setRenderTarget(sum); r.render(this.scene, this.eye);
+    this.show.uniforms.uSum.value = sum.textures[0]; this.sheet.material = this.show; r.setRenderTarget(null); r.render(this.scene, this.eye); this.count++;
     r.autoClear = auto; r.info.autoReset = info; Object.assign(r.info.render, { calls, triangles });
   }
 }
