@@ -24,8 +24,9 @@ export function drives(list = []) {
   const out = []; for (let at = 0; at < list.length; at += list[at] + 1) {
     const [flags, w, n] = list.slice(at + 1, at + 4), lanes = [], runs = [], sides = [], end = at + 1 + list[at], wide = w / 10; let q = at + 4; for (let k = 0; k < n; k++, q += 2) lanes.push([list[q] / 10, list[q + 1] & 4 ? -1 : 1, list[q + 1] & 3]); let X = list[q], Y = list[q + 1];
     const drive = lanes.filter(l => l[2] !== CYCLE).map(l => l[1]), along = [drive.every(d => d > 0) ? 1 : -1, drive.every(d => d < 0) ? -1 : 1], shut = [flags & 4, flags & 8].map(Boolean);   // which way cars at the left and the right curb face
-    for (let first = q += 2; q < end; q += 2) {
-      const x0 = X / 10, y0 = Y / 10, x1 = (X += list[q]) / 10, y1 = (Y += list[q + 1]) / 10, l = hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), from = +(q === first), to = +(q >= end - 2); if (l < .1) continue; runs.push({ x0, y0, x1, y1, a, l, from, to });
+    const line = [X / 10, Y / 10]; for (q += 2; q < end; q += 2) if (list[q] || list[q + 1]) line.push((X += list[q]) / 10, (Y += list[q + 1]) / 10);
+    for (let c = 2; c < line.length; c += 2) {
+      const [x0, y0, x1, y1] = line.slice(c - 2, c + 2), l = hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), from = +(c === 2), to = +(c === line.length - 2); runs.push({ x0, y0, x1, y1, a, l, from, to });
       for (const k of [0, 1]) if (!shut[k]) { const o = (k ? -1 : 1) * wide / 2; sides.push((x0 + x1) / 2 - sin(a) * o, (y0 + y1) / 2 + cos(a) * o, a, l, (flags >> k & 1) | 2 | (k ? 0 : 4) | (along[k] > 0 ? 8 : 0) | (flags >> 4 + k & 1) << 4 | from << 5 | to << 6); }
     } if (runs.length) out.push({ wide, lanes, shut, runs, curbs: sides });
   } return out;
