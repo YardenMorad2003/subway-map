@@ -19,6 +19,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE + '/../signs', HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/list.json'
 LOW, CRANE = 12., 24.   # metres: lower houses are left alone; from here up a tower crane
+SINCE = 2024            # houses that the list dates earlier count as finished
 
 
 def place(lat, lon): return (lon + 73.95) * 84478, (lat - 40.73) * 111049
@@ -44,6 +45,7 @@ def main(a):
     site = a[0]; rows = json.load(open(LIST))['list']; all_, _ = fronts_south.read(os.path.join(site, 'icons.json')); hulls = np.array([shapely.MultiPoint(np.vstack([p[:, :2] for s, p in b.faces]) + (b.x, b.y)).convex_hull for b in all_], object); drawn = shapely.STRtree(hulls)
     houses = squares(site); rings = np.array([shapely.Polygon(r) for r, _, _ in houses], object); tree = shapely.STRtree(rings); out = []; lost = 0; used = set()
     for lat, lon, high, year in rows:
+        if 0 < year < SINCE: continue   # still marked for construction in the list, but dated years ago: most stand finished today (One Clinton in Brooklyn Heights, 2019, had an orange net)
         x, y = place(lat, lon); pt = shapely.Point(x, y); i = tree.query(pt, predicate='intersects'); ring = street = None
         if len(i):
             k = int(i[0])

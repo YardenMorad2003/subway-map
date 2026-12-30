@@ -15,12 +15,13 @@ export function number(v) { return v & 1 << 23 ? Math.floor((v & 0x7fffff) / 100
 
 export class HouseNumbers {
   constructor(base, signs, lettering, small) {
-    this.base = base; this.signs = signs; this.lettering = lettering; this.files = new Map(); this.parts = new Map(); this.object = new THREE.Group(); signs.object.add(this.object); if (small) return;
+    this.base = base; this.squares = null;   // city.js sets it: the city's squares (index.json, l): outside them there are no numbers, and asking brought a 404 for each square of New Jersey
+    this.signs = signs; this.lettering = lettering; this.files = new Map(); this.parts = new Map(); this.object = new THREE.Group(); signs.object.add(this.object); if (small) return;
     const update = signs.update.bind(signs); signs.update = (x, y, D, on, all) => { update(x, y, D, on, all); const near = signs.object.visible && D < 260; if (near) this.update(x, y); if (this.object.visible !== near) { this.object.visible = near; signs.changed = true; } };
   }
   /** The numbers of one square of 2 km, sorted into parts of 100 m; null while it loads or if there is none. */
   file(i, j) {
-    const key = i + '_' + j; let f = this.files.get(key); if (f !== undefined) return f; this.files.set(key, null);
+    const key = i + '_' + j; let f = this.files.get(key); if (f !== undefined) return f; if (this.squares) { const l = this.squares(); if (!l) return null; this.known ??= new Set(l); if (!this.known.has(key)) { this.files.set(key, null); return null; } } this.files.set(key, null);
     fetch(this.base + 'n/' + key + '.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => {
       if (!b) return; const u = new Uint8Array(b), parts = new Map();
       for (let o = 0; o + 8 <= u.length; o += 8) { const x = u[o] | u[o + 1] << 8, y = u[o + 2] | u[o + 3] << 8, k = Math.floor(x / (PART * 10)) + '_' + Math.floor(y / (PART * 10)); (parts.get(k) || parts.set(k, []).get(k)).push(o); }
