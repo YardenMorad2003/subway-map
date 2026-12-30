@@ -14,17 +14,19 @@ function frame(X, Y) {
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (let q = 0; q < m; q++) { const u = X[q] * c + Y[q] * s, v = Y[q] * c - X[q] * s; u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v); }
   let U = (u1 - u0) / 20, V = (v1 - v0) / 20; const mu = (u0 + u1) / 20, mv = (v0 + v1) / 20, x = mu * c - mv * s, y = mu * s + mv * c; if (U < V) { [U, V] = [V, U]; [c, s] = [-s, c]; } return { x, y, c, s, U, V };
 }
+/** Half as wide as a roof with two or four slopes may be, in metres; pitched.mjs takes churches and halls. */
+export const WIDEST = { of: 9 };
 const MANY = 4096, F = new Float64Array(MANY), Z = new Float64Array(MANY), A = new Float64Array(MANY), B = new Float64Array(MANY);
 /** The best roof for a piece of a house { X, Y, at: its points }: adds kind, step, eaves, rise and top as in site/data/d/, and err, the sum of the errors, of which none counts more than a metre. `quick`: without ridges beside the middle. */
-function cover(p, x, y, z, quick) {
+export function cover(p, x, y, z, quick) {
   const f = p.f = frame(p.X, p.Y), { at } = p, n = min(MANY, at.length), { U, V } = f; p.P = null; if (n < 4) return Object.assign(p, { kind: FLAT, step: 0, top: 0, err: 0, none: true });
   for (let i = 0; i < n; i++) { const k = at[i], a = x[k] - f.x, b = y[k] - f.y; A[i] = a * f.c + b * f.s; B[i] = b * f.c - a * f.s; Z[i] = z[k]; } let best = null;
   const take = (kind, step, height, more, least) => { const [top, slope, e] = line(F, Z, n, least), err = (e + more) * n; if (!best || err < best.err) best = { kind, step, err, eaves: top - slope * height, rise: slope, ridge: kind ? top : 0 }; };
   F.fill(0, 0, n); take(FLAT, 0, 0, 0, 0); const high = best.eaves; if (high < 1.2) return Object.assign(p, { kind: FLAT, step: 0, top: round(high * 10), err: best.err, none: true });
   if (V > .8) { for (let i = 0; i < n; i++) F[i] = -B[i]; take(SHED_ACROSS, 0, 0, .025, -2.5); } if (V > .8) { for (let i = 0; i < n; i++) F[i] = -A[i]; take(SHED, 0, 0, .025, -2.5); }
-  if (V > 1.4 && V < 9) {
+  if (V > 1.4 && V < WIDEST.of) {
     for (const step of quick ? [0] : [0, -1, 1, -2, 2]) { const o = V * step * .15; for (let i = 0; i < n; i++) F[i] = abs(B[i] - o); take(GABLE, step, V, step ? .03 : .018, .12); }
-    if (U < 9) for (const step of quick ? [0] : [0, -1, 1, -2, 2]) { const o = U * step * .15; for (let i = 0; i < n; i++) F[i] = abs(A[i] - o); take(GABLE_ACROSS, step, U, step ? .03 : .018, .12); }
+    if (U < WIDEST.of) for (const step of quick ? [0] : [0, -1, 1, -2, 2]) { const o = U * step * .15; for (let i = 0; i < n; i++) F[i] = abs(A[i] - o); take(GABLE_ACROSS, step, U, step ? .03 : .018, .12); }
     for (let i = 0; i < n; i++) F[i] = V - min(V - abs(B[i]), U - abs(A[i])); take(HIP, 0, V, .025, .12);
   }
   const { kind, step, eaves, rise, err } = best, flatly = abs(rise) < .06 || !kind; Object.assign(p, { none: false, err: err, kind: flatly ? FLAT : kind, step: flatly ? 0 : step, eaves: round(eaves * 10), rise: round(max(-2.6, min(2.6, rise)) * 48) / 48 }); if (flatly) p.top = round(high * 10); else p.top = round(10 * max(...p.X.map((v, q) => roof(p, v / 10, p.Y[q] / 10)), ...[GABLE, GABLE_ACROSS, HIP].includes(kind) ? [best.ridge] : [])); return p;
@@ -42,7 +44,7 @@ function tidy(ring) { let X = [], Y = []; for (const v of ring) { const x = roun
 /** Where the outline of a piece turns inwards, in its frame: there a wing begins. */
 function corners({ X, Y, f }) { const w = area(X, Y) > 0 ? 1 : -1, m = X.length, out = []; for (let q = 0; q < m; q++) { const p = (q + m - 1) % m, e = (q + 1) % m, a = X[q] - X[p], b = Y[q] - Y[p], c = X[e] - X[q], d = Y[e] - Y[q]; if ((a * d - b * c) * w < -.3 * hypot(a, b) * hypot(c, d)) { const x = X[q] / 10 - f.x, y = Y[q] / 10 - f.y; out.push([x * f.c + y * f.s, y * f.c - x * f.s]); } } return out; }
 /** The pieces of a part of a house: cut where the heights jump or a wing begins, if that makes the errors clearly smaller, up to `left` pieces. */
-function split(p, x, y, z, left, all, wings = false) {
+export function split(p, x, y, z, left, all, wings = false) {
   if (left < 2 || p.at.length < 30 || p.err < p.at.length * .11) return [p]; const { f, at } = p, n = at.length, u = new Float64Array(n), v = new Float64Array(n), h = new Float64Array(n), own = Array.from({ length: n }, (_, i) => i); at.forEach((k, i) => { const a = x[k] - f.x, b = y[k] - f.y; u[i] = a * f.c + b * f.s; v[i] = b * f.c - a * f.s; h[i] = z[k]; });
   let best = null, gain = max(p.err * (wings ? .09 : .16), all * .012); const lines = []; for (const [, axis, c] of jumps([-f.U, f.U, -f.V, f.V], u, v, h, own)) for (const d of [-.25, 0, .25]) lines.push([axis, c + d]); for (const [a, b] of corners(p)) for (const v of [[0, a], [1, b]]) if (!lines.some(l => l[0] === v[0] && abs(l[1] - v[1]) < .3)) lines.push(v);
   const parted = (p, axis, c, left) => {   // the pieces on both sides of a line, or null
