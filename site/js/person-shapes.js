@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { shared } from './railway.js';
 import { goes } from './picture.js';
 import { made } from './maker.js';
+import { few } from './light.js';
 import { DYES } from './person-dyes.js';
 import { smooth } from './person-build.js';
 import { handOver } from './unpack.js';
@@ -148,7 +149,7 @@ export class People {
     const key = kind + name + size; let m = this.meshes.get(key); if (m) return m; const level = size === 'near' ? NEAR : size === 'middle' ? MIDDLE : FAR, thing = kind === 'thing', what = thing ? 'THING' : kind === 'heads' ? 'HEAD' : ''; let s; if (thing) { const k = new Kit(); THINGS[name](k); s = k.done(); } else s = this.shapes[kind][name][size];
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.normal, 3)); g.setAttribute('paint', new THREE.BufferAttribute(s.paint, 2)); g.setAttribute('bone', new THREE.BufferAttribute(s.bone, 4)); g.setIndex(new THREE.BufferAttribute(s.index, 1));
     m = this.life.mesh(g, this.material(level, what), level === NEAR ? 40 : level === MIDDLE && !thing ? 90 : thing ? 160 : 700, [['high', false], ['look0', true], ['look1', true], ['look2', true], ['look3', true], ...(thing ? [] : [['look4', true]]), ['clip', false]]); m.size = size;
-    if (level === FAR) { m.castShadow = true; m.customDepthMaterial = this.casts(''); m.onBeforeShadow = () => m.geometry.instanceCount = m.all; m.onAfterShadow = () => m.geometry.instanceCount = m.n; } else if (name === 'stroller' || name === 'dog') { m.castShadow = true; m.customDepthMaterial = this.casts('THING'); } this.meshes.set(key, m); return m;
+    if (level === FAR) { m.castShadow = true; m.customDepthMaterial = this.casts(''); m.onBeforeShadow = () => m.geometry.instanceCount = m.all; m.onAfterShadow = () => m.geometry.instanceCount = m.n; } else if (name === 'stroller' || name === 'dog') { m.castShadow = true; m.customDepthMaterial = this.casts('THING'); } if (m.castShadow && !this.life.small && m.parent) few.add(m, ['a0', 0, 1], true); this.meshes.set(key, m); return m;
   }
   /** Everything ahead of time, for City.warm(). */
   async all() { await this.load(); for (const kind of ['outfits', 'heads']) for (const name in this.shapes[kind]) for (const size of ['near', 'middle']) this.mesh(kind, name, size); for (const name in this.shapes.far) this.mesh('far', name, 'far'); for (const name in THINGS) this.mesh('thing', name, 'middle'); }

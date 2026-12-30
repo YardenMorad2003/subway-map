@@ -13,7 +13,7 @@ import { FALLEN } from './litter.js';
 import { LITTER, READ } from './trees-near.js';
 import { HighLine } from './highline.js';
 import { Island } from './island.js';
-import { AIR, OPEN as SKYLIGHT } from './light.js';
+import { AIR, OPEN as SKYLIGHT, few } from './light.js';
 import { BASKET, BENCH, BOARDWALK, BOULDER, BUSH, CLAY, CLIMBER, COURT, DIAMOND, EARTH, FERN, FIELD, FLOWERS, FOOTBALL, FULL, GARDEN, GRASS, GRAVEL, GRAVES, GUARD, HALF, HANDBALL, HEDGE, HOOP, IRON, KINDS, LAMP, LOT, PARKED, PARKLAND, MESH, PAVED, POOL, REEDS, ROCK, ROUGH, RUBBER, SAND, SEESAW, SOCCER, SPRING, STONE, SWINGS, TABLE, TENNIS, TRACK, TURF, VOLLEY, WALL, WOODS } from './lawn-shapes.js';
 import { OF, forget, shape } from './lawn-things.js';
 import { outside } from './suburb-trees.js';
@@ -102,7 +102,7 @@ export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.re
     ${kind === GREEN ? 'found = dry(found, vec2(vSpot.x, -vSpot.y), meadow(photo(vSpot, vec2(60., 0.), vec2(0., 60.))));' : ''} found = lofty(found, vec2(vSpot.x, -vSpot.y), ${kind === GREEN ? '1.' : '0.'});` });   // from the air, grass and the ground of woods are deeper than in the photos
 export const TELL = { YARD, GREEN, DECK };
 
-const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;
+const FINISH = `uniform float uHazeNear, uHazeFar; uniform vec3 uHaze, uTone; ${AIR} vec3 finish(vec3 c, vec3 ray, vec3 lit) { c = mix(c * wetOn(1.), vec3(.72, .74, .78), snowOn(cameraPosition + ray, 1.)); return mix(aired(film(c * uTone) * lit, ray), uHaze, smoothstep(uHazeNear, uHazeFar, length(ray))); } vec3 finish(vec3 c, vec3 ray) { return finish(c, ray, vec3(1.)); }`;
 const flatVertex = 'attribute vec4 about; varying vec2 vAt; varying vec3 vWorld; varying vec4 vAbout; void main() { vAt = vec2(position.x, -position.z); vAbout = about; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
 /** Grass wears off where people cut the corner: how near a place is to paving, from the plan. */
 const WORN = `uniform sampler2D uPlan; uniform vec3 uPlanAt; float paving(vec2 xz) { vec2 u = (xz - uPlanAt.xy) / ${PLAN}. + .5; return int(texelFetch(uPlan, ivec2(vec2(u.x, 1. - u.y) * ${FINE}.), 0).r * 255. + .5) == ${STREET} ? 1. : 0.; }
@@ -335,7 +335,7 @@ export class Lawns {
   kind(q) {
     if (this.kinds[q]) return this.kinds[q]; const look = material(q, this.uniforms), cast = material(q, this.uniforms, true), make = (fine, most) => {
       const s = shape(q, fine), g = new THREE.InstancedBufferGeometry(); for (const a of ['position', 'normal', 'tint', 'leaf']) g.setAttribute(a, s[a]); g.attributes.tint.normalized = true; g.setIndex(s.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.instanceCount = 0;
-      const m = new THREE.Mesh(g, look); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = q !== FLOWERS && q !== FERN; m.customDepthMaterial = cast; this.object.add(m); return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
+      const m = new THREE.Mesh(g, look); m.frustumCulled = m.visible = false; m.receiveShadow = !this.small; m.castShadow = q !== FLOWERS && q !== FERN; m.customDepthMaterial = cast; this.object.add(m); if (!this.small && m.castShadow) { const p = s.position.array; let top = 0; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); few.add(m, ['spot', 0, 1], top < 2.2); } return Object.assign(m, { faces: s.index.count / 3, n: 0, most });
     }; return this.kinds[q] = { near: make(true, NEARBY), far: make(false, FURTHER) };
   }
 
