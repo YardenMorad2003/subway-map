@@ -583,3 +583,68 @@ HEIGHTS = [(-3891., -3335.), (-3925., -3400.), (-4087., -3846.)]   # the covered
 _twelfth = build
 def build():
     _twelfth(); o = np.array(HEIGHTS, float).mean(0); two('brooklyn heights promenade', lambda q: finley(q, HEIGHTS, 10.), 400, 4000, float(o[0]), float(o[1]), level=False)   # really two roadways one above the other under the walk; here one deck over the road as the map has it
+
+
+# ---- thirteenth part: the two entrance houses of the 72nd Street subway station on Broadway ----
+SEVENTY = {'old': ((-2698.2, 5388.4, -5.4), 11.8, 15.9), 'new': ((-2690.9, 5442.9, -8.), 13.3, 27.8)}   # middle and turn, width, length: read off the city's aerial photo of 2024
+SEVENTY_GONE = [[(-2704.6, 5381.3), (-2693.3, 5380.0), (-2691.6, 5395.2), (-2702.9, 5396.5)], [(-2691.5, 5457.3), (-2695.6, 5429.9), (-2690.5, 5429.2), (-2686.4, 5456.6)], [(-2690., 5429.4), (-2686.6, 5429.), (-2682.6, 5455.4), (-2686., 5456.4)]]
+
+
+def gabled(s, w, d, z, Z, eave, over, roof, under, strip, lift, glass, bar, bars):
+    """A gabled roof with its ridge along y over a house w by d, and a raised strip of glass `strip` wide along the ridge."""
+    W, D, r = w / 2 + eave, d / 2 + over, strip / 2; at_ = lambda x: z + (Z - z) * (1 - abs(x) / (w / 2))
+    for i in (-1, 1):
+        a, b = (i * W, -D, at_(W)), (i * W, D, at_(W)); c, e = (i * r, D, at_(r)), (i * r, -D, at_(r)); f = [a, b, c, e]; s.face(f if i > 0 else f[::-1], roof); f = [(x, y, h - .14) for x, y, h in f]; s.face(f[::-1] if i > 0 else f, under)
+        s.face([a, b, (*b[:2], b[2] - .2), (*a[:2], a[2] - .2)][::1 if i < 0 else -1], roof)   # the gutter
+        k = at_(r); g = [(i * r, -D + .3, k), (i * r, D - .3, k), (i * r, D - .3, k + lift), (i * r, -D + .3, k + lift)]; s.face(g if i > 0 else g[::-1], bar); g = [(i * (r + .12), -D + .3, k + lift), (i * (r + .12), D - .3, k + lift), (0, D - .3, Z + lift + .15), (0, -D + .3, Z + lift + .15)]; s.face(g if i > 0 else g[::-1], glass)
+        for y in np.linspace(-D + .3, D - .3, bars): s.beam((i * (r + .12), y, k + lift + .03), (0, y, Z + lift + .18), .1, bar)
+    for y, o in ((-D + .3, 1), (D - .3, -1)): s.face([(-r, y, at_(r)), (r, y, at_(r)), (r, y, at_(r) + lift), (0, y, Z + lift + .15), (-r, y, at_(r) + lift)][::o], bar)
+    s.beam((0, -D + .3, Z + lift + .2), (0, D - .3, Z + lift + .2), .16, bar)
+
+
+def seventy_old(q):
+    """The control house of 1904 south of 72nd Street: one floor of buff brick on a granite foot, limestone corners, a gable at each end and a metal roof with a strip of glass. Outline and roof: the aerial photo. Heights by eye. Walls, doors, windows: by memory."""
+    s = Solid(); brick, lime, granite, copper, under, pane, door, frame = tone('9d8a6b', 'stone'), tone('c4bdac', 'stone'), tone('8f8c86', 'stone'), tone('6f8069', 'metal'), tone('4a4a42', 'matt'), tone('2b3438', 'glass'), tone('333d34', 'matt'), tone('4a5548', 'matt'); w, d, z, Z = 10.6, 14.6, 4.7, 8.6; W, D = w / 2, d / 2
+    s.box(-W, W, -D, D, .9, z, brick, 'du'); s.box(-W - .12, W + .12, -D - .12, D + .12, -.3, .9, granite, 'd'); s.box(-W - .2, W + .2, -D - .06, D + .06, z - .45, z - .1, lime, '')
+    for o in (-1, 1):   # the gables, their stone edge and what is in them
+        y = o * D; way = 1 if o < 0 else -1; s.face([(-W, y, z), (W, y, z), (0, y, Z)][::way], brick); e = o * .1
+        for i in (-1, 1): s.beam((i * (W + .35), y + e, z - .05), (0, y + e, Z + .32), .42, lime, .5)
+        s.box(-.45, .45, y + e - .3, y + e + .3, Z + .1, Z + 1.05, lime, 'd'); s.turned([(.3, Z + 1.05), (.36, Z + 1.3), (.2, Z + 1.55), (0, Z + 1.65)], 6 if q else 8, lime, 0, y + e)
+        rect = lambda x, X, a, b, t, out=.03: s.face([(x, y + o * out, a), (X, y + o * out, a), (X, y + o * out, b), (x, y + o * out, b)][::way], t)
+        rect(-2.9, 2.9, -.1, 3.75, lime, .13); rect(-2.6, 2.6, -.1, 3.45, frame, .15)
+        for x in (-1.72, 0., 1.72): rect(x - .74, x + .74, .1, 2.35, pane if q else door, .17); rect(x - .74, x + .74, 2.5, 3.3, pane, .17); q or [rect(x + k - .27, x + k + .27, .95, 2.2, pane, .19) for k in (-.35, .35)]
+        c = [(1.0 * np.cos(a), y + o * .04, 5.75 + 1.0 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 9 if q else 17)[:-1]]; s.face(c[::way], lime); s.face([(.76 * x, y + o * .06, 5.75 + .76 * (h - 5.75)) for x, _, h in c][::way], pane)
+        for i in (-1, 1):   # limestone corners, course by course
+            for k in range(1 if q else 6): h = .9 + k * .56; l = .62 if k % 2 else .95; x0, x1 = sorted((i * (W + .05), i * (W - l))); rect(x0, x1, h, 4.25 if q else h + .5, lime, .05); y0 = y - o * (.95 if not k % 2 else .62); f = [(i * (W + .05), y0, h), (i * (W + .05), y + o * .05, h), (i * (W + .05), y + o * .05, 4.25 if q else h + .5), (i * (W + .05), y0, 4.25 if q else h + .5)]; s.face(f if i * o > 0 else f[::-1], lime)
+    for i in (-1, 1):   # a row of high windows along each side
+        for y in np.linspace(-D + 2.1, D - 2.1, 5):
+            for a, b, h, k, t, out in ((1.05, 2.05, 3.95, 0, lime, .05), (.85, 2.25, 3.75, 0, pane, .08)): f = [(i * (W + out), y - a, b), (i * (W + out), y + a, b), (i * (W + out), y + a, h), (i * (W + out), y - a, h)]; s.face(f if i > 0 else f[::-1], t)
+            q or s.box(*sorted((i * W, i * (W + .12))), y - .04, y + .04, 2.25, 3.75, frame, 'du')
+    gabled(s, w, d, z, Z, .55, -.15, copper, under, 2.6, .45, tone('8fa0a0', 'glass'), frame, 5 if q else 11); return s
+
+
+def seventy_new(q):
+    """The larger house of 2002 north of 72nd Street: green steel and glass under the same kind of roof, with a wide glass ridge and an arched glass end. Outline, ridge and arch: the aerial photo. Heights by eye. Walls: by memory."""
+    s = Solid(); steel, copper, under, pane, granite, floor = tone('3f5145', 'metal'), tone('6f8069', 'metal'), tone('4a4a42', 'matt'), tone('35464c', 'glass'), tone('8f8c86', 'stone'), tone('9a968c', 'stone'); w, d, z, Z = 12., 26.4, 5., 9.4; W, D = w / 2, d / 2
+    s.box(-W - .1, W + .1, -D - .1, D + .1, -.3, .7, granite, 'd'); s.box(-W, W, -D, D, .7, z, pane, 'du'); n = 5 if q else 9
+    for i in (-1, 1):
+        for y in np.linspace(-D, D, n): s.box(*sorted((i * (W - .1), i * (W + .16))), y - .13, y + .13, .7, z, steel, 'du')
+        for h in ((z - .25,) if q else (2.9, 3.9, z - .25)): s.box(*sorted((i * W, i * (W + .1))), -D, D, h - (.2 if h > 4.5 else .05), h + (.2 if h > 4.5 else .05), steel, 'l' if i > 0 else 'r')
+    for o in (-1, 1):
+        y = o * D; way = 1 if o < 0 else -1; s.face([(-W, y, z), (W, y, z), (0, y, Z)][::way], pane)
+        for i in (-1, 1): s.beam((i * (W + .3), y, z - .1), (0, y, Z + .1), .3, steel, .34)
+        for x in np.linspace(-W, W, 3 if q else 7): s.box(x - .1, x + .1, *sorted((y - o * .05, y + o * .14)), .1, z + (Z - z) * (1 - abs(x) / W), steel, 'du')
+        s.box(-W, W, *sorted((y, y + o * .16)), z - .45, z - .05, steel, ''); s.box(-W, W, *sorted((y, y + o * .1)), 2.7, 2.95, steel, '')
+        s.face([(-3.9, y + o * .12, 0), (3.9, y + o * .12, 0), (3.9, y + o * .12, 2.7), (-3.9, y + o * .12, 2.7)][::way], tone('20282a', 'glass'))   # the doors
+    a = np.linspace(0, np.pi, 7 if q else 13); arch = lambda y, r: [(r * np.cos(v), y, 5.2 + r * 1.02 * np.sin(v)) for v in a]; Y = D + .9   # the arched end to the north
+    s.loft([arch(Y, 4.6), arch(D - 4., 4.6)], pane, open_=True); s.loft([arch(D - 4., 4.6), arch(Y, 4.6)], pane, open_=True); s.face(arch(Y, 4.6)[::1], pane); s.face(arch(Y, 4.6)[::-1], pane)
+    for u, v in zip(arch(Y, 4.65), arch(Y, 4.65)[1:]): s.beam(u, v, .28, steel)
+    for v in a[1:-1:1 if q else 2]: s.beam((0, Y + .04, 5.2), (4.6 * np.cos(v), Y + .04, 5.2 + 4.69 * np.sin(v)), .1, steel)
+    gabled(s, w, d, z, Z, .7, .1, copper, under, 4.4, .5, tone('9fb0b2', 'glass'), steel, 7 if q else 15); return s
+
+
+_thirteenth = build
+def build():
+    _thirteenth()
+    for k, make in (('old', seventy_old), ('new', seventy_new)): (x, y, t), w, d = SEVENTY[k]; two(f'72nd street station {k}', make, 260, 2600, x, y, t); TREES.append([x, y, w / 2 + 1.5, d / 2 + 1.5, t])
+    GONE.extend([[list(p) for p in ring] for ring in SEVENTY_GONE])

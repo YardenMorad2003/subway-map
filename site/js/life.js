@@ -81,11 +81,11 @@ export class Life {
     };
     const k = { near: make(fine, 60), far: make(rough, 90) }; k.far.customDepthMaterial = this.cycle[1]; k.far.castShadow = true; k.far.onBeforeShadow = () => k.far.geometry.instanceCount = k.far.all; k.far.onAfterShadow = () => k.far.geometry.instanceCount = k.far.n; this.kinds.set(q, k); this.was.x = 1e9;
   }
-  /** The dark spot under each, where the sky does not reach. */
+  /** The dark spot under each, where the sky does not reach. Around the camera it goes as the body of a car does (DRIVEN), or a black patch would lie on the road. */
   dark() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(g, new THREE.ShaderMaterial({ ...SPOT, uniforms: this.uniforms,
-      vertexShader: `attribute vec4 a0, a1, a2, a3, kin, axle; ${SPLINE} varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vAxle = axle.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
+      vertexShader: `attribute vec4 a0, a1, a2, a3, kin, axle; ${SPLINE} varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vAxle = axle.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); if (kin.x > 1.3) { vec3 e = cameraPosition - modelMatrix[3].xyz - vec3(p.x, 0., p.y); vFade *= smoothstep(.1, 1.4, length(max(vec3(abs(e.x * c - e.z * s) - kin.x, e.y - (kin.x > 3.2 ? 3.3 : 1.7), (abs(e.x * s + e.z * c) - 1.3) * 3.), 0.))); } gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
       fragmentShader: UNDER }), 1000, [['kin', false], ['axle', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
   /** At night: light on the road ahead, and a glow round the lamps. */

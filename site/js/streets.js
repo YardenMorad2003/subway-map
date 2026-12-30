@@ -166,10 +166,10 @@ const pictures = url => opened(url, SIDE, SIDE, async (image, g) => {
 });
 
 const SQUARE = new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3), CORNERS = new THREE.Uint16BufferAttribute([0, 1, 2, 0, 2, 3], 1);
-/** The part of pave.json and lanes.json for one square, in metres from its corner. */
+/** The part of pave.json, lanes.json and drives.json for one square, in metres from its corner. */
 function around(all, k, i, j) {
   const X = i * CELL, Y = j * CELL, near = r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let q = 0; q < r.length; q += 2) { a = Math.min(a, r[q]); c = Math.max(c, r[q]); b = Math.min(b, r[q + 1]); d = Math.max(d, r[q + 1]); } return a < X + CELL && c > X && b < Y + CELL && d > Y; };
-  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], more: all.more?.[k] || [], at: [X, Y] };
+  return { old: (all.old || []).filter(near).map(r => r.map((v, q) => v - (q % 2 ? Y : X))), setts: (all.setts?.[k] || []).map(p => p.map(r => r.map(v => v / 10))), bus: all.bus?.[k] || [], more: all.more?.[k] || [], drives: all.drives?.[k] || [], stops: all.drives?.stops?.[k] || [], at: [X, Y] };
 }
 
 export class Streets {
@@ -184,9 +184,9 @@ export class Streets {
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
     this.wear = floored(new THREE.ShaderMaterial({ vertexShader: wearVertex(SUNK), fragmentShader: wearFragment(COMMON, CRACKS), uniforms, ...mix, side: THREE.DoubleSide }));
   }
-  /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lanes that the packed streets lack; without the file all is asphalt and concrete. */
+  /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lines and lanes that the packed streets lack; without the files all is asphalt and concrete. */
   set most(share) { spareYards(share); spareGrounds(share); }
-  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), this.small ? {} : read('lanes.json')]).then(([all, more]) => Object.assign(all, { more })); }
+  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; return Object.assign(all, { more, drives }); }); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night

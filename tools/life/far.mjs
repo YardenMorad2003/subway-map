@@ -1,5 +1,5 @@
 // Writes site/data/v/: where cars park and drive in each square, for the cars seen from the air (site/js/far-cars.js). It takes both from what is drawn close by, so that a row of cars stays the same when one comes down.
-//   node tools/life/far.mjs            all squares, about 75 seconds; run it again after site/data/g/, o/ or cars.json has changed. The packed form is described in site/js/far-cars-data.js.
+//   node tools/life/far.mjs            all squares, about 75 seconds; run it again after site/data/g/, o/, drives.json or cars.json has changed. The packed form is described in site/js/far-cars-data.js.
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { register } from 'node:module';
 const root = new URL('../../site/', import.meta.url); register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: '${root}vendor/three.module.js', shortCircuit: true } : n(s, c); }`));
 const { streets } = await import(root + 'js/street-shapes.js'), { unzip } = await import(root + 'js/shapes.js'), { Things } = await import(root + 'js/things.js'), { make } = await import(root + 'js/cars.js'), { Moves, busy, island } = await import(root + 'js/life-moves.js'), { paved } = await import(root + 'js/life-ways.js'), { outside } = await import(root + 'js/suburb-trees.js'), D = await import(root + 'js/far-cars-data.js');
@@ -9,9 +9,9 @@ const SHAPE = { sedan: CAR, hatch: CAR, taxisedan: CAR, cross: SUV, large: SUV, 
 const rgb = TINTS.map(t => [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16))), looks = new Map(), look = (kind, seed) => { const k = kind * 256 + seed; let v = looks.get(k); if (v === undefined) { const m = make(kind, seed, true); let best = 1e9, to = 0; rgb.forEach((c, i) => { const l = v => (v[0] + v[1] + v[2]) / 3, d = hypot(l(c) - l(m.rgb), ...c.map((v, k) => 2.2 * (v - l(c) - m.rgb[k] + l(m.rgb)))); if (d < best) { best = d; to = i; } }); looks.set(k, v = SHAPE[m.name] * MANY + to); } return v; };
 const none = { unlight() {}, was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null };
 
-const red = read(new URL('data/pave.json', root)).bus || {}, squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
+const red = read(new URL('data/pave.json', root)).bus || {}, late = read(new URL('data/drives.json', root)), squares = new Map(); for (const f of fs.readdirSync(new URL('data/g/', root))) {
   const g = read(new URL('data/g/' + f, root)), o = read(new URL('data/o/' + f, root)); for (const k of Object.keys(g)) {
-    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k]), { at: [i * CELL, j * CELL], bus: red[k] }), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null, drive: o[k + 'd'] ? await unzip(o[k + 'd']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
+    const [i, j] = k.split('_').map(Number), v = streets(await unzip(g[k]), { at: [i * CELL, j * CELL], bus: red[k], drives: late[k], stops: late.stops?.[k] }), c = { i, j, n: 0, zone: o[k + 'z'] ? await unzip(o[k + 'z']) : null, drive: o[k + 'd'] ? await unzip(o[k + 'd']) : null }; Things.prototype.fill.call(none, c, o[k] ? await unzip(o[k]) : new Uint8Array(0), v.along);
     const here = new Map(); for (let q = 0; q < c.n; q++) if (c.kind[q] > 8 && c.kind[q] < 14) here.set(c.spot[q * 3] + ' ' + -c.spot[q * 3 + 1], q);
     // Cars come curb by curb. A row ends where the next car is not straight ahead.
     const rows = []; let row = null, last = null; for (let q = 0; q < v.along.length; q += 5) {

@@ -1,0 +1,7 @@
+// Where the city's buses stop, for the buses, the parked cars and the people who wait: adds "stops" to site/data/drives.json, for each square the places of the poles, x, y in decimetres from its corner.
+//   node tools/streets/stops.mjs site/data      (two seconds; after tools/streets/drives.mjs and tools/corners/pack.py, whose signs it reads: the stops are the real ones of the MTA's timetable)
+import fs from 'node:fs'; import { register } from 'node:module';
+const root = new URL('../../site/', import.meta.url), data = process.argv[2]; register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: '${root}vendor/three.module.js', shortCircuit: true } : n(s, c); }`));
+const { open, unpack } = await import(root + 'js/corner-signs.js'), read = f => JSON.parse(fs.readFileSync(f)), index = read(data + '/c/index.json'), out = {}; let n = 0;
+for (const f of index.files) for (const [k, t] of Object.entries(read(`${data}/c/${f}.json`))) { const poles = unpack(t, await open(index)).filter(([, , , signs]) => signs.some(s => s[0][0] === 'u')); if (poles.length) out[k] = poles.flatMap(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]); n += poles.length; }
+const all = read(data + '/drives.json'); all.stops = out; fs.writeFileSync(data + '/drives.json', JSON.stringify(all)); console.log(n, 'stops in', Object.keys(out).length, 'squares;', Math.round(fs.statSync(data + '/drives.json').size / 1000), 'KB');
