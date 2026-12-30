@@ -4,9 +4,15 @@ export class Helper {
   /** @param rest after how many idle milliseconds it ends; 0 for never. `load` is for whoever hands out the work. Lists in `move` go over to the worker instead of being copied. */
   constructor(url, rest, onmessage) { this.url = url; this.rest = rest; this.onmessage = onmessage; this.busy = this.load = 0; this.real = null; }
   send(data) {
-    clearTimeout(this.idle); this.busy++; if (!this.real) { this.real = new Worker(this.url, { type: 'module' }); this.real.onerror = e => dispatchEvent(new ErrorEvent('error', { message: 'worker: ' + (e.message || this.url) })); this.real.onmessage = e => { if (e.data.part) return this.onmessage(e); this.busy--; if (!this.busy && this.rest) this.idle = setTimeout(() => this.end(), this.rest); this.onmessage(e); }; }
-    this.real.postMessage(data, data.move || []);
+    clearTimeout(this.idle); this.busy++; const w = this.real ||= this.begin(); w.open++; w.postMessage(data, data.move || []);
   }
+  /** `warm`: how long the last one took from its start to its first answer. */
+  begin() {
+    const w = new Worker(this.url, { type: 'module' }), from = performance.now(); let first = true; w.open = 0; w.onerror = e => dispatchEvent(new ErrorEvent('error', { message: 'worker: ' + (e.message || this.url) }));
+    w.onmessage = e => { if (first) { first = false; this.warm = performance.now() - from; } if (!e.data.part) { w.open--; if (w !== this.real) { if (!w.open) w.terminate(); } else if (!--this.busy && this.rest) this.idle = setTimeout(() => this.end(), this.rest); } this.onmessage(e); }; return w;
+  }
+  /** The next piece of work goes to a new worker; the old one ends as soon as it has finished what it was given. */
+  renew() { clearTimeout(this.idle); if (this.real && !this.real.open) this.real.terminate(); this.real = null; this.busy = 0; }
   end() { clearTimeout(this.idle); this.real?.terminate(); this.real = null; this.busy = 0; }
 }
 /** Lets the page draw and answer before the next piece of work. */
