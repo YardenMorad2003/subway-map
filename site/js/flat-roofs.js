@@ -7,8 +7,8 @@ const { min, max, abs, floor } = Math, area = r => { let A = 0; for (let q = 0, 
 export function onRoof(b) {
   const n = b[0] | b[1] << 8 | b[2] << 16, out = Array(n).fill(null); let k = 0;
   for (let at = 4; at < b.length;) {
-    const gap = b[at++]; k += gap; if (gap === 255) continue; const lows = b[at++], steps = b[at++], few = b[at++], roof = b[at++] / 4, one = (m, h) => { const v = [(b[at] | (b[at + 1] & 15) << 8) / 4095, (b[at + 1] >> 4 | b[at + 2] << 4) / 4095, b[at + 3] / m, b[at + 4] / m, b[at + 5] / h]; at += 6; return v; };
-    out[k++] = { roof, lows: Array.from({ length: lows }, () => one(2, 4)), steps: Array.from({ length: steps }, () => one(2, 4)), machines: Array.from({ length: few }, () => one(4, 10)) };
+    const gap = b[at++]; k += gap; if (gap === 255) continue; const lows = b[at++], steps = b[at++], few = b[at++], high = () => (b[at++] | b[at++] << 8) / 10, roof = high(), one = m => { const v = [(b[at] | (b[at + 1] & 15) << 8) / 4095, (b[at + 1] >> 4 | b[at + 2] << 4) / 4095, b[at + 3] / m, b[at + 4] / m]; at += 5; v.push(high()); return v; };
+    out[k++] = { roof, lows: Array.from({ length: lows }, () => one(2)), steps: Array.from({ length: steps }, () => one(2)), machines: Array.from({ length: few }, () => one(4)) };
   }
   return out;
 }

@@ -30,7 +30,7 @@ def roofs(b, who):
     own, k, at = {}, 0, 4
     while at < len(b):
         gap = int(b[at]); at += 1; k += gap
-        if gap < 255: long = 4 + 6 * int(b[at:at + 3].astype(int).sum()); own[k] = b[at:at + long].tobytes(); at += long; k += 1
+        if gap < 255: long = 5 + 7 * int(b[at:at + 3].astype(int).sum()); own[k] = b[at:at + long].tobytes(); at += long; k += 1
     out, gap = np.array([len(who)], '<u4').tobytes(), 0
     for k in who:
         if k in own: out += b'\xff' * (gap // 255) + bytes([gap % 255]) + own[k]; gap = 0
