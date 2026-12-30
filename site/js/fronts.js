@@ -99,7 +99,7 @@ function placed(m, uniforms) {
 const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 200]), 1, 1, 1); t.needsUpdate = true; return t; };
 
 /** What each thing holds on to where the ground slopes, for hills.js: ALONG, it runs along with the ground; WALL, with the house; ALONE, it stands upright on the ground at its middle; a height: from the ground below up to the house's level at that height. */
-const ALONG = 0, WALL = -1, ALONE = -2, HELD = { step: .3, 'iron stoop': 2.2, 'stone stoop': 2.2, 'side stoop': 2.2, porch: .3, canopy: 2.3, shed: ALONG, 'cellar doors': ALONG, 'iron fence': ALONG, 'flower bed': ALONG, paving: ALONG, plant: ALONE, bags: ALONE, bin: ALONE, table: ALONE, pot: ALONE };
+const ALONG = 0, WALL = -1, ALONE = -2, HELD = { step: .3, 'iron stoop': 2.2, 'stone stoop': 2.2, 'side stoop': 2.2, porch: .3, 'porch posts': .3, canopy: 2.3, shed: ALONG, 'cellar doors': ALONG, 'iron fence': ALONG, 'flower bed': ALONG, paving: ALONG, plant: ALONE, bags: ALONE, bin: ALONE, table: ALONE, pot: ALONE };
 
 export class Fronts {
   /** `ask` is City.ask. `shops` is how far shops.js draws shops, with awnings of their own. `iron` becomes the distance up to which fire escapes hang here, so that facade.js draws none on the wall there. */
