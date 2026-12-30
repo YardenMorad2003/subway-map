@@ -15,8 +15,8 @@ CELL, KX, KY = 2000, 84478, 111049   # metres on the map's grid, see tools/shape
 def zigzag(v): return np.where(v & 1, -(v + 1 >> 1), v >> 1)
 
 
-def houses(b):
-    """Unpacks one square, see tools/shapes/pack.py: for each building its corners (of the largest roof), its height, how long its longest wall on a street is, and its two colours. Lengths in 0.1 m."""
+def houses(b, every=False):
+    """Unpacks one square, see tools/shapes/pack.py: for each building its corners (of the largest roof), its height, how long its longest wall on a street is, and its two colours. Lengths in 0.1 m. With `every`, the corners of all roofs, not only of each house's largest."""
     B, R, C, S, F, T, _ = np.frombuffer(b[:28].tobytes(), '<u4').astype(int); at = 28
     def one(n): nonlocal at; at += n; return b[at - n:at]
     def two(n): lo = one(n).astype(np.int64); return lo | one(n).astype(np.int64) << 8
@@ -25,7 +25,7 @@ def houses(b):
     begin = start[of] + np.where(np.isin(np.arange(R), lead)[:, None], 0, d[first]); step[first] = 0; run = np.cumsum(step, 0); roof = np.repeat(np.arange(R), n); p = run - run[first][roof] + begin[roof]
     after = np.arange(C) + 1; after[first + n - 1] = first; q = p[after]; area = np.bincount(roof, p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1], R) / 2; long_ = np.hypot(*(q - p).T); street = np.zeros(B); np.maximum.at(street, of[roof], np.where(edge == 3, long_, 0))
     sums = np.bincount(of, np.abs(area), B); high = np.zeros(B); np.maximum.at(high, of, top); main = np.lexsort((-np.abs(area), of))[lead]; many = np.zeros(B); np.add.at(many, of[roof], (edge == 3) & (long_ > 30))
-    rings = [p[first[r]:first[r] + n[r]] for r in main]; return dict(x=start[:, 0], y=start[:, 1], high=high / 10, front=street / 10, fronts=many, area=sums / 100, wall=wall, face=face, small=small), rings
+    rings = [p[first[r]:first[r] + n[r]] for r in (range(R) if every else main)]; return dict(x=start[:, 0], y=start[:, 1], high=high / 10, front=street / 10, fronts=many, area=sums / 100, wall=wall, face=face, small=small), rings
 
 
 if __name__ == '__main__':
