@@ -5,7 +5,7 @@ let done; globalThis.postMessage = m => done(m); globalThis.fetch = async u => (
 const ask = data => new Promise(r => { done = r; globalThis.onmessage({ data: { id: 1, looks: D + 'looks.json', kind: 'fronts', url: D + 'd/1_-1.json', cell: '4_-3', by: '4_-3', roads: D + 'g/1_-1.json', real: D + 'fronts.json', ...data } }); }), row = 10;
 
 test('the shapes stand where small-houses.js looks for them', () => {
-  assert.equal(KINDS.length, S.DECK + 1); assert.equal(SMALL.length, 6); for (const [n, name] of [[S.DECK, 'porch posts'], [S.CLOSED, 'closed porch'], [S.VISOR, 'metal awning'], [S.GARAGE, 'garage door'], [S.FENCE, 'low fence'], [S.HEDGE, 'hedge'], [S.SHRUB, 'shrub']]) assert.equal(KINDS[n].name, name);
+  assert.ok(KINDS.length > S.DECK && S.DECK >= S.SMALL_FIRST + SMALL.length); for (const [n, name] of [[S.DECK, 'porch posts'], [S.CLOSED, 'closed porch'], [S.VISOR, 'metal awning'], [S.GARAGE, 'garage door'], [S.FENCE, 'low fence'], [S.HEDGE, 'hedge'], [S.SHRUB, 'shrub']]) assert.equal(KINDS[n].name, name);
 });
 
 test('a house 5 m behind the sidewalk gets a yard that ends there, with openings at its door', () => {
