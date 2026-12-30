@@ -28,6 +28,9 @@ const COMMON = `
   float high() { return smoothstep(18., 130., cameraPosition.y); }
   vec2 wideAt() { return vec2(vWorld.x, -vWorld.z); }   // for tones of many metres, so that they go on across the edge of a square (vAt starts anew there)
   float grain(int layer, vec2 p) { return texture(uGround, vec3(p, float(layer))).r * 2.; }   // 1 on average
+  /** How dark the asphalt of this block is by the mark the city gave it (tools/opendata/pavement.py): new tar is nearly black, a street that waits for its turn pale and grey. 0 where there is no mark. By eye. */
+  ${phone ? 'float marked() { return 0.; }' : `uniform sampler2D uMarks; uniform vec4 uMarksAt;
+  float marked() { if (uMarksAt.z <= 0.) return 0.; vec2 q = (vec2(vWorld.x, vWorld.z) - uMarksAt.xy) * uMarksAt.zw; if (q.x <= 0. || q.y <= 0. || q.x >= 1. || q.y >= 1.) return 0.; float m = textureLod(uMarks, q, 0.).r * 10.2; return m < 1. ? 0. : m > 9. ? mix(.80, .50, m - 9.) : mix(1.50, .80, smoothstep(4., 9., m)); }`}
   /** How much of a pixel, w wide, lies between a and b. */
   float span(float a, float b, float x, float w) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
   bool under(vec2 a, vec2 b, float half_) { vec2 p = vWorld.xz * vec2(1., -1.) - a, d = b - a; float l = length(d); d /= l; float s = dot(p, d); return s > 0. && s < l && abs(dot(p, vec2(-d.y, d.x))) < half_; }
@@ -55,14 +58,14 @@ const groundFragment = `${PHOTO} ${COMMON} ${FALLEN} varying vec4 vAbout;
   vec3 broad(int kind, vec2 p, vec2 q, float w) {
     p = wideAt();
     float wide = cloud(p / 55.), some = cloud(p / 14. + 7.);
-    if (kind == ${ROAD}) return vec3(.097, .0985, .1005) * mix(.78, 1.22, wide * .6 + some * .4) * mix(.47, 1., high());
+    if (kind == ${ROAD}) { float m = marked(); return vec3(.097, .0985, .1005) * (m > 0. ? m * mix(.90, 1.10, wide * .6 + some * .4) : mix(.78, 1.22, wide * .6 + some * .4)) * mix(.47, 1., high()); }
     if (kind == ${SETT}) return vec3(.150, .148, .144) * mix(.84, 1.16, some);
     vec2 l = floor(q / vec2(6.1, 4.6)); return (kind == ${PLAZA} ? vec3(.295, .286, .272) : vec3(.292, .286, .275)) * mix(.86, 1.12, cloud(p / 31.)) * (1. + (rand(l + 11.) - .5) * .34 * clamp(2.5 / w, 0., 1.));
   }
   vec3 asphalt(vec2 p, float w) {
     vec2 g = wideAt(); float up = high(), fine = grain(${ASPHALT}, p / mix(1.25, 2.3, up)), rough = grain(${ASPHALT}, mat2(.8, .6, -.6, .8) * g / 6.7 + .3), old = grain(${WORN}, mat2(.96, -.28, .28, .96) * g / 24.), wide = cloud(g / 55.) * .6 + cloud(g / 14. + 7.) * .4;
     float c = .099 * mix(.70, 1.30, wide) * (1. + (fine - 1.) * mix(.40, 1.15, up)) * (1. + (rough - 1.) * mix(.15, .80, up)) * (1. + (old - 1.) * .66); c = (max(c, .018) + mix(.012, .060, up) * smoothstep(1.42, 1.85, fine) * clamp(.02 / w, 0., 1.)) * mix(.47, 1., up);   // pale stones show where the tar has gone
-    return vec3(c) * vec3(.975, 1., 1.04);
+    float m = marked(); return vec3(c) * vec3(.975, 1., 1.04) * (m > 0. ? m : 1.);
   }
   /** Sidewalks are poured in flags of five feet, a few at a time and each lot by its owner, so their greys differ. In the old quarters many are bluestone. */
   vec3 slabs(vec2 p, vec2 q, float w, bool old) {
@@ -184,11 +187,16 @@ export class Streets {
     this.base = base; this.small = small; this.ask = ask; this.object = new THREE.Group(); this.object.visible = false; this.cells = new Map(); this.changed = false; const up = new THREE.Vector3(0, 1, 0);
     const make = (data, side) => { const t = new THREE.DataArrayTexture(data, side, side, LAYERS); t.format = THREE.RedFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = small ? 4 : 8; t.unpackAlignment = 1; return handOver(t); };
     const uGround = this.ground = { value: make(new Uint8Array(16 * LAYERS).fill(128), 4) }; this.pictures = () => { this.pictures = () => {}; pictures(base + 'ground.webp').then(v => { uGround.value.dispose(); uGround.value = make(v, SIDE); this.changed = true; }).catch(() => {}); };
-    const uniforms = { ...real, ...shared, ...wet, uGround, uNear: this.near = { value: 900 }, uFades: { value: small ? .55 : .75 }, uDetail: this.detail = { value: 600 }, uPixel: this.pixel = { value: .001 }, uAmount: this.amount = { value: 0 }, uSunAt: { get value() { return sky.sun || up; } } };
+    const uniforms = { ...real, ...shared, ...wet, uGround, uNear: this.near = { value: 900 }, uFades: { value: small ? .55 : .75 }, uDetail: this.detail = { value: 600 }, uPixel: this.pixel = { value: .001 }, uAmount: this.amount = { value: 0 }, uMarks: this.marks = { value: null }, uMarksAt: this.marksAt = { value: new THREE.Vector4() }, uSunAt: { get value() { return sky.sun || up; } } };
     // Over the photo, not see-through in the sense of three.js: these must be drawn before everything that stands on them.
     const mix = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
     this.material = floored(new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms, ...mix })); this.paint = floored(new THREE.ShaderMaterial({ vertexShader: paintVertex, fragmentShader: paintFragment, uniforms: { ...uniforms, uSigns: { value: signs() } }, ...mix, side: THREE.DoubleSide }));
     this.wear = floored(new THREE.ShaderMaterial({ vertexShader: wearVertex(SUNK), fragmentShader: wearFragment(COMMON, CRACKS), uniforms, ...mix, side: THREE.DoubleSide }));
+  }
+  /** The marks of the city's streets, as a picture of one tone. */
+  async graded() {
+    const [at, im] = await Promise.all([fetch(this.base + 'y/pavement.json').then(r => r.json()), fetch(this.base + 'y/pavement.webp').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]);
+    const t = new THREE.Texture(im); t.format = THREE.RedFormat; t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; this.marks.value = t; this.marksAt.value.set(at[0], -at[3], 1 / (at[2] - at[0]), 1 / (at[3] - at[1])); this.changed = true;
   }
   /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lines and lanes that the packed streets lack; without the files all is asphalt and concrete. */
   set most(share) { spareYards(share); spareGrounds(share); }
@@ -196,7 +204,7 @@ export class Streets {
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
-    const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && this.amount.value > .02; if (!this.object.visible || !this.have) return; this.pictures(); const now = performance.now();
+    const sharp = this.detail.value = Math.min(this.small ? 800 : 1100, .62 / pixel), far = this.near.value = this.small ? sharp : sharp + (FAR - sharp) * THREE.MathUtils.smoothstep(h, 40, 220), reach = Math.sqrt(Math.max(0, far * far - h * h)), few = this.small ? 1e9 : sharp * .75; this.pixel.value = pixel; this.amount.value = amount * (1 - THREE.MathUtils.smoothstep(D, 2600, 3000)); this.object.visible = on && h < far * .9 && this.amount.value > .02; if (!this.object.visible || !this.have) return; this.pictures(); if (!this.small && !this.asked) { this.asked = true; this.graded().catch(e => console.warn('The marks of the asphalt did not load', e)); } const now = performance.now();
     for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((y - reach) / CELL); j <= Math.floor((y + reach) / CELL); j++) {
       const k = i + '_' + j, gap = Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)); if (gap > reach) continue;
       for (const sub of [false, true]) {   // the city's drawn streets, and those of the suburbs (`more`, suburb-streets.js); a square on the border has both

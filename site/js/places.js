@@ -18,7 +18,7 @@ attribute vec4 tint, spot, more; attribute float open; varying vec4 vTint, vMore
   vec3 turned(vec3 p) { float c = cos(spot.z), s = sin(spot.z); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
   /** Cloth in the wind: it hangs from its pole at x = 0. */
   vec3 waved(vec3 p) { float t = uNow * 3.1 + more.y * .7, a = min(p.x, 1.); p.z += a * (.17 * sin(p.x * 4.2 - t) + .07 * sin(p.x * 9.1 - t * 1.7 + p.y * 2.)); p.y -= p.x * p.x * .10 + a * .05 * sin(p.x * 3. - t * .8); return p; }`;
-const LOOK = `varying float vFair; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uDay, uNow; uniform vec3 uHaze, uSkyTop;
+const LOOK = `varying float vFair; varying vec4 vTint, vMore; varying vec3 vOwn, vRaw, vSide; varying float vOpen; varying vec3 vEye; uniform float uDay, uNow, uLamps; uniform vec3 uHaze, uSkyTop;
   float dice(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float cloud(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(dice(i), dice(i + vec3(1,0,0)), f.x), mix(dice(i + vec3(0,1,0)), dice(i + vec3(1,1,0)), f.x), f.y), mix(mix(dice(i + vec3(0,0,1)), dice(i + vec3(1,0,1)), f.x), mix(dice(i + vec3(0,1,1)), dice(i + 1.), f.x), f.y), f.z); }
   /** Noise with bumps \`size\` metres wide, which fades to its middle where a pixel is too large for it. */
@@ -71,7 +71,7 @@ function placed(m, uniforms) {
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= .30 + .70 * vOpen; reflectedLight.directDiffuse *= .62 + .38 * vOpen;')
       .replace('#include <opaque_fragment>', `
         { vec3 v = normalize((vec4(-vViewPosition, 0.) * viewMatrix).xyz), n = normalize((vec4(normal, 0.) * viewMatrix).xyz);
-          if (night > 0.) { glow += base * vec3(1., .66, .34) * night * (.05 + .13 * max(n.y, 0.) * (1. - smoothstep(3.5, 7., vOwn.y)));   /* a lamp stands 4 to 8 m high and lights nothing that lies above it: roofs and decks over highways were pale at night */ if (vMore.y > ${NIGHT - .5} && made != ${MADE.LEAF}) glow += base * vec3(1., .80, .55) * night * vOpen * (.24 + .46 * max(dot(n, normalize(vec3(-v.x, -.55, -v.z))), 0.)); }   // the street's lamps, and floodlights from below
+          if (night > 0.) { glow += base * vec3(1., .66, .34) * night * uLamps * (.05 + .13 * max(n.y, 0.) * (1. - smoothstep(3.5, 7., vOwn.y)));   /* a lamp stands 4 to 8 m high and lights nothing that lies above it: roofs and decks over highways were pale at night */ if (vMore.y > ${NIGHT - .5} && made != ${MADE.LEAF}) glow += base * vec3(1., .80, .55) * night * vOpen * (.24 + .46 * max(dot(n, normalize(vec3(-v.x, -.55, -v.z))), 0.)); }   // the street's lamps, and floodlights from below
           if (night > 0. && vFair > .5) {   // a fairground at night: every ride floodlit in its own colour, and rows of bulbs along the steel. Made up: where the bulbs sit.
             glow += base * vec3(1., .86, .66) * night * (.30 + .40 * vOpen);
             if (made == ${MADE.METAL} || vMore.y > ${NIGHT - .5}) { float along = dot(vOwn, vec3(1.1, 1.3, .9)) / .55, dots = pow(.5 + .5 * cos(6.2832 * along), 8.), far = smoothstep(.04, .22, fine); glow += vec3(1., .84, .52) * night * mix(1.5 * dots, .40, far) * (made == ${MADE.METAL} ? 1. : .55) * (.65 + .35 * sin(uNow * 2.2 + floor(along) * 1.7)); } }
@@ -98,9 +98,10 @@ function shaped(bytes, at, [size, n, faces], tones) {
 const HOLE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);   // the opening of a sunk part, seen only by hills.js
 
 export class Places {
-  constructor(base, small, file = 'squares.json') {
+  /** `lamps`: how much of the street lamps' light reaches these things; in the middle of a plaza it is less than at a curb (by eye). */
+  constructor(base, small, file = 'squares.json', lamps = 1) {
     this.file = file; this.base = base; this.small = small; this.object = new THREE.Group(); this.object.visible = false; this.now = { value: 0 }; this.most = 1; this.budget = small ? 60000 : 150000; this.fit = 1; this.parts = []; this.was = { x: 1e9, y: 0, z: 0, way: new THREE.Vector3() }; this.seen = new THREE.Frustum(); this.mix = new THREE.Matrix4(); this.way = new THREE.Vector3();
-    const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now };
+    const uniforms = { uDay: shared.uDay, uHaze: shared.uHaze, uSkyTop: shared.uSkyTop, uNow: this.now, uLamps: { value: lamps } };
     this.material = placed(new THREE.MeshLambertMaterial({ alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), uniforms); this.cast = placed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms); this.hole = new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0, blending: THREE.NoBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); this.hole.flat = true;
   }
   /** `after`, if set, is a promise: nothing is asked for before (on computers, the drawn buildings of the first view). */

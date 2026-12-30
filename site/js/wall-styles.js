@@ -50,7 +50,8 @@ const list = [
   // 2: stone
   [2, 'palazzo of offices', { bay: 1.95, floor: 3.75, pane: [.13, .87, .19, .85], rhythm: THREES, by: .07, arch: ROUND, where: EDGES, over: FLAT, courses: BASE + TOP, crown: STONE, stone: -1, deep: .32, pier: .16, panel: .86 }],
   [2, 'Beaux-Arts house', { bay: 2.35, floor: 3.8, pane: [.24, .76, .09, .82], sash: CASEMENT, arch: ROUND, where: EDGES, over: [FRAMED, KEY], courses: BASE + TOP, quoins: .9, crown: STONE, stone: -1, balcony: 1, deep: .32, attic: 1, frame: DARK, trim: SAME }],
-  [2, 'bank or temple', { bay: 3.6, floor: 5.2, pane: [.22, .78, .12, .85], sash: STEEL, over: FRAMED, courses: BASE + TOP, crown: STONE, stone: 1, deep: .5, pier: .30, frame: BRONZE, trim: SAME, attic: 2 }],
+  // Also the churches of tools/windows/churches.py. Tall windows with round heads, a whole hall high.
+  [2, 'bank or temple', { bay: 3.9, floor: 6.2, pane: [.25, .75, .13, .86], sash: STEEL, arch: ROUND, where: ALL, over: FRAMED, courses: BASE + TOP, crown: STONE, stone: 1, deep: .5, pier: .30, frame: BRONZE, trim: SAME, attic: 2 }],
   [2, 'limestone apartment house', { bay: 2.65, floor: 3.2, pane: [.25, .75, .22, .81], sash: [SIX, ONE], rhythm: PAIRS, by: .12, over: BARE, sill: .05, courses: BASE + TOP, crown: PARAPET, stone: -1, frame: CREAM, trim: SAME }],
   [2, 'stepped tower', { bay: 2.05, floor: 3.6, pane: [.21, .79, .24, .82], over: BARE, sill: 0, panel: .46, pier: .16, crown: PARAPET, stone: -1, deep: .26, frame: BRONZE, trim: SAME }],
   [2, 'neo-Gothic', { bay: 1.75, floor: 3.6, pane: [.22, .78, .20, .83], sash: CASEMENT, rhythm: PAIRS, by: .08, arch: POINTED, where: EDGES, over: FRAMED, panel: .74, pier: .18, crown: PARAPET, stone: -1, deep: .32, frame: DARK, trim: PALE }],

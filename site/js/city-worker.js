@@ -20,6 +20,7 @@ import { distant, great, plan, raised, strips } from './bridge-shapes.js';
 import { lawns, piers } from './lawn-shapes.js';
 import { spared } from './famous-list.js';
 import { yards } from './yards.js';
+import { ponds } from './ground-paint.js';
 import { planted } from './suburb-trees.js';
 import { SHINGLE, machines, pitched, rows } from './low-houses.js';
 import { remade, unpacked } from './measured.js';
@@ -224,7 +225,7 @@ let standing = null; const allTops = looks => standing ||= load(looks.replace('l
 const spent = (d, b) => { for (const k in d) free(d[k]); free(b); };
 /** The numbers of a square of the city, on computers with its small houses as the laser scan saw them, from site/data/j/ (measured.js). `from`: the address of looks.json. */
 const scan = async (b, cell, from, few) => { const d = read(b); if (few) return d; const [i, j] = cell.split('_').map(v => Math.floor(v / 3)), base = from.replace('looks.json', ''), index = await load(base + 'index.json').catch(() => null); if (!index?.j?.includes(i + '_' + j)) return d; const file = `j/${i}_${j}.json`, own = (await load(base + (index.joined?.[file] || file)).catch(() => null))?.[cell]; return own ? remade(d, unpacked(await unzip(own))) : d; };
-const shaped = async (raw, cell, from, few, lanes) => { const b = await unzip(raw), d = await scan(b, cell, from, few), out = city(d, looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && [curbs(lanes, false), curbs(lanes, true)])); spent(d, b); if (out.length) { keep(cell, Object.assign(spared(out[0].walls, cell), { extra: d.extra })); delete out[0].walls; } return out; };
+const shaped = async (raw, cell, from, few, lanes) => { const b = await unzip(raw), d = await scan(b, cell, from, few), pools = few ? [] : await ponds(from.replace('looks.json', 'y/'), cell), out = city(d, looks.palette, 2000, await onTowers(from, cell) || [], few ? null : (walls, into) => yards(walls, into, lanes && [curbs(lanes, false), curbs(lanes, true)], pools)); spent(d, b); if (out.length) { keep(cell, Object.assign(spared(out[0].walls, cell), { extra: d.extra })); delete out[0].walls; } return out; };
 const topped = async (raw, cell, from, few) => { const b = await unzip(raw), d = await scan(b, cell, from, few), out = roofs(d, looks.palette, 2000, await onTowers(from, cell), few); spent(d, b); return out; };
 let towers = null, heights = null;   // the drawn towers' faces, kept for the job that comes a little later, and on computers their shapes for tops(), so that they are on the screen sooner
 const lists = part => part.tiles.flatMap(t => Object.values(t).filter(v => v?.buffer).map(v => v.buffer));

@@ -9,6 +9,7 @@ import { floored, shared } from './railway.js';
 import { made } from './maker.js';
 import { sheet } from './sheets.js';
 import { drawnOnce, handOver } from './unpack.js';
+import { CitySigns, listed } from './city-signs.js';
 
 const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7., 8., 10., 14., 15.), ELSE[12] = float[12](0., 2., 1., 11., 4., 5., 6., 7., 8., 9., 13., 15.);   // which names suit a picture
   uniform sampler2D uSheet; uniform float uNow, uDay; varying vec2 vAt, vSize; varying vec3 vAbout, vRay; ${AIR}
@@ -37,6 +38,13 @@ const SHOW = `const float FITS[12] = float[12](3., 2., 12., 11., 4., 5., 6., 7.,
     size *= breathe; mid.y += .015 * s.y * sin(t * .7 + n * 2.); vec2 v = (p - mid) / size + .5; float glow_ = exp(-dot(v - .5, v - .5) * 5.); c += strong * .28 * glow_;
     { vec4 sh = cell(vec2(mod(pic, 4.), floor(pic / 4.)) * .25, vec2(.25), v + vec2(-.025, .03), vec2(max(w / size, .02))); c *= 1. - .35 * sh.a; } a = cell(vec2(mod(pic, 4.), floor(pic / 4.)) * .25, vec2(.25), v, vec2(w / size)); c = mix(c, a.rgb / max(a.a, .02), a.a);
     float in_ = smoothstep(.2, 1.1, fract(t / 7.) * 7.); vec2 z = (p - text - vec2((1. - in_) * room * .2, 0.)) / vec2(room, room * .25) + .5; b = cell(vec2(mod(name, 4.) * .25, .75 + floor(name / 4.) * .0625), vec2(.25, .0625), z, vec2(w / room, w / room * 4.)); vec4 bs = cell(vec2(mod(name, 4.) * .25, .75 + floor(name / 4.) * .0625), vec2(.25, .0625), z + vec2(-.004, .02), vec2(w / room + .006)); c *= 1. - .45 * bs.a * in_ * (1. - dark); return mix(c, ink, b.a * in_);
+  }
+  /** The sign of a shop or a filling station: one to three plain panels above each other, each with a name. */
+  vec3 panels(float n, vec2 p, vec2 s, float w) {
+    float rows = s.y > .78 * s.x ? 3. : s.y > .48 * s.x ? 2. : 1., high = s.y / rows, k = floor(p.y / high), v = p.y - k * high; vec4 h = fract(sin((n * 3. + k + 1.) * vec4(12.9898, 78.233, 37.719, 93.989)) * 43758.5453);
+    float tint = h.x < .34 ? .0 : h.x < .58 ? .60 : h.x < .70 ? .36 : h.x < .82 ? .13 : .07; bool pale = h.y < .40, night = h.y > .88; vec3 strong = hue(tint, .84, tint == .13 ? .86 : .62), back = pale ? vec3(.86, .86, .83) : night ? vec3(.07, .075, .085) : strong, ink = pale ? strong * .9 : tint == .13 && !night ? vec3(.09) : vec3(.93);
+    float room = min(s.x * .84, high * 2.9), name = floor(h.z * 16.); vec2 z = (vec2(p.x, v) - vec2(s.x, high) * .5) / vec2(room, room * .25) + .5; vec4 b = cell(vec2(mod(name, 4.) * .25, .75 + floor(name / 4.) * .0625), vec2(.25, .0625), z, vec2(w / room, w / room * 4.));
+    vec3 c = mix(back, ink, b.a); float line = min(min(v, high - v), min(p.x, s.x - p.x)); return mix(vec3(.16, .165, .17), c, smoothstep(.03, .03 + max(w, .01), line));
   }`;
 
 /** The shape of a list of screens, around the middle of them all: [x, y, x, y, foot, top, kind, seed] on the map, the first end on the left of someone looking at the screen. Kind 0 has a frame, 1 has none, 2 is printed and hangs still.
@@ -65,9 +73,13 @@ export class Screens {
       fragmentShader: `${SHOW} void main() {
         vec3 c; bool print = vAbout.y > 1.5; float id = floor(vAbout.x + .5), w = max(length(dFdx(vAt)), length(dFdy(vAt))) * .8;   // rounded: a varying is never quite whole, and the dice below would fall differently in every pixel
         if (vAbout.z > .5 && vAbout.z < 1.5) c = vec3(.012, .013, .015) * (1. + 4. * uDay);
+        else if (vAbout.z > 2.5) { vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); c = vec3(.30, .305, .31) * (.7 + .5 * fract(vAbout.x * .37)) * mix(.12, .34 + .22 * n.y + .62 * max(dot(n, uSunWay), 0.), uDay); }   // posts and struts
         else if (vAbout.z > .5) {   // the back of a screen: cabinets in a frame of steel, and a gangway for every other row of them
           vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); vec2 i = floor(vAt / 1.92); float post = strip(vAt.x, 1.92, .12, w), beam = strip(vAt.y, 1.92, .10, w), way = strip(vAt.y - 1.92, 3.84, .20, w), up = fract(vAt.y / 3.84 - .5);
           c = vec3(.066, .069, .074) * (.72 + .56 * die(i + vAbout.x)); c = mix(c, vec3(.19, .195, .20), max(post, beam) * .85); c = mix(c, vec3(.30, .30, .29), way) * (1. - .38 * smoothstep(.62, .97, up) * (1. - way)); c *= mix(.16, .62 + .60 * max(dot(n, uSunWay), 0.), uDay);
+        }
+        else if (vAbout.y > 2.5) {   // the sign of a shop on its posts, lit from inside at night
+          vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); c = film(panels(id, vAt, vSize, w) * mix(.82, .40 + .62 * max(dot(n, uSunWay), 0.), uDay));
         }
         else if (print) {   // paper or cloth: the sun lights it by day, a row of lamps along its foot at night
           vec3 n = normalize(cross(dFdx(vRay), dFdy(vRay))); vec2 e = min(vAt, vSize - vAt); c = advert(id * 3., vAt, vSize, 3. + id * 7., w); c = mix(vec3(.80, .79, .76), c, smoothstep(.10, .10 + max(w, .01), min(e.x, e.y))) * .82;
@@ -85,7 +97,7 @@ export class Screens {
       }` })); m.position.set(x, 0, -y); this.object.add(m); this.mesh = m; this.glow(rows, ...box).catch(e => console.warn('No light from the screens', e));
   }
   /** Signs all over the city. */
-  hang(boards) { const b = hung(boards, .4), all = this.boards = new THREE.Mesh(b.g, this.mesh.material); all.position.set(b.x, 0, -b.y); this.object.add(all); }
+  hang(boards) { const b = hung(boards, .4), all = this.boards = new THREE.Mesh(b.g, this.mesh.material); all.position.set(b.x, 0, -b.y); this.object.add(all); if (!this.small) listed().then(v => { this.city = new CitySigns(this.mesh.material, v.boards); this.object.add(this.city.object); this.changed = true; }).catch(e => console.warn('The city\'s signs did not load', e)); }
   /** The light the screens throw on the ground; it brightens what is there. */
   async glow(rows, ...box) {
     const { data, n, m, box: [x0, y0, x1, y1] } = await made('glow', rows, ...box);
@@ -101,6 +113,6 @@ export class Screens {
   }
   update(camera, on, ms) {
     const h = camera.position.y, d = Math.hypot(camera.position.x - this.x, camera.position.z + this.y), here = d < 9000, all = !!this.boards && h < (this.small ? 700 : 2600); this.object.visible = on && (here || all); if (!this.object.visible) return;
-    this.now.value = ms / 1000 % 4200; if (!this.asked && (d < 7000 || all)) { this.asked = true; this.draw(this.small ? 1024 : 2048); } const lit = !!this.map.value; this.mesh.visible = lit && here; if (this.pool) this.pool.visible = d < 2500 && h < 1500; if (this.shine) this.shine.visible = this.pool.visible; if (this.boards) this.boards.visible = lit && all;
+    this.now.value = ms / 1000 % 4200; if (!this.asked && (d < 7000 || all)) { this.asked = true; this.draw(this.small ? 1024 : 2048); } const lit = !!this.map.value; this.mesh.visible = lit && here; if (this.pool) this.pool.visible = d < 2500 && h < 1500; if (this.shine) this.shine.visible = this.pool.visible; if (this.boards) this.boards.visible = lit && all; if (this.city) { this.city.object.visible = lit && all; if (lit && all) this.city.update(camera.position); }
   }
 }

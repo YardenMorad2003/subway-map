@@ -100,7 +100,7 @@ const LOOK = `${HEAD} uniform sampler2D uArt;
     if (i.x < 0. || i.x > 10. || i.y < 0. || i.y > 4.) return vec3(.0); float at = floor(i.x / 4.); int x = int(i.x - at * 4.), y = int(i.y); if (x > 2) return vec3(0.); float n = mod(route, 128.); int d = at < .5 ? route > 127.5 ? 10 : 11 : at < 1.5 ? int(floor(n / 10.)) % 10 : int(mod(n, 10.));
     int glyph = d == 0 ? 31599 : d == 1 ? 11415 : d == 2 ? 29671 : d == 3 ? 29647 : d == 4 ? 23497 : d == 5 ? 31183 : d == 6 ? 31215 : d == 7 ? 29257 : d == 8 ? 31727 : d == 9 ? 31695 : d == 10 ? 24429 : 27566;
     float on = float(glyph >> (y * 3 + 2 - x) & 1); vec2 f = fract(g) - .5; return vec3(1., .52, .06) * on * mix(1. - smoothstep(.30, .48, length(f)), .62, clamp(fine / cell * 1.4, 0., 1.)); }
-  vec3 reflected(vec3 r, float rough);
+  vec3 reflected(vec3 r, float rough); vec3 mirrorAt(vec3 p, vec3 r, float rough);
   /** Where one looks when the painted sheet lies some metres behind the surface, as the mirrors of a lamp do. It stays within the lamp's own part of the sheet. */
   vec2 deeper(vec2 uv, vec3 ray, vec3 face, float deep) {
     vec3 a = dFdx(vOwn), b = dFdy(vOwn), p = cross(b, face), q = cross(face, a), way = (ray / max(-dot(ray, face), .3) + face) * deep; float k = dot(a, p); if (abs(k) < 1e-12) return uv;
@@ -166,7 +166,7 @@ export function carMaterial(m, uniforms, place) {
       .replace('#include <opaque_fragment>', `
         if (night > 0.) glow += base * vec3(1., .66, .34) * night * (.045 + .15 * max(vFace.y, 0.));   // what the street's lamps give, from above
         { vec3 r = reflect(ray, face); float some = clamp((mirror + (1. - mirror) * edge * .92) * shine, 0., 1.) * mix(.30, 1., light), sunny = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) / max(dot(diffuseColor.rgb, vec3(.6)), .003), 0., 1.);
-          outgoingLight = mix(outgoingLight + seen, reflected(outward(r), rough), some); float hit = max(dot(r, inward(uSunWay)), 0.);
+          outgoingLight = mix(outgoingLight + seen, mirrorAt(cameraPosition + outward(vRay), outward(r), rough), some); float hit = max(dot(r, inward(uSunWay)), 0.);
           outgoingLight += shine * sunny * uDay * vec3(1., .94, .84) * (3.2 * pow(hit, 700.) + (made == ${OF.GLASS} ? 0. : .16 * pow(hit, 22.))); }
         outgoingLight += glow;
         #include <opaque_fragment>`);

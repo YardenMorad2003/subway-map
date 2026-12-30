@@ -152,6 +152,7 @@ export class Bridges {
   async highways() {
     fetch(this.base + 'flows.json').then(r => r.json()).then(v => this.flow.learn(v)).catch(e => console.warn('No traffic counts for the highways', e));
     const r = await fetch(this.base + 'highways.json'); if (!r.ok) throw new Error('HTTP ' + r.status); const late = () => new Promise(r => setTimeout(r, 9000, null)), [deep, high] = await Promise.all([Promise.race([sunk, late()]), Promise.race([risen, late()])]), dip = deep || high ? (x, y, dx, dy) => (deep ? deep(x, y, dx, dy) : 0) - (high ? high(x, y, dx, dy) : 0) : null;   // how deep a highway lies in its cut (cuts.js)
+    this.dip = dip;
     const rest = pieces(); for (const [key, roads] of Object.entries(await r.json())) { await rest(); const [i, j] = key.split('_').map(Number); this.level.push({ x: i * SQUARE, y: j * SQUARE, d: 1e9, traffic: roads.map(([lanes, wide, ...p]) => { const q = []; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) q.push([(x += p[k]) / 10, (y += p[k + 1]) / 10]); const path = [], ox = i * SQUARE, oy = j * SQUARE;
       for (let k = 0; k < q.length; k++) { const [X, Y] = q[k], [px, py] = q[max(0, k - 1)], [nx, ny] = q[min(q.length - 1, k + 1)];
         if (dip && k) { const n = Math.ceil(hypot(X - px, Y - py) / 12); for (let t = 1; t < n; t++) { const u = px + (X - px) * t / n, v = py + (Y - py) * t / n; path.push(u, v, -dip(ox + u, oy + v, X - px, Y - py)); } }

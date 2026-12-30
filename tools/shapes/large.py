@@ -7,7 +7,7 @@ Both can run again: a roof that has its steps already is left alone.
 
 The laser scan of 2017 (Jersey City and Hoboken: 2014) is laid over the roofs as the map shows them. Where it lies more than 1.2 m above or below a level roof, that part becomes a level of its own, cut along the lines in which the building's walls run.
 Only parts of 30 square metres and more, wider than 2.4 m, whose height most of the scan's points share within 0.9 m: so a sloping roof stays what it was, instead of becoming stairs. Left out are houses younger than the scan, those that don't agree with it, and stadiums and terminals, which are drawn by hand (BY_HAND, with some that were rebuilt since).
-large.json: "drawn" has for each building its place and [height as drawn, how much higher (or lower), rings], rings as steps from corner to corner in 0.1 m, "low" names the sunken parts whose outer walls come down with them, "vault" (only the drill hall of the 13th Regiment Armory, put in by hand from the scan) an arched roof; "houses" has rows as in steps.json.
+large.json: "drawn" has for each building its place and [height as drawn, how much higher (or lower), rings], rings as steps from corner to corner in 0.1 m, "low" names the sunken parts whose outer walls come down with them; "houses" has rows as in steps.json.
 """
 import json
 import os
@@ -42,13 +42,13 @@ def polygons(g): return [q for q in shapely.get_parts(shapely.make_valid(g)) if 
 
 def drawn(site):
     from fold import unfolded
-    d = json.load(open(f'{site}/icons.json')); v, at = unfolded(d).astype(float), 0
+    d = json.load(open(f'{site}/icons.json')); v, at = unfolded(d).astype(float), 0; sloped = json.load(open(HERE + '/../icons/steep.json'))   # these have their real slopes from steep.py
     for name, x, y, _, count in d['list']:
         faces, z = [], defaultdict(float)
         for _ in range(count):
             n = int(v[at + 1]); p = v[at + 2:at + 2 + 3 * n].reshape(-1, 3) / 20; at += 2 + 3 * n; faces.append(p)
             if np.ptp(p[:, 2]) < .3 and p[0, 2] > 3: z[round(p[:, 2].mean(), 1)] += shapely.Polygon(p[:, :2]).area
-        if z and max(z.values()) >= SHEET and not BY_HAND.search(name): yield 'drawn', name, (x, y), faces, None
+        if z and max(z.values()) >= SHEET and not BY_HAND.search(name) and name not in sloped: yield 'drawn', name, (x, y), faces, None
 
 
 def houses(site):
@@ -234,8 +234,8 @@ def drop(faces, cuts, level):
     return faces
 
 
-def recut(faces, parts, styles, low=(), vault=None):
-    """faces: [(style, corners)] of a building; the same with its roofs in steps. low: the numbers of the parts whose outer walls come down with them. vault: [turn in degrees, from, to, [across, height], ...], an arched roof over the part that was sunk for it."""
+def recut(faces, parts, styles, low=()):
+    """faces: [(style, corners)] of a building; the same with its roofs in steps. low: the numbers of the parts whose outer walls come down with them."""
     area = defaultdict(float)
     for s, p in faces:
         if s and styles[s][2] != 3 and np.ptp(p[:, 2]) > 2: area[s] += np.ptp(p[:, 2]) * np.hypot(*np.ptp(p[:, :2], axis=0))
@@ -271,10 +271,6 @@ def recut(faces, parts, styles, low=(), vault=None):
                 if d < 0 and not other and not any(abs(level[i][1] - z) < .3 for i in tree.query(shapely.Point(m), 'within')): continue   # at the edge of the building its own wall stands there
                 lo, hi = sorted((foot, top))
                 if hi - lo > .2 and (top > foot or not other): new.append((main if hi - lo > 6 and s else wall, np.array([(*a, lo), (*b, lo), (*b, hi), (*a, hi)] if top > foot else [(*b, lo), (*a, lo), (*a, hi), (*b, hi)])))
-    if vault:
-        a = np.radians(vault[0]); R = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]); at = lambda u, v, z: (*(np.array([u, v]) @ R), z); u, w, line = vault[1], vault[2], vault[3:]
-        for (v, z), (v_, z_) in zip(line, line[1:]):
-            new.append((0, np.array([at(u, v, z), at(w, v, z), at(w, v_, z_), at(u, v_, z_)]))); e = line[0][1] - .1; new += [(wall, np.array([at(w, v, e), at(w, v_, e), at(w, v_, z_), at(w, v, z)])), (wall, np.array([at(u, v_, e), at(u, v, e), at(u, v, z), at(u, v_, z_)]))]
     return faces + new
 
 
@@ -284,7 +280,7 @@ def stepped(all_):
     held = json.load(open(FILE))['drawn'] if os.path.exists(FILE) else {}; n = 0
     for b in all_:
         r = held.get(b.name)
-        if r and np.hypot(b.x - r['at'][0], b.y - r['at'][1]) < 1 and (f := recut(b.faces, r['parts'], STYLES, r['low'], r.get('vault'))): b.faces = f; n += 1
+        if r and np.hypot(b.x - r['at'][0], b.y - r['at'][1]) < 1 and (f := recut(b.faces, r['parts'], STYLES, r['low'])): b.faces = f; n += 1
     print(n, 'large roofs have their steps')
 
 
@@ -298,7 +294,7 @@ def icons(site):
             out.append(v[begin:at]); rows.append([name, x, y, high, count]); continue
         faces = []
         for _ in range(count): n = int(v[at + 1]); faces.append((int(v[at]), v[at + 2:at + 2 + 3 * n].reshape(-1, 3) / 20)); at += 2 + 3 * n
-        new = recut(faces, r['parts'], d['styles'], r['low'], r.get('vault')) if np.hypot(x - r['at'][0], y - r['at'][1]) < 1 else None
+        new = recut(faces, r['parts'], d['styles'], r['low']) if np.hypot(x - r['at'][0], y - r['at'][1]) < 1 else None
         if not new: out.append(v[begin:at]); rows.append([name, x, y, high, count]); continue
         out.append(np.concatenate([np.r_[s, len(p), np.round(p * 20).astype(int).ravel()] for s, p in new]).astype(np.int16)); rows.append([name, x, y, high, len(new)]); done.append((x, y, r['parts'])); high_ = max(p[:, 2].max() for _, p in new); rows[-1][3] = round(float(high_), 1)
     d['list'] = rows; d['faces'] = folded(np.concatenate(out), rows); json.dump(d, open(path, 'w'), separators=(',', ':'), ensure_ascii=False); print(len(done), 'large roofs of drawn buildings have their steps'); settled(site, done)
@@ -330,7 +326,7 @@ if __name__ == '__main__':
     if what == 'icons': icons(site)
     elif what == 'houses': import steps; print(steps.put(site, json.load(open(FILE))['houses']), 'large houses of d/ have their steps')
     else:
-        todo = [t for t in (*drawn(site), *houses(site)) if not only or only[0].lower() in t[1].lower()]; threads = ThreadPoolExecutor(24); old = json.load(open(FILE)) if os.path.exists(FILE) and only else dict(drawn={k: r for k, r in json.load(open(FILE))['drawn'].items() if 'vault' in r} if os.path.exists(FILE) else {}, houses=[]); skip = years([t[4][:2] if t[4] else t[2] for t in todo]) >= YOUNG; print(len(todo), 'large roofs,', int(skip.sum()), 'younger than the scan', flush=True); n = 0
+        todo = [t for t in (*drawn(site), *houses(site)) if not only or only[0].lower() in t[1].lower()]; threads = ThreadPoolExecutor(24); old = json.load(open(FILE)) if os.path.exists(FILE) and only else dict(drawn={}, houses=[]); skip = years([t[4][:2] if t[4] else t[2] for t in todo]) >= YOUNG; print(len(todo), 'large roofs,', int(skip.sum()), 'younger than the scan', flush=True); n = 0
         def one(t):
             try: return t, measured(t, threads)
             except Exception as e: print(t[1], repr(e)[:200], flush=True); return t, None
@@ -338,6 +334,6 @@ if __name__ == '__main__':
             for t, r in work.map(one, [t for t, s in zip(todo, skip) if not s]):
                 if not r: continue
                 r, flat = r; n += 1; print(f"{t[1][:50]:50s} {t[2]} agrees {r['was']} -> {r['now']}, {len(r['parts'])} parts", flush=True)
-                if t[0] == 'drawn': r.pop('more'); old['drawn'][t[1]] = r if 'vault' not in old['drawn'].get(t[1], {}) else old['drawn'][t[1]]
+                if t[0] == 'drawn': r.pop('more'); old['drawn'][t[1]] = r
                 else: old['houses'].append(house(r, flat))
         json.dump(old, open(FILE, 'w'), separators=(',', ':'), ensure_ascii=False); print(n, 'roofs with steps,', os.path.getsize(FILE) // 1024, 'KB')

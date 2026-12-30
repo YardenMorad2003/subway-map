@@ -5,6 +5,7 @@
 export const WINDOWS = `
   float towerKey = 0.;   // a number of its own for each drawn building, 0 to 1
   float downtown = 0.;   // 1 for the towers of icons.js: they mirror stone and glass, not brick houses
+  float rounded = 0.; float roundHere(vec3 p); vec3 around(vec3 p, vec3 r, float blur);   // how far a pane shows the real surroundings (light.js)
   vec3 reflected(vec3 r, float rough); uniform vec3 uSunTint, uSkyTint;   // see light.js and sky.js
   /** 0 on the street, 1 for somebody who looks down on the houses. */
   float aloft() { return smoothstep(50., 150., cameraPosition.y) * uReal; }
@@ -33,7 +34,8 @@ export const WINDOWS = `
   }
   /** What glass on a wall reflects in a direction: the surroundings from light.js, moved up or down as they look from this height, and close by the houses across the street, 20 m away, in the same colours and the same light as in open-sky.js, so that windows and cars mirror one street. */
   vec3 mirrored(vec3 r) {
-    float high_ = max(aloft(), distant()); if (high_ > .99) return overlooked(r);
+    rounded = roundHere(vWall); if (rounded > .995) return around(vWall, r, 0.);   // what really stands there, see mirror.js; the rest of this function is made up, for where that picture is missing
+    float high_ = max(aloft(), distant()); if (high_ > .99) return mix(overlooked(r), around(vWall, r, 0.), rounded);
     float across = max(abs(dot(r, facing)), .1), rise = vWall.y + r.y / across * 20.; vec3 c = reflected(vec3(r.x, clamp((rise - cameraPosition.y) / 20. * across, -1., 3.), r.z), 0.); float day = mix(.05, 1., uDay);
     { float far_ = smoothstep(120., 350., distance(vWall, cameraPosition)) * uReal; if (far_ > 0. && r.y > -.02) { float rim = outline(r); c = mix(c, uHaze * .40 * mix(.05, 1., uDay), far_ * smoothstep(.006, -.006, r.y - rim) * smoothstep(0., .01, rim)); } }
     if (near > 0.) {   // the houses across the street, 20 m away
@@ -42,7 +44,7 @@ export const WINDOWS = `
       wall = mix(wall, mix(vec3(.05), uHaze * .5, smoothstep(6., 22., y)), pane * .8) * (1. + .5 * inside(.17, .25, g.y, .03)); wall *= 1. - .55 * smoothstep(9., 1., y + 3. * sin(x * .9) + 2. * sin(x * 2.3 + 1.));   // darker low down, where trees and cars stand
       vec3 open_ = reflected(vec3(r.x, max(r.y, .32), r.z), 0.); c = mix(c, mix(mix(vec3(.10, .10, .105) * day, wall, smoothstep(-.4, .1, y)), open_, smoothstep(-.3, .3, y - 10. - 16. * a * a)), near * smoothstep(.10, .25, across));
     }
-    return high_ > 0. ? mix(c, overlooked(r), high_) : c;
+    if (high_ > 0.) c = mix(c, overlooked(r), high_); return rounded > 0. ? mix(c, around(vWall, r, 0.), rounded) : c;
   }
   /** The paint of a building's window frames. */
   vec3 framePaint() {
