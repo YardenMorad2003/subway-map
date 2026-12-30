@@ -1,0 +1,56 @@
+// A finer picture when the camera rests, as a photograph has it: every picture is then taken with the camera shifted by a part of a pixel, and all of them are added up. Edges, windows and leaves far away stop being stairs and dots. While anything moves the camera nothing here runs, and phones never load it.
+//
+// What moves by itself (trains, cars, people, boats) must stay out of the sum, or it would leave a smear. Such materials are given to goes() of picture.js. While the camera rests they write a 0 into the picture's fourth number, its alpha, which nobody sees; there the newest picture is shown as it is. Everything else that changes, a shadow passing or a house arriving, is noticed by its colour: a sum that no longer lies between the colours now found around it is given up.
+import * as THREE from 'three';
+import { moving } from './picture.js';
+import { light } from './light.js';
+
+const NONE = [0, 0], PLACES = 32, MOST = 64, WAIT = 250;   // different shifts; how many pictures count at most; milliseconds of rest before it starts
+const halton = (i, base) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); } return r; };
+const SHIFTS = Array.from({ length: PLACES }, (_, i) => i ? [halton(i, 2) - .5, halton(i, 3) - .5].map(v => v * .9) : [0, 0]);   // the first is not shifted, so nothing jumps when it starts
+const quad = (uniforms, fragmentShader) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms, vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader });
+export class Finer {
+  constructor(renderer) {
+    const gl = renderer.getContext(); Object.assign(this, { renderer, count: 0, since: 0, on: false, trial: false, slow: false, late: 0, used: 0, was: new Float32Array(35) });
+    this.able = !!gl.getContextAttributes()?.alpha && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+    this.add = quad({ uNow: { value: null }, uOld: { value: null }, uFresh: { value: 1 } }, `precision highp float; uniform highp sampler2D uNow, uOld; uniform float uFresh; out vec4 sum;
+      void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); if (now.a < .99) { sum = vec4(now.rgb, 0.); return; }
+        vec3 low = now.rgb, top = low; for (int i = 0; i < 9; i++) if (i != 4) { vec3 c = texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb; low = min(low, c); top = max(top, c); }
+        vec3 off = max(low - old.rgb, old.rgb - top); float n = uFresh > .5 ? 0. : old.a, far = max(off.r, max(off.g, off.b)); if (far > .05) n *= mix(.92, .3, smoothstep(.05, .22, far));   // a line thinner than a pixel is missing in some pictures: that is little, a passing shadow is much
+        n = min(n + 1., ${MOST}.); sum = vec4(n < 1.5 ? now.rgb : mix(old.rgb, now.rgb, 1. / n), n);
+      }`);
+    this.show = quad({ uSum: { value: null } }, `precision highp float; uniform highp sampler2D uSum; out vec4 seen;
+      void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uSum, 0) - 1; vec4 c = texelFetch(uSum, p, 0); vec3 low = c.rgb, top = low, all = vec3(0.); float n = c.a;
+        for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSum, clamp(p + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), end), 0); low = min(low, q.rgb); top = max(top, q.rgb); all += q.rgb; n = min(n, q.a); }
+        seen = vec4(clamp(c.rgb + .55 * smoothstep(1., 12., n) * (c.rgb - all * .25), low - .02, top + .02), 1.);   // adding up softens a little, this takes it back
+      }`);
+    this.scene = new THREE.Scene(); this.eye = new THREE.Camera(); this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.sheet.frustumCulled = false; this.scene.add(this.sheet); this.scene.matrixWorldAutoUpdate = false;
+  }
+  /** Lets go of the memory. */
+  drop() { this.now?.dispose(); this.sums?.forEach(t => t.dispose()); this.now = this.sums = null; this.count = 0; }
+  /** Before drawing. `may`: whether the look is one that gets this; `ms` the time; `D` how far away the camera is; `force`: a single picture is wanted, all at once, so nothing is added up (unless `trial` is set, for test pictures). Shifts the camera's picture if it is at rest. */
+  before(camera, may, ms, force, D) {
+    const { was } = this, canvas = this.renderer.domElement, a = camera.matrixWorld.elements, b = camera.projectionMatrix.elements; let same = was[32] === canvas.width && was[33] === canvas.height;
+    for (let i = 0; i < 16; i++) { if (was[i] !== Math.fround(a[i]) || was[i + 16] !== Math.fround(b[i])) same = false; was[i] = a[i]; was[i + 16] = b[i]; } was[32] = canvas.width; was[33] = canvas.height;
+    if (!same) this.since = ms; this.on = this.able && may && (this.trial || !this.slow && !force && same && ms - this.since > WAIT); if (!same || !this.on) this.count = 0;
+    if (this.on && !this.trial) { this.late = this.count && ms - this.used > 110 ? this.late + 1 : 0; if (this.late > 8) { this.slow = true; this.on = false; this.count = 0; } }   // where nine such pictures in a row take that long, this device is spared from now on
+    if (!this.on) { if (this.sums && ms - this.since > 0 && ms - this.used > 20000) this.drop(); return; }
+    this.used = ms; this.kept = [b[8], b[9]]; const n = this.count, [now, flat] = [n, n && n * 11 + 3].map(k => { const [x, y] = SHIFTS[k % PLACES]; return [2 * x / canvas.width, 2 * y / canvas.height]; }); b[8] += now[0]; b[9] += now[1]; this.flat = flat; this.back = now; this.D = D; this.mark(false);   // flat: for the picture of the flat things that hills.js lays over the ground
+  }
+  /** Things on the move leave their mark from now on, or no longer. */
+  mark(on) {
+    const back = this.on ? this.back : NONE; light.uStill.value.set(back); for (const { m, within, still } of moving) { const goes = this.on && this.D < within; m.blendDstAlpha = on && goes ? THREE.ZeroFactor : THREE.OneFactor; still?.value.set(goes ? back : NONE); }
+  }
+  /** After drawing: adds the picture to the sum and shows that instead. */
+  after(camera) {
+    if (!this.on) return; this.on = false; this.mark(false); this.on = true; const b = camera.projectionMatrix.elements; [b[8], b[9]] = this.kept;
+    const r = this.renderer, w = this.was[32], h = this.was[33], { calls, triangles } = r.info.render, auto = r.autoClear, info = r.info.autoReset;
+    if (this.now?.image.width !== w || this.now.image.height !== h) { this.drop(); this.now = new THREE.FramebufferTexture(w, h); this.sums = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); }
+    r.copyFramebufferToTexture(this.now); r.autoClear = false; r.info.autoReset = false; const [old, sum] = this.sums; this.sums.reverse();
+    Object.assign(this.add.uniforms, { uNow: { value: this.now }, uOld: { value: old.texture }, uFresh: { value: this.count ? 0 : 1 } }); this.sheet.material = this.add; r.setRenderTarget(sum); r.render(this.scene, this.eye);
+    this.show.uniforms.uSum.value = sum.texture; this.sheet.material = this.show; r.setRenderTarget(null); r.render(this.scene, this.eye); this.count++;
+    r.autoClear = auto; r.info.autoReset = info; Object.assign(r.info.render, { calls, triangles });
+  }
+}

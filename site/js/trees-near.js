@@ -8,6 +8,7 @@
 import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 import { inTurn } from './unpack.js';
 import { AROUND, geometry, made } from './maker.js';
 import { aside, there } from './ready.js';
@@ -49,7 +50,7 @@ export const READ = `vec3 readLeaf(vec3 t) { float y = dot(t, vec3(.299, .587, .
 /** Dimmer and bluer after dark, and warm where a street light is near. */
 export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .42) * .16 * vLamp * (1. - uDay); diffuseColor.rgb *= mix(vec3(.2, .24, .34) * (1. + .8 * aloft()), vec3(1.), uDay);';
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
-export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
+export const SHADE = '#define LEAFY\n' + THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
 /** Sunlight that shines through the leaves towards you. */
 export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft()); reflectedLight.indirectDiffuse *= 1. + .3 * aloft();`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
@@ -99,9 +100,9 @@ export class NearTrees {
         fragmentShader: 'varying vec2 vAt; varying float vFade; void main() { float r = length(vAt), dark = .40 * exp(-r * r * 7.) + .22 * (1. - smoothstep(.0, 1., r)); dark *= smoothstep(.12, .42, r); gl_FragColor = vec4(vec3(.12), vFade * dark); }' })), tris: 2, n: 0, room: 0 }; this.feet.mesh.frustumCulled = false; this.feet.mesh.renderOrder = 3.5; this.object.add(this.feet.mesh); }
   }
   paint() {
-    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const still = { value: new Float32Array(2) }; goes(mat, 200, still);   // in the street their leaves are seen to sway, from the air not
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
+      Object.assign(s.uniforms, { uStill: still, uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 tree, leaf, face; attribute vec3 hub; uniform float uSize, uFull, uWind, uFall; uniform vec2 uFar; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; uniform vec3 uSunWay; ${KINDS.shape}`).replace('#include <begin_vertex>', `
         int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid = middle(sort, big), foot = max(mid - big * uKind[sort].y * build(own).y, .4), top = mid + big * uKind[sort].y * build(own).y, a = own * 61.; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));

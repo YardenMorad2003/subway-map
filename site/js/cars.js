@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { SUNK } from './street-shapes.js';
 import { MODELS } from './car-shapes.js';
+import { goes } from './picture.js';
 import { art, carMaterial } from './car-paint.js';
 import { made } from './maker.js';
 import { once } from './bytes.js';
@@ -49,7 +50,7 @@ const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc:
 /** The lists for one crowd of cars. `place` is the shader code of those that move (see carMaterial); without it they stand where their `spot` says. */
 export class Fleet {
   constructor(uniforms, small, place) {
-    this.small = small; this.place = place; this.object = new THREE.Group(); this.models = []; this.faces = 0; this.missing = false; this.paint = carMaterial(new THREE.MeshLambertMaterial({ ...solid }), uniforms, place); this.cast = carMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms, place);
+    this.small = small; this.place = place; this.object = new THREE.Group(); this.models = []; this.faces = 0; this.missing = false; this.paint = carMaterial(new THREE.MeshLambertMaterial({ ...solid }), uniforms, place); if (place) goes(this.paint); this.cast = carMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms, place);
   }
   /** Give back everything the graphics card holds. */
   rest() { for (const own of this.models) if (own) for (const m of own) if (m) { this.object.remove(m); m.geometry.dispose(); } this.models = []; this.late = []; }

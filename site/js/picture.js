@@ -1,7 +1,8 @@
 // How the realistic look is developed, as a camera would: a film's curve of tones, the exposure, light scattered in the lens, slightly darker corners.
 //
 // All of it happens inside the shaders of what is drawn, never in an extra pass over the screen. So it costs next to nothing, and lines, labels and layers, which do not call film(), keep their exact colours.
-import { MathUtils } from 'three';
+import { MathUtils, CustomBlending, OneFactor, ZeroFactor } from 'three';
+import { small } from './small.js';
 
 const vec = (...v) => ({ value: new Float32Array(v) }), { smoothstep } = MathUtils;
 /** uFilm: exposure, how far the look is switched on, how much darker the corners are, light scattered in the lens when the sun is in view. uFrame: one over the size of the picture in pixels, how much one looks from above by day, 0 to 1, and how much one stands in a street in the shade by day. */
@@ -26,4 +27,12 @@ let glare = 0, dim = 0;
 export function develop(amount, D, day, up, seen, shaded, dt, canvas) {
   const street = 1 - smoothstep(D, 60, 420), low = 1 - smoothstep(up, .02, .30), dusk = smoothstep(up, -.15, -.07) * (1 - smoothstep(up, -.07, .04)), ease = Math.min(1, dt * 2); glare += ((seen ? 1 : 0) - glare) * ease; dim += (shaded - dim) * ease;   // like an eye, the camera takes a moment to get used to shade; where part of the street is in the sun, it goes by the sunny part, and an evening should look like one
   camera.uFilm.value.set([1.02 + (.30 + .10 * smoothstep(up, .04, .36)) * day * (1 - street) + day * street * (-.01 + (1.65 - 1.1 * low) * dim * Math.sqrt(Math.min(dim, 1))) + .10 * (1 - day) + .7 * dusk, amount, .17 * street, glare * street * day]); camera.uFrame.value.set([1 / canvas.width, 1 / canvas.height, day * (1 - street), day * street * Math.max(Math.min(dim, 1), .45)]);   // a street in the sun gets some of that curve too: in photographs its darks are as deep
+}
+
+/** The materials of what moves by itself: trains, cars, people, boats. While the camera rests, finer.js adds up many pictures, and these stay out of the sum. Each with the distance of the camera up to which that holds, and with its own number to take back the shift of the picture, if it has one. */
+export const moving = [];
+/** For such a material: it looks as before, and leaves the picture's alpha alone until finer.js says otherwise. Only for opaque ones, and for those with their own way of blending. GOES: see light.js. With `within`, for leaves in the wind, it only counts as moving from closer than that. */
+export function goes(m, within = Infinity, still = null) {
+  if (small) return m; m.defines = { ...m.defines, GOES: '' }; if (m.blending !== CustomBlending) Object.assign(m, { blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor });
+  m.blendSrcAlpha = ZeroFactor; m.blendDstAlpha = OneFactor; moving.push({ m, within, still }); return m;
 }
