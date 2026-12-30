@@ -19,7 +19,7 @@ const LEVELS = SMALL
   : [{ size: 62.5, n: 8, below: 480, skip: .42, from: 0, live: 20, to: .45 }, { size: 125, n: 12, below: 1300, skip: .85, from: 0, live: 19 }, { size: 250, n: 12, below: 2800, skip: 2.5, from: 0, live: 18 }, { size: 500, n: 8, below: 5600, skip: 60, from: 0, live: 17, zoom: 16 }, { size: 2000, n: 11, below: 26000, skip: 420, from: 1, zoom: 14 }, { size: 8000, n: 7, below: 150000, skip: 1800, from: 2 }];   // towards the horizon a pixel covers a long strip of ground: it is the strip's length that `skip` looks at, while the graphics card reads several places along it
 const ROWS = LEVELS.map((l, i) => LEVELS.slice(0, i).reduce((t, v) => t + v.n, 0)), LAST = LEVELS.length, float = v => Number.isInteger(v) ? v + '.' : String(v);
 
-/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. */
+/** Shader code: photo(place, dx, dy) is the colour of the ground there, for a place in the scene's x and z. photoOfRoof() is the same for a roof, without the green that a coarse photo smears over it. */
 export const PHOTO = `
   uniform sampler2D ${LEVELS.map((l, i) => 'uP' + i).join(', ')}, uP${LAST}; uniform highp sampler2D uSlots; uniform float uReal, uMute, uDay;
   ${ABOVE}
@@ -29,12 +29,14 @@ export const PHOTO = `
     float k = 1. / (size * n), part = left * e.z * (1. - smoothstep(skip * .6, skip, px)); c += part * textureGrad(tiles, w * k, dx * k, dy * k).rgb; left -= part; finely += part * e.w;
   }
   float crisply = 0.;   // how much of the last colour came from photos finer than half a metre to a pixel
+  float roughly = 0.;   // how much of it came from the sheets that are there first, with 4 m and more to a pixel: there the green of the yards lies on the roofs beside them
   vec3 photo(vec2 w, vec2 dx, vec2 dy) {   // the sharpest first; what lies under a level that covers all is not read. Our own photos are a little brighter than the live ones
     float px = max(length(dx), length(dy)), k = 1. / ${WHOLE.size}., crisp = 1. - .35 * above(), left = 1.; finely = 0.; dx *= crisp; dy *= crisp; vec3 c = vec3(0.);
-    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}`).join('\n    ')}
+    ${LEVELS.map((l, i) => `${l.live || !LEVELS[i - 1]?.live ? '' : 'left *= .95; '}level(c, left, uP${i}, ${ROWS[i]}, ${float(l.n)}, ${float(l.size)}, ${float(l.skip)}, w, dx, dy, px);${l.live === 19 ? ' crisply = 1. - left;' : ''}${!l.from && LEVELS[i + 1]?.from ? ' roughly = left;' : ''}`).join('\n    ')}
     if (left >= .004) c += left * textureGrad(uP${LAST}, (w - vec2(${WHOLE.x}., ${WHOLE.z}.)) * k, dx * k, dy * k).rgb;
     c = pow(c, vec3(2.2)); return mix(c, vec3(dot(c, vec3(.3, .59, .11))) * mix(.55, .42, uDay) + mix(.10, .30, uDay), uMute);
-  }`;
+  }
+  vec3 photoOfRoof(vec2 w, vec2 dx, vec2 dy) { vec3 c = photo(w, dx, dy); c.g = mix(c.g, min(c.g, (c.r + c.b) * .505), roughly); return c; }`;
 
 const SEEN = new THREE.Frustum(), VIEW = new THREE.Matrix4(), HOUSES = new THREE.Box3();
 
