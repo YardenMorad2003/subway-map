@@ -2,6 +2,7 @@
 // Shapes: street-shapes.js; oil, patches, manholes and the like: road-wear.js. Data: site/data/g/ and pave.json (tools/streets), from the city's own drawings of its roads and sidewalks. Where a line runs between two curbs is worked out; patches, cracks and stains are made up.
 //
 // The road is an opening in the ground through which the curbs of its far side show, so the order of drawing is enough: sidewalks first, then roads, their paint, curbs, and ramps last.
+import { late } from './ready.js';
 import * as THREE from 'three';
 import { floored, shared } from './railway.js';
 import { barriers, boards, dim as dimThings, mailboxes, poles, rails } from './suburb-things.js';
@@ -186,7 +187,7 @@ export class Streets {
   }
   /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lines and lanes that the packed streets lack; without the files all is asphalt and concrete. */
   set most(share) { spareYards(share); spareGrounds(share); }
-  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; return Object.assign(all, { more, drives }); }); }
+  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; this.counts = drives?.cars; return Object.assign(all, { more, drives }); }); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
@@ -216,7 +217,7 @@ export class Streets {
       if (sub && !this.small && this.yards?.has(`${Math.floor(i / 6)}_${Math.floor(j / 6)}`)) yardFile(this.base, i, j).then(b => { if (!b || c.dead) return; for (const m of yards(b)) { m.position.set(i * CELL, 0, -j * CELL); m.visible = false; Object.assign(m.userData, { near: 900, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); } });   /* fences, hedges and sheds behind the houses of the suburbs */
       for (let t = 0; v.poles && t < 16; t++) { const own = []; let last = false; for (let q = 0; q < v.poles.length; q += 4) { const here = Math.min(3, Math.max(0, Math.floor(v.poles[q] / 500))) + 4 * Math.min(3, Math.max(0, Math.floor(v.poles[q + 1] / 500))) === t; if (here || last && v.poles[q + 3]) own.push(v.poles[q], v.poles[q + 1], v.poles[q + 2], last ? v.poles[q + 3] : 0); last = here; } const [m, l] = poles(own) || []; for (const [o, near] of [[m, 420], [l, 190]]) if (o) { o.position.set(i * CELL, 0, -j * CELL); Object.assign(o.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(o); this.object.add(o); } }   /* wooden poles and their wires in the suburbs, by quarter kilometre */
       for (const [m, near] of [[v.walls?.length ? barriers(v.walls) : null, 1500], [v.rails?.length ? rails(v.rails) : null, 600], ...(v.boards?.length ? boards(v.boards) || [] : []).map(m => [m, 900])]) if (m) { m.position.set(i * CELL, 0, -j * CELL); Object.assign(m.userData, { near, flat: false, q: -1, whole: false, kept: true }); c.meshes.push(m); this.object.add(m); }   // the barrier in the middle of highways, the green boards at exits
-      c.wait = { along: v.along, ways: v.ways }; c.come = this.changed = true;
+      c.wait = { along: v.along, ways: v.ways }; c.come = late.turn + 1; this.changed = true;
     }).catch(e => { console.warn('Streets did not load', e); this.cells.delete(id); }); return c;
   }
 }

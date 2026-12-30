@@ -6,7 +6,7 @@ const { streets } = await import(root + 'js/street-shapes.js'), { unzip } = awai
 const late = JSON.parse(fs.readFileSync(new URL('data/drives.json', root)));   // the streets that drives.mjs gave lanes
 const packed = async (d, i, j) => { const f = new URL(`data/${d}/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, root); if (!fs.existsSync(f)) return null; const t = JSON.parse(fs.readFileSync(f))[`${i}_${j}`]; return t && unzip(t); };
 async function world(x, y) {
-  const lanes = { cells: new Map(), stops: late.stops }, things = { cells: new Map() }, reach = 600;
+  const lanes = { cells: new Map(), stops: late.stops, counts: late.cars }, things = { cells: new Map() }, reach = 600;
   for (let i = Math.floor((x - reach) / 2000); i <= Math.floor((x + reach) / 2000); i++) for (let j = Math.floor((y - reach) / 2000); j <= Math.floor((y + reach) / 2000); j++) {
     const g = await packed('g', i, j), o = await packed('o', i, j); let along = []; if (g) { const v = streets(g, { drives: late[`${i}_${j}`], stops: late.stops[`${i}_${j}`] }); lanes.cells.set(i + '_' + j, { ways: v.ways }); along = v.along; }
     if (o) { const c = { i, j, n: 0 }; Things.prototype.fill.call({ unlight() {}, was: {}, glow: { attributes: { position: null } }, lights: { add() {}, remove() {} }, gleam: null, unlight() {} }, c, o, along); things.cells.set(i + '_' + j, c); }
