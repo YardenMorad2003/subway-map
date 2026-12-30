@@ -26,6 +26,9 @@ export async function there(renderer, all) { const gl = renderer.getContext(); w
 /** Something to draw that has only corners, for aside(). */
 export const blank = () => new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)));
 
+/** Which picture this is. What was held back in the last one carries its number as `late`. */
+export const late = { turn: 0 };
+
 export class Ready {
   /** `instead` says which material may stand in for another until that one can be used. */
   constructor(renderer, camera, scene, instead = new Map()) { Object.assign(this, { renderer, camera, scene, instead }); this.known = new WeakMap(); this.open = new Set(); this.held = []; this.gone = this.lack = 0; this.minor = new Set(); this.dark = []; this.thrown = new Map(); this.dim = false; this.unseen = () => []; this.sent = new WeakSet(); this.room = this.queue = this.spent = this.at = 0; this.line = new Set(); this.turn = new Map(); this.holds = false; this.view = new THREE.Frustum(); this.mix = new THREE.Matrix4(); }
@@ -70,15 +73,15 @@ export class Ready {
   other(o, m) { while (m = this.instead.get(m)) if (this.has(o, m)) return m; return null; }
   /** `rush`: behind the loading screen nobody sees a picture stutter, so all shapes may go to the graphics card at once and all programs be ordered (main.js).
    *  Before each picture. `gone` counts what had to be left out, `queue` how much of that only waits for its turn, `lack` how much has no program yet and is not among the `minor` things, which may appear a moment later than all else. Some groups choose what to show while the places of all things are worked out, so that comes first, and only once. `shadows`: a shadow map is drawn with this picture; `dim` then says whether some things have to throw theirs later. `unseen` lists things that a shadow map may show even where the picture itself does not. */
-  hold(shadows) {
+  hold(shadows) { late.turn++;
     this.holds = true; this.scene.updateMatrixWorld(); this.scene.matrixWorldAutoUpdate = false; this.gone = this.queue = this.lack = 0; this.spent = 0; const now = performance.now(), slow = Math.max(1, Math.min(3, (now - this.at) / 100)); this.at = now; this.turns(this.rush ? Infinity : ROOM * slow); if (!this.collected) settle(this.renderer.getContext(), 8 * slow); this.collected = false; this.view.setFromProjectionMatrix(this.mix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)); if (shadows) this.dim = false;
     const cast = o => { const m = o.material; if (m && o.castShadow && o.layers.mask && !this.casts(o)) { o.castShadow = false; this.dark.push(o); this.dim = true; } };
     if (shadows) for (const o of this.unseen()) if (o) cast(o);
     const visit = (o, minor) => {
       if (o.visible === false) return; const m = o.material; minor ||= this.minor.has(o);
-      if (m && o.isMesh && o.layers.mask && !this.only && !this.fits(o)) { this.held.push(o, m, o.layers.mask); o.layers.mask = 0; this.gone++; this.queue++; if (o.castShadow) this.dim = true; }
+      if (m && o.isMesh && o.layers.mask && !this.only && !this.fits(o)) { this.held.push(o, m, o.layers.mask); o.layers.mask = 0; this.gone++; this.queue++; o.late = late.turn; if (o.castShadow) this.dim = true; }
       else if (Array.isArray(m)) { let bad = 0; for (const g of o.geometry.groups) { const k = g.materialIndex; if (g.count && m[k] && !(bad >> k & 1) && !this.has(o, m[k])) bad |= 1 << k; } if (bad) { this.held.push(o, m, -1); o.material = m.map((n, k) => bad >> k & 1 ? this.other(o, n) : n); } }
-      else if (m && m.visible && o.layers.mask && !this.has(o, m)) { const n = this.other(o, m); this.held.push(o, m, o.layers.mask); if (n) o.material = n; else { o.layers.mask = 0; this.gone++; if (!minor) this.lack++; } }
+      else if (m && m.visible && o.layers.mask && !this.has(o, m)) { const n = this.other(o, m); this.held.push(o, m, o.layers.mask); if (n) o.material = n; else { o.layers.mask = 0; o.late = late.turn; this.gone++; if (!minor) this.lack++; } }
       if (shadows) cast(o);
       for (const c of o.children) visit(c, minor);
     }; visit(this.scene, false);

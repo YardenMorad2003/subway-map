@@ -41,7 +41,7 @@ def nth(n): n = int(n); return f"{n}{'TH' if 10 <= n % 100 <= 20 else {1: 'ST', 
 
 def said(name, kind, boro):
     """What the sign says, and a smaller second line or ''. None: this entry gets no sign."""
-    t = re.sub(r'\s+', ' ', name.upper().replace('–', '-')).strip()
+    t = re.sub(r'\s+', ' ', name.upper().replace('–', '-')).strip().replace('ADLEPHI', 'ADELPHI')   # the city's list has a slip there
     if kind == 0:
         t = re.sub(r'\b(P\.S\.|I\.S\.|J\.H\.S\.|M\.S\.|P\.S\./I\.S\.|P\.S\./M\.S\.) ?[KMQXR]?0*(\d+)[KMQXR]?\b', r'\1 \2', t); t = re.split(r' ?[:(]| - ', t)[0].strip(' -,')
         if 'HOME INSTRUCTION' in t or len(t) < 4: return None
@@ -117,12 +117,12 @@ def on_house(ring, street, x, y, want=None):
     return p0, p1, math.degrees(math.atan2(nrm[1], nrm[0])) % 360
 
 
-WORSHIP = r'Church|Cathedral|Synagogue|Temple|Chapel|Mosque|Basilica|Meeting House|Shul|Masjid|Tabernacle'
-NOT = r'(Church|Chapel|Cathedral|Temple) (Street|Avenue|Parkway|Place|Court)|Hotel|Hospital|School|Tower|Building|Apartments|Terminal|Theat|Library|Academy|College|Residence|Ferry|Square|Park\b|Hall\b|House\b(?<!Meeting House)|Rectory|Convent|Parish|Center|Centre|Enclave'
+WORSHIP = r'Church(?!ill)|Cathedral|Synagogue|Temple|Chapel|Mosque|Basilica|Meeting House|Shul|Masjid|Tabernacle'
+NOT = r'(Church|Chapel|Cathedral|Temple) (Street|Avenue|Parkway|Place|Court)|Hotel|Hospital|School|Tower|Building|Apartments|Terminal|Theat|Library|Academy|College|Residence|Ferry|Square|Park\b|Hall\b|House\b(?<!Meeting House)|Rectory|Convent|Parish|Center|Centre|Enclave|^St\. (Regis|Albans)$|^Church with '
 
 
 HOME = re.compile(r"\b(Apartments?|Towers?|Houses?|Court|Arms|Gardens|Terrace|Manor|Village|Condominiums?|Lofts|Residences?|Cooperative|Mews|Chambers|Dwellings|Homes)\b|^The \w")
-NOT_HOME = re.compile(r"Hotel|Inn\b|Suites|Church|Chapel|Cathedral|Synagogue|Temple|Mosque|School|Academy|Hospital|Medical|Station|Terminal|Library|Museum|College|University|Cent(er|re)|Bank|Building|Courthouse|Court House|(Supreme|County|Criminal|Family|Civil|Federal|District|Municipal) Court|Hall\b|Theat|Opera|Stadium|Arena|Mall|Market|Garage|Office|Club|Factory|Warehouse|Exchange|Custom|Fire|Police|Prison|Jail|Pier|Armory|Institute|Foundation|Society|Company|Headquarters|Studios?\b|Tower$|Plaza|Dorm|Nursing|Clinic|Shelter|Department|Store|Park\b|^The (High Line|Shed|Vessel|Cloisters|Met|Frick|Battery|Oculus|Edge|Morgan|Spiral)\b", re.I)
+NOT_HOME = re.compile(r"Hotel|Inn\b|Suites|Church(?!ill)|Chapel|Cathedral|Synagogue|Temple|Mosque|School|Academy|Hospital|Medical|Station|Terminal|Library|Museum|College|University|Cent(er|re)|Bank|Building|Courthouse|Court House|(Supreme|County|Criminal|Family|Civil|Federal|District|Municipal) Court|Hall\b|Theat|Opera|Stadium|Arena|Mall|Market|Garage|Office|Club|Factory|Warehouse|Exchange|Custom|Fire|Police|Prison|Jail|Pier|Armory|Institute|Foundation|Society|Company|Headquarters|Studios?\b|Tower$|Plaza|Dorm|Nursing|Clinic|Shelter|Department|Store|Park\b|^The (High Line|Shed|Vessel|Cloisters|Met|Frick|Battery|Oculus|Edge|Morgan|Spiral)\b", re.I)
 
 
 def home(name):

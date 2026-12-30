@@ -18,6 +18,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE + '/../signs', HERE + '/../icons', HERE + '/../windows', HERE + '/..']
 LIST = HERE + '/list.json'
+FINISHED = {(40.77265, -73.98039), (40.68969, -73.98183), (40.7088, -74.01391)}   # 50 West 66th Street, The Brook, 8 Carlisle Street: stand finished, from memory
 LOW, CRANE = 12., 24.   # metres: lower houses are left alone; from here up a tower crane
 SINCE = 2024            # houses that the list dates earlier count as finished
 
@@ -45,6 +46,7 @@ def main(a):
     site = a[0]; rows = json.load(open(LIST))['list']; all_, _ = fronts_south.read(os.path.join(site, 'icons.json')); hulls = np.array([shapely.MultiPoint(np.vstack([p[:, :2] for s, p in b.faces]) + (b.x, b.y)).convex_hull for b in all_], object); drawn = shapely.STRtree(hulls)
     houses = squares(site); rings = np.array([shapely.Polygon(r) for r, _, _ in houses], object); tree = shapely.STRtree(rings); out = []; lost = 0; used = set()
     for lat, lon, high, year in rows:
+        if (lat, lon) in FINISHED: continue
         if 0 < year < SINCE: continue   # still marked for construction in the list, but dated years ago: most stand finished today (One Clinton in Brooklyn Heights, 2019, had an orange net)
         x, y = place(lat, lon); pt = shapely.Point(x, y); i = tree.query(pt, predicate='intersects'); ring = street = None
         if len(i):

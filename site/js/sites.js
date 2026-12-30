@@ -70,7 +70,7 @@ export class Sites {
         const a = R[i], b = R[(i + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]); if (long < 1) continue; const t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], o = [t[1], -t[0]], N = [o[0], 0, -o[1]], on = s.street[i] === '1';   // o: outwards
         if (on && long > bestLong) { best = i; bestLong = long; }
         // netting round the top floors, a hand out from the wall
-        const band = Math.min(Math.max(H * .12, 4), 9), q = (c, d, up) => at(c[0] + o[0] * d, c[1] + o[1] * d, up); f.quad([q(a, .35, H - band), q(b, .35, H - band), q(b, .35, H + 1.6), q(a, .35, H + 1.6)], N, NET, NETS[Math.floor(hash(s.i, 2) * NETS.length)], spot, .8 + .12 * hash(s.i, i), long / 3, (band + 1.6) / 3);
+        const band = Math.min(Math.max(H * .12, 4), 9), q = (c, d, up) => at(c[0] + o[0] * d, c[1] + o[1] * d, up); if (H <= 60) /* a tower steps in on its way up, and netting along the outline of its foot hung in the air round its top (The Brook, job 259) */ f.quad([q(a, .35, H - band), q(b, .35, H - band), q(b, .35, H + 1.6), q(a, .35, H + 1.6)], N, NET, NETS[Math.floor(hash(s.i, 2) * NETS.length)], spot, .8 + .12 * hash(s.i, i), long / 3, (band + 1.6) / 3);
         // the board fence along the street, with a gate's width left out in the longest stretch
         if (on && long > 3 && !this.small) f.quad([q(a, 2.1, 0), q(b, 2.1, 0), q(b, 2.1, 2.4), q(a, 2.1, 2.4)], N, BOARDS, GREEN, spot, 1, long / 2.4, 1);
       }
