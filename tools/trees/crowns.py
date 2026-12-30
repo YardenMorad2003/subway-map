@@ -195,7 +195,7 @@ def bare(R, k):
     import cv2
     import laspy
     from scipy.ndimage import median_filter, minimum_filter
-    i, j = map(int, k.split('_')); a, b = R.merc(i * CELL - RIM, j * CELL - RIM), R.merc((i + 1) * CELL + RIM, (j + 1) * CELL + RIM); best = None; roof = np.zeros((N, N), np.uint8)
+    i, j = map(int, k.split('_')); a, b = R.merc(i * CELL - RIM, j * CELL - RIM), R.merc((i + 1) * CELL + RIM, (j + 1) * CELL + RIM); best = None; roof = np.zeros((N, N), np.uint8); met = np.zeros((102, 102), bool)
     for name in R.SCANS:
         c = R.ABOUT[name]['boundsConforming']
         if not (a[0] < c[3] and b[0] > c[0] and a[1] < c[4] and b[1] > c[1]): continue
@@ -205,17 +205,17 @@ def bare(R, k):
                 if not d: continue
                 l = laspy.read(io.BytesIO(d)); x, y = np.asarray(l.x), np.asarray(l.y); s = (x > a[0]) & (x < b[0]) & (y > a[1]) & (y < b[1])
                 if s.any(): P.append(np.c_[(np.degrees(x[s] / R.R) + 73.95) * 84478 - i * CELL + RIM, (np.degrees(2 * np.arctan(np.exp(y[s] / R.R)) - np.pi / 2) - 40.73) * 111049 - j * CELL + RIM, np.asarray(l.z)[s], np.asarray(l.classification)[s], np.asarray(l.return_number)[s], np.asarray(l.number_of_returns)[s]].astype(np.float32))
-        P = np.concatenate(P) if P else np.zeros((0, 6), np.float32)
-        if best is None or len(P) > 1.5 * len(best[0]): best = P, np.isin(P[:, 3], R.SCANS[name])
-        if len(P) > 6e6: break
-    if best is None or len(best[0]) < 2e5: return None
+        P = np.concatenate(P) if P else np.zeros((0, 6), np.float32); ground = np.isin(P[:, 3], R.SCANS[name]); s = (P[:, 0] >= 0) & (P[:, 1] >= 0) & (P[:, 0] < N) & (P[:, 1] < N); P, ground = P[s], ground[s]; cell = (P[:, 1] / 20).astype(int) * 102 + (P[:, 0] / 20).astype(int); fresh = ~met.ravel()[cell]   # a later scan only fills the holes of the first
+        met.ravel()[cell] = True; best = (P, ground) if best is None else (np.r_[best[0], P[fresh]], np.r_[best[1], ground[fresh]])
+        if met.mean() > .995: break
+    if best is None or len(best[0]) < 1e5: return None
     P, ground = best; s = (P[:, 0] >= 0) & (P[:, 1] >= 0) & (P[:, 0] < N) & (P[:, 1] < N) & (ground | np.isin(P[:, 3], (1, 3, 4, 5, 17))); P, ground = P[s], ground[s]
     for text in R.texts(k).values():
         bx, sh = R.houses(text); c, n = np.cos(bx[:, 4]), np.sin(bx[:, 4])
         for q in [*np.stack([np.c_[bx[:, 0] + p * bx[:, 2] * c - q * bx[:, 3] * n, bx[:, 1] + p * bx[:, 2] * n + q * bx[:, 3] * c] for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 1), *sh]: cv2.fillPoly(roof, [np.round((q + RIM) * 16).astype(np.int32)], 1, shift=4)
     low = np.full((N // 2, N // 2), 999, np.float32); np.minimum.at(low.ravel(), (P[ground, 1] // 2).astype(int) * (N // 2) + (P[ground, 0] // 2).astype(int), P[ground, 2]); dry = cv2.resize(cv2.dilate((low < 900).astype(np.uint8), np.ones((13, 13), np.uint8)), (N, N), interpolation=cv2.INTER_NEAREST); wide = 5   # no ground within 12 m: water, with ships and piers
     while (low > 900).any() and wide < 260: near = minimum_filter(low, wide); low = np.where(low > 900, near, low); wide *= 2
-    met = np.zeros((102, 102), bool); met[(P[:, 1] / 20).astype(int), (P[:, 0] / 20).astype(int)] = True; q, w = np.nonzero(roof[::3, ::3]); whole = met[q * 3 // 20, w * 3 // 20].mean() if len(q) > 200 else met.mean()   # how much of the square the scan covers, going by the houses
+    q, w = np.nonzero(roof[::3, ::3]); s = ~within(np.c_[w * 3. - RIM + i * CELL, q * 3. - RIM + j * CELL]); whole = met[q[s] * 3 // 20, w[s] * 3 // 20].mean() if s.sum() > 200 else 1.   # how much of the land outside the city the scan covers, going by the houses
     base = cv2.resize(median_filter(minimum_filter(low, 5)[::2, ::2], 5), (N, N), interpolation=cv2.INTER_LINEAR); at = P[:, 1].astype(int) * N + P[:, 0].astype(int); h = P[:, 2] - base.ravel()[at]; first = P[:, 4] == 1; count = lambda s: cv2.boxFilter(np.bincount(at[s], minlength=N * N).reshape(N, N).astype(np.float32), -1, (5, 5), normalize=False)
     many = np.maximum(count(first), 1); down = count(first & (h < 1.5)) / many; through = down + count(first & (h >= 1.5) & (P[:, 5] > 1)) / many; top = np.zeros(N * N, np.float32); s = ~ground & (h < 40); np.maximum.at(top, at[s], h[s]); top = top.reshape(N, N)
     five = np.ones((5, 5), np.uint8); inner, rim = cv2.erode(roof, five) > 0, cv2.dilate(roof, five) > 0; leaf = np.where((dry > 0) & (top > 2.5) & (top < 38) & (through > np.where(inner, .35, np.where(rim, .7, .22))), top, 0).astype(np.float32); three = np.ones((3, 3), np.uint8)
@@ -223,13 +223,21 @@ def bare(R, k):
     return leaf, base.astype(np.float32), (P[:, 0], P[:, 1], P[:, 2], np.where(ground, 2, 1).astype(np.uint8)), down, whole
 
 
-def beyond(got, k, city):
+def within(P, city=[]):
+    """Which places are in the five boroughs, by the outline in suburb-trees.js."""
+    import re
+    if not city: city.append(np.array(re.search(r'const CITY = \[([^\]]+)\]', open(os.path.join(HERE, '../../site/js/suburb-trees.js')).read())[1].split(','), float).reshape(-1, 2))
+    inside = np.zeros(len(P), bool)
+    for (ax, ay), (bx, by) in zip(city[0], np.roll(city[0], 1, 0)):
+        if ay != by: inside ^= ((ay > P[:, 1]) != (by > P[:, 1])) & (P[:, 0] < ax + (bx - ax) * (P[:, 1] - ay) / (by - ay))
+    return inside
+
+
+def beyond(got, k):
     """The trees of a square outside the city, for its file. Measured: place, height, width, foot, and from how little light came down to the ground in March that some are evergreen. Made up: the other kinds, by size."""
     i, j = map(int, k.split('_')); new, light = got['new'].astype(float), got['light']; new[:, 4] += .35   # bare twigs then, leaves in summer
     high, half = new[:, 2], new[:, 4]; s = (high < most(half)) & ((high > 4) | (half > 2.4)) & (half > 1.3)
-    P = new[:, :2] + (i * CELL, j * CELL); inside, C, D = np.zeros(len(P), bool), city, np.roll(city, 1, 0)
-    for (ax, ay), (bx, by) in zip(C, D):
-        if ay != by: inside ^= ((ay > P[:, 1]) != (by > P[:, 1])) & (P[:, 0] < ax + (bx - ax) * (P[:, 1] - ay) / (by - ay))
+    P = new[:, :2] + (i * CELL, j * CELL); inside = within(P)
     for a, b, c, d in DOCKS: s &= ~((P[:, 0] > a) & (P[:, 0] < c) & (P[:, 1] > b) & (P[:, 1] < d))
     s &= ~inside; new, light, high = new[s], light[s], high[s]; luck = (np.sin(new[:, 0] * 12.9898 + new[:, 1] * 78.233) * 43758.5453) % 1; sort = np.select([(light < .18) & (high > 6) & (new[:, 4] > 1.8) & (new[:, 4] < 4.8) & (high > 2.2 * new[:, 4]), high > 16, high > 9], [6, LARGE[(luck * len(LARGE)).astype(int)], MIDDLE[(luck * len(MIDDLE)).astype(int)]], SMALL[(luck * len(SMALL)).astype(int)])
     X, Y = (np.clip(np.floor(new[:, c] / STEP), 0, 4095).astype(np.int64) for c in (0, 1)); zero = np.zeros(len(new)); return trees(X, Y, sort << 4 | coded(sort, new[:, 2], new[:, 3], new[:, 4], zero, zero))
@@ -326,10 +334,9 @@ if __name__ == '__main__':
             if d['whole'] > .97: all_[f'{k}/new'] = np.round(d['new'] * 10).astype(np.uint16); all_[f'{k}/light'] = np.round(d['light'] * 100).astype(np.uint8)
         np.savez_compressed(rest[1], **all_); print(len(all_) // 2, 'squares', os.path.getsize(rest[1]) // 1000, 'KB')
     if what == 'put-outside':
-        import re
-        d = np.load(rest[0]); site = rest[1]; os.makedirs(f'{site}/z', exist_ok=True); line = re.search(r'const CITY = \[([^\]]+)\]', open(os.path.join(HERE, '../../site/js/suburb-trees.js')).read())[1]; city = np.array(line.split(','), float).reshape(-1, 2); files = {}; n = 0
+        d = np.load(rest[0]); site = rest[1]; os.makedirs(f'{site}/z', exist_ok=True); files = {}; n = 0
         for k in sorted({k.split('/')[0] for k in d.files}):
-            i, j = map(int, k.split('_')); text = beyond({'new': d[f'{k}/new'] / 10, 'light': d[f'{k}/light'] / 100}, k, city); files.setdefault(f'{i // 2}_{j // 2}', {})[k] = text; n += len(felled(text)[0])
+            i, j = map(int, k.split('_')); text = beyond({'new': d[f'{k}/new'] / 10, 'light': d[f'{k}/light'] / 100}, k); files.setdefault(f'{i // 2}_{j // 2}', {})[k] = text; n += len(felled(text)[0])
         for f in glob.glob(f'{site}/z/*.json'): os.remove(f)
         size = 0
         for f, v in files.items(): t = json.dumps(v, separators=(',', ':')); open(f'{site}/z/{f}.json', 'w').write(t); size += len(t)
