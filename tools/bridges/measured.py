@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Puts New Jersey's raised highways and ramps at their measured heights, with the banks they run on. Before, beyond.mjs guessed every height, and a highway on a bank lay flat on the ground.
 
-usage: python3 tools/bridges/measured.py TEAM/raised-277/jersey.npz site/data      (after beyond.mjs, highways.mjs and junctions.py, before rails.py and posts.py; half a minute; safe to run again)
+usage: python3 tools/bridges/measured.py TEAM/raised-277/jersey.npz site/data      (after beyond.mjs, highways.mjs, junctions.py and tools/hills/cliffs.py, before rails.py and posts.py; half a minute; safe to run again)
 
 jersey.npz is what tools/bridges/survey.py read off the federal laser scans of 2014 and 2017 (USGS 3DEP, public domain) along the lanes of raised.json and highways.json: every 6 m the height of the road above the sea, how much of it the survey
 calls ground (a bank) and not a bridge, how far a bridge's deck reaches to both sides; and the height of the ground in cells of 8 m around the lanes.
 Measured: heights of decks, ramps and banks, the shape of the banks, the width of bridges, the decks of the Pulaski Skyway's and the Newark Bay Bridge's river spans. From OpenStreetMap as before: where the lanes run and how many there are.
 Made up: how high the bridge is that opened after the scans (YOUNG below); the shoulders on banks, where pillars stand, walls, lamps; and a ramp whose far end hangs in the air, because the street it joins lies on the flat ground here, comes down to it over its last metres.
 
-Rewritten: raised.json (squares with a measured lane; `banks`: the ground of the banks, a net of 8 m) and, in highways.json, the lanes that are raised now or were so by mistake."""
+Rewritten: raised.json (squares with a measured lane; `banks`: the ground of the banks, a net of 8 m) and, in highways.json, the lanes that are raised now or were so by mistake; cliffs.bin is made level under highways."""
 import base64
 import glob
 import json
@@ -239,6 +239,15 @@ for (i, j), v in nets.items():
                 x, y = x + di * (TILE // CELL), y + dj * (TILE // CELL)
                 if x <= TILE // CELL and y <= TILE // CELL: a[x, y] = h
     c = zlib.compressobj(9, zlib.DEFLATED, -15); banks[f'{i}_{j}'] = base64.b64encode(c.compress(np.diff(a.astype(np.int16), axis=1, prepend=0).astype(np.uint8).tobytes()) + c.flush()).decode()
+# ---- cliffs.bin (tools/hills/cliffs.py) adds steep ground to the smooth one, and took the sides of banks for cliffs: everything on them would be lifted twice. It stays level under highways and banks, and beside them grows no faster than it goes sideways
+def level(name):
+    if not os.path.exists(name): return 0, 0
+    b = open(name, 'rb').read(); e = b.index(b'\n'); head = json.loads(b[:e]); side, step, tiles = head['side'], head['step'], np.array(head['tiles']); n, m = len(tiles), side // step + 1; raw = np.frombuffer(zlib.decompress(b[e + 1:], -15), np.uint8); low = raw[:2 * n * m * m].reshape(n, 2, m, m).astype(np.uint16); kind = raw[2 * n * m * m:].reshape(n, m, m)
+    v = (low[:, 0] | low[:, 1] << 8).view(np.int16).astype(np.int64); v[:, :, 0] = np.cumsum(v[:, :, 0], 1); every = np.cumsum(v, 2); by = np.flatnonzero(cKDTree(all_[:, :2]).query((tiles + .5) * side + head['from'], distance_upper_bound=side)[0] < side); v = every[by]; tiles_ = tiles; tiles = tiles[by]; a, c = np.meshgrid(np.arange(m) * step, np.arange(m) * step); at = np.stack([tiles[:, None, None, 0] * side + head['from'][0] + a, tiles[:, None, None, 1] * side + head['from'][1] + c], -1).reshape(-1, 2).astype(float)
+    d, k = cKDTree(all_[:, :2]).query(at, k=16, distance_upper_bound=60); ok = np.isfinite(d); q = all_[np.where(ok, k, 0)]; s = (at[:, None, 0] - q[..., 0]) * q[..., 2] + (at[:, None, 1] - q[..., 1]) * q[..., 3]; o = np.abs((at[:, None, 1] - q[..., 1]) * q[..., 2] - (at[:, None, 0] - q[..., 0]) * q[..., 3]); free = np.where(ok, np.hypot(np.maximum(0, np.abs(s) - 6), o) - q[..., 5] - 3, 1e4).min(1)
+    free = np.minimum(free, cKDTree(p[z > .15]).query(at, distance_upper_bound=60)[0] - 6); most = np.where(np.isfinite(free), np.maximum(0, free) * 4, 1e5).reshape(v.shape); changed = int((np.abs(v) > most).sum()); new = every; new[by] = np.clip(v, -most, most).astype(np.int64); tiles = tiles_; keep = np.abs(new).reshape(n, -1).max(1) > 1; new, kind, head['tiles'] = new[keep], kind[keep], tiles[keep].tolist()
+    w = new.copy(); w[:, :, 1:] -= new[:, :, :-1]; w[:, 1:, 0] -= new[:, :-1, 0]; w = w.astype(np.int16).view(np.uint16); c = zlib.compressobj(9, zlib.DEFLATED, -15); open(name, 'wb').write(json.dumps(head, separators=(',', ':')).encode() + b'\n' + c.compress(np.stack([w & 255, w >> 8], 1).astype(np.uint8).tobytes() + kind.tobytes()) + c.flush()); return changed, n - int(keep.sum())
+flatter = level(f'{site}/cliffs.bin')
 # ---- pillars: under a bridge every 34 m, every 48 m where it is high; none on a road, a track or in the way of a street's lanes
 low_ = [(shapely.LineString(np.c_[R.xy][a:b]), float(R.wide[a:b].max()) / 2 + 1.6, R, a) for R in ROADS for a, b in runs(R.kind != 9) if b - a > 1]; S = shapely.STRtree([v[0] for v in low_]); rows = 0
 land = [np.cumsum(np.array(r, float).reshape(-1, 2), 0) / 10 for v in json.load(open(f'{site}/base.json'))['land'] for r in (v if isinstance(v[0], list) else [v])[:1]]; land = shapely.STRtree(shapely.make_valid(np.array([shapely.Polygon(r) for r in land if len(r) > 3], object)))
@@ -281,4 +290,4 @@ for k, v in highways.items():
         else: keep.append(l)
     highways[k] = keep + flat.pop(k, [])
 highways.update(flat); open(f'{site}/highways.json', 'w').write(json.dumps(highways, separators=(',', ':')))
-print(f'{opened} times a bank was opened for a street; {len(new)} squares written, {left} left as they were, {rows} rows of pillars, {len(banks)} squares with banks ({sum(map(len, banks.values())) // 1024} KB), raised.json {len(text) // 1024} KB; {gone} ground lanes taken out')
+print(f'{opened} times a bank was opened for a street; {len(new)} squares written, {left} left as they were, {rows} rows of pillars, {len(banks)} squares with banks ({sum(map(len, banks.values())) // 1024} KB), raised.json {len(text) // 1024} KB; {gone} ground lanes taken out; cliffs.bin: {flatter[0]} places level now, {flatter[1]} squares gone')
