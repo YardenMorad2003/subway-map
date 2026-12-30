@@ -108,11 +108,15 @@ export class CornerSigns {
     const file = `${Math.floor(c.i / 6)}_${Math.floor(c.j / 6)}`, out = !this.small && this.out !== null && (this.out ||= fetch(this.base + 'w/index.json').then(r => r.ok ? r.json() : null).then(v => new Set(v?.signs || []))).then(have => { if (!have.has(file)) return null; let p = this.outs.get(file); if (!p) { p = fetch(`${this.base}w/s_${file}.json`).then(r => r.json()).then(async v => ({ book: await open(v), cells: v.cells })); p.catch(() => this.outs.delete(file)); this.outs.set(file, p); if (this.outs.size > 4) this.outs.delete(this.outs.keys().next().value); } return p; }); if (out) out.catch(() => { if (!this.outs.size) this.out = undefined; });   // the suburbs: tools/suburbs/signs.py, a file for 6 x 6 squares
     Promise.all([city, west, out]).then(([a, w, o]) => { const b = [w, o].flatMap(w => w && w.cells[k] ? unpack(w.cells[k], w.book) : []); if (a.length + b.length) this.fill(c, [...a, ...b]); }).catch(() => setTimeout(() => this.cells.delete(k), 5000)); return c;
   }
-  /** Sort a square's poles by patch, so that those near the camera are found at once. */
+  /** Sort a square's poles by patch, so that those near the camera are found at once. What hangs on them is worked out by near(), when somebody comes: a square has up to 8,000 signs. */
   fill(c, list) {
     const patch = v => Math.min(SIDE - 1, Math.floor(v / PATCH)); c.patches = Array.from({ length: SIDE * SIDE }, () => []);
-    for (const pole of list) { const [high, signs] = hang(pole); c.patches[patch(pole[0]) * SIDE + patch(pole[1])].push({ x: pole[0] + c.i * CELL, z: -pole[1] - c.j * CELL, kind: pole[2], high, signs: signs.map(([face, arrow, turn, y, along, out]) => { const [w, h] = size(face); return { face, key: face + '\n' + arrow, arrow, turn, y, along, out, w: w * INCH / 2, h: h * INCH / 2, both: NAMES.includes(face[0]) || face[0] === 'u', rule: RULES.includes(face[0]) }; }) }); }
+    for (const pole of list) c.patches[patch(pole[0]) * SIDE + patch(pole[1])].push(pole); c.hung = new Map();
     this.was.x = 1e9; this.changed = true;
+  }
+  /** The poles of a patch with everything that hangs on them. */
+  near(c, k) {
+    let v = c.hung.get(k); if (!v) c.hung.set(k, v = { used: 0, poles: c.patches[k].map(pole => { const [high, signs] = hang(pole); return { x: pole[0] + c.i * CELL, z: -pole[1] - c.j * CELL, kind: pole[2], high, signs: signs.map(([face, arrow, turn, y, along, out]) => { const [w, h] = size(face); return { face, key: face + '\n' + arrow, arrow, turn, y, along, out, w: w * INCH / 2, h: h * INCH / 2, both: NAMES.includes(face[0]) || face[0] === 'u', rule: RULES.includes(face[0]) }; }) }; }) }); v.used = this.clock; return v.poles;
   }
 
   /** Write the lists of what the camera sees, if it has moved or turned enough to matter. */
@@ -123,8 +127,8 @@ export class CornerSigns {
     for (const c of this.cells.values()) {
       if (!c.patches) continue; const x = p.x - c.i * CELL, y = -p.z - c.j * CELL, lo = v => Math.max(0, Math.floor((v - far) / PATCH)), hi = v => Math.min(SIDE - 1, Math.floor((v + far) / PATCH));
       for (let a = lo(x); a <= hi(x); a++) for (let b = lo(y); b <= hi(y); b++) {
-        const list = c.patches[a * SIDE + b]; if (!list.length || !sees((c.i + (a + .5) / SIDE) * CELL, -(c.j + (b + .5) / SIDE) * CELL, 78)) continue;
-        for (const q of list) {
+        const k = a * SIDE + b; if (!c.patches[k].length || !sees((c.i + (a + .5) / SIDE) * CELL, -(c.j + (b + .5) / SIDE) * CELL, 78)) continue;
+        for (const q of this.near(c, k)) {
           const d = Math.hypot(q.x - p.x, p.y, q.z - p.z); if (d > far || !sees(q.x, q.z, 5)) continue; const fade = Math.min(1, (far - d) / (far * .15)), x = q.x - ox, z = q.z - oz, rules = Math.min(1, (near - d) / (near * .15)); let any = false;
           for (const s of q.signs) {
             const seen = s.rule ? rules : fade; if (seen <= 0 || n >= MOST) continue; any = true; const o = n++ * 4; this.spot[o] = x; this.spot[o + 1] = s.y; this.spot[o + 2] = z; this.spot[o + 3] = s.turn; this.spread[o] = s.w; this.spread[o + 1] = s.h; this.spread[o + 2] = s.along; this.spread[o + 3] = Math.round(s.out * 1000) + .98 * Math.max(.02, seen);
@@ -134,6 +138,7 @@ export class CornerSigns {
         }
       }
     }
+    for (const c of this.cells.values()) if (c.hung) for (const [k, v] of c.hung) if (v.used < this.clock - 40) c.hung.delete(k);
     read.sort((a, b) => a[0] - b[0]); this.waiting = []; this.shown = [];
     for (const [, o, key, dull, both] of read) { const f = this.face(key) || dull && this.face(dull); this.slot.fill(0, o, o + 4); if (f) this.point(o, f, both); }
     const send = (g, name, n) => { const a = g.attributes[name]; a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; };
