@@ -8,6 +8,7 @@
 import { behind } from './hidden.js';
 import * as THREE from 'three';
 import { shared } from './railway.js';
+import { goes } from './picture.js';
 import { inTurn } from './unpack.js';
 import { AROUND, geometry, made } from './maker.js';
 import { aside, there } from './ready.js';
@@ -41,9 +42,11 @@ export const KINDS = {
     vec3 crowned(int sort, float big, float own) { vec3 k = uKind[sort] * big; int c = int(crown + .5); if ((c & 15) == 0) { vec2 b = build(own); return vec3(k.x * b.x, k.y * b.y, k.z + 1.2); }
       float top = k.y + k.z + 1.2, foot = top * float(c >> 4 & 15) * .044; return vec3(k.x * .5 * pow(1.1, float((c & 15) - 1)), (top - foot) * .5, (top + foot) * .5); }
     /** From the air a wood is deep and a little dusty, with trees of olive among those of a dark, cool green. */
+    const vec3 AIR[8] = vec3[8](vec3(1.20, 1.10, .86), vec3(1.12, 1.03, .96), vec3(.80, .88, .86), vec3(1., 1.10, .80), vec3(.92, 1., .96), vec3(.93, .92, .90), vec3(.86, .80, .66), vec3(1.04, .96, 1.));   // how each kind differs from the others from above, made up after how they are known: honey locusts light and yellowish, planes pale olive, pears and lindens dark, firs dark
+    vec3 rare(int sort, float own) { float r = fract(own * 131.); return sort == ${NEEDLE} ? vec3(1.) : r < (sort == 7 ? .05 : .003) ? vec3(1.62, .36, 1.05) : r < .10 ? vec3(1.) : r < .12 ? vec3(1.32, 1.10, .74) : vec3(1.); }   // made up: dark red leaves on one tree in 300, more often among cherries and plums, and one in 50 turning yellow
     vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(), f = fract(own * 47.);
       vec3 tone = f < .32 ? vec3(.60, .72, .80) : f < .50 ? vec3(.80, .84, .60) : f < .76 ? vec3(.63, .81, .84) : f < .97 ? vec3(.70, .92, .68) : vec3(.86, .94, .72);   /* made up: dark and cool, olive, bluish, fresh green, and now and then a yellower one */
-      c = mix(c, c * tone * 1.12, .45); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), tone * 1.02, .8), up) : c; }
+      c = mix(c, c * tone * 1.12, .45) * rare(sort, own); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), mix(tone, vec3(.78, .86, .74), .35) * 1.02, .8) * AIR[sort], up) : c; }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
@@ -56,7 +59,7 @@ export const READ = `vec3 readLeaf(vec3 t) { float y = dot(t, vec3(.299, .587, .
 /** Dimmer and bluer after dark, and warm where a street light is near. */
 export const NIGHT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .42) * .16 * vLamp * (1. - uDay); diffuseColor.rgb *= mix(vec3(.2, .24, .34) * (1. + .8 * aloft()), vec3(1.), uDay);';
 /** One look at the shadow map instead of five: leaves hide the difference, and a dense crown is drawn several times over. */
-export const SHADE = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
+export const SHADE = '#define LEAFY\n' + THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \([^;]*vogelDiskSample[^;]*;/, 'shadow = mix( texture( shadowMap, shadowCoord.xyz ), 1., .38 * aloft() );');
 /** Sunlight that shines through the leaves towards you. */
 export const THROUGH = depth => `float against = max(dot(-geometryViewDir, directLight.direction), 0.); reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(.40, .42, .17) * ${depth} * (.45 * max(-dot(normal, directLight.direction), 0.) + .08 + against * against * against * .40) * (1. - .8 * aloft()); reflectedLight.indirectDiffuse *= 1. + .3 * aloft();`;
 // The far cards show small pictures of these models: from three heights, in radians, and two sides. A picture holds how light the leaves are, the way they face, and their cover.
@@ -106,9 +109,9 @@ export class NearTrees {
         fragmentShader: 'varying vec2 vAt; varying float vFade; void main() { float r = length(vAt), dark = .40 * exp(-r * r * 7.) + .22 * (1. - smoothstep(.0, 1., r)); dark *= smoothstep(.12, .42, r); gl_FragColor = vec4(vec3(.12), vFade * dark); }' })), tris: 2, n: 0, room: 0 }; this.feet.mesh.frustumCulled = false; this.feet.mesh.renderOrder = 3.5; this.object.add(this.feet.mesh); }
   }
   paint() {
-    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    const mat = this.material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); const still = { value: new Float32Array(2) }; goes(mat, 200, still);   // in the street their leaves are seen to sway, from the air not
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
+      Object.assign(s.uniforms, { uStill: still, uSize: this.trees.size, uKind: KINDS.uniform, uFar: this.far, uFull: this.full, uWind: this.wind, uLeaves: this.sheet, uDay: shared.uDay, uFall: shared.uFall, uSunWay: shared.uSunWay });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 tree, leaf, face; attribute vec3 hub; uniform float uSize, uFull, uWind, uFall; uniform vec2 uFar; varying vec4 vAt; varying vec3 vTint, vTint2, vLit; varying float vFade, vSunny, vLamp, vLost, vPick; uniform vec3 uSunWay; ${KINDS.shape}`).replace('#include <begin_vertex>', `
         int sort = int(tree.w) & 7, sheet = int(leaf.z + .5); float own = fract(tree.w), lift = floor(tree.w / 8.) * .1, big = abs(tree.z) * .88 * uSize, mid, foot, top, a = own * 61.; vec3 round3 = crowned(sort, big, own); mid = round3.z; foot = max(mid - round3.y, .4); top = mid + round3.y; mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
