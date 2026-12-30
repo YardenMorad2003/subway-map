@@ -57,23 +57,24 @@ export class Mirror {
         vec3 c = photo(w, dx, dy); gl_FragColor = vec4(aired(lit(c * mix(vec3(.16, .19, .27), vec3(1.), uDay), p, vec3(0., 1., 0.)), d * t), t); }` })); this.back.frustumCulled = false; this.back.renderOrder = -1;
     // Trees: a round, ragged card each, turned to the camera.
     this.card = new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
-    this.leaves = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${flatland} attribute vec4 tree; uniform float uSize, uFall; varying vec2 vAcross; varying vec3 vAt, vPaint, vSide; varying float vOwn; ${KINDS.shape}
+    // Trees keep the distance of what is behind them: a ray that passes behind a flat card finds it in one place and misses it in the next, which gave wavy lines. So they look as if painted on the houses behind.
+    this.leaves = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: u, vertexShader: `${flatland} attribute vec4 tree; uniform float uSize, uFall; varying vec2 vAcross; varying vec3 vAt, vPaint, vSide; varying float vOwn; ${KINDS.shape}
       void main() { int sort = int(tree.w) & 7; float own = fract(tree.w), big = abs(tree.z) * .88 * uSize; vec3 mid = vec3(tree.x, middle(sort, big), tree.y) + modelMatrix[3].xyz, out_ = normalize(cameraPosition - mid), side = normalize(vec3(out_.z, 0., -out_.x) + vec3(1e-4, 0., 0.)), up = cross(out_, side);
-        vAcross = position.xy; vOwn = own; vSide = out_; vPaint = dress(sort, own, .5, autumn(sort, own, uFall).x); vAt = mid + (side * position.x * uKind[sort].x + up * position.y * uKind[sort].y) * big + out_ * big * .3; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }`,
+        vAcross = position.xy; vOwn = own; vSide = out_; vPaint = dress(sort, own, .5, autumn(sort, own, uFall).x); vAt = mid + (side * position.x * uKind[sort].x + up * position.y * uKind[sort].y) * big + out_ * big * .3; gl_Position = distance(mid, cameraPosition) < 9. + big ? vec4(0., 0., 2., 1.) : projectionMatrix * viewMatrix * vec4(vAt, 1.); }`,
       fragmentShader: `${AIR} ${OPEN} ${LIT} uniform float uDay; varying vec2 vAcross; varying vec3 vAt, vPaint, vSide; varying float vOwn; ${CLUMPED}
       void main() { float d = dot(vAcross, vAcross), lump = clumps(vAcross, vOwn); if (d > .80 + .20 * lump) discard; vec3 n = normalize(vSide * sqrt(max(1. - d, .05)) + vec3(0., vAcross.y, 0.)), ray = vAt - cameraPosition; gl_FragColor = vec4(aired(lit(vPaint * (.75 + .30 * lump) * mix(vec3(.16, .19, .27), vec3(1.), uDay), vAt, n), ray), length(ray)); }` });
     const mesh = m => { const b = blank(); b.material = m; return b; }; this.early = aside(this.renderer, this.eye, this.stage, [[mesh(this.houses), this.houses], [this.back, this.back.material], [mesh(this.leaves), this.leaves]]);
   }
   /** Before each picture and before the city chooses what it shows. `strong`: how far the realistic look is switched on; `off`: a slow computer has given this up; `busy`: this picture draws a shadow map or the water's mirror as well. */
   update(city, openSky, camera, D, strong, sun, sky, ms, dt, force, off, busy) {
-    const at = light.uRoundAt.value, p = camera.position; this.triangles = this.calls = 0; if (this.none || off || !(strong > .5) || !openSky.box || D > 9000) { this.on = Math.max(0, this.on - dt * 2); at[3] = this.on; if (this.none || !this.on) { this.key = ''; this.side = 12; } return; }
+    const at = light.uRoundAt.value; this.triangles = this.calls = 0; if (this.none || off || !(strong > .5) || !openSky.box || D > 9000) { this.on = Math.max(0, this.on - dt * 2); at[3] = this.on; if (this.none || !this.on) { this.key = ''; this.side = 12; } return; }
     if (!this.sets) this.start(city, openSky); if (!force && !this.early()) return;
-    const step = 5 + Math.max(0, p.y - 4) * .09, gone = this.at.distanceTo(p), u = this.uniforms; if (gone > step * 14) this.on = 0; at[3] = this.on = this.key ? Math.min(1, this.on + (force ? 1 : dt * 2.5)) : 0;
-    const w = v => Math.round(v * 30), key = [...light.uSunWay.value].map(w).join() + '_' + w(shared.uDay.value) + '_' + openSky.box.join() + '_' + city.near.children.length + '_' + city.icons.children.length + '_' + city.trees.cells.size;
+    const p = camera.position, step = 5 + Math.max(0, p.y - 4) * .05, gone = this.at.distanceTo(p), u = this.uniforms; if (gone > step * 20) this.on = 0; at[3] = this.on = this.key ? Math.min(1, this.on + (force ? 1 : dt * 2.5)) : 0;
+    const w = v => Math.round(v * 30), key = [...light.uSunWay.value].map(w).join() + '_' + w(shared.uDay.value) + '_' + openSky.box.join() + '_' + city.near.children.length + '_' + city.icons.children.length + '_' + city.trees.cells.size + '_' + city.icons.children.reduce((n, m) => n + (m.userData.on ? 1 : 0), 0) + '_' + city.skyline.children.reduce((n, m) => n + (m.geometry.index.array ? 0 : 1), 0);
     if (this.side > 11) { if (gone < step && key === this.key || !force && ms < this.due) return; this.side = 0; this.want = key; this.next.copy(p); u.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); u.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); const b = openSky.box; u.uBox.value.set(b[0], b[1], b[3]); }
     else if (busy && !force && !(this.waits = !this.waits)) return;
     do { this.draw(city, this.side >> 1, this.side & 1); this.side++; } while (force && this.side < 12);
-    if (this.side > 11) { this.sets.reverse(); this.at.copy(this.next); this.key = this.want; this.due = ms + (gone > step ? 500 : 2500); at.set([this.at.x, this.at.y, this.at.z]); this.renderer.properties.get(light.uRound.value).__webglTexture = this.renderer.properties.get(this.sets[0].texture).__webglTexture; if (force) at[3] = this.on = 1; }
+    if (this.side > 11) { this.sets.reverse(); this.at.copy(this.next); this.key = this.want; this.due = ms + (gone > step ? 150 : 2500); at.set([this.at.x, this.at.y, this.at.z]); this.renderer.properties.get(light.uRound.value).__webglTexture = this.renderer.properties.get(this.sets[0].texture).__webglTexture; if (force) at[3] = this.on = 1; }
   }
   /** Side k, in two pictures: first ground, sky and plain houses, then the drawn buildings, the towers far away and the trees. */
   draw(city, k, half) {
@@ -85,7 +86,7 @@ export class Mirror {
       r.setRenderTarget(target, k); if (!half) { r.clear(); s.overrideMaterial = null; s.children = [this.back]; r.render(s, e); } s.overrideMaterial = this.houses; s.children = (half ? [city.icons, city.skyline] : [city.near, city.mid]).filter(o => o.visible); r.render(s, e); s.overrideMaterial = null; s.children = half ? this.crowns(city, from) : []; if (s.children.length) r.render(s, e);
     } finally { s.children = []; s.overrideMaterial = null; r.setRenderTarget(was); r.setClearColor(colour, clear); r.autoClear = auto; r.shadowMap.autoUpdate = shade; this.triangles += r.info.render.triangles - before[0]; this.calls += r.info.render.calls - before[1]; r.info.autoReset = info; }
   }
-  /** The trees in sight of this side, near ones all, further ones thinned as the view does. */
+  /** The trees in sight of this side, near ones all, further ones thinned as the view does. One right over the camera is left out in the drawing: it would cover half the picture, and glass across the street sees past it. */
   crowns(city, from) {
     const out = []; if (!city.trees.object.visible) return out; const reach = 260 + from.y * 2.5, ball = this.ball ||= new THREE.Sphere(); let room = 40000;
     for (const c of city.trees.cells.values()) for (const p of c.parts) { const mid = p.mesh.position; ball.center.set(p.x + 250, 8, -p.y - 250); ball.radius = 370; if (!p.mesh.visible || room < 0 || Math.hypot(ball.center.x - from.x, ball.center.z - from.z) > reach + 300 || !this.view.intersectsSphere(ball)) continue;

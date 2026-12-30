@@ -61,7 +61,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
     if (uAround.x <= 0.) return mix(vec3(.10), uAir.rgb, smoothstep(-.1, .1, r.y)); vec2 p = r.xz / (abs(r.x) + abs(r.y) + abs(r.z)); if (r.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x < 0. ? -1. : 1., p.y < 0. ? -1. : 1.);
     vec3 c = textureLod(uOpen, vec2((floor(rough * 4. + .5) + .5 + p.x * uAround.w) * uAround.z, mix(uAround.y, 1., .5 + p.y * uAround.w)), 0.).rgb; return c * c * 2.; }
 ${small ? 'float roundHere(vec3 p) { return 0.; } vec3 around(vec3 p, vec3 r, float blur) { return reflected(r, min(blur * .2, 1.)); } vec3 mirrorAt(vec3 p, vec3 r, float rough) { return reflected(r, rough); }' : `  uniform samplerCube uRound; uniform vec4 uRoundAt;
-  float roundHere(vec3 p) { return uRoundAt.w <= 0. ? 0. : uRoundAt.w * (1. - smoothstep(.55, 1., distance(p, uRoundAt.xyz) / (240. + 5. * uRoundAt.y))); }
+  float roundHere(vec3 p) { return uRoundAt.w <= 0. ? 0. : uRoundAt.w * (1. - smoothstep(.55, 1., distance(p, cameraPosition) / (240. + 5. * max(cameraPosition.y, 0.)))); }
   vec3 around(vec3 p, vec3 r, float blur) {   // goes along the ray from p until it is behind what one saw in that direction from where the picture was taken, then looks closer in between
     vec3 o = p - uRoundAt.xyz; float t = .8 + .012 * length(o), from = 0., gap = 1., end = 0.;
     for (int k = 0; k < 15; k++) { vec3 q = o + r * t; float l = length(q), g = textureLod(uRound, q, 0.).a - l; if (g < -.25 - .015 * l) { end = -g; break; } from = t; gap = max(g, .01); t = t * 1.5 + .8; }

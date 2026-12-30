@@ -366,7 +366,7 @@ ${ROOF}
       const u = m.userData, list = u.lists[1], far = Math.hypot(gap(u.box, x, y), from.y * .5); list.used.length = 0; m.geometry.groups = list.used; if (!(m.visible = u.on && far < reach && sees(u.box))) continue; const rest = far > 1300 ? 'tall' : far > 500 ? 'big' : 'far';
       this.pick(u, list, 1e4, group === this.near && far < 2500, sees, -1, rest, undefined, undefined, GAP2); if (u.turned && far > 500) this.back(u, list, rest, far);
     }
-    if (!half) return; this.skyline.visible = true; this.distant(sees, SKYLINE / rough / (from.y < 40 ? 1 : 1.7), reach * 1.5); for (const m of this.icons.children) { const b = m.userData.box; m.visible = !m.userData.simple && gap(b, x, y) < reach && sees(b); if (m.visible) this.dress(m, () => true, sees, 5, Math.max(from.y < 40 ? 1 : 2, this.afar(b, rough * 1.7))); }
+    if (!half) return; this.skyline.visible = true; this.distant(sees, SKYLINE / rough / (from.y < 40 ? 1 : 1.7), reach * 1.5); for (const m of this.icons.children) { const b = m.userData.box; m.visible = !m.userData.simple && gap(b, x, y) < reach && sees(b); if (m.visible) this.dress(m, () => true, sees, 5, from.y < 45 ? this.afar(b, rough) : Math.max(2, this.afar(b, rough * 1.7))); }
   }
   /** The roofs in a square around (x, y), for open-sky.js, which looks at them from above. `step`: how many metres a pixel covers there. `rest`, `less`: which houses and how simple, as in pick() and dress(), for very wide squares. */
   above(x, y, size, step, rest = 'far', less = step > 3 ? 1 : 0) {
