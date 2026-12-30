@@ -294,7 +294,7 @@ export const FACADE = `
     if (n > 2.5 && half_ > 62. && (k == 3 || k == 4 || k == 8) && abs(floor(g.y) - last + (own3 < .3 ? 1. : own3 < .8 ? 2. : 9.)) < .5) { holes = false; wall = mix(wall * .22, vec3(.055, .058, .062), .6); }   // a floor for machines near the top of tall ones: louvres
     float body = step(floor(g.y) + .5, last) * step(k == 5 ? .6 : 1., vWall.y) * (holes ? 1. : 0.); if (below > high * .999) body = 0.;
     float who = hash(vec3(key, face + vHouse * 91.)); vec3 pan = mix(vec3(.022, .028, .034), vec3(.17, .20, .23), who * who * who);   // dark rooms, a few with the sky in them
-    float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) { float calm_ = calm(); pan = mix(vPaint * .24, vPaint * .92, mix(.10 + .42 * who * who + .42 * area, .28 + .10 * who * who + .16 * area, calm_)); }
+    float area = hash(vec3(floor(key / vec2(4., 3.)), face)); if (k == 3) { float calm_ = calm(); pan = mix(vPaint * .24, vPaint * .92, mix(.10 + .42 * who * who + .42 * area, .28 + .10 * who * who + .16 * area, calm_)); } pan = afar(pan, key, at, face, k == 3 ? 0. : 1.);
     vec3 trim = trimOf(k, wall), brick = wall; faced = 0.; storeys = foundation(tall, last, shop);
     if (vFront > .9 && at.y < foot + storeys.x * cell.y && at.y >= foot * shop || at.y > foot + (last - storeys.y) * cell.y && storeys.y > 0.) { faced = 1.; wall = trimmed(wall, trim); }   // the lowest floors, and on some the top ones, are of stone
     if (k == 1 && foot > 0. && shop < 1. && at.y < foot && fract(vSeed * 7.31) < .66 && vPaint.g / max(vPaint.r, .001) < .6 && !brownstone(k)) { faced = 2.; wall = fract(vSeed * 23.9) < .72 ? vec3(.215, .135, .098) : vec3(.42, .385, .33); }   // the low floor of a brick row house

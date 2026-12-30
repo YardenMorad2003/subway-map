@@ -306,7 +306,7 @@ def same(blocks): return [(*q[:7], 'a', 'a') for q in blocks]   # one colour for
 
 def three_times_square():
     """The Reuters building, Fox & Fowle, 2001: a curved shield of blue-grey glass toward Seventh Avenue, stone-coloured slabs behind it, a grey box for the machines and a thin fin of steel lattice at the top."""
-    glass = style('reuters', '8d9db0', '566c84', '7288a0', bay=1.52, floor=4.05, x=(.05, .95), y=(.18, .97), shine=.4, gloss=1, vary=.3); stone = style('reuters stone', 'b9ab98', '3c454c', bay=3.04, floor=4.05, x=(.16, .84), y=(.28, .84), deep=.3, gloss=.85); fin = style('reuters fin', '9da3a7', '5a6066', '8a9094', bay=3., floor=3., kind='net', every=3., thick=.12, x=(0, 1), y=(.06, 1), gloss=.1, vary=.1, night=.2); block_ = slatted('reuters block', '5d6164', .55, 1.3)
+    glass = style('reuters', 'a9b1b6', '5c6468', '8d969b', bay=1.52, floor=4.05, x=(.05, .95), y=(.18, .97), shine=.4, gloss=1, vary=.3); stone = style('reuters stone', 'b9ab98', '3c454c', bay=3.04, floor=4.05, x=(.16, .84), y=(.28, .84), deep=.3, gloss=.85); fin = style('reuters fin', '9da3a7', '5a6066', '8a9094', bay=3., floor=3., kind='net', every=3., thick=.12, x=(0, 1), y=(.06, 1), gloss=.1, vary=.1, night=.2); block_ = slatted('reuters block', '5d6164', .55, 1.3)
     return parted('3 Times Square', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) and lo < 165 else fin if tag == '#c2c4ca' or lo > 168 else block_ if tag == '#534b46' else stone if tag == '#a69885' or c[0] < -9 else glass, AREA, title='3 Times Square (Reuters Building)')
 
 
@@ -318,7 +318,7 @@ def bertelsmann():
 
 def five_times_square():
     """Ernst & Young's tower, Kohn Pedersen Fox, 2002: dark blue-grey glass cut into slanting planes like a crystal."""
-    wall = style('ts5', '7d8b93', '48626f', '5b7382', bay=1.52, floor=4.05, x=(.04, .96), y=(.2, .97), shine=.45, gloss=1, vary=.7); return parted('5 Times Square', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else wall, AREA, change=same)
+    wall = style('ts5', '6f7674', '4b5352', '565d5b', bay=1.52, floor=4.05, x=(.04, .96), y=(.2, .97), shine=.45, gloss=1, vary=.7); return parted('5 Times Square', lambda z, n, c, lo, hi, a, tag, slope: None if up(n) else wall, AREA, change=same)
 
 
 def four_times_square():
