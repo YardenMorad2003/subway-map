@@ -16,10 +16,10 @@ Needs numpy, shapely and opencv (`pip install opencv-python-headless`).
 | What | Known | Made up |
 | --- | --- | --- |
 | Swimming pools (17,793) | outline, public or private, round or not; the 66 that the photo of 2024 shows filled in are left out | tone of the water, rim, steps, which ones stand above the ground follows from their shape |
-| Parking lots (20,429) | outline; the ground in them is the city's photo of 2024, the same from which the parked cars were counted, brought to the tone of the 2016 photo by measuring 150 lots in both | nothing |
+| Parking lots (20,192) | outline; the ground in them is the city's photo of 2024, the same from which the parked cars were counted, brought to the tone of the 2016 photo by measuring 150 lots in both | nothing |
 | Billboards and signs on posts (2,022 faces) | place, length, direction, how many faces (a strip, a V, a triangle), the roof they stand on | heights and how high they hang (from the usual sizes), which ones change their picture, every picture and name (screens.js: things that do not exist). A face on a roof looks towards the nearest street: a rule, checked on 40 in the photo of 2024 |
 | Highway sign gantries and arms (2,008; 196 of them the city lists as billboards) | place, length, direction, on which road (444 on raised ones) | height above the road, size and words of the signs. Outside the city highway-things.js goes on inventing one every 900 m |
-| Pedestrian plazas (93) | outline; 13 pieces of former roadway have the colour measured in the photos of 2022 and 2024 | tables, parasols, planters, granite blocks |
+| Pedestrian plazas (93) | outline; 13 pieces of former roadway have the colour measured in the photos of 2022 and 2024 | tables, parasols, planters, granite blocks; they keep clear of trees, subway stairs, lamps, benches and carts of the map |
 | Plazas at the foot of towers (160 of 392) | which tower has one | that the open ground within 30 m of the tower is the plaza; planters, benches and tables on it |
 | Community gardens (547) | outline | beds, sheds, bowers and where they stand; the kinds were looked up in 15 gardens in the photo of 2024 |
 | Asphalt (81,390 blocks) | the city's newest mark for each block, 1 to 10 (44,324 of them from 2026) | how dark a mark looks: by eye |
