@@ -17,7 +17,7 @@ KNOWN = {'One World Trade Center': 'bluegrey', '7 World Trade Center': 'silver',
          '4 Times Square': 'green', 'Times Square Tower (7 Times Square)': 'bluegrey', '1540 Broadway (Bertelsmann Building)': 'green', '1585 Broadway (Morgan Stanley)': 'teal', 'One57': 'blue',
          'Central Park Tower': 'silver', 'Deutsche Bank Center': 'grey', '200 West Street': 'grey', 'Goldman Sachs Tower (30 Hudson Street)': 'teal', 'Bloomberg Tower': 'grey', 'Hearst Tower': 'grey',
          '30 Hudson Yards': 'grey', '10 Hudson Yards': 'grey', '15 Hudson Yards': 'silver', 'One Manhattan West': 'bluegrey', 'Two Manhattan West': 'bluegrey', 'The Spiral (66 Hudson Boulevard)': 'grey',
-         'One Court Square': 'green', '8 Spruce Street': 'silver', '1717 Broadway': 'blue', '425 Park Avenue': 'grey', 'One Manhattan Square': 'bluegrey', 'Jersey City Urby': 'grey', '99 Hudson Street': 'bluegrey'}
+         'One Penn Plaza': 'grey', 'One Court Square': 'green', '8 Spruce Street': 'silver', '1717 Broadway': 'blue', '425 Park Avenue': 'grey', 'One Manhattan Square': 'bluegrey', 'Jersey City Urby': 'grey', '99 Hudson Street': 'bluegrey'}
 LUM = np.array([.2126, .7152, .0722])
 
 
