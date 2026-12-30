@@ -4,6 +4,7 @@ usage: python3 tools/shapes/columns.py site/data      on_roofs.py calls it at it
 
 A pillar is higher than 5 m and more than 1.6 times as high as it is thin. One to three on a building are chimneys and lifts and stay; from four on they all go, with what stands on them. More than ten water tanks on one roof are trees: then everything up to 10 m wide goes.
 A heap is something else: where a roof sags or slopes a little, the laser scan left dozens of boxes of all sizes on it, higgledy-piggledy. At least 22 boxes within 15 m that cover a fifth of the roof there, 30 and more in one heap, half of them 1.5 m high or more: they all go. Rows of coolers are lower or fewer.
+Machines of the city's own list (odd angles, machines.py) always stay.
 All numbers are by eye, from pictures of forty such roofs with pillars and twenty with heaps. Works on site/data/d/ and, for the drawn buildings, on site/data/tops.json, where a building is not named: there pillars count as a forest if four stand within 20 m on the same height.
 """
 import glob
@@ -38,7 +39,7 @@ def heaps(x, y, w, d, h):
 def plain(raw):
     """A square of d/, and how many things went."""
     D = unpack(raw); T = D['T']; on, w, d, h = T[0], T[3] / 2.5, T[4] / 2.5, T[6] / 10; n = len(h); of = np.repeat(np.arange(D['B']), D['many'])
-    tall = pillars(w, d, h); tanks = np.bincount(of[d == 0], minlength=D['B']); gone = tall & (np.bincount(of[tall], minlength=D['B'])[of] > 3) | (tanks[of] > 10) & (np.where(d > 0, np.minimum(w, d), 0) < 10); gone |= heaps((D['start'][of, 0] + T[1]) / 10, (D['start'][of, 1] + T[2]) / 10, w, d, h)
+    cool = (T[5] & 1 > 0) & (d > 0); tall = pillars(w, d, h) & ~cool; tanks = np.bincount(of[d == 0], minlength=D['B']); gone = tall & (np.bincount(of[tall], minlength=D['B'])[of] > 3) | (tanks[of] > 10) & (np.where(d > 0, np.minimum(w, d), 0) < 10); gone |= heaps((D['start'][of, 0] + T[1]) / 10, (D['start'][of, 1] + T[2]) / 10, w, d, np.where(cool, .5, h)); gone &= ~cool
     if not gone.any(): return raw, 0
     lead = np.maximum.accumulate(np.where(on != STACKED, np.arange(n), 0)); gone |= gone[lead]; keep = ~gone; many = np.bincount(of[keep], minlength=D['B']); head = D['head'].copy(); head[5] = keep.sum(); at = 28 + 3 * D['B']; b = [t[keep] for t in T]
     return head.astype('<u4').tobytes() + raw[28:at] + many.astype(np.uint8).tobytes() + raw[at + D['B']:D['before']] + one(b[0]) + signed(b[1]) + signed(b[2]) + b''.join(one(v) for v in b[3:7]) + raw[D['after']:], int(gone.sum())
@@ -50,7 +51,7 @@ def drawn(raw):
     if not n: return raw, 0
     b = np.frombuffer(raw[4:], np.uint8).reshape(-1, n); z, x, y = (b[k].astype(int) | b[k + 1].astype(int) << 8 for k in (0, 2, 4)); w, d, h = b[6] / 2.5, b[7] / 2.5, b[9] / 10; tall = np.flatnonzero(pillars(w, d, h)); gone = np.zeros(n, bool)
     if len(tall) > 3: p = np.c_[x[tall], y[tall], z[tall] * 20] / 10; near = cKDTree(p).query_ball_point(p, 20); gone[tall[[len(q) > 3 for q in near]]] = True
-    gone |= heaps(x / 10, y / 10, w, d, h)
+    cool = (b[8] & 1 > 0) & (b[7] > 0); gone |= heaps(x / 10, y / 10, w, d, np.where(cool, .5, h)); gone &= ~cool
     if not gone.any(): return raw, 0
     for k in np.flatnonzero(gone): gone |= (np.hypot(x - x[k], y - y[k]) < 10 * max(w[k], d[k]) / 2 + 1) & (np.abs(z - z[k] - 10 * h[k]) < 3)   # what stood on top of it
     return np.uint32((~gone).sum()).tobytes() + b[:, ~gone].tobytes(), int(gone.sum())
