@@ -56,6 +56,12 @@ class Someone:
     def skin(self, look, low=0., high=1.50):
         """What shows of the body below the head."""
         B = h.BASE; m = B[4] == 'body'; F, FT = B[2][m], B[3][m]; V = self.R.stand(self.V, h.turn(self.V), h.WEIGHTS); y = V[F].mean(1)[:, 1]; ok = ~self.gone[F].all(1) & (y < high) & (y > low)
+        # Skin that cloth covers, or that pokes through cloth, goes too (trunk and legs only: a bare arm hangs close beside a dress and must stay).
+        cloth = [q for q in self.shapes if q.kind < 2 and len(q.F)]
+        if cloth:
+            o = np.cumsum([0] + [len(q.V) for q in cloth]); R = Rays(np.concatenate([q.V for q in cloth]), np.concatenate([q.F + k for q, k in zip(cloth, o)])); c = V[F].mean(1); g = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-12
+            w = h.WEIGHTS[F].mean(1); I = lambda *names: [i for i, b in enumerate(h.ALL) if b.split('.')[0] in names]; legs, trunk = w[:, I('pelvis', 'thigh', 'shin')].sum(1) > .6, w[:, I('pelvis', 'waist', 'chest', 'thigh', 'shin')].sum(1) > .8
+            out = R.cast(c + g * .004, g, np.where(legs, .30, .05))[0] >= 0; back = R.cast(c + g * .002, -g, np.full(len(c), .022))[0] >= 0; ok &= ~(trunk & (out | back) & (y < 1.40))
         self.shapes.append(Shape(V, F[ok], h.WEIGHTS, 'skin', B[1][FT[ok]], h.material(h.SRC + '/packs/' + P + 'skins/' + look, None))); return self
 
 
