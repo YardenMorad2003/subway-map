@@ -7,7 +7,8 @@ const city = { near: { children: [] }, icons: { children: [] }, skyline: { child
 const run = (m, camera, ms, off = false, force = false) => m.update(city, { box: [0, 0, 0, 1000] }, camera, 500, 1, white, white, ms, .0167, force, off, false), weights = () => [light.uRoundAt.value[3], light.uRoundAt.value[7]];
 
 test('each side lies where the shader looks for it', () => {
-  const a = OPEN.indexOf('vec3 a = abs(q);'), b = OPEN.indexOf('float rim', a); assert.ok(a > 0 && b > a);
+  const a = OPEN.indexOf('vec3 a = abs(q);'), b = OPEN.indexOf('float rim', a); assert.ok(a > 0 && b > a); assert.ok(!OPEN.includes('fwidth'));   // light.js gives that word another meaning, with a value that is only known further down
+ 
   const look = new Function('q', 'V', 'let a = V(Math.abs(q.x), Math.abs(q.y), Math.abs(q.z)), v, m, f;' + OPEN.slice(a, b).replace('vec3 a = abs(q); vec2 v; float m, f;', '').replaceAll('vec2(', 'V(') + 'return [f, v.x / m * .5 + .5, v.y / m * .5 + .5];'), V = (x, y, z) => ({ x, y, z }), m = make(), eye = m.eye;
   SIDES.forEach((side, k) => {
     m.turn(k, new THREE.Vector3(3 + k * 50, 40, -7));   // from a new place each time: a side must not be turned by the place before

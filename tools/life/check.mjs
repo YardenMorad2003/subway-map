@@ -4,6 +4,8 @@ import fs from 'node:fs'; import { register } from 'node:module';
 const root = new URL('../../site/', import.meta.url); register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: '${root}vendor/three.module.js', shortCircuit: true } : n(s, c); }`));
 const { streets } = await import(root + 'js/street-shapes.js'), { unzip } = await import(root + 'js/shapes.js'), { Things } = await import(root + 'js/things.js'), { BIKE, Moves, STEP } = await import(root + 'js/life-moves.js');
 const late = JSON.parse(fs.readFileSync(new URL('data/drives.json', root)));   // the streets that drives.mjs gave lanes
+const { Rules } = await import(root + 'js/rules.js'), file = new URL('data/rules.json', root), rules = fs.existsSync(file) && process.env.RULES !== '0' ? new Rules(JSON.parse(fs.readFileSync(file)), unzip) : null;   // speed limits, truck routes, cabs, walkers and open streets; RULES=0 leaves them out, DAY=704 sets the day (July 4)
+if (rules) { rules.day = +process.env.DAY || 1015; for (const k of Object.keys(rules.raw.blocks)) rules.square(k); await Promise.all([...rules.squares.values()]); }
 const packed = async (d, i, j) => { const f = new URL(`data/${d}/${Math.floor(i / 3)}_${Math.floor(j / 3)}.json`, root); if (!fs.existsSync(f)) return null; const t = JSON.parse(fs.readFileSync(f))[`${i}_${j}`]; return t && unzip(t); };
 async function world(x, y) {
   const lanes = { cells: new Map(), stops: late.stops, counts: late.cars }, things = { cells: new Map() }, reach = 600;
@@ -32,7 +34,7 @@ let plots = 0; function plot(file, p, m) {
 }
 const PLACES = { 'Madison Square': [-3285, 1385, 14], 'Grand Central': [-2301, 2524, 17], 'West Village': [-4620, 350, 12], 'Park Slope': [-2600, -6350, 10], Astoria: [2600, 3900, 18], 'Downtown Brooklyn, night': [-3300, -4200, 23] }, own = process.argv.slice(2).map(Number), list = own.length ? { here: [own[0], own[1], own[2] ?? 14] } : PLACES;
 for (const [name, [x, y, hour]] of Object.entries(list)) {
-  const m = new Moves(...await world(x, y), false), steps = (own[3] || 5) * 60 / STEP; let t0 = 0, cars = 0, moving = 0, folk = 0, hits = 0, red = 0, jump = 0, jumpP = 0, road = 0, gone = 0, stuck = 0, walked = 0, walled = 0, close = 0, looked = 0; const held = new Map(), seen = new Set(), where = [], bad = [], how = {}, pairs = {}, ran = {}, ends = {}; let run = 0;
+  const m = Object.assign(new Moves(...await world(x, y), false), { rules }), steps = (own[3] || 5) * 60 / STEP; let t0 = 0, cars = 0, moving = 0, folk = 0, hits = 0, red = 0, jump = 0, jumpP = 0, road = 0, gone = 0, stuck = 0, walked = 0, walled = 0, close = 0, looked = 0; const held = new Map(), seen = new Set(), where = [], bad = [], how = {}, pairs = {}, ran = {}, ends = {}; let run = 0;
   m.clock = 1000; for (let n = 0; n < steps; n++) {
     m.clock += STEP; const was = new Map(m.cars.map(v => [v, v.l])), before = performance.now(); m.step(x, y, 2, hour); if (n) t0 += performance.now() - before; cars += m.cars.length; folk += m.folk.length;
     for (const v of m.cars) {

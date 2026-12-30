@@ -7,7 +7,7 @@ import { DOOR, GRILLE, LID, wear } from './road-wear.js';
 
 export const SUNK = .15, CURB = .16;   // metres: how far the road lies below the sidewalk, how wide the curb stone is
 export const [ROAD, WALK, PLAZA, FACE, STONE, GUTTER, SETT] = [0, 1, 2, 3, 4, 5, 6];   // kinds of surface
-export const [SOLID, DASH, DOUBLE, ZEBRA, LINES, STOP, GREEN, BIKE, RED, HATCH, BUS, ARROW, LADDER, RAMP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];   // kinds of paint
+export const [SOLID, DASH, DOUBLE, ZEBRA, LINES, STOP, GREEN, BIKE, RED, HATCH, BUS, ARROW, LADDER, RAMP, HUMP, BUMP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];   // kinds of paint
 const CELL = 2000, TILE = 500, UNIT = 10, NET = 25, [LAMP, SEDAN, SUV, VAN, TRUCK, TAXI] = [0, 9, 10, 11, 12, 13];
 export const quarter = t => (t % 4 >> 1) + (t >> 3) * 2;   // which quarter of the square a tile is in
 const area = r => { let s = 0; for (let i = 0, n = r.length; i < n; i += 2) s += r[i] * r[(i + 3) % n] - r[(i + 2) % n] * r[i + 1]; return s; };
