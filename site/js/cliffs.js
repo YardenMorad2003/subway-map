@@ -31,7 +31,7 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
     ivec2 k = cliffOf(vAt.xz); vec3 much = vec3(1., 0., 0.); if (k.x >= 0) {   // how much of each kind, between the four places around
       vec2 q = fract((vec2(vAt.x, -vAt.z) + 27200.) / ${SIDE}.) * ${CELLS}., f = fract(q); ivec2 o = k * ${PLACES} + ivec2(q); much = vec3(0.); for (int i = 0; i < 4; i++) { ivec2 c_ = ivec2(i & 1, i >> 1); int t = int(texelFetch(hCliffs, o + c_, 0).g + .5); vec2 w = mix(1. - f, f, vec2(c_)); much[t] += w.x * w.y; } }
     float edge = .5 + .5 * rough; int kind = much.z > edge ? 2 : much.y > much.x ? 1 : 0;
-    vec3 p = vAt, dye; float g = 0., dark = 0., green = smoothstep(.52, .75, lump(p / vec3(17., 8., 17.)) + .16 * (1. - smoothstep(.9, 2., tilt)));
+    vec3 p = vAt, dye; float g = 0., dark = 0., green = smoothstep(.52, .75, lump(p / vec3(17., 8., 17.)) + .3 * (lump(p / vec3(1.9, 2.6, 1.9)) - .5) - .04 + .16 * (1. - smoothstep(.9, 2., tilt)));
     if (kind == 1) {   // columns of diabase in tiers: drawn on upright planes that face eight ways, so that a joint runs straight down whatever way the cliff leans
       vec2 way = normalize(n.xz + 1e-4); float turn = atan(way.y, way.x) / .7854, a = floor(turn); vec4 one = columns(p, a, px), two = columns(p, a + 1., px), both = mix(one, two, smoothstep(.35, .65, turn - a));
       g = both.x; dark = both.y; dye = mix(vec3(.098, .095, .090), vec3(.178, .170, .157), both.z); dye = mix(dye, vec3(.235, .185, .140), .5 * smoothstep(.62, .8, lump(p / 19. + 11.)));
@@ -45,7 +45,7 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
       dye = mix(vec3(.205, .195, .175), vec3(.275, .260, .230), lump(p / vec3(8., 20., 8.))); green *= .55;
     }
     vec3 m = normalize(n + vec3(g, g * .6, -g) * .38); float sunny = max(dot(m, uSunWay), 0.);
-    vec3 rock = dye * (1. + .75 * g) * (1. - .62 * dark); rock = mix(rock, vec3(.050, .072, .024) * (1. + g), green * .72); rock *= mix(.3, 1., uAirSun.w); rock *= uRockSun * sunny * (1. - 2. * shade) + mix(uRockSky, vec3(dot(uRockSky, vec3(.3, .6, .1))), .5) * (.55 + .45 * m.y) * (1. - .45 * dark);
+    vec3 rock = dye * (1. + .75 * g) * (1. - .62 * dark); rock = mix(rock, vec3(.050, .072, .024) * (1. + g), green * .6); rock *= mix(.3, 1., uAirSun.w); rock *= uRockSun * sunny * (1. - 2. * shade) + mix(uRockSky, vec3(dot(uRockSky, vec3(.3, .6, .1))), .5) * (.55 + .45 * m.y) * (1. - .45 * dark);
     return mix(c, linearToOutputTexel(vec4(aired(film(rock), vec3(vAt.x, vAt.y - hMore.x, vAt.z) - hEye.xyz), 1.)).rgb, bare); }`;
 
 export class Cliffs {
