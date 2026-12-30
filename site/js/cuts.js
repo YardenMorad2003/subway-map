@@ -134,7 +134,7 @@ export class Cuts {
           vec3 steel = vec3(.19, .24, .22) * (.75 + .35 * grime); steel *= 1. + .25 * rib * near - .18 * flange; steel = mix(steel, vec3(.30, .15, .08), smoothstep(.7, .95, cloud(vec2(q.x * 2.3, q.y * .7))) * .5);
           vec3 stone = vec3(.42, .405, .375) * (.82 + .26 * grime) * (1. - .2 * line(mod(q.x, 3.) - 1.5, .012, a) * step(a, .1)); base = mix(steel, stone, up);
         } else if (kind == ${ROAD}) {   // q: metres to the left of the line, metres along it. vRoad: where its two carriageways lie and how wide they are; w: their lanes, the second times ten
-          float wear = cloud(vPlace.xz * .16), fine = cloud(vPlace.xz * 1.9), lanes2 = floor(vAt.w / 10. + .01), lanes1 = vAt.w - lanes2 * 10.; base = mix(vec3(.060, .062, .066), vec3(.092, .092, .09), wear) * (.82 + .36 * grain) * (.9 + .2 * fine);
+          float wear = cloud(vPlace.xz * .16), fine = cloud(vPlace.xz * 1.9), lanes2 = floor(vAt.w / 10. + .01), lanes1 = vAt.w - lanes2 * 10.; base = mix(vec3(.104, .106, .11), vec3(.15, .15, .147), wear) * (.82 + .36 * grain) * (.9 + .2 * fine);
           float both = step(.5, vRoad.w), mid = (vRoad.x + vRoad.z) * .5; vec3 white = vec3(.62, .62, .58), yellow = vec3(.62, .46, .07); float seen = 1. - smoothstep(.5, 1.6, fw.x);
           for (int k = 0; k < 2; k++) { float o = k == 0 ? vRoad.x : vRoad.z, w = k == 0 ? vRoad.y : vRoad.w, n = max(1., k == 0 ? lanes1 : lanes2); if (w < .5) continue; float lane = min(3.65, (w - 1.) / n), e = n * lane * .5, u = q.x - o, inner = both > .5 ? sign(mid - o) : 1.;
             base = mix(base, base * .8, (1. - smoothstep(.2, .7, abs(abs(mod(u + e, lane) - lane * .5) - lane * .26))) * step(abs(u), e) * .5);   // darker where the wheels run
