@@ -74,7 +74,7 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
   #else
     attribute vec4 look4; attribute vec2 paint; uniform vec3 uDyes[${DYES.length}];
   #endif
-  uniform highp sampler2D uBones; uniform float uNow, uHead; varying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; vec3 P, M; vec4 stand;
+  uniform highp sampler2D uBones; uniform float uNow, uHead, uSlim; varying vec4 vSpot; varying vec3 vCloth, vCloth1, vCloth2; vec3 P, M; vec4 stand;
   const vec2 CELL_ = vec2(${(1 / wide).toFixed(8)}, ${(1 / high).toFixed(8)});
   /** Where two bones are at one moment, mixed. */
   void pose(float row, vec2 b, float k, out vec4 x, out vec4 y, out vec4 z) {
@@ -91,7 +91,7 @@ const BODY = (spline, wide, high) => `attribute vec4 a0, a1, a2, a3, high, look0
     #else
       if (uHead > .5) {
         float turn_ = ((abs(b.x - 4.) < .5 ? share : 0.) + (abs(b.y - 4.) < .5 ? 1. - share : 0.)) * abs(clip.w) * sin(uNow * .23 + seed) * sin(uNow * .11 + seed * 2.), ct = cos(turn_), st = sin(turn_); P.xz = vec2(P.x * ct + P.z * st, P.z * ct - P.x * st); M.xz = vec2(M.x * ct + M.z * st, M.z * ct - M.x * st);
-      } else P.xz *= broad;
+      } else { if (kind > 1.5 && kind < 2.5 && abs(P.x) < .24) { float t = .26 * smoothstep(.50, .62, P.y) * (1. - smoothstep(.95, 1.05, P.y)) * uSlim, sx = sign(P.x) * .09; P.x = sx + (P.x - sx) * (1. - t); P.z *= 1. - t; } P.xz *= broad; }   // thighs slimmer than modelled, so that they do not show through the front of a skirt as stains
     #endif
     vec4 x, y, z; if (goes > .01) { pose(walk_.x, b, share, x, y, z); if (goes < .99) { vec4 x1, y1, z1; pose(walk_.y, b, share, x1, y1, z1); x = mix(x1, x, goes); y = mix(y1, y, goes); z = mix(z1, z, goes); } } else pose(walk_.y, b, share, x, y, z);
     vec4 q = vec4(P, 1.); P = vec3(dot(x, q), dot(y, q), dot(z, q)) * size; P.xz += off; P *= tall; M = vec3(dot(x.xyz, M), dot(y.xyz, M), dot(z.xyz, M)); vSpot = vec4(paint, kind, look3.a);
