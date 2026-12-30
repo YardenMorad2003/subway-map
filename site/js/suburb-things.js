@@ -75,6 +75,11 @@ export function boards(list) {
 }
 
 const WOOD = [.2, .15, .11], CAN = [.33, .35, .36], wire = new THREE.LineBasicMaterial({ color: 0x1b1b1d, transparent: true, opacity: .85 });
+/** A wire is 2 cm thick, but the thinnest line a screen draws is a whole dot wide: from the air five of them side by side became a black band along the street. So they grow faint as they would, and are gone from about 500 m on. */
+wire.onBeforeCompile = s => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('#include <project_vertex>', '#include <project_vertex>\nvFar = -mvPosition.z;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4(diffuse, min(opacity, max(0., 26. / vFar - .05)));');
+};
 /** Wooden poles of the power company with a cross arm and wires that hang from pole to pole; made up (suburb-streets.js). @param list x, y, turn of the street, and 1 where wires come from the pole before; @returns [poles, wires], each a mesh with userData.ball, or null */
 export function poles(list) {
   const n = list.length / 4; if (!n) return null; const P = [], N = [], C = [], W = [], TALL = 9.6, ARM = 8.9, LOW = 6.7; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
