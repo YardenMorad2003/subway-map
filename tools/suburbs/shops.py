@@ -2,8 +2,12 @@
 
 usage: python3 tools/suburbs/shops.py fetch WORK [KM]        the shops of OpenStreetMap, from the extract of fetch.py and, farther out, in pieces from an Overpass server (kept in WORK/shop-ring/)
        python3 tools/suburbs/shops.py pack WORK site/data    (after streets.py, which empties w/, and after anything that writes m/ or f/; a minute)
+       python3 tools/suburbs/shops.py places WORK            the shops Overture Maps knows (Places, licence CDLA-Permissive-2.0, needs pyarrow; half a minute): only where they are, what kind and how sure, no names
+       python3 tools/suburbs/shops.py more WORK site/data    adds those to what pack wrote, always after it; safe to run again
 
 Real (OpenStreetMap): that a house has a shop, a restaurant, a bank or the like in it or at its wall, or is a building or stands on land that volunteers marked as retail. Nothing else is taken: no names.
+From Overture a house counts as a shop if a point lies on it and it has two or more, or there are three or more within 50 m: a single one in a street of homes is often a trade run from home. Tried where the state's
+tax maps know the shops (Hudson County and Newark): 88 of 100 houses found that way have one on record, where chance would give 11.
 Made up: everything about the front, the words on the signs (by trade, drawn by lot in site/js/shops.js), that a low wide store is of blocks and plaster and built after 1946, and a higher one of brick and older.
 A byte, as tools/metro/fronts.py writes it: two bits for the wall (1 brick, 3 blocks or plaster), 4 for a shop, two bits for the age (1 before 1946, 2 before 1985). Houses without a shop get 0 and keep the look they
 had: each file says `only`, which tells the worker so. Squares without any shop have no entry. w/index.json gets the list of squares, `shops`.
@@ -79,4 +83,52 @@ def pack(work, site):
     index['shops'] = sorted(set(have)); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':')); print(dict(told), 'in', len(index['shops']), 'squares,', len(out), 'files,', total // 1024, 'KB')
 
 
-if __name__ == '__main__': fetch(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 40.) if sys.argv[1] == 'fetch' else pack(sys.argv[2], sys.argv[3])
+KINDS = """restaurant casual_eatery fast_food_restaurant coffee_shop cafe bar smoothie_juice_bar fashion_and_apparel_store food_and_beverage_store hardware_home_and_garden_store electronics_store laundry_service bank_or_credit_union
+pharmacy_and_drug_store flowers_and_gifts_store convenience_store specialty_store personal_care_and_beauty_store second_hand_store arts_crafts_and_hobby_store books_music_and_video_store sporting_goods_store discount_store vehicle_parts_store
+animal_and_pet_store department_store office_supply_store toys_and_games_store personal_or_beauty_service vision_or_eye_care_clinic warehouse_club_store""".split()
+
+
+def places(work, release='2026-12-16.0', box=(-74.75, 40.35, -72.95, 41.45)):
+    import pyarrow as pa, pyarrow.fs as fs, pyarrow.parquet as pq
+    cert = os.environ.get('SSL_CERT_FILE') or os.environ.get('CURL_CA_BUNDLE'); s3 = fs.S3FileSystem(anonymous=True, region='us-west-2', **({'proxy_options': os.environ['HTTPS_PROXY']} if os.environ.get('HTTPS_PROXY') else {}), **({'tls_ca_file_path': cert} if cert else {})); W, S, E, N = box; out = []
+    for f in s3.get_file_info(fs.FileSelector(f'overturemaps-us-west-2/release/{release}/theme=places/type=place/')):
+        p = pq.ParquetFile(f.path, filesystem=s3); m = p.metadata; names = [m.row_group(0).column(i).path_in_schema for i in range(m.num_columns)]; at = [names.index('bbox.' + k) for k in ('xmin', 'xmax', 'ymin', 'ymax')]; hit = []
+        for g in range(m.num_row_groups):
+            x0, x1, y0, y1 = (m.row_group(g).column(i).statistics for i in at)
+            if x0.min <= E and x1.max >= W and y0.min <= N and y1.max >= S: hit.append(g)
+        if hit: t = p.read_row_groups(hit, columns=['bbox', 'confidence', 'basic_category']); b = t['bbox'].combine_chunks(); ll = np.c_[np.array(b.field('xmin')), np.array(b.field('ymin'))]; k = (ll[:, 0] > W) & (ll[:, 0] < E) & (ll[:, 1] > S) & (ll[:, 1] < N) & (np.array(t['confidence']) > .6) & np.isin(np.array([c or '' for c in t['basic_category'].to_pylist()]), KINDS); out.append(metres(ll[k]))
+    out = np.concatenate(out); os.makedirs(work, exist_ok=True); np.save(f'{work}/places.npy', out.astype(np.float32)); print(len(out), 'shops')
+
+
+def outlines(text, i, j):
+    from fronts import houses   # tools/metro: the houses of a square in the order of blocks() in shapes.js
+    boxes, shapes = houses(text); o = (i * CELL, j * CELL); rings = []
+    for b in boxes: x, y, w, h, a = b[:5]; c, s = np.cos(a), np.sin(a); rings.append(shapely.Polygon([(x + u * w * c - v * h * s + o[0], y + u * w * s + v * h * c + o[1]) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
+    for s in shapes: rings.append(shapely.make_valid(shapely.Polygon(np.array(s) + o)) if len(s) > 2 else shapely.Point(np.array(s[0]) + o))
+    return np.array(rings, object)
+
+
+def more(work, site):
+    spots = shapely.points(np.load(f'{work}/places.npy').astype(float)); tree = shapely.STRtree(spots); index = json.load(open(f'{site}/w/index.json')); cells = {tuple(map(int, k.split('_'))) for k in index['cells']}; have = set(index['shops']); told = collections.Counter(); files = {}
+    for kind, side, tail in (('m', 6, ''), ('f', 12, 'f')):
+        for f in sorted({(i // side, j // side) for i, j in cells}):
+            name = f'{site}/{kind}/{f[0]}_{f[1]}.json'
+            if not os.path.exists(name): continue
+            for key, text in json.load(open(name)).items():
+                if not isinstance(text, str) or '_' not in key: continue
+                i, j = map(int, key.split('_'))
+                if (i, j) not in cells or -13 <= i <= -2 and -5 <= j <= 5: continue
+                rings = outlines(text, i, j)
+                if not len(rings): continue
+                at = f'{site}/w/f_{i // 6}_{j // 6}.json'; own = files.setdefault(at, json.load(open(at)) if os.path.exists(at) else {}); facts = np.frombuffer(zlib.decompress(base64.b64decode(own[key + tail]), -15), np.uint8).copy() if key + tail in own else np.zeros(len(rings), np.uint8)
+                if len(facts) != len(rings): told['squares with other houses than pack knew, now with these alone'] += 1; facts = np.zeros(len(rings), np.uint8)   # the page leaves such a list aside
+                a, _ = tree.query(rings, predicate='dwithin', distance=1.5); n = np.bincount(a, minlength=len(rings)); a, _ = tree.query(shapely.centroid(rings), predicate='dwithin', distance=50); near = np.bincount(a, minlength=len(rings)); size = shapely.area(rings); on = (n > 0) & (size > 60) & ((n > 1) | (near > 2)); new = on & (facts == 0); told[kind] += int((facts > 0).sum()); told[kind + ' new'] += int(new.sum())
+                if new.any(): facts[new] = 4 | np.where(size[new] > 420, 3 | 2 << 3, 1 | 1 << 3); z = zlib.compressobj(9, zlib.DEFLATED, -15); own[key + tail] = base64.b64encode(z.compress(facts.tobytes()) + z.flush()).decode(); have.add(key)
+    for at, own in files.items():
+        if own: own['only'] = True; open(at, 'w').write(json.dumps(own, separators=(',', ':')))
+    index['shops'] = sorted(have); json.dump(index, open(f'{site}/w/index.json', 'w'), separators=(',', ':')); print(dict(told), 'in', len(have), 'squares')
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == 'fetch': fetch(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 40.)
+    else: dict(pack=pack, places=places, more=more)[sys.argv[1]](*sys.argv[2:])

@@ -24,6 +24,8 @@ function turned(r) {
   let best = 0, c = 1, s = 0; for (let i = 0, n = r.length; i < n; i += 2) { const dx = r[(i + 2) % n] - r[i], dy = r[(i + 3) % n] - r[i + 1], d = Math.hypot(dx, dy); if (d > best) { best = d; c = dx / d; s = dy / d; } }
   const U = [], V = []; for (let i = 0; i < r.length; i += 2) { U.push(r[i] * c + r[i + 1] * s); V.push(r[i + 1] * c - r[i] * s); } return { c, s, U, V };
 }
+/** The same with the box itself, [u0, u1, v0, v1]. tools/suburbs/roof-shapes.mjs says in this frame where the blocks of a house stand, so it must stay as it is. */
+export function frame(r) { const t = turned(r); return { ...t, box: [Math.min(...t.U), Math.max(...t.U), Math.min(...t.V), Math.max(...t.V)] }; }
 const steps = list => { const out = []; for (const v of [...list].sort((a, b) => a - b)) if (!out.length || v - out[out.length - 1] > .9) out.push(v); return out; };
 /** The rectangles whose roofs cover the outline best: [u0, u1, v0, v1], the largest first; and how much of it stays bare. */
 function wings({ U, V }, all) {

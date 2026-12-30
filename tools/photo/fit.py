@@ -1,4 +1,4 @@
-"""Keeps what is known about each house outside the city (site/data/r/ with its roof, and site/data/fronts-nj.json with its front) in step with the houses of m/ and f/: both hold a byte for each house, in their order.
+"""Keeps what is known about each house outside the city (site/data/r/ with its roof, site/data/q/ with its shape from the laser scan, and site/data/fronts-nj.json with its front) in step with the houses of m/ and f/: all go by their order.
 
 usage: python3 tools/photo/fit.py OLD site/data      OLD: a copy of site/data whose m/ and f/ still held all the houses that r/ and fronts-nj.json know (`git archive` of an earlier commit). Needs numpy; safe to run again
 
@@ -17,16 +17,24 @@ raw = lambda t: np.frombuffer(zlib.decompress(base64.b64decode(t), -15), np.uint
 def packed(b): z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); return base64.b64encode(z.compress(bytes(b)) + z.flush()).decode()
 
 
+def shapes(b, who):
+    """The shapes of the houses `who` out of those of a square; scanned.js describes the bytes."""
+    n, nb, na = np.frombuffer(b[:12].tobytes(), '<u4').astype(int); at = 12 + n; heads = b[12:at]; many, adds = heads & 7, heads >> 3; many = np.where(many == 7, 1, many)
+    def of(count):   # which blocks, or gables, belong to the houses that stay
+        end = np.cumsum(count); return np.concatenate([np.arange(end[k] - count[k], end[k]) for k in who] or [np.zeros(0, int)]).astype(int)
+    B, A = b[at:at + 6 * nb].reshape(6, nb)[:, of(many)], b[at + 6 * nb:].reshape(4, na)[:, of(adds)]; return np.array([len(who), B.shape[1], A.shape[1]], '<u4').tobytes() + heads[who].tobytes() + B.tobytes() + A.tobytes()
+
+
 def drop(site, kind, stay):
     """`stay`: for each square how many houses it had, and which of them are still there, by number. How many lists changed."""
     tail, many = 'f' if kind == 'f' else '', 0
-    for f in [*glob.glob(f'{site}/r/*.json'), f'{site}/fronts-nj.json']:
+    for f in [*glob.glob(f'{site}/r/*.json'), *glob.glob(f'{site}/q/*.json'), f'{site}/fronts-nj.json']:
         if not os.path.exists(f): continue
         all = json.load(open(f)); new = 0
         for k, (had, who) in stay.items():
             if k + tail not in all: continue
-            b = raw(all[k + tail])
-            if len(b) == had: all[k + tail] = packed(b[who].tobytes()); new += 1
+            b = raw(all[k + tail]); own = '/q/' in f
+            if (int.from_bytes(b[:4].tobytes(), 'little') if own else len(b)) == had: all[k + tail] = packed(shapes(b, np.asarray(who, int)) if own else b[who].tobytes()); new += 1
         if new: json.dump(all, open(f, 'w'), separators=(',', ':')); many += new
     return many
 
