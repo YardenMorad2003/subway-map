@@ -2,7 +2,7 @@
 //   node tools/streets/check.mjs [--fix] [CELL ...]      without names: every square of the city (about 3 minutes)
 // --fix moves trees and small things in site/data/t/ and o/ out of the road and out of buildings, and leaves out those with no room near by. Run it once after tools/things/pack.py or a new set of trees.
 // Works on the files in site/data as the page uses them, so it also checks the code that places cars and lamps. Prints how many of each kind are wrong, and the worst places.
-import fs from 'fs'; import zlib from 'zlib'; import { FACE, GUTTER, ROAD, STONE, streets } from '../../site/js/street-shapes.js'; import { city, felled, read } from '../../site/js/shapes.js';
+import fs from 'fs'; import zlib from 'zlib'; import { FACE, GUTTER, ROAD, STONE, streets } from '../../site/js/street-shapes.js'; import { city, felled, read } from '../../site/js/shapes.js'; import { leaned, packed } from '../trees/lean.mjs';
 const site = new URL('../../site/data/', import.meta.url).pathname, CELL = 2000, PX = .4, N = CELL / PX, json = f => JSON.parse(fs.readFileSync(site + f)), index = json('index.json'), fix = process.argv.includes('--fix'), only = process.argv.slice(2).filter(v => v !== '--fix'), raw = s => new Uint8Array(zlib.inflateRawSync(Buffer.from(s, 'base64')));
 const NAMES = ['lamp', 'signal', 'corner signal', 'hydrant', 'basket', 'shelter', 'kiosk', 'bench', 'mailbox', 'sedan', 'SUV', 'van', 'truck', 'taxi', 'subway stairs', 'newsstand'], LONG = { 9: [2.3, .85], 10: [2.3, .9], 11: [2.8, .95], 12: [3.4, 1.05], 13: [2.3, .85] };
 const files = {}, changed = new Map(), pack = (dir, k) => { const [i, j] = k.split('_').map(Number), n = dir === 't' ? 6 : 3, f = `${dir}/${Math.floor(i / n)}_${Math.floor(j / n)}.json`; if (files[dir]?.f !== f) files[dir] = { f, v: changed.get(f) || (fs.existsSync(site + f) ? json(f) : {}) }; return files[dir].v[k]; };
@@ -45,9 +45,9 @@ for (const k of only.length ? only : index.g) {
     const t = pack('t', k); if (t) {
       const { n, x: tx, y: ty, kind } = felled(raw(t)), keep = []; let any = false; for (let q = 0; q < n; q++) {
         const x = tx[q] / 4096 * CELL, y = ty[q] / 4096 * CELL; if (fir(x, y, kind[q])) { kind[q] = kind[q] & ~112 | [5, 2, 0, 3, 5, 4][(tx[q] * 7 + ty[q] * 13) % 6] << 4; any = true; moved['fir beside a road made a leaf tree'] = (moved['fir beside a road made a leaf tree'] || 0) + 1; } if (at(x, y) < 1) { keep.push([tx[q], ty[q], kind[q]]); continue; }
-        any = true; const to = settle(at, x, y, .8, 6) || settle(at, x, y, .4, 4); moved[to ? 'tree moved' : 'tree left out'] = (moved[to ? 'tree moved' : 'tree left out'] || 0) + 1; if (to) keep.push([...to.map(v => Math.min(4095, Math.round(v / CELL * 4096))), kind[q]]);
+        any = true; const to = settle(at, x, y, .8, 6) || settle(at, x, y, .4, 4); moved[to ? 'tree moved' : 'tree left out'] = (moved[to ? 'tree moved' : 'tree left out'] || 0) + 1; if (to) keep.push([...to.map(v => Math.min(4095, Math.round(v / CELL * 4096))), leaned(kind[q], to[0] - x, to[1] - y)]);
       }
-      if (any) { const m = keep.length, crowns = keep.some(r => r[2] > 255), spare = crowns ? (7 - m * 7 % 5) % 5 : 0, out = new Uint8Array(crowns ? m * 7 + spare + 1 : m * 5), step = c => keep.forEach((r, q) => { const d = r[c] - (q ? keep[q - 1][c] : 0), v = d >= 0 ? 2 * d : -2 * d - 1; out[m * 2 * c + q] = v & 255; out[m * (2 * c + 1) + q] = v >> 8; }); step(0); step(1); keep.forEach((r, q) => { out[m * 4 + q] = r[2] & 255; if (crowns) { out[m * 5 + q] = r[2] >> 8 & 255; out[m * 6 + q] = r[2] >> 16; } }); if (crowns) out[out.length - 1] = spare; put('t', k, deflate(out)); }
+      if (any) put('t', k, packed(keep));
     }
   }
   const o = pack('o', k); if (o) { const b = raw(o), n = b.length / 8, two = (q, c) => (b[n * c + q] | b[n * (c + 1) + q] << 8) / 65536 * CELL; for (let q = 0; q < n; q++) things.push([b[q], two(q, 2), two(q, 4), b[n * 6 + q] / 128 * Math.PI]); }
