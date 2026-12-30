@@ -37,14 +37,15 @@ csv.field_size_limit(10 ** 9)
 with ThreadPoolExecutor(4) as pool: now = np.concatenate(list(pool.map(today, range(12))))
 print(len(old), 'torn down,', len(now), 'stand today'); new = json.load(open(file)); new = {k: [s for s in v if s[0] != 94 and not (s[0] == 24 and s[-1] == s[-3] and s[-2] == s[-4])] for k, v in new.items()}   # ours end with the same corner twice, so that they can be told from those of newer.py
 done = [Polygon([(int(k.split('_')[0]) * C + s[n], -int(k.split('_')[1]) * C - s[n + 1]) for n in range(1, len(s), 2)]).buffer(0) for k, v in new.items() for s in v if len(s) > 6 and s[0] != 93]   # 93: a roof with a tone of its own, from tools/roofs/smudge.py
-stand = shapely.STRtree([*now, *done]); all_ = stand.geometries; by, away = {}, []
+stand = shapely.STRtree([*now, *done]); all_ = stand.geometries; here = shapely.STRtree(now); by, away = {}, []
 drawn = shapely.STRtree(shapely.points([b[1:3] for b in json.load(open(f'{site}/icons.json'))['list']]))   # by hand, after a look at the place: those stay
 for g, year in old:
     if len(drawn.query(g.buffer(5), 'contains')): continue
     others = all_[stand.query(g, 'intersects')]; rest = g.difference(shapely.union_all(shapely.buffer(others, .6))).buffer(-1.2).buffer(1.2) if len(others) else g
     for p in getattr(rest, 'geoms', [rest]) if year > 2015 else ():   # what went before is not in the photo, only on the map, whose shapes are of 2014
         if p.area > 80 and p.area > .3 * g.area: by.setdefault(24 if year < 2022 else 94, []).append(p)
-    if rest.area > .6 * g.area: away.append(g.buffer(1.5, join_style='mitre'))
+    built = now[here.query(g, 'intersects')]   # only houses count here: a lot that has the newer photo already is empty all the same
+    if not len(built) or g.difference(shapely.union_all(built)).area > .6 * g.area: away.append(g.buffer(1.5, join_style='mitre'))
 lots = {code: [Polygon(p.exterior) for p in shapely.get_parts(shapely.union_all(shapely.buffer(v, 1.6, join_style='mitre')).simplify(.8))] for code, v in by.items()}; print({k: len(v) for k, v in lots.items()}); n = 0
 for code, shapes in lots.items():
     for g in shapes:
