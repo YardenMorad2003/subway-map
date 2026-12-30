@@ -25,6 +25,7 @@ export function islands(net) {
     s.island = { B: 3.4, T: 0, half: Math.min(210, (longest.get(s.i) || 150) + 4) / 2 };
   }
   for (const p of net.patterns) p.stops.forEach((i, k) => { const s = net.stations[i]; if (s.island && Math.abs(laneAt(p, p.pos[k])) > 4) Object.assign(s.island, { B: 4, T: 4 }); });   // four tracks: an island on each side
+  for (const s of net.stations) if (s.island && s.name === 'Harlem-125 St') Object.assign(s.island, { B: 4, T: 4 });   // four tracks on the viaduct (network.js), though our trains use the two in the middle
   for (const p of net.patterns) p.isles = p.stops.map((i, k) => net.stations[i].island && { pos: p.pos[k], ...net.stations[i].island, of: net.stations[i].island }).filter(Boolean);
 }
 /** How far the track of a train on pattern p, d metres along, lies further out than `lane` says. */

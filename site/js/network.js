@@ -4,6 +4,7 @@ import { pieces } from './helper.js';
 export const KX = 84478, KY = 111049, LON0 = -73.95, LAT0 = 40.73;
 export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 
+const PARK = 'MN1,MN2,MN3,MN4,MN5';   // Metro-North's trunk below and above Park Avenue has four tracks, the timetable's line shows two
 // Cars per train and car length in metres. The MTA mixes fleets on some lines, so these are the usual ones.
 const LONG = { B: [8, 22.9], D: [8, 22.9], FS: [2, 22.9], H: [4, 22.9] }, CARS = { 7: 11, GS: 6, C: 8, L: 8, M: 8, J: 8, Z: 8, G: 5, SI: 5 };
 const RAIL = { LI: [10, 25.9], MN: [8, 25.9], PA: [8, 15.5], NJ: [8, 25.9], AM: [8, 25.9] };   // railroads: typical trains
@@ -44,7 +45,7 @@ export class Network {
       const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
       before.push(old); return { name, pts, cum, narrow, length: cum[cum.length - 1] };
     });
-    const node = this.node; this.tracks = raw.tracks.map(([lanes, routes, ids]) => { const own = Uint32Array.from(ids); return { lanes, routes: routes.split(','), get pts() { return Array.from(own, i => [...node(i), bank.has(i)]); } }; });   // made anew each time it is read, which is seldom: kept ready, these 42,000 corners took 6 MB
+    const node = this.node; this.tracks = raw.tracks.map(([lanes, routes, ids]) => { const own = Uint32Array.from(ids); return { lanes: routes === PARK ? 4 : lanes, routes: routes.split(','), get pts() { return Array.from(own, i => [...node(i), bank.has(i)]); } }; });   // made anew each time it is read, which is seldom: kept ready, these 42,000 corners took 6 MB
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
       const [cars, carLength] = consist(route), { cum } = this.shapes[shape], old = before[shape]; let k = 0;
