@@ -9,6 +9,7 @@ import { AIR, OPEN, light } from './light.js';
 import { shared } from './railway.js';
 import { PHOTO } from './earth.js';
 import { SKY } from './sky.js';
+import { OVER, wet } from './above.js';
 import { CLUMPS as CLUMPED, KINDS } from './trees-near.js';
 import { OWN, cell } from './icons.js';
 import { aside, blank } from './ready.js';
@@ -36,7 +37,7 @@ export class Mirror {
   }
   start(city, openSky) {
     this.target = new THREE.WebGLArrayRenderTarget(SIDE, SIDE, 12, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); this.renderer.initRenderTarget(this.target); this.renderer.properties.get(light.uRound.value).__webglTexture = this.renderer.properties.get(this.target.texture).__webglTexture; if (this.houses) return;
-    const { uSunTint, uSkyTint, uNoise, uWind } = city.earth.sky.material.uniforms, u = this.uniforms = { ...shared, ...light, ...city.earth.uniforms, uHigh: { value: openSky.high.texture }, uBox: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() }, uStyle: city.styles.uStyle, uSunTint, uSkyTint, uNoise, uWind, uSize: city.trees.size, uKind: KINDS.uniform };
+    const { uSunTint, uSkyTint, uNoise, uWind } = city.earth.sky.material.uniforms, u = this.uniforms = { ...shared, ...light, ...wet, ...city.earth.uniforms, uHigh: { value: openSky.high.texture }, uBox: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uSkyLight: { value: new THREE.Color() }, uStyle: city.styles.uStyle, uSunTint, uSkyTint, uNoise, uWind, uSize: city.trees.size, uKind: KINDS.uniform };
     this.houses = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${flatland} attribute vec4 wall, look; uniform highp sampler2D uStyle; varying vec3 vRay, vPaint, vPane; varying vec4 vGrid; varying vec3 vCell;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vRay = w.xyz - cameraPosition; float kind = floor(wall.a * 255. / 16. + .5);
         if (kind == ${OWN}.) { int id = int(look.b * 255. + .5) + 256 * int(floor(look.a * 255. + .5)); vPaint = texelFetch(uStyle, ${cell(2, 'id')}, 0).rgb; vPane = texelFetch(uStyle, ${cell(4, 'id')}, 0).rgb; vGrid = texelFetch(uStyle, ${cell(1, 'id')}, 0); vCell = vec3(max(texelFetch(uStyle, ${cell(0, 'id')}, 0).xy, vec2(.3)), texelFetch(uStyle, ${cell(5, 'id')}, 0).z); }
@@ -53,9 +54,11 @@ export class Mirror {
         gl_FragColor = vec4(aired(lit(weathered(c, vAt, n.y) * mix(vec3(.16, .19, .27), vec3(1.), uDay), vAt, n) + glow, ray), length(ray)); }` });
     const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.back = new THREE.Mesh(quad, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: u, vertexShader: `${flatland} varying vec3 vWay; void main() { vWay = transpose(mat3(viewMatrix)) * vec3(position.x / projectionMatrix[0][0], position.y / projectionMatrix[1][1], -1.); gl_Position = vec4(position.xy, 0., 1.); }`,
-      fragmentShader: `${AIR} ${OPEN} ${PHOTO.replace('uniform float uReal, uMute, uDay;', 'uniform float uMute;').replace('uniform sampler2D uP0', `${SKY.replace(', uSunWay, uSkyTop', ', uSkyTop').replace(/uniform vec4 uAirSun[^;]*; /, '')}\n uniform sampler2D uP0`)} ${LIT} varying vec3 vWay;
+      fragmentShader: `${AIR} ${OPEN} ${PHOTO.replace('uniform float uReal, uMute, uDay;', 'uniform float uMute;').replace('uniform sampler2D uP0', `${SKY.replace(', uSunWay, uSkyTop', ', uSkyTop').replace(/uniform vec4 uAirSun[^;]*; /, '')}\n uniform sampler2D uP0`)} ${LIT} ${OVER} varying vec3 vWay;
       void main() { vec3 d = normalize(vWay); float t = d.y < -.0005 ? cameraPosition.y / -d.y : ${FAR}.; vec3 p = cameraPosition + d * t; vec2 w = p.xz, dx = dFdx(w), dy = dFdy(w); if (t > 9000.) { gl_FragColor = vec4(d.y < 0. ? uHaze * .9 : skyAt(d), ${FAR}.); return; }
-        vec3 c = photo(w, dx, dy); c = mix(c * wetOn(1.), vec3(.72, .74, .78), .5 * snowOn(p, 1.));   /* half: the roads are ploughed */ gl_FragColor = vec4(aired(lit(c * mix(vec3(.16, .19, .27), vec3(1.), uDay), p, vec3(0., 1., 0.)), d * t), t); }` })); this.back.frustumCulled = false; this.back.renderOrder = -1;
+        vec3 c = photo(w, dx, dy); c = mix(c * wetOn(1.), vec3(.72, .74, .78), .5 * snowOn(p, 1.));   /* half: the roads are ploughed */
+        float river = 1. - smoothstep(.35, .65, land(p)); if (river > 0.) { vec3 deep = vec3(.044, .064, .060) * mix(vec3(.10, .13, .19), vec3(1.), uDay), up = skyAt(normalize(vec3(d.x, max(-d.y, .02), d.z))); up = mix(up, vec3(dot(up, vec3(.30, .55, .15))) * .84, .5 * uDay);   /* a river: its own dark green, and the sky the flatter one looks; water.js does it with waves */
+          c = mix(aired(lit(c * mix(vec3(.16, .19, .27), vec3(1.), uDay), p, vec3(0., 1., 0.)), d * t), aired(mix(deep, up, .02 + .65 * pow(1. + d.y, 4.)), d * t), river); gl_FragColor = vec4(c, t); return; } gl_FragColor = vec4(aired(lit(c * mix(vec3(.16, .19, .27), vec3(1.), uDay), p, vec3(0., 1., 0.)), d * t), t); }` })); this.back.frustumCulled = false; this.back.renderOrder = -1;
     // Trees: a round, ragged card each, turned to the camera.
     this.card = new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3);
     // Trees keep the distance of what is behind them: a ray that passes behind a flat card finds it in one place and misses it in the next, which gave wavy lines. So they look as if painted on the houses behind.
@@ -71,7 +74,7 @@ export class Mirror {
     const at = light.uRoundAt.value; this.triangles = this.calls = 0; if (this.none || off || !(strong > .5) || !openSky.box || D > 9000) { this.on = Math.max(0, this.on - dt * 2); this.weigh(); if (this.none || !this.on) { this.key = ''; this.side = 12; } return; }
     if (!this.target) this.start(city, openSky); if (!force && !this.early()) return;
     const p = camera.position, step = 5 + Math.max(0, p.y - 4) * .05, gone = this.at.distanceTo(p), u = this.uniforms; if (gone > step * 20) this.on = 0; this.on = this.key ? Math.min(1, this.on + (force ? 1 : dt * 2.5)) : 0; this.melt = force ? 1 : Math.min(1, this.melt + dt * 3.5); this.weigh();
-    const w = v => Math.round(v * 30), key = [...light.uSunWay.value].map(w).join() + '_' + w(shared.uDay.value) + '_' + Math.round(Math.log2(sun.r + sun.g + sun.b + .1) * 4) + '_' + [...light.uWeather.value].map(v => Math.round(v * 8)).join() + '_' + openSky.box.join() + '_' + city.near.children.length + '_' + city.icons.children.length + '_' + city.trees.cells.size + '_' + city.icons.children.reduce((n, m) => n + (m.userData.on ? 1 : 0), 0) + '_' + city.skyline.children.reduce((n, m) => n + (m.geometry.index.array ? 0 : 1), 0);
+    const w = v => Math.round(v * 30), key = [...light.uSunWay.value].map(w).join() + '_' + w(shared.uDay.value) + '_' + Math.round(Math.log2(sun.r + sun.g + sun.b + .1) * 4) + '_' + wet.uShoreBox.value.w + [...light.uWeather.value].map(v => Math.round(v * 8)).join() + '_' + openSky.box.join() + '_' + city.near.children.length + '_' + city.icons.children.length + '_' + city.trees.cells.size + '_' + city.icons.children.reduce((n, m) => n + (m.userData.on ? 1 : 0), 0) + '_' + city.skyline.children.reduce((n, m) => n + (m.geometry.index.array ? 0 : 1), 0);
     if (this.side > 11) { if (gone < step && key === this.key || !force && (gone < step && ms < this.due || this.melt < 1)) return; this.side = 0; this.want = key; this.next.copy(p); u.uSunLight.value.copy(sun).multiplyScalar(1 / Math.PI); u.uSkyLight.value.copy(sky).multiplyScalar(1 / Math.PI); const b = openSky.box; u.uBox.value.set(b[0], b[1], b[3]); }
     else if (busy && !force && !(this.waits = !this.waits)) return;
     do { this.draw(city, this.side >> 1, this.side & 1); this.side++; } while (force && this.side < 12);
