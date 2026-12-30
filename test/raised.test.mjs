@@ -4,10 +4,17 @@ const root = new URL('../site/', import.meta.url); register('data:text/javascrip
 const { great, plan, raised, TILE } = await import(root + 'js/bridge-shapes.js'), { unzip } = await import(root + 'js/shapes.js'), { outside } = await import(root + 'js/suburb-trees.js'), file = JSON.parse(fs.readFileSync(new URL('data/raised.json', root)));
 
 test('every square of raised highways builds, with cars above the ground and outside the city', async () => {
-  let cars = 0, most = 0, inside = 0; for (const [key, raw] of Object.entries(file.tiles)) {
+  let cars = 0, most = 0, inside = 0, steep = 0, all = 0; for (const [key, raw] of Object.entries(file.tiles)) {
     const g = raised(await unzip(raw), false, key, file.tones[key], file.steel.includes(key)), [i, j] = key.split('_').map(Number); assert.ok(g.index.length, key); assert.ok(g.position.every(Number.isFinite), key); most = Math.max(most, g.index.length / 3);
-    for (const { path } of g.traffic) for (let k = 0; k < path.length; k += 3) { cars++; if (!outside(i * TILE + path[k], j * TILE + path[k + 1])) inside++; assert.ok(path[k + 2] >= 0 && path[k + 2] < 60, `${path[k + 2]} m high: ${key}`); if (k) assert.ok(Math.abs(path[k + 2] - path[k - 1]) <= .08 * Math.hypot(path[k] - path[k - 3], path[k + 1] - path[k - 2]) + .3, `too steep: ${key}`); }
-  } assert.ok(cars > 3000); assert.ok(inside < 5, `${inside} places in the city, whose bridges are in bridges.json`); assert.ok(most < 40000, `${most} triangles in a square`);
+    for (const { path } of g.traffic) for (let k = 0; k < path.length; k += 3) { cars++; if (!outside(i * TILE + path[k], j * TILE + path[k + 1])) inside++; assert.ok(path[k + 2] >= 0 && path[k + 2] < 60, `${path[k + 2]} m high: ${key}`); if (k) { all++; const over = Math.abs(path[k + 2] - path[k - 1]) - .08 * Math.hypot(path[k] - path[k - 3], path[k + 1] - path[k - 2]) - .3; if (over > 0) steep++; assert.ok(over < 6, `too steep: ${key}`); } }
+  } assert.ok(cars > 3000); assert.ok(steep < all * .04, `${steep} of ${all} pieces climb steeply: only where the ground falls away below a level road`); assert.ok(inside < 5, `${inside} places in the city, whose bridges are in bridges.json`); assert.ok(most < 40000, `${most} triangles in a square`);
+});
+test('the banks of highways around the city build, and their roads lie on them', { skip: !file.banks && 'raised.json is from before tools/bridges/measured.py' }, async () => {
+  let most = 0, high = 0, below = 0, all = 0; for (const [key, raw] of Object.entries(file.banks)) {
+    const b = await unzip(raw), n = TILE / 8 + 1; assert.equal(b.length, n * n, key); const h = new Uint8Array(b.length); for (let i = 0; i < n; i++) for (let j = 0, v = 0; j < n; j++) { v = v + b[i * n + j] & 255; h[i * n + j] = v; high = Math.max(high, v / 10); }
+    const g = raised(file.tiles[key] ? await unzip(file.tiles[key]) : new Uint8Array(3), false, key, file.tones[key], false, b); assert.ok(g.position.every(Number.isFinite), key); most = Math.max(most, g.index.length / 3);
+    for (const { path, bank } of g.traffic) if (bank) for (let k = 0; k < path.length; k += 3) { const x = path[k] / 8 - .5, y = path[k + 1] / 8 - .5, i = Math.floor(x), j = Math.floor(y); if (i < 0 || j < 0 || i > n - 2 || j > n - 2) continue; all++; const u = x - i, v = y - j, z = (h[i * n + j] * (1 - u) + h[(i + 1) * n + j] * u) * (1 - v) + (h[i * n + j + 1] * (1 - u) + h[(i + 1) * n + j + 1] * u) * v; if (z / 10 > path[k + 2] + .1) below++; }
+  } assert.ok(high > 4 && high < 25.6, `${high} m`); assert.ok(most < 60000, `${most} triangles in a square`); assert.ok(all > 3000 && below < all * .01, `${below} of ${all} places of roads lie under their bank`);
 });
 test('the great bridges among them build', () => { const p = plan(file); assert.equal(p.great.length, file.great.length); file.great.forEach((b, k) => { const g = great(file, k, null, false); assert.ok(g.index.length > 300, b.name); assert.equal(b.high.length, (b.s[1] - b.s[0]) / 20 + 1); }); });
 

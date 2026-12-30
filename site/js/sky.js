@@ -15,17 +15,18 @@ function noise() {
 }
 
 /** Shader code: skyAt(direction) is the sky there without the sun itself; it also sets `open`, how much of the sun its clouds let through. */
-export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; float open, deep = 3.1;
+export const SKY = `uniform vec3 uHaze, uSunWay, uSkyTop, uSunTint, uSkyTint; uniform vec4 uAirSun, uWeather; uniform float uDay, uReal, uWind; uniform sampler2D uNoise; float open, deep = 3.1;
   float heap(vec2 p) { return texture2D(uNoise, p).r * .84 + texture2D(uNoise, p * 3.7 + .31).g * .16; }
   vec3 skyAt(vec3 d) {
     float h = max(d.y, 0.), s = max(dot(d, uSunWay), 0.), s2 = s * s, s8 = s2 * s2 * s2 * s2; open = 1.;
     vec3 c = mix(uHaze, uSkyTop, 1. - exp(-max(h - .012, 0.) * deep)); c += uAirSun.rgb * s8 * (1. - .6 * h);
     if (d.y > .015 && uReal > 0.) {
       vec2 way = d.xz / (h + .16), p = way * .115 + uWind * vec2(.00011, .00005), sun = uSunWay.xz * .016;
-      float n = heap(p), ahead = heap(p + sun), body = smoothstep(.65, .82, n), thick = smoothstep(.66, .98, n), lit = clamp(.62 + (n - ahead) * 4.2 - thick * .38, 0., 1.);
+      float n = heap(p), ahead = heap(p + sun), more = uWeather.x, body = smoothstep(.65 - more, .82 - more, n), thick = smoothstep(.66 - more, .98 - more, n), lit = clamp(.62 + (n - ahead) * 4.2 - thick * .38, 0., 1.);
       vec3 cloud = mix(uSkyTint * .52 + uHaze * .16, uSunTint * .72 + uSkyTint * .26, lit) + uSunTint * s8 * (1. - thick) * .30;
       float veil = smoothstep(.55, 1., texture2D(uNoise, way * vec2(.05, .032) + uWind * vec2(.00005, .00002) + .4).b) * .42;
       float clear = smoothstep(.015, .20, d.y); c = mix(c, uSkyTint * .55 + uSunTint * .38, veil * clear); open = 1. - .92 * body * clear; c = mix(c, mix(uHaze, cloud, .35 + .65 * clear), body * smoothstep(.015, .10, d.y) * .94);
+      if (uWeather.w > 0.) { float deck = heap(way * .055 + uWind * vec2(.00016, .00007)); c = mix(c, uHaze * (.86 + .34 * deck) * mix(1., 1.10, h), uWeather.w); open *= 1. - .98 * uWeather.w; }   // a closed deck of cloud: one grey, a little lighter and darker in broad heaps
     }
     return c;
   }`;
