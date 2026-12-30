@@ -70,6 +70,7 @@ if __name__ == '__main__':
     start = 0
     for f, k, s in all_:
         c = slice(start, start + len(s['x'])); start = c.stop; o = np.array(list(map(int, k.split('_')))) * CELL; new = [np.clip(np.round((v[c] - o[q]) * 10), 0, 65535).astype(np.int64) for q, v in enumerate((X, Y))]
+        gone[c] |= (new[0] > CELL * 10) | (new[1] > CELL * 10) | (new[0] < 0) | (new[1] < 0)   # moved out of its square
         if gone[c].any() or (new[0] != s['x']).any() or (new[1] != s['y']).any() or (rest[0, c] != s['rest'][0]).any(): s['x'], s['y'] = new; s['rest'][0] = rest[0, c]; files[f][k] = packed(s, ~gone[c])
     for f, d in files.items(): json.dump(d, open(f, 'w'), separators=(',', ':'))
     print(len(x), 'signs before,', int((~gone).sum()), 'now')
