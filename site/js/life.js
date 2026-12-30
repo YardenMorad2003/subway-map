@@ -8,7 +8,7 @@ import { SUNK } from './street-shapes.js';
 import { CLOTH, HAS, PART, RIDE } from './life-shapes.js';
 import { geometry, made } from './maker.js';
 import { People } from './person-shapes.js';
-import { Fleet, UNDER, SPOT, letGo } from './cars.js';
+import { Fleet, SHADE, UNDER, SPOT, letGo } from './cars.js';
 import { AHEAD, BIKE, Moves, STEP } from './life-moves.js';
 
 /** People and riders, for City.warm(); cars.js makes the cars. */
@@ -21,6 +21,8 @@ const SPLINE = `uniform float uPart;
 const mixing = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // as in things.js: covering only some of a pixel's samples needs no sorting
 /** The places of cars on the move, for carMaterial(): each runs along its last four places and turns its wheels by the metres gone. kin: whether it braked before (and 2 for a left blinker, 4 for a right one, 6 for both) and brakes now, its number * 256 + its bus route, half its length. */
 const DRIVEN = {
+  /** The same for the simple shape of cars far off (cars-simple.js), whose wheels nobody sees turn. */
+  simple: `uniform float uNow; attribute vec4 a0, a1, a2, a3, kin; vec4 spot; ${SPLINE} void go() { spot = vec4(along(a0, a1, a2, a3).xyz, 0.); }`,
   own: `uniform float uNow; attribute vec4 a0, a1, a2, a3, kin; attribute vec3 spin; vec4 spot; float gone, steer; ${SPLINE}
     void go() { vec4 p = along(a0, a1, a2, a3), v = pace(a0, a1, a2, a3); spot = vec4(p.xyz, 0.); gone = p.w; steer = clamp(atan(2. * spin.x * v.z / max(v.w, .8)), -.55, .55); }
     vec3 rolled(vec3 p) { if (spin.y > 0.) { float a = -mod(gone, 6.2831853 * spin.y) / spin.y, c = cos(a), n = sin(a); vec2 q = p.xy - spin.xy; p.xy = spin.xy + vec2(q.x * c - q.y * n, q.x * n + q.y * c); } return p; }
@@ -86,7 +88,7 @@ export class Life {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.under = this.mesh(g, new THREE.ShaderMaterial({ ...SPOT, uniforms: this.uniforms,
       vertexShader: `attribute vec4 a0, a1, a2, a3, kin, axle; ${SPLINE} varying vec2 vAt, vHalf, vAxle; varying float vFade; void main() { vec4 p = along(a0, a1, a2, a3); vHalf = kin.xy; vAxle = axle.xy; vFade = kin.w; vAt = position.xz * (vHalf + .60); float c = cos(p.z), s = sin(p.z); if (kin.x > 1.3) { vec3 e = cameraPosition - modelMatrix[3].xyz - vec3(p.x, 0., p.y); vFade *= smoothstep(.1, 1.4, length(max(vec3(abs(e.x * c - e.z * s) - kin.x, e.y - (kin.x > 3.2 ? 3.3 : 1.7), (abs(e.x * s + e.z * c) - 1.3) * 3.), 0.))); } gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt.x * c + vAt.y * s + p.x, kin.z + .035, vAt.y * c - vAt.x * s + p.y, 1.); }`,
-      fragmentShader: UNDER }), 1000, [['kin', false], ['axle', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
+      fragmentShader: UNDER }), 1500, [['kin', false], ['axle', false]]); this.under.receiveShadow = false; this.under.renderOrder = 3.5;
   }
   /** At night: light on the road ahead, and a glow round the lamps. */
   shine() {
@@ -101,7 +103,7 @@ export class Life {
         if (vRoad.x < .5) { float d = length(vAt); if (d > 1.) discard; a = (1. - d) * (1. - d) * (.35 + .65 * (1. - d)); }
         else if (vRoad.x > 1.5) a = (1. - u) * (1. - u) * exp(-vRoad.z * vRoad.z * .8);
         else { float y = vAt.y * (2.2 + u * 3.6), w = .42 + u * 1.7, l = (y - vRoad.z) / w, r = (y + vRoad.z) / w; a = (exp(-l * l) + exp(-r * r)) * (vRoad.z > 0. ? .62 : .5) * smoothstep(0., .10, u) * pow(1. - u, 1.5) * (1. - vAt.y * vAt.y); }   // a cone from each lamp, which join further on
-        gl_FragColor = vec4(vLight.rgb * vLight.a * a, 1.); }` }), 300, [['front', false], ['back', false]]); this.beams.receiveShadow = false; this.beams.renderOrder = 3;
+        gl_FragColor = vec4(vLight.rgb * vLight.a * a, 1.); }` }), this.small ? 300 : 1200, [['front', false], ['back', false]]); this.beams.receiveShadow = false; this.beams.renderOrder = 3;
     // With hills (uLevel 0) the light on the road goes into the picture of the flat world that hills.js lays on the ground (material marked flat), or it would lie under the ground.
     { const m = this.beams.material, all = m.vertexShader, low = m.clone(); low.uniforms = m.uniforms; low.flat = true; low.vertexShader = '#define FLATLAND\n#define SHOWN (pool && uLevel < .5)\n' + all; m.vertexShader = '#define SHOWN (!pool || uLevel > .5)\n' + all; const road = this.road = new THREE.Mesh(this.beams.geometry, low); road.frustumCulled = false; road.renderOrder = 3; this.beams.add(road); }
   }
@@ -118,19 +120,19 @@ export class Life {
   /** Write the lists of what the camera sees, after a step or when it has moved or turned. */
   list(camera) {
     const p = camera.position, w = this.was, way = this.way ||= new THREE.Vector3(); camera.getWorldDirection(way); if (Math.abs(p.x - w.x) + Math.abs(p.y - w.y) + Math.abs(p.z - w.z) < 3 && way.dot(w.way) > .9997 && w.fov === camera.projectionMatrix.elements[0]) return; Object.assign(w, { x: p.x, y: p.y, z: p.z, fov: camera.projectionMatrix.elements[0] }); w.way.copy(way);
-    const planes = (this.seen ||= new THREE.Frustum()).setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).planes, ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, { far, near } = this.moves, dark = shared.uDay.value < .8, late = [];
+    const planes = (this.seen ||= new THREE.Frustum()).setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).planes, ox = Math.round(p.x / 50) * 50, oz = Math.round(p.z / 50) * 50, { far, near } = this.moves, dark = shared.uDay.value < .8, late = [], far_ = [];
     for (const k of this.kinds.values()) k.near.n = k.far.n = k.far.all = 0; this.under.n = this.beams.n = 0; this.cars.low = p.y < 6; this.cars.start(); this.people.begin(); const sees = (x, z, r) => { for (let i = 0; i < 4; i++) { const { normal: n, constant } = planes[i]; if (n.x * x + n.y + n.z * z + constant < -r) return false; } return true; };
     const corners = (a, o, h, round = 1024) => { for (let k = 0; k < 4; k++) { const q = h[k], i = o + k * 4; a[i] = q[0] - ox; a[i + 1] = -q[1] - oz; a[i + 2] = q[2]; a[i + 3] = q[3] - (h[0][3] - h[0][3] % round); } }, put = this.put = (m, h, round) => { if (m.n >= m.most) return -1; corners(m.places.array, m.n * 16, h, round); return m.n++; };
     const add = (m, q, v, fade) => { const n = put(m, v.h); if (n < 0) return; const o = n * 4, e = m.extra; const l = v.bytes ||= paints(v.look); m.extra.high.array.set(v.ups ||= SUNKEN, o); for (let k = 0; k < 4; k++) e['look' + k].array.set(l.subarray(k * 4, k * 4 + 4), o); e.look3.array[o + 3] = fade; };
     const within = (v, x, z) => { const c = Math.cos(v.h[3][2]), s = Math.sin(v.h[3][2]); return Math.abs(x * c - z * s) < v.long / 2 + 1.8 && Math.abs(x * s + z * c) < 1.7; };   // the camera stands in the car or right in its way, not beside it
     const show = (q, v, reach, close, foot, low) => {
       const x = v.x, z = -v.y, d = Math.hypot(x - p.x, z - p.z, p.y); if (d > reach || !sees(x, z, 9 + d * .04) || v.car && p.y < 3.6 && d < v.long / 2 + 2.6 && within(v, p.x - x, p.z - z)) return; const fade = Math.round(255 * Math.min(1, (reach - d) / (reach * (v.car ? .07 : .14))) * Math.max(0, 1 - (v.lost || 0) / 2.5)), k = v.car ? null : this.kinds.get(q); if (!k && !v.car) return void this.kind(q);
-      if (v.car) this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; });
+      if (v.car) { const write = (l, n) => { corners(l.places.array, n * 16, v.h); const o = n * 4, e = l.kin.array, t = l.tone.array; e[o] = v.was + 2 * v.sign; e[o + 1] = v.brake; e[o + 2] = v.seed * 256 + v.route + (v.town ? 128 : 0); e[o + 3] = v.long / 2; t[o] = v.car.rgb[0]; t[o + 1] = v.car.rgb[1]; t[o + 2] = v.car.rgb[2]; t[o + 3] = fade; }; if (d > SHADE && !this.small) far_.push(v.car.model, write); else if (d > close * 4 && !this.small) this.cars.far(v.car.model, write); else this.cars.add(v.car.model, d < close ? 0 : d < close * 4 ? 1 : 2, write); }
       else if (d < close) { if (k.near.n < k.near.most) { add(k.near, q, v, fade); late.push(k.far, q, v); } else add(k.far, q, v, fade); } else add(k.far, q, v, fade);
       if (d < 200 && foot) { const n = put(this.under, v.h); if (n >= 0) { this.under.extra.kin.array.set([foot[0], foot[1], low, Math.min(1, (200 - d) / 50) * (v.look ? .8 : 1)], n * 4); this.under.extra.axle.array.set(v.car ? v.car.axles || NONE : TYRES, n * 4); } } if (v.look) this.people.add(v, d, close * .28, close, fade);
       if (dark) { const n = put(this.beams, v.h), b = v.car?.size || RIDER; if (n >= 0) { this.beams.extra.front.array.set([b[2], b[3], b[4], v.brake], n * 4); this.beams.extra.back.array.set([b[5], b[6], b[7], v.was], n * 4); } }
     };
-    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
+    for (const v of this.moves.cars) show(v.kind, v, far, (v.car ? 17 : 32) * this.fit * (this.small ? .6 : 1), v.car ? [v.car.size[0] / 2, v.car.size[1]] : RIDER, -SUNK); this.cars.dark(); for (let i = 0; i < far_.length; i += 2) this.cars.far(far_[i], far_[i + 1]); const fine = (this.small ? 6 : 9) * this.fit, plain = (this.small ? 28 : 36) * this.fit; for (const v of this.moves.folk) {
       const x = v.x, z = -v.y, high = v.up > 2 ? v.up : 0, d = Math.hypot(x - p.x, z - p.z, p.y - high); if (d > near || !sees(x, z, 2 + d * .04 + high)) continue; this.people.add(v, d, fine, plain, Math.round(255 * Math.min(1, (near - d) / (near * .14)) * Math.max(0, 1 - (v.lost || 0) / 2.5)));
       if (d < 200) { const n = put(this.under, v.h); if (n >= 0) this.under.extra.kin.array.set([FOOT[0], FOOT[1], v.up - (v.seat || 0), Math.min(1, (200 - d) / 50)], n * 4); }
     }
