@@ -42,7 +42,7 @@ export class FarCity {
         float lot(float n) { return fract(sin(n * 12.9898 + vOdd * 78.233) * 43758.5453); }`)
         .replace('#include <color_fragment>', `{
         bool leaves = vSpot.w > .5, top = vSpot.y < .5 || vSpot.z > vLid; float px = fwidth(vSpot.x), one = lot(floor(vSpot.x / 7.)), fine = 1. - smoothstep(3.5, 9., px); vec3 c;
-        if (leaves) { c = groundAbove(vRoof, 1.) * mix(.38, .66, smoothstep(0., 9., vSpot.z)) * (.80 + .30 * vOdd); }
+        if (leaves) { c = groundAbove(vRoof, 1.) * mix(.38, .66, smoothstep(0., 9., vSpot.z)) * (.92 + .30 * vOdd); }
         else if (top) c = roofAbove(vRoof * mix(1., .70 + .62 * one, fine), .5);
         else { float floor_ = abs(fract(vSpot.z / 3.2) - .5), w = fwidth(vSpot.z / 3.2); c = wallAbove(min(vSide, vec3(.44, .41, .36)) * mix(.46, .74, smoothstep(0., 6., vSpot.z)), .5, false) * mix(1., .72 + .52 * one, fine) * mix(.80, mix(.62, 1., smoothstep(.22 - w, .22 + w, floor_)), 1. - smoothstep(.4, .9, w)); if (vSpot.y > 1.5) c *= .9; }
         diffuseColor.rgb = c * mix(vec3(.16, .19, .27), vec3(1.), uDay); }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uDay < 1. && vSpot.w < .5 && vSpot.y > .5 && vSpot.z < vLid) totalEmissiveRadiance += vec3(.62, .43, .22) * (1. - uDay) * step(.80, lot(floor(vSpot.x / 7.) + 37. * floor(vSpot.z / 3.2)));   // a lit window here and there')
