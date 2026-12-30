@@ -17,6 +17,10 @@ const BUILD = { [SEDAN]: [4.76, 2.82, 1.40, .96, 1.9], [SUV]: [4.66, 2.74, 1.36,
 const near2 = (a, b) => { let d = (a - b) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }, line = (at, h) => { for (let i = 1; i < at.length; i++) if (h <= at[i][0]) { const [a, u] = at[i - 1], [b, v] = at[i]; return u + (v - u) * (h - a) / (b - a); } return at.at(-1)[1]; };
 // How busy it is: by the hour, and by place, from 0 to 1. Rough guesses, nothing more.
 const DRIVE = [[0, .42], [2, .24], [4, .2], [6, .55], [8, 1], [18, 1], [20, .8], [22, .62], [24, .42]], STROLL = [[0, .20], [2, .07], [5, .05], [7, .45], [8.5, .95], [12, 1], [14, .95], [17.5, 1.1], [20, .75], [22, .42], [24, .20]];
+/* Vehicles that drive into Manhattan below 60th Street on weekdays, by the hour from midnight: the share of trucks, of taxis and app cars together, and of buses. Counted by the congestion charge's cameras in 2026 (MTA, data.ny.gov). */
+const TRUCKS = [27, 46, 76, 103, 87, 97, 74, 68, 67, 66, 64, 61, 58, 52, 42, 36, 31, 24, 20, 19, 20, 18, 15, 17], HIRED = [616, 640, 573, 465, 320, 296, 256, 269, 287, 324, 340, 342, 347, 346, 344, 353, 373, 387, 417, 473, 518, 512, 533, 576], COACHES = [10, 10, 7, 6, 8, 17, 27, 33, 27, 20, 16, 14, 15, 21, 25, 29, 29, 25, 20, 15, 12, 10, 9, 10], at = (list, h) => list[floor(h) % 24] / 1000;
+/** Which share of the cars is yellow. Of the rides that began there on a Wednesday in October 2023 28% were yellow cabs' and the rest app cars' (city records); that those for hire drive about half as much again as their entries tell is a guess, and so is how they thin out uptown. */
+export const yellow = (x, y, h) => { const s = x * sin(.5103) + y * cos(.5103); return at(HIRED, h) * .28 * 1.5 * (s < 2400 ? 1 : s < 5300 ? .85 : max(.2, .85 - (s - 5300) / 1800)); };
 /** How much of the busiest hour's traffic there is. */
 export const drive = hour => line(DRIVE, hour);
 const SPOTS = [[-2700, 2500, 1700, 1], [-5300, -2500, 1300, .9], [-3700, 400, 1500, .75], [-1200, 5300, 2300, .5], [300, 8800, 1900, .42], [-3300, -4200, 950, .6], [-700, -1300, 950, .45], [1500, 2900, 1700, .36], [10200, 3300, 750, .7], [12700, -2900, 900, .5], [4600, 14600, 1100, .5], [-2800, -6200, 1500, .28]];
@@ -42,7 +46,7 @@ export class Moves {
   /** @param streets,things what streets.js and things.js have loaded: their `cells` */
   constructor(streets, things, small) {
     this.streets = streets; this.things = things; this.small = small; this.cars = []; this.folk = []; this.blocks = []; this.lawns = this.fronts = null; this.set = new Set(); this.queues = new Map(); this.active = new Set(); this.crossing = new Set(); this.known = ''; this.ends = new Map(); this.at = null; this.clock = 0; this.month = new Date().getMonth();
-    this.far = this.full = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [360, 1200]; this.close = this.share = 1; this.high = 0;   // metres from the camera that cars and people reach; how many there may be
+    this.far = this.full = small ? 300 : 430; this.near = small ? 120 : 220; this.most = small ? [110, 300] : [1000, 1200]; this.close = this.share = 1; this.high = 0;   // metres from the camera that cars and people reach; how many there may be
   }
 
   // --- the streets ---
@@ -62,13 +66,14 @@ export class Moves {
   around(q) { if (q.all) return q.all; const out = [], i = floor(q.x / GRID), j = floor(q.y / GRID); for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) for (const o of this.ends.get((i + a) * 4000 + j + b) || []) if (o.b !== q.b && hypot(o.x - q.x, o.y - q.y) < 82) out.push(o); return q.all = out; }
   /** Where one can go on from the end of a street: [straight on, left, right], each the end of another street, or none. */
   onward(q) {
-    if (q.ways) return q.ways; const best = [null, null, null], gap = [1e9, 1e9, 1e9];
+    if (q.ways) return q.ways; const best = [null, null, null], gap = [1e9, 1e9, 1e9], far = [0, 0, 0];
     for (const o of this.around(q)) {
       const dir = o.e ? -1 : 1; if (!o.b.lanes.some(l => l[1] === dir && l[2] !== BIKES)) continue; const vx = -o.ux, vy = -o.uy, dx = o.x - q.x, dy = o.y - q.y, along = q.ux * vx + q.uy * vy, across = q.ux * vy - q.uy * vx; let k, d;
-      if (along > .8) { const s = dx * q.ux + dy * q.uy, t = dy * q.ux - dx * q.uy; if (s < 1 || abs(t) > 5 + min(9, s * .25)) continue; k = 0; d = s + abs(t); }
-      else if (abs(across) > .45 && along > -.72) { const h = (dx * vy - dy * vx) / across, s = (q.ux * dy - q.uy * dx) / across; if (h < 1 || h > 52 || s < 1 || s > 52) continue; k = across > 0 ? 1 : 2; d = h + s; } else continue;
+      if (along > .8) { const s = dx * q.ux + dy * q.uy, t = dy * q.ux - dx * q.uy; if (s < 1 || abs(t) > 5 + min(9, s * .25)) continue; k = 0; d = s + abs(t); if (d < gap[0]) far[0] = s; }
+      else if (abs(across) > .45 && along > -.72) { const h = (dx * vy - dy * vx) / across, s = (q.ux * dy - q.uy * dx) / across; if (h < 1 || h > 52 || s < 1 || s > 52) continue; k = across > 0 ? 1 : 2; d = h + s; if (d < gap[k]) far[k] = h; } else continue;
       if (d < gap[k]) { gap[k] = d; best[k] = o; }
-    } return q.ways = best;
+    } for (const k of [1, 2]) if (best[0] && far[k] > far[0] + 8) best[k] = null;   // that turn is behind the next piece of this street
+    return q.ways = best;
   }
   /** The ends of other streets whose traffic meets that of this one. */
   meeting(q) { if (q.into) return q.into; const x = q.x + q.ux * 11, y = q.y + q.uy * 11; return q.into = this.around(q).filter(o => { const dx = x - o.x, dy = y - o.y, s = dx * o.ux + dy * o.uy; return s > 0 && s < 36 && abs(dy * o.ux - dx * o.uy) < 12 && o.b.lanes.some(l => l[1] === (o.e ? 1 : -1)); }); }
@@ -105,8 +110,9 @@ export class Moves {
     const jump = !this.at || hypot(x - this.at[0], y - this.at[1]) > 260; this.at = [x, y]; this.hour = hour; this.high = max(0, min(1, (up - 30) / 60)); const fresh = this.learn(); if (!this.blocks.length) return;
     const first = jump || !this.cars.length && !this.folk.length, reach = up > this.far ? 0 : sqrt(this.far ** 2 - up * up) + 60, walk = (up > this.near ? 0 : sqrt(this.near ** 2 - up * up) + 30) * (jump ? 1 : this.close); this.reach = reach; this.walk = walk;
     if (jump || fresh || !this.swept || this.clock - this.swept > 1) {   // which streets are close
-      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); } if (walk) this.shareOut(all, x, y, fresh);
-      for (const b of all.sort((a, c) => hypot(a.x - x, a.y - y) - hypot(c.x - x, c.y - y))) { if (!this.active.has(b)) this.fill(b, true); else this.fill(b, false); } this.active = now; this.settle(x, y, jump);
+      this.swept = this.clock; const all = this.blocks.filter(b => hypot(b.x - x, b.y - y) - b.r < max(reach, walk)), now = new Set(all); if (jump) { this.empty(); this.active.clear(); } if (walk) this.shareOut(all, x, y, fresh); this.over = null;
+      const leap = !jump && this.hours !== undefined && abs((hour - this.hours + 36) % 24 - 12) > .6; if (leap) this.thin(this.hours, hour); this.hours = hour; if (reach && !this.small) this.weigh(all, x, y);
+      for (const b of all.sort((a, c) => hypot(a.x - x, a.y - y) - hypot(c.x - x, c.y - y))) this.fill(b, leap || !this.active.has(b), this.active.has(b)); this.active = now; this.settle(x, y, jump);
     }
     this.drive(); if (this.crossing.size > 200) this.crossing.clear(); this.stroll();
     // Let go of those who are far away.
@@ -128,27 +134,44 @@ export class Moves {
     this.close = min(1, max(.7, sqrt(most / max(want, 1)))); this.walk = full * this.close; this.share = min(1, most / max(this.close < 1 ? sum(this.walk) : want, 1)); if (!fresh || this.folk.length < most * .9) return;
     for (const b of all) for (const side of [1, -1]) { const here = this.folk.filter(p => p.b === b && p.side === side && !p.with && p.mode !== 'still'); for (let n = here.length - Math.ceil(this.wanted(b, side, stroll) * this.share); n > 0; n--) here[n - 1].spare = true; } this.folk = this.folk.filter(p => !(p.with || p).spare);
   }
+  /** How many cars belong in each ring of 100 m round the camera, and how many are there: without it the streets at the rim, each of which wants a part of a car and gets a whole one, held twice too many. */
+  weigh(all, x, y) {
+    const want = [0, 0, 0, 0, 0, 0], have = [0, 0, 0, 0, 0, 0], h = this.hour, plain = line(DRIVE, h), ring = (X, Y) => min(5, floor(hypot(X - x, Y - y) / 100)); for (const b of all) { let n = 0; for (const l of b.lanes) if (l[2] === CAR && !l[3]) n++; if (!n) continue; n *= b.path.len / 3 * (this.counted(b, h) ?? (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy) * plain * (1 + this.high)); for (const t of [1 / 6, .5, 5 / 6]) { b.path.at(b.path.len * t, A); want[ring(A.x, A.y)] += n; } }
+    for (const v of this.cars) if (v.kind !== BIKE && !(v.l.b && v.l.sort === COACH)) have[ring(v.x, v.y)]++; this.over = want.map((n, k) => have[k] - n * 1.1 - 2);   // more than 0: too many
+    if (this.over.every((n, k) => n < 4 + want[k] * .25)) return; let left = 6; this.cars = this.cars.filter(v => { if (left < 1 || v.kind === BIKE) return true; const k = ring(v.x, v.y), d = hypot(v.x - x, v.y - y); if (this.over[k] < 1 || !(d > this.reach - 45 || this.hid && d > 70 && d < 260 && this.hid(v.x, v.y))) return true; this.over[k]--; left--; this.leave(v); return false; });   // the evening comes: some go where nobody sees it
+  }
+  /** Someone has turned the clock: those too many for the new hour go at once, as the light changes as well. */
+  thin(from, to) {
+    const [x, y] = this.at, many = line(DRIVE, to) / line(DRIVE, from), share = this.cars.map(v => { const b = v.l.b || v.l.from?.b, a = b && this.counted(b, from); return min(1, a ? this.counted(b, to) / a : many); }); this.cars = this.cars.filter((v, k) => { if (random() < share[k]) return true; this.leave(v); return false; });
+    const walk = min(1, line(STROLL, to) / line(STROLL, from)); if (walk < 1) { for (const p of this.folk) if (!p.with && random() > walk) p.spare = true; this.folk = this.folk.filter(p => !(p.with || p).spare); }
+  }
   /** Put as many on a street as belong there: everywhere when it has just come into reach, else only where nobody sees them come: at the rim, 70 to 260 m from the camera where `hid(x, y)` says that houses stand in between (city.js sets it), and on the street the camera looks along (`view`, from life.js) behind its back and more than 240 m ahead, where a car is a few dots.
    *  Without the second, cars joined 400 m away only, many were lost at dead ends on their way in, and the streets round the camera drained to a third of what they should hold (tools/life/near.mjs counts it). */
-  fill(b, all) {
-    const [x, y] = this.at, h = this.hour, room = this.most[0] * (1 + .3 * this.high), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => { if (all) return true; const d = hypot(px - x, py - y); if (d > r || !!this.hid && d > 70 && d < 260 && this.hid(px, py)) return true; const w = this.view; if (!w || d < 45) return false; const along = (px - x) * w[0] + (py - y) * w[1]; return abs((py - y) * w[0] - (px - x) * w[1]) < 45 && (along < -45 || along > 240); };
+  fill(b, all, had = !all) {
+    const [x, y] = this.at, h = this.hour, room = this.most[0] * (this.small ? 1 + .3 * this.high : 1), drive = line(DRIVE, h), stroll = line(STROLL, h), unseen = (px, py, r) => { if (all) return true; const d = hypot(px - x, py - y); if (d > r || !!this.hid && d > 70 && d < 260 && this.hid(px, py)) return true; const w = this.view; if (!w || d < 45) return false; const along = (px - x) * w[0] + (py - y) * w[1]; return abs((py - y) * w[0] - (px - x) * w[1]) < 45 && (along < -45 || along > 240); };
     if (this.reach) for (let i = 0; i < b.lanes.length && this.cars.length < room; i++) {
-      const [, dir, sort, guest] = b.lanes[i]; if (guest) continue; const per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? .0022 : (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
+      const [, dir, sort, guest] = b.lanes[i]; if (guest) continue; const known = sort === BIKES || sort === COACH ? null : this.counted(b, h), per = sort === BIKES ? .0035 + .008 * b.busy : sort === COACH ? b.town ? .0045 : .0022 : known ?? (b.main ? .007 + .014 * b.busy : .003 + .011 * b.busy), want = b.path.len * per * (sort === BIKES ? .35 + .65 * stroll : sort === COACH ? drive : known !== null ? 1 : drive * (1 + (b.main ? all ? 2.2 : 1 : .7) * this.high)); if (sort === BIKES && !b.lane[i] && b.lanes.length > 6) continue;
       const l = this.lane(b, i); let n = floor(want + random()) - l.list.length; if (!all && (n < 1 || random() > .35)) continue; if (!all) n = 1;
-      for (; n > 0 && this.cars.length < room; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b, l), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); }
+      for (; n > 0 && this.cars.length < room; n--) { const kind = sort === BIKES ? BIKE : sort === COACH ? BUS : this.pick(b, l), size = BUILD[kind][0], s = all ? size * .5 + random() * max(0, l.len - size * .5) : size; l.at(s, A); if (!unseen(A.x, A.y, this.reach - 45) || had && sort === CAR && this.over && this.over[min(5, floor(hypot(A.x - x, A.y - y) / 100))] > 0 || l.list.some(v => s - size - 2 < v.s && v.s - v.long - 2 < s)) continue; this.start(kind, l, s, b); if (this.over && had && sort === CAR) this.over[min(5, floor(hypot(A.x - x, A.y - y) / 100))]++; }
     }
     if (this.walk && hypot(b.x - x, b.y - y) - b.r < this.walk) for (const side of [1, -1]) {
-      const want = this.wanted(b, side, stroll) * this.share; if (!want) continue; const have = all ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
+      const want = this.wanted(b, side, stroll) * this.share; if (!want) continue; const have = !had ? 0 : this.folk.reduce((n, p) => n + (p.b === b && p.side === side), 0);
       let n = floor(want + random()) - have; if (!all) n = min(n, 3); for (; n > 0 && this.folk.length < this.most[1] * .8; n--) { const s = random() * b.path.len; this.curb(b, side).at(s, A); const d = hypot(A.x - x, A.y - y); if (d < this.walk && (all || d > this.walk - 28)) this.enter(b, side, s); }
     }
   }
+  /** Cars on a metre of lane at this hour, by the traffic counts: flow over speed, worked out by tools/life/far.mjs for main streets and the others in each patch of 200 m. Null where nothing is known: outside the city and on phones. */
+  counted(b, h) {
+    if (b.many === undefined) { b.many = null; const i = floor(b.x / CELL), j = floor(b.y / CELL), k = i + '_' + j, all = this.streets.counts; if (!all) { b.many = undefined; return null; } const c = (this.tally ||= new Map()); if (!c.has(k)) c.set(k, all[k] ? Uint8Array.from(atob(all[k]), q => q.charCodeAt(0)) : null); const l = c.get(k); if (l) { const u = floor((b.x - i * CELL) / 200), v = floor((b.y - j * CELL) / 200), n = l[24 + (u * 10 + v) * 2 + (b.main ? 0 : 1)]; if (n) b.many = [n / 4000, l]; } }
+    if (!b.many) return null; const q = (h + 23.5) % 24, u = floor(q), [n, l] = b.many; return n * (l[u] + (l[(u + 1) % 24] - l[u]) * (q - u)) / 128;
+  }
   /** Do buses run here? Yes on a street with a stop of the city's list, and on the blocks before and after it. Only computers have that list, and only for the city: elsewhere any wide street will do. */
   served(b) { if (b.served === undefined) { const c = b.path.at(b.path.len / 2, {}), i = floor(b.x / CELL), j = floor(b.y / CELL), l = this.streets.stops?.[i + '_' + j]; if (!l) return b.served = b.main; b.served = false; for (let q = 0; q < l.length && !b.served; q += 2) { const dx = i * CELL + l[q] / 10 - b.x, dy = j * CELL + l[q + 1] / 10 - b.y; b.served = abs(dx * c.ux + dy * c.uy) < b.r + 140 && abs(dy * c.ux - dx * c.uy) < b.wide / 2 + 7; } } return b.served; }
-  pick(b, l) { const r = random(); if (this.streets.stops ? this.served(b) && !this.beside(l)[1] && r < min(.16, .05 * b.lanes.filter(q => q[1] === l.dir && q[2] !== BIKES).length) : b.main && r < (b.town ? .045 : .03)) return BUS; if (r > (b.town ? .955 : .975)) return MOPED; const q = random(); return b.town ? q < .30 ? TAXI : q < .50 ? SEDAN : q < .83 ? SUV : q < .93 ? VAN : TRUCK : q < .015 ? TAXI : q < .42 ? SEDAN : q < .86 ? SUV : q < .95 ? VAN : TRUCK; }
+  pick(b, l) { const r = random(), h = this.hour; if (this.streets.stops ? this.served(b) && !this.beside(l)[1] && r < min(.16, .05 * b.lanes.filter(q => q[1] === l.dir && q[2] !== BIKES).length) * min(1.3, at(COACHES, h) / .022) : b.main && r < (b.town ? .045 : .03)) return BUS; if (r > (b.town ? .98 : .985)) return MOPED;
+    const cab = b.town ? yellow(b.x, b.y, h) : .015, truck = at(TRUCKS, h) * (b.town ? 1 : .9), van = truck + .10 * drive(h), q = random(); if (q < van) return q < truck ? TRUCK : VAN; const p = random(); return p < cab ? TAXI : p < cab + (1 - cab) * (b.town ? .38 : .48) ? SEDAN : SUV; }
 
   // --- cars, buses and bikes ---
   start(kind, l, s, b) {
-    let [long, base, back, front, pull] = BUILD[kind]; let seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed, false, this.small); const h = this.hour; while (car?.name === 'school' && !(h > 6.5 && h < 9 || h > 13.5 && h < 16.5)) car = make(kind, seed = floor(random() * 256), false, this.small); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
+    let [long, base, back, front, pull] = BUILD[kind]; let seed = floor(random() * 256), car = kind === BIKE ? null : make(kind, seed, false, this.small); const h = this.hour; while (car?.name === 'school' && !(h > 6.5 && h < 9 || h > 13.5 && h < 16.5)) car = make(kind, seed = floor(random() * 256), false, this.small); while (kind === TAXI && car.rgb[1] > car.rgb[0] && b.town && b.x * sin(.5103) + b.y * cos(.5103) < 5300) car = make(kind, seed = floor(random() * 256), false, this.small); if (car) { const [a, b] = MODELS[car.name].axles; long = car.size[0]; base = b - a; back = -a; front = long / 2 - b; }
     const v = { kind, car, long, base, back, front, pull, l, s, v: l.fast * .5, d: random() * 50, trail: [], seed, bold: .85 + random() * .3, brake: 0, was: 0, wait: 0, lost: 0, h: null, look: null, sign: 0, slip: 0, tail: 0, room: 1.5 + random() * 1.3 }; if (kind === BIKE) { v.bold *= random() < .4 ? .62 : .5; v.look = someone(this.month, this.hour, 'ride'); }
     v.route = 1 + floor(random() * 126); v.town = b.town; l.list.push(v); l.list.sort((a, c) => c.s - a.s); this.cars.push(v); this.choose(v); this.place(v); v.h = [v.now, v.now, v.now, v.now].map(q => [...q]);
   }
@@ -158,7 +181,14 @@ export class Moves {
     const l = v.l; if (l.curve) { v.next = l.into; return; } const ways = this.onward(l.to), sort = v.kind === BIKE ? BIKES : v.kind === BUS ? BUS : CAR, mates = l.b.lanes.filter(q => q[1] === l.dir && q[2] !== BIKES).map(q => q[0] * l.dir), most = max(...mates), least = min(...mates), may = [];
     if (ways[0]) may.push([0, v.kind === BUS ? 9 : 4]); if (ways[1] && l.off > most - .5 || sort === BIKES && ways[1]) may.push([1, 1]); if (ways[2] && (l.off < least + .5 || sort === BIKES)) may.push([2, l.sort === COACH && sort === CAR ? 9 : 1]);
     if (!may.length) for (const k of [2, 1]) if (ways[k]) may.push([k, 1]); if (!may.length) { v.next = null; return; } if (may.length > 1) for (const m of may) { const o = ways[m[0]]; if (!this.onward(o.b.end[1 - o.e]).some(Boolean)) m[1] *= .04; } if (sort === BIKES) for (const m of may) { const o = ways[m[0]]; if (o.b.lanes.some(q => q[2] === BIKES && !q[3] && q[1] === (o.e ? -1 : 1))) m[1] *= 5; } else if (sort === BUS && this.streets.stops) for (const m of may) if (!this.served(ways[m[0]].b)) m[1] *= .05; let r = random() * may.reduce((n, m) => n + m[1], 0), way = may[0][0]; for (const [k, w] of may) if ((r -= w) <= 0) { way = k; break; }
-    const to = this.leaving(ways[way], sort); if (!to.length) { v.next = null; return; } const p = l.at(l.len, {}), same = way === 0 ? to.reduce((a, b) => { const g = q => { q.at(0, B); return abs((B.y - p.y) * p.ux - (B.x - p.x) * p.uy); }; return g(b) < g(a) ? b : a; }) : way === 1 ? to.at(-1) : to[0]; v.next = this.curve(l, same, way);
+    const to = this.leaving(ways[way], sort); if (!to.length) { v.next = null; return; } const same = way === 0 ? this.ahead(v, l, to) : this.turn(v, way === 1 ? [...to].reverse() : to); v.next = this.curve(l, same, way);
+  }
+  /** Round the corner into the nearest lane, or the one beside it if that has clearly more room. */
+  turn(v, to) { return v.car && v.kind !== BUS && to.length > 1 && to[1].sort === CAR && !to[1].b.lanes.some(q => q[1] === -to[1].dir) && to[1].list.length + 1.5 < to[0].list.length ? to[1] : to[0]; }
+  /** Straight on: into the lane right ahead. Where the street has more lanes there, those that lie nearest to this one are open too, and the emptiest is taken: without that the traffic of Seventh Avenue left Times Square in single file, because a piece before it is narrow. */
+  ahead(v, l, to) {
+    const p = l.at(l.len, {}), left = q => (q.y - p.y) * p.ux - (q.x - p.x) * p.uy, off = to.map(q => left(q.at(0, B))); let k = 0; off.forEach((o, i) => { if (abs(o) < abs(off[k])) k = i; }); if (!v.car || v.kind === BUS || to.length < 2) return to[k];
+    const mates = l.b.lanes.map((q, i) => q[1] === l.dir && q[2] === CAR && !q[3] ? this.lane(l.b, i) : null).filter(m => m && m !== l).map(m => left(m.at(m.len, B))); let best = to[k], least = 1e9; to.forEach((q, i) => { if (q.sort !== CAR || abs(off[i]) > 7.5 || i !== k && mates.some(m => abs(off[i] - m) < abs(off[i]))) return; const n = q.list.length + abs(off[i]) * .06 + random() * .9; if (n < least) { least = n; best = q; } }); return best;
   }
   /** Where it is now: the back axle follows the front one along the way it came. */
   place(v) {

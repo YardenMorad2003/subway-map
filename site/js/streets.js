@@ -187,7 +187,7 @@ export class Streets {
   }
   /** Old quarters, streets of stone blocks, more bus lanes and, on computers, the lines and lanes that the packed streets lack; without the files all is asphalt and concrete. */
   set most(share) { spareYards(share); spareGrounds(share); }
-  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; return Object.assign(all, { more, drives }); }); }
+  old() { const read = f => fetch(this.base + f).then(r => r.ok ? r.json() : {}).catch(() => ({})); return this.pave ||= Promise.all([read('pave.json'), ...['lanes.json', 'drives.json'].map(f => this.small ? {} : read(f))]).then(([all, more, drives]) => { this.stops = drives?.stops; this.counts = drives?.cars; return Object.assign(all, { more, drives }); }); }
   /** Load the squares around the camera at (x, y), h metres up, and draw them if `on`. `amount` is how far the realistic look has faded in, `pixel` how much of the view a pixel takes, `D` how far away the place is that one looks at: from the height the map opens at, streets wait. */
   update(x, y, h, on, amount, pixel, D) {
     if (shared.uDay.value !== this.dayWas) { this.dayWas = shared.uDay.value; dimThings(this.dayWas); dimYards(this.dayWas); dimGrounds(this.dayWas); }   // plain things of the suburbs go dark with the night
