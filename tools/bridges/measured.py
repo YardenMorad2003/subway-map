@@ -6,18 +6,21 @@ usage: python3 tools/bridges/measured.py TEAM/raised-277/jersey.npz site/data   
 jersey.npz is what tools/bridges/survey.py read off the federal laser scans of 2014 and 2017 (USGS 3DEP, public domain) along the lanes of raised.json and highways.json: every 6 m the height of the road above the sea, how much of it the survey
 calls ground (a bank) and not a bridge, how far a bridge's deck reaches to both sides; and the height of the ground in cells of 8 m around the lanes.
 Measured: heights of decks, ramps and banks, the shape of the banks, the width of bridges, the decks of the Pulaski Skyway's and the Newark Bay Bridge's river spans. From OpenStreetMap as before: where the lanes run and how many there are.
-Made up: the shoulders on banks, where pillars stand, walls, lamps; and a ramp whose far end hangs in the air, because the street it joins lies on the flat ground here, comes down to it over its last metres.
+Made up: how high the bridge is that opened after the scans (YOUNG below); the shoulders on banks, where pillars stand, walls, lamps; and a ramp whose far end hangs in the air, because the street it joins lies on the flat ground here, comes down to it over its last metres.
 
 Rewritten: raised.json (squares with a measured lane; `banks`: the ground of the banks, a net of 8 m) and, in highways.json, the lanes that are raised now or were so by mistake."""
 import base64
+import glob
 import json
 import math
 import os
+import re
 import sys
 import zlib
 
 import numpy as np
 import shapely
+from scipy.ndimage import label, maximum, median_filter
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -64,11 +67,42 @@ def settle(v, s, wide):
     for i in range(1, len(s) - 1):
         r = min(wide, room[i] / 2); a, b = np.searchsorted(s, (s[i] - 2.5 * r, s[i] + 2.5 * r)); w = np.exp(-.5 * ((s[a:b] - s[i]) / max(r, 1e-6)) ** 2); w /= w.sum(); d = w @ (s[a:b] - s[i]); out[i] = w @ v[a:b] - (d * (v[min(i + 1, len(s) - 1)] - v[i - 1]) / max(s[min(i + 1, len(s) - 1)] - s[i - 1], 1e-6))
     return out
+def streets():
+    """The streets that the map draws outside the city, as lines with half their width: w/ (tools/suburbs/streets.py says how it is packed) and, for Hudson County and Newark, streets.json."""
+    out = []
+    for f in glob.glob(f'{site}/w/*_*.json'):
+        if not re.fullmatch(r'-?\d+_-?\d+\.json', os.path.basename(f)): continue
+        for k, t in json.load(open(f)).items():
+            i, j = map(int, k.split('_'))
+            if not (-15 < i < 0 and -12 < j < 13): continue
+            b = zlib.decompress(base64.b64decode(t), -15); at = 0
+            def n():
+                nonlocal at; v = s = 0
+                while True:
+                    c = b[at]; at += 1; v |= (c & 127) << s; s += 7
+                    if c < 128: return -(v + 1 >> 1) if v & 1 else v >> 1
+            for _ in range(n()):
+                a, w, c, _ = b[at:at + 4]; at += 4; p = np.cumsum([(n(), n()) for _ in range(n())], 0) / 4 + (i * 2000, j * 2000)
+                if (a & 7) < 6 and not c & 16 and len(p) > 1: out.append((p, w / 8))
+    for v in json.load(open(f'{site}/streets.json')).values():
+        for kind, _, *p in v:
+            p = np.cumsum(np.array(p, float).reshape(-1, 2), 0) / 10
+            if len(p) > 1 and p[0, 0] < -4500: out.append((p, 7. if kind == 0 else 5.2))
+    return out
 ROADS = []
 for pieces in lines.values():
     k = np.concatenate([np.arange(a, b) for *_, a, b in pieces]); xy = XY[k]; keep = np.r_[True, np.hypot(*np.diff(xy, axis=0).T) > .3]; R = Line(); R.kind, R.lanes, R.wide = (np.concatenate([np.full(p[4] - p[3], p[q], float) for p in pieces])[keep] for q in (0, 1, 2)); k = k[keep]; xy = xy[keep]
     if len(xy) < 3: continue
     R.s = np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]; R.xy = settle(xy, R.s, 7.); R.d = norm(np.gradient(R.xy, axis=0)); R.g = ground(R.xy); R.z = Z[k]; R.bank = B[k]; R.edge = E[k]; R.h = R.z - R.g; ROADS.append(R)
+# ---- roads that opened after the scan, which saw empty water there: how high they are is made up from what is published
+YOUNG = [   # Route 7's new Wittpenn Bridge over the Hackensack, open since 2021: 70 feet of room for ships when it is down (New Jersey's transportation department), so its road lies about 24.5 m up; the slope beside it, the towers and trusses are by eye
+    dict(name='Wittpenn', kind='lift', at=[-11088, 1221.5], way=[-.7972, .6038], s=[-60, 60], half=15.2, towers=[[-50, 74], [50, 74]], panels=[-15.4, 15.4], step=10, decks=[[-14, -.5, 0, 0, 3, -1], [.5, 14, 0, 0, 3, 1]], paint='#8e979b', high=[24.5] * 7, wet=[-60, 60], tone=140)]
+raised['great'] = [b for b in raised['great'] if b['name'] not in {y['name'] for y in YOUNG}] + YOUNG
+for b in YOUNG:
+    for R in ROADS:
+        p = R.xy - b['at']; along, over = np.abs(p @ b['way']), np.abs(p @ [-b['way'][1], b['way'][0]]); m = (R.kind == 1) & (along < 600) & (over < 150)
+        if not m.any(): continue
+        h = np.where(m, b['high'][0] - .045 * np.maximum(0, along - 62), -99); h = (h[None] - .06 * np.abs(R.s[:, None] - R.s[None])).max(1); m = h > np.maximum(np.nan_to_num(R.h, nan=0.), .3); R.h[m] = h[m]; R.z[m] = (R.h + R.g)[m]; R.bank[m] = 0; R.edge[m] = np.nan
 runs = lambda m: [(a, b) for a, b in zip(*(np.flatnonzero(np.diff(np.r_[0, m.astype(int), 0]) == q) for q in (1, -1)))]
 for R in ROADS:   # which part is raised
     h = soft(np.nan_to_num(R.h, nan=0.)); deep = np.nan_to_num(R.h, nan=0.); low = h > DOWN; up = np.zeros(len(h), bool)
@@ -85,19 +119,37 @@ P = np.concatenate([R.xy[R.up] for R in ROADS]); PZ = np.concatenate([(R.h + R.g
 for k, v in json.load(open(f'{site}/bridges.json'))['tiles'].items():
     i, j = map(int, k.split('_'))
     if i < 0:
-        for head, p in read(zlib.decompress(base64.b64decode(v), -15))[1]: city += [(x / 10 + i * TILE, y / 10 + j * TILE, h / 10) for x, y, h in p]
+        for head, p in read(zlib.decompress(base64.b64decode(v), -15))[1]:
+            p = np.array(p, float) / 10 + (i * TILE, j * TILE, 0); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(2, int(s[-1] / 10) + 1)); city += np.c_[[np.interp(t, s, p[:, c]) for c in range(3)]].T.tolist()
+for n, b in enumerate(raised['great']):   # and the river spans, whose decks were measured on their own
+    if f'span{n}' in J: l = math.hypot(*b['way']); city += [(b['at'][0] + b['way'][0] / l * v, b['at'][1] + b['way'][1] / l * v, float(J[f'span{n}'][q])) for v, q in ((b['s'][0], 0), (b['s'][1], -1))]
 city = np.array(city); other = cKDTree(city[:, :2]); eased = met = 0
 for i, a, b, side in ends:
     R = ROADS[i]; e = a if side == 0 else b - 1; q = R.xy[e]; s = np.abs(R.s[a:b] - R.s[e]); d, k = other.query(q)
-    if d < 30 and city[k, 2] > .5: R.h[a:b] = np.maximum(.12, R.h[a:b] + (city[k, 2] - R.h[e]) * np.clip(1 - s / 160, 0, 1) ** 2); met += 1; continue
+    if d < 30 and city[k, 2] > .5 and abs(city[k, 2] - R.h[e]) < 9: R.h[a:b] = np.maximum(.12, R.h[a:b] + (city[k, 2] - R.h[e]) * np.clip(1 - s / 160, 0, 1) ** 2); met += 1; continue
     if any(PI[k] != i and abs(PZ[k] - R.h[e] - R.g[e]) < 1.6 for k in near.query_ball_point(q, 15)): continue
-    if (side == 0 and a > 0) or (side == 1 and b < len(R.h)): continue
     R.h[a:b] = np.minimum(R.h[a:b], .12 + s * EASE); eased += 1
 total = lambda f: sum(float((np.gradient(R.s) * f(R)).sum()) for R in ROADS) / 1000
 print(f'{total(lambda R: R.up):.0f} km of lanes raised, {total(lambda R: R.up & (R.bank < BANK)):.0f} km of it on bridges (before: {total(lambda R: R.kind == 1):.0f} km); {eased} ends come down to a street, {met} meet a bridge of bridges.json')
 # ---- the edges of the road: half of its lanes and a shoulder, on a bridge as far as the deck was measured, and no further than the middle between two roads side by side
+A = np.concatenate([np.c_[R.xy, R.d] for R in ROADS]); T = cKDTree(A[:, :2]); STREETS = []
+for p, w in streets():   # those that are the highway itself are left out, piece by piece
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.linspace(0, s[-1], max(2, int(s[-1] / 12) + 1)); q = np.c_[np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])]; d, k = T.query(q, distance_upper_bound=16.); k = np.minimum(k, len(A) - 1); along = (d < 16) & (np.abs((norm(np.gradient(q, axis=0)) * A[k, 2:]).sum(1)) > .93)
+    for a, b in runs(~along):
+        if b - a > 1: STREETS.append((q[a:b], w))
+BELOW = shapely.STRtree([shapely.LineString(p) for p, _ in STREETS]); HALF = np.array([w for _, w in STREETS]); opened = 0
 for R in ROADS:
-    R.on = R.up & (R.bank >= BANK); n = len(R.s); R.half = np.c_[R.wide / 2 + 1.3, R.wide / 2 + 2.2]; bridge = R.up & ~R.on
+    R.on = R.up & (median_filter(R.bank, 3) >= BANK)
+    for a, b in runs(R.up):   # where a street passes below there is a bridge, however short, also when the scan has no word of it
+        if not (R.on[a:b] & (R.h[a:b] > 3.4)).any(): continue
+        l = shapely.LineString(R.xy[a:b])
+        for q in BELOW.query(l, 'crosses'):
+            for x in shapely.get_parts(l.intersection(BELOW.geometries[q])):
+                if x.geom_type != 'Point': continue
+                s = R.s[a] + l.project(x); e = min(b - 1, int(np.searchsorted(R.s, s))); c = BELOW.geometries[q].project(x); g0, g1 = (np.array(BELOW.geometries[q].interpolate(max(0, c + v)).coords[0]) for v in (-3, 3)); g = (g1 - g0) / max(np.hypot(*(g1 - g0)), 1e-6); lean = abs(g[0] * R.d[e, 1] - g[1] * R.d[e, 0])
+                if R.h[e] < 3.4 or lean < .3: continue
+                m = np.abs(R.s[a:b] - s) < min(30, (HALF[q] + 3) / lean + 1 + R.wide[e] / 2 * math.sqrt(1 - min(1, lean) ** 2) / lean); opened += R.on[a:b][m].any(); R.on[a:b][m] = False
+    n = len(R.s); R.half = np.c_[R.wide / 2 + 1.3, R.wide / 2 + 2.2]; bridge = R.up & ~R.on
     for q in (0, 1): m = bridge & ~np.isnan(R.edge[:, q]); R.half[m, q] = np.clip(R.edge[m, q], R.wide[m] / 2 + .6, R.wide[m] / 2 + 4.5)
     if n > 9: R.half = np.c_[[np.array([np.median(R.half[max(0, i - 6):i + 7, q]) for i in range(n)]) for q in (0, 1)]].T; R.half = np.c_[[settle(R.half[:, q], R.s, 10.) for q in (0, 1)]].T
 A = np.concatenate([np.c_[R.xy, R.d, R.h + R.g, np.maximum(R.half[:, 0], R.half[:, 1]), np.full(len(R.s), i), R.up, R.h, R.on] for i, R in enumerate(ROADS)]); of = np.flatnonzero(A[:, 7] > 0); tree = cKDTree(A[of, :2]); start = np.r_[0, np.cumsum([len(R.s) for R in ROADS])]
@@ -172,7 +224,9 @@ top = np.where(ok & on, h - .3 + np.maximum(0, e - CELL * 1.5), 1e9).min(1)     
 low = np.where(ok & ~isup, np.maximum(0, e - 4) * .5, 1e9).min(1)                      # a road on the ground stays free
 under = np.where(ok & isup & ~on & (e < 1.5), h - 2.2, 1e9).min(1)                      # and so does the room below a bridge
 inside = np.where(ok & on & (e < 0), h - .3, -1e9).max(1); z = np.where(inside > -1e8, inside, soft(z)); z = np.where(reach, np.minimum(np.minimum(z * fade, top), np.minimum(low, under)), 0)
+some = np.flatnonzero(z > .15); a, b = BELOW.query(shapely.points(p[some]), 'dwithin', 14.); np.minimum.at(z, some[a], np.maximum(0, shapely.distance(shapely.points(p[some[a]]), BELOW.geometries[b]) - HALF[b] - 1.5) * .7)   # a street stays free too
 rail = json.load(open(f'{site}/rail.json')); N = np.array(rail['nodes']).reshape(-1, 3) / 10; tracks = [N[t[2]] for t in rail['tracks']]; tracks = [t for t in tracks if len(t) > 1 and t[:, 0].min() < -3000]; R_ = shapely.STRtree([shapely.LineString(t[:, :2]) for t in tracks]); hit = R_.query(shapely.points(p), 'dwithin', 9.)[0]; z[np.unique(hit)] = 0   # trains run on the flat ground
+i, j = cells.T; net = np.zeros((NX, NY)); net[i, j] = z; tag, n = label(net > .15, np.ones((3, 3))); high = maximum(net, tag, np.arange(n + 1)); z[high[tag[i, j]] < 1.2] = 0   # specks that barely stand out of the ground
 nets = {}
 for (x, y), v in zip(p, z):
     if v > .15: i, j = home(x, y); nets.setdefault((i, j), {})[int((x - i * TILE) // CELL), int((y - j * TILE) // CELL)] = min(255, round(v * 10))
@@ -200,7 +254,7 @@ for R in ROADS:
                 for k in S.query(pt, 'dwithin', 14.):
                     l, wide, Q, a0 = low_[k]
                     if l.distance(pt) < wide and Q.h[min(len(Q.h) - 1, a0 + int(np.searchsorted(Q.s[a0:] - Q.s[a0], l.project(pt))))] < h - 3: bad = True
-                bad = bad or len(R_.query(pt, 'dwithin', 4.5)) > 0
+                bad = bad or len(R_.query(pt, 'dwithin', 4.5)) > 0 or any(BELOW.geometries[k].distance(pt) < HALF[k] + .8 for k in BELOW.query(pt, 'dwithin', 9.))
             if bad: continue
             want = R.s[e] + (48 if h > 20 else 34); wet = not len(land.query(shapely.Point(x, y), 'intersects')); i, j = home(cx, cy); turn = math.atan2(n[1], n[0]); tile(cx, cy)[2].append([[W(cx - i * TILE), W(cy - j * TILE), round(turn / math.pi * 128), W(h), W(half), int(wet)], [W(o) for o in spots]]); rows += 1
 # ---- the files
@@ -227,4 +281,4 @@ for k, v in highways.items():
         else: keep.append(l)
     highways[k] = keep + flat.pop(k, [])
 highways.update(flat); open(f'{site}/highways.json', 'w').write(json.dumps(highways, separators=(',', ':')))
-print(f'{len(new)} squares written, {left} left as they were, {rows} rows of pillars, {len(banks)} squares with banks ({sum(map(len, banks.values())) // 1024} KB), raised.json {len(text) // 1024} KB; {gone} ground lanes taken out')
+print(f'{opened} times a bank was opened for a street; {len(new)} squares written, {left} left as they were, {rows} rows of pillars, {len(banks)} squares with banks ({sum(map(len, banks.values())) // 1024} KB), raised.json {len(text) // 1024} KB; {gone} ground lanes taken out')

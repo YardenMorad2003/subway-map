@@ -266,8 +266,8 @@ def follow(L,meta,C):
         s=np.concatenate([q[6] for q in segs]); z=np.concatenate([q[4] if q[4] is not None else np.full(len(q[3]),np.nan) for q in segs]); cl=np.concatenate([q[5] if q[5] is not None else np.full(len(q[3]),np.nan) for q in segs])
         n=(~np.isnan(z)).sum(); y=smooth(s,z,None)
         ok=~np.isnan(cl); 
-        if ok.sum()>1:   # share of points that the survey calls ground, over 25 m
-            cs=np.interp(s,s[ok],cl[ok]); k=np.ones(5)/5; cs=np.convolve(np.pad(cs,2,mode='edge'),k,'valid')
+        if ok.sum()>1:   # share of points that the survey calls ground
+            cs=np.interp(s,s[ok],cl[ok]);
         else: cs=np.full(len(s),1.)
         at=0; pieces=[]
         for q in segs: m=len(q[3]); pieces.append(dict(id=q[0],lanes=q[1],w=q[2],xy=q[3],s=q[6],z=y[at:at+m],bank=cs[at:at+m],seen=float((~np.isnan(z[at:at+m])).mean()))); at+=m
