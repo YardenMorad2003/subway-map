@@ -96,7 +96,7 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
     #endif\n` + C.lights_fragment_end;
   // Rain darkens what it falls on, snow lies on what looks up.
   C.lights_lambert_fragment += `\n#if defined( USE_FOG )
-      if (uWeather.y > 0. || uWeather.z > 0.) { float up_ = (normal * mat3(viewMatrix)).y; vec3 at_ = cameraPosition - vViewPosition * mat3(viewMatrix); vec3 own_ = material.diffuseColor; float leaf_ = step(own_.r * 1.08, own_.g) * step(own_.b * 1.3, own_.g); material.diffuseColor = mix(own_ * wetOn(up_), vec3(.80, .82, .85), snowOn(at_, up_) * (1. - .55 * leaf_)); }
+      if (uWeather.y > 0. || uWeather.z > 0.) { float up_ = (normal * mat3(viewMatrix)).y; vec3 at_ = cameraPosition - vViewPosition * mat3(viewMatrix); vec3 own_ = material.diffuseColor; float leaf_ = step(own_.r * 1.08, own_.g) * step(own_.b * 1.3, own_.g); material.diffuseColor = mix(own_ * wetOn(up_), vec3(.80, .82, .85) * (1. - .62 * uAirFrom.y), snowOn(at_, up_) * (1. - .55 * leaf_)); }
     #endif\n`;
   // Two shadow maps side by side in one picture: a wide one on the left, and on the right a sharp one around the place one looks at.
   put('shadowmap_pars_fragment', '#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\n\tuniform vec4 uClose[2];');

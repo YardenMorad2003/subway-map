@@ -4,6 +4,7 @@ import { Network, toXY, bullet, serves, tunnelsGently } from './network.js';
 import { Timetable, newYork } from './timetable.js';
 import { join, isRail } from './rail.js';
 import { Live } from './live.js';
+import { RAILROADS } from './rails.js';
 import { locate, glide } from './motion.js';
 import { Tracks, Trains, shared } from './railway.js';
 import { platformLife } from './platform-life.js';
@@ -47,7 +48,7 @@ const clockNow = () => week?.on ? week.now : Date.now() / 1000 + shift;
 
 const saved = k => { try { return localStorage.getItem(k); } catch { return null; } };
 shared.uFall.value = Math.min(1, Math.max(0, +params.get('fall') || 0));   // ?fall=0.6: how far autumn has come, 0 to 1
-const S = { trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
+const S = { rails: new Set(), trains: new Map(), list: [], selected: null, group: null, only: null, street: null, dock: null, area: null, site: null, firm: null, employer: null, employers: null, walker: null, person: null, plane: null, airport: null, top: 'feet', hour: 12, lens: [0, 0], screen: [1, 1], follow: false, ride: false, live: false, fly: null, night: false, still: 0, tall: 'auto', look: params.get('look') || (careful.level > 1 ? 'plain' : saved('look')) || 'real', solid: 1, dark: .3, squash: 1 };
 let roadside = null, hills = null, stairs = null, net, timetable, live, tracks, trains, cuts, night, city, labels, sheet, week, docks, gates, people, firms, persons, planes, homes, schools, employers, street, ready;
 const flows = {}, showing = () => Object.values(flows).filter(f => f.on);
 
@@ -235,23 +236,24 @@ function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; c
 // --- trains --------------------------------------------------------------------------
 function sync(now) {
   const status = live.status(now), was = S.live; S.live = status.ok && !week.on;
-  const runs = S.live ? [...live.runs(now), ...timetable.runs(now, now, true)] : timetable.runs(now), keep = new Set();
+  const rails = week.on ? new Set() : live.railroads(now), changed = was !== S.live || [...rails].join() !== [...S.rails].join(), runs = [...S.live ? live.runs(now) : [], ...rails.size ? live.railRuns(now) : [], ...timetable.runs(now, now, S.live, rails)], keep = new Set(); S.rails = rails;
   for (const run of runs) {
     keep.add(run.key); let t = S.trains.get(run.key);
     if (!t) S.trains.set(run.key, t = { key: run.key, run, d: undefined, pos: {}, info: {} });
     if (t.run.pattern !== run.pattern) t.d = undefined; t.run = run;
   }
-  for (const [k, t] of S.trains) if (!keep.has(k)) { S.trains.delete(k); if (S.selected === t) { act.clear(); if (was === S.live) toast(`The ${bullet(t.run.route).letter} train to ${t.run.head} has finished its trip.`); } }
+  for (const [k, t] of S.trains) if (!keep.has(k)) { S.trains.delete(k); if (S.selected === t) { act.clear(); if (!changed) toast(`The ${bullet(t.run.route).letter} train to ${t.run.head} has finished its trip.`); } }
   S.list = [...S.trains.values()];
   const b = $('status'); b.className = 'plain ' + (week.on ? 'sim' : S.live ? 'live' : 'plan'); b.lastElementChild.textContent = week.on ? 'Typical week' : S.live ? innerWidth < 440 ? 'Live' : `Live · ${Math.round(status.age)} s ago` : 'Timetable';
   $('clock').textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(now * 1000);
   $('source').textContent = week.on ? 'You’re watching a typical week without holidays, following the MTA’s published timetable.' : !S.live ? 'Live data isn’t available here right now, so trains are moving to the MTA’s published timetable. Delays and changes won’t show.'
-    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak) follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
+    : `${S.list.filter(t => !isRail(t.run.route)).length} subway trains from the MTA’s live feeds, checked every 20 seconds. ${rails.size ? `${S.list.filter(t => t.run.feedTime && isRail(t.run.route)).length} trains of ${RAILROADS.filter(([k]) => rails.has(k)).map(([, n]) => n === 'LIRR' ? 'the LIRR' : n).join(' and ')} are live too; the other railroads` : 'The railroads (Metro-North, LIRR, PATH, NJ Transit and Amtrak)'} follow their timetables.` + (status.missing.length ? ` No live data at the moment for: ${status.missing.join(', ')}.` : '');
+  $('railnews').textContent = rails.size ? `Trains of ${RAILROADS.filter(([k]) => rails.has(k)).map(([, n]) => n === 'LIRR' ? 'the LIRR' : n).join(' and ')} are live, from the MTA’s feeds: we place each one by its latest times at the stations, so between stations its position is worked out. The other railroads follow their published timetables, and delays won’t show there.` : 'These trains follow their published timetables, so delays won’t show.';
 }
 function move(now, dt) {
   for (const t of S.list) {
     if (t.rest > 0) { t.slept = (t.slept || 0) + dt; continue; }   // out of sight, see Trains.update()
-    const i = locate(t.run, now), p = t.run.pattern; S.live ? glide(t, i.d, dt + (t.slept || 0)) : t.d = i.d; t.slept = 0;
+    const i = locate(t.run, now), p = t.run.pattern; t.run.feedTime ? glide(t, i.d, dt + (t.slept || 0), isRail(p.route) ? 60 : 30) : t.d = i.d; t.slept = 0;
     i.left = Math.max(0, p.pos[i.next] + p.length / 2 - t.d); t.info = i;
   }
 }
@@ -286,7 +288,7 @@ function panel(now) {
   else if (S.district) sheet.district(S.district, schools);
   else if (S.school) S.school.kind === 'public' ? sheet.publicSchool(S.school, schools) : sheet.school(S.school, schools);
   else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
-  else if (S.group) sheet.station(S.group, S.live ? [...live.all(now), ...timetable.runs(now, now + 3600, true)] : timetable.runs(now, now + 3600), now);
+  else if (S.group) sheet.station(S.group, [...S.live ? live.all(now) : [], ...S.rails.size ? live.railAll(now) : [], ...timetable.runs(now, now + 3600, S.live, S.rails)], now);
   else if (S.only) sheet.line(S.only, S.list, now);
   way();
   if (week.on) {
