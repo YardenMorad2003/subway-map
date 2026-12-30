@@ -1,8 +1,9 @@
 // What stands on a highway: lamps on tall masts, the concrete wall between the two directions, and green signs on gantries. Computers only, near the camera.
 // Built from the highways' lanes that bridges.js has loaded for the cars (highways.json, with the heights of cuts and raised junctions), one square of 2 km at a time.
-// Real: where the carriageways run and how many lanes they have. Made up: every lamp, wall and gantry, where they stand, and the words on the signs,
+// Real: where the carriageways run and how many lanes they have, and in the city where each gantry and each arm with a sign stands and how long it is (the city's outlines, tools/opendata/signs.py). Made up: every lamp and wall, gantries outside the city, and the words on the signs,
 // which name the part of the region that lies ahead of the road (see AHEAD); no exit numbers, no route shields, no logos.
 import * as THREE from 'three';
+import { covered, listed } from './city-signs.js';
 const { max, min, hypot, abs, floor, round, PI } = Math, STEP = 20, NEAR = 1500, FAR = 2600, HIGH = 1300;
 const CONCRETE = [.47, .46, .44], STEEL = [.50, .52, .53], DARK = [.20, .21, .22], GREEN = [.03, .30, .16];
 /** Places a sign can name, on the map in metres: the one that lies most nearly ahead is written on it. */
@@ -62,7 +63,7 @@ export class HighwayThings {
   signs(sq, main, heap) {
     const ROWS = 16, WHITE = [.80, .82, .80];
     for (const r of main) r.p.forEach((q, i) => {
-      if (i % 45 !== 18 + (r.k * 7) % 20 || !r.p[i + 2] || i < 2) return; const s = [-q.ty, q.tx], hw = r.wide / 2, left = q.mate ? q.mid : hw + 1.3, right = hw + 1.3, z = q.z, at = (o, f, h) => [q.x + s[0] * o - q.tx * f, q.y + s[1] * o - q.ty * f, z + h];
+      if (i % 45 !== 18 + (r.k * 7) % 20 || !r.p[i + 2] || i < 2 || this.known?.(sq.x + q.x, sq.y + q.y)) return; const s = [-q.ty, q.tx], hw = r.wide / 2, left = q.mate ? q.mid : hw + 1.3, right = hw + 1.3, z = q.z, at = (o, f, h) => [q.x + s[0] * o - q.tx * f, q.y + s[1] * o - q.ty * f, z + h];
       (this.gantries ||= []).push([round(sq.x + q.x), round(sq.y + q.y), q.tx, q.ty]);
       heap.box(...at(left, 0, 0).slice(0, 2), z, z + 7.4, q.tx, q.ty, .16, .16, STEEL); heap.box(...at(-right, 0, 0).slice(0, 2), z, z + 7.4, q.tx, q.ty, .16, .16, STEEL);
       for (const h of [6.2, 7.3]) heap.box(...at((left - right) / 2, 0, 0).slice(0, 2), z + h - .07, z + h + .07, s[0], s[1], (left + right) / 2, .07, STEEL);   // two chords of the truss and its posts
@@ -72,6 +73,24 @@ export class HighwayThings {
         face(.10, W + .08, lo - .08, hi + .08, WHITE); face(.13, W, lo, hi, GREEN); face(.16, W - .15, hi - 1.4, hi - .25, GREEN, [[0, k / ROWS], [1, k / ROWS], [1, (k + 1) / ROWS], [0, (k + 1) / ROWS]]);
         const a = AHEAD.length + (o < 0 ? 1 : 0); face(.16, W - .2, lo + .15, lo + 1.15, GREEN, [[0, a / ROWS], [1, a / ROWS], [1, (a + 1) / ROWS], [0, (a + 1) / ROWS]]); }
     });
+  }
+  /** The city's own gantries of one square, on the ground and on raised roads: [x, y, x, y, height, which end has a post, and for each road under it where, how wide, its lanes]. The heights are made up. */
+  real(rows, dip) {
+    const heap = new Heap(), ROWS = 16, WHITE = [.80, .82, .80];
+    for (const [a, b, c, d, high, how, ...on] of rows) {
+      const ax = a / 10, ay = b / 10, L = hypot(c - a, d - b) / 10, ux = (c - a) / 10 / L, uy = (d - b) / 10 / L, nx = -uy, ny = ux, mx = ax + ux * L / 2, my = ay + uy * L / 2, z = high > 5 ? high / 10 : -(dip?.(mx, my, nx, ny) || 0), at = (s, o, h) => [ax + ux * s + nx * o, ay + uy * s + ny * o, z + h], two = !how && L > 11, W2 = two ? .5 : .12, H = 5.9;
+      const bar = (s, S, o, h, H, w = .07) => { const [x, y] = at((s + S) / 2, o, 0); heap.box(x, y, z + h, z + H, ux, uy, (S - s) / 2, w, STEEL); };
+      for (const s of how === 1 ? [0] : how === 2 ? [L] : [0, L]) for (const o of two ? [-W2, W2] : [0]) bar(s - .15, s + .15, o, 0, H + 1.5, .15);
+      for (const o of two ? [-W2, W2] : [0]) { for (const h of [H, H + 1.3]) bar(0, L, o, h, h + .14); const n = max(2, round(L / 2.2)); for (let k = 0; k < n; k++) { const s = L * k / n, S = L * (k + 1) / n, up = k % 2 ? 1 : 0, e = [H + .07 + (up ? 1.3 : 0), H + .07 + (up ? 0 : 1.3)]; heap.quad([at(s, o, e[0] - .06), at(S, o, e[1] - .06), at(S, o, e[1] + .06), at(s, o, e[0] + .06)], STEEL); } }   // two trusses side by side, or one on an arm
+      if (two) { const n = round(L / 1.6); for (let k = 0; k <= n; k++) { const s = L * k / n; heap.quad([at(s - .05, -W2, H + 1.42), at(s + .05, -W2, H + 1.42), at(s + .05, W2, H + 1.42), at(s - .05, W2, H + 1.42)], STEEL); } }
+      for (let k = 0; k < on.length; k += 3) {
+        const mid = on[k] / 10, wide = on[k + 1] / 10, lanes = abs(on[k + 2]), g = on[k + 2] > 0 ? 1 : -1, tx = nx * g, ty = ny * g, lo = max(.3, mid - wide / 2), hi = min(L - .3, mid + wide / 2), room = hi - lo; if (room < 1.4) continue;
+        const ahead = AHEAD.map(([name, x, y], k) => { const dx = x - mx, dy = y - my, l = hypot(dx, dy); return [l > 3000 ? (dx * tx + dy * ty) / l : -2, k]; }).sort((a, b) => b[0] - a[0]), n = lanes >= 3 && room > 8 ? 2 : 1, W = min(4.6, room / n - .5) / 2, high = W > 1.6 ? 2.7 : 1.7, h0 = H + .72 - high / 2, h1 = h0 + high;
+        for (let j = 0; j < n; j++) { const s = n > 1 ? lo + room * (j ? .75 : .25) : how === 1 ? hi - W - .1 : how === 2 ? lo + W + .1 : mid, o = -(W2 + .22), word = ahead[min(j, 1)][1], face = (f, w, a, b, color, uv) => heap.quad([[-w, b], [w, b], [w, a], [-w, a]].map(([e, h]) => at(s + e * g, (o - f) * g, h)), color, uv);   // seen by who drives along (tx, ty)
+          face(0, W + .08, h0 - .08, h1 + .08, WHITE); face(.03, W, h0, h1, GREEN); face(-.05, W + .08, h0 - .08, h1 + .08, [.27, .28, .28]); const line = min(1.15, high * .42); face(.06, W - .15, h1 - line - .22, h1 - .22, GREEN, [[0, word / ROWS], [1, word / ROWS], [1, (word + 1) / ROWS], [0, (word + 1) / ROWS]]); if (high > 2) { const a = AHEAD.length + j % 2; face(.06, W - .2, h0 + .15, h0 + 1.15, GREEN, [[0, a / ROWS], [1, a / ROWS], [1, (a + 1) / ROWS], [0, (a + 1) / ROWS]]); } }
+      }
+    }
+    const x = floor(rows[0][0] / 10 / 2000) * 2000, y = floor(rows[0][1] / 10 / 2000) * 2000, m = new THREE.Mesh(heap.geometry(x, y), this.material); m.position.set(x, 0, -y); m.updateMatrix(); m.matrixAutoUpdate = false; return m;
   }
   /** Everything of one square of highways. */
   build(sq) {
@@ -110,9 +129,11 @@ export class HighwayThings {
     return group;
   }
   /** Before each picture. `squares`: bridges.roads, the highways on the ground and on banks; `on`: the realistic look is switched on. */
-  update(camera, on, squares) {
+  update(camera, on, squares, dip) {
     this.object.visible = on && !this.small && camera.position.y < HIGH; if (!this.object.visible || !squares) return; const p = camera.position, night = this.day.value < .35; let free = true;
     if (!this.material.sheet && typeof document !== 'undefined') this.material.sheet = this.sheet();
+    if (this.city === undefined) { this.city = null; listed().then(v => { this.known = covered(v); const all = new Map(); for (const r of v.gantries) { const k = floor(r[0] / 20000) + '_' + floor(r[1] / 20000); if (!all.has(k)) all.set(k, { x: floor(r[0] / 20000) * 2000, y: floor(r[1] / 20000) * 2000, rows: [] }); all.get(k).rows.push(r); } this.city = [...all.values()]; }).catch(e => { this.city = []; console.warn('The city\'s sign gantries did not load', e); }); } if (!this.city) return;
+    for (const c of this.city) { const d = hypot(max(c.x - p.x, 0, p.x - c.x - 2000), max(c.y + p.z, 0, -p.z - c.y - 2000)); if (!c.mesh && d < NEAR && free) { c.mesh = this.real(c.rows, dip); this.object.add(c.mesh); free = false; } if (c.mesh) c.mesh.visible = d < NEAR * 1.2; }
     for (const sq of squares) { if (!sq.traffic?.length) continue; const d = hypot(max(sq.x - p.x, 0, p.x - sq.x - (sq.wide || 2000)), max(sq.y + p.z, 0, -p.z - sq.y - (sq.wide || 2000))); let g = this.made.get(sq);
       if (!g && d < NEAR && free) { g = this.build(sq); this.made.set(sq, g); this.object.add(g); free = false; }   // one square a picture
       if (g && d > FAR) { this.object.remove(g); for (const m of g.children) m.geometry.dispose(); this.made.delete(sq); continue; }

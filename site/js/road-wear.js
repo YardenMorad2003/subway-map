@@ -58,7 +58,7 @@ export const wearFragment = (common, CRACKS) => `${common} varying vec2 vOn, vHa
   void main() {
     float a = left() * nearby(); if (a <= .003 || vHid > 0.) discard; int kind = int(vSort.x + .5); float seed = vSort.z, more = vSort.w, one = fract(more); vec2 on = vOn, fw = vec2(length(vec2(dFdx(on.x), dFdy(on.x))), length(vec2(dFdx(on.y), dFdy(on.y)))) + .0008; float w = max(fw.x, fw.y), dusk = mix(.62, 1., high()), close = clamp(.05 / w, 0., 1.), far = distance(vWorld, cameraPosition); vec3 c = vec3(.03); float shine = .16, k = 1.;
     a *= 1. - smoothstep(kind < 2 ? 420. : 200., kind < 2 ? 520. : 260., far);
-    if (kind == ${BED}) {
+    if (kind == ${BED}) { if (more < 2. && marked() > 0.) discard;   // where the city has given the block a mark, the road itself is as dark or as pale as that (marked() in streets.js)
       float fine = grain(0, vAt / 2.3), torn = (cloud(vAt / 1.7) - .5) * .10; k = smoothed(vHalf.x - abs(on.x) + torn - .06, w) * smoothstep(0., .9, vHalf.y - abs(on.y) + torn * 3.); bool dark = more < 1. || more > 2. && more < 3.; c = (dark ? vec3(.058, .059, .062) : mix(vec3(.125, .125, .124), vec3(.160, .159, .156), high())) * dusk * mix(1., fine, dark ? .45 : .6) * (.9 + .2 * cloud(vAt / 9.)); k *= more > 2. ? (dark ? .30 : .26) : dark ? .66 : .42;
     } else if (kind == ${LANE}) {
       float s = on.x + seed, y = on.y, who = floor(more), at = floor(who / 8.), bike = mod(who, 2.), half_ = vHalf.y, ago; who = mod(who, 8.); ago = who > 3.5 ? on.x + vHalf.x : who > 1.5 ? vHalf.x - on.x : 99.; float whole = (mod(at, 2.) > .5 ? smoothstep(-.5, 5., on.x + vHalf.x) : 1.) * (at > 1.5 ? smoothstep(-.5, 5., vHalf.x - on.x) : 1.);   // metres to the stop line
