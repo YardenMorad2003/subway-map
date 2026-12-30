@@ -31,8 +31,9 @@ TOWERS = [(8880.5, 1549.5, 12.2), (8871.3, 1553.1, 10), (8884.1, 1559.9, 9.4)]  
 
 def drawn(site):
     """The ground of everything drawn by hand, or gone: no plain house may stand there."""
-    marks = outlines(site); more = HERE + '/../grounds/gone.json'   # and what tools/grounds draws
-    if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
+    marks = outlines(site)
+    for more in (HERE + '/../grounds/gone.json', HERE + '/platforms.json'):   # what tools/grounds draws, and the platforms of elevated stations that the city lists as buildings (platforms.py)
+        if os.path.exists(more): marks = np.r_[marks, [shapely.make_valid(shapely.Polygon(r)) for r in json.load(open(more))]]
     marks = np.r_[marks, [shapely.Polygon(r).buffer(1) for r in TORN]]
     return np.r_[marks, [shapely.unary_union([shapely.Point(x, y).buffer(r + 1) for x, y, r in TOWERS])]]
 
