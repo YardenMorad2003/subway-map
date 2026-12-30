@@ -10,7 +10,7 @@ import { breath } from './helper.js';
 
 const HERO = 1500, NIGHT = 128;   // metres: what is seen from further than this belongs to the skyline; the mark of a place that is lit up at night
 // A place whose seed is 512 or more is level: with hills it stands as a whole at the height of the ground at its middle (hills.js, `place`), where others lean with the ground corner by corner.
-const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16, SEATS: 17, RIBS: 18, LAWN: 19 };   // as in tools/places/kit.py
+const MADE = { MATT: 0, STONE: 1, BRONZE: 2, GOLD: 3, METAL: 4, WATER: 5, SPRAY: 6, REDGLASS: 7, LAMP: 8, FLAG: 9, LEAF: 10, ROCK: 11, WOOD: 12, GLASS: 13, NEON: 14, BLOCKS: 15, SIGN: 16, SEATS: 17, RIBS: 18, LAWN: 19, LIT: 20 };   // as in tools/places/kit.py
 
 const PLACE = `
 #define PLACED
@@ -65,6 +65,7 @@ function placed(m, uniforms) {
         else if (made == ${MADE.RIBS}) { base *= (1. - .42 * joint(vOwn.y, .9, .28, max(fine, .02))) * (.92 + .16 * grain(P, 5., fine)); shine = .30; }   // slats
         else if (made == ${MADE.LAWN}) { float s = grain(P, 6., fine) * .5 + grain(P, 1.1, fine) * .3 + grain(P, .13, fine) * .2; base *= .74 + .52 * s; base = mix(base, base * vec3(1.35, 1.12, .8), .35 * smoothstep(.5, .8, grain(P + 40., 3.1, fine))); }
         else if (made == ${MADE.GLASS}) shine = 1.;
+        else if (made == ${MADE.LIT}) { shine = 1.; glow = vec3(1., .74, .42) * night * .24 * (.45 + .95 * grain(P, .8, fine)); }   // glass with lamps burning behind it at night
         diffuseColor.rgb = base * mix(vec3(.17, .20, .28), vec3(1.), uDay); diffuseColor.a = clear * vMore.z;`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * bumpy);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= .30 + .70 * vOpen; reflectedLight.directDiffuse *= .62 + .38 * vOpen;')
