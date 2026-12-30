@@ -110,7 +110,10 @@ ${SKYSHARE ? SHARE : `  float openAt(vec3 w) {
         if (uClose[2].x > 0.) {
           float n = uClose[2].y, turn = fract(interleavedGradientNoise(gl_FragCoord.xy) + n * .7548777) * PI2, off = sqrt(fract(interleavedGradientNoise(gl_FragCoord.yx + 31.) + n * .5698403)), from = 0., to = 1.2 * pow(3., fract(n * .381966)), hid = 0.;
           vec2 way = vec2(cos(turn), sin(turn)) * off * ${SUN} * uClose[2].w * (close ? uClose[0].x : 1.) * vec2(.5, 1.); vec3 at = shadowCoord.xyz;
-          for (int i = 0; i < 6; i++) { vec2 q = at.xy + way * (i == 0 ? to * .5 : from * 1.732); q.x = close ? max(q.x, .5) : min(q.x, .5); float far = 1. - textureLod(shadowMap, vec3(q, at.z - from * uClose[2].z), 0.); if (i < 5) far -= 1. - textureLod(shadowMap, vec3(q, at.z - to * uClose[2].z), 0.); hid += max(far, 0.); from = to; to *= 3.; }
+          #define HID(q, t) (1. - textureLod(shadowMap, vec3(close ? max((q).x, .5) : min((q).x, .5), (q).y, at.z - (t) * uClose[2].z), 0.))
+          if (HID(at.xy, 0.) > .5) {   /* in the shade: how far off is what throws it? The point of the disc is then looked for at that distance, and anything at all in the way counts, or light would leak in where one roof stands before another */
+            float t = to * .5; for (int i = 0; i < 5; i++) { if (HID(at.xy, to) > .5) t = to * 1.732; to *= 3.; } hid = HID(at.xy + way * t, 0.);
+          } else for (int i = 0; i < 6; i++) { vec2 q = at.xy + way * (i == 0 ? to * .5 : from * 1.732); hid += max(HID(q, from) - (i < 5 ? HID(q, to) : 0.), 0.); from = to; to *= 3.; }
           shadow = 1. - min(hid, 1.);
         }
       #endif`);
@@ -210,7 +213,7 @@ export class TwoShadows {
   }
   /** `n`: how many pictures of the camera at rest are added up already (finer.js), 0 while it moves. After the first few, shadows get their true soft edges, and the maps shift by a part of a pixel each time they are drawn: that takes the stairs out of the sum. */
   rest(n) {
-    const c = light.uClose.value, wide = this.wide.place; if (!n && !c[9]) return; this.wobble = n; c.set([n > 2 && wide ? 1 : 0, n, 1 / this.deep, wide ? .5 / wide[3] : 0], 8);
+    const c = light.uClose.value, wide = this.wide.place; if (!n && !c[9]) return; this.wobble = n; c.set([n > 4 && wide ? 1 : 0, n, 1 / this.deep, wide ? .5 / wide[3] : 0], 8);
   }
   settle() {
     az.copy(this.way).normalize(); ax.crossVectors(UP, az).normalize(); ay.crossVectors(az, ax); const s = this.shadow, side = this.side; const DEEP = this.deep, one = this.due.length === 1, [ox, oy] = this.wobble ? [this.wobble * .7548777 % 1 - .5, this.wobble * .5698403 % 1 - .5] : [0, 0];   // metres from front to back, the same in both

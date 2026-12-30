@@ -1,6 +1,6 @@
 // A finer picture when the camera rests, as a photograph has it: every picture is then taken with the camera shifted by a part of a pixel, and all of them are added up. Edges, windows and leaves far away stop being stairs and dots. While anything moves the camera nothing here runs, and phones never load it.
 //
-// What moves by itself (trains, cars, people, boats) must stay out of the sum, or it would leave a smear. Such materials are given to goes() of picture.js. While the camera rests they write a 0 into the picture's fourth number, its alpha, which nobody sees; there the newest picture is shown as it is. Everything else that changes, a shadow passing or a house arriving, is noticed by its colour: a sum that no longer lies between the colours now found around it is given up.
+// What moves by itself (trains, cars, people, boats) must stay out of the sum, or it would leave a smear. Such materials are given to goes() of picture.js. While the camera rests they write a 0 into the picture's fourth number, its alpha, which nobody sees; there the newest picture is shown. Everything else that changes, a shadow passing or a house arriving, is noticed by its colour: a sum that no longer lies between the colours now found around it is given up.
 import * as THREE from 'three';
 import { moving } from './picture.js';
 import { light } from './light.js';
@@ -17,16 +17,22 @@ export class Finer {
     this.add = quad({ uNow: { value: null }, uOld: { value: null }, uAbout: { value: null }, uFresh: { value: 1 } }, `precision highp float; uniform highp sampler2D uNow, uOld, uAbout; uniform float uFresh; layout(location = 0) out vec4 sum; layout(location = 1) out vec4 about;
       float bright(vec3 c) { return dot(c, vec3(.33, .45, .22)); }
       void main() {
-        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); vec2 was = texelFetch(uAbout, p, 0).rg; about = vec4(0.); if (now.a < .99) { sum = vec4(now.rgb * now.rgb, 0.); return; }
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uNow, 0) - 1; vec4 now = texelFetch(uNow, p, 0), old = texelFetch(uOld, p, 0); vec2 was = texelFetch(uAbout, p, 0).rg; about = vec4(0.);
+        if (now.a < .99) {   // something on the move: half of the last picture, as far as its colour is still found here, calms the edges of leaves and leaves no trail
+          vec3 low = now.rgb, top = low; for (int i = 0; i < 9; i++) if (i != 4) { vec3 c = texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb; low = min(low, c); top = max(top, c); }
+          sum = vec4(uFresh > .5 ? now.rgb * now.rgb : mix(clamp(old.rgb, low * low, top * top), now.rgb * now.rgb, .5), 0.); return;
+        }
         float own = bright(now.rgb), low = own, top = own, n = uFresh > .5 ? 0. : old.a; for (int i = 0; i < 9; i++) if (i != 4) { float b = bright(texelFetch(uNow, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0).rgb); low = min(low, b); top = max(top, b); }
         float far = max(low - was.x, was.x - top) - 1.4 * sqrt(max(was.y - was.x * was.x, 0.)); if (far > .02) n *= mix(.8, .25, smoothstep(.02, .14, far));   // what goes up and down by itself, as a window smaller than a pixel does, is no news
         n = min(n + 1., ${MOST}.); float k = 1. / n; sum = vec4(n < 1.5 ? now.rgb * now.rgb : mix(old.rgb, now.rgb * now.rgb, k), n); about.rg = mix(was, vec2(own, own * own), k);
       }`);
-    this.show = quad({ uSum: { value: null } }, `precision highp float; uniform highp sampler2D uSum; out vec4 seen;
+    this.show = quad({ uSum: { value: null }, uCount: { value: 0 } }, `precision highp float; uniform highp sampler2D uSum; uniform float uCount; out vec4 seen;
       void main() {
-        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uSum, 0) - 1; vec4 c = texelFetch(uSum, p, 0); c.rgb = sqrt(c.rgb); vec3 low = c.rgb, top = low, all = vec3(0.); float n = c.a;
-        for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSum, clamp(p + (i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5)), ivec2(0), end), 0); q.rgb = sqrt(q.rgb); low = min(low, q.rgb); top = max(top, q.rgb); all += q.rgb; n = min(n, q.a); }
-        seen = vec4(clamp(c.rgb + .55 * smoothstep(1., 12., n) * (c.rgb - all * .25), low - .02, top + .02), 1.);   // adding up softens a little, this takes it back
+        ivec2 p = ivec2(gl_FragCoord.xy), end = textureSize(uSum, 0) - 1; vec4 c = texelFetch(uSum, p, 0); vec3 light = c.rgb, low = sqrt(light), top = low, all = vec3(0.); c.rgb = low; float n = c.a, many = 1.;
+        for (int i = 0; i < 9; i++) if (i != 4) { vec4 q = texelFetch(uSum, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), end), 0); if (q.a > .5) { light += q.rgb; many++; } if (i % 2 == 1) { q.rgb = sqrt(q.rgb); low = min(low, q.rgb); top = max(top, q.rgb); all += q.rgb; n = min(n, q.a); } }
+        vec3 fine = clamp(c.rgb + .55 * smoothstep(1., 12., n) * (c.rgb - all * .25), low - .02, top + .02);   // adding up softens a little, this takes it back
+        float young = step(.5, c.a) * (1. - smoothstep(3., 12., c.a)) * smoothstep(1.2, 2.5, uCount / max(c.a, 1.));   // where somebody has just walked past, few pictures are added up yet: their grain is spread over the neighbours
+        seen = vec4(mix(fine, sqrt(light / many), young), 1.);
       }`);
     this.scene = new THREE.Scene(); this.eye = new THREE.Camera(); this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.sheet.frustumCulled = false; this.scene.add(this.sheet); this.scene.matrixWorldAutoUpdate = false;
   }
@@ -52,7 +58,7 @@ export class Finer {
     if (this.now?.image.width !== w || this.now.image.height !== h) { this.drop(); this.now = new THREE.FramebufferTexture(w, h); this.sums = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); t.textures[1].format = THREE.RGFormat; return t; }); }
     r.copyFramebufferToTexture(this.now); r.autoClear = false; r.info.autoReset = false; const [old, sum] = this.sums; this.sums.reverse();
     Object.assign(this.add.uniforms, { uNow: { value: this.now }, uOld: { value: old.textures[0] }, uAbout: { value: old.textures[1] }, uFresh: { value: this.count ? 0 : 1 } }); this.sheet.material = this.add; r.setRenderTarget(sum); r.render(this.scene, this.eye);
-    this.show.uniforms.uSum.value = sum.textures[0]; this.sheet.material = this.show; r.setRenderTarget(null); r.render(this.scene, this.eye); this.count++;
+    this.show.uniforms.uSum.value = sum.textures[0]; this.show.uniforms.uCount.value = this.count + 1; this.sheet.material = this.show; r.setRenderTarget(null); r.render(this.scene, this.eye); this.count++;
     r.autoClear = auto; r.info.autoReset = info; Object.assign(r.info.render, { calls, triangles });
   }
 }
