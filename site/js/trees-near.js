@@ -34,9 +34,11 @@ export const KINDS = {
     /** No two trees of a kind have the same build: how much wider and higher this one's crown is. Made up; the height moves little, because it is measured. */
     vec2 build(float own) { return vec2(mix(.84, 1.17, fract(own * 71.)), mix(.93, 1.08, fract(own * 113.))); }
     /** From the air a wood is deep and a little dusty, with trees of olive among those of a dark, cool green. */
+    const vec3 AIR[8] = vec3[8](vec3(1.20, 1.10, .86), vec3(1.12, 1.03, .96), vec3(.80, .88, .86), vec3(1., 1.10, .80), vec3(.92, 1., .96), vec3(.93, .92, .90), vec3(.86, .80, .66), vec3(1.04, .96, 1.));   // how each kind differs from the others from above, made up after how they are known: honey locusts light and yellowish, planes pale olive, pears and lindens dark, firs dark
+    vec3 rare(int sort, float own) { float r = fract(own * 131.); return sort == ${NEEDLE} ? vec3(1.) : r < (sort == 7 ? .07 : .005) ? vec3(1.62, .36, 1.05) : r < .10 ? vec3(1.) : r < .12 ? vec3(1.32, 1.10, .74) : vec3(1.); }   // made up: dark red leaves on one tree in 200, more often among cherries and plums, and one in 50 turning yellow
     vec3 green(int sort, float own) { vec3 c = GREEN[sort] * mix(vec3(.74, .82, .8), vec3(1.14, 1.14, 1.1), own); float up = aloft(), f = fract(own * 47.);
       vec3 tone = f < .32 ? vec3(.60, .72, .80) : f < .50 ? vec3(.80, .84, .60) : f < .76 ? vec3(.63, .81, .84) : f < .97 ? vec3(.70, .92, .68) : vec3(.86, .94, .72);   /* made up: dark and cool, olive, bluish, fresh green, and now and then a yellower one */
-      c = mix(c, c * tone * 1.12, .45); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), tone * 1.02, .8), up) : c; }
+      c = mix(c, c * tone * 1.12, .45) * rare(sort, own); return up > 0. ? mix(c, mix(vec3(dot(c, vec3(.3, .59, .11))), c, .64) * mix(vec3(.82), mix(tone, vec3(.78, .86, .74), .35) * 1.02, .8) * AIR[sort], up) : c; }
     const vec3 FALL[16] = vec3[16](${FALL.map(c => `vec3(${c})`)});
     /** How far this tree has turned, and how much of its leaves it has lost, at this point of autumn. */
     vec2 autumn(int sort, float own, float fall) { if (sort == ${NEEDLE} || fall <= 0.) return vec2(0.); float late = fract(own * 5.7 + float(sort) * .23); return vec2(clamp(fall * 2.1 - late * 1.1, 0., 1.), clamp(fall * 1.5 - .55 - late * .75, 0., .75)); }
