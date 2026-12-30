@@ -80,10 +80,10 @@ def kinds(a, m, x, y, X, Y):
     """0 rock, 1 the Palisades and the other lavas of New Jersey, 2 stone blocks: a wall that is mapped, or in the city what holds up a street that runs along its top."""
     n = a.shape[0]; b = ((x - X0) // BLOCK, (y - Y0) // BLOCK); nj = jersey(X, Y); out = np.where(nj, 1, 0).astype(np.uint8)
     def drawn(l): q = np.full((n, n), 255, np.uint8); cv2.polylines(q, [np.round((p - [x - MORE, y - MORE]) / READ).astype(np.int32).reshape(-1, 1, 2) for p in l], False, 0) if l else None; return q
-    if KNOWN.get(b): out[cv2.distanceTransform(drawn(KNOWN[b]), cv2.DIST_L2, 5) * READ < 7] = 2
+    if KNOWN.get(b): out[cv2.distanceTransform(drawn(KNOWN[b]), cv2.DIST_L2, 5) * READ < 10] = 2
     q = drawn(ROADS.get(b))
     if (q == 0).any() and m.any():
-        d, near = cv2.distanceTransformWithLabels(q, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); high = np.zeros(near.max() + 1, np.float32); on = q == 0; high[near[on]] = a[on]; top = cv2.dilate(a, np.ones((9, 9), np.uint8)); out[(d * READ < 17) & (np.abs(top - high[near]) < 2.5) & ~nj] = 2
+        d, near = cv2.distanceTransformWithLabels(q, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); high = np.zeros(near.max() + 1, np.float32); on = q == 0; high[near[on]] = a[on]; top = cv2.dilate(a, np.ones((9, 9), np.uint8)); out[(d * READ < 21) & (np.abs(top - high[near]) < 2.5) & ~nj] = 2
     return out
 
 def block(x, y):

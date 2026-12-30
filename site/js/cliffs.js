@@ -23,19 +23,23 @@ export const STONE = `uniform vec3 uRockSun, uRockSky;
   #define SEEN(size) clamp((size) / px * .5 - .5, 0., 1.)
   float flat2(vec2 q) { return lump(vec3(q, 2.5)); }
   vec4 columns(vec3 p, float k, float px) {
-    k = mod(k, 8.); float a = k * .7854, u = p.z * cos(a) - p.x * sin(a), tier = floor(p.y / 15. + 1.5 * flat2(vec2(u / 38., k))), s = u + 1.6 * (flat2(vec2(u / 5., p.y / 26.)) - .5) + 5.3 * tier, c1 = floor(s / 1.7), c2 = floor(s / 6.1);
-    float g = (dice(vec3(c1, tier, k)) - .5) * SEEN(1.7) + (dice(vec3(c2, tier, k + 9.)) - .5) * 1.1 * SEEN(6.1) + (flat2(vec2(u / 21., p.y / 30.)) - .5) * .9 + (lump(p / vec3(.7, 1.6, .7)) - .5) * .8 * SEEN(.7), edge = 1. - smoothstep(0., .16, .5 - abs(fract(s / 1.7) - .5)), split = 1. - smoothstep(0., .09, .5 - abs(fract(s / 6.1) - .5));
-    float ledge = ridge(p.y / 15. + 1.5 * flat2(vec2(u / 38., k)) + .5, .05); return vec4(g, max(max(edge * .55 * SEEN(.8), split * .95 * SEEN(1.3)) * (.4 + dice(vec3(c1, tier, 4.))), ledge * .5 * SEEN(1.)), flat2(vec2(u / 9., p.y / 40.) + 5.), 1.); }
+    k = mod(k, 8.); float a = k * .7854, u = p.z * cos(a) - p.x * sin(a), t = p.y / 17. + 1.7 * flat2(vec2(u / 38., k)) + .35 * dice(vec3(floor(u / 3.3), k, 2.)), tier = floor(t), s = u + 3.2 * (flat2(vec2(u / 4.2, p.y / 26.)) - .5) + 5.3 * tier, c1 = floor(s / 1.7), c2 = floor(s / 6.1);
+    float g = (dice(vec3(c1, tier, k)) - .5) * .8 * SEEN(1.7) + (dice(vec3(c2, tier, k + 9.)) - .5) * .9 * SEEN(6.1) + (flat2(vec2(u / 21., p.y / 30.)) - .5) * .9 + (lump(p / vec3(.7, 1.6, .7)) - .5) * .8 * SEEN(.7), edge = 1. - smoothstep(0., .16, .5 - abs(fract(s / 1.7) - .5)), split = 1. - smoothstep(0., .09, .5 - abs(fract(s / 6.1) - .5));
+    float ledge = ridge(t + .5, .06); return vec4(g, max(max(edge * .55 * SEEN(.8), split * .95 * SEEN(1.3)) * (.4 + dice(vec3(c1, tier, 4.))), ledge * .5 * SEEN(1.)), flat2(vec2(u / 9., p.y / 40.) + 5.), 1.); }
   vec3 stone(vec3 c, vec3 n, float px, float shade) {
     float tilt = length(n.xz) / max(n.y, .02), rough = lump(vAt / 11.) - .5, bare = smoothstep(.62, .98, tilt + rough * .55); if (bare <= 0.) return c;
-    ivec2 k = cliffOf(vAt.xz); int kind = k.x < 0 ? 0 : int(texelFetch(hCliffs, k * ${PLACES} + ivec2(fract((vec2(vAt.x, -vAt.z) + 27200.) / ${SIDE}.) * ${CELLS}. + .5), 0).g + .5);
+    ivec2 k = cliffOf(vAt.xz); vec3 much = vec3(1., 0., 0.); if (k.x >= 0) {   // how much of each kind, between the four places around
+      vec2 q = fract((vec2(vAt.x, -vAt.z) + 27200.) / ${SIDE}.) * ${CELLS}., f = fract(q); ivec2 o = k * ${PLACES} + ivec2(q); much = vec3(0.); for (int i = 0; i < 4; i++) { ivec2 c_ = ivec2(i & 1, i >> 1); int t = int(texelFetch(hCliffs, o + c_, 0).g + .5); vec2 w = mix(1. - f, f, vec2(c_)); much[t] += w.x * w.y; } }
+    float edge = .5 + .5 * rough; int kind = much.z > edge ? 2 : much.y > much.x ? 1 : 0;
     vec3 p = vAt, dye; float g = 0., dark = 0., green = smoothstep(.52, .75, lump(p / vec3(17., 8., 17.)) + .16 * (1. - smoothstep(.9, 2., tilt)));
     if (kind == 1) {   // columns of diabase in tiers: drawn on upright planes that face eight ways, so that a joint runs straight down whatever way the cliff leans
       vec2 way = normalize(n.xz + 1e-4); float turn = atan(way.y, way.x) / .7854, a = floor(turn); vec4 one = columns(p, a, px), two = columns(p, a + 1., px), both = mix(one, two, smoothstep(.35, .65, turn - a));
       g = both.x; dark = both.y; dye = mix(vec3(.112, .106, .097), vec3(.205, .190, .170), both.z); dye = mix(dye, vec3(.235, .185, .140), .5 * smoothstep(.62, .8, lump(p / 19. + 11.)));
     } else if (kind == 0) {   // schist: layers that lean, and rounded lumps
-      vec3 q = vec3(p.x, p.y + .45 * p.x - .25 * p.z, p.z); g = (lump(q / vec3(6., 1.5, 6.)) - .5) * 1.2 * SEEN(1.5) + (lump(p / 4.5) - .5) * 1.1 * SEEN(4.5) + (lump(q / vec3(1.6, .4, 1.6)) - .5) * SEEN(.5);
-      dye = mix(vec3(.155, .150, .140), vec3(.250, .240, .215), lump(p / 13. + 3.)); dark = smoothstep(.64, .78, lump(q / vec3(9., 1.1, 9.) + 5.)) * SEEN(1.1);
+      vec3 q = vec3(p.x + .3 * p.y, p.y + .45 * p.x - .25 * p.z, p.z - .2 * p.y), W = vec3(lump(p / 6.), lump(p / 6. + 7.), lump(p / 6. + 13.)), b = q / vec3(3.7, 1.3, 3.1) + .7 * W, i = floor(b), B = q / vec3(12., 4.4, 10.) + .6 * W, I = floor(B); vec2 f = .5 - abs(b.xy - i.xy - .5), F = .5 - abs(B.xy - I.xy - .5);
+      g = (dice(i) - .5) * 1.05 * SEEN(1.6) + (dice(I + 40.) - .5) * 1.1 * SEEN(6.) + (lump(q / vec3(1.7, .22, 1.7)) - .5) * .9 * SEEN(.45) + (lump(p / 1.1) - .5) * .7 * SEEN(1.1) + (lump(p / 5.) - .5) * .7 * SEEN(5.);
+      dark = max((1. - smoothstep(0., .11, f.y)) * .5 * SEEN(.7) * dice(i + 3.), (1. - smoothstep(0., .07, min(F.y, F.x))) * .7 * SEEN(1.4) * dice(I + 5.));
+      dye = mix(vec3(.128, .124, .116), vec3(.205, .197, .180), lump(p / 13. + 3.)); dye = mix(dye, vec3(.190, .150, .108), .5 * smoothstep(.6, .8, lump(p / 7. + 31.)));
     } else {   // blocks laid in courses
       float u = abs(n.x) > abs(n.z) ? p.z : p.x, row = floor(p.y / .62), v = u / 1.25 + .5 * mod(row, 2.) + .3 * dice(vec3(row, 3., 1.)); g = (dice(vec3(floor(v), row, 5.)) - .5) * .7 * SEEN(1.) + (lump(p / vec3(5., 9., 5.)) - .5) * .7; dark = .6 * SEEN(.36) * max(ridge(p.y / .62 + .5, .07), ridge(v + .5, .04));
       dye = mix(vec3(.205, .195, .175), vec3(.275, .260, .230), lump(p / vec3(8., 20., 8.))); green *= .55;
