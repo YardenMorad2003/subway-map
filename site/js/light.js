@@ -178,6 +178,7 @@ function seen(o) {
   if (!THREE.Frustum.prototype.intersectsObject.call(this, o)) return false; const g = o.boundingSphere !== undefined ? o : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
   const { center: c, radius: r } = ball.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return !(r < 1e5) || this.test([c.x - r, -c.z - r, c.x + r, -c.z + r, c.y + r]);
 }
+const shown = m => { for (; m; m = m.parent) if (!m.visible) return false; return true; };   // with all it hangs on: a copy that no map reaches would stay in the picture
 /** Small things near the eye (plants, stoops, people) stand in lists of all that the camera sees. Their shadows come from copies of these lists, which only the shadow maps draw: first those that stand inside the close map, which draws no others, then the rest for the wide one. From near the ground (LOW_EYE) the wide one leaves out what is no taller than a person: beyond the close map such a shadow is thinner than a pixel there. */
 const LOW_EYE = 4, SLACK = [5, 14];   // metres: how far a thing may reach out of the map, across the light, and along it, where hills lift it too
 class Few {
@@ -186,7 +187,7 @@ class Few {
   add(m, [name, ix, iz, iy], slight) {
     const g = new THREE.InstancedBufferGeometry(), rows = [], twins = new Map(), twin = (a, make, step) => { let b = twins.get(a); if (!b) { b = make(new a.array.constructor(a.array.length)); b.setUsage(THREE.DynamicDrawUsage); twins.set(a, b); rows.push([a, b, step]); } return b; };
     for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a.isInterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(twin(a.data, v => new THREE.InstancedInterleavedBuffer(v, a.data.stride), a.data.stride), a.itemSize, a.offset, a.normalized) : a.isInstancedBufferAttribute && a.meshPerAttribute === 1 ? twin(a, v => new THREE.InstancedBufferAttribute(v, a.itemSize, a.normalized), a.itemSize) : a);
-    g.setIndex(m.geometry.index); g.instanceCount = 0; const c = new THREE.Mesh(g, m.material); c.customDepthMaterial = m.customDepthMaterial; c.castShadow = true; c.frustumCulled = c.visible = c.matrixAutoUpdate = false; c.onAfterShadow = () => { c.visible = false; };
+    g.setIndex(m.geometry.index); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); m.geometry.boundingSphere ||= g.boundingSphere; /* both share one shape: once either has gone to the graphics card its numbers are gone, and three.js could not work out a sphere for the other */ const c = new THREE.Mesh(g, m.material); c.customDepthMaterial = m.customDepthMaterial; c.castShadow = true; c.frustumCulled = c.visible = c.matrixAutoUpdate = false; c.onAfterShadow = () => { c.visible = false; };
     const at = m.geometry.attributes[name]; this.all.set(m, { c, rows, slight, at: at.data || at, step: at.data?.stride || at.itemSize, ix, iz, iy, close: 0, wide: 0 }); m.castShadow = false; m.parent.add(c); return m;
   }
   /** Before the maps are drawn: write the copies. */
@@ -199,8 +200,9 @@ class Few {
       k.c.matrix.copy(m.matrix); k.c.matrixWorld.copy(m.matrixWorld);
     }
   }
+  hide() { for (const { c } of this.all.values()) c.visible = false; }
   /** For one of the maps: what it is to draw. */
-  *show(close) { for (const [m, k] of this.all) { const n = close ? k.close : k.wide; k.c.visible = n > 0 && m.visible; k.c.geometry.instanceCount = n; if (k.c.visible) yield k.c; } }
+  *show(close) { for (const [m, k] of this.all) { const n = close ? k.close : k.wide; k.c.visible = n > 0 && shown(m); k.c.geometry.instanceCount = n; if (k.c.visible) yield k.c; } }
 }
 export const few = new Few();
 /** Gives a sun two shadow maps in one picture. They take turns, so a frame never pays for both. */
@@ -214,6 +216,7 @@ export class TwoShadows {
   }
   /** Where to look: `way` the direction of the sun, the camera, what it looks at, and how far that is. */
   aim(way, camera, target, D) {
+    few.hide();
     this.way = way; this.low = camera.position.y < LOW_EYE; this.sight = sight(camera); this.goal = Math.max(4990, D * 2.4); this.wide.half = Math.max(260, D * .95); this.wide.at.set(target.x, 0, target.z);
     const h = this.close.half = Math.max(60, D * .36), dx = target.x - camera.position.x, dz = target.z - camera.position.z, l = Math.hypot(dx, dz) || 1, go = Math.max(l, h * .72); this.close.at.set(camera.position.x + dx / l * go, 0, camera.position.z + dz / l * go);
   }
