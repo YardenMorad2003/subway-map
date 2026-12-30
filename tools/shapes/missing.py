@@ -95,7 +95,7 @@ class Square:
             xy.append(d)
         xy = np.concatenate(xy); grow = lambda name, v: setattr(self, name, np.r_[getattr(self, name), v]); grow('x', xy[:, 0]); grow('y', xy[:, 1]); foot = np.concatenate([f for _, f, _, _ in rings]); grow('edge', np.select([np.isnan(foot), foot > 0, np.concatenate([e for *_, e in rings])], [1, 2, 3], 0)); grow('foot', np.round(foot[foot > 0] * 10).astype(np.int64)); self.start = np.r_[self.start, [begin]]
         for name, v in dict(roofs=len(rings), wall=wall, face=face, many=0, small=small, n=[len(p) for p, *_ in rings], top=[round(h * 10) for _, _, h, _ in rings], kind=[8 * (9 if h > 6 and shapely.Polygon(p).area > 4000 else 3) for p, _, h, _ in rings]).items(): grow(name, v)
-        if self.styled: grow('style', style)
+        if self.styled: grow('style', style & 127)   # + 128 means that it shares a number with its row, which would need an entry in `row`: a house set anew stands alone
 
     def text(self):
         byte = lambda v: np.asarray(v).astype(np.uint8).tobytes(); e = np.pad(self.edge, (0, -len(self.edge) % 4)).reshape(-1, 4); head = np.array([len(self.roofs), len(self.n), len(self.x), len(self.sloping) // 3, len(self.foot), len(self.things) // 9, self.styled], '<u4').tobytes()
