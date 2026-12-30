@@ -1,5 +1,6 @@
 // Houses from the laser scan: site/js/scanned.js and tools/suburbs/roof-shapes.mjs.   node --test test/scanned.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { onRoof } from '../site/js/flat-roofs.js';
 const { ALONG, FLAT, HIP, fronts, house, pack } = await import('../tools/suburbs/roof-shapes.mjs'), { fronts: drawn, raised, scanned } = await import('../site/js/scanned.js'), { frame } = await import('../site/js/low-houses.js');
 const noise = k => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); }, near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
 /** Points of a made-up scan, five a square metre, over an outline 14 by 9 m; `top` gives the height at a place. */
@@ -32,7 +33,7 @@ test('roofs look up, and every form can be drawn', () => {
 });
 test('the files fit the houses', { skip: !fs.existsSync(new URL('../site/data/q', import.meta.url)) }, async () => {
   const at = new URL('../site/data/', import.meta.url), json = f => JSON.parse(fs.readFileSync(new URL(f, at))), index = json('index.json'), { unzip } = await import('../site/js/shapes.js'); assert.ok(index.q?.length); let all = 0, told = 0;
-  for (const f of index.q.slice(0, 6)) { const q = json(`q/${f}.json`), m = json(`m/${f}.json`); for (const cell of Object.keys(q).filter(c => !c.endsWith('f')).slice(0, 4)) { const list = scanned(await unzip(q[cell])), b = await unzip(m[cell]), [boxes, shapes] = new Uint32Array(b.slice(0, 12).buffer); assert.equal(list.length, boxes + shapes, `${cell}: the houses have changed, run tools/suburbs/roof-scan.py and roof-shapes.mjs again`); all += list.length; told += list.filter(Boolean).length; } }
+  for (const f of index.q.slice(0, 6)) { const q = json(`q/${f}.json`), m = json(`m/${f}.json`); for (const cell of Object.keys(q).filter(c => /\d$/.test(c)).slice(0, 4)) { const list = scanned(await unzip(q[cell])), b = await unzip(m[cell]), [boxes, shapes] = new Uint32Array(b.slice(0, 12).buffer); assert.equal(list.length, boxes + shapes, `${cell}: the houses have changed, run tools/suburbs/roof-scan.py and roof-shapes.mjs again`); all += list.length; told += list.filter(Boolean).length; if (q[cell + 't']) { const tops = onRoof(await unzip(q[cell + 't'])); assert.equal(tops.length, list.length, `${cell}: run tools/suburbs/roof-tops.mjs again`); assert.ok(tops.every(t => !t || t.roof > 2 && t.steps.every(s => s[4] > 2)), cell); } } }
   assert.ok(told > all * .5, `${told} of ${all}`);
 });
 test('the worker builds whole squares of suburbs, with shops, scan and all', async () => {
