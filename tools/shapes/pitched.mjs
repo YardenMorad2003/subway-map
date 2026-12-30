@@ -1,7 +1,7 @@
 // The fitting half of pitched.py: takes the points of the laser scan on churches, halls and villas and lays level, two-sided, four-sided and leaning roofs on them, with the cuts and forms of small-shapes.mjs.
 //   node tools/shapes/pitched.mjs IN.json OUT.json      IN: [{ X, Y: outline in decimetres, x, y, z: points in metres, z above the ground }], OUT: for each one { err, parts: [{ X, Y, kind, step, eaves, rise, top, err }] } or null
 import fs from 'fs'; import { inManhattan } from '../../site/js/small-houses.js'; import { WIDEST, cover, roof, split } from './small-shapes.mjs';
-const { min, abs, floor, round } = Math, MANY = 4000; WIDEST.of = 17;
+const { min, abs, floor, round } = Math, MANY = 4000; WIDEST.of = +process.env.WIDEST || 17;
 export function fitted({ X, Y, x, y, z, small, at: [a, b] = [0, 0] }, most = 14) {
   if (small && !inManhattan(a, b)) return null;   // measured by small-shapes.mjs
   let at = Array.from(z, (_, i) => i); if (at.length > MANY) { const s = at.length / MANY; at = Array.from({ length: MANY }, (_, i) => floor(i * s)); }
