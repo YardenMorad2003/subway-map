@@ -3,6 +3,7 @@ import { KX, KY, LAT0, LON0 } from './network.js';
 import { pack as etc } from './etc.js';
 import { pack as bc1 } from './bc1.js';
 import { free } from './bytes.js';
+import { known, pools, LOT } from './ground-paint.js';
 const SIDE = 512, COPIES = 8, files = new Map(), queue = [], PACK = { etc, bc1 }; let open = null, busy = false;
 
 /** A file as it comes over the network, still packed. The last few are kept, because neighbouring pieces come from the same sheet. */
@@ -93,6 +94,7 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   free(ours); if (!over?.length) return im;
   const done = new ImageData(new Uint8ClampedArray(v), SIDE); free(v);
   for (const { year, list, shapes } of over) {
+    if (year === 'pools') { two.save(); two.putImageData(done, 0, 0); pools(two, shapes); two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // of the city's list of pools (ground-paint.js)
     if (year === '93') { two.save(); two.putImageData(done, 0, 0); for (const q of shapes) { outline(two, [q]); two.fillStyle = `rgba(${q.tone >> 16}, ${q.tone >> 8 & 255}, ${q.tone & 255}, .92)`; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // roofs that the photo shows blotched or smeared, in their own mean colour (tools/roofs/smudge.py); roof.js lays its wear on them
     if (year > 90) { two.save(); two.putImageData(done, 0, 0); outline(two, shapes); const lawn = year === '98'; if (lawn) two.globalCompositeOperation = 'color'; two.fillStyle = lawn ? 'rgba(92, 118, 56, .85)' : PAINT[year]; two.fill(); if (year === '96') for (const q of shapes) fitted(two, q); if (lawn) { two.globalCompositeOperation = 'multiply'; two.fillStyle = '#aab09c'; two.fill(); } two.restore(); done.data.set(two.getImageData(0, 0, SIDE, SIDE).data); continue; }   // pools, which stand empty in the photo, get water, a few lawns that were still brown get their green, and grass lies over the decks of bridges, which the photo shows on the ground (tools/photo/pools.mjs); houses finished after the photo get a plain roof and pavement around it (tools/photo/sites.py), and lots cleared after it gravel (tools/photo/gone.py)
     const im = await mosaic(list), w = im.data, [a, b, c, d, e, f] = TONE[year]; for (let k = 0; k < w.length; k += 4) {
@@ -102,8 +104,8 @@ async function best(list, ours, over, tone = [1.054, 1.061, .99, .85, 120], beyo
   }
   return done;
 }
-/** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. 84 is 2024 too, for the tiled roofs of Ellis Island, which are paler in it than in 2016 (tools/places/ellis_data.py). */
-const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20] }, fresh = {};
+/** What was built since then: shapes from tools/photo/newer.py, in which a later photo lies over it, brought to the same brightness and colour. 84 is 2024 too, for the tiled roofs of Ellis Island, which are paler in it than in 2016 (tools/places/ellis_data.py); `lots` 2024 as well, for the asphalt of parking lots: 150 of them were measured in both years, and this gives the later ones the grey of the earlier. */
+const TONE = { 22: [1.07, -20, 1.11, -28, 1.117, -36], 24: [.896, 19, .935, 18, 1.013, -1], 84: [.93, 2, .95, -8, .98, -20], lots: [.94, -7.5, .96, -5.5, .95, -4] }, fresh = {};
 /** The same for New Jersey from tools/photo/lean.py, with [east, north] instead of a year: tall houses lean in the state's photo (`from`), and this roof lies so many metres beside its place there. */
 async function newer(file, [west, north, size, z], from) {
   const all = await (fresh[file] ||= fetch(file).then(r => r.ok ? r.json() : {}).catch(() => ({}))), i = Math.floor(west / 500), j = Math.floor(-north / 500), x = west - i * 500, y = -north - j * 500, k = SIDE / size, by = {};
@@ -112,6 +114,12 @@ async function newer(file, [west, north, size, z], from) {
     const [e, n] = year.split(',').map(Number); if (n === undefined) return { year, shapes, list: year < 90 && await tiles(CITY(year > 80 ? 1940 + +year : '20' + year), [west, north, size, z], true, shapes) };
     return { moved: (await tiles(from, [west + e, north + n, size, z], true, shapes)).filter(Boolean).map(t => [...t, shapes]) };
   }));
+}
+
+/** All that lies over the city's photo in a piece: the parking lots in the photo of 2024, whose cars are the ones that things.js and far-cars.js draw there, what was built since, and the pools of the city's list. */
+async function listed(url, live) {
+  const [there, over] = await Promise.all([known(url.replace(/p\/0\/[^/]*$/, 'y/'), live, SIDE).catch(() => []), newer(url.replace(/0\/[^/]*$/, 'new.json'), live)]), lots = there.filter(v => v[0] === LOT).flatMap(v => v[2]), water = there.filter(v => v[0] < LOT);
+  if (lots.length) over.unshift({ year: 'lots', shapes: lots, list: await tiles(CITY(2024), live, true, lots).catch(() => null) }); if (water.length) over.push({ year: 'pools', shapes: water }); return over.filter(o => o.list !== null);
 }
 
 /** A piece of an open picture, packed for the graphics card. */
@@ -139,7 +147,7 @@ onmessage = async ({ data: j }) => {
     const { live, under: zoom, url, photo, lean, near } = j, main = live && tiles(url ? CITY(2016) : zoom ? STATES[photo][0] : TILES, live, zoom || url);
     /** The federal photo below a state's, for its green. That site is slow on some days: a second and a half after the state's own tiles are there, our own coarser copy does (`near`, a piece of a sheet); after six seconds where that is so coarse that roofs turn green, too. */
     const below = () => { const all = tiles(TILES, [...live.slice(0, 3), zoom]); return near ? Promise.race([all, main.then(() => new Promise(ok => setTimeout(ok, near.wait, null)))]).catch(() => main.then(() => null)) : all; };
-    [j.list, , j.over, j.under] = await Promise.all([main, url && file(url), live && (url ? newer(url.replace(/0\/[^/]*$/, 'new.json'), live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
+    [j.list, , j.over, j.under] = await Promise.all([main, url && file(url), live && (url ? listed(url, live) : lean && newer(lean, live, STATES[photo][0])), !url && zoom && below()]);
     if (lean) { for (const o of j.over) if (o.moved) j.list.push(...o.moved); j.over = j.over.filter(o => !o.moved); }
     // Where the city's photo ends, its tiles are PNG files with clear parts, all others JPEG. The state's photo goes on from there; it has no level as fine as the city's finest, where the next one shows instead.
     if (url && photo && (await Promise.all(j.list.map(async t => !t || new Uint8Array(await t[0].slice(0, 1).arrayBuffer())[0] === 137))).includes(true)) { if (!zoom) return postMessage({ id: j.id, error: 'the photo ends here' }); [j.state, j.under] = await Promise.all([tiles(STATES[photo][0], live, true), below()]); }
