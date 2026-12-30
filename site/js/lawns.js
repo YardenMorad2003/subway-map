@@ -97,6 +97,7 @@ export const NEAR = kind => ({ code: `uniform float uLawn, uBeyond; ${SURFACE.re
       seen = pow(mix(vec3(dot(seen, vec3(.3, .59, .11))), seen, 1.), vec3(1.)); vec3 made = lie(${kind}, p, vec2(p.x * .8727 - p.y * .4883, p.x * .4883 + p.y * .8727), w, seen);
       if (uBeyond > .5) made = mix(graded(found, .42, 1.35, .75) * .66 * mix(1., grit(0, p / 2.6), .5) * mix(1., grit(1, p / 13.), .4), made, max(.3, smoothstep(.25, .6, greenness(seen))));   // outside the city streets are only in the photo
       found = mix(found, made, k); } }
+    ${kind === GREEN ? '' : `if (uBeyond < 0.) { float k = -uBeyond * (1. - smoothstep(120., 420., distance(vec3(vSpot.x, 0., vSpot.y), cameraPosition))); if (k > .003) { vec2 p = vec2(vSpot.x, -vSpot.y); found = mix(found, vec3(.150, .150, .148) * mix(1., grit(0, p / 2.6), .55) * mix(1., grit(1, p / 13.), .45), k); } }   /* the streets are still on their way: asphalt, not the crowns of trees in the photo */`}
     ${kind === GREEN ? 'found = dry(found, vec2(vSpot.x, -vSpot.y), meadow(photo(vSpot, vec2(60., 0.), vec2(0., 60.))));' : ''} found = lofty(found, vec2(vSpot.x, -vSpot.y), ${kind === GREEN ? '1.' : '0.'});` });   // from the air, grass and the ground of woods are deeper than in the photos
 export const TELL = { YARD, GREEN, DECK };
 
@@ -377,14 +378,14 @@ export class Lawns {
       const k = i + '_' + j; if (!this.have.has(k) || Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > reach) continue; let c = this.cells.get(k); if (!c) this.cells.set(k, c = this.load(k, i, j)); c.used = now; for (const m of c.meshes) m.visible = m.material !== this.gleams || shared.uDay.value < .7;
     }
     for (const [k, c] of this.cells) if (c.used < now) { for (const m of c.meshes) m.visible = false; if (this.cells.size > (this.small ? 2 : 9)) this.drop(k, c); }
-    const there = this.streetsThere(x, y, now); if (there !== this.there) { this.there = there; this.changed = true; this.was.x = 1e9; } if (!there) { this.object.visible = false; this.close.value = this.beyond.value = 0; return; }
+    const there = this.streetsThere(x, y, now); if (there !== this.there) { this.there = there; this.changed = true; this.was.x = 1e9; } if (!there) { this.object.visible = false; this.beyond.value = -this.close.value; this.close.value = 0; return; }
     const low = h < 60, far = Math.hypot(this.planAt.value.x - x, this.planAt.value.y + y), streets = this.lanes.cells, parts = [...streets.values()].reduce((a, c) => a + c.meshes.length, 0) + this.land.length * 1000 + [...this.cells.values()].reduce((a, c) => a + c.meshes.length, 0) * 1e6 + [...this.paved, ...this.yards].reduce((a, m) => a + m.id, 0) * 1e-3;
     if (low && (far > 34 || parts !== this.parts)) { this.parts = parts; this.look(x, y); }
   }
-  /** Are the streets round (x, y) there? Near the eye the ground itself is drawn as grass (NEAR, for yards and verges), and only the streets on top of it make it a street: someone who pressed Street level just after opening stood on a lawn with parked cars, for as long as the streets of the square took to come. A square that never comes stops counting after a minute. */
+  /** Are the streets round (x, y) there? Near the eye the ground itself is drawn as grass (NEAR, for yards and verges), and only the streets on top of it make it a street: someone who pressed Street level just after opening stood on a lawn with parked cars, for as long as the streets of the square took to come. A square that never comes stops counting after five minutes (one minute was too short for a slow computer). */
   streetsThere(x, y, now) {
     const l = this.lanes; if (!l.have) return false; const since = this.since ||= new Map(); let all = true;
-    for (const [k, c] of l.cells) { if (c.meshes.length) { since.delete(k); continue; } const [i, j] = k.split('_').map(v => parseInt(v)); if (Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > 230) continue; if (!since.has(k)) since.set(k, now); if (now - since.get(k) < 60000) all = false; }
+    for (const [k, c] of l.cells) { if (c.meshes.length || c.come) { since.delete(k); continue; } const [i, j] = k.split('_').map(v => parseInt(v)); if (Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL)) > 230) continue; if (!since.has(k)) since.set(k, now); if (now - since.get(k) < 300000) all = false; }
     for (const k of since.keys()) if (!l.cells.has(k)) since.delete(k); return all;
   }
   /** Draw the plan round (x, y). */
