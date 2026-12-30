@@ -340,7 +340,7 @@ export class Moves {
     }
     for (const p of this.folk) if (p.mode !== 'still') { if (p.with) this.follow(p); else if (p.mode === 'idle') { p.moved = 0; this.stand(p); } }
     this.apart(net, key);
-    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }
+    for (const p of this.folk) { if (p.mode === 'still') { if (p.h[0] !== p.h[3]) { p.h.shift(); p.h.push(p.now); if (p.h[2] === p.now) p.h.fill(p.now); } continue; } if (p.mode === 'walk') { const was = p.h[3][2], d = near2(p.now[2], was); if (abs(d) > .7) p.now[2] = was + (d > 0 ? .7 : -.7); } p.h.shift(); p.h.push(p.now); p.ups.shift(); p.ups.push(p.up); }   // nobody turns on the spot: at most 40 degrees in half a second, so a corner takes a second or more
   }
   /** Nobody is drawn inside anybody: where two would stand closer than shoulders allow, the places they are drawn at move apart, at most 30 cm each; whoever stands or sits stays, and the other gives way alone.
    *  Only what is drawn moves, not where the model has them, so nobody loses the way. The sidewalks are too full at noon for stepping aside alone to do it. */
