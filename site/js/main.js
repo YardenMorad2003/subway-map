@@ -570,14 +570,14 @@ function swipe(s) {
 // --- touch, mouse, keyboard ---------------------------------------------------------------
 function input() {
   const c = renderer.domElement, down = new Map(); let start = null;
-  c.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') fingers.down(e); down.set(e.pointerId, 1); start = down.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; S.fly = null; S.still = performance.now(); });
+  c.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') fingers.down(e); down.set(e.pointerId, 1); start = down.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), h: labels.pick(e.clientX, e.clientY) } : null; S.fly = null; S.still = performance.now(); });
   addEventListener('pointermove', e => {
     fingers.move(e); if (!down.size) return; S.still = performance.now();
     if (start && down.size === 1 && Math.hypot(e.clientX - start.x, e.clientY - start.y) > (e.pointerType === 'touch' ? 13 : 9)) { const pan = e.button !== 2 && !(e.buttons & 2) && !e.ctrlKey && !e.metaKey && !e.shiftKey; start = null; if (pan && S.follow) { S.follow = S.ride = false; S.panel = 0; } }
   });
   for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
     fingers.up(e); if (down.delete(e.pointerId) && k === 'pointerup' && start && performance.now() - start.t < 600) {
-      const h = labels.pick(start.x, start.y); if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on || closures.on) tapStreet(start.x, start.y);
+      const h = start.h; if (h) h.train ? act.train(h.train) : h.plane ? act.plane(h.plane) : h.airport ? act.airport(h.airport) : h.home ? act.home(h.home) : h.school ? act.school(h.school, dist() > 3000) : h.employers ? h.employers.length > 1 ? act.employers(h.employers) : act.employer(h.employers[0]) : act.station(h.group); else if (showing().length || painted() || firms?.on || closures.on) tapStreet(start.x, start.y);
     } if (!down.size) start = null;
   });
   c.addEventListener('wheel', () => { S.fly = null; S.still = performance.now(); }, { passive: true });
