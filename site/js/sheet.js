@@ -415,7 +415,7 @@ export class Sheet {
           el('p', {}, `The line on each bar is the ${area} average.`),
           hood.born?.length ? el('h3', {}, 'Most common birthplaces abroad') : null, hood.born?.length ? el('p', { class: 'plain-text' }, hood.born.map(([k, c]) => `${p.born[k].replace(/ \(.*/, '')} (${num(Math.round(c / 100) * 100 || c)})`).join(', ') + '.') : null),
         el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'Metro' : 'City')),
-          ...p.measures.slice(0, p.census).map((q, i) => el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
+          ...p.measures.map((q, i) => q.family ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i])), el('b', {}, say(q, city.values[i]))))),
         el('div', { class: 'stats' }, el('p', {}, `Survey averages for 2020 to 2024 from the US Census Bureau, so they have a margin of error. ${hood.outer ? 'Town' : 'Neighborhood'} medians are our estimate from its income and rent brackets. Population change compares the 2010 and 2020 census counts.`))];
     });
   }
