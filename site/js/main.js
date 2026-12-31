@@ -230,6 +230,8 @@ const act = {
   fair() { weather.on = !weather.on; try { localStorage.setItem('weather', weather.on ? 'on' : 'off'); } catch {} S.panel = 0; S.still = performance.now(); },
   /** A block that may be closed to cars. */
   closed(b) { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); S.closed = b; S.panel = 0; const D = Math.min(dist(), 900); fly(() => ({ x: b.x, y: b.y, D, polar: Math.min(controls.getPolarAngle(), 1.05) })); },
+  /** Down to where every home carries its price. */
+  houses(hood) { act.clear(); fly(() => ({ x: hood.x, y: hood.y, D: 1000, polar: .75 })); },
   clear() { act.street(null); S.selected = S.group = null; S.follow = S.ride = false; if (S.only) act.only(null); sheet.close(); $('sheet').classList.remove('tall'); aim(); },
 };
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
@@ -288,7 +290,7 @@ function panel(now) {
   else if (S.home) sheet.home(S.home, people.find(S.home.x, S.home.y)?.hood, people, homes, schools);
   else if (S.district) sheet.district(S.district, schools);
   else if (S.school) S.school.kind === 'public' ? sheet.publicSchool(S.school, schools) : sheet.school(S.school, schools);
-  else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : sheet.area(S.area, people);
+  else if (S.area) people.homes ? sheet.prices(S.area.hood, people, homes) : people.votes ? sheet.votes(S.area, people) : sheet.area(S.area, people);
   else if (S.group) sheet.station(S.group, [...S.live ? live.all(now) : [], ...S.rails.size ? live.railAll(now) : [], ...timetable.runs(now, now + 3600, S.live, S.rails)], now);
   else if (S.only) sheet.line(S.only, S.list, now);
   way();
@@ -414,9 +416,9 @@ function resize() {
   S.screen = [w, h]; camera.aspect = w / h; lens = w < h ? 48 : 40; aim(); if (week.on) week.size(); camera.updateProjectionMatrix(); labels.resize(w, h, dpr); S.still = performance.now();
 }
 
-/** Which layer colours the ground, if any: 'people', 'homes' or 'schools'. */
-const painted = () => schools?.on ? 'schools' : people?.on ? people.homes ? 'homes' : 'people' : null;
-const PAINTS = ['people', 'homes', 'schools'], painter = (kind = painted()) => kind === 'schools' ? schools : people;
+/** Which layer colours the ground, if any: 'people', 'homes', 'votes' or 'schools'. */
+const painted = () => schools?.on ? 'schools' : people?.on ? people.family : null;
+const PAINTS = ['people', 'homes', 'votes', 'schools'], painter = (kind = painted()) => kind === 'schools' ? schools : people;
 /** Show or hide the colours of one such layer. */
 function paint(kind, on) {
   const p = painter(kind); p.object.visible = on; Object.assign(city.tint.uTint, { value: p.map.texture }); city.tint.uTintBox.value.copy(p.window); city.tint.uTintOn.value = on ? 1 : 0; for (const k of PAINTS) $(k + '-scale').hidden = !on || k !== kind; S.keyed = null; S.panel = 0; S.still = performance.now();
@@ -440,7 +442,7 @@ function choices(title, groups) {
 /** The colour key for the chosen figure, and the names to write on the map. */
 function legend() {
   const p = painter(), m = p.measure, [a, b, c] = p.ramp(S.night), box = $(painted() + '-scale'); box.querySelector('b').textContent = m.title; box.querySelector('i').style.background = `linear-gradient(90deg, ${a}, ${b}, ${c})`;
-  box.querySelector('.ends2').replaceChildren(...[p.lo, (p.lo + p.hi) / 2, p.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && !/\+$|^100%/.test(say(m, v, true)) ? '+' : ''); return s; }));
+  box.querySelector('.ends2').replaceChildren(...[p.lo, (p.lo + p.hi) / 2, p.hi].map((v, i) => { const s = document.createElement('span'); s.textContent = m.unit === 'lead' && i === 1 ? '' : say(m, m.unit === 'usd' ? Math.round(v / 10) * 10 : v, true) + (i === 2 && m.unit !== 'lead' && !/\+$|^100%/.test(say(m, v, true)) ? '+' : ''); return s; }));
   S.places = m.spot ? p.tags(v => say(m, v, true)) : p.hoods.filter(h => (h.values?.[p.at] ?? null) !== null && !(h.layer === 1 && m.key !== 'graduate'))   // upper grades are painted under lower ones
     .sort((a, b) => b.pop - a.pop).map(h => ({ name: p === schools ? h.name : h.name.split('-')[0].trim(), value: say(m, h.values[p.at], true), x: h.x, y: h.y }));
   if (p === schools) S.exams = p.exams(v => say(m, v, true));
@@ -488,7 +490,7 @@ function tapStreet(px, py) {
   }
   const school = schools?.on && schools.nearest(at.x, -at.z, reach * .4); if (school) return act.school(school, dist() > 3000);
   if (schools?.on) { const spot = { x: at.x, y: -at.z }, list = schools.over(spot.x, spot.y); return list.length ? act.district(list, spot) : null; }
-  const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (homely) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 3000) : toast(`We don’t have home prices for ${a.hood.name}.`); if (a.hood.mix) return act.area(a);
+  const a = people?.on && people.find(at.x, -at.z); if (!a) return; if (people.votes) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 9000) : toast(a.hood.outer ? 'Election results cover the five boroughs of New York City only.' : 'Nobody votes here: election results are shown where people live.'); if (homely) return a.hood.values?.[people.at] != null ? act.area(a, dist() > 3000) : toast(`We don’t have home prices for ${a.hood.name}.`); if (a.hood.mix) return act.area(a);
   toast(a.hood.kind === 'beyond' ? `${a.hood.name} is outside the Census Bureau’s New York metro area, so it only has home prices.` : a.hood.kind === 'withheld' ? `The Census Bureau hasn’t published recent survey figures for ${a.hood.name}.` : a.hood.kind === 'park' ? `${a.hood.name} is a park, so it has no figures.` : `${a.hood.name} isn’t a residential area, so it has no figures here.`);
 }
 /** A name as short and plain as the signs have it, so that "42nd Street", "Times Square" and "St. George" are found the way people write them. */
@@ -501,7 +503,7 @@ function stationsBy(typed) {
   return net.groups.map(g => [good(g), g]).filter(v => v[0]).sort((a, b) => b[0] - a[0] || b[1].routes.length - a[1].routes.length).map(v => v[1]);
 }
 const inCity = () => Math.hypot(controls.target.x - 1500, controls.target.z + 1000) < 32000;   // roughly the five boroughs
-const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, schools: { files: ['schools', 'public_schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
+const waiting = {}, LAYERS = { feet: { style: FEET, files: ['walk'], name: 'Foot traffic' }, bikes: { style: BIKES, files: ['bike', 'docks'], name: 'Bikes' }, cars: { style: CARS, files: ['cars', 'gates'], name: 'Cars' }, people: { files: ['people', 'people_metro'], name: 'Census figures' }, firms: { files: ['firms'], name: 'Businesses' }, homes: { files: ['people', 'people_metro', 'homes'], name: 'Home prices' }, votes: { files: ['people', 'people_metro', 'votes'], name: 'Election results' }, schools: { files: ['schools', 'public_schools'], name: 'Schools' }, employers: { files: ['employers'], name: 'Big employers' } };
 const learn = (raw, open) => { if (!schools) { schools = new Schools(raw, open, renderer); scene.add(schools.object); } };
 /** Switch a layer on or off. */
 async function layer(kind, on, back) { doze(kind); await switched(kind, on, back); doze(kind); }
@@ -511,16 +513,16 @@ function drop(kind) {
   const rid = o => { scene.remove(o); o.traverse(q => { q.geometry?.dispose(); for (const m of [q.material].flat()) m?.dispose(); }); }, f = flows[kind], off = p => { if (city.tint.uTint.value === p.map.texture) city.tint.uTint.value = null; p.map.dispose(); p.flat.children[0].material.dispose(); rid(p.object); };
   const wanted = k => lit(k) || S.waiting?.includes(k); if (wanted(kind)) return; if (f) { rid(f.object); f.uniforms.uShapes.value.dispose(); delete flows[kind]; if (kind === 'bikes') docks = null; if (kind === 'cars') gates = null; }
   if (kind === 'firms' && firms) { S.sorted = [firms.size.key, firms.trade]; rid(firms.object); firms = null; }
-  if (people && !wanted('people') && !wanted('homes')) { off(people); people = homes = null; } if (schools && !wanted('schools') && !wanted('homes')) { off(schools); schools = null; }
+  if (people && !wanted('people') && !wanted('homes') && !wanted('votes')) { off(people); people = homes = null; } if (schools && !wanted('schools') && !wanted('homes')) { off(schools); schools = null; }
 }
 /** The same, loading it the first time. `back`: it was on before, and nothing needs to be said or moved. */
 async function switched(kind, on, back) {
   const b = $(kind), get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); }).catch(e => { e.missing = f; throw e; }); b.setAttribute('aria-pressed', String(on)); S.still = performance.now();
-  if (on && !(kind === 'homes' ? homes && people : kind === 'people' ? people : kind === 'firms' ? firms : kind === 'schools' ? schools : kind === 'employers' ? employers : flows[kind])) {
+  if (on && !(kind === 'homes' ? homes && people : kind === 'votes' ? people?.ballot >= 0 : kind === 'people' ? people : kind === 'firms' ? firms : kind === 'schools' ? schools : kind === 'employers' ? employers : flows[kind])) {
     b.classList.add('busy');
     try {
       waiting[kind] ||= Promise.all(LAYERS[kind].files.map(f => people && f.startsWith('people') ? null : get(`data/${f}.json`)));
-      const [v, d, own] = await waiting[kind]; delete waiting[kind]; if (kind === 'people' || kind === 'homes') { if (own && !homes) homes = new Homes(own); if (!people && v) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && people && !people.census) people.addHomes(homes.raw); }
+      const [v, d, own] = await waiting[kind]; delete waiting[kind]; if (kind === 'people' || kind === 'homes' || kind === 'votes') { if (kind === 'homes' && own && !homes) homes = new Homes(own); if (!people && v) { people = new People(widen(v, d), renderer); scene.add(people.object); } if (homes && people && !people.census) people.addHomes(homes.raw); if (kind === 'votes' && own && people && !(people.ballot >= 0)) people.addVotes(own); }
       else if (kind === 'schools') learn(v, d);
       else if (kind === 'employers') employers ||= new Employers(v);
       else if (kind === 'firms') { if (!firms) { firms = new Firms(v); scene.add(firms.object); if (S.sorted) firms.choose(...S.sorted); } }
@@ -533,7 +535,7 @@ async function switched(kind, on, back) {
     on = lit(kind);
   }
   if (kind === 'homes' && on && !schools) (waiting.schools ||= Promise.all(LAYERS.schools.files.map(f => get(`data/${f}.json`)))).then(([v, d]) => { delete waiting.schools; if (lit('homes') || lit('schools')) learn(v, d); S.panel = 0; }, () => delete waiting.schools);   // to name the district on a home's card
-  if (PAINTS.includes(kind)) { S.back = back; colours(kind, on); S.back = false; return; } if (kind === 'employers') { if (employers) hiring(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !back && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
+  if (PAINTS.includes(kind)) { S.back = back; colours(kind, on); S.back = false; if (kind === 'homes' && on && !back && dist() > 1700) toast('Zoom in close to see a price on every home, or tap a neighborhood.'); return; } if (kind === 'employers') { if (employers) hiring(on); return; } if (kind === 'firms') { if (firms) business(on); if (firms && on && !back && !inCity()) toast('Businesses cover the five boroughs only. Move to the city to see them.'); return; }
   if (!flows[kind]) return; if (on && !back && !inCity()) toast(`${LAYERS[kind].name} covers the five boroughs only. Move to the city to see it.`); flows[kind].object.visible = on; $(kind + '-scale').hidden = !on; S.top = on ? kind : S.top !== kind ? S.top : Object.keys(flows).find(k => flows[k].on) || 'feet'; top(kind, on); if (!on && (S.street?.flow === flows[kind] || S.walker?.flow === flows[kind] || S.dock && kind === (S.dock.gate ? 'cars' : 'bikes'))) act.clear(); S.panel = 0; S.still = performance.now();
 }
 
@@ -543,7 +545,7 @@ function colours(kind, on) {
   if (on && now !== kind) {
     if (S.area || S.home || S.district || S.school) act.clear(); S.last ??= {};
     if (now) { S.last[now] = painter(now).measure.key; painter(now).object.visible = false; $(now).setAttribute('aria-pressed', 'false'); doze(now); }
-    p.choose(S.last[kind] || (kind === 'homes' ? homes.raw : p).measures[0].key);
+    p.choose(S.last[kind] || (kind === 'homes' ? homes.raw.measures[0] : kind === 'votes' ? p.measures[p.ballot] : p.measures[0]).key);
   }
   paint(kind, on);
 }
@@ -604,7 +606,7 @@ function input() {
     catch (e) { console.warn(e); b.setAttribute('aria-pressed', 'false'); closures.object.visible = openStreets.object.visible = false; toast('Closed streets couldn’t load. Check your connection and try again.'); } finally { b.classList.remove('busy'); S.still = performance.now(); }
   };
   for (const k in LAYERS) $(k).onclick = () => layer(k, $(k).getAttribute('aria-pressed') !== 'true');
-  for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => !!m.whole === p.homes); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
+  for (const k of PAINTS) $(k + '-scale').onclick = () => { const p = painter(), list = p.measures.filter(m => (m.family || 'people') === p.family); choices('Color the map by', [...new Set(list.map(m => m.group))].map(g => [g, list.filter(m => m.group === g).map(m => [m.title, m === p.measure, () => act.measure(m.key)])])); };
   $('firms-scale').onclick = () => { const set = (size, trade) => () => { if (S.site) act.clear(); firms.choose(size, trade); key(); }; choices('Show businesses by', [['Circle size', SIZES.map(z => [z.title, z === firms.size, set(z.key)])], ['Industry', [['All industries', firms.trade === null, set(null, null)], ...firms.industries.map((n, i) => [n, i === firms.trade, set(null, i)])]]]); };
   $('employers-scale').onclick = () => act.employers();
   $('about').onclick = $('status').onclick = () => { $('info').showModal(); $('info').focus(); $('info').scrollTop = 0; };

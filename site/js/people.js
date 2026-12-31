@@ -6,6 +6,8 @@ import { once } from './bytes.js';
 import { floored, ribbon, ribbonMaterial, shared } from './railway.js';
 
 const RAMP = { day: ['#f7e8c0', '#e59a3c', '#8a2f0c'], night: ['#33261a', '#c26a1c', '#ffe3ad'] }, SPLIT = { day: ['#2f6f9f', '#f1ece0', '#c2561a'], night: ['#5fb0e6', '#2b2c30', '#ff9a4d'] };
+// Two candidates: purple and orange, which belong to no party. The first of the pair, the one with fewer votes in the whole city, is purple.
+const PAIR = { day: ['#5b3a94', '#f1ece0', '#d2700f'], night: ['#b79be8', '#2b2c30', '#ffab57'] };
 const CLOSE = 7000, SIZE = 2048;
 
 export const points = (ring, out = []) => { let x = 0, y = 0; for (let i = 0; i < ring.length; i += 2) out.push(x += ring[i], y += ring[i + 1]); return out; };
@@ -15,6 +17,7 @@ export const inside = (rings, x, y) => { let hit = false; for (const r of rings)
 export function say(m, v, short) {
   if (v === null || v === undefined) return 'No figure';
   if (m.unit === 'pct') return (v > 0 && v < 1 ? '<1' : Math.round(v)) + '%';
+  if (m.unit === 'lead') { const n = Math.round(v); return n ? `${m.pair[n > 0 ? 1 : 0]} +${Math.abs(n)}` : 'Even'; }
   if (m.unit === 'change') { const n = Math.round(v); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%'; }
   if (m.unit === 'price') return short ? tag(v) : rough(v);
   if (m.unit === 'usd') { const more = v % 10 === 1 ? '+' : ''; return '$' + (short && v >= 10000 ? Math.round(v / 1000) + 'k' : (v - (more ? 1 : 0)).toLocaleString('en-US')) + more; }
@@ -31,7 +34,7 @@ export function widen(raw, more) {
 export class People {
   constructor(raw, renderer) {
     this.measures = raw.measures; this.mixes = raw.mixes; this.born = raw.born; this.renderer = renderer;
-    const inner = raw.inner?.[1] ?? Infinity;
+    const inner = raw.inner?.[1] ?? Infinity; this.inner = raw.inner?.[1];
     this.places = raw.places.map(([name, pop, values, mix]) => ({ name, pop, values, mix }));
     this.hoods = raw.hoods.map(([name, boro, kind, pop, x, y, values, mix, born, shape], i) => ({ i, name, boro, outer: boro > 5, kind, pop, x, y, values, mix, born, rings: shape.map(p => p.map(r => points(r))) }));
     this.tracts = raw.tracts.map(([hood, pop, popMoe, values, moe, shape]) => ({ hood, pop, popMoe, values, moe, rings: shape.map(p => p.map(r => points(r))) }));
@@ -67,25 +70,37 @@ export class People {
   choose(key) { this.at = Math.max(0, this.measures.findIndex(m => m.key === key)); this.range(); this.key = ''; }
   /** Home prices use the same shapes: their figures go after the census ones, for whole neighborhoods and towns only. */
   addHomes(raw) {
-    const n = this.census = this.measures.length; this.measures.push(...raw.measures.map(m => ({ ...m, whole: true })));
+    const n = this.census = this.measures.length; this.measures.push(...raw.measures.map(m => ({ ...m, whole: true, family: 'homes' })));
     this.hoods.forEach((h, i) => { const v = raw.hoods[i] || []; if (v.some(x => x !== null) && !h.values) h.values = Array(n).fill(null); h.values?.push(...raw.measures.map((_, k) => v[k] ?? null)); });
     this.places.forEach((p, i) => p.values.push(...raw.measures.map((_, k) => raw.places[i]?.[k] ?? null))); this.key = '';
   }
-  get homes() { return this.at >= (this.census ?? Infinity); }
+  get homes() { return this.measure.family === 'homes'; }
+  /** Election results use them too, down to the census tract. Their figures go after whatever is there; the counts behind them stay in `ballots`. */
+  addVotes(raw) {
+    const n = this.ballot = this.measures.length, inner = this.inner ?? this.tracts.length; this.ballots = raw.counts; this.measures.push(...raw.measures.map((m, slot) => ({ ...m, family: 'votes', slot })));
+    this.hoods.forEach((h, i) => { const v = raw.hoods[i]; if (v && v.some(x => x !== null) && !h.values) h.values = Array(n).fill(null); h.values?.push(...raw.measures.map((_, k) => v?.[k] ?? null)); });
+    this.places.forEach((p, i) => p.values.push(...raw.measures.map((_, k) => raw.places[i]?.[k] ?? null)));
+    this.tracts.forEach((t, i) => { t.votes = i < inner ? raw.tracts[i] : null; }); this.key = '';
+  }
+  get votes() { return this.measure.family === 'votes'; }
+  /** Which of the three kinds of figure is showing: 'people', 'homes' or 'votes'. */
+  get family() { return this.measure.family || 'people'; }
+  /** The votes counted in a neighborhood (0), a tract (1) or a borough or the city (2), for the measure that is showing. */
+  counted(level, i) { return this.ballots?.[this.measure.slot]?.[level][i] ?? null; }
   /** Colours run between the 4th and 96th percentile of neighborhoods, so one unusual place doesn't wash out the rest. */
   range() {
     const v = this.hoods.filter(h => h.values && h.values[this.at] !== null).map(h => h.values[this.at]).sort((a, b) => a - b), q = p => v[Math.round((v.length - 1) * p)];
-    this.lo = q(.04); this.hi = q(.96); if (this.measure.unit === 'change') { this.hi = Math.max(-this.lo, this.hi); this.lo = -this.hi; } this.sorted = v;
+    this.lo = q(.04); this.hi = q(.96); if (this.measure.unit === 'change' || this.measure.unit === 'lead') { this.hi = Math.max(-this.lo, this.hi); this.lo = -this.hi; } this.sorted = v;
   }
   share(v) { return Math.min(1, Math.max(0, (v - this.lo) / (this.hi - this.lo || 1))); }
-  ramp(night) { return (this.measure.unit === 'change' ? SPLIT : RAMP)[night ? 'night' : 'day']; }
+  ramp(night) { return (this.measure.unit === 'lead' ? PAIR : this.measure.unit === 'change' ? SPLIT : RAMP)[night ? 'night' : 'day']; }
   /** Neighborhoods are ranked among the city's, and towns among the towns. */
   rank(h) { const v = h.values[this.at], all = this.hoods.filter(o => o.outer === h.outer && o.values && o.values[this.at] !== null).map(o => o.values[this.at]); return { high: all.filter(x => x > v).length + 1, low: all.filter(x => x < v).length + 1, of: all.length }; }
 
   update(D, night) {
     const close = this.close ? D < CLOSE * 1.1 : D < CLOSE; this.close = close; const key = [this.at, night, close].join(); if (key === this.key) return; this.key = key;
     const stops = this.ramp(night).map(c => { const k = new THREE.Color(); k.setStyle(c, THREE.LinearSRGBColorSpace); return k; }), a = this.colour.array, c = new THREE.Color(), tint = this.tracts.map(t => {
-      const fine = close && !this.measure.whole, v = (fine ? t : this.hoods[t.hood]).values?.[this.at]; if (v === null || v === undefined || !t.values && fine) return null;
+      const m = this.measure, fine = close && !m.whole, v = fine ? m.family === 'votes' ? t.votes?.[m.slot] : t.values?.[this.at] : this.hoods[t.hood].values?.[this.at]; if (v === null || v === undefined) return null;
       const s = this.share(v) * 2; c.copy(s < 1 ? stops[0] : stops[1]).lerp(s < 1 ? stops[1] : stops[2], s < 1 ? s : s - 1); return [c.r * 255, c.g * 255, c.b * 255];
     });
     this.owner.forEach((k, i) => { const t = tint[k]; if (t) { a[i * 4] = t[0]; a[i * 4 + 1] = t[1]; a[i * 4 + 2] = t[2]; a[i * 4 + 3] = 255; } else a[i * 4 + 3] = 0; });

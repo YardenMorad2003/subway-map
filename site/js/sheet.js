@@ -300,8 +300,34 @@ export class Sheet {
     this.show(`q${hood.i}#${at}`, () => [this.head(null, hood.name), el('p', { class: 'now' }, hood.name === boro.name ? 'Whole county' : boro.name),
       el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, say(m, hood.values[at])), el('span', {}, hood.values[at] === null ? '' : `${n === 1 ? '' : nth + ' '}${top ? 'highest' : 'lowest'} of ${r.of}${hood.outer ? ' towns' : ''}`)), el('p', {}, [m.title, ...[...new Set([boro, wide])].filter(o => o.values[at] !== null).map(o => `${o.name}: ${say(m, o.values[at])}`)].join('. ') + '.')),
       el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Tap a figure to color the map by it'), el('b', {}, 'Here'), el('b', {}, hood.outer ? 'County' : 'City')),
-        ...p.measures.map((q, i) => i < p.census || hood.values[i] === null ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, figure(q, hood.values[i])), el('b', {}, wide.values[i] === null ? '' : figure(q, wide.values[i]))))),
+        ...p.measures.map((q, i) => q.family !== 'homes' || hood.values[i] === null ? null : el('button', { class: 'row' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, figure(q, hood.values[i])), el('b', {}, wide.values[i] === null ? '' : figure(q, wide.values[i]))))),
+      el('div', { class: 'actions' }, el('button', { class: 'pill', onclick: () => this.act.houses(hood) }, 'See each home’s price here')),
       el('div', { class: 'stats' }, el('p', {}, `${homes.raw.sources[homes.raw.source[hood.i]] || ''}${hood.values[p.measures.findIndex(q => q.key === 'homerent')] === null ? '' : ' Rent is the middle of what renters pay, from the census (2020 to 2024), so new leases cost more.'}${hood.outer && !homes.raw.error[hood.boro] ? '' : ' Zoom in and tap a building to see an estimate for it.'}`))]);
+  }
+
+  /** How a neighborhood voted in the election that colours the map, beside its borough and the city, and its other elections. */
+  votes({ hood, tract }, p) {
+    const m = p.measure, at = p.at, boro = p.places[hood.boro], t = p.close ? p.tracts.indexOf(tract) : -1;
+    this.show(`v${hood.i}#${at},${t}`, () => {
+      const here = p.counted(0, hood.i), wide = p.counted(2, hood.boro), city = p.counted(2, 0), small = t >= 0 ? p.counted(1, t) : null, pct = (a, b) => b ? say({ unit: 'pct' }, a / b * 100) : '';
+      const others = el('div', { class: 'stats table' }, el('div', { class: 'row two' }, el('span', {}, 'Tap an election to color the map by it'), el('b', {}, 'Here')),
+        ...p.measures.map((q, i) => q.family !== 'votes' || hood.values[i] === null ? null : el('button', { class: 'row two' + (i === at ? ' on' : ''), onclick: () => this.act.measure(q.key) }, el('span', {}, q.title), el('b', {}, say(q, hood.values[i], true)))));
+      const source = el('div', { class: 'stats' }, el('p', {}, 'Votes are counted in election districts of a few blocks, whose borders change from year to year. We share each district’s votes among the areas it overlaps, so these figures are close, not exact. Areas with fewer than 10 votes show nothing. Source: Board of Elections in the City of New York' + (m.turnout ? ' and the Campaign Finance Board.' : '.')));
+      if (!here) return [this.head(null, hood.name), el('p', { class: 'now' }, boro.name), el('div', { class: 'stats' }, el('p', {}, 'Too few votes were cast here to show a result.')), others, source];
+      if (m.turnout) return [this.head(null, hood.name), el('p', { class: 'now' }, boro.name),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, pct(here[1], here[0])), el('span', {}, 'of registered voters voted')),
+          el('p', {}, `${m.title}. About ${num(here[1])} of ${num(here[0])} registered voters here. ${boro.name}: ${pct(wide[1], wide[0])}. New York City: ${pct(city[1], city[0])}.`),
+          small ? el('p', {}, `The small area you tapped is a census tract. There, about ${num(small[1])} of ${num(small[0])} registered voters voted: ${pct(small[1], small[0])}.`) : null), others, source];
+      const names = [...m.names, 'Other candidates and write-ins'], n = names.length, all = c => c.slice(0, n).reduce((a, b) => a + b, 0), total = all(here), v = hood.values[at], ahead = Math.round(v);
+      return [this.head(null, hood.name), el('p', { class: 'now' }, `${boro.name}, about ${num(total)} votes`),
+        el('div', { class: 'stats' }, el('div', { class: 'big' }, el('b', {}, ahead ? m.names[ahead > 0 ? 0 : 1] : 'Even'), el('span', {}, ahead ? `ahead by ${Math.abs(ahead)} point${Math.abs(ahead) === 1 ? '' : 's'}` : '')),
+          el('p', {}, `${m.title}. ${m.ranked ? 'This was a ranked-choice election: these are the votes in the last round, when two candidates were left.' : 'A candidate’s votes on several party lines are added together.'}`)),
+        el('div', { class: 'stats table' }, el('div', { class: 'row' }, el('span', {}, 'Share of votes'), el('b', {}, 'Here'), el('b', {}, 'City')),
+          ...names.map((name, i) => !here[i] && !city[i] ? null : el('div', { class: 'row three' }, el('span', {}, name, el('small', {}, `${num(here[i])} vote${here[i] === 1 ? '' : 's'}`)), el('b', {}, pct(here[i], total)), el('b', {}, pct(city[i], all(city)))))),
+        el('div', { class: 'stats' }, m.ranked && here[n] ? el('p', {}, `Another ${num(here[n])} ballots here ranked neither of the two.`) : null,
+          el('p', {}, `${boro.name}: ${say(m, boro.values[at])}. New York City: ${say(m, p.places[0].values[at])}.`),
+          small ? el('p', {}, `The small area you tapped is a census tract with about ${num(all(small))} votes: ${m.names.slice(0, 2).map((name, i) => `${name} ${pct(small[i], all(small))}`).join(', ')}.`) : null), others, source];
+    });
   }
 
   /** A school district, its results beside the state's, and in the city the elementary school of that spot. */
