@@ -75,6 +75,15 @@ class Run {
   }
 }
 
+/** The ground beside one cut (its lid) must not lie over the opening of another: it ends a little before that. `beyond`: how far it goes on past both ends of a cut. */
+export function* trim(runs) {
+  const CELL = 260, grid = new Map(), key = (x, y) => Math.floor(x / CELL) * 4096 + Math.floor(y / CELL); for (const r of runs) { r.beyond = [250, 250]; for (const p of r.p) { if (p.d < .3) continue; const k = key(p.x, p.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r, p, max(p.tl || p.fl, p.tr || p.fr) + 3]); } }
+  let steps = 0; for (const r of runs) for (let i = 0; i < r.n; i++) { if (!(++steps & 127)) yield; const p = r.p[i], a = r.p[max(0, i - 1)], b = r.p[min(r.n - 1, i + 1)], l = hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / l, ty = (b.y - a.y) / l, L = p.tl || p.fl, R = p.tr || p.fr;
+    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const [q, o, wide] of grid.get(key(p.x + u * CELL, p.y + v * CELL)) || []) { if (q === r) continue;
+      const along = (o.x - p.x) * tx + (o.y - p.y) * ty, off = -(o.x - p.x) * ty + (o.y - p.y) * tx; if (abs(along) < 22) { if (off > L) p.ll = min(p.ll, max(0, off - wide - L)); else if (-off > R) p.lr = min(p.lr, max(0, -off - wide - R)); }
+      for (const [k, at, ahead] of [[0, 0, -along], [1, r.n - 1, along]]) if (i === at && ahead > 0 && off < L + p.ll + wide && -off < R + p.lr + wide) r.beyond[k] = min(r.beyond[k], max(0, ahead - wide - 10)); } }
+}
+
 /** Collects faces of four corners. */
 export class Faces {
   constructor(ox, oy) { this.ox = ox; this.oy = oy; this.p = []; this.n = []; this.a = []; this.r = []; this.i = []; }
@@ -161,7 +170,7 @@ export class Cuts {
   /** In pieces of a few milliseconds, so that the page does not stand still while it opens. */
   async build(data, net) {
     const rest = pieces(), long = new Map(); for (const p of net?.patterns || []) for (const i of p.stops) long.set(i, max(long.get(i) || 0, p.length)); this.stations = (net?.stations || []).filter(s => s.h < -1 && s.name !== '~edge').map(s => [s.x, s.y, min(210, (long.get(s.i) || 150) + 4)]);
-    for (const raw of data.runs) { const r = new Run(raw); this.runs.push(r); if (!this.small) { this.make(r); await rest(); } }
+    for (const raw of data.runs) this.runs.push(new Run(raw)); for (const _ of trim(this.runs)) await rest(); if (!this.small) for (const r of this.runs) { this.make(r); await rest(); }
     this.tell(); return this;
   }
   /** The shapes of one cut. On phones only once it comes near, see update(): all of the region's at once left 100 MB lying about while the map opened. */
@@ -202,7 +211,7 @@ export class Cuts {
         }
       }
       for (const [k, E, to, way] of [[0, cross[0], cross[0].on, -1], [1, cross.at(-1), cross.at(-1).back, 1]]) {   // the two ends: a tunnel's mouth is a wall, and the ground beyond hides the trains that go on below
-        if (r.ends[k] === 2) continue; const far = (off, h) => { const p = E.spot(off, h); return [p[0] + E.tx * way * 250, p[1] + E.ty * way * 250, h]; };
+        if (r.ends[k] === 2) continue; const far = (off, h) => { const p = E.spot(off, h); return [p[0] + E.tx * way * r.beyond[k], p[1] + E.ty * way * r.beyond[k], h]; }; if (r.beyond[k] < 3) { /* another cut begins here */ } else
         lid.face([E.spot(E.L + E.ll, LID), E.spot(-E.R - E.lr, LID), far(-E.R - E.lr, LID), far(E.L + E.ll, LID)], up, [[0, 0], [0, 0], [0, 0], [0, 0]], 0);
         if (r.ends[k] === 1 && E.d > 2 || r.ends[k] === 0 && E.d > .3) f.face([E.spot(E.fl, -E.d), E.spot(-E.fr, -E.d), E.spot(-E.R, 0), E.spot(E.L, 0)], to, [[E.fl, 0], [-E.fr, 0], [-E.R, E.d], [E.L, E.d]], PORTAL, r.kind === HIGHWAY ? -1 : r.half, [E.c, E.c, E.c, E.c]);
       }

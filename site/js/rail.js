@@ -5,7 +5,7 @@ const SAID = { PAATW: 'Journal Square to 33rd Street via Hoboken', PABLU: 'Hobok
 /** Add the railroads to the subway's stations, tracks and timetable. */
 export function join(net, table, rail) {
   const N = net.nodes.length / 3, S = net.stations.length, H = net.shapes.length, P = net.patterns.length, F = table.profiles.length, C = 1e5;
-  for (const v of rail.nodes) net.nodes.push(v); net.bank = [...net.bank || [], ...(rail.bank || []).map(i => i + N)]; net.cut = [...net.cut || [], ...(rail.cut || []).map(i => i + N)];
+  for (const v of rail.nodes) net.nodes.push(v); net.bank = [...net.bank || [], ...(rail.bank || []).map(i => i + N)]; net.cut = [...net.cut || [], ...(rail.cut || []).map(i => i + N)]; net.deep = [...net.deep || [], ...(rail.deep || []).map(i => i + N)];
   Object.assign(net.routes, rail.routes);
   for (const [k, name] of Object.entries(SAID)) if (net.routes[k]) net.routes[k].name = name;
   for (const [id, name, x, y, h, complex, ...rest] of rail.stations) net.stations.push([id, name, x, y, h, C + complex, ...rest]);

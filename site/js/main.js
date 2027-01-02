@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MapControls } from '../vendor/MapControls.js';
-import { Network, toXY, bullet, serves, tunnelsGently } from './network.js';
+import { Network, toXY, bullet, serves } from './network.js';
 import { Timetable, newYork } from './timetable.js';
 import { join, isRail } from './rail.js';
 import { Live } from './live.js';
@@ -133,12 +133,13 @@ function aim() {
   S.blocks = [...document.querySelectorAll('#layers, #layers .scale'), ...(wide ? [$('bar'), $('week'), s] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.top, r.right, r.bottom]);
   S.lens = [-left, up];
 }
+const eye = p => Math.max(p.y - 4, -12);   // the height to look at for a train; for one in the deepest tunnels a little above it, or the camera would come down between the houses
 const behind = t => Math.atan2(-t.pos.tx, t.pos.ty);
 const act = {
   train(t, ride = false) {
     act.street(null); S.selected = t; S.group = null; S.follow = true; S.ride = ride; if (S.only && !serves(S.only, t.run.route)) act.only(null);
     const D = ride ? 150 : Math.min(dist(), 430);
-    fly(() => ({ x: t.pos.x, y: -t.pos.z, h: t.pos.y - 4, D, az: ride ? behind(t) : undefined, polar: ride ? 1.27 : 1.08 })); S.panel = 0;
+    fly(() => ({ x: t.pos.x, y: -t.pos.z, h: eye(t.pos), D, az: ride ? behind(t) : undefined, polar: ride ? 1.27 : 1.08 })); S.panel = 0;
   },
   key(k) { const t = S.trains.get(k); t ? act.train(t) : toast('That train hasn’t left its first stop yet.'); },
   ride() { S.ride ? (S.ride = false, S.panel = 0) : S.plane ? act.plane(S.plane, true) : act.train(S.selected, true); },
@@ -322,14 +323,14 @@ function frame(ms, force) {
   S.hour = week.on ? week.at / 3600 : hourAt + (now - hourSet) / 3600; if (openStreets.on && openStreets.update(S.hour, S.date)) S.still = performance.now();
   move(now, dt);
   S.walker?.step(calm ? 0 : dt);
-  const t = S.selected, lead = t || S.plane || S.walker, sink = t ? 4 : 0, before = lead && { ...lead.pos };
-  trains.real = city.earth.on && city.earth.amount > .5 && !city.earth.quiet && !city.earth.hush; trains.update(S.list, camera, S.only, D, city.cover, S.selected, force);
+  const t = S.selected, lead = t || S.plane || S.walker, before = lead && { ...lead.pos };
+  trains.real = city.earth.on && city.earth.amount > .5 && !city.earth.quiet && !city.earth.hush; trains.solid = !!hills && !hills.flat; trains.update(S.list, camera, S.only, D, city.cover, S.selected, force);
   if (planes?.object.visible) { planes.real(city.earth.amount > .5 && !painted(), camera, renderer.domElement.height); planes.update(S.hour * 3600, camera, D, S.night, S.plane, city.cover); if (S.plane && !S.plane.pos.on) { const a = S.plane.about; act.clear(); toast(a.arriving ? `The plane from ${a.city} is done for now.` : `The plane to ${a.city} has left the map.`); } }
   if (keys.held.size) S.fly = null;
   if (S.fly) stepFly(dt);
   else {
     if (lead && S.follow && before?.x !== undefined) {
-      const d = new THREE.Vector3(lead.pos.x - controls.target.x, lead.pos.y - sink - controls.target.y, lead.pos.z - controls.target.z);
+      const d = new THREE.Vector3(lead.pos.x - controls.target.x, (t ? eye(t.pos) : lead.pos.y) - controls.target.y, lead.pos.z - controls.target.z);
       controls.target.add(d); camera.position.add(d);
       if (S.ride) {
         const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); let turn = (behind(lead) - s.theta) % (2 * Math.PI);
@@ -655,7 +656,7 @@ async function start() {
   if (params.get('hills') !== '0' && !small) { const { Hills } = await import('./hills.js'); hills = new Hills(renderer, scene); hills.finer = finer; if (hills.broken) hills = null; else hills.more = () => { S.still = performance.now(); }, hills.load('data/hills.bin', 'data/hills-city.bin', 'data/hills-wide.bin', () => uncovered).then(() => { S.still = performance.now(); hills.steep('data/cliffs.bin').catch(e => console.warn('Cliffs did not load', e)); }, e => console.warn('Hills did not load', e)); }   // a trial, see hills.js; before any drawing program is made
   city = new City('data/', small, renderer); if (hills) { hills.city = city; city.water.hills = hills; } pace.skip = step => !hills && step === LADDER.findIndex(s => !s.hills); city.modest = careful.level > 0; ready = new Ready(renderer, camera, scene, city.instead); city.earth.hold = () => covered && !small && !city.drawn && performance.now() < 12000; /* the sharper pieces of the photo wait for the drawn buildings: unpacking them takes the processors those need */ if (hills) hills.sent = g => ready.sent.has(g); if (!params.has('still')) ready.early([city.wallPlain, city.wallFar, city.wallOwn, ...small ? [] : [city.water.material, city.shadow.material, city.landMat, city.parkMat, city.countyMat, city.streetMat, city.roadMat, city.bridges.material, city.shore.material, city.pierMat, city.boats.material, city.boats.foam, city.grounds?.material, city.places.material].filter(Boolean)]).catch(() => {}); const land = city.start(D => { surround(D); if (S.look === 'real') city.earth.start().catch(() => {}); }).then(() => { if (careful.level) city.spare(.5); }); land.catch(() => {});   // it needs nothing of what comes next, so both load at once
   const [a, b, c] = await Promise.all([get('data/network.json').then(v => (step(.4), v)), get('data/timetable.json'), get('data/rail.json').catch(e => console.warn('Railroads did not load', e))]); step(.6); if (c) join(a, b, c);
-  await breath(); net = new Network(a); get('data/under.json').then(v => tunnelsGently(net, v)).catch(e => console.warn('Tunnels did not load', e)); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
+  await breath(); net = new Network(a); await breath(); timetable = new Timetable(b, net); live = new Live(net, timetable);
   await breath(); { const t = new Tracks(net, small, true); for (const _ of t.work) await breath(); t.work = null; tracks = t; } trains = new Trains(net, small); cuts = new Cuts(shared, small); cuts.onhole = m => city.lawns?.opened([m]); roadside = new HighwayThings(shared, small); scene.add(roadside.object); if (hills) { const { StepStreets } = await import('./step-streets.js'); stairs = new StepStreets(shared, hills); stairs.onplaces = l => city.lawns?.opened(l); scene.add(stairs.object); } { const j = new Junctions(cuts); if (small) j.none(); else get('data/junctions.json').then(v => { j.build(v); S.still = performance.now(); }).catch(e => { j.none(); console.warn('Raised junctions did not load', e); }); } if (!small) art.early(false).then(() => { if (art.value) renderer.initTexture(art.value); }).catch(() => {}); if (!small) ready.early([cuts.material, cuts.topMaterial, cuts.lidMaterial, cuts.holeMaterial].filter(Boolean)).catch(() => {}); get('data/cuts.json').then(v => cuts.build(v, net)).then(() => { city.lawns?.opened(cuts.runs.map(r => r.hole).filter(Boolean)); /* no grass blades or shrubs of the old flat ground in the openings */ S.still = performance.now(); }).catch(e => { cuts.none(); console.warn('Open cuts did not load', e); }); labels = new Labels($('labels'), net); labels.hills = hills; sheet = new Sheet($('sheet'), net, act); street = new StreetLevel(renderer.domElement, camera, controls, city);
   scene.add(city.object, tracks.object, trains.object, cuts.object); night = new Night(city.earth.uniforms.uReal, small); scene.add(night.object); ready.minor = new Set([city.shore, city.boats, city.farCars, city.places, city.grounds, city.plazas].map(v => v?.object)); ready.unseen = () => [...tracks.piers.children, ...[city.near, city.mid, city.icons].map(g => g.children[0])];
   week = new Week($('week'), timetable, clockNow(), on => {

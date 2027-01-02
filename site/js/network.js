@@ -1,6 +1,5 @@
 // The fixed part of the railway: stations, track shapes, and the stop patterns trains follow.
 // Units are metres: x is east, y is north, h is height above the street.
-import { pieces } from './helper.js';
 export const KX = 84478, KY = 111049, LON0 = -73.95, LAT0 = 40.73;
 export const toXY = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
 
@@ -30,7 +29,7 @@ function straighten(raw) {
 
 export class Network {
   constructor(raw) {
-    const n = straighten(raw), was = raw.nodes, pair = new Set(raw.pair), bank = new Set(raw.bank);   // pair: corners on bridges with only two tracks to a line; bank: between two of these the line lies on a bank
+    const n = straighten(raw), was = raw.nodes, pair = new Set(raw.pair), bank = new Set(raw.bank), deep = new Set(raw.deep);   // pair: corners on bridges with only two tracks to a line; bank: between two of these the line lies on a bank; deep: between two of these it lies in a tunnel
     this.routes = raw.routes;
     this.node = i => [n[i * 3] / 10, n[i * 3 + 1] / 10, n[i * 3 + 2] / 10];
     this.stations = raw.stations.map(([id, name, x, y, h, complex, routes, north, south], i) =>
@@ -43,9 +42,11 @@ export class Network {
         if (i) cum[i] = cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]), old[i] = old[i - 1] + Math.hypot(was[k * 3] - was[ids[i - 1] * 3], was[k * 3 + 1] - was[ids[i - 1] * 3 + 1]) / 10;
       });
       const on = ids.flatMap((k, i) => pair.has(k) ? [i] : []), narrow = on.length ? [cum[on[0]], cum[on.at(-1)]] : null;
-      before.push(old); return { name, pts, cum, narrow, length: cum[cum.length - 1] };
+      const holes = []; for (let i = 1; i < ids.length; i++) if (deep.has(ids[i]) && deep.has(ids[i - 1])) { if (holes.length && holes.at(-1) === cum[i - 1]) holes[holes.length - 1] = cum[i]; else holes.push(cum[i - 1], cum[i]); }   // from where to where it is a tunnel
+      if (holes[0] === 0) holes[0] = -400; if (holes.length && holes.at(-1) === cum.at(-1)) holes[holes.length - 1] += 400;   // a train at its last stop reaches beyond the end of the line
+      before.push(old); return { name, pts, cum, narrow, under: Float32Array.from(holes), length: cum[cum.length - 1] };
     });
-    const node = this.node; this.tracks = raw.tracks.map(([lanes, routes, ids]) => { const own = Uint32Array.from(ids); return { lanes: routes === PARK ? 4 : lanes, routes: routes.split(','), get pts() { return Array.from(own, i => [...node(i), bank.has(i)]); } }; });   // made anew each time it is read, which is seldom: kept ready, these 42,000 corners took 6 MB
+    const node = this.node; this.tracks = raw.tracks.map(([lanes, routes, ids]) => { const own = Uint32Array.from(ids); return { lanes: routes === PARK ? 4 : lanes, routes: routes.split(','), get pts() { return Array.from(own, i => [...node(i), bank.has(i), deep.has(i)]); } }; });   // made anew each time it is read, which is seldom: kept ready, these 42,000 corners took 6 MB
     this.patterns = raw.patterns.map(([route, shape, dir, head, stops, pos, lanes], i) => {
       // Two trains running opposite ways share one centre line; lanes push each to its right.
       const [cars, carLength] = consist(route), { cum } = this.shapes[shape], old = before[shape]; let k = 0;
@@ -72,24 +73,8 @@ export class Network {
   }
 }
 
-/** Which parts of each pattern's way are tunnel, from under.json (tools/trains/under.py): pairs of distances, start and end. */
-export function tunnels(net, v) { for (const _ of dig(net, v)); }
-/** The same in pieces, for the page: between two pieces it can draw and answer. */
-export async function tunnelsGently(net, v) { const rest = pieces(); for (const _ of dig(net, v)) await rest(); }
-function* dig(net, { stations, mouths }) {
-  const below = new Set(stations), found = new Map(), p = {};
-  const holes = shape => { if (found.has(shape)) return found.get(shape); const out = [], { pts, cum } = shape;
-    for (const [x, y] of mouths) { let best = 300, d = -1; for (let i = 0; i < cum.length; i++) { const u = pts[i * 3] - x; if (u > best || u < -best) continue; const e = Math.hypot(u, pts[i * 3 + 1] - y); if (e < best) { best = e; d = cum[i]; } } if (d >= 0) out.push({ d, mouth: true, below: true }); }
-    found.set(shape, out); return out; };
-  for (const t of net.patterns) {
-    const stops = t.stops.map((i, k) => ({ d: t.pos[k], below: below.has(net.stations[i].id) })), all = [...stops, ...holes(t.shape).filter(m => m.d > stops[0].d - 400 && m.d < stops.at(-1).d + 400)].sort((a, b) => a.d - b.d), way = t.under = [];
-    const add = (a, b) => {   // whatever stands above the street is out in the open, such as the Manhattan Bridge between two tunnels
-      for (let s = a; s < b; s += 40) { const e = Math.min(b, s + 40); if (at(t.shape, (s + e) / 2, p).h > .6) continue; const last = way.at(-1); if (last && s - last[1] < 1) last[1] = e; else way.push([s, e]); }
-    };
-    if (all[0].below) add(all[0].d - 400, all[0].d); all.forEach((a, k) => { const b = all[k + 1]; if (!b) { if (a.below) add(a.d, a.d + 400); return; } if (a.below && b.below) add(a.d, b.d); else if (a.below && !a.mouth) add(a.d, (a.d + b.d) / 2); else if (b.below && !b.mouth) add((a.d + b.d) / 2, b.d); }); yield;
-  }
-}
-export const under = (pattern, d) => pattern.under?.some(([a, b]) => d >= a && d <= b) || false;
+/** Is the line in a tunnel at distance d of a pattern's way? The heights there are below zero, and so are those of open cuts, which are no tunnels. From network.json and rail.json, where tools/trains/tunnels.py wrote it. */
+export function under({ shape }, d) { const v = shape.under; let lo = 0, hi = v.length / 2 - 1; while (lo <= hi) { const m = lo + hi >> 1; if (d < v[m * 2]) hi = m - 1; else if (d > v[m * 2 + 1]) lo = m + 1; else return true; } return false; }
 
 export function bullet(route) {
   if (system(route)) return { letter: system(route), diamond: false };

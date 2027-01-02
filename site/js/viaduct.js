@@ -380,18 +380,16 @@ export class Viaduct {
     const longest = new Map(); for (const p of this.net.patterns) for (const i of p.stops) longest.set(i, max(longest.get(i) || 0, p.length)); for (const v of this.stations) v.long = min(210, longest.get(v.s.i) + 4);
     this.all = [...this.pieces, ...this.stations];
   }
-  /** Tracks and stations on the ground. Which stretches lie in a tunnel is known only when under.json has come (tunnels() in network.js), so they are cut then, a few milliseconds' worth with each picture (all at once took a tenth of a second). Not on phones. Returns whether more is to come. */
+  /** Tracks and stations on the ground. They are cut a few milliseconds' worth with each picture (all at once took a tenth of a second). Not on phones. Returns whether more is to come. */
   ground(most) {
-    if (this.grounded || this.small || !this.net.patterns.some(p => p.under)) return false; const work = this.laying ||= this.lay(), from = performance.now();
+    if (this.grounded || this.small) return false; const work = this.laying ||= this.lay(), from = performance.now();
     while (!work.next().done) if (performance.now() - from > most) return true; this.grounded = true; this.laying = null; return false;
   }
   *lay() {
-    const hid = new Map(), p = {}, n = this.pieces.length; let steps = 0;
-    for (const t of this.net.patterns) for (const [a, b] of t.under || []) for (let s = a; s <= b; s += 25) { at(t.shape, s, p); const k = floor(p.x / 50) * 65536 + floor(p.y / 50); let g = hid.get(k); if (!g) hid.set(k, g = new Set()); g.add(t.route); if (!(++steps & 1023)) yield; }
-    const below = (t, x, y) => { const i = floor(x / 50), j = floor(y / 50); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const g = hid.get((i + u) * 65536 + j + v); if (g && t.routes.some(r => g.has(r))) return true; } return false; };
+    const n = this.pieces.length; let steps = 0;
     for (const t of this.net.tracks) {
       let run = null; const half = t.lanes === 4 ? 8.6 : 4.4, end = () => { if (run) this.cut(run, half, t.routes, false, 'ground'); run = null; };
-      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !below(t, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); if (!(++steps & 63)) yield; } end();
+      const { pts } = t; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if (max(a[2], b[2]) <= .4 && min(a[2], b[2]) > -.3 && !a[3] && !b[3] && !(a[4] && b[4])) { run ||= [a]; if (hypot(b[0] - run.at(-1)[0], b[1] - run.at(-1)[1]) > .05) run.push(b); this.put(t, a, b); } else end(); if (!(++steps & 63)) yield; } end();
     }
     yield; const seen = new Set(this.stations.map(v => v.s.i)), longest = new Map(); for (const q of this.net.patterns) for (const i of q.stops) longest.set(i, max(longest.get(i) || 0, q.length));
     for (const q of this.net.patterns) q.stops.forEach((i, k) => { const s = this.net.stations[i]; if (s.h <= .4 && s.h > -.3 && s.name !== '~edge' && !seen.has(i) && !under(q, q.pos[k])) { seen.add(i); this.stations.push({ s, p: q, pos: q.pos[k], x: s.x, y: s.y, h: s.h, r: 100, long: min(210, longest.get(i) + 4), low: true }); } });

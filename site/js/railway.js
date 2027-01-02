@@ -21,7 +21,7 @@ export const trainScale = d => Math.max(1, Math.pow(d / 520, .86));
 /** A flat strip along each line. The shader widens it with distance so it never vanishes. */
 export function ribbon(lines, material) {
   lines = lines.filter(l => l.pts.length > 1); const all = lines.reduce((n, l) => n + l.pts.length * 2, 0), P = new Float32Array(all * 3), N = new Float32Array(all * 2), L = new Float32Array(all * 3), C = lines[0]?.colors ? [0, 1, 2].map(() => new Uint8Array(all * 3)) : [], I = new Uint32Array((all / 2 - lines.length) * 6); let q = 0, o = 0;
-  for (const { pts, half, colors } of lines) {
+  for (const { pts, half, colors, deep } of lines) {
     const n = pts.length;
     let along = 0;
     for (let i = 0; i < n; i++) {
@@ -32,7 +32,7 @@ export function ribbon(lines, material) {
       let tx = d1x + d2x, ty = d1y + d2y; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
       const m = Math.min(1.8, 1 / Math.max(.4, l1 && l2 ? tx * d1x + ty * d1y : 1));
       for (const s of [-1, 1]) {
-        P[q * 3] = x; P[q * 3 + 1] = h || 0; P[q * 3 + 2] = -y; N[q * 2] = ty * m; N[q * 2 + 1] = tx * m; L[q * 3] = s * half; L[q * 3 + 1] = half; L[q * 3 + 2] = along;
+        P[q * 3] = x; P[q * 3 + 1] = h || 0; P[q * 3 + 2] = -y; N[q * 2] = ty * m; N[q * 2 + 1] = tx * m; L[q * 3] = s * half; L[q * 3 + 1] = deep ? -half : half; L[q * 3 + 2] = along;
         C.forEach((c, k) => c.set(colors[k % colors.length], q * 3)); q++;
       }
       if (i) for (const v of [4, 3, 2, 3, 1, 2]) I[o++] = q - v;
@@ -61,7 +61,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
     side: THREE.DoubleSide, transparent: opacity < 1, defines: { ...(track ? { TRACK: 1 } : {}), ...(up ? { UP: 1 } : {}), ...(lines ? { LINES: 1 } : {}) },
     ...(track ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),   // track can let the street under it show
     uniforms: { ...shared, uColor: { value: new THREE.Color(color) }, uMin: { value: min }, uLift: { value: lift }, uOpacity: { value: opacity }, uDim: { value: 0 }, uGlow: { value: glow ? 1 : 0 }, uThin: { value: 0 }, uWide: { value: .22 }, uFull: { value: 0 }, ...(up ? { uGone: up } : {}), ...(track && !up ? { ...wet, uCutFar: reach } : {}) },
-    vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS;
+    vertexShader: `attribute vec2 side; attribute vec3 across; uniform float uMin, uLift; varying vec3 vA; varying float vD, vS, vDeep;
       #if defined(UP) || defined(TRACK)
         varying vec3 vW;
       #endif
@@ -70,7 +70,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
       #endif
       void main() {
         vec3 p = position; vD = distance(cameraPosition, p); vS = max(1., vD / uMin);
-        p.xz += side * across.x * vS; p.y += uLift; vA = across;
+        p.xz += side * across.x * vS; p.y += uLift; vA = vec3(across.x, abs(across.y), across.z); vDeep = step(across.y, 0.);   // a negative width marks a tunnel
         #if defined(UP) || defined(TRACK)
           vW = p;
         #endif
@@ -79,7 +79,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
         #endif
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
-    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin, uWide, uFull; varying vec3 vA; varying float vD, vS;
+    fragmentShader: `${HAZE} uniform vec3 uColor; uniform float uOpacity, uDim, uGlow, uThin, uWide, uFull; varying vec3 vA; varying float vD, vS, vDeep;
       #ifdef TRACK
         varying vec3 v0, v1, v2;
       #endif
@@ -98,7 +98,7 @@ export function ribbonMaterial({ track = false, color = '#fff', min = 2500, lift
         #endif
         vec3 c = uColor; float solid = uOpacity;
         #if defined(TRACK) && !defined(UP)
-          if (vW.y < -.3 && distance(vW, cameraPosition) < uCutFar) discard;   // in an open cut: cuts.js draws the tracks there
+          if (vDeep < .5 && vW.y < -.3 && distance(vW, cameraPosition) < uCutFar) discard;   // in an open cut: cuts.js draws the tracks there
         #endif
         #ifdef TRACK
           float x = vA.x, h = vA.y, aa = fwidth(x) + .001;
@@ -147,13 +147,13 @@ export class Tracks {
       const half = t.lanes === 4 ? 8.6 : 4.4, colors = [...new Set(t.routes.map(r => net.routes[r].color))].slice(0, 3).map(rgb);
       const list = colors.length === 2 ? [colors[0], colors[1], colors[1]] : colors;
       // Split where the line leaves the street, because viaducts need depth and street track does not.
-      let run = [pts[0]], up = null;
-      const flush = () => { if (run.length > 1) (up ? high : low).push({ pts: run, half, colors: list }); };
+      let run = [pts[0]], up = null;   // up: 1 on a structure, -1 in a tunnel, 0 on the ground or in an open cut
+      const flush = () => { if (run.length > 1) (up > 0 ? high : low).push({ pts: run, half, colors: list, deep: up < 0 }); };
       for (let i = 1; i < pts.length; i++) {
-        const isUp = Math.max(pts[i][2], pts[i - 1][2]) > .4;
+        const isUp = Math.max(pts[i][2], pts[i - 1][2]) > .4 ? 1 : pts[i][4] && pts[i - 1][4] ? -1 : 0;
         if (up !== null && isUp !== up) { flush(); run = [pts[i - 1]]; }
         up = isUp; run.push(pts[i]);
-        if (isUp) { const a = pts[i - 1], b = pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
+        if (isUp > 0) { const a = pts[i - 1], b = pts[i], how = build(t.routes, a[0], a[1], Math.max(a[2], b[2])), tone = new THREE.Color(how === 'steel' && !(a[3] && b[3]) ? paint(t.routes) : '#aea89c'); const bank = a[3] && b[3]; walls.push([a, b, half, tone, bank]); if (!bank && !((a[3] || b[3]) && Math.hypot(b[0] - a[0], b[1] - a[1]) < 40)) this.columns(posts, a, b, half, how === 'steel', tone); }
       }
       flush();
     } yield;
@@ -217,12 +217,13 @@ export class Tracks {
   shade({ planes }) { const sees = b => within(planes, b[0], b[1], b[2], b[3], b[4]); if (this.side.castShadow) this.tiled[2].pick(sees); for (const m of this.piers.children) m.visible = sees(m.userData.box); }
   /** Draw one route bright and everything else faint; null puts it back. */
   highlight(route) {
-    if (this.lit) { this.object.remove(this.lit); this.lit.geometry.dispose(); this.lit.material.dispose(); this.lit = null; }
+    if (this.lit) { this.object.remove(this.lit); for (const m of this.lit.children) { m.geometry.dispose(); m.material.dispose(); } this.lit = null; }
     for (const m of [this.ground, this.lines, this.deck]) m.material[0].uniforms.uDim.value = route ? 1 : 0;
     if (!route) return;
-    const lines = this.net.tracks.filter(t => t.routes.some(r => serves(route, r))).map(t => ({ pts: t.pts, half: 3 }));
-    const m = this.lit = ribbon(lines, ribbonMaterial({ color: this.net.routes[route].color, min: 900, lift: .2, glow: true }));
-    m.material.depthWrite = false; m.renderOrder = -9; m.material.vertexShader = m.material.vertexShader.replace(/}\s*$/, ' gl_Position.z -= gl_Position.w * 1e-4; }');   // a little in front of the track it lies on
+    // What lies in a tunnel is painted on the ground at its true depth, as if seen through the road; the rest runs on top of its tracks.
+    const open = [], deep = [], { color } = this.net.routes[route]; for (const t of this.net.tracks) { if (!t.routes.some(r => serves(route, r))) continue; const { pts } = t; let run = [pts[0]], was = null; const flush = () => { if (run.length > 1) (was ? deep : open).push({ pts: run, half: 3 }); }; for (let i = 1; i < pts.length; i++) { const is = !!(pts[i][4] && pts[i - 1][4]); if (was !== null && is !== was) { flush(); run = [pts[i - 1]]; } was = is; run.push(pts[i]); } flush(); }
+    const m = this.lit = new THREE.Group(); if (deep.length) { const d = ribbon(deep, floored(ribbonMaterial({ color, min: 900, glow: true }))); d.renderOrder = -9; m.add(d); }
+    if (open.length) { const o = ribbon(open, ribbonMaterial({ color, min: 900, lift: .2, glow: true })); o.material.depthWrite = false; o.renderOrder = -9; o.material.vertexShader = o.material.vertexShader.replace(/}\s*$/, ' gl_Position.z -= gl_Position.w * 1e-4; }'); m.add(o); }   // a little in front of the track it lies on
     this.object.add(m);
   }
 }
@@ -283,7 +284,21 @@ export class Trains {
     this.afar = new THREE.InstancedMesh(carGeometry(true), mat, max); this.afar.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.afar.frustumCulled = false; this.object.add(this.afar); this.view = new THREE.Frustum();
     for (const v of [m, this.afar]) { v.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); v.ends = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); v.geometry.setAttribute('ends', v.ends); } this.forms = [m.geometry, carGeometry(true).setAttribute('ends', m.ends)];
     this.colors = new Map(Object.entries(net.routes).map(([k, r]) => [k, new THREE.Color(r.color)]));
-    this.a = {}; this.b = {};
+    this.a = {}; this.b = {}; this.solid = false; this.ghosts(small ? 3500 : 6000);
+  }
+
+  /** Cars in a tunnel: painted on the ground like the streets, at their true depth, as if the road above them were of dark glass. So houses hide them, roads do not, and they cast no shadow. `solid`, from main.js: whether the ground has a depth of its own (hills.js) and can hide what goes down into it. */
+  ghosts(most) {
+    const g = new THREE.InstancedBufferGeometry(), plain = carGeometry(true); for (const k of ['position', 'normal']) g.setAttribute(k, plain.attributes[k]); const list = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    const m = this.ghost = new THREE.Mesh(g, floored(new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: shared, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: `attribute vec4 from, to, tone; varying vec3 vP, vN, vTone, vW; varying float vSeen, vD;   // from: its tail and how wide it is drawn, to: the way to its nose and how high, tone: colour and how clearly it shows
+      void main() { vec3 ahead = normalize(vec3(to.x, 0., to.z)), right = vec3(-ahead.z, 0., ahead.x), p = from.xyz + right * position.x * from.w + vec3(0., position.y * to.w, 0.) + to.xyz * position.z; vP = position; vN = right * normal.x / from.w + vec3(0., normal.y / to.w, 0.) + ahead * normal.z; vTone = tone.rgb; vSeen = tone.a; vW = p; vD = distance(p, cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `${HAZE} varying vec3 vP, vN, vTone, vW; varying float vSeen, vD;
+      void main() { if (dot(vN, cameraPosition - vW) <= 0.) discard; float top = smoothstep(.2, .7, normalize(vN).y), fine = 1. - smoothstep(.1, .6, fwidth(vP.x)), rim = smoothstep(1.38, 1.1, abs(vP.x));
+        vec3 c = vTone * mix(.55, .95, top) * mix(1.25, 1., uDay); c = mix(c, c * .6, top * fine * (1. - smoothstep(.25, .4, abs(vP.x)))); float pane = step(.3, fract(vP.z * 8.)) * step(1.95, vP.y) * step(vP.y, 2.85) * (1. - top) * fine; c = mix(c, mix(vec3(1., .86, .58), vec3(.9), uDay), pane * .5);
+        c = mix(c, vec3(.02, .022, .026), (1. - rim) * top * .8);   // dark along its edges, as down in a shaft
+        gl_FragColor = vec4(haze(c, vD), vSeen * mix(.85, 1., top)); #include <colorspace_fragment>
+      }` }))); m.material.fragmentShader = m.material.fragmentShader.replace(' #include <colorspace', '\n#include <colorspace'); m.frustumCulled = false; m.renderOrder = -8.5; m.visible = false; g.instanceCount = 0; m.from = list('from', 4); m.to = list('to', 4); m.tone = list('tone', 4); m.most = most; this.object.add(m);
   }
 
   /** Point on the train's own track, d metres along the route. */
@@ -315,7 +330,7 @@ export class Trains {
     this.mesh.geometry = this.forms[+(this.real && goal > 400)];   // from there on its bevels, 25 cm wide, are under a pixel, in the view as in the shadow
     this.mesh.castShadow = goal < 1500;   // from higher up the shadows stay as they are while the view does (see next() in light.js), and trains would leave theirs behind
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, E = this.mesh.ends.array, FM = this.afar.instanceMatrix.array, FC = this.afar.instanceColor.array, FE = this.afar.ends.array, { a, b } = this, room = 900, near = this.near ||= new Float32Array(room * 20), e = camera.matrixWorld.elements, dark = this.real && shared.uDay.value < .6;
-    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = this.real ? THREE.MathUtils.smoothstep(cy, 45, 130) : 1, { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, rise = THREE.MathUtils.smoothstep(cy, 45, 130), { planes } = this.view.setFromProjectionMatrix((this.mix ||= new THREE.Matrix4()).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), shady = goal <= 1500 ? goal + Math.max(260, goal * .95) * 1.1 + 60 : 0; let n = 0, f = 0, close = 0, lamps = 0, low = 0; const { from: GF, to: GT, tone: GC } = this.ghost; for (const k of this.kinds) if (k) k[0].count = k[1].count = 0; if (this.signs) this.signs.clock++; if (dark) this.gleam ||= this.gleams();
     const lamp = (x, y, z, dx, dz, w, white) => { if ((cx - x) * dx + (cz - z) * dz < 0 || lamps >= 1598) return; const l = Math.hypot(dx, dz) || 1, S = this.spots.array; for (const s of [-1, 1]) { const o = lamps++ * 4; S[o] = x - dz / l * 1.1 * w * s; S[o + 1] = y + 1.4 * w; S[o + 2] = z + dx / l * 1.1 * w * s; S[o + 3] = white ? w : -w * .7; } };
     const sees = (x, y, X, Y, top) => within(planes, x, y, X, Y, top) && !cover?.box(x, y, X, Y, top);
     const w = this.stood ||= new THREE.Vector3(), jump = w.distanceTo(camera.position) > 100; w.copy(camera.position);   // after a jump all wake up
@@ -323,18 +338,20 @@ export class Trains {
       if (t.rest > 0) { if (jump || force) t.rest = 0; else { t.rest--; if (!sees(...t.box)) continue; } }
       const p = t.run.pattern; this.place(p, t.d, 1, a);
       const D = Math.hypot(a.x - cx, a.h - cy, -a.y - cz), w = trainScale(this.real ? Math.min(D, Math.max(5000, goal * 2)) : D), ls = trackScale(D);   // trains grow with the distance to stay in sight, but now that the horizon is clear they would float there like barges
-      this.place(p, t.d, ls, a); Object.assign(t.pos, { x: a.x, y: a.h + 4 * w, z: -a.y, tx: a.tx, ty: a.ty, D, deep: rise < .5 && t !== chosen && under(p, t.d) });
+      this.place(p, t.d, ls, a); const buried = under(p, t.d); Object.assign(t.pos, { x: a.x, y: a.h + 4 * (buried ? 1 + (w - 1) * .25 : w), z: -a.y, tx: a.tx, ty: a.ty, D, deep: rise < .5 && t !== chosen && buried });
       if (only && !serves(only, t.run.route)) continue;
-      const wide = p.length * Math.max(1, ls * .5) + 40 + D * .08, top = a.h + 6 * w, seen = within(planes, a.x - wide, a.y - wide, a.x + wide, a.y + wide, top) && !cover?.box(a.x - p.length - 9, a.y - p.length - 9, a.x + p.length + 9, a.y + p.length + 9, top);
+      const wide = p.length * Math.max(1, ls * .5) + 40 + D * .08, top = a.h + 6 * w, down = Math.max(0, -a.h) * 3, seen = within(planes, a.x - wide - down, a.y - wide - down, a.x + wide + down, a.y + wide + down, top) && !(a.h > -2 && cover?.box(a.x - p.length - 9, a.y - p.length - 9, a.x + p.length + 9, a.y + p.length + 9, top));   // what lies in a tunnel shows through the road beside its place, so nothing is said to hide it
       if (!seen && D > shady + p.length) { if (!force && t !== chosen) { const r = p.length + 60; t.rest = 4 + p.i % 4; t.box = [a.x - r, a.y - r, a.x + r, a.y + r, top]; } continue; }   // it rests for a few pictures, unless the view turns to it
       const far = D > 5500, simple = D > shady + p.length, cars = far ? 3 : p.cars, len = p.length / cars, gap = far ? 0 : .55, col = this.colors.get(t.run.route) || this.colors.get(p.route), look = this.real && D < this.reach + p.length;
       if (look) { const ms = performance.now(), i = t.info || t, stop = i.state === 'station' && !(i.left > 1.5); t.open = Math.max(0, Math.min(1, (t.open || 0) + (stop ? 1 : -1) * Math.min(.3, (ms - (t.opened || ms)) / 1500))); t.opened = ms; const isle = stop && this.net.stations[p.stops[i.next]]?.island; t.left = isle && leftSide(isle, laneAt(p, t.d)) ? 1 : stop ? 0 : t.left || 0; } else { t.open = 0; t.opened = 0; }   // doors slide open at a platform
       const at = t.info || t, parked = at.state === 'station' && (at.next === 0 || at.next === p.stops.length - 1);   // waiting at its first or last stop
       for (let c = 0; c < cars && n < this.max && f < this.max; c++) {
         this.place(p, t.d - c * len - gap / 2, ls, a); this.place(p, t.d - (c + 1) * len + gap / 2, ls, b);
-        // A train that waits under the street at its first or last stop, shown from high up beside real streets, is a low and quiet shape in its line's colour, not a loud bar lying on the road.
-        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, below = (rise < 1 || this.real) && t !== chosen && under(p, t.d - (c + .5) * len), up = below ? rise : 1, faint = below && this.real && parked ? .4 : 0, h = (1 + (w - 1) * .7) * up * (faint ? .4 : 1), kr = col.r + (.2 - col.r) * faint, kg = col.g + (.2 - col.g) * faint, kb = col.b + (.21 - col.b) * faint, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
-        if (up < .03) continue;   // in its tunnel, and the visitor stands in the street above; from higher up the map shows every train
+        const dx = a.x - b.x, dy = a.h - b.h, dz = -(a.y - b.y), L = Math.hypot(dx, dz) || 1, deep = under(p, t.d - (c + .5) * len), mid = (a.h + b.h) / 2, h = 1 + (w - 1) * .7, kr = col.r, kg = col.g, kb = col.b, ends = (c === 0 ? 1 : 0) + (c === cars - 1 ? 2 : 0);
+        if (deep && mid < (this.solid ? -.3 : -2)) {   // in its tunnel. Someone in the street sees nothing of it, unless it is the chosen one
+          const clear = t === chosen ? .95 : rise * (parked && this.real ? .4 : .66) * (1 - Math.min(.3, -mid / 120)); if (clear > .02 && seen && low < this.ghost.most) { const o = low++ * 4, G = GF.array, H = GT.array, K = GC.array; G[o] = b.x; G[o + 1] = b.h; G[o + 2] = -b.y; G[o + 3] = w; H[o] = dx; H[o + 1] = dy; H[o + 2] = dz; H[o + 3] = 1 + (w - 1) * .25; K[o] = kr; K[o + 1] = kg; K[o + 2] = kb; K[o + 3] = clear; }
+          if (!this.solid || w > 1.6 || mid < -5) continue;   // on its way down it is also drawn as it is, and the ground hides what is below
+        }
         if (dark && D < 3000) { if (ends & 1) lamp(a.x, a.h, -a.y, dx, dz, w, true); if (ends & 2) lamp(b.x, b.h, -b.y, -dx, -dz, w, false); }
         // A car close by goes into the lists of its kind, and waits to be added to the plain ones for its shadow.
         let T = M, o = n * 16; const mx = (a.x + b.x) / 2 - cx, my = b.h - cy, mz = -(a.y + b.y) / 2 - cz, d = look ? Math.hypot(mx, my, mz) : 1e9, own = d < this.reach && close < 400, late = own || !seen; if (late) { if (close >= room) continue; T = near; o = close++ * 20; } else if (simple) { T = FM; o = f * 16; }
@@ -355,6 +372,7 @@ export class Trains {
     const send = (x, n) => { x.clearUpdateRanges(); x.addUpdateRange(0, n * x.itemSize); x.needsUpdate = true; };
     for (const [m, n] of [[this.mesh, all], [this.afar, f]]) { m.visible = n > 0; if (n) for (const x of [m.instanceMatrix, m.instanceColor, m.ends]) send(x, n); } this.afar.count = f;
     for (const k of this.kinds) if (k) for (const m of k) { m.visible = m.count > 0; if (m.count) for (const x of [m.instanceMatrix, m.instanceColor, m.own]) send(x, m.count); }
+    { const { ghost: m } = this; m.visible = low > 0; m.geometry.instanceCount = low; if (low) for (const x of [GF, GT, GC]) send(x, low); }
     if (this.gleam) { this.gleam.visible = lamps > 0; this.gleam.geometry.instanceCount = lamps; if (lamps) send(this.spots, lamps); }
   }
 }

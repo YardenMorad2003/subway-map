@@ -1,7 +1,7 @@
 // node --test test/   (uses feeds captured from the MTA on 22 December 2026)
 import test from 'node:test'; import { Persons } from '../site/js/persons.js';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import zlib from 'node:zlib';
-import { Network, tunnels, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
+import { Network, at, under } from '../site/js/network.js'; import { Timetable } from '../site/js/timetable.js'; import { join, isRail } from '../site/js/rail.js';
 import { bytes } from '../site/js/bytes.js'; import { prepared } from '../site/js/cut.js'; import { dense } from '../tools/dense.mjs';
 import { Riders, hourOfWeek } from '../site/js/riders.js'; import { Homes, KINDS } from '../site/js/homes.js'; import { aerial, state } from '../site/js/photo.js'; import { blocks, city, faces as unfold, felled, read, readSigns, unzip } from '../site/js/shapes.js';
 import { Flights, WEEK } from '../site/js/flights.js';
@@ -266,10 +266,13 @@ test('the land around the city is cut into triangles as its outlines stand', () 
   for (const k in made) assert.deepEqual(read(cut[k]), [...made[k]]);
 });
 test('trains are underground where the subway runs in a tunnel, and in the open on bridges and elevated lines', () => {
-  const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw); tunnels(net, json('under.json'));
+  const raw = json('network.json'); join(raw, json('timetable.json'), json('rail.json')); const net = new Network(raw);
   const way = (route, name) => { const i = net.stations.findIndex(s => s.name === name && s.routes.includes(route)), p = net.patterns.find(p => p.route === route && p.stops.includes(i)); return [p, p.pos[p.stops.indexOf(i)]]; };
   for (const [route, name, deep] of [['R', '23 St', true], ['Q', 'Canal St', true], ['7', 'Court Sq', false], ['1', '125 St', false], ['F', 'Smith-9 Sts', false], ['MN1', 'Grand Central', true], ['LI10', 'Woodside', false]]) assert.equal(under(...way(route, name)), deep, `${route} at ${name}`);
   const [q, canal] = way('Q', 'Canal St'), [, dekalb] = way('Q', 'DeKalb Av'); assert.equal(under(q, (canal + dekalb) / 2), false, 'the Manhattan Bridge');
+  // At its true side of the street: raised lines above it, tunnels below, and the train's own way goes up and down without a jump.
+  const high = (route, name) => { const [p, d] = way(route, name); return at(p.shape, d, {}).h; }; assert.ok(high('1', '191 St') < -35 && high('7', '34 St-Hudson Yards') < -25 && high('6', '33 St') < -5 && high('7', '40 St-Lowery St') > 4 && high('1', '125 St') > 4);
+  for (const p of net.patterns) for (let d = 0, was = null; d < p.shape.length; d += 20) { const { h } = at(p.shape, d, {}), low = under(p, d); if (low) assert.ok(h < .5, `${p.route} at ${d}: ${h} m in a tunnel`); if (was && low && was.low) assert.ok(Math.abs(h - was.h) < 9, `${p.route} at ${d}: from ${was.h} to ${h} m`); was = { h, low }; }
 });
 
 test('the squares have whole shapes, and everything stands somewhere in the area', () => {
